@@ -1,10 +1,69 @@
-import type { DeviceList, KitchenDeviceView } from "@kiji-kinetics/control-api";
+import type {
+  DeviceHistory,
+  DeviceList,
+  KitchenDeviceView,
+} from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR, MINUTE } from "./clock";
-import { KITCHEN, type DemoShop } from "./shop";
+import { demoText } from "./language";
+import { MENU_SCREENS } from "./menus";
+import { DECK_OVEN, KITCHEN, type DemoShop } from "./shop";
 
 /* The Devices page of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      gateway: "Kitchen gateway",
+      model: "Simulated model",
+      moveTray: "Move a tray",
+      toOven: "Move tray to oven",
+      trayCobot: "Tray cobot",
+      packingCobot: "Packing cobot",
+      secondOven: "Deck oven 2",
+      openDoor: "Open the door",
+      doorFault: "The door sensor gives no signal.",
+      proofer: "Proofer relay",
+      runProofer: "Run the proofer",
+      mixer: "Mixer relay",
+      runMixer: "Run the mixer",
+      camera: "Bench camera",
+      temperature: "Deck temperature",
+      chamber: "Chamber temperature",
+      humidity: "Humidity",
+      dough: "Dough temperature",
+      pauseRequested: "Pause requested by a person. New work stopped.",
+      taskDone: "Finished a task of the morning bake.",
+      confirmed: "Confirmed by a person.",
+    },
+    ja: {
+      gateway: "厨房のゲートウェイ",
+      model: "シミュレーションのモデル",
+      moveTray: "トレイを運ぶ",
+      toOven: "トレイをオーブンへ運ぶ",
+      trayCobot: "トレイ搬送のコボット",
+      packingCobot: "包装のコボット",
+      secondOven: "デッキオーブン 2",
+      openDoor: "扉を開ける",
+      doorFault: "扉のセンサーから信号がありません。",
+      proofer: "ホイロのリレー",
+      runProofer: "ホイロを動かす",
+      mixer: "ミキサーのリレー",
+      runMixer: "ミキサーを動かす",
+      camera: "作業台のカメラ",
+      temperature: "庫内温度",
+      chamber: "ホイロ内の温度",
+      humidity: "湿度",
+      dough: "生地の温度",
+      pauseRequested:
+        "担当者が一時停止を依頼しました。新しい作業は止まっています。",
+      taskDone: "朝の焼成のタスクを終えました。",
+      confirmed: "担当者が確認しました。",
+    },
+  }),
+);
 
 function kitchenDevice(
   deviceId: string,
@@ -20,12 +79,12 @@ function kitchenDevice(
     needsAttention: false,
     hardware: "cobot",
     gatewayId: "gateway_demo",
-    gatewayName: "Kitchen gateway",
+    gatewayName: TEXT.gateway,
     stationId,
-    model: "Simulated model",
+    model: TEXT.model,
     serial: `SN-${deviceId}`,
     firmwareVersion: "1.0.0",
-    capabilities: [{ id: "move", label: "Move a tray", revision: 3 }],
+    capabilities: [{ id: "move", label: TEXT.moveTray, revision: 3 }],
     revision: 1,
     enrollment: "active",
     restrictReason: null,
@@ -51,7 +110,7 @@ function devices(shop: DemoShop): DeviceList {
             state: "running" as const,
             taskRef: "task_demo",
             runRef: bake.productName,
-            label: "Move tray to oven",
+            label: TEXT.toOven,
           },
           readiness: {
             kind: "busy" as const,
@@ -66,7 +125,7 @@ function devices(shop: DemoShop): DeviceList {
       {
         kind: "gateway",
         deviceId: "gateway_demo",
-        name: "Kitchen gateway",
+        name: TEXT.gateway,
         connection: connected,
         needsAttention: false,
         locationId: KITCHEN,
@@ -75,40 +134,40 @@ function devices(shop: DemoShop): DeviceList {
         versionIsCurrent: true,
         deviceCount: 7,
       },
-      kitchenDevice("device_cobot_1", "Tray cobot", "station_bakery", work),
-      kitchenDevice("device_cobot_2", "Packing cobot", "station_bakery"),
-      kitchenDevice("device_oven_1", "Deck oven 1", "station_bakery", {
+      kitchenDevice("device_cobot_1", TEXT.trayCobot, "station_bakery", work),
+      kitchenDevice("device_cobot_2", TEXT.packingCobot, "station_bakery"),
+      kitchenDevice(DECK_OVEN.deviceId, DECK_OVEN.name, "station_bakery", {
         hardware: "servo",
-        capabilities: [{ id: "door", label: "Open the door", revision: 1 }],
+        capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
       }),
       // One oven has a fault, and a person paused the proofer.
-      kitchenDevice("device_oven_2", "Deck oven 2", "station_bakery", {
+      kitchenDevice("device_oven_2", TEXT.secondOven, "station_bakery", {
         hardware: "servo",
-        capabilities: [{ id: "door", label: "Open the door", revision: 1 }],
+        capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
         needsAttention: true,
         health: "fault",
         faultCode: "door_sensor",
-        faultText: "The door sensor gives no signal.",
+        faultText: TEXT.doorFault,
         readiness: { kind: "blocked", reason: "fault" },
       }),
-      kitchenDevice("device_proofer", "Proofer relay", "station_bakery", {
+      kitchenDevice("device_proofer", TEXT.proofer, "station_bakery", {
         hardware: "relay",
-        capabilities: [{ id: "power", label: "Run the proofer", revision: 1 }],
+        capabilities: [{ id: "power", label: TEXT.runProofer, revision: 1 }],
         needsAttention: true,
         paused: true,
         pauseConfirmed: true,
         readiness: { kind: "blocked", reason: "paused" },
       }),
-      kitchenDevice("device_mixer", "Mixer relay", "station_bakery", {
+      kitchenDevice("device_mixer", TEXT.mixer, "station_bakery", {
         hardware: "relay",
-        capabilities: [{ id: "power", label: "Run the mixer", revision: 1 }],
+        capabilities: [{ id: "power", label: TEXT.runMixer, revision: 1 }],
       }),
-      kitchenDevice("device_camera", "Bench camera", "station_bakery", {
+      kitchenDevice("device_camera", TEXT.camera, "station_bakery", {
         hardware: "camera",
         capabilities: [],
         readiness: { kind: "not_applicable" },
       }),
-      ...["Counter TV", "Window TV", "Bar screen"].map((name, index) => ({
+      ...MENU_SCREENS.map(({ name }, index) => ({
         kind: "menu_screen" as const,
         deviceId: `screen_${String(index)}`,
         name,
@@ -137,49 +196,179 @@ function devices(shop: DemoShop): DeviceList {
   };
 }
 
-/** The history of one device, and the last hour of what it measured. */
+/** When the faulty oven lost its door sensor, and when a person paused the proofer. */
+const FAULT_AGO = 38 * MINUTE;
+const PAUSE_AGO = 25 * MINUTE;
+/** The gateway lost its network for a short time in the night. */
+const OFFLINE_FROM_AGO = 12 * HOUR + 10 * MINUTE;
+const OFFLINE_TO_AGO = 11 * HOUR + 25 * MINUTE;
+
+type DemoMeasure = Readonly<{
+  name: string;
+  unit: string;
+  /** The value that the device measured so many minutes ago. */
+  value: (minutesAgo: number) => number;
+}>;
+
+const wave = (minutesAgo: number, size: number, speed: number): number =>
+  Math.round(Math.sin(minutesAgo * speed) * size * 10) / 10;
+
+/** What each device measures. A cobot and a camera measure nothing. */
+function measures(deviceId: string): readonly DemoMeasure[] {
+  switch (deviceId) {
+    case "device_oven_1":
+      return [
+        {
+          name: TEXT.temperature,
+          unit: "°C",
+          // The oven holds its temperature within a few degrees.
+          value: (ago) => 220 + wave(ago, 3, 0.21),
+        },
+      ];
+    case "device_oven_2":
+      return [
+        {
+          name: TEXT.temperature,
+          unit: "°C",
+          // The deck cools from the minute of the fault.
+          value: (ago) =>
+            ago * MINUTE >= FAULT_AGO
+              ? 220 + wave(ago, 3, 0.17)
+              : Math.round(
+                  188 + 32 * Math.exp(-(FAULT_AGO / MINUTE - ago) / 14),
+                ),
+        },
+      ];
+    case "device_proofer":
+      return [
+        {
+          name: TEXT.chamber,
+          unit: "°C",
+          value: (ago) => 28 + wave(ago, 0.6, 0.11),
+        },
+        {
+          name: TEXT.humidity,
+          unit: "%",
+          value: (ago) => 78 + wave(ago, 2, 0.07),
+        },
+      ];
+    case "device_mixer":
+      return [
+        {
+          name: TEXT.dough,
+          unit: "°C",
+          value: (ago) => 24 + wave(ago, 0.8, 0.05),
+        },
+      ];
+    default:
+      return [];
+  }
+}
+
+function deviceIdOf(path: string): string {
+  return path.split("/")[2] ?? "";
+}
+
+/** The newest events of one device, and two hours of what it measured. */
 function activity(path: string): object {
   const now = Date.now();
-  const oven = path.includes("device_oven");
-  const faulty = path.includes("device_oven_2");
-  const samples = oven
-    ? Array.from({ length: 12 }, (_, index) => ({
-        name: "Deck temperature",
-        // The oven holds its temperature within a few degrees.
-        value: 220 + Math.round(Math.sin(index * 1.3) * 4),
-        unit: "°C",
-        at: now - (11 - index) * 5 * MINUTE,
-      }))
-    : [];
+  const deviceId = deviceIdOf(path);
+  const samples = Array.from({ length: 120 }, (_, minutesAgo) =>
+    measures(deviceId).map((measure) => ({
+      name: measure.name,
+      value: measure.value(minutesAgo),
+      unit: measure.unit,
+      at: now - minutesAgo * MINUTE,
+    })),
+  ).flat();
   return {
     events: [
-      ...(faulty
+      ...(deviceId === "device_proofer"
+        ? [
+            {
+              eventId: "event_demo_pause",
+              kind: "pause_requested",
+              actorKind: "person",
+              text: TEXT.pauseRequested,
+              createdAt: now - PAUSE_AGO,
+            },
+          ]
+        : []),
+      ...(deviceId === "device_oven_2"
         ? [
             {
               eventId: "event_demo_fault",
-              kind: "fault",
+              kind: "health_fault",
               actorKind: "gateway",
-              text: "The door sensor gives no signal.",
-              createdAt: now - 38 * MINUTE,
+              text: TEXT.doorFault,
+              createdAt: now - FAULT_AGO,
             },
           ]
         : []),
       {
         eventId: "event_demo_task",
-        kind: "task_done",
+        kind: "task_reserved",
         actorKind: "agent",
-        text: "Finished a task of the morning bake.",
+        text: TEXT.taskDone,
         createdAt: now - 6 * HOUR,
       },
       {
         eventId: "event_demo",
         kind: "confirmed",
         actorKind: "person",
-        text: "Confirmed by a person.",
+        text: TEXT.confirmed,
         createdAt: now - 12 * DAY,
       },
     ],
     samples,
+  };
+}
+
+type DemoSpan = DeviceHistory["devices"][number]["spans"][number];
+
+/** The last 24 hours of the gateway and of each device behind it. */
+function history(shop: DemoShop): DeviceHistory {
+  const now = Date.now();
+  const from = now - DAY;
+  const offline = { from: now - OFFLINE_FROM_AGO, to: now - OFFLINE_TO_AGO };
+  /** A day with the lost connection, and one last state from `since`. */
+  const day = (last: DemoSpan["state"] = "ok", sinceAgo = 0): DemoSpan[] => [
+    { state: "ok", from, to: offline.from },
+    { state: "offline", ...offline },
+    { state: "ok", from: offline.to, to: now - sinceAgo },
+    ...(sinceAgo === 0 ? [] : [{ state: last, from: now - sinceAgo, to: now }]),
+  ];
+  return {
+    ok: true,
+    from,
+    to: now,
+    devices: devices(shop).devices.flatMap((device) => {
+      if (device.kind !== "gateway" && device.kind !== "kitchen_device")
+        return [];
+      const [measure] = measures(device.deviceId);
+      return [
+        {
+          deviceId: device.deviceId,
+          spans:
+            device.deviceId === "device_oven_2"
+              ? day("fault", FAULT_AGO)
+              : device.deviceId === "device_proofer"
+                ? day("paused", PAUSE_AGO)
+                : day(),
+          reading:
+            measure === undefined
+              ? null
+              : {
+                  name: measure.name,
+                  unit: measure.unit,
+                  points: Array.from({ length: 60 }, (_, index) => ({
+                    at: now - (59 - index) * MINUTE,
+                    value: measure.value(59 - index),
+                  })),
+                },
+        },
+      ];
+    }),
   };
 }
 
@@ -196,6 +385,7 @@ export const devicesArea: DemoArea = (request) => {
         offlineDelayMinutes: 10,
       },
     });
+  if (path === "/devices/history") return { status: 200, body: history(shop) };
   if (!path.startsWith("/devices/")) return null;
   if (path.endsWith("/activity")) return ok(activity(path));
   return path.endsWith("/snapshots") ? ok({ snapshots: [] }) : null;

@@ -10,6 +10,45 @@ import { KnowledgeRows, type KnowledgeLinks } from "./knowledge";
 import { evalRow, memoryRow, type KnowledgeRow } from "./knowledge-model";
 import { openCandidate, overviewCounts } from "./model";
 import type { SeenRecords } from "./seen";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BRAIN_MESSAGES } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    atAGlance: "At a glance",
+    evalsToReview: "Evals to review",
+    nothingToReview: "Nothing to review",
+    nothingToReviewDetail:
+      "A proposed memory or eval appears here. The agent does not use it until an owner or admin accepts it.",
+    waitingRecords: "Records that wait for review",
+    statusUnavailable: "Review status is unavailable.",
+    nothingAwaits: "Nothing awaits review.",
+    awaitOwner: (count: number) =>
+      count === 1
+        ? "1 item awaits review by an owner or admin."
+        : `${String(count)} items await review by an owner or admin.`,
+    awaitYou: (count: number) =>
+      count === 1
+        ? "1 item waits for your decision."
+        : `${String(count)} items wait for your decision.`,
+  },
+  ja: {
+    atAGlance: "概要",
+    evalsToReview: "確認するテスト",
+    nothingToReview: "確認するものはありません",
+    nothingToReviewDetail:
+      "提案されたメモリーやテストがここに表示されます。オーナーか管理者が承認するまで、エージェントは使いません。",
+    waitingRecords: "確認待ちの記録",
+    statusUnavailable: "確認の状況を表示できません。",
+    nothingAwaits: "確認待ちのものはありません。",
+    awaitOwner: (count) =>
+      `${String(count)}件がオーナーか管理者の確認を待っています。`,
+    awaitYou: (count) => `${String(count)}件があなたの判断を待っています。`,
+  },
+});
+
+type OverviewMessages = (typeof MESSAGES)["en"];
 
 /**
  * The counts as filters, then what waits for a decision. The heading of the
@@ -31,6 +70,8 @@ export function BrainOverview(props: {
   readonly evalsHref: string;
   readonly onOpenEvals: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const counts = overviewCounts(props.memories);
   const evalsToReview =
     props.evals === null
@@ -51,30 +92,30 @@ export function BrainOverview(props: {
     <>
       <section aria-labelledby="brain-summary">
         <h2 className="visually-hidden" id="brain-summary">
-          At a glance
+          {messages.atAGlance}
         </h2>
         <ul className="brain-counts">
           <BrainCount
-            label="Waiting for review"
+            label={shared.waitingForReview}
             value={counts.needsReview}
             href={props.stateHref("review")}
             onOpen={() => props.onState("review")}
           />
           <BrainCount
-            label="In use"
+            label={shared.inUse}
             value={counts.inUse}
             href={props.stateHref("in_use")}
             onOpen={() => props.onState("in_use")}
           />
           <BrainCount
-            label="Not in use"
+            label={shared.notInUse}
             value={counts.notInUse}
             href={props.stateHref("not_in_use")}
             onOpen={() => props.onState("not_in_use")}
           />
           {evalsToReview === null ? null : (
             <BrainCount
-              label="Evals to review"
+              label={messages.evalsToReview}
               value={evalsToReview}
               href={props.evalsHref}
               onOpen={props.onOpenEvals}
@@ -92,20 +133,20 @@ export function BrainOverview(props: {
           }
           id="brain-status-line"
         >
-          {statusLine(props.toDecide, props.canManage)}
+          {statusLine(messages, props.toDecide, props.canManage)}
         </h2>
         {waiting.length === 0 ? (
           <EmptyState
-            title="Nothing to review"
-            description="A proposed memory or eval appears here. The agent does not use it until an owner or admin accepts it."
+            title={messages.nothingToReview}
+            description={messages.nothingToReviewDetail}
           />
         ) : (
           <KnowledgeRows
-            label="Records that wait for review"
+            label={messages.waitingRecords}
             rows={waiting}
             seen={props.seen}
             showKind
-            impliedStatus="Needs review"
+            impliedStatus={shared.needsReview}
             links={props.links}
             onSeen={props.onSeen}
           />
@@ -115,17 +156,16 @@ export function BrainOverview(props: {
   );
 }
 
-function statusLine(toDecide: number | null, canManage: boolean): string {
-  if (toDecide === null) return "Review status is unavailable.";
-  if (toDecide === 0) return "Nothing awaits review.";
-  if (!canManage) {
-    return toDecide === 1
-      ? "1 item awaits review by an owner or admin."
-      : `${String(toDecide)} items await review by an owner or admin.`;
-  }
-  return toDecide === 1
-    ? "1 item waits for your decision."
-    : `${String(toDecide)} items wait for your decision.`;
+function statusLine(
+  messages: OverviewMessages,
+  toDecide: number | null,
+  canManage: boolean,
+): string {
+  if (toDecide === null) return messages.statusUnavailable;
+  if (toDecide === 0) return messages.nothingAwaits;
+  return canManage
+    ? messages.awaitYou(toDecide)
+    : messages.awaitOwner(toDecide);
 }
 
 function BrainCount(props: {

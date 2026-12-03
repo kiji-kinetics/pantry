@@ -41,6 +41,213 @@ import {
   parseMenuReview,
   parseMenuSnapshot,
 } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { CAFE_MESSAGES } from "../cafe-messages";
+
+/*
+ * The text of the Menu items sheet (Plan 101): the menu draft, its
+ * publication, the shop address and the serving hours. The menu's title,
+ * section names and item names are the shop's content.
+ */
+const MESSAGES = defineMessages({
+  en: {
+    sheets: { items: "Menu items", screens: "Screens" },
+    leaveMenuDraft: "Leave this menu draft?",
+    menuViews: "Menu views",
+    menuTitle: "Menu title",
+    connection: {
+      connecting: "Connecting",
+      reconnecting: "Reconnecting",
+      syncing: "Saving",
+    },
+    sectionsAndItems: (sections: number, items: number) =>
+      `${sections} sections · ${items} items`,
+    addSection: "Add section",
+    /** The title of a new section, which the person then renames. */
+    newSection: (count: number) => `Section ${count}`,
+    noSections: "No sections yet.",
+    publish: "Publish",
+    shopShowsNothing: "The shop shows no items yet.",
+    shopShows: (revision: number, entries: number) =>
+      `The shop shows revision ${revision} with ${entries} items.`,
+    openShop: "Open shop",
+    publishing: "Publishing…",
+    publishItems: "Publish items",
+    published: (revision: number, entries: number) =>
+      `Published revision ${revision} with ${entries} items. Customers see it within a few seconds.`,
+    shopAddress: "Shop address",
+    shopName: "Shop name",
+    shopNameRule:
+      "3 to 30 lowercase letters, digits and hyphens. An earlier address keeps working.",
+    saveAddress: "Save address",
+    addressSaved:
+      "Saved. The QR code on your screens shows the new address within a few seconds.",
+    addressNotSavedConnection:
+      "The address did not save. Check your connection, then try again.",
+    shopNameFailure: {
+      shop_name_invalid:
+        "Use 3 to 30 lowercase letters, digits and single hyphens. Start with a letter.",
+      shop_name_reserved: "This name is reserved. Choose another name.",
+      shop_name_taken: "Another shop uses this name. Choose another name.",
+      shop_name_limit:
+        "Your shop has used five names, which is the most it can hold.",
+      organisation_role_insufficient:
+        "Only an owner or an admin can change the shop address.",
+    },
+    addressNotSaved: "The address did not save. Try again.",
+    days: {
+      mon: "Mon",
+      tue: "Tue",
+      wed: "Wed",
+      thu: "Thu",
+      fri: "Fri",
+      sat: "Sat",
+      sun: "Sun",
+    } satisfies Record<MenuHourDay, string>,
+    servingHours: "Serving hours",
+    allDay: "All day",
+    hoursNote: (timeZone: string) =>
+      `Times are in ${timeZone}. Customers cannot order outside these hours.`,
+    hoursSlot: (count: number) => `Hours ${count}`,
+    from: "From",
+    to: "To",
+    remove: "Remove",
+    addHours: "Add hours",
+    notPublishedConnection:
+      "The items could not be published. Check your connection, then try again.",
+    publishOnlyAdmin: "Only an owner or an admin can publish the items.",
+    publicationFailure: {
+      menu_draft_changed:
+        "Someone changed the items while you published. Wait for Saved, then publish again.",
+      menu_draft_empty: "Add at least one item, then publish.",
+      cafe_storefront_missing:
+        "This shop has no café pickup storefront, so it cannot show the items.",
+      menu_publication_conflict:
+        "The shop changed while you published. Publish again.",
+    },
+    notSellable: (items: readonly string[]) =>
+      `The café does not sell ${items.join(", ")}. Remove these items, or add them again from the product list.`,
+    notPublished: "The items could not be published. Try again.",
+    reviewSnapshot: "Review snapshot",
+    reviewNote: "A copy of the saved items. It does not publish them.",
+    savingSnapshot: "Saving snapshot…",
+    saveSnapshot: "Save snapshot",
+    revision: (revision: number) => `Revision ${revision}`,
+    notFrozen:
+      "The saved items could not be frozen. Wait for Saved, then try again.",
+    noProducts: "No products to add",
+    addItem: "Add item…",
+    addItemTo: (section: string) => `Add an item to ${section}`,
+    noItems: "No items.",
+    nameOf: (item: string) => `Name of ${item}`,
+    descriptionOf: (item: string) => `Description of ${item}`,
+    sectionFor: (item: string) => `Section for ${item}`,
+    removeItem: (item: string) => `Remove ${item}`,
+  },
+  ja: {
+    sheets: { items: "メニュー項目", screens: "画面" },
+    leaveMenuDraft: "このメニューの下書きを離れますか？",
+    menuViews: "メニューの表示",
+    menuTitle: "メニュー名",
+    connection: {
+      connecting: "接続中",
+      reconnecting: "再接続中",
+      syncing: "保存中",
+    },
+    sectionsAndItems: (sections, items) =>
+      `セクション${sections}件 · 商品${items}件`,
+    addSection: "セクションを追加",
+    newSection: (count) => `セクション${count}`,
+    noSections: "まだセクションがありません。",
+    publish: "公開",
+    shopShowsNothing: "お店にはまだ商品が表示されていません。",
+    shopShows: (revision, entries) =>
+      `お店には版${revision}（商品${entries}件）が表示されています。`,
+    openShop: "お店を開く",
+    publishing: "公開中…",
+    publishItems: "商品を公開",
+    published: (revision, entries) =>
+      `版${revision}（商品${entries}件）を公開しました。数秒以内にお客様に表示されます。`,
+    shopAddress: "お店のアドレス",
+    shopName: "お店の名前",
+    shopNameRule:
+      "英小文字、数字、ハイフンで3〜30文字。以前のアドレスも引き続き使えます。",
+    saveAddress: "アドレスを保存",
+    addressSaved:
+      "保存しました。数秒以内に、画面のQRコードが新しいアドレスになります。",
+    addressNotSavedConnection:
+      "アドレスを保存できませんでした。接続を確認して、もう一度お試しください。",
+    shopNameFailure: {
+      shop_name_invalid:
+        "英小文字、数字、1つずつのハイフンで3〜30文字にしてください。最初は英字にしてください。",
+      shop_name_reserved: "この名前は予約済みです。別の名前を選んでください。",
+      shop_name_taken:
+        "この名前は別のお店が使っています。別の名前を選んでください。",
+      shop_name_limit: "このお店はすでに上限の5つの名前を使っています。",
+      organisation_role_insufficient:
+        "お店のアドレスを変更できるのはオーナーと管理者だけです。",
+    },
+    addressNotSaved: "アドレスを保存できませんでした。もう一度お試しください。",
+    days: {
+      mon: "月",
+      tue: "火",
+      wed: "水",
+      thu: "木",
+      fri: "金",
+      sat: "土",
+      sun: "日",
+    },
+    servingHours: "提供時間",
+    allDay: "終日",
+    hoursNote: (timeZone) =>
+      `時刻は ${timeZone} の時間です。この時間外にはお客様は注文できません。`,
+    hoursSlot: (count) => `時間帯${count}`,
+    from: "開始",
+    to: "終了",
+    remove: "外す",
+    addHours: "時間帯を追加",
+    notPublishedConnection:
+      "商品を公開できませんでした。接続を確認して、もう一度お試しください。",
+    publishOnlyAdmin: "商品を公開できるのはオーナーと管理者だけです。",
+    publicationFailure: {
+      menu_draft_changed:
+        "公開中に誰かが商品を変更しました。「保存済み」になるまで待ってから、もう一度公開してください。",
+      menu_draft_empty: "商品を1つ以上追加してから、公開してください。",
+      cafe_storefront_missing:
+        "このお店にはカフェの受け取り用ストアがないため、商品を表示できません。",
+      menu_publication_conflict:
+        "公開中にお店が変更されました。もう一度公開してください。",
+    },
+    notSellable: (items) =>
+      `カフェでは${items.join("、")}を販売していません。これらの商品を外すか、商品の一覧からもう一度追加してください。`,
+    notPublished: "商品を公開できませんでした。もう一度お試しください。",
+    reviewSnapshot: "スナップショットを確認",
+    reviewNote: "保存した商品のコピーです。公開はしません。",
+    savingSnapshot: "スナップショットを保存中…",
+    saveSnapshot: "スナップショットを保存",
+    revision: (revision) => `版${revision}`,
+    notFrozen:
+      "保存した商品を固定できませんでした。「保存済み」になるまで待ってから、もう一度お試しください。",
+    noProducts: "追加できる商品がありません",
+    addItem: "商品を追加…",
+    addItemTo: (section) => `${section}に商品を追加`,
+    noItems: "商品がありません。",
+    nameOf: (item) => `${item}の名前`,
+    descriptionOf: (item) => `${item}の説明`,
+    sectionFor: (item) => `${item}のセクション`,
+    removeItem: (item) => `${item}を外す`,
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component: the failures and the render helpers. */
+function studioMessages(): Messages {
+  return MESSAGES[portalLanguage()];
+}
 
 type MenuReviewState =
   | Readonly<{ kind: "idle" }>
@@ -104,10 +311,7 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  */
 type MenuSheet = "items" | "screens";
 
-const MENU_SHEETS: readonly Readonly<{ id: MenuSheet; label: string }>[] = [
-  { id: "items", label: "Menu items" },
-  { id: "screens", label: "Screens" },
-];
+const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens"];
 
 export function MenuDraftRoute(
   props: Readonly<{ organisationId: string }>,
@@ -116,6 +320,7 @@ export function MenuDraftRoute(
   const blocker = useBlocker(hasUnsyncedMenu.bind(null, client));
   const location = useLocation();
   const navigate = useNavigate();
+  const messages = useMessages(MESSAGES);
   // With the chat open, the address of the page beside it names the sheet,
   // so the canvas and an open sheet stay while the chat opens and closes.
   const page = pageAddress(location);
@@ -126,17 +331,17 @@ export function MenuDraftRoute(
     void navigate(link.to, { state: link.state });
   };
   // The canvas is the Menus page; these open the sheets over it.
-  const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label="Menu views">
-    {MENU_SHEETS.map((entry) => <button
-      key={entry.id}
+  const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
+    {MENU_SHEETS.map((id) => <button
+      key={id}
       type="button"
-      aria-pressed={sheet === entry.id}
-      onClick={() => open(sheet === entry.id ? null : entry.id)}
+      aria-pressed={sheet === id}
+      onClick={() => open(sheet === id ? null : id)}
     >
-      {entry.label}
+      {messages.sheets[id]}
     </button>)}
   </nav>;
-  const label = MENU_SHEETS.find((entry) => entry.id === sheet)?.label ?? "";
+  const label = sheet === null ? "" : messages.sheets[sheet];
   // The Portal's side drawer, from the inline end over the canvas: Escape,
   // the close button and a click beside it go back to the canvas.
   const sheetView = sheet === null ? null : <SideDrawer
@@ -162,7 +367,7 @@ export function MenuDraftRoute(
         onScreens={() => open("screens")}
       />
       {blocker.state === "blocked" ? (
-        <DraftLeaveDialog blocker={blocker} draftName="menu draft" />
+        <DraftLeaveDialog blocker={blocker} title={messages.leaveMenuDraft} />
       ) : null}
     </div>
   );
@@ -190,34 +395,37 @@ function MenuDraftEditor(
   React.useEffect(loadCafeMenuOptions.bind(null, props.organisationId, setOptions), [props.organisationId]);
   const products = options.kind === "ready" ? options.products : [];
   const readOnly = view.access === "read" || view.kind === "failed";
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
   return <section ref={surface} className="content-studio-menu">
     <DraftMousePointers participants={menuPresenceViews(view)} />
     <header className="content-studio-header">
       <input
         className="content-studio-menu-title"
-        aria-label="Menu title"
+        aria-label={messages.menuTitle}
         value={view.draft.title}
         maxLength={MENU_TEXT_LIMIT}
         readOnly={readOnly}
         onChange={renameMenu.bind(null, client)}
       />
       <div className="content-studio-status">
-        <span className="description-draft-sync-status" data-state={view.kind}>{menuConnectionLabel(view)}</span>
+        <span className="description-draft-sync-status" data-state={view.kind}>{menuConnectionLabel(view, messages, cafe.saved, common.workState.failed)}</span>
         <DraftParticipants participants={menuPresenceViews(view)} />
       </div>
     </header>
     <div className="content-studio-menu-toolbar">
-      <span>{view.draft.sections.length} sections · {view.draft.items.length} items</span>
+      <span>{messages.sectionsAndItems(view.draft.sections.length, view.draft.items.length)}</span>
       <Button
         variant="secondary"
         disabled={readOnly || view.draft.sections.length >= MENU_SECTION_LIMIT}
         onClick={addMenuSection.bind(null, client, view.draft)}
       >
-        Add section
+        {messages.addSection}
       </Button>
     </div>
     {view.draft.sections.length === 0 ? (
-      <p className="content-studio-menu-empty">No sections yet.</p>
+      <p className="content-studio-menu-empty">{messages.noSections}</p>
     ) : null}
     <div className="content-studio-menu-board">
       {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
@@ -274,24 +482,25 @@ function MenuPublishPanel(props: Readonly<{
   };
   const published = props.options.kind === "ready" ? props.options.published : null;
   const shopUrl = props.options.kind === "ready" ? props.options.shopUrl : null;
+  const messages = useMessages(MESSAGES);
   return <div className="content-studio-review content-studio-publish">
     <div>
-      <h3>Publish</h3>
+      <h3>{messages.publish}</h3>
       <p>
         {published === null
-          ? "The shop shows no items yet."
-          : `The shop shows revision ${published.revision} with ${published.entries} items.`}
+          ? messages.shopShowsNothing
+          : messages.shopShows(published.revision, published.entries)}
       </p>
       {shopUrl === null ? null : <a className="content-studio-shop-link" href={shopUrl} target="_blank" rel="noopener noreferrer">
-        Open shop
+        {messages.openShop}
       </a>}
     </div>
     {props.options.kind === "ready" ? <MenuHoursEditor hours={hours} setHours={setHours} /> : null}
     <Button variant="primary" disabled={!props.canPublish || props.state.kind === "publishing"} onClick={publish}>
-      {props.state.kind === "publishing" ? "Publishing…" : "Publish items"}
+      {props.state.kind === "publishing" ? messages.publishing : messages.publishItems}
     </Button>
     {props.state.kind === "published" ? <p className="content-studio-published" role="status">
-      Published revision {props.state.revision} with {props.state.entries} items. Customers see it within a few seconds.
+      {messages.published(props.state.revision, props.state.entries)}
     </p> : null}
     {props.state.kind === "failed" ? <p className="description-draft-error" role="alert">{props.state.message}</p> : null}
   </div>;
@@ -310,17 +519,19 @@ function ShopNamePanel(props: Readonly<{
   const [name, setName] = React.useState(props.address.name ?? "");
   const [state, setState] = React.useState<ShopNameSaveState>({ kind: "idle" });
   const unchanged = name === (props.address.name ?? "");
+  const messages = useMessages(MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
   const save = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void saveShopName(props.organisationId, name, setState, props.setOptions);
   };
   return <form className="content-studio-review content-studio-shop-name" onSubmit={save}>
     <div>
-      <h3>Shop address</h3>
+      <h3>{messages.shopAddress}</h3>
       <label className="content-studio-shop-address">
         <span aria-hidden="true">{props.address.prefix}</span>
         <input
-          aria-label="Shop name"
+          aria-label={messages.shopName}
           value={name}
           maxLength={30}
           autoCapitalize="none"
@@ -336,14 +547,14 @@ function ShopNamePanel(props: Readonly<{
         <span aria-hidden="true">{props.address.suffix}</span>
       </label>
       <p id="content-studio-shop-address-rule" className="content-studio-shop-rule">
-        3 to 30 lowercase letters, digits and hyphens. An earlier address keeps working.
+        {messages.shopNameRule}
       </p>
     </div>
     <Button variant="secondary" type="submit" disabled={unchanged || name.length === 0 || state.kind === "saving"}>
-      {state.kind === "saving" ? "Saving…" : "Save address"}
+      {state.kind === "saving" ? cafe.saving : messages.saveAddress}
     </Button>
     {state.kind === "saved" ? <p className="content-studio-published" role="status">
-      Saved. The QR code on your screens shows the new address within a few seconds.
+      {messages.addressSaved}
     </p> : null}
     {state.kind === "failed" ? <p className="description-draft-error" role="alert">{state.message}</p> : null}
   </form>;
@@ -372,26 +583,24 @@ async function saveShopName(
   } catch (error) {
     const refused = controlRefusal(error);
     setState(refused === null
-      ? { kind: "failed", message: "The address did not save. Check your connection, then try again." }
+      ? { kind: "failed", message: studioMessages().addressNotSavedConnection }
       : { kind: "failed", message: shopNameFailure(isRecord(refused.body) ? refused.body.error : undefined) });
   }
 }
 
 function shopNameFailure(error: unknown): string {
-  switch (error) {
-    case "shop_name_invalid":
-      return "Use 3 to 30 lowercase letters, digits and single hyphens. Start with a letter.";
-    case "shop_name_reserved":
-      return "This name is reserved. Choose another name.";
-    case "shop_name_taken":
-      return "Another shop uses this name. Choose another name.";
-    case "shop_name_limit":
-      return "Your shop has used five names, which is the most it can hold.";
-    case "organisation_role_insufficient":
-      return "Only an owner or an admin can change the shop address.";
-    default:
-      return "The address did not save. Try again.";
-  }
+  const messages = studioMessages();
+  return (
+    wordsForCode(messages.shopNameFailure, error) ?? messages.addressNotSaved
+  );
+}
+
+/** The words of a refusal code that the catalogue knows, else null. */
+function wordsForCode(
+  words: Readonly<Record<string, string>>,
+  code: unknown,
+): string | null {
+  return Object.entries(words).find(([key]) => key === code)?.[1] ?? null;
 }
 
 function loadCafeMenuOptions(
@@ -412,29 +621,20 @@ function loadCafeMenuOptions(
   };
 }
 
-const HOUR_DAY_LABELS: Readonly<Record<MenuHourDay, string>> = {
-  mon: "Mon",
-  tue: "Tue",
-  wed: "Wed",
-  thu: "Thu",
-  fri: "Fri",
-  sat: "Sat",
-  sun: "Sun",
-};
-
 /** All day, or repeating hours on the shop's clock. Each slot ends the day it starts. */
 function MenuHoursEditor(props: Readonly<{
   hours: MenuHours | null;
   setHours: (hours: MenuHours | null) => void;
 }>): React.ReactNode {
   const { hours, setHours } = props;
+  const messages = useMessages(MESSAGES);
   const newSlot = { days: [...MENU_HOUR_DAYS], startsAt: "07:00", endsAt: "11:00" };
   const setSlot = (index: number, slot: MenuHours["slots"][number]): void => {
     if (hours !== null)
       setHours({ ...hours, slots: hours.slots.map((current, at) => at === index ? slot : current) });
   };
   return <fieldset className="content-studio-hours">
-    <legend>Serving hours</legend>
+    <legend>{messages.servingHours}</legend>
     <label>
       <input
         type="checkbox"
@@ -443,11 +643,11 @@ function MenuHoursEditor(props: Readonly<{
           ? null
           : { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, slots: [newSlot] })}
       />
-      All day
+      {messages.allDay}
     </label>
     {hours === null ? null : <>
-      <p>Times are in {hours.timeZone}. Customers cannot order outside these hours.</p>
-      {hours.slots.map((slot, index) => <div key={index} className="content-studio-hours-slot" role="group" aria-label={`Hours ${index + 1}`}>
+      <p>{messages.hoursNote(hours.timeZone)}</p>
+      {hours.slots.map((slot, index) => <div key={index} className="content-studio-hours-slot" role="group" aria-label={messages.hoursSlot(index + 1)}>
         <div className="content-studio-hours-days">
           {MENU_HOUR_DAYS.map((day) => <label key={day}>
             <input
@@ -459,17 +659,17 @@ function MenuHoursEditor(props: Readonly<{
                   candidate === day ? event.target.checked : slot.days.includes(candidate)),
               })}
             />
-            {HOUR_DAY_LABELS[day]}
+            {messages.days[day]}
           </label>)}
         </div>
-        <label>From <input type="time" value={slot.startsAt} onChange={(event) => setSlot(index, { ...slot, startsAt: event.target.value })} /></label>
-        <label>To <input type="time" value={slot.endsAt === "24:00" ? "23:59" : slot.endsAt} onChange={(event) => setSlot(index, { ...slot, endsAt: event.target.value })} /></label>
+        <label>{messages.from} <input type="time" value={slot.startsAt} onChange={(event) => setSlot(index, { ...slot, startsAt: event.target.value })} /></label>
+        <label>{messages.to} <input type="time" value={slot.endsAt === "24:00" ? "23:59" : slot.endsAt} onChange={(event) => setSlot(index, { ...slot, endsAt: event.target.value })} /></label>
         {hours.slots.length === 1 ? null : <Button
           variant="secondary"
           onClick={() => setHours({ ...hours, slots: hours.slots.filter((_, at) => at !== index) })}
-        >Remove</Button>}
+        >{messages.remove}</Button>}
       </div>)}
-      <Button variant="secondary" onClick={() => setHours({ ...hours, slots: [...hours.slots, newSlot] })}>Add hours</Button>
+      <Button variant="secondary" onClick={() => setHours({ ...hours, slots: [...hours.slots, newSlot] })}>{messages.addHours}</Button>
     </>}
   </fieldset>;
 }
@@ -532,7 +732,7 @@ async function publishCafeMenu(
   } catch (error) {
     const refused = controlRefusal(error);
     setPublication(refused === null
-      ? { kind: "failed", message: "The items could not be published. Check your connection, then try again." }
+      ? { kind: "failed", message: studioMessages().notPublishedConnection }
       : { kind: "failed", message: publicationFailure(refused.status, refused.body) });
   }
 }
@@ -550,24 +750,19 @@ async function readSavedMenu(
 }
 
 function publicationFailure(status: number, raw: unknown): string {
+  const messages = studioMessages();
   const error = isRecord(raw) ? raw.error : undefined;
-  if (status === 403) return "Only an owner or an admin can publish the items.";
-  switch (error) {
-    case "menu_draft_changed":
-      return "Someone changed the items while you published. Wait for Saved, then publish again.";
-    case "menu_items_not_sellable": {
-      const items = isRecord(raw) && Array.isArray(raw.items) ? raw.items.filter(isMenuText) : [];
-      return `The café does not sell ${items.join(", ")}. Remove these items, or add them again from the product list.`;
-    }
-    case "menu_draft_empty":
-      return "Add at least one item, then publish.";
-    case "cafe_storefront_missing":
-      return "This shop has no café pickup storefront, so it cannot show the items.";
-    case "menu_publication_conflict":
-      return "The shop changed while you published. Publish again.";
-    default:
-      return "The items could not be published. Try again.";
+  if (status === 403) return messages.publishOnlyAdmin;
+  if (error === "menu_items_not_sellable") {
+    const items =
+      isRecord(raw) && Array.isArray(raw.items)
+        ? raw.items.filter(isMenuText)
+        : [];
+    return messages.notSellable(items);
   }
+  return (
+    wordsForCode(messages.publicationFailure, error) ?? messages.notPublished
+  );
 }
 
 function isMenuText(value: unknown): value is string {
@@ -583,18 +778,19 @@ function MenuReviewPanel(props: Readonly<{
   canReview: boolean;
   onReview: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return <div className="content-studio-review">
     <div>
-      <h3>Review snapshot</h3>
-      <p>A copy of the saved items. It does not publish them.</p>
+      <h3>{messages.reviewSnapshot}</h3>
+      <p>{messages.reviewNote}</p>
     </div>
     <Button variant="secondary" disabled={!props.canReview || props.state.kind === "loading"} onClick={props.onReview}>
-      {props.state.kind === "loading" ? "Saving snapshot…" : "Save snapshot"}
+      {props.state.kind === "loading" ? messages.savingSnapshot : messages.saveSnapshot}
     </Button>
     {props.state.kind === "ready" ? <div className="content-studio-reviewed">
-      <strong>Revision {props.state.review.documentRevision}</strong>
+      <strong>{messages.revision(props.state.review.documentRevision)}</strong>
       <span>{props.state.review.draft.title}</span>
-      <p>{props.state.review.draft.sections.length} sections · {props.state.review.draft.items.length} items</p>
+      <p>{messages.sectionsAndItems(props.state.review.draft.sections.length, props.state.review.draft.items.length)}</p>
     </div> : null}
     {props.state.kind === "failed" ? <p className="description-draft-error">{props.state.message}</p> : null}
   </div>;
@@ -613,7 +809,7 @@ async function requestMenuReview(
     if (review === null) throw new Error("review unavailable");
     setReview({ kind: "ready", review });
   } catch {
-    setReview({ kind: "failed", message: "The saved items could not be frozen. Wait for Saved, then try again." });
+    setReview({ kind: "failed", message: studioMessages().notFrozen });
   }
 }
 
@@ -624,8 +820,9 @@ function renderMenuSection(
   products: readonly CafeMenuProduct[],
   section: MenuSection,
 ): React.ReactNode {
+  const messages = studioMessages();
   const items = draft.items.filter(menuItemInSection.bind(null, section.id));
-  const additions = [{ value: "", label: products.length === 0 ? "No products to add" : "Add item…" }, ...products.map(productItem)];
+  const additions = [{ value: "", label: products.length === 0 ? messages.noProducts : messages.addItem }, ...products.map(productItem)];
   return <div
     key={section.id}
     className="content-studio-menu-section"
@@ -642,12 +839,12 @@ function renderMenuSection(
         disabled={readOnly || draft.items.length >= MENU_ITEM_LIMIT || products.length === 0}
         onValueChange={addMenuProduct.bind(null, client, products, section.id, items.length)}
       >
-        <Select.Trigger aria-label={`Add an item to ${section.title}`} className="content-studio-menu-add"><Select.Value /></Select.Trigger>
+        <Select.Trigger aria-label={messages.addItemTo(section.title)} className="content-studio-menu-add"><Select.Value /></Select.Trigger>
         <Select.Popup>{additions.map(renderMenuSelectItem)}</Select.Popup>
       </Select.Root>
     </div>
     <div className="content-studio-menu-items">
-      {items.length === 0 ? <p className="content-studio-menu-empty">No items.</p> : null}
+      {items.length === 0 ? <p className="content-studio-menu-empty">{messages.noItems}</p> : null}
       {items.map(renderMenuItem.bind(null, client, draft, readOnly, products))}
     </div>
   </div>;
@@ -660,6 +857,7 @@ function renderMenuItem(
   products: readonly CafeMenuProduct[],
   item: MenuItem,
 ): React.ReactNode {
+  const messages = studioMessages();
   const photo = products.find((product) => product.productId === item.productId)?.image ?? null;
   return <article
     key={item.id}
@@ -672,14 +870,14 @@ function renderMenuItem(
     <span className="content-studio-menu-grip" aria-hidden="true">⋮⋮</span>
     <ProductThumb title={item.displayName} imageUrl={photo?.url} size="row" />
     <input
-      aria-label={`Name of ${item.displayName}`}
+      aria-label={messages.nameOf(item.displayName)}
       value={item.displayName}
       maxLength={MENU_TEXT_LIMIT}
       readOnly={readOnly}
       onChange={editMenuItemName.bind(null, client, item)}
     />
     <textarea
-      aria-label={`Description of ${item.displayName}`}
+      aria-label={messages.descriptionOf(item.displayName)}
       rows={2}
       value={item.description}
       maxLength={MENU_TEXT_LIMIT}
@@ -693,12 +891,12 @@ function renderMenuItem(
         disabled={readOnly}
         onValueChange={moveMenuItemToSection.bind(null, client, draft, item)}
       >
-        <Select.Trigger aria-label={`Section for ${item.displayName}`}><Select.Value /></Select.Trigger>
+        <Select.Trigger aria-label={messages.sectionFor(item.displayName)}><Select.Value /></Select.Trigger>
         <Select.Popup>{draft.sections.map(renderMenuSectionOption)}</Select.Popup>
       </Select.Root>
     </div>
-    <Button variant="secondary" aria-label={`Remove ${item.displayName}`} disabled={readOnly} onClick={deleteMenuItem.bind(null, client, item.id)}>
-      Remove
+    <Button variant="secondary" aria-label={messages.removeItem(item.displayName)} disabled={readOnly} onClick={deleteMenuItem.bind(null, client, item.id)}>
+      {messages.remove}
     </Button>
   </article>;
 }
@@ -752,7 +950,7 @@ function renameMenu(client: React.RefObject<MenuDraftClient | null>, event: Reac
 function addMenuSection(client: React.RefObject<MenuDraftClient | null>, draft: MenuDraftSnapshot): void {
   client.current?.addSection({
     id: `section_${crypto.randomUUID().replaceAll("-", "")}`,
-    title: `Section ${draft.sections.length + 1}`,
+    title: studioMessages().newSection(draft.sections.length + 1),
     order: draft.sections.length,
   });
 }
@@ -860,18 +1058,21 @@ function menuPresenceView(participant: MenuDraftView["participants"][number]): D
   return { ...participant, selection: null };
 }
 
-function menuConnectionLabel(view: MenuDraftView): string {
+function menuConnectionLabel(
+  view: MenuDraftView,
+  messages: Messages,
+  saved: string,
+  failed: string,
+): string {
   switch (view.kind) {
     case "connecting":
-      return "Connecting";
     case "reconnecting":
-      return "Reconnecting";
     case "syncing":
-      return "Saving";
+      return messages.connection[view.kind];
     case "synced":
-      return "Saved";
+      return saved;
     case "failed":
-      return "Needs attention";
+      return failed;
     default:
       return assertNever(view, "Unexpected content studio state");
   }

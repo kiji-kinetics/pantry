@@ -7,12 +7,100 @@ import {
   type MailSupplierCandidate,
 } from "@kiji-kinetics/control-api";
 import { isRecord, assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { mailAnswer } from "./api";
 import {
   parseRelationshipPreview,
   parseSuppliers,
 } from "@kiji-kinetics/control-api/portal/mail-relationship";
+import { inboxText } from "./inbox-messages";
+
+const RELATIONSHIP_TEXT = defineMessages({
+  en: {
+    cancel: "Cancel correction",
+    rejectProposal: "Reject proposal",
+    close: "Close correction",
+    choose:
+      "Choose a supplier registered to this sender, then enter its purchase request reference. This changes this reply's association.",
+    noSupplier:
+      "No authorized supplier matches this sender. Update Supplier Directory before trying again.",
+    supplierRecord: "Supplier record",
+    reference: "Purchase request reference",
+    preview: "Preview purchasing link",
+    evidence: "Current purchasing evidence",
+    purchaseRequest: (id: string) => `· Purchase request ${id}`,
+    writeReplacement:
+      "Write a replacement reply using these facts. The recipient and conversation stay fixed. Saving requires a new review before sending.",
+    replacement: "Replacement reply",
+    save: "Save corrected draft",
+    pending: {
+      loading: "Reading current purchasing records…",
+      saving: "Saving the corrected reply…",
+      rejecting: "Rejecting the proposal…",
+    },
+    sessionExpired: "Your control session expired. Sign in again.",
+    unreadable: "Could not read the purchasing response.",
+    problem: {
+      unconfirmed:
+        "Gmail did not confirm this correction. The earlier reply is blocked from sending. Check Gmail, then reject this proposal.",
+      stale:
+        "The draft or purchasing records changed. Preview the link again before saving.",
+      replyRequired:
+        "Write a replacement reply for the corrected purchasing evidence.",
+      needsReview:
+        "Choose a supplier registered to this sender and one of its current purchase requests.",
+      other:
+        "Purchasing correction is unavailable. Check mailbox access, purchasing access, and the proposal's state, then refresh work.",
+    },
+    failed: "Purchasing correction failed. Select Refresh, then try again.",
+  },
+  ja: {
+    cancel: "修正をキャンセル",
+    rejectProposal: "提案を却下",
+    close: "修正を閉じる",
+    choose:
+      "この送信者に登録された仕入れ先を選び、その発注依頼の番号を入力してください。この返信の紐付けが変わります。",
+    noSupplier:
+      "この送信者に一致する、許可済みの仕入れ先はありません。仕入れ先の一覧を更新してから、もう一度お試しください。",
+    supplierRecord: "仕入れ先の記録",
+    reference: "発注依頼の番号",
+    preview: "仕入れの紐付けをプレビュー",
+    evidence: "現在の仕入れの根拠",
+    purchaseRequest: (id) => `· 発注依頼 ${id}`,
+    writeReplacement:
+      "これらの事実を使って、差し替えの返信を書いてください。宛先と会話は変わりません。保存すると、送信の前にもう一度確認が必要になります。",
+    replacement: "差し替えの返信",
+    save: "修正した下書きを保存",
+    pending: {
+      loading: "現在の仕入れの記録を読み込み中…",
+      saving: "修正した返信を保存中…",
+      rejecting: "提案を却下中…",
+    },
+    sessionExpired:
+      "セッションの期限が切れました。もう一度ログインしてください。",
+    unreadable: "仕入れの応答を読み込めませんでした。",
+    problem: {
+      unconfirmed:
+        "Gmail はこの修正を確認できませんでした。以前の返信は送信できないようにしています。Gmail を確認してから、この提案を却下してください。",
+      stale:
+        "下書きか仕入れの記録が変わりました。保存する前に、紐付けをもう一度プレビューしてください。",
+      replyRequired:
+        "修正した仕入れの根拠に合わせて、差し替えの返信を書いてください。",
+      needsReview:
+        "この送信者に登録された仕入れ先と、その現在の発注依頼の1つを選んでください。",
+      other:
+        "仕入れの修正を使えません。メールボックスと仕入れへのアクセス、提案の状態を確認してから、作業を更新してください。",
+    },
+    failed:
+      "仕入れの修正に失敗しました。「更新」を選んでから、もう一度お試しください。",
+  },
+});
+
+function relationshipText(): (typeof RELATIONSHIP_TEXT)["en"] {
+  return RELATIONSHIP_TEXT[portalLanguage()];
+}
 
 // Purchasing facts and unsaved text live only in this mounted conversation.
 type State =
@@ -142,6 +230,7 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
   };
   render(): React.ReactNode {
     const state = this.state;
+    const text = relationshipText();
     return (
       <div
         className="mail-relationship-correction email-review-edit"
@@ -154,36 +243,30 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
         ) : null}
         {state.kind === "loading" ? (
           <button type="button" onClick={this.close}>
-            Cancel correction
+            {text.cancel}
           </button>
         ) : null}
         {state.kind === "failed" ? (
           <>
             <p role="alert">{state.message}</p>
             <button type="button" onClick={this.reject}>
-              Reject proposal
+              {text.rejectProposal}
             </button>
             <button type="button" onClick={this.close}>
-              Close correction
+              {text.close}
             </button>
           </>
         ) : null}
         {state.kind === "selecting" ? (
           <form onSubmit={this.select}>
-            <h5>Correct purchasing link</h5>
-            <p>
-              Choose a supplier registered to this sender, then enter its
-              purchase request reference. This changes this reply's association.
-            </p>
+            <h5>{inboxText().correctPurchasingLink}</h5>
+            <p>{text.choose}</p>
             {state.suppliers.length === 0 ? (
-              <p>
-                No authorized supplier matches this sender. Update Supplier
-                Directory before trying again.
-              </p>
+              <p>{text.noSupplier}</p>
             ) : (
               <>
                 <label>
-                  <span>Supplier record</span>
+                  <span>{text.supplierRecord}</span>
                   <Select.Root
                     name="supplier"
                     required
@@ -199,7 +282,7 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
                   </Select.Root>
                 </label>
                 <label>
-                  <span>Purchase request reference</span>
+                  <span>{text.reference}</span>
                   <input
                     name="purchaseRequestId"
                     maxLength={256}
@@ -208,18 +291,18 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
                   />
                 </label>
                 <button className="connection-primary-action" type="submit">
-                  Preview purchasing link
+                  {text.preview}
                 </button>
               </>
             )}
             <button type="button" onClick={this.close}>
-              Cancel correction
+              {text.cancel}
             </button>
           </form>
         ) : null}
         {state.kind === "reviewing" ? (
           <form onSubmit={this.save}>
-            <h5 tabIndex={-1}>Current purchasing evidence</h5>
+            <h5 tabIndex={-1}>{text.evidence}</h5>
             <p>
               <a
                 href={this.props.supplierHref(state.preview.supplierId)}
@@ -228,24 +311,20 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
               >
                 {state.preview.supplierName}
               </a>{" "}
-              · Purchase request {state.preview.purchaseRequestId}
+              {text.purchaseRequest(state.preview.purchaseRequestId)}
             </p>
             <dl>{state.preview.facts.map(renderFact)}</dl>
-            <p>
-              Write a replacement reply using these facts. The recipient and
-              conversation stay fixed. Saving requires a new review before
-              sending.
-            </p>
+            <p>{text.writeReplacement}</p>
             <label>
-              <span>Replacement reply</span>
+              <span>{text.replacement}</span>
               <textarea name="body" rows={8} maxLength={20_000} required />
             </label>
             <div className="connection-actions">
               <button className="connection-primary-action" type="submit">
-                Save corrected draft
+                {text.save}
               </button>
               <button type="button" onClick={this.close}>
-                Cancel correction
+                {text.cancel}
               </button>
             </div>
           </form>
@@ -258,13 +337,14 @@ export class MailRelationshipCorrection extends React.Component<Props, State> {
 function pendingMessage(
   kind: "loading" | "saving" | "rejecting",
 ): string {
+  const text = relationshipText().pending;
   switch (kind) {
     case "loading":
-      return "Reading current purchasing records…";
+      return text.loading;
     case "saving":
-      return "Saving the corrected reply…";
+      return text.saving;
     case "rejecting":
-      return "Rejecting the proposal…";
+      return text.rejecting;
     default:
       return assertNever(kind);
   }
@@ -304,7 +384,7 @@ async function relationshipRequest(
   signal: AbortSignal,
 ): Promise<Record<string, unknown>> {
   if (!document.cookie.split("; ").some(isCsrfCookie))
-    throw new Error("Your control session expired. Sign in again.");
+    throw new Error(relationshipText().sessionExpired);
   const response = await mailAnswer(
     controlWrite(
       `/v1/control/organisations/${encodeURIComponent(props.organisationId)}/email-replies/${encodeURIComponent(props.proposalId)}/${action}`,
@@ -314,8 +394,7 @@ async function relationshipRequest(
     ),
   );
   const raw = response.raw;
-  if (!isRecord(raw))
-    throw new Error("Could not read the purchasing response.");
+  if (!isRecord(raw)) throw new Error(relationshipText().unreadable);
   if (!response.ok) throw new Error(relationshipProblem(raw.error));
   return raw;
 }
@@ -325,22 +404,18 @@ function isCsrfCookie(value: string): boolean {
 }
 
 function relationshipProblem(code: unknown): string {
-  if (code === "email_relationship_save_unconfirmed")
-    return "Gmail did not confirm this correction. The earlier reply is blocked from sending. Check Gmail, then reject this proposal.";
+  const text = relationshipText().problem;
+  if (code === "email_relationship_save_unconfirmed") return text.unconfirmed;
   if (
     code === "email_reply_edit_stale" ||
     code === "email_reply_challenge_stale"
   )
-    return "The draft or purchasing records changed. Preview the link again before saving.";
-  if (code === "email_relationship_reply_required")
-    return "Write a replacement reply for the corrected purchasing evidence.";
-  if (code === "email_supplier_needs_review")
-    return "Choose a supplier registered to this sender and one of its current purchase requests.";
-  return "Purchasing correction is unavailable. Check mailbox access, purchasing access, and the proposal's state, then refresh work.";
+    return text.stale;
+  if (code === "email_relationship_reply_required") return text.replyRequired;
+  if (code === "email_supplier_needs_review") return text.needsReview;
+  return text.other;
 }
 
 function problem(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Purchasing correction failed. Select Refresh, then try again.";
+  return error instanceof Error ? error.message : relationshipText().failed;
 }

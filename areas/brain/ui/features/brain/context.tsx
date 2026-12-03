@@ -2,6 +2,32 @@ import React from "react";
 import { ChevronRight } from "lucide-react";
 
 import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+
+const MESSAGES = defineMessages({
+  en: {
+    relatedCases: "Related Cases",
+    discovery: "Context discovery",
+    onScreen: "On screen",
+    context: "Context",
+    noAccess:
+      "A related record gives no access: each reader sees only the records that they may read.",
+    unavailable: "The pages of this workspace are not available here.",
+    pages: "Pages that show Case context",
+  },
+  ja: {
+    relatedCases: "関連するケース",
+    discovery: "コンテキストの検出",
+    onScreen: "画面上の情報",
+    context: "コンテキスト",
+    noAccess:
+      "関連する記録があっても、アクセス権は付きません。各自が読める記録だけを表示します。",
+    unavailable: "このワークスペースのページは、ここでは表示できません。",
+    pages: "ケースのコンテキストを表示するページ",
+  },
+});
 
 /**
  * The pages that own the inspection of Case context. The Brain page reads
@@ -34,45 +60,45 @@ export function ContextView(props: {
   readonly links: ContextLinks | null;
   readonly onOpenPage: (href: string) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
+  // Each entry names the page that owns it.
+  const access = workspacePageText("access", language).title;
+  const integrations = workspacePageText("integrations", language).title;
   const entries: readonly ContextEntry[] =
     props.links === null
       ? []
       : [
           {
             key: "related",
-            title: "Related Cases",
-            detail: "Access and data flow",
+            title: messages.relatedCases,
+            detail: access,
             href: props.links.relatedCasesHref,
           },
           {
             key: "discovery",
-            title: "Context discovery",
-            detail: "Integrations",
+            title: messages.discovery,
+            detail: integrations,
             href: props.links.discoveryHref,
           },
           {
             key: "on-screen",
-            title: "On screen",
-            detail: "Access and data flow",
+            title: messages.onScreen,
+            detail: access,
             href: props.links.onScreenHref,
           },
         ];
   return (
     <section className="brain-context" aria-labelledby="brain-context">
       <h2 className="visually-hidden" id="brain-context" tabIndex={-1}>
-        Context
+        {messages.context}
       </h2>
       {/* The one fact of this view: a relationship is not access. */}
-      <p className="brain-muted">
-        A related record gives no access: each reader sees only the records that
-        they may read.
-      </p>
+      <p className="brain-muted">{messages.noAccess}</p>
       {entries.length === 0 ? (
-        <p className="brain-kind-empty">
-          The pages of this workspace are not available here.
-        </p>
+        <p className="brain-kind-empty">{messages.unavailable}</p>
       ) : (
-        <ul className="brain-rows" aria-label="Pages that show Case context">
+        <ul className="brain-rows" aria-label={messages.pages}>
           {entries.map((entry) => (
             <li key={entry.key}>
               <a

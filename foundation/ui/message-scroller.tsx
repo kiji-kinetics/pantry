@@ -1,6 +1,19 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "./language-state";
 import "./agent-components.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    entries: (label: string) => `${label} entries`,
+    latest: "Latest messages",
+  },
+  ja: {
+    entries: (label) => `${label}の履歴`,
+    latest: "最新のメッセージ",
+  },
+});
 
 export type MessageScrollerProps = {
   readonly children: React.ReactNode;
@@ -83,6 +96,7 @@ export class MessageScroller extends React.Component<
   }
 
   render(): React.ReactNode {
+    const messages = MESSAGES[portalLanguage()];
     return (
       <div className={`message-scroller ${this.props.className ?? ""}`}>
         <div
@@ -97,7 +111,7 @@ export class MessageScroller extends React.Component<
             ref={this.content}
             className={`message-scroller-content ${this.props.contentClassName ?? ""}`}
             role="log"
-            aria-label={`${this.props.label} entries`}
+            aria-label={messages.entries(this.props.label)}
             aria-live="polite"
             aria-relevant="additions"
           >
@@ -107,7 +121,7 @@ export class MessageScroller extends React.Component<
         <div className="message-scroller-controls">
           <button
             type="button"
-            aria-label="Latest messages"
+            aria-label={messages.latest}
             className="message-scroller-latest"
             data-visible={!this.state.atEnd}
             aria-hidden={this.state.atEnd}

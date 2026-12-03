@@ -19,7 +19,9 @@ import {
   type TimeLanesTone,
   type TimeRange,
 } from "@kiji-kinetics/ui/index";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import { actOnBakeRun, readBakeRun, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./run-panel.css";
@@ -42,34 +44,17 @@ import "./run-panel.css";
 
 const REFRESH_MS = 3_000;
 
-const TASK_STATE: Readonly<Record<BakeRunTaskView["state"], string>> = {
-  planned: "Planned",
-  ready: "Next",
-  dispatched: "Sent",
-  accepted: "Accepted",
-  running: "Running",
-  completed: "Done",
-  rejected: "Refused",
-  failed: "Failed",
-};
+const SEEN: readonly BakeRunSeen[] = ["source", "tool", "destination", "lost"];
 
-const SEEN: readonly Readonly<{ value: BakeRunSeen; label: string }>[] = [
-  { value: "source", label: "On its source shelf" },
-  { value: "tool", label: "On the cobot's tool" },
-  { value: "destination", label: "On its destination shelf" },
-  { value: "lost", label: "Lost" },
-];
-
-const STATION: Readonly<Record<string, string>> = {
-  cold_rack: "Cold rack",
-  oven: "Oven",
-  cooling_rack: "Cooling rack",
-};
+type RunText = BakesText["run"];
 
 export function BakeRunPanel(
   props: Readonly<{ organisationId: string; proposalId: string }>,
 ): React.ReactNode {
   const { organisationId, proposalId } = props;
+  const language = useLanguage();
+  const text = useMessages(BAKES_MESSAGES).run;
+  const seenItems = SEEN.map((value) => ({ value, label: text.seen[value] }));
   const read = React.useCallback(
     (signal: AbortSignal) => readBakeRun(organisationId, proposalId, signal),
     [organisationId, proposalId],
@@ -86,9 +71,9 @@ export function BakeRunPanel(
   const [pieces, setPieces] = React.useState("");
   const [seen, setSeen] = React.useState<BakeRunSeen | null>(null);
   if (loaded.kind === "loading")
-    return <p className="bake-run-note">Reading the bake run.</p>;
+    return <p className="bake-run-note">{text.reading}</p>;
   if (loaded.kind === "failed")
-    return <p className="bake-run-note">The bake run could not be read.</p>;
+    return <p className="bake-run-note">{text.failed}</p>;
   const { run, access } = loaded.value;
   const state = act.state("run");
   const busy = state.kind === "running";
@@ -97,23 +82,17 @@ export function BakeRunPanel(
   // A failed task: the person says where the group is, and the run stops.
   const failed = run.view !== null && run.view.disposition !== null;
   return (
-    <section className="bake-run" aria-label="Bake run">
+    <section className="bake-run" aria-label={text.bakeRun}>
       <div className="bake-run-head">
-        <h3>{shadow ? "Shadow run" : "Bake run"}</h3>
+        <h3>{shadow ? text.shadowRun : text.bakeRun}</h3>
         <span className={`bake-run-state bake-run-state-${run.state}`}>
-          {/* English until the Bakes page has its phase (Plan 101). */}
-          {runStateWords(run, "en")}
+          {runStateWords(run, language)}
         </span>
       </div>
-      {shadow ? (
-        <p className="bake-run-note">
-          Shadow mode: Kiji Pantry sends nothing to the devices and changes no
-          stock. It matches each move of the cobots to the plan.
-        </p>
-      ) : null}
+      {shadow ? <p className="bake-run-note">{text.shadowNote}</p> : null}
       {run.problem === null ? null : (
         <p className="bake-run-alert" role="status">
-          The run did not start: {run.problem.message}
+          {text.notStarted(run.problem.message)}
         </p>
       )}
       {run.hold === null ? null : (
@@ -123,21 +102,23 @@ export function BakeRunPanel(
       )}
       {run.unloadRisk === null ? null : (
         <p className="bake-run-alert" role="status">
-          Over-bake risk: {run.unloadRisk.step} did not start within{" "}
-          {run.unloadRisk.graceSeconds} s after the bake ended. It was{" "}
-          {Math.round(run.unloadRisk.lateSeconds)} s late.
+          {text.overBake(
+            run.unloadRisk.step,
+            run.unloadRisk.graceSeconds,
+            Math.round(run.unloadRisk.lateSeconds),
+          )}
         </p>
       )}
       {run.settlements.length === 0 ? null : (
-        <ul className="bake-run-groups" aria-label="Settled holds">
+        <ul className="bake-run-groups" aria-label={text.settled}>
           {run.settlements.map((settled) => (
             <li key={settled.at}>
               <span>{settled.holdCode.replaceAll("_", " ")}</span>
               <span>
-                {settled.decision === "stop" ? "Stopped" : "Continued"}
+                {settled.decision === "stop" ? text.stopped : text.continued}
                 {settled.seen === null
                   ? ""
-                  : `; the mould group was ${SEEN.find((item) => item.value === settled.seen)?.label.toLowerCase() ?? settled.seen}`}
+                  : text.groupWas(text.seen[settled.seen])}
               </span>
             </li>
           ))}
@@ -150,7 +131,7 @@ export function BakeRunPanel(
             disabled={busy}
             onClick={() => send({ action: "stop" })}
           >
-            Stop watching
+            {text.stopWatching}
           </Button>
         </div>
       ) : null}
@@ -158,17 +139,17 @@ export function BakeRunPanel(
         <div className="bakes-actions">
           {run.state === "not_started" ? (
             <Button disabled={busy} onClick={() => send({ action: "start" })}>
-              Start the run
+              {text.start}
             </Button>
           ) : null}
           {run.state === "running" || run.state === "held" ? (
             <Button disabled={busy} onClick={() => send({ action: "pause" })}>
-              Pause
+              {text.pause}
             </Button>
           ) : null}
           {run.state === "paused" ? (
             <Button disabled={busy} onClick={() => send({ action: "resume" })}>
-              Resume
+              {text.resume}
             </Button>
           ) : null}
           {run.state === "held" && !failed ? (
@@ -176,27 +157,23 @@ export function BakeRunPanel(
               disabled={busy}
               onClick={() => send({ action: "settle", decision: "continue" })}
             >
-              Checked, continue
+              {text.continue}
             </Button>
           ) : null}
           {run.state === "held" && failed ? (
             <>
               <Select.Root
-                items={SEEN}
+                items={seenItems}
                 value={seen}
                 onValueChange={(value) => {
-                  const item = SEEN.find((entry) => entry.value === value);
-                  setSeen(item?.value ?? null);
+                  setSeen(SEEN.find((entry) => entry === value) ?? null);
                 }}
               >
-                <Select.Trigger
-                  size="sm"
-                  aria-label="Where is the mould group?"
-                >
-                  <Select.Value placeholder="Where is the mould group?" />
+                <Select.Trigger size="sm" aria-label={text.whereGroup}>
+                  <Select.Value placeholder={text.whereGroup} />
                 </Select.Trigger>
                 <Select.Popup>
-                  {SEEN.map((item) => (
+                  {seenItems.map((item) => (
                     <Select.Item key={item.value} value={item.value}>
                       {item.label}
                     </Select.Item>
@@ -211,7 +188,7 @@ export function BakeRunPanel(
                     send({ action: "settle", decision: "stop", seen });
                 }}
               >
-                Record and stop the run
+                {text.recordStop}
               </Button>
             </>
           ) : null}
@@ -223,7 +200,7 @@ export function BakeRunPanel(
               disabled={busy}
               onClick={() => send({ action: "stop" })}
             >
-              Stop the run
+              {text.stop}
             </Button>
           ) : null}
         </div>
@@ -237,7 +214,7 @@ export function BakeRunPanel(
           }}
         >
           <label className="bakes-field">
-            Good pieces after the release from the moulds
+            {text.goodPieces}
             <input
               inputMode="numeric"
               pattern="[0-9]*"
@@ -247,14 +224,13 @@ export function BakeRunPanel(
             />
           </label>
           <Button variant="primary" type="submit" disabled={busy}>
-            Add to the counter stock
+            {text.addToCounter}
           </Button>
         </form>
       ) : null}
       {run.check === null ? null : (
         <p className="bake-run-note">
-          {run.check.goodPieces} good pieces reached the counter stock (receipt{" "}
-          {run.check.receiptId}).
+          {text.checked(run.check.goodPieces, run.check.receiptId)}
         </p>
       )}
       {state.kind === "failed" ? (
@@ -264,15 +240,16 @@ export function BakeRunPanel(
       ) : null}
       {run.view === null ? null : (
         <>
-          <TaskGraph view={run.view} />
-          <RunTimeline run={run} view={run.view} />
-          <Positions view={run.view} />
+          <TaskGraph view={run.view} text={text} />
+          <RunTimeline run={run} view={run.view} text={text} />
+          <Positions view={run.view} text={text} />
         </>
       )}
       {run.shadow === null ? null : (
         <ObservedMoves
           matches={run.shadow.matches}
           unobserved={run.shadow.unobserved}
+          text={text}
         />
       )}
     </section>
@@ -280,11 +257,14 @@ export function BakeRunPanel(
 }
 
 /** The canvas: the run's tasks in their order, with each task's state. */
-function TaskGraph(props: Readonly<{ view: BakeRunView }>): React.ReactNode {
+function TaskGraph(
+  props: Readonly<{ view: BakeRunView; text: RunText }>,
+): React.ReactNode {
+  const { text } = props;
   return (
     <div className="bake-run-block">
-      <h4>Tasks</h4>
-      <ol className="bake-run-graph" aria-label="Task graph">
+      <h4>{text.tasks}</h4>
+      <ol className="bake-run-graph" aria-label={text.taskGraph}>
         {props.view.tasks.map((task) => (
           <li
             key={task.key}
@@ -292,7 +272,7 @@ function TaskGraph(props: Readonly<{ view: BakeRunView }>): React.ReactNode {
           >
             <span className="bake-run-node-title">{task.key}</span>
             <span className="bake-run-node-meta">
-              {task.sourceKey} · {TASK_STATE[task.state]}
+              {task.sourceKey} · {text.task[task.state]}
             </span>
           </li>
         ))}
@@ -314,9 +294,9 @@ const TONE: Readonly<Record<BakeRunTaskView["state"], TimeLanesTone>> = {
 
 /** The timeline: each device's planned and observed spans, in run time. */
 function RunTimeline(
-  props: Readonly<{ run: BakeRunRecord; view: BakeRunView }>,
+  props: Readonly<{ run: BakeRunRecord; view: BakeRunView; text: RunText }>,
 ): React.ReactNode {
-  const { run, view } = props;
+  const { run, view, text } = props;
   const origin = run.startedAt ?? 0;
   const at = (seconds: number) => origin + Math.round(seconds * 1_000);
   const [range, setRange] = React.useState<TimeRange | null>(null);
@@ -331,7 +311,7 @@ function RunTimeline(
       section: task.sourceKey,
       start: at(task.planned.startSeconds),
       end: at(task.planned.endSeconds),
-      title: `${task.key}, planned`,
+      title: text.plannedTitle(task.key),
       untitled: false,
       suffix: null,
       suffixTone: null,
@@ -341,7 +321,10 @@ function RunTimeline(
       parent: null,
       muted: true,
       card: {
-        meta: `Planned ${task.planned.startSeconds.toFixed(1)} s to ${task.planned.endSeconds.toFixed(1)} s`,
+        meta: text.plannedSpan(
+          task.planned.startSeconds.toFixed(1),
+          task.planned.endSeconds.toFixed(1),
+        ),
         steps: [],
         note: null,
         action: null,
@@ -359,7 +342,7 @@ function RunTimeline(
         end: at(Math.max(end, start)),
         title: task.key,
         untitled: false,
-        suffix: TASK_STATE[task.state],
+        suffix: text.task[task.state],
         suffixTone: TONE[task.state],
         tone: TONE[task.state],
         avatar: { tone: TONE[task.state], letter: "O" },
@@ -367,7 +350,10 @@ function RunTimeline(
         parent: null,
         muted: task.state === "completed",
         card: {
-          meta: `Observed ${start.toFixed(1)} s to ${task.observed.endSeconds === null ? "now" : `${task.observed.endSeconds.toFixed(1)} s`}`,
+          meta: text.observedSpan(
+            start.toFixed(1),
+            task.observed.endSeconds?.toFixed(1) ?? null,
+          ),
           steps: [],
           note: task.reason,
           action: null,
@@ -382,9 +368,9 @@ function RunTimeline(
   );
   return (
     <div className="bake-run-block">
-      <h4>Timeline</h4>
+      <h4>{text.timeline}</h4>
       <TimeLanes
-        label="Planned and observed tasks of each device"
+        label={text.lanes}
         sections={sections}
         items={items}
         bounds={[origin, at(last + 60)]}
@@ -394,8 +380,8 @@ function RunTimeline(
         legend={
           <TimeLanesKey
             owners={[
-              { tone: "grey", letter: "P", name: "Planned" },
-              { tone: "green", letter: "O", name: "Observed" },
+              { tone: "grey", letter: "P", name: text.planned },
+              { tone: "green", letter: "O", name: text.observed },
             ]}
             link={null}
           />
@@ -405,9 +391,9 @@ function RunTimeline(
   );
 }
 
-function signed(value: number | null): string {
-  if (value === null) return "no time yet";
-  return `${value >= 0 ? "+" : ""}${value.toFixed(1)} s`;
+function signed(value: number | null, text: RunText): string {
+  if (value === null) return text.noTime;
+  return text.seconds(`${value >= 0 ? "+" : ""}${value.toFixed(1)}`);
 }
 
 /** A shadow run's moves: each one's planned task and its time difference. */
@@ -415,28 +401,32 @@ function ObservedMoves(
   props: Readonly<{
     matches: readonly BakeShadowMatch[];
     unobserved: readonly string[];
+    text: RunText;
   }>,
 ): React.ReactNode {
+  const { text } = props;
   return (
     <div className="bake-run-block">
-      <h4>Observed moves</h4>
+      <h4>{text.moves}</h4>
       {props.matches.length === 0 ? (
-        <p className="bake-run-note">No move of the cobots yet.</p>
+        <p className="bake-run-note">{text.noMove}</p>
       ) : (
-        <ul className="bake-run-groups" aria-label="Observed moves">
+        <ul className="bake-run-groups" aria-label={text.moves}>
           {props.matches.map((match) => (
             <li key={`${match.sourceKey}/${match.observationId}`}>
-              <span>
-                {match.observationId} on {match.sourceKey}
-              </span>
+              <span>{text.moveOn(match.observationId, match.sourceKey)}</span>
               <span
                 className={
                   match.planned === null ? "bake-run-unknown" : undefined
                 }
               >
                 {match.planned === null
-                  ? "Not in the plan"
-                  : `${match.planned.key}${match.sameCobot === false ? ` (planned for ${match.planned.sourceKey})` : ""}: start ${signed(match.difference.startSeconds)}, end ${signed(match.difference.endSeconds)}`}
+                  ? text.notInPlan
+                  : text.difference(
+                      `${match.planned.key}${match.sameCobot === false ? text.plannedFor(match.planned.sourceKey) : ""}`,
+                      signed(match.difference.startSeconds, text),
+                      signed(match.difference.endSeconds, text),
+                    )}
               </span>
             </li>
           ))}
@@ -444,7 +434,7 @@ function ObservedMoves(
       )}
       {props.unobserved.length === 0 ? null : (
         <p className="bake-run-note">
-          Not seen yet: {props.unobserved.join(", ")}.
+          {text.notSeen(props.unobserved.join(", "))}
         </p>
       )}
     </div>
@@ -452,14 +442,17 @@ function ObservedMoves(
 }
 
 /** Where each mould group is, from the receipts. */
-function Positions(props: Readonly<{ view: BakeRunView }>): React.ReactNode {
+function Positions(
+  props: Readonly<{ view: BakeRunView; text: RunText }>,
+): React.ReactNode {
+  const { text } = props;
   return (
     <div className="bake-run-block">
-      <h4>Mould groups</h4>
+      <h4>{text.groups}</h4>
       <ul className="bake-run-groups">
         {props.view.groups.map((group) => (
           <li key={group.mouldGroup}>
-            <span>Group {group.mouldGroup}</span>
+            <span>{text.group(group.mouldGroup)}</span>
             <span
               className={
                 group.position.kind === "unknown"
@@ -468,10 +461,14 @@ function Positions(props: Readonly<{ view: BakeRunView }>): React.ReactNode {
               }
             >
               {group.position.kind === "place"
-                ? `${STATION[group.position.place.station] ?? group.position.place.station}, shelf ${group.position.place.shelf}`
+                ? text.shelf(
+                    text.station[group.position.place.station] ??
+                      group.position.place.station,
+                    group.position.place.shelf,
+                  )
                 : group.position.kind === "tool"
-                  ? `On the tool of ${group.position.sourceKey}`
-                  : "Unknown: a person must look"}
+                  ? text.onTool(group.position.sourceKey)
+                  : text.unknownPlace}
             </span>
           </li>
         ))}

@@ -16,6 +16,8 @@ import {
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import { assertNever } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COSTS_MESSAGES } from "./costs-messages";
 import {
   DocumentClient,
   webSocketUrl,
@@ -404,29 +406,31 @@ function failureRecovery(code: CostsSheetFailureCode): "retry" | "none" {
   }
 }
 
+/** Why the workbook paused, in the Portal's language when it paused. */
 function failureMessage(code: CostsSheetFailureCode): string {
+  const words = COSTS_MESSAGES[portalLanguage()].sync;
   switch (code) {
     case "access_revoked":
-      return "Your access to this workbook has ended.";
+      return words.accessRevoked;
     case "collection_limit":
-      return "This workbook reached the draft cell limit. Save or reset before editing more cells.";
+      return words.cellLimit;
     case "cell_invalid":
     case "record_conflict":
-      return "That cell edit could not be applied. Reload the page and try again.";
+      return words.cellRefused;
     case "room_full":
-      return "This workbook already has 20 connected sessions.";
+      return words.roomFull;
     case "storage_unavailable":
-      return "The shared workbook is temporarily unavailable. Your edits remain on this page.";
+      return words.unavailable;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
     case "invalid_document_shape":
     case "invalid_message":
-      return "The shared workbook lost sync. Your edits remain on this page.";
+      return words.lostSync;
     case "update_too_large":
     case "state_too_large":
     case "state_vector_too_large":
-      return "The shared workbook state is too large. Save or reset the sheet.";
+      return words.tooLarge;
     default:
       return assertNever(code, "Unexpected costs sheet failure code");
   }

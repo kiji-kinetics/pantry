@@ -14,6 +14,10 @@ import { AgentPermissionRequestPrompt } from "@kiji-kinetics/area-organisation-c
 import { HeldOutputPrompt } from "./held-output-prompt";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { PermissionRequestRows } from "./permission-request-queue";
+import { roleName } from "@kiji-kinetics/ui/role-names";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES } from "./access-messages";
 import "./permission-requests-drawer.css";
 
 type Props = Readonly<{
@@ -26,6 +30,9 @@ type Props = Readonly<{
 export default function PermissionRequestsDrawer(
   props: Props,
 ): React.ReactNode {
+  const language = useLanguage();
+  const messages = ACCESS_MESSAGES[language];
+  const words = messages.drawer;
   const dialog = React.useRef<HTMLDialogElement>(null);
   const headingId = React.useId();
   const [reviewed, setReviewed] = React.useState<string | null>(null);
@@ -50,11 +57,11 @@ export default function PermissionRequestsDrawer(
         }}
       >
         <header className="permission-requests-drawer-header">
-          <h2 id={headingId}>Permission requests</h2>
+          <h2 id={headingId}>{words.title}</h2>
           <button
             type="button"
             className="icon-button"
-            aria-label="Close"
+            aria-label={COMMON_MESSAGES[language].close}
             onClick={props.onClose}
           >
             <X size={18} aria-hidden="true" />
@@ -62,18 +69,15 @@ export default function PermissionRequestsDrawer(
         </header>
         <div className="permission-requests-drawer-body">
           {list === null ? (
-            <p className="permission-requests-drawer-note">Loading requests…</p>
+            <p className="permission-requests-drawer-note">{words.loading}</p>
           ) : list.requests.length + list.heldOutputs.length === 0 ? (
-            <p className="permission-requests-drawer-note">
-              No permission requests wait. When an agent needs a permission, its
-              request shows here and in the chat or Slack thread where it asked.
-            </p>
+            <p className="permission-requests-drawer-note">{words.none}</p>
           ) : (
             <>
               <p className="permission-requests-drawer-note">
                 {list.mayDecide || list.heldOutputs.length > 0
-                  ? "Agents asked for these items in a chat or a Slack thread. Review each request to allow or deny it."
-                  : "An owner or admin of this workspace must allow these requests."}
+                  ? words.reviewEach
+                  : messages.ownerMustAllowRequests}
               </p>
               <PermissionRequestRows
                 list={list}
@@ -93,6 +97,8 @@ export default function PermissionRequestsDrawer(
           access={props.access}
           onClose={setReviewed.bind(null, null)}
           onDecided={() => refreshPermissionRequests(props.organisationId)}
+          language={language}
+          roleName={roleName}
         />
       )}
       {reviewedHeld === null ? null : (

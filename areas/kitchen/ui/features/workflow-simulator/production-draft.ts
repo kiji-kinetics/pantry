@@ -44,6 +44,9 @@ import {
   compileWorkcellInput,
   type TransferInput,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
 
 // Financier production authoring. Edit production and chat both change the
 // draft through editProductionDraft and compile it with
@@ -95,8 +98,74 @@ export type PreparedProductionPreview = Readonly<{
     | Readonly<{ kind: "rejected"; message: string }>;
 }>;
 
-const DRAFT_CHANGED =
-  "Scenario draft changed. Preview it before applying or saving.";
+const DRAFT_TEXT = defineMessages({
+  en: {
+    changed: "Scenario draft changed. Preview it before applying or saving.",
+    prepareFirst: "Prepare a financier production run before editing it.",
+    batchTray: "Choose a batch and tray within this shift.",
+    alreadyRobot: "That tray already uses the Robot cold transfer.",
+    sixteen: "Assign at most sixteen cold-tray operations.",
+    notRobot: "That tray does not use the Robot cold transfer.",
+    removeLinks: "Remove dependent task links before clearing this tray.",
+    baker: (count: number) => `Choose a baker from 1 to ${count}.`,
+    stagingTime: "Enter an earliest staging time within this shift.",
+    once: "List each prerequisite once.",
+    noCycle:
+      "Choose prerequisites among this shift's other tasks, without a cycle.",
+    manualTask: "Choose a manual operation or transfer of this shift.",
+    bakerOrAny: (count: number) =>
+      `Choose a baker from 1 to ${count}, or any available baker.`,
+    taskStart: "Enter an earliest task start within this shift.",
+    taskChanged: "Task draft changed. Preview before applying.",
+    notOnCanvas: "That task is not on the canvas.",
+    arranged: "Canvas arrangement changed. Execution timing is unchanged.",
+    discarded: "Draft changes discarded. The applied run is unchanged.",
+    compiled:
+      "Draft compiled. Review its task count and assumptions, then apply or save this definition.",
+    persistentHost:
+      "This saved oven route requires the persistent production host.",
+    previewFirst: "Prepare and preview the production draft first.",
+    compileFirst: "Compile a preview before requesting replacement.",
+    alreadyApplied: "The preview is already the applied run.",
+    replacementFailed: "Unable to prepare the replacement.",
+  },
+  ja: {
+    changed:
+      "シナリオの下書きが変わりました。適用か保存の前にプレビューしてください。",
+    prepareFirst: "編集の前に、フィナンシェの製造の実行を準備してください。",
+    batchTray: "このシフト内のバッチと天板を選んでください。",
+    alreadyRobot: "その天板はすでにロボットの冷却搬送を使っています。",
+    sixteen: "冷却天板の操作は16件まで割り当てられます。",
+    notRobot: "その天板はロボットの冷却搬送を使っていません。",
+    removeLinks: "この天板を外す前に、依存する作業のつながりを外してください。",
+    baker: (count) => `作業者を1〜${count}から選んでください。`,
+    stagingTime: "このシフト内で準備の最早時刻を入力してください。",
+    once: "前提作業はそれぞれ1回だけ指定してください。",
+    noCycle:
+      "このシフトの他の作業から、循環しないように前提作業を選んでください。",
+    manualTask: "このシフトの手作業の操作か搬送を選んでください。",
+    bakerOrAny: (count) =>
+      `作業者を1〜${count}から選ぶか、空いている作業者を選んでください。`,
+    taskStart: "このシフト内で作業の最早開始を入力してください。",
+    taskChanged:
+      "作業の下書きが変わりました。適用の前にプレビューしてください。",
+    notOnCanvas: "その作業はキャンバスにありません。",
+    arranged: "キャンバスの配置を変えました。実行の時間は変わりません。",
+    discarded: "下書きの変更を破棄しました。適用済みの実行は変わりません。",
+    compiled:
+      "下書きをコンパイルしました。作業の数と想定を確認してから、この定義を適用か保存してください。",
+    persistentHost:
+      "この保存したオーブンのルートには常設の製造ホストが必要です。",
+    previewFirst: "まず製造の下書きを準備してプレビューしてください。",
+    compileFirst: "置き換えを求める前に、プレビューをコンパイルしてください。",
+    alreadyApplied: "プレビューはすでに適用済みの実行です。",
+    replacementFailed: "置き換えを準備できません。",
+  },
+});
+
+function draftText(): (typeof DRAFT_TEXT)["en"] {
+  return DRAFT_TEXT[portalLanguage()];
+}
 
 export function productionDraftSource(
   session: ProductionSession,
@@ -119,16 +188,15 @@ export function editProductionDraft(
 ): ProductionDraftResult {
   const source = productionDraftSource(session);
   if (source === null || session.data.kind !== "ready")
-    return rejected("Prepare a financier production run before editing it.");
+    return rejected(draftText().prepareFirst);
   const settings = source.settings;
   switch (edit.kind) {
     case "assign": {
       if (!traySlot(settings, edit.batchId, edit.tray))
-        return rejected("Choose a batch and tray within this shift.");
+        return rejected(draftText().batchTray);
       if (session.draft.some(hasId.bind(null, productionAssignmentId(edit))))
-        return rejected("That tray already uses the Robot cold transfer.");
-      if (session.draft.length >= 16)
-        return rejected("Assign at most sixteen cold-tray operations.");
+        return rejected(draftText().alreadyRobot);
+      if (session.draft.length >= 16) return rejected(draftText().sixteen);
       return assignmentsChanged(
         session,
         [
@@ -147,15 +215,13 @@ export function editProductionDraft(
     case "unassign": {
       const id = productionAssignmentId(edit);
       if (!session.draft.some(hasId.bind(null, id)))
-        return rejected("That tray does not use the Robot cold transfer.");
+        return rejected(draftText().notRobot);
       const tasks = trayTaskIds(edit.batchId, edit.tray);
       if (
         session.draft.some(dependsOnAny.bind(null, tasks)) ||
         session.manualTasks.some(dependsOnAny.bind(null, tasks))
       )
-        return rejected(
-          "Remove dependent task links before clearing this tray.",
-        );
+        return rejected(draftText().removeLinks);
       return assignmentsChanged(
         session,
         session.draft.filter(otherAssignment.bind(null, id)),
@@ -166,23 +232,22 @@ export function editProductionDraft(
     case "prerequisites":
     case "start": {
       const assignment = session.draft.find(hasId.bind(null, edit.id));
-      if (assignment === undefined)
-        return rejected("That tray does not use the Robot cold transfer.");
+      if (assignment === undefined) return rejected(draftText().notRobot);
       let changed: ProductionAssignment;
       if (edit.kind === "worker") {
         if (!bakerInShift(settings, edit.workerId))
-          return rejected(`Choose a baker from 1 to ${settings.workerCount}.`);
+          return rejected(draftText().baker(settings.workerCount));
         changed = { ...assignment, workerId: edit.workerId };
       } else if (edit.kind === "start") {
         if (!withinShift(settings, edit.earliestStartSeconds))
-          return rejected("Enter an earliest staging time within this shift.");
+          return rejected(draftText().stagingTime);
         changed = {
           ...assignment,
           earliestStartSeconds: edit.earliestStartSeconds,
         };
       } else {
         if (new Set(edit.dependsOn).size !== edit.dependsOn.length)
-          return rejected("List each prerequisite once.");
+          return rejected(draftText().once);
         changed = { ...assignment, dependsOn: [...edit.dependsOn].sort() };
       }
       const draft = session.draft.map(
@@ -197,9 +262,7 @@ export function editProductionDraft(
           "cold-racking",
         )
       )
-        return rejected(
-          "Choose prerequisites among this shift's other tasks, without a cycle.",
-        );
+        return rejected(draftText().noCycle);
       return assignmentsChanged(session, draft, false);
     }
     case "manual": {
@@ -209,15 +272,13 @@ export function editProductionDraft(
           isManualChoice.bind(null, task.bakeryTaskId),
         )
       )
-        return rejected("Choose a manual operation or transfer of this shift.");
+        return rejected(draftText().manualTask);
       if (task.workerId !== null && !bakerInShift(settings, task.workerId))
-        return rejected(
-          `Choose a baker from 1 to ${settings.workerCount}, or any available baker.`,
-        );
+        return rejected(draftText().bakerOrAny(settings.workerCount));
       if (!withinShift(settings, task.earliestStartSeconds))
-        return rejected("Enter an earliest task start within this shift.");
+        return rejected(draftText().taskStart);
       if (new Set(task.dependsOn).size !== task.dependsOn.length)
-        return rejected("List each prerequisite once.");
+        return rejected(draftText().once);
       const manualTasks = replaceManualTask(session.manualTasks, {
         ...task,
         dependsOn: [...task.dependsOn].sort(),
@@ -230,14 +291,12 @@ export function editProductionDraft(
           "cold-racking",
         )
       )
-        return rejected(
-          "Choose prerequisites among this shift's other tasks, without a cycle.",
-        );
+        return rejected(draftText().noCycle);
       return changed({
         manualTasks,
         preview: null,
         identity: editedIdentity(session.identity),
-        notice: "Task draft changed. Preview before applying.",
+        notice: draftText().taskChanged,
       });
     }
     case "variant":
@@ -245,7 +304,7 @@ export function editProductionDraft(
         draftVariant: edit.variant,
         preview: null,
         identity: editedIdentity(session.identity),
-        notice: DRAFT_CHANGED,
+        notice: draftText().changed,
       });
     case "name":
       return changed({
@@ -261,7 +320,7 @@ export function editProductionDraft(
       });
     case "position": {
       if (session.presentation[edit.id] === undefined)
-        return rejected("That task is not on the canvas.");
+        return rejected(draftText().notOnCanvas);
       return changed({
         presentation: {
           ...session.presentation,
@@ -271,14 +330,14 @@ export function editProductionDraft(
           },
         },
         identity: editedIdentity(session.identity),
-        notice: "Canvas arrangement changed. Execution timing is unchanged.",
+        notice: draftText().arranged,
       });
     }
     case "discard":
       return changed({
         ...appliedDraft(session, session.data.plan),
         preview: session.data,
-        notice: "Draft changes discarded. The applied run is unchanged.",
+        notice: draftText().discarded,
       });
   }
 }
@@ -319,7 +378,7 @@ export async function prepareProductionPreview(
         message:
           error instanceof Error
             ? error.message
-            : "Unable to prepare production workcells.",
+            : PRODUCTION_TEXT[portalLanguage()].unableToPrepare,
       },
     };
   }
@@ -347,8 +406,7 @@ export function previewPatch(
   return prepared.result.kind === "ready"
     ? {
         preview: prepared.result.preview,
-        notice:
-          "Draft compiled. Review its task count and assumptions, then apply or save this definition.",
+        notice: draftText().compiled,
       }
     : { preview: null, notice: prepared.result.message };
 }
@@ -392,9 +450,7 @@ export async function compileProductionDraft(
   read: ReadExample = readBundledExample,
 ): Promise<ProductionWorkcells> {
   if (source !== null && source.route !== "cold-racking")
-    throw new Error(
-      "This saved oven route requires the persistent production host.",
-    );
+    throw new Error(draftText().persistentHost);
   let template: PhysicsReplay;
   try {
     template = await read("table-to-rack");
@@ -487,7 +543,7 @@ function assignmentsChanged(
       : {}),
     preview: null,
     identity: editedIdentity(session.identity),
-    notice: DRAFT_CHANGED,
+    notice: draftText().changed,
   });
 }
 
@@ -698,7 +754,7 @@ export async function prepareProductionReplacement(
   if (draft === null || session.data.kind !== "ready")
     return {
       kind: "rejected",
-      message: "Prepare and preview the production draft first.",
+      message: draftText().previewFirst,
     };
   try {
     let proposed: ProductionReady;
@@ -706,7 +762,7 @@ export async function prepareProductionReplacement(
       if (session.preview === null)
         return {
           kind: "rejected",
-          message: "Compile a preview before requesting replacement.",
+          message: draftText().compileFirst,
         };
       proposed = session.preview;
     } else {
@@ -728,7 +784,7 @@ export async function prepareProductionReplacement(
     if (proposed.plan === session.data.plan)
       return {
         kind: "rejected",
-        message: "The preview is already the applied run.",
+        message: draftText().alreadyApplied,
       };
     return {
       kind: "ready",
@@ -750,9 +806,7 @@ export async function prepareProductionReplacement(
     return {
       kind: "rejected",
       message:
-        error instanceof Error
-          ? error.message
-          : "Unable to prepare the replacement.",
+        error instanceof Error ? error.message : draftText().replacementFailed,
     };
   }
 }

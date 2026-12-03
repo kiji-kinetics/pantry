@@ -10,6 +10,19 @@ import type { RackLayoutPresentation } from "./spatial/physics-inspection";
 import { rackOffset, type RackLayoutReview } from "./rack-layout";
 import { readExample } from "./rehearsal-examples";
 import { COLD_CELL } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const TRAY_LAYOUT_TEXT = defineMessages({
+  en: {
+    preview: "Tray layout preview",
+    unavailable: "Floor plan unavailable. Use the offsets below.",
+  },
+  ja: {
+    preview: "天板のレイアウトのプレビュー",
+    unavailable: "間取り図は利用できません。下のずれを使ってください。",
+  },
+});
 
 const RACK = COLD_CELL.skills["table-to-rack"];
 
@@ -89,15 +102,11 @@ export class TrayLayoutPreview extends React.Component<
     this.props.preview(x + dx, y + dy);
   }
   render(): React.ReactNode {
+    const text = TRAY_LAYOUT_TEXT[portalLanguage()];
     return (
-      <section
-        aria-label="Tray layout preview"
-        className="production-layout-preview"
-      >
+      <section aria-label={text.preview} className="production-layout-preview">
         <div ref={this.host} />
-        {this.state.unavailable && (
-          <p role="status">Floor plan unavailable. Use the offsets below.</p>
-        )}
+        {this.state.unavailable && <p role="status">{text.unavailable}</p>}
       </section>
     );
   }

@@ -1,6 +1,9 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   isChatEffort,
   parseSlackReasoningEffortView,
@@ -12,6 +15,45 @@ import { inferencePath } from "@kiji-kinetics/control/portal/control-paths";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import { effortDescription, effortLabel } from "@kiji-kinetics/ui/features/chat/effort-labels";
 import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
+import { AI_ACCOUNT_MESSAGES } from "./ai-account";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    title: "Thinking level",
+    notRead:
+      "Unable to read the thinking level. Close this window and open it again.",
+    readOnly: (level: string) =>
+      `Slack answers use ${level}. An owner or admin can change it.`,
+    standard: "Standard",
+    chatKeepsItsOwn: "Each Portal chat keeps its own choice.",
+    deepReasoning: "Deep reasoning.",
+    lowestLevel: "The lowest level.",
+    /** "Standard" in a sentence, when the source's level is the lowest one. */
+    standardLevel: "the standard level",
+    /** The deepest level, when it is the source's own: "Deep reasoning (standard)". */
+    withStandard: (level: string) => `${level} (standard)`,
+    saved: (level: string) => `Slack answers now use ${level}.`,
+    notSaved: "Could not save the reasoning effort. Try again.",
+  },
+  ja: {
+    title: "推論の深さ",
+    notRead:
+      "推論の深さを読み込めませんでした。このウィンドウを閉じて、もう一度開いてください。",
+    readOnly: (level) =>
+      `Slack の回答には ${level} を使います。変更できるのはオーナーか管理者です。`,
+    standard: "標準",
+    chatKeepsItsOwn: "Portal のチャットは、それぞれ独自の設定を使います。",
+    deepReasoning: "じっくり考えます。",
+    lowestLevel: "いちばん低いレベルです。",
+    standardLevel: "標準のレベル",
+    withStandard: (level) => `${level}（標準）`,
+    saved: (level) => `Slack の回答に ${level} を使うようにしました。`,
+    notSaved: "推論の深さを保存できませんでした。もう一度お試しください。",
+  },
+});
+
+type EffortMessages = (typeof MESSAGES)["en"];
 
 /** The inference sources, as the settings page names them. */
 type InferenceSourceKind = OrganisationInferenceSelection["kind"];
@@ -43,6 +85,9 @@ export function SlackReasoningEffortPanel(props: {
   const [draft, setDraft] = React.useState<Draft>("standard");
   const [busy, setBusy] = React.useState(false);
   const [notice, setNotice] = React.useState<Notice | null>(null);
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const account = useMessages(AI_ACCOUNT_MESSAGES);
   React.useEffect(
     startLoad.bind(null, props.organisationId, setState, setDraft),
     [props.organisationId],
@@ -54,19 +99,16 @@ export function SlackReasoningEffortPanel(props: {
   if (state.kind === "failed")
     return (
       <div className="integration-setup">
-        <h4>Thinking level</h4>
-        <p className="error-text">Unable to read the thinking level. Close this window and open it again.</p>
+        <h4>{messages.title}</h4>
+        <p className="error-text">{messages.notRead}</p>
       </div>
     );
   const saved: Draft = state.effort ?? "standard";
   if (!props.canManage)
     return (
       <div className="integration-setup">
-        <h4>Thinking level</h4>
-        <p>
-          Slack answers use {draftLabel(saved, props.source)}. An owner or admin
-          can change it.
-        </p>
+        <h4>{messages.title}</h4>
+        <p>{messages.readOnly(draftLabel(messages, saved, props.source))}</p>
       </div>
     );
   return (
@@ -87,16 +129,24 @@ export function SlackReasoningEffortPanel(props: {
           disabled={busy}
           aria-describedby="slack-reasoning-effort-help"
         >
-          <legend>Thinking level</legend>
-          {renderChoice(saved, draft, setDraft, {
+          <legend>{messages.title}</legend>
+          {renderChoice(account.inUse, saved, draft, setDraft, {
             value: "standard",
-            label: "Standard",
-            detail: standardDetail(props.source),
+            label: messages.standard,
+            detail: standardDetail(messages, props.source),
           })}
-          {EFFORTS.map(renderEffortChoice.bind(null, saved, draft, setDraft))}
+          {EFFORTS.map(
+            renderEffortChoice.bind(
+              null,
+              account.inUse,
+              saved,
+              draft,
+              setDraft,
+            ),
+          )}
         </fieldset>
         <p id="slack-reasoning-effort-help" className="field-hint">
-          Each Portal chat keeps its own choice.
+          {messages.chatKeepsItsOwn}
         </p>
         {notice?.kind === "failed" ? (
           <p className="error-text" role="alert">
@@ -110,7 +160,9 @@ export function SlackReasoningEffortPanel(props: {
               variant="primary"
               disabled={busy}
             >
-              {busy ? "Saving…" : `Use ${draftLabel(draft, props.source)}`}
+              {busy
+                ? shared.saving
+                : account.use(draftLabel(messages, draft, props.source))}
             </Button>
           </div>
         ) : null}
@@ -123,6 +175,7 @@ export function SlackReasoningEffortPanel(props: {
 }
 
 function renderChoice(
+  inUse: string,
   saved: Draft,
   draft: Draft,
   setDraft: React.Dispatch<React.SetStateAction<Draft>>,
@@ -141,7 +194,7 @@ function renderChoice(
         <span className="inference-choice-title">
           <strong>{choice.label}</strong>
           {saved === choice.value ? (
-            <StatusChip status={{ kind: "success", label: "In use" }} />
+            <StatusChip status={{ kind: "success", label: inUse }} />
           ) : null}
         </span>
         <small>{choice.detail}</small>
@@ -151,12 +204,13 @@ function renderChoice(
 }
 
 function renderEffortChoice(
+  inUse: string,
   saved: Draft,
   draft: Draft,
   setDraft: React.Dispatch<React.SetStateAction<Draft>>,
   effort: ChatEffort,
 ): React.ReactNode {
-  return renderChoice(saved, draft, setDraft, {
+  return renderChoice(inUse, saved, draft, setDraft, {
     value: effort,
     label: effortLabel(effort),
     detail: effortDescription(effort, "slack"),
@@ -172,24 +226,31 @@ function updateDraft(
 }
 
 /** What "Standard" means for the source, as the platform applies it. */
-function standardDetail(source: InferenceSourceKind): string {
+function standardDetail(
+  messages: EffortMessages,
+  source: InferenceSourceKind,
+): string {
   switch (source) {
     case "claude_oauth":
     case "organisation_anthropic_api_key":
     case "organisation_openai_api_key":
     case "organisation_google_api_key":
     case "codex_subscription":
-      return "Deep reasoning.";
+      return messages.deepReasoning;
     case "pantry_platform":
-      return "The lowest level.";
+      return messages.lowestLevel;
   }
 }
 
-function draftLabel(draft: Draft, source: InferenceSourceKind): string {
+function draftLabel(
+  messages: EffortMessages,
+  draft: Draft,
+  source: InferenceSourceKind,
+): string {
   if (draft !== "standard") return effortLabel(draft);
   return source === "pantry_platform"
-    ? "the standard level"
-    : "Deep reasoning (standard)";
+    ? messages.standardLevel
+    : messages.withStandard(effortLabel("high"));
 }
 
 function slackReasoningEffortPath(organisationId: string): string {
@@ -243,6 +304,7 @@ async function saveEffort(
   event: React.FormEvent<HTMLFormElement>,
 ): Promise<void> {
   event.preventDefault();
+  const messages = MESSAGES[portalLanguage()];
   const effort = controls.draft === "standard" ? null : controls.draft;
   controls.setBusy(true);
   controls.setNotice(null);
@@ -260,12 +322,14 @@ async function saveEffort(
     controls.setState({ kind: "ready", effort: view.effort });
     controls.setNotice({
       kind: "saved",
-      message: `Slack answers now use ${draftLabel(view.effort ?? "standard", controls.source)}.`,
+      message: messages.saved(
+        draftLabel(messages, view.effort ?? "standard", controls.source),
+      ),
     });
   } catch {
     controls.setNotice({
       kind: "failed",
-      message: "Could not save the reasoning effort. Try again.",
+      message: messages.notSaved,
     });
   } finally {
     controls.setBusy(false);

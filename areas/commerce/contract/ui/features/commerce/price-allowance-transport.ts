@@ -1,4 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   type OfferPriceAllowanceView,
   type PricedOffer,
@@ -70,6 +71,8 @@ export async function readOfferPriceAllowance(
  */
 export function offerPriceAllowanceTransport(
   csrfToken: string,
+  /** The language of a refusal: the Portal passes `portalLanguage`. */
+  language: () => Language,
   fetcher: Fetcher = globalThis.fetch.bind(globalThis),
 ): OfferPriceAllowanceTransport {
   const write = async (
@@ -93,7 +96,8 @@ export function offerPriceAllowanceTransport(
       },
     );
     const parsed: unknown = await response.json();
-    if (!response.ok) throw new Error(allowanceRouteMessage(parsed));
+    if (!response.ok)
+      throw new Error(allowanceRouteMessage(parsed, language()));
     return parsed;
   };
   return {
@@ -116,8 +120,35 @@ export function offerPriceAllowanceTransport(
   };
 }
 
+/** The refusals of the allowance routes; the allowance form shares `notSaved`. */
+export const ALLOWANCE_ROUTE_MESSAGES = defineMessages({
+  en: {
+    stale: "Someone changed this allowance first. Reload and try again.",
+    priceMoved:
+      "The price changed after this page loaded. Reload to see the new price, then set the allowance against it.",
+    invalid: "That allowance is not a value this offer can take.",
+    notListed: "This offer is not listed, so it has no price to govern.",
+    unavailable: "Commerce is unavailable right now.",
+    notSaved: "The allowance could not be saved.",
+    notSavedCode: (code: string) =>
+      `The allowance could not be saved (${code}).`,
+  },
+  ja: {
+    stale:
+      "ほかの人が先にこの許容範囲を変更しました。再読み込みして、もう一度お試しください。",
+    priceMoved:
+      "このページを開いた後に価格が変わりました。再読み込みして新しい価格を確認してから、許容範囲を設定してください。",
+    invalid: "その許容範囲は、この販売条件に設定できない値です。",
+    notListed: "この販売条件は掲載されていないため、管理する価格がありません。",
+    unavailable: "現在、販売システムを利用できません。",
+    notSaved: "許容範囲を保存できませんでした。",
+    notSavedCode: (code) => `許容範囲を保存できませんでした（${code}）。`,
+  },
+});
+
 /** Says what the route refused, in words an operator can act on. */
-function allowanceRouteMessage(body: unknown): string {
+function allowanceRouteMessage(body: unknown, language: Language): string {
+  const messages = ALLOWANCE_ROUTE_MESSAGES[language];
   const code =
     isRecord(body) && typeof body.error === "string"
       ? body.error
@@ -126,19 +157,19 @@ function allowanceRouteMessage(body: unknown): string {
         : null;
   switch (code) {
     case "offer_price_policy_stale":
-      return "Someone changed this allowance first. Reload and try again.";
+      return messages.stale;
     case "offer_price_moved":
-      return "The price changed after this page loaded. Reload to see the new price, then set the allowance against it.";
+      return messages.priceMoved;
     case "offer_price_policy_invalid":
-      return "That allowance is not a value this offer can take.";
+      return messages.invalid;
     case "offer_not_listed":
-      return "This offer is not listed, so it has no price to govern.";
+      return messages.notListed;
     case "commerce_binding_missing":
     case "commerce_unavailable":
-      return "Commerce is unavailable right now.";
+      return messages.unavailable;
     case null:
-      return "The allowance could not be saved.";
+      return messages.notSaved;
     default:
-      return `The allowance could not be saved (${code}).`;
+      return messages.notSavedCode(code);
   }
 }

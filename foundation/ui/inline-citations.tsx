@@ -1,7 +1,28 @@
 import React from "react";
 import { Popover } from "@base-ui/react/popover";
 import { ArrowLeft, ArrowRight, BookOpen, ExternalLink, X } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
 import "./agent-components.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    sourcesOf: (sources: string) => `Sources: ${sources}`,
+    sources: "Sources",
+    previous: "Previous source",
+    next: "Next source",
+    close: "Close sources",
+  },
+  ja: {
+    sourcesOf: (sources) => `出典: ${sources}`,
+    sources: "出典",
+    previous: "前の出典",
+    next: "次の出典",
+    close: "出典を閉じる",
+  },
+});
+
+type CitationMessages = (typeof MESSAGES)["en"];
 
 export type CitationSource = {
   readonly id: string;
@@ -19,13 +40,16 @@ export type InlineCitationsProps = {
 export function InlineCitations(
   props: InlineCitationsProps,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const first = props.sources[0];
   if (first === undefined) return null;
   return (
     <Popover.Root>
       <Popover.Trigger
         className="inline-citations"
-        aria-label={`Sources: ${props.sources.map(sourceLabel).join(", ")}`}
+        aria-label={messages.sourcesOf(
+          props.sources.map(sourceLabel).join(", "),
+        )}
       >
         <BookOpen size={13} aria-hidden="true" />
         <span>{first.publisher ?? first.label}</span>
@@ -41,8 +65,10 @@ export function InlineCitations(
           className="citation-positioner"
         >
           <Popover.Popup className="citation-popup">
-            <Popover.Title className="agent-ui-sr-only">Sources</Popover.Title>
-            <CitationPages sources={props.sources} />
+            <Popover.Title className="agent-ui-sr-only">
+              {messages.sources}
+            </Popover.Title>
+            <CitationPages sources={props.sources} messages={messages} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -51,7 +77,7 @@ export function InlineCitations(
 }
 
 class CitationPages extends React.Component<
-  InlineCitationsProps,
+  InlineCitationsProps & { readonly messages: CitationMessages },
   { index: number; height: number | null }
 > {
   state: { index: number; height: number | null } = { index: 0, height: null };
@@ -151,7 +177,7 @@ class CitationPages extends React.Component<
           <div className="citation-navigation">
             <button
               type="button"
-              aria-label="Previous source"
+              aria-label={this.props.messages.previous}
               aria-disabled={index === 0}
               tabIndex={index === 0 ? -1 : 0}
               onClick={this.navigate.bind(this, -1)}
@@ -160,7 +186,7 @@ class CitationPages extends React.Component<
             </button>
             <button
               type="button"
-              aria-label="Next source"
+              aria-label={this.props.messages.next}
               aria-disabled={index === this.props.sources.length - 1}
               tabIndex={index === this.props.sources.length - 1 ? -1 : 0}
               onClick={this.navigate.bind(this, 1)}
@@ -176,7 +202,10 @@ class CitationPages extends React.Component<
           >
             {index + 1}/{this.props.sources.length}
           </span>
-          <Popover.Close className="citation-close" aria-label="Close sources">
+          <Popover.Close
+            className="citation-close"
+            aria-label={this.props.messages.close}
+          >
             <X size={16} aria-hidden="true" />
           </Popover.Close>
         </div>

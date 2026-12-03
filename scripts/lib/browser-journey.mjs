@@ -12,7 +12,26 @@
 // combobox that opens a listbox popup. Choose by { value }, { label } or
 // { index }. { values } sets the items of a multiple Select, then Escape
 // closes its popup.
+//
+// A choice of few options can show as cards (foundation/ui/choice-cards.tsx):
+// a radiogroup of native radios. The same { value }, { label } or { index }
+// picks a card, and its label is the full name of the option.
 export async function chooseOption(page, trigger, choice) {
+  if ((await trigger.getAttribute("role")) === "radiogroup") {
+    if ("values" in choice) {
+      throw new Error("Choice cards take one value.");
+    }
+    const radio =
+      "value" in choice
+        ? trigger.locator(
+            `input[type="radio"][value=${JSON.stringify(String(choice.value))}]`,
+          )
+        : "label" in choice
+          ? trigger.getByRole("radio", { name: choice.label, exact: true })
+          : trigger.locator('input[type="radio"]').nth(choice.index);
+    await radio.check();
+    return;
+  }
   await trigger.click();
   const popup = page.locator(".pantry-select-popup[data-open]");
   await popup.waitFor();
@@ -44,8 +63,25 @@ export async function chooseOption(page, trigger, choice) {
 }
 
 // The items of a Portal Select, read from its open popup, which Escape then
-// closes.
+// closes. Choice cards give the same items from their radios.
 async function selectItems(page, trigger) {
+  if ((await trigger.getAttribute("role")) === "radiogroup") {
+    return trigger
+      .locator('input[type="radio"]')
+      .evaluateAll(function readChoiceCards(radios) {
+        return radios.map(function readChoiceCard(radio) {
+          const card = radio.closest("label");
+          return {
+            value: radio.value,
+            label: (radio.getAttribute("aria-label") ?? card.textContent)
+              .replace(/\s+/g, " ")
+              .trim(),
+            disabled: radio.disabled,
+            selected: radio.checked,
+          };
+        });
+      });
+  }
   await trigger.click();
   const popup = page.locator(".pantry-select-popup[data-open]");
   await popup.waitFor();
@@ -67,9 +103,13 @@ async function selectItems(page, trigger) {
 }
 
 // The form value of a Portal Select. Base UI keeps it in a hidden input that
-// it renders after the Select's parts.
+// it renders after the Select's parts. Choice cards give the value of the
+// chosen radio.
 function selectValue(trigger) {
   return trigger.evaluate(function hiddenSelectValue(button) {
+    if (button.getAttribute("role") === "radiogroup") {
+      return button.querySelector('input[type="radio"]:checked')?.value ?? "";
+    }
     for (let node = button; node !== null; node = node.parentElement) {
       for (
         let next = node.nextElementSibling;

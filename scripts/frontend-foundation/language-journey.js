@@ -1,7 +1,8 @@
 // The language of the Portal (Plan 101), on the demo at /demo. A person opens
 // the account menu and chooses 日本語: the shell, Today and Workspace settings
 // turn Japanese, and the page search finds a page by its name in either
-// language. A reload keeps Japanese. The shell fits a phone and 320 px in
+// language. The demo's example shop has one language, so each choice loads the
+// tab again and the shop starts in the new language. A reload keeps Japanese. The shell fits a phone and 320 px in
 // Japanese. English in the same menu turns the Portal back. It opens its own
 // tab, so no other journey's storage or clock reaches it. The screenshots are
 // the evidence, in output/portal-japanese.
@@ -86,9 +87,12 @@ async function languageJourney(page) {
     names.join(" ") === "en:English ja:日本語",
     `The account menu offers English and 日本語 with their own lang: ${names.join(" ")}`,
   );
+  // The demo's shop has one language, so a new language loads the tab again.
+  const japaneseLoad = tab.waitForEvent("load");
   await tab.getByRole("radio", { name: "日本語", exact: true }).check();
-  await tab.waitForTimeout(600);
+  await japaneseLoad;
   expect(await heading("今日"), "Today is 今日 after 日本語.");
+  await openAccountMenu();
   expect(
     await visible(".identity-menu[open]")
       .getByText("ログアウト", { exact: true })
@@ -196,18 +200,17 @@ async function languageJourney(page) {
   );
   await shot("320-ja-account-menu");
 
-  // English again, from the same menu.
+  // English again, from the same menu. The demo loads the tab again.
+  const englishLoad = tab.waitForEvent("load");
   await tab
     .getByRole("radio", { name: "English", exact: true })
     .locator("visible=true")
     .first()
     .check();
-  await tab.waitForTimeout(600);
-  await closeMenu();
-  expect(
-    await navLink("Orders").isVisible(),
-    "The drawer turns English at once.",
-  );
+  await englishLoad;
+  await tab.getByRole("button", { name: "Expand sidebar" }).first().click();
+  await tab.waitForTimeout(500);
+  expect(await navLink("Orders").isVisible(), "The drawer is English again.");
   await navLink("Today").click();
   await tab.waitForTimeout(600);
   expect(await heading("Today"), "English turns Today back.");

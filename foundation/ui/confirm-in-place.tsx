@@ -1,5 +1,7 @@
 import React from "react";
 import { Button } from "./button";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 import "./confirm-in-place.css";
 
 export type ConfirmInPlaceProps = {
@@ -41,6 +43,7 @@ export type ConfirmInPlaceProps = {
  */
 export function ConfirmInPlace(props: ConfirmInPlaceProps): React.ReactNode {
   const [confirming, setConfirming] = React.useState(false);
+  const common = useMessages(COMMON_MESSAGES);
   const variant = props.variant ?? "danger";
   if (!confirming) {
     return (
@@ -74,7 +77,7 @@ export function ConfirmInPlace(props: ConfirmInPlaceProps): React.ReactNode {
         disabled={props.busy}
         onClick={setFlag.bind(null, setConfirming, false)}
       >
-        Cancel
+        {common.cancel}
       </Button>
     </div>
   );

@@ -32,6 +32,7 @@ import type {
 } from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatTurnUsage } from "@kiji-kinetics/control-api";
 import { errorMessage } from "@kiji-kinetics/std";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { ChatPage } from "./route";
 import {
   focusBranchPoint,
@@ -64,6 +65,7 @@ export const chatMessageViews = {
     },
   ): React.ReactNode {
     const steering = this.state.steeringQueuedId === item.id;
+    const text = this.text.message;
     return (
       <li key={item.id}>
         <CornerDownRight size={14} aria-hidden="true" />
@@ -72,8 +74,8 @@ export const chatMessageViews = {
           <button
             type="button"
             className="chat-queue-steer"
-            title="Send this message now, into the running response"
-            aria-label={`Steer now: ${item.text.slice(0, 60)}`}
+            title={text.steerHint}
+            aria-label={text.steerNow(item.text.slice(0, 60))}
             disabled={this.state.steeringQueuedId !== null}
             onClick={this.steerQueued.bind(this, item.id)}
           >
@@ -86,14 +88,14 @@ export const chatMessageViews = {
             ) : (
               <ArrowUp size={13} aria-hidden="true" />
             )}
-            Steer
+            {text.steer}
           </button>
         ) : null}
         <button
           type="button"
           className="chat-queue-remove"
-          title="Remove from the queue"
-          aria-label={`Remove from the queue: ${item.text.slice(0, 60)}`}
+          title={text.removeQueuedHint}
+          aria-label={text.removeQueued(item.text.slice(0, 60))}
           disabled={steering}
           onClick={this.removeQueued.bind(this, item.id)}
         >
@@ -109,7 +111,7 @@ export const chatMessageViews = {
     return (
       <article
         className="chat-message chat-user"
-        aria-label="You"
+        aria-label={this.text.you}
         data-outgoing="true"
       >
         <p>{text}</p>
@@ -140,9 +142,12 @@ export const chatMessageViews = {
       <time
         className="chat-message-time"
         dateTime={date.toISOString()}
-        title={date.toLocaleString()}
+        title={date.toLocaleString(portalLocale())}
       >
-        {date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+        {date.toLocaleTimeString(portalLocale(), {
+          hour: "numeric",
+          minute: "2-digit",
+        })}
       </time>
     );
   },
@@ -192,7 +197,9 @@ export const chatMessageViews = {
           forkDisabled={!conversation.forkableResponseIds.includes(eventId)}
           forking={this.state.forking}
         />
-        {inherited ? <small>Inherited history</small> : null}
+        {inherited ? (
+          <small>{this.text.message.inheritedHistory}</small>
+        ) : null}
       </div>
     );
   },
@@ -245,18 +252,14 @@ export const chatMessageViews = {
           { threadsExpanded: true },
           this.revealSelectedFork.bind(this),
         );
-        toast.success("Opened a new branch", {
-          description:
-            "This chat includes history through the selected response.",
+        toast.success(this.text.message.branchOpened, {
+          description: this.text.message.branchOpenedDetail,
         });
       }
     } catch (error) {
       if (this.mounted)
         this.setState({
-          error: errorMessage(
-            error,
-            "Could not fork this response. Retry to recover the same chat.",
-          ),
+          error: errorMessage(error, this.text.message.forkFailed),
         });
     } finally {
       this.forkPending = false;
@@ -286,7 +289,10 @@ export const chatMessageViews = {
     if (conversation.lineage.kind === "original" && derived.length === 0)
       return null;
     return (
-      <nav className="chat-branch-navigation" aria-label="Chat branches">
+      <nav
+        className="chat-branch-navigation"
+        aria-label={this.text.message.chatBranches}
+      >
         {conversation.lineage.kind === "fork" ? (
           <div className="chat-branch-origin">
             <a
@@ -298,7 +304,7 @@ export const chatMessageViews = {
               )}
             >
               <GitBranch size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span>Continued from chat</span>
+              <span>{this.text.message.continuedFrom}</span>
             </a>
           </div>
         ) : null}
@@ -317,7 +323,10 @@ export const chatMessageViews = {
         : null;
     if (source === null) return null;
     return (
-      <nav className="chat-branch-navigation" aria-label="Chat branches">
+      <nav
+        className="chat-branch-navigation"
+        aria-label={this.text.message.chatBranches}
+      >
         <div className="chat-branch-origin">
           {source.kind === "available" ? (
             <a
@@ -325,12 +334,12 @@ export const chatMessageViews = {
               onClick={this.openThread.bind(this, source.conversationId)}
             >
               <GitBranch size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span>Proposed in {source.title}</span>
+              <span>{this.text.message.proposedIn(source.title)}</span>
             </a>
           ) : (
             <span className="chat-branch-unavailable">
               <GitBranch size={16} strokeWidth={1.5} aria-hidden="true" />
-              <span>Proposed in a chat that you cannot open</span>
+              <span>{this.text.message.proposedElsewhere}</span>
             </span>
           )}
         </div>
@@ -385,7 +394,7 @@ export const chatMessageViews = {
     if (this.isWorking())
       return {
         kind: "failed",
-        message: "Wait for the current response to finish.",
+        message: this.text.message.waitForResponse,
       };
     try {
       await rateChatResponse(
@@ -403,7 +412,7 @@ export const chatMessageViews = {
         message:
           error instanceof Error
             ? error.message
-            : "Could not save feedback. Try again.",
+            : this.text.message.feedbackFailed,
       };
     }
   },
@@ -414,14 +423,14 @@ export const chatMessageViews = {
     eventId: string,
   ): Promise<ResponseActionResult> {
     if (this.conversationId !== conversationId)
-      return { kind: "failed", message: "This conversation has changed." };
+      return {
+        kind: "failed",
+        message: this.text.message.conversationChanged,
+      };
     const availability = this.questionAvailability(eventId);
     if (availability !== undefined)
       return { kind: "failed", message: availability.message };
-    return this.send(
-      "Please revise your previous answer using the information already collected. Give me an alternative response without repeating any actions or changing external systems.",
-      null,
-    );
+    return this.send(this.text.message.regeneratePrompt, null);
   },
 
   isInheritedEvent(this: ChatPage, event: ChatTimelineView): boolean {
@@ -449,8 +458,8 @@ export const chatMessageViews = {
               </TraceIcon>
               <TraceTitle>
                 {event.kind === "progress"
-                  ? "Progress update"
-                  : "Activity update"}
+                  ? this.text.message.progressUpdate
+                  : this.text.message.activityUpdate}
               </TraceTitle>
             </TraceLine>
           </TraceCollapsibleTrigger>
@@ -536,7 +545,7 @@ export const chatMessageViews = {
     return (
       <article
         className="chat-message chat-assistant chat-streaming"
-        aria-label="Assistant response in progress"
+        aria-label={this.text.message.responseInProgress}
         aria-live="off"
       >
         <StreamingText text={this.state.stream.text} streaming />

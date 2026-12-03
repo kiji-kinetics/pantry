@@ -13,6 +13,13 @@ import type {
   CustomConnectorSetupAttempt,
 } from "@kiji-kinetics/control-api/portal/custom-connectors";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import {
+  CUSTOM_CONNECTOR_MESSAGES,
+  customConnectorMessages,
+  type CustomConnectorMessages,
+} from "./custom-connector-messages";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import {
   approvalReview,
   matchesRevisionNumber,
@@ -44,18 +51,14 @@ export function CustomConnectorSetup(input: {
   readonly detail: CustomConnectorDetail;
   readonly head: CustomConnectorRevisionView;
 }): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const attempt = input.props.attempt;
   if (attempt !== null) {
     const revision = input.detail.revisions.find(
       matchesRevisionNumber.bind(null, attempt.connectorRevision),
     );
     if (revision === undefined)
-      return (
-        <p role="alert">
-          The definition of this setup is no longer available. Close it and open
-          the connector again.
-        </p>
-      );
+      return <p role="alert">{messages.setupDefinitionGone}</p>;
     return (
       <SetupAttemptPanel
         props={input.props}
@@ -91,12 +94,14 @@ function ConnectorApproval(input: {
   readonly head: CustomConnectorRevisionView;
 }): React.ReactNode {
   const formId = React.useId();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const [hasKey, setHasKey] = React.useState(false);
   const connectable = input.detail.summary.lifecycle !== "disabled";
-  let label = hasKey ? "Approve and connect" : "Approve";
-  if (input.props.busy) label = hasKey ? "Connecting…" : "Approving…";
+  let label = hasKey ? messages.approveAndConnect : messages.approve;
+  if (input.props.busy) label = hasKey ? shared.connecting : messages.approving;
   return (
-    <section className="custom-connector-setup" aria-label="Approval">
+    <section className="custom-connector-setup" aria-label={messages.approval}>
       <form
         id={formId}
         className="stacked-form custom-connector-credential-form"
@@ -136,6 +141,8 @@ function ConnectorAccounts(input: {
   readonly head: CustomConnectorRevisionView;
 }): React.ReactNode {
   const titleId = React.useId();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const [adding, setAdding] = React.useState(false);
   const accounts = input.detail.accounts;
   const connectable =
@@ -144,7 +151,7 @@ function ConnectorAccounts(input: {
   if (accounts.length === 0 && !connectable) return null;
   return (
     <section className="custom-connector-setup" aria-labelledby={titleId}>
-      <h4 id={titleId}>Accounts</h4>
+      <h4 id={titleId}>{messages.accounts}</h4>
       {accounts.length === 0 ? null : (
         <div className="custom-connector-account-list">
           {accounts.map((account) => (
@@ -161,7 +168,7 @@ function ConnectorAccounts(input: {
       {connectable && (accounts.length === 0 || adding) ? (
         <ConnectForm
           revision={input.head}
-          submitLabel="Connect"
+          submitLabel={shared.connect}
           busy={input.props.busy}
           cancel={accounts.length === 0 ? null : setAdding.bind(null, false)}
           submit={connectAndClose.bind(
@@ -177,7 +184,7 @@ function ConnectorAccounts(input: {
             disabled={input.props.busy}
             onClick={setAdding.bind(null, true)}
           >
-            Connect another account
+            {messages.connectAnotherAccount}
           </Button>
         </div>
       ) : null}
@@ -194,6 +201,8 @@ function CustomAccountRow(input: {
   const [keyFor, setKeyFor] = React.useState<ExistingAccountTarget | null>(
     null,
   );
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const account = input.account;
   const accepted = input.detail.revisions.find(
     matchesRevisionNumber.bind(null, account.acceptedRevision),
@@ -211,12 +220,12 @@ function CustomAccountRow(input: {
     >
       <div>
         <strong>{account.displayName}</strong>
-        <span>{active ? "Connected" : "Disabled"}</span>
+        <span>{active ? shared.connected : shared.disabled}</span>
       </div>
       {keyFor !== null && revision !== undefined ? (
         <ConnectForm
           revision={revision}
-          submitLabel={existingAccountLabel(keyFor)}
+          submitLabel={existingAccountLabel(keyFor, messages, shared.reconnect)}
           busy={input.props.busy}
           cancel={setKeyFor.bind(null, null)}
           submit={connectAndClose.bind(
@@ -242,7 +251,7 @@ function CustomAccountRow(input: {
                 account.integrationAccountId,
               )}
             >
-              Manage agent access
+              {messages.manageAgentAccess}
             </a>
           ) : null}
           {active && accepted !== undefined ? (
@@ -250,7 +259,7 @@ function CustomAccountRow(input: {
               disabled={input.props.busy}
               onClick={setKeyFor.bind(null, "rotate_account")}
             >
-              Replace API key
+              {messages.replaceApiKey}
             </Button>
           ) : null}
           {!active && accepted !== undefined ? (
@@ -258,7 +267,7 @@ function CustomAccountRow(input: {
               disabled={input.props.busy}
               onClick={setKeyFor.bind(null, "resume_account")}
             >
-              Reconnect account
+              {messages.reconnectAccount}
             </Button>
           ) : null}
           {upgradable ? (
@@ -266,7 +275,7 @@ function CustomAccountRow(input: {
               disabled={input.props.busy}
               onClick={setKeyFor.bind(null, "upgrade_account")}
             >
-              Use reviewed version {input.head.revision}
+              {messages.useReviewedVersion(input.head.revision)}
             </Button>
           ) : null}
         </div>
@@ -285,32 +294,39 @@ function SetupAttemptPanel(input: {
   readonly attempt: CustomConnectorSetupAttempt;
 }): React.ReactNode {
   const titleId = React.useId();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const attempt = input.attempt;
   const open = isOpenSetup(attempt.lifecycle);
-  const guidance = setupGuidance(attempt);
+  const guidance = setupGuidance(attempt, messages);
   return (
     <section className="custom-connector-setup" aria-labelledby={titleId}>
       <div className="custom-connector-setup-heading">
         <div>
-          <h4 id={titleId}>{setupTitle(attempt)}</h4>
+          <h4 id={titleId}>{setupTitle(attempt, messages)}</h4>
           {guidance === null ? null : <p>{guidance}</p>}
         </div>
         <span className="custom-connector-state">
-          {setupStateLabel(attempt.lifecycle)}
+          {attempt.lifecycle === "committed"
+            ? shared.connected
+            : messages.setupStates[attempt.lifecycle]}
         </span>
       </div>
       {attempt.lifecycle === "verified" ? (
         <dl className="custom-connector-review-facts">
           <div>
-            <dt>Account</dt>
-            <dd>{attempt.verification?.displayName ?? "Verified"}</dd>
+            <dt>{messages.account}</dt>
+            <dd>
+              {attempt.verification?.displayName ??
+                messages.setupStates.verified}
+            </dd>
           </div>
         </dl>
       ) : null}
       {attempt.lifecycle === "awaiting_credential" || !open ? (
         <ConnectForm
           revision={input.revision}
-          submitLabel={open ? "Connect" : "Try again"}
+          submitLabel={open ? shared.connect : shared.tryAgain}
           busy={input.props.busy}
           cancel={null}
           submit={
@@ -329,7 +345,7 @@ function SetupAttemptPanel(input: {
             disabled={input.props.busy}
             onClick={continueSetup.bind(null, input.props, attempt, null)}
           >
-            {input.props.busy ? "Connecting…" : "Connect"}
+            {input.props.busy ? shared.connecting : shared.connect}
           </Button>
         ) : null}
         {open ? (
@@ -337,7 +353,7 @@ function SetupAttemptPanel(input: {
             disabled={input.props.busy}
             onClick={cancelSetup.bind(null, input.props, attempt)}
           >
-            Cancel setup
+            {messages.cancelSetup}
           </Button>
         ) : (
           <Button
@@ -345,7 +361,7 @@ function SetupAttemptPanel(input: {
             disabled={input.props.busy}
             onClick={closeSetup.bind(null, input.props)}
           >
-            Back to accounts
+            {messages.backToAccounts}
           </Button>
         )}
       </div>
@@ -360,6 +376,7 @@ function ConnectForm(input: {
   readonly cancel: (() => void) | null;
   readonly submit: (credential: string) => Promise<void>;
 }): React.ReactNode {
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <form
       className="stacked-form custom-connector-credential-form"
@@ -368,11 +385,11 @@ function ConnectForm(input: {
       <ApiKeyField revision={input.revision} required />
       <div className="custom-connector-actions">
         <Button type="submit" variant="primary" disabled={input.busy}>
-          {input.busy ? "Connecting…" : input.submitLabel}
+          {input.busy ? shared.connecting : input.submitLabel}
         </Button>
         {input.cancel === null ? null : (
           <Button disabled={input.busy} onClick={input.cancel}>
-            Cancel
+            {shared.cancel}
           </Button>
         )}
       </div>
@@ -387,9 +404,10 @@ function ApiKeyField(props: {
   readonly onPresence?: (present: boolean) => void;
 }): React.ReactNode {
   const id = React.useId();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   return (
     <>
-      <label htmlFor={`${id}-key`}>API key</label>
+      <label htmlFor={`${id}-key`}>{messages.apiKey}</label>
       <input
         id={`${id}-key`}
         name="credential"
@@ -404,8 +422,9 @@ function ApiKeyField(props: {
         }
       />
       <p id={`${id}-hint`} className="field-hint">
-        {connectorCredentialGuidance(props.revision)} Pantry stores it
-        encrypted, and agents never see it.
+        {messages.keyHint(
+          connectorCredentialGuidance(props.revision, messages),
+        )}
       </p>
     </>
   );
@@ -417,10 +436,12 @@ function RejectRevisionForm(props: {
 }): React.ReactNode {
   const [open, setOpen] = React.useState(false);
   const [reason, setReason] = React.useState("");
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   if (!open) {
     return (
       <Button disabled={props.busy} onClick={setOpen.bind(null, true)}>
-        Reject
+        {messages.reject}
       </Button>
     );
   }
@@ -430,7 +451,7 @@ function RejectRevisionForm(props: {
       onSubmit={submitRejection.bind(null, reason, props.reject)}
     >
       <label htmlFor="custom-connector-rejection-reason">
-        Reason for the author
+        {messages.reasonForAuthor}
       </label>
       <textarea
         id="custom-connector-rejection-reason"
@@ -448,10 +469,10 @@ function RejectRevisionForm(props: {
           variant="danger"
           disabled={props.busy || reason.trim().length === 0}
         >
-          Reject revision
+          {messages.rejectRevision}
         </Button>
         <Button onClick={closeRejection.bind(null, setOpen, setReason)}>
-          Cancel
+          {shared.cancel}
         </Button>
       </div>
     </form>
@@ -489,8 +510,9 @@ async function submitApproval(
   const connectorId = props.detail.value.summary.connectorId;
   const progress: SetupProgress = { attempt: null };
   await runPress(props, async (chain) => {
+    const messages = customConnectorMessages();
     const approved = await approveRevision(chain, connectorId, head);
-    if (credential === null) return "Approved.";
+    if (credential === null) return messages.approvedDone;
     await startAndFinishSetup(
       chain,
       connectorId,
@@ -499,7 +521,7 @@ async function submitApproval(
       credential,
       progress,
     );
-    return "Approved and connected.";
+    return messages.approvedAndConnected;
   });
   await settleSetup(props, connectorId, progress);
 }
@@ -525,7 +547,7 @@ async function approveRevision(
         )
       : head;
   if (revision.definitionDigest === null)
-    throw new Error("This definition is not valid yet. Edit it, then approve.");
+    throw new Error(customConnectorMessages().notValidYet);
   return requireRevision(
     await sendMutation(chain, {
       path: customConnectorRevisionPath(
@@ -562,7 +584,7 @@ async function rejectRevision(
       body: { definitionDigest, reason },
       intent: `custom-connector-revision:${connectorId}:${revision.revision}:reject`,
     });
-    return "Rejected.";
+    return customConnectorMessages().rejectedDone;
   });
   if (done) await refreshDetail(props, connectorId);
 }
@@ -626,7 +648,7 @@ async function connectAccount(
       credential,
       progress,
     );
-    return "Connected.";
+    return customConnectorMessages().connectedDone;
   });
   await settleSetup(props, connectorId, progress);
   return done;
@@ -640,7 +662,7 @@ async function continueSetup(
   const progress: SetupProgress = { attempt };
   await runPress(props, async (chain) => {
     await finishSetup(chain, progress, credential);
-    return "Connected.";
+    return customConnectorMessages().connectedDone;
   });
   await settleSetup(props, attempt.connectorId, progress);
 }
@@ -662,9 +684,7 @@ async function restartSetup(
     matchesAccountId.bind(null, target.integrationAccountId),
   );
   if (account === undefined) {
-    props.setFeedback(
-      "This account is no longer connected. Go back to accounts.",
-    );
+    props.setFeedback(customConnectorMessages().accountGone);
     return;
   }
   await connectExistingAccount(
@@ -682,7 +702,7 @@ async function cancelSetup(
 ): Promise<void> {
   const done = await runPress(props, async (chain) => {
     await sendMutation(chain, setupStep(chain, attempt, "cancel", {}));
-    return "Setup cancelled.";
+    return customConnectorMessages().setupCancelled;
   });
   if (done) closeSetup(props);
 }
@@ -707,7 +727,7 @@ async function startAndFinishSetup(
   progress: SetupProgress,
 ): Promise<void> {
   if (revision.definitionDigest === null)
-    throw new Error("Approve this definition before you connect an account.");
+    throw new Error(customConnectorMessages().approveBeforeConnect);
   progress.attempt = requireAttempt(
     await sendMutation(chain, {
       path: customConnectorSetupCollectionPath(
@@ -738,7 +758,8 @@ async function finishSetup(
   let attempt = progress.attempt;
   if (attempt === null) return;
   if (attempt.lifecycle === "awaiting_credential") {
-    if (credential === null) throw new Error("Enter the API key.");
+    if (credential === null)
+      throw new Error(customConnectorMessages().enterApiKey);
     attempt = requireAttempt(
       await sendMutation(
         chain,
@@ -755,8 +776,10 @@ async function finishSetup(
     );
     progress.attempt = attempt;
   }
-  if (attempt.lifecycle !== "verified")
-    throw new Error(setupGuidance(attempt) ?? "Try the setup again.");
+  if (attempt.lifecycle !== "verified") {
+    const messages = customConnectorMessages();
+    throw new Error(setupGuidance(attempt, messages) ?? messages.trySetupAgain);
+  }
   await sendMutation(chain, setupStep(chain, attempt, "commit", {}));
   progress.attempt = null;
 }
@@ -867,14 +890,18 @@ function connectorAccessHref(
   return `${accessPath}?${query.toString()}`;
 }
 
-function existingAccountLabel(kind: ExistingAccountTarget): string {
+function existingAccountLabel(
+  kind: ExistingAccountTarget,
+  messages: CustomConnectorMessages,
+  reconnect: string,
+): string {
   switch (kind) {
     case "rotate_account":
-      return "Save key";
+      return messages.saveKey;
     case "resume_account":
-      return "Reconnect";
+      return reconnect;
     case "upgrade_account":
-      return "Update";
+      return messages.update;
     default:
       return assertNever(kind, "Unexpected custom connector setup");
   }
@@ -882,63 +909,44 @@ function existingAccountLabel(kind: ExistingAccountTarget): string {
 
 function connectorCredentialGuidance(
   revision: CustomConnectorRevisionView,
+  messages: CustomConnectorMessages,
 ): string {
+  const guidance = messages.credentialGuidance;
   const authentication = revision.definition?.authentication;
-  if (!isRecord(authentication))
-    return "Use the key of the account that you connect.";
-  if (authentication.kind === "basic_api_key")
-    return "Paste the API key only. Pantry sends it with Basic authentication and an empty password.";
+  if (!isRecord(authentication)) return guidance.unknown;
+  if (authentication.kind === "basic_api_key") return guidance.basic;
   if (
     authentication.kind === "header" &&
     typeof authentication.name === "string" &&
     authentication.name.toLowerCase() === "authorization"
   )
-    return "Paste the complete Authorization header value, with the prefix that the service needs.";
-  return "Paste the API key only, without a header name or a Bearer prefix.";
+    return guidance.authorization;
+  return guidance.bare;
 }
 
-function setupTitle(attempt: CustomConnectorSetupAttempt): string {
+function setupTitle(
+  attempt: CustomConnectorSetupAttempt,
+  messages: CustomConnectorMessages,
+): string {
   switch (attempt.target.kind) {
     case "rotate_account":
-      return "Replace API key";
+      return messages.replaceApiKey;
     case "upgrade_account":
-      return "Update account connection";
+      return messages.updateAccountConnection;
     case "resume_account":
-      return "Reconnect account";
+      return messages.reconnectAccount;
     case "new_account":
-      return "Connect your account";
+      return messages.connectYourAccount;
     default:
       return assertNever(attempt.target, "Unexpected custom connector state");
   }
 }
 
-function setupStateLabel(
-  state: CustomConnectorSetupAttempt["lifecycle"],
-): string {
-  switch (state) {
-    case "awaiting_credential":
-      return "API key needed";
-    case "credential_stored":
-      return "Ready to test";
-    case "testing":
-      return "Testing";
-    case "verified":
-      return "Verified";
-    case "committed":
-      return "Connected";
-    case "failed":
-      return "Test failed";
-    case "cancelled":
-      return "Cancelled";
-    case "expired":
-      return "Expired";
-    default:
-      return assertNever(state, "Unexpected custom connector state");
-  }
-}
-
 /** One sentence when the state needs one, or null. */
-function setupGuidance(attempt: CustomConnectorSetupAttempt): string | null {
+function setupGuidance(
+  attempt: CustomConnectorSetupAttempt,
+  messages: CustomConnectorMessages,
+): string | null {
   switch (attempt.lifecycle) {
     case "awaiting_credential":
     case "credential_stored":
@@ -946,13 +954,10 @@ function setupGuidance(attempt: CustomConnectorSetupAttempt): string | null {
     case "committed":
       return null;
     case "testing":
-      return "The connection test is still running. Try again in a moment.";
     case "failed":
-      return "The test failed. Check the API key and its permissions.";
     case "cancelled":
-      return "This setup was cancelled.";
     case "expired":
-      return "This setup expired.";
+      return messages.setupGuidance[attempt.lifecycle];
     default:
       return assertNever(
         attempt.lifecycle,

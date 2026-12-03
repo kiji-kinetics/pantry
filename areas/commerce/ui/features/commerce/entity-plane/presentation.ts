@@ -17,35 +17,242 @@ import type {
 
 import {
   formatAbsoluteTime,
+  formatMoneyMinor,
   humanizeIdentifier,
 } from "@kiji-kinetics/ui/formatting";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { assertNever } from "@kiji-kinetics/std";
-import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+
+type Labels = Readonly<Record<string, string>>;
+type TypeLabel = Readonly<{ one: string; many: string }>;
+
+type PresentationText = Readonly<{
+  yes: string;
+  no: string;
+  /** English reads the published labels; it names only what has none. */
+  attributes: Labels;
+  statuses: Labels;
+  units: Labels;
+  quantity: (amount: string, unit: string) => string;
+  types: Readonly<Record<string, TypeLabel>>;
+  relationships: Labels;
+  /** The published lists and views, by their ID. */
+  collections: Labels;
+}>;
+
+/*
+ * The words of the values of the known commerce schemas (Plan 101): the
+ * record types, the attributes, the status options, the quantity units and
+ * the links between records. A value that a catalogue lacks keeps its
+ * published label, else a label from its identifier.
+ */
+const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
+  en: {
+    yes: "Yes",
+    no: "No",
+    attributes: { placed_at: "Placed" },
+    statuses: {},
+    units: {},
+    quantity: (amount, unit) => `${amount} ${unit}`,
+    types: {
+      trade_partner: { one: "supplier", many: "suppliers" },
+      order: { one: "order", many: "orders" },
+      product: { one: "product", many: "products" },
+      inventory_item: { one: "inventory item", many: "inventory items" },
+      stock_policy: { one: "stock rule", many: "stock rules" },
+      shipment: { one: "shipment", many: "shipments" },
+      fulfillment: { one: "fulfillment", many: "fulfillments" },
+      payment: { one: "payment", many: "payments" },
+      export_document: { one: "export document", many: "export documents" },
+      production_batch: {
+        one: "production batch",
+        many: "production batches",
+      },
+      location: { one: "location", many: "locations" },
+      menu: { one: "menu", many: "menus" },
+      offer: { one: "offer", many: "offers" },
+      sellable_variant: { one: "variant", many: "variants" },
+      recipe_revision: { one: "recipe", many: "recipes" },
+      preparation_ticket: {
+        one: "preparation ticket",
+        many: "preparation tickets",
+      },
+    },
+    relationships: {
+      order_shipment: "Shipment",
+      order_fulfillment: "Fulfillment",
+      fulfillment_shipment: "Shipment",
+      shipment_production_batch: "Production batch",
+      recipe_revision_production_batch: "Production batch",
+      production_batch_recipe_revision: "Recipe",
+      trade_partner_order: "Supplier",
+      supplier_inventory_item: "Supplied item",
+      shipment_export_document: "Export document",
+    },
+    collections: {},
+  },
+  ja: {
+    yes: "はい",
+    no: "いいえ",
+    attributes: {
+      placed_at: "注文日時",
+      total: "合計",
+      lifecycle: "状態",
+      buyer: "購入者",
+      title: "商品名",
+      name: "名前",
+      merchant_code: "品番",
+      product_id: "商品",
+      order_id: "注文",
+      fulfillment_id: "お渡し",
+      expected_by: "予定日時",
+      tracking_number: "追跡番号",
+      legal_name: "正式名称",
+      country_code: "国コード",
+      contact_name: "担当者名",
+      email: "メール",
+      phone: "電話番号",
+      lead_time_days: "リードタイム（日）",
+      minimum_order_quantity: "最小発注量",
+      minimum_order_unit: "最小発注単位",
+      purchasing_notes: "仕入れメモ",
+      status: "状態",
+      supplier_id: "仕入れ先",
+      owner: "発注担当",
+      inventory_item_id: "在庫品目",
+      location_id: "場所",
+      opened_at: "作成日時",
+      available_quantity: "使用可能数",
+      reorder_point: "発注点",
+      target_quantity: "目標数",
+      required_quantity: "必要数",
+      received_quantity: "入荷数",
+      quantity_unit: "単位",
+      purchase_request_id: "発注依頼",
+      expected_delivery_at: "納品予定",
+      closed_at: "完了日時",
+      notes: "メモ",
+    },
+    statuses: {
+      pending_confirmation: "確認待ち",
+      confirmed: "確定済み",
+      fulfillment_pending: "お渡し待ち",
+      partially_fulfilled: "一部お渡し済み",
+      fulfilled: "お渡し済み",
+      cancelled: "キャンセル済み",
+      needs_review: "要確認",
+      requested: "依頼済み",
+      expected: "入荷予定",
+      partial: "一部入荷",
+      late: "遅延",
+      received: "入荷済み",
+      in_transit: "配送中",
+      delivered: "配達済み",
+    },
+    units: {
+      each: "個",
+      gram: "g",
+      kilogram: "kg",
+      milliliter: "ml",
+      liter: "L",
+    },
+    quantity: (amount, unit) => `${amount}${unit}`,
+    types: {
+      trade_partner: { one: "仕入れ先", many: "仕入れ先" },
+      order: { one: "注文", many: "注文" },
+      product: { one: "商品", many: "商品" },
+      inventory_item: { one: "在庫品目", many: "在庫品目" },
+      stock_policy: { one: "在庫ルール", many: "在庫ルール" },
+      shipment: { one: "配送", many: "配送" },
+      fulfillment: { one: "お渡し", many: "お渡し" },
+      payment: { one: "決済", many: "決済" },
+      export_document: { one: "輸出書類", many: "輸出書類" },
+      production_batch: { one: "製造バッチ", many: "製造バッチ" },
+      location: { one: "場所", many: "場所" },
+      menu: { one: "メニュー", many: "メニュー" },
+      offer: { one: "販売設定", many: "販売設定" },
+      sellable_variant: { one: "バリエーション", many: "バリエーション" },
+      recipe_revision: { one: "レシピ", many: "レシピ" },
+      preparation_ticket: { one: "調理チケット", many: "調理チケット" },
+    },
+    relationships: {
+      order_shipment: "配送",
+      order_fulfillment: "お渡し",
+      fulfillment_shipment: "配送",
+      shipment_production_batch: "製造バッチ",
+      recipe_revision_production_batch: "製造バッチ",
+      production_batch_recipe_revision: "レシピ",
+      trade_partner_order: "仕入れ先",
+      supplier_inventory_item: "仕入れ品目",
+      shipment_export_document: "輸出書類",
+    },
+    collections: {
+      supplier_directory: "仕入れ先一覧",
+      suppliers: "仕入れ先",
+      replenishment_queue: "補充リスト",
+    },
+  },
+});
+
+function presentationMessages() {
+  return PRESENTATION_MESSAGES[portalLanguage()];
+}
+
+/** The word of a known value in a catalogue, or undefined. */
+function knownLabel(labels: Labels, value: string): string | undefined {
+  return Object.hasOwn(labels, value) ? labels[value] : undefined;
+}
 
 /** Rendered when an attribute carries no value for this record. */
 export const COMMERCE_VALUE_ABSENT = "—";
 
 /**
- * The published label for an attribute, falling back to a humanized identifier
- * when the definition is unavailable (a saved view may list an attribute whose
- * definition this page did not load).
+ * The label of an attribute: the Portal's word for an attribute of a known
+ * schema, else the published label, else a humanized identifier (a saved view
+ * may list an attribute whose definition this page did not load).
  */
 export function commerceAttributeLabel(
   attributeId: string,
   definition: ListEntryAttributeDefinition | undefined,
 ): string {
   return (
+    knownLabel(presentationMessages().attributes, attributeId) ??
     definition?.definition.label ??
-    SYSTEM_ATTRIBUTE_LABELS.get(attributeId) ??
     sentenceCaseIdentifier(attributeId)
   );
 }
 
-/** System attributes whose derived label reads worse than a short word. */
-const SYSTEM_ATTRIBUTE_LABELS: ReadonlyMap<string, string> = new Map([
-  ["placed_at", "Placed"],
-]);
+/**
+ * The name of a published list or view: the Portal's name for a known one
+ * (the Supplier Directory, the Replenishment Queue), else its published name.
+ */
+export function commerceCollectionName(id: string, published: string): string {
+  return knownLabel(presentationMessages().collections, id) ?? published;
+}
+
+/**
+ * The text of a value as a list shows it. A quantity unit of a known schema
+ * reads as the Portal names it; any other text stays as it is.
+ */
+export function commerceValueText(attributeId: string, text: string): string {
+  return attributeId === "quantity_unit"
+    ? (knownLabel(presentationMessages().units, text) ?? text)
+    : text;
+}
+
+/**
+ * An amount with its unit, such as "12 gram" or "12g". The Portal names a
+ * known unit (`each`, `gram`); a unit that a person typed stays as it is.
+ */
+export function commerceQuantityText(amount: string, unit: string): string {
+  const messages = presentationMessages();
+  const known = knownLabel(messages.units, unit);
+  return known === undefined
+    ? `${amount} ${unit}`.trim()
+    : messages.quantity(amount, known);
+}
 
 /**
  * Console labels are sentence case, so a derived label capitalises only its
@@ -98,7 +305,9 @@ export function formatCommerceAttributeValue(
     case "decimal":
       return formatDecimal(value.value.unscaled, value.value.scale);
     case "boolean":
-      return value.value ? "Yes" : "No";
+      return value.value
+        ? presentationMessages().yes
+        : presentationMessages().no;
     case "date":
       return formatCommerceDate(value.value);
     case "timestamp":
@@ -112,7 +321,10 @@ export function formatCommerceAttributeValue(
             .map((option) => optionLabel(String(option), definition))
             .join(", ");
     case "money":
-      return formatMoney(value.value.amountMinor, String(value.value.currency));
+      return formatMoneyMinor(
+        value.value.amountMinor,
+        String(value.value.currency),
+      );
     case "merchant_operator_reference":
       return value.value.displayName;
     case "external_resource_reference":
@@ -126,21 +338,22 @@ export function formatCommerceAttributeValue(
 }
 
 /**
- * A status value rendered as a chip rather than as text. Returns null for every
- * other value kind so callers can fall through to text.
- */
-/**
- * A record whose name is its long hash identifier reads as "Order D2AF70". A
- * name that a person can read stays as it is. The full identifier stays on the
- * record's page.
+ * A record whose name is its long hash identifier reads as "Order D2AF70", or
+ * "注文 D2AF70" in Japanese. A name that a person can read stays as it is. The
+ * full identifier stays on the record's page.
  */
 export function commerceRecordLabel(displayName: string): string {
   const match = /^([a-z]+)_([0-9a-f]{16,})$/u.exec(displayName);
   if (match === null) return displayName;
   const [, type = "", hash = ""] = match;
-  return `${type.slice(0, 1).toLocaleUpperCase()}${type.slice(1)} ${hash.slice(0, 6).toLocaleUpperCase()}`;
+  const word = knownType(type)?.one ?? type;
+  return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${hash.slice(0, 6).toLocaleUpperCase()}`;
 }
 
+/**
+ * A status value rendered as a chip rather than as text. Returns null for every
+ * other value kind so callers can fall through to text.
+ */
 export function commerceStatusChip(
   value: AttributeValue,
   definition: AttributeDefinitionKind | undefined,
@@ -189,15 +402,30 @@ function commerceStatusTone(optionId: string): StatusChipStatus["kind"] {
   }
 }
 
-/** The label published for an option ID, or a humanized fallback. */
+/**
+ * The Portal's word for an option of a known schema, else the label published
+ * for the option ID, else a humanized fallback.
+ */
 function optionLabel(
   optionId: string,
   definition: AttributeDefinitionKind | undefined,
 ): string {
+  const known = knownLabel(presentationMessages().statuses, optionId);
+  if (known !== undefined) return known;
   for (const option of definitionOptions(definition)) {
     if (String(option.id) === optionId) return option.label;
   }
   return sentenceCaseIdentifier(optionId);
+}
+
+/** The word of one published status or choice option, as a list offers it. */
+export function commerceOptionLabel(
+  option: Readonly<{ id: string; label: string }>,
+): string {
+  return (
+    knownLabel(presentationMessages().statuses, String(option.id)) ??
+    option.label
+  );
 }
 
 /** The selectable options of a status or choice definition. */
@@ -219,44 +447,15 @@ export function commerceEntityTypeLabel(
   typeId: string,
   plural: boolean,
 ): string {
-  switch (typeId) {
-    case "trade_partner":
-      return plural ? "suppliers" : "supplier";
-    case "order":
-      return plural ? "orders" : "order";
-    case "product":
-      return plural ? "products" : "product";
-    case "inventory_item":
-      return plural ? "inventory items" : "inventory item";
-    case "stock_policy":
-      return plural ? "stock rules" : "stock rule";
-    case "shipment":
-      return plural ? "shipments" : "shipment";
-    case "fulfillment":
-      return plural ? "fulfillments" : "fulfillment";
-    case "payment":
-      return plural ? "payments" : "payment";
-    case "export_document":
-      return plural ? "export documents" : "export document";
-    case "production_batch":
-      return plural ? "production batches" : "production batch";
-    case "location":
-      return plural ? "locations" : "location";
-    case "menu":
-      return plural ? "menus" : "menu";
-    case "offer":
-      return plural ? "offers" : "offer";
-    case "sellable_variant":
-      return plural ? "variants" : "variant";
-    case "recipe_revision":
-      return plural ? "recipes" : "recipe";
-    case "preparation_ticket":
-      return plural ? "preparation tickets" : "preparation ticket";
-    default: {
-      const humanized = humanizeIdentifier(typeId).toLocaleLowerCase();
-      return plural ? `${humanized}s` : humanized;
-    }
-  }
+  const known = knownType(typeId);
+  if (known !== undefined) return plural ? known.many : known.one;
+  const humanized = humanizeIdentifier(typeId).toLocaleLowerCase();
+  return plural ? `${humanized}s` : humanized;
+}
+
+function knownType(typeId: string): TypeLabel | undefined {
+  const types = presentationMessages().types;
+  return Object.hasOwn(types, typeId) ? types[typeId] : undefined;
 }
 
 /**
@@ -267,28 +466,10 @@ export function commerceEntityTypeLabel(
  * the best source available on this page.
  */
 export function commerceRelationshipLabel(definitionId: string): string {
-  switch (definitionId) {
-    case "order_shipment":
-      return "Shipment";
-    case "order_fulfillment":
-      return "Fulfillment";
-    case "fulfillment_shipment":
-      return "Shipment";
-    case "shipment_production_batch":
-      return "Production batch";
-    case "recipe_revision_production_batch":
-      return "Production batch";
-    case "production_batch_recipe_revision":
-      return "Recipe";
-    case "trade_partner_order":
-      return "Supplier";
-    case "supplier_inventory_item":
-      return "Supplied item";
-    case "shipment_export_document":
-      return "Export document";
-    default:
-      return humanizeIdentifier(definitionId);
-  }
+  return (
+    knownLabel(presentationMessages().relationships, definitionId) ??
+    humanizeIdentifier(definitionId)
+  );
 }
 
 /** Where a projected record's facts came from, in words rather than an enum. */
@@ -320,7 +501,7 @@ function formatCommerceDate(value: string): string {
     Number(parts[2]) - 1,
     Number(parts[3]),
   );
-  return local.toLocaleDateString(undefined, { dateStyle: "medium" });
+  return local.toLocaleDateString(portalLocale(), { dateStyle: "medium" });
 }
 
 /** Instants keep their time; the console shows them in the viewer's zone. */
@@ -341,7 +522,7 @@ function formatDecimal(unscaled: number, scale: number): string {
   const fractionDigits = separator === -1 ? 0 : exact.length - separator - 1;
   const numeric = Number(exact);
   if (!Number.isFinite(numeric)) return exact;
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(portalLocale(), {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(numeric);
@@ -363,35 +544,5 @@ function exactDecimalText(unscaled: number, scale: number): string {
 
 /** Counts arrive as bigint; Intl formats them without a lossy Number cast. */
 function formatInteger(value: bigint): string {
-  return new Intl.NumberFormat().format(value);
-}
-
-/**
- * Money arrives in the currency's minor unit. The exponent differs by currency
- * — JPY has none, USD two, BHD three — so it is read from the currency itself
- * rather than assumed to be 100.
- */
-export function formatMoney(amountMinor: number, currency: string): string {
-  const exponent = currencyExponent(currency);
-  const major = amountMinor / 10 ** exponent;
-  try {
-    return new Intl.NumberFormat(portalLocale(), {
-      style: "currency",
-      currency,
-    }).format(major);
-  } catch {
-    return `${new Intl.NumberFormat(portalLocale()).format(major)} ${currency}`;
-  }
-}
-
-function currencyExponent(currency: string): number {
-  try {
-    const resolved = new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-    }).resolvedOptions();
-    return resolved.maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
+  return new Intl.NumberFormat(portalLocale()).format(value);
 }

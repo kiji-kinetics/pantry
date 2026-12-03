@@ -19,9 +19,13 @@ import {
 } from "@kiji-kinetics/costs-sheet-crdt";
 import {
   formatMoneyMinor,
+  formatMoneyMinorCompact,
   formatSignedMoneyRounded as formatSignedMoney,
 } from "@kiji-kinetics/ui/formatting";
 import { Popover, Select, Switch } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COSTS_MESSAGES } from "./costs-messages";
 import {
   CellPeerOutline,
   peerCellStyle,
@@ -72,6 +76,9 @@ function buildSparklinePath(
 }
 
 function formatCompactMonthly(amountMinor: number, currency: string): string {
+  // Japanese counts large amounts in 万, as `Intl` does for `ja-JP`.
+  if (portalLanguage() === "ja")
+    return formatMoneyMinorCompact(Math.round(amountMinor), currency);
   const abs = Math.abs(amountMinor);
   if (currency === "JPY" && abs >= 1_000_000) {
     const m = (amountMinor / 1_000_000).toFixed(2);
@@ -106,6 +113,7 @@ export function CostsKpiStrip(
   }>,
 ): React.ReactNode {
   const { calculation, currency, currencySymbol } = props;
+  const text = useMessages(COSTS_MESSAGES).kpi;
   const gross = calculation.summary.dailyGrossRevenueMinor;
   const cogsAndFees =
     calculation.summary.dailyIngredientSpendMinor +
@@ -136,10 +144,10 @@ export function CostsKpiStrip(
   const sparkPath = buildSparklinePath(calculation, fixedMinor);
 
   return (
-    <section className="costs-kpi-strip" aria-label="Daily unit economics">
+    <section className="costs-kpi-strip" aria-label={text.label}>
       <div className="costs-kpi-cell">
         <div className="costs-kpi-top">
-          <span className="costs-kpi-label">Daily revenue</span>
+          <span className="costs-kpi-label">{text.revenue}</span>
         </div>
         <div className="costs-kpi-value-row">
           <span className="costs-kpi-value">
@@ -147,16 +155,18 @@ export function CostsKpiStrip(
           </span>
         </div>
         <div className="costs-kpi-sub">
-          {Math.round(calculation.summary.dailyUnitsSold).toLocaleString(
-            "en-US",
-          )}{" "}
-          units/d · {props.productCount} SKUs
+          {text.unitsSkus(
+            Math.round(calculation.summary.dailyUnitsSold).toLocaleString(
+              "en-US",
+            ),
+            props.productCount,
+          )}
         </div>
       </div>
 
       <div className="costs-kpi-cell">
         <div className="costs-kpi-top">
-          <span className="costs-kpi-label">COGS &amp; fees</span>
+          <span className="costs-kpi-label">{text.cogsFees}</span>
           <span className="costs-kpi-pill">{cogsPct.toFixed(1)}%</span>
         </div>
         <div className="costs-kpi-value-row">
@@ -166,14 +176,25 @@ export function CostsKpiStrip(
         </div>
         <div className="costs-kpi-sub">
           {calculation.summary.unlockedBulkTierCount > 0
-            ? `${calculation.summary.unlockedBulkTierCount} bulk tiers (−${formatMoneyMinor(Math.round(calculation.summary.dailyTierSavingsMinor), currency)}/d)`
-            : `Tax ${formatMoneyMinor(Math.round(calculation.summary.dailyIncludedTaxMinor), currency)}/d`}
+            ? text.bulkTiers(
+                calculation.summary.unlockedBulkTierCount,
+                formatMoneyMinor(
+                  Math.round(calculation.summary.dailyTierSavingsMinor),
+                  currency,
+                ),
+              )
+            : text.tax(
+                formatMoneyMinor(
+                  Math.round(calculation.summary.dailyIncludedTaxMinor),
+                  currency,
+                ),
+              )}
         </div>
       </div>
 
       <div className="costs-kpi-cell">
         <div className="costs-kpi-top">
-          <span className="costs-kpi-label">Contribution</span>
+          <span className="costs-kpi-label">{text.contribution}</span>
           <span className="costs-kpi-pill">
             {calculation.summary.netMarginPct.toFixed(1)}%
           </span>
@@ -187,18 +208,20 @@ export function CostsKpiStrip(
           </span>
         </div>
         <div className="costs-kpi-sub">
-          {formatCompactMonthly(
-            calculation.summary.monthlyNetContributionMinor,
-            currency,
-          )}{" "}
-          / {calculation.assumptions.operatingDaysPerMonth}d mo
+          {text.perMonth(
+            formatCompactMonthly(
+              calculation.summary.monthlyNetContributionMinor,
+              currency,
+            ),
+            calculation.assumptions.operatingDaysPerMonth,
+          )}
         </div>
       </div>
 
       <div className="costs-kpi-cell">
         <div className="costs-kpi-top">
-          <span className="costs-kpi-label">Fixed overhead</span>
-          <span className="costs-kpi-pill">Daily</span>
+          <span className="costs-kpi-label">{text.fixed}</span>
+          <span className="costs-kpi-pill">{text.daily}</span>
         </div>
         <div className="costs-kpi-value-row">
           <span className="costs-kpi-value">
@@ -210,15 +233,17 @@ export function CostsKpiStrip(
             data-cell-key={OVERHEAD_LABOR_CELL_KEY}
             className={`costs-overhead-chip${props.laborDirty ? " is-dirty" : ""}${laborPeers?.length ? " has-peer-focus" : ""}`}
             style={peerCellStyle(laborPeers)}
-            title="Daily staff shift labor"
+            title={text.laborTitle}
           >
             <CellPeerOutline peers={laborPeers} />
-            <span className="costs-overhead-tag">Labor {currencySymbol}</span>
+            <span className="costs-overhead-tag">
+              {text.labor(currencySymbol)}
+            </span>
             <input
               type="text"
               inputMode="decimal"
               disabled={!props.canEdit}
-              aria-label="Daily labor cost"
+              aria-label={text.laborCost}
               value={laborVal}
               onFocus={(event) =>
                 props.onFocusCell(
@@ -238,15 +263,17 @@ export function CostsKpiStrip(
             data-cell-key={OVERHEAD_RENT_CELL_KEY}
             className={`costs-overhead-chip${props.rentDirty ? " is-dirty" : ""}${rentPeers?.length ? " has-peer-focus" : ""}`}
             style={peerCellStyle(rentPeers)}
-            title="Daily shop rent and utilities"
+            title={text.rentTitle}
           >
             <CellPeerOutline peers={rentPeers} />
-            <span className="costs-overhead-tag">Rent {currencySymbol}</span>
+            <span className="costs-overhead-tag">
+              {text.rent(currencySymbol)}
+            </span>
             <input
               type="text"
               inputMode="decimal"
               disabled={!props.canEdit}
-              aria-label="Daily rent cost"
+              aria-label={text.rentCost}
               value={rentVal}
               onFocus={(event) =>
                 props.onFocusCell(
@@ -266,7 +293,7 @@ export function CostsKpiStrip(
 
       <div className="costs-kpi-cell">
         <div className="costs-kpi-top">
-          <span className="costs-kpi-label">Operating profit</span>
+          <span className="costs-kpi-label">{text.profit}</span>
           <span
             className={`costs-kpi-pill ${isPositive ? "is-positive" : "is-negative"}`}
           >
@@ -288,7 +315,11 @@ export function CostsKpiStrip(
           >
             <path
               d={sparkPath}
-              stroke={isPositive ? "#10b981" : "#ef4444"}
+              stroke={
+                isPositive
+                  ? "var(--pantry-state-ok-line)"
+                  : "var(--pantry-state-bad-line)"
+              }
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -296,23 +327,17 @@ export function CostsKpiStrip(
           </svg>
         </div>
         <div className="costs-kpi-sub">
-          Break-even{" "}
-          {calculation.summary.breakEvenUnitsPerDay === null
-            ? "—"
-            : `${calculation.summary.breakEvenUnitsPerDay} u/d`}
+          {text.breakEven(calculation.summary.breakEvenUnitsPerDay)}
         </div>
       </div>
     </section>
   );
 }
 
-const LOT_VALUATION_ITEMS: readonly Readonly<{
-  value: CostValuationBasis;
-  label: string;
-}>[] = [
-  { value: "standing", label: "Standing pack terms" },
-  { value: "fifo_lot", label: "FIFO lot invoices" },
-  { value: "weighted_lot", label: "Weighted lot average" },
+const LOT_VALUATIONS: readonly CostValuationBasis[] = [
+  "standing",
+  "fifo_lot",
+  "weighted_lot",
 ];
 
 export function CostsAssumptionsPopover(
@@ -332,6 +357,11 @@ export function CostsAssumptionsPopover(
   }>,
 ): React.ReactNode {
   const { assumptions, focusedCell, presence, canEdit } = props;
+  const text = useMessages(COSTS_MESSAGES).assumptions;
+  const valuationItems = LOT_VALUATIONS.map((value) => ({
+    value,
+    label: text.basis[value],
+  }));
   const bakeWasteFormatted = String(assumptions.bakeShelfWastePct);
   const prepRejectFormatted = String(assumptions.prepRejectPct);
   const feeFormatted = (assumptions.channelFeeBps / 100).toFixed(1);
@@ -362,7 +392,7 @@ export function CostsAssumptionsPopover(
         className="costs-control-btn"
       >
         <SlidersHorizontal size={14} aria-hidden="true" />
-        <span>Assumptions</span>
+        <span>{text.button}</span>
         <span className="costs-control-muted">
           {bakeWasteFormatted}% · {triggerTaxFormatted}%
         </span>
@@ -372,14 +402,14 @@ export function CostsAssumptionsPopover(
         align="end"
         sideOffset={8}
         className="costs-assumptions-popover"
-        aria-label="Shop cost assumptions"
+        aria-label={text.title}
       >
         <div className="costs-pop-header">
           <Popover.Title className="costs-pop-title">
-            Shop cost assumptions
+            {text.title}
           </Popover.Title>
           <Popover.Description className="costs-pop-desc">
-            30d actuals: {props.actualShelfText} · {props.actualRejectText}
+            {text.actuals(props.actualShelfText, props.actualRejectText)}
           </Popover.Description>
         </div>
 
@@ -390,7 +420,7 @@ export function CostsAssumptionsPopover(
             style={peerCellStyle(bakeWastePeers)}
           >
             <CellPeerOutline peers={bakeWastePeers} />
-            <span className="costs-pop-field-label">Default spoilage</span>
+            <span className="costs-pop-field-label">{text.spoilage}</span>
             <span className="costs-pop-input-wrap">
               <input
                 type="number"
@@ -398,7 +428,7 @@ export function CostsAssumptionsPopover(
                 max={COST_SCENARIO_LIMITS.bakeShelfWastePct}
                 step={0.5}
                 disabled={!canEdit}
-                aria-label="Default shelf spoilage percent"
+                aria-label={text.spoilageCell}
                 value={val(SCENARIO_BAKE_WASTE_CELL_KEY, bakeWasteFormatted)}
                 onFocus={() =>
                   props.onFocusCell(
@@ -433,7 +463,7 @@ export function CostsAssumptionsPopover(
             style={peerCellStyle(prepRejectPeers)}
           >
             <CellPeerOutline peers={prepRejectPeers} />
-            <span className="costs-pop-field-label">Bake reject rate</span>
+            <span className="costs-pop-field-label">{text.reject}</span>
             <span className="costs-pop-input-wrap">
               <input
                 type="number"
@@ -441,7 +471,7 @@ export function CostsAssumptionsPopover(
                 max={COST_SCENARIO_LIMITS.prepRejectPct}
                 step={0.5}
                 disabled={!canEdit}
-                aria-label="Prep reject percent"
+                aria-label={text.rejectCell}
                 value={val(SCENARIO_PREP_REJECT_CELL_KEY, prepRejectFormatted)}
                 onFocus={() =>
                   props.onFocusCell(
@@ -476,7 +506,7 @@ export function CostsAssumptionsPopover(
             style={peerCellStyle(channelFeePeers)}
           >
             <CellPeerOutline peers={channelFeePeers} />
-            <span className="costs-pop-field-label">Payment card fee</span>
+            <span className="costs-pop-field-label">{text.fee}</span>
             <span className="costs-pop-input-wrap">
               <input
                 type="number"
@@ -484,7 +514,7 @@ export function CostsAssumptionsPopover(
                 max={COST_SCENARIO_LIMITS.channelFeeBps / 100}
                 step={0.1}
                 disabled={!canEdit}
-                aria-label="Payment channel fee percent"
+                aria-label={text.feeCell}
                 value={val(SCENARIO_CHANNEL_FEE_CELL_KEY, feeFormatted)}
                 onFocus={() =>
                   props.onFocusCell(SCENARIO_CHANNEL_FEE_CELL_KEY, feeFormatted)
@@ -514,7 +544,7 @@ export function CostsAssumptionsPopover(
             style={peerCellStyle(includedTaxPeers)}
           >
             <CellPeerOutline peers={includedTaxPeers} />
-            <span className="costs-pop-field-label">Consumption tax</span>
+            <span className="costs-pop-field-label">{text.tax}</span>
             <span className="costs-pop-input-wrap">
               <input
                 type="number"
@@ -522,7 +552,7 @@ export function CostsAssumptionsPopover(
                 max={COST_SCENARIO_LIMITS.includedTaxBps / 100}
                 step={0.5}
                 disabled={!canEdit}
-                aria-label="Included consumption tax percent"
+                aria-label={text.taxCell}
                 value={val(SCENARIO_INCLUDED_TAX_CELL_KEY, taxFormatted)}
                 onFocus={() =>
                   props.onFocusCell(
@@ -554,9 +584,9 @@ export function CostsAssumptionsPopover(
           data-cell-key={SCENARIO_LOT_COST_BASIS_CELL_KEY}
           className="costs-pop-toggle-row"
         >
-          <span>Lot cost valuation</span>
+          <span>{text.valuation}</span>
           <Select.Root
-            items={LOT_VALUATION_ITEMS}
+            items={valuationItems}
             value={assumptions.lotCostBasis}
             disabled={!canEdit}
             onValueChange={(nextValue) => {
@@ -572,11 +602,11 @@ export function CostsAssumptionsPopover(
               }
             }}
           >
-            <Select.Trigger size="sm" aria-label="Lot cost valuation basis">
+            <Select.Trigger size="sm" aria-label={text.valuationCell}>
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              {LOT_VALUATION_ITEMS.map((item) => (
+              {valuationItems.map((item) => (
                 <Select.Item key={item.value} value={item.value}>
                   {item.label}
                 </Select.Item>
@@ -586,10 +616,10 @@ export function CostsAssumptionsPopover(
         </div>
 
         <label className="costs-pop-toggle-row">
-          <span>Apply 7-day bulk supplier tiers</span>
+          <span>{text.bulk}</span>
           <Switch
             disabled={!canEdit}
-            aria-label="Apply 7-day bulk supplier tiers"
+            aria-label={text.bulk}
             checked={assumptions.applyBulkTiers}
             onCheckedChange={(checked) =>
               props.onCommitAssumptions({

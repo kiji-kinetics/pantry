@@ -1,9 +1,11 @@
 import type { BakeBoard } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, NOT_SAVED, ok, refused, type DemoArea } from "./answers";
 import { STOCKED } from "./catalogue";
 import { DAY, MINUTE } from "./clock";
+import { demoText } from "./language";
 import {
   bakedByRobot,
   DEMO_PERSON,
@@ -13,6 +15,22 @@ import {
 } from "./shop";
 
 /* The Bakes page of the demo shop: robots bake financiers, people the rest. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      workflow: "Financier bake",
+      decided: "This bake was decided before.",
+      stale: "Someone changed this bake after you read it. Nothing changed.",
+    },
+    ja: {
+      workflow: "フィナンシェの焼成",
+      decided: "この焼成はすでに決まっています。",
+      stale:
+        "読み込んだ後に、ほかの人がこの焼成を変更しました。何も変更していません。",
+    },
+  }),
+);
 
 function level(
   shop: DemoShop,
@@ -34,7 +52,7 @@ function level(
         ...base,
         workflowId: "financier-bake",
         kitchenLocation: KITCHEN,
-        recipe: { title: "Financier bake", revision: 3, bakeMinutes: 11 },
+        recipe: { title: TEXT.workflow, revision: 3, bakeMinutes: 11 },
       }
     : { ...base, workflowId: null, kitchenLocation: null, recipe: null };
 }
@@ -65,7 +83,7 @@ function board(shop: DemoShop): BakeBoard {
       counterPieces: shop.counter(item),
     })),
     workflows: [
-      { workflowId: "financier-bake", title: "Financier bake", revision: 3 },
+      { workflowId: "financier-bake", title: TEXT.workflow, revision: 3 },
     ],
     kitchenLocations: [KITCHEN],
     authority: [
@@ -89,15 +107,12 @@ export const kitchenArea: DemoArea = (request) => {
   if (decided !== undefined && isRecord(body))
     return shop.decideBake(decodeURIComponent(decided), body.decision)
       ? ok({})
-      : refused("bake_proposal_closed", "This bake was decided before.");
+      : refused("bake_proposal_closed", TEXT.decided);
   const recordId = /^\/bakes\/hand-records\/([^/]+)$/u.exec(path)?.[1];
   if (recordId !== undefined) {
     const record = shop.handBake(decodeURIComponent(recordId), body);
     return record === null
-      ? refused(
-          "bake_hand_record_stale",
-          "Someone changed this bake after you read it. Nothing changed.",
-        )
+      ? refused("bake_hand_record_stale", TEXT.stale)
       : ok({ changed: true, record });
   }
   return path.startsWith("/bakes/") ? NOT_SAVED : null;

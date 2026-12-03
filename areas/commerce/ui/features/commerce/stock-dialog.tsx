@@ -1,4 +1,7 @@
 import React from "react";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
 
 /**
  * The parts that the stock dialogs share: receive supplies, count or adjust
@@ -29,6 +32,7 @@ export function StockDialogContext(
 export function StockDialogRetry(
   props: Readonly<{ message: string; close: () => void; retry: () => void }>,
 ): React.ReactNode {
+  const common = useMessages(COMMON_MESSAGES);
   return (
     <>
       <div className="stock-dialog-body">
@@ -36,10 +40,10 @@ export function StockDialogRetry(
       </div>
       <footer className="stock-dialog-actions">
         <button type="button" onClick={props.close}>
-          Close
+          {common.close}
         </button>
         <button type="button" onClick={props.retry}>
-          Try again
+          {common.tryAgain}
         </button>
       </footer>
     </>
@@ -50,6 +54,7 @@ export function StockDialogRetry(
 export function StockDialogDone(
   props: Readonly<{ close: () => void; children: React.ReactNode }>,
 ): React.ReactNode {
+  const commerce = useMessages(COMMERCE_MESSAGES);
   return (
     <>
       <div className="stock-dialog-body">{props.children}</div>
@@ -59,7 +64,7 @@ export function StockDialogDone(
           className="connection-primary-action"
           onClick={props.close}
         >
-          Done
+          {commerce.done}
         </button>
       </footer>
     </>
@@ -78,13 +83,15 @@ export function StockDialogCancel(
     label?: string;
   }>,
 ): React.ReactNode {
+  const common = useMessages(COMMON_MESSAGES);
+  const commerce = useMessages(COMMERCE_MESSAGES);
   return props.discard ? (
     <button type="button" className="danger" onClick={props.discardChanges}>
-      Discard changes
+      {commerce.discardChanges}
     </button>
   ) : (
     <button type="button" onClick={props.close}>
-      {props.label ?? "Cancel"}
+      {props.label ?? common.cancel}
     </button>
   );
 }

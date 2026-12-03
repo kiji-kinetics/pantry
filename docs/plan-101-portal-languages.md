@@ -1,7 +1,10 @@
 # Plan 101 — Portal languages
 
 Status: phase 1 is live since 2 December 2026 (dev `edeaa911a`, Worker `pantry`
-version `7fd2b6e7`). Phases 2 to 8 are open.
+version `7fd2b6e7`). Sweep 2 (3 December 2026) translated the page bodies of
+phases 2 to 8 and the demo's example data; it is live since 3 December 2026
+(dev `1be4d29cb`, Worker `pantry` version `000adaf2`). Open: the agent's
+language (D8), the server's text and the `lint:portal-text` ratchet.
 
 No native speaker reviewed the Japanese text. The owner is not a native speaker,
 and nobody reviews it before a release. Each phase writes natural shop Japanese
@@ -226,11 +229,35 @@ Glossary (phase 1):
   (`pnpm frontend:journeys --languages`) and the screenshots in
   `output/portal-japanese/`.
 
+## Sweep 2 — the page bodies (built, 3 December 2026)
+
+The owner saw English in the page bodies after phase 1 and asked for another
+sweep. Ten helpers translated the pages of phases 2 to 8 at the same time, each
+in its own folders:
+
+- About 9,200 strings moved into catalogues: Orders, Order queue, Payments,
+  Payouts, the Register, Bakes, Menus, Products, Recipes, Costs, Stock,
+  Purchasing, Production requests, the record pages, the Simulator, Devices,
+  the Inbox, Agents, Knowledge, Access, Billing, Organisations, the Settings
+  tabs, the chat panel, the sign-in and the error pages.
+- `foundation/ui/common-messages.ts` holds Cancel, Close, Try again, Copy,
+  Unavailable and the task states; the copies in the areas are gone.
+- A fixed value from the server (a status, a unit such as `each`, a reason) gets
+  its label from a client catalogue keyed by the value.
+- Each function or prop that words text takes a required `language`, so the
+  type check finds a caller that forgets it.
+- The demo's example shop starts in the demo person's language: products,
+  ingredients, suppliers, people, notes, agents, mail and chat answers. A
+  language change loads the tab again (`apps/portal/src/demo/README.md`).
+- The measure: `pnpm frontend:journeys --language-sweep` lists the English
+  that each demo page shows in Japanese. Before sweep 2 it listed 2,020
+  texts on 32 pages; after it, 105. Those are names, brands, data, URLs,
+  units, the content of the menu boards and the language name "English".
+
 ## Later phases, page by page
 
-Each phase translates whole pages, adds its terms to the glossary and checks
-the pages at 320 px in both languages. Each phase extends the language journey
-with one page of the phase.
+The table is the plan of phase 1. Sweep 2 did the page text of phases 2 to 8;
+the agent's part of phase 2 (D8) is still open.
 
 | Phase | Pages                                                                                                                                   | Code (approximate)                                                                  |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -246,21 +273,25 @@ After phase 8, a ratchet (`pnpm lint:portal-text`) counts the English string
 literals in JSX outside a catalogue, as the other lints count debts, and
 stops new ones.
 
-## Known limits of phase 1
+## Known limits
 
-- The sign-in page, the error pages and the onboarding stay English.
-- Server text stays English until a later phase gives the server a language:
-  the title, the reason and the button of a Today approval row, validation
-  errors, and the statuses that the server words.
-- The demo's example data (product names, notes, area descriptions) stays
-  English: it is data.
-- Shared parts that untranslated pages also show stay English for now, so that
-  no sentence mixes two languages: the permission prompt
-  (`permission-required-prompt.tsx`), "Saving…" of `MutationFeedback` (a
-  contract file, which may import no more of `foundation/ui`), a record label
-  such as "Order E-301" and the fallback of a refused bake approval.
-- `runStateWords` and `roleName` take the language as a parameter. The Bakes
-  page and the Organisations page pass English until their phases.
+- Server text stays English until the server has a language: the attention
+  rows and blockers of Today in a real workspace (the server words the title,
+  the reason and the button, and sends no code), validation errors, the
+  statuses that the server words, the notes and formula errors of the Kitchen
+  control API, and the counter printer messages.
+- Text that only the agent reads stays English: the page views for the agent,
+  refused agent commands. Voice sentences that are spoken stay English.
+- A menu board shows the shop's content: its text and its prices
+  (`formatMoneyMinorEnglish`) do not follow the Portal language.
+- The Simulator keeps worker names, equipment model names and the physics
+  evidence in English. A canvas label keeps the language that was active when
+  the scene drew it.
+- The legal pages of `public-docs.tsx` stay English.
+- The sign-in page shows the device's last language, because no account is
+  loaded yet.
+- Nobody checked each dialog of each page in a browser. The sweep reads the
+  first view of each page only.
 
 ## Open decisions
 

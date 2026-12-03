@@ -8,6 +8,13 @@ on a real tablet wait for the live shop. Phases 3 and 4 are not built. The file 
 are those of `origin/dev` `27d379d1`, and "Facts from the code" is the state before
 phase 1.
 
+Change of 3 December 2026 (owner's choice of mock A): the Order queue page shows the
+tickets itself, with the late mark, and the list is gone. The start page is gone:
+**Full screen** opens the tickets at once, the late choice is in the header, and
+**Exit** replaces **Set up** and "Back to the order queue". Rules 5 and 11 below
+read with these changes. A browser gives no full screen to a `dialog`, so the choice
+is not in a panel over the screen.
+
 Owner: Café (spec CAFE-01, "Menus, boards and the order queue").
 Follows: [Plan 40B](history/plan-40B-collaborative-menu-editor.md) phase 3 (the
 order queue and the pickup board) and

@@ -1,6 +1,14 @@
 import React from "react";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import type { AiBudgetView } from "@kiji-kinetics/control-api/portal/ai-budget";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import {
+  ACCESS_MESSAGES,
+  accessMessages,
+  type AccessMessages,
+} from "./access-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -17,6 +25,7 @@ type SaveState =
   | { kind: "failed"; message: string };
 
 export function AiBudgetSection(props: Props): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES).budget;
   const [state, setState] = React.useState<State>({ kind: "loading" });
   React.useEffect(loadBudget.bind(null, props, setState), [
     props.organisationId,
@@ -28,9 +37,9 @@ export function AiBudgetSection(props: Props): React.ReactNode {
       id="ai-budgets"
       aria-labelledby="ai-budgets-title"
     >
-      <h2 id="ai-budgets-title">AI budgets</h2>
-      <p>Limits for each new AI session. Provider quotas still apply.</p>
-      {state.kind === "loading" && <p role="status">Loading AI budgets…</p>}
+      <h2 id="ai-budgets-title">{messages.title}</h2>
+      <p>{messages.intro}</p>
+      {state.kind === "loading" && <p role="status">{messages.loading}</p>}
       {state.kind === "failed" && (
         <>
           <p role="alert">{state.message}</p>
@@ -38,7 +47,7 @@ export function AiBudgetSection(props: Props): React.ReactNode {
             type="button"
             onClick={reloadBudget.bind(null, props, setState)}
           >
-            Reload AI budgets
+            {messages.reload}
           </button>
         </>
       )}
@@ -57,6 +66,8 @@ export function AiBudgetSection(props: Props): React.ReactNode {
 function AiBudgetForm(
   props: Props & { view: AiBudgetView; onReload: () => void },
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES).budget;
+  const common = useMessages(COMMON_MESSAGES);
   const [view, setView] = React.useState(props.view);
   const [save, setSave] = React.useState<SaveState>({ kind: "idle" });
   const busy = save.kind === "saving";
@@ -75,18 +86,15 @@ function AiBudgetForm(
       )}
     >
       {view.activation === "pending" && (
-        <p role="alert">
-          These settings are awaiting policy activation. Save again to retry
-          activation. They are not confirmed as applied.
-        </p>
+        <p role="alert">{messages.awaitingActivation}</p>
       )}
       <fieldset
         className="access35-budget-fields"
         disabled={busy || !props.view.canManage}
       >
-        <legend className="visually-hidden">Session limits</legend>
+        <legend className="visually-hidden">{messages.sessionLimits}</legend>
         <div className="access35-budget-field">
-          <label htmlFor="ai-budget-tokens">Tokens</label>
+          <label htmlFor="ai-budget-tokens">{messages.tokens}</label>
           <input
             id="ai-budget-tokens"
             name="tokens"
@@ -99,11 +107,15 @@ function AiBudgetForm(
             aria-describedby="ai-budget-token-help"
           />
           <p id="ai-budget-token-help">
-            Maximum {props.view.maximum.maxTokens.toLocaleString()}
+            {messages.maximum(
+              props.view.maximum.maxTokens.toLocaleString(portalLocale()),
+            )}
           </p>
         </div>
         <div className="access35-budget-field">
-          <label htmlFor="ai-budget-runtime">Seconds for each request</label>
+          <label htmlFor="ai-budget-runtime">
+            {messages.secondsPerRequest}
+          </label>
           <input
             id="ai-budget-runtime"
             name="seconds"
@@ -116,7 +128,7 @@ function AiBudgetForm(
           />
         </div>
         <div className="access35-budget-field">
-          <label htmlFor="ai-budget-calls">Tool calls</label>
+          <label htmlFor="ai-budget-calls">{messages.toolCalls}</label>
           <input
             id="ai-budget-calls"
             name="calls"
@@ -129,17 +141,18 @@ function AiBudgetForm(
             aria-describedby="ai-budget-calls-help"
           />
           <p id="ai-budget-calls-help">
-            Maximum {props.view.maximum.maxToolCalls.toLocaleString()}
+            {messages.maximum(
+              props.view.maximum.maxToolCalls.toLocaleString(portalLocale()),
+            )}
           </p>
         </div>
       </fieldset>
-      <p role="status">{saveStatus(save)}</p>
+      <p role="status">{saveStatus(messages, save)}</p>
       {save.kind === "failed" && (
         <p role="alert">
-          {save.message} Your input is preserved. Reload the settings before you
-          retry a revision conflict.{" "}
+          {save.message} {messages.inputKept}{" "}
           <button type="button" onClick={props.onReload}>
-            Reload settings
+            {messages.reloadSettings}
           </button>
         </p>
       )}
@@ -150,29 +163,32 @@ function AiBudgetForm(
             className="connection-primary-action"
             disabled={busy}
           >
-            Save
+            {messages.save}
           </button>
           <button
             type="reset"
             disabled={busy}
             onClick={clearSaveState.bind(null, setSave)}
           >
-            Cancel
+            {common.cancel}
           </button>
         </div>
       ) : (
-        <p>An owner or admin can change these settings.</p>
+        <p>{messages.ownerCanChange}</p>
       )}
     </form>
   );
 }
 
-function saveStatus(save: SaveState): string {
+function saveStatus(
+  messages: AccessMessages["budget"],
+  save: SaveState,
+): string {
   switch (save.kind) {
     case "saving":
-      return "Saving AI budgets…";
+      return messages.saving;
     case "saved":
-      return "AI budgets saved and verified for new sessions.";
+      return messages.saved;
     case "idle":
     case "failed":
       return "";
@@ -248,9 +264,7 @@ async function submitBudget(
       verified.limits.maxWallMs !== limits.maxWallMs ||
       verified.limits.maxToolCalls !== limits.maxToolCalls
     )
-      throw new Error(
-        "The saved settings could not be verified. Reload settings.",
-      );
+      throw new Error(accessMessages().budget.notVerified);
     setView(verified);
     setSave({ kind: "saved" });
   } catch (error) {
@@ -261,5 +275,5 @@ async function submitBudget(
 function budgetError(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "AI budgets could not be updated. Reload settings and try again.";
+    : accessMessages().budget.updateFailed;
 }

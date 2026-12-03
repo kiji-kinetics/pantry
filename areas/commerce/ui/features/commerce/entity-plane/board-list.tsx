@@ -2,8 +2,10 @@ import React from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { FilterCount } from "../filter-bar";
 import { COMMERCE_VALUE_ABSENT } from "./presentation";
+import { ENTITY_PLANE_MESSAGES } from "./entity-plane-messages";
 import "./board-list.css";
 
 /**
@@ -54,6 +56,7 @@ export function CommerceBoardList(
     rows: readonly CommerceBoardListRow[];
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).board;
   const [filter, setFilter] = React.useState<string | null>(null);
   const [selection, setSelection] = React.useState<DrawerSelection>(null);
   const active = props.lanes.some(laneHasId.bind(null, filter)) ? filter : null;
@@ -71,13 +74,13 @@ export function CommerceBoardList(
       <div
         className="commerce-filter-bar"
         role="group"
-        aria-label={`Show ${props.label} by lane`}
+        aria-label={text.showByLane(props.label)}
       >
         {renderLaneFilter(
           setFilter,
           active === null,
           null,
-          "All",
+          text.all,
           props.rows.length,
         )}
         {props.lanes
@@ -86,9 +89,7 @@ export function CommerceBoardList(
       </div>
       {shown.length === 0 ? (
         <p className="empty-state commerce-empty">
-          {props.rows.length === 0
-            ? "Nothing in this view yet."
-            : "Nothing in this lane."}
+          {props.rows.length === 0 ? text.nothingInView : text.nothingInLane}
         </p>
       ) : (
         <ul className="commerce-board-rows" aria-label={props.label}>
@@ -191,6 +192,7 @@ export function CommerceBoardEntryDrawer(
     footer?: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).board;
   return (
     <SideDrawer
       open={props.open}
@@ -204,7 +206,7 @@ export function CommerceBoardEntryDrawer(
           {props.facts.map(renderCommerceFact)}
           {props.laneControl === null ? null : (
             <div>
-              <dt>Lane</dt>
+              <dt>{text.lane}</dt>
               <dd>{props.laneControl}</dd>
             </div>
           )}
@@ -212,7 +214,7 @@ export function CommerceBoardEntryDrawer(
         {props.children}
         {props.href === null ? null : (
           <Link className="commerce-entry-drawer-link" to={props.href}>
-            Open the record
+            {text.openRecord}
           </Link>
         )}
       </div>

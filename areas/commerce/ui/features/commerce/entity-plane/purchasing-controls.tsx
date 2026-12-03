@@ -7,6 +7,9 @@ import type {
 
 import { Button, EmptyState } from "@kiji-kinetics/ui/index";
 import { Notice } from "@kiji-kinetics/ui/page-components";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { cancelDialog, DialogHeading, syncDialog } from "@kiji-kinetics/ui/dialog";
 import {
   activatePurchasing,
@@ -38,6 +41,11 @@ import {
   PermissionRequiredPrompt,
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+} from "./entity-plane-messages";
+import { COMMERCE_VALUE_ABSENT, commerceQuantityText } from "./presentation";
 
 type PurchasingControlIntent =
   | Readonly<{ kind: "idle" }>
@@ -76,6 +84,9 @@ type PurchasingControlsProps = Readonly<{
 export function PurchasingControls(
   props: PurchasingControlsProps,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES);
+  const words = text.purchasing;
+  const common = useMessages(COMMON_MESSAGES);
   const [intent, setIntent] = React.useState<PurchasingControlIntent>({
     kind: "idle",
   });
@@ -105,8 +116,8 @@ export function PurchasingControls(
   if (!props.active) {
     return props.canManage ? (
       <EmptyState
-        title="Set up purchasing"
-        description="Track who you buy from and what needs reordering. This adds a supplier directory and a replenishment queue to this workspace."
+        title={words.setUp}
+        description={words.setUpDescription}
         actions={
           <>
             <Button
@@ -114,7 +125,7 @@ export function PurchasingControls(
               disabled={intent.kind === "saving"}
               onClick={activatePurchasingFromPanel.bind(null, props, setIntent)}
             >
-              {intent.kind === "saving" ? "Setting up…" : "Set up purchasing"}
+              {intent.kind === "saving" ? words.settingUp : words.setUp}
             </Button>
             {renderPurchasingIntent(intent)}
           </>
@@ -122,29 +133,28 @@ export function PurchasingControls(
       />
     ) : (
       <Notice tone="warning" announcement="polite">
-        A workspace administrator needs to set up purchasing before this page
-        can be used.
+        {words.needsAdmin}
       </Notice>
     );
   }
   if (!props.canOperate) {
     return (
       <Notice tone="neutral" announcement="polite">
-        Your role can view purchasing but cannot change it.
+        {words.viewOnly}
       </Notice>
     );
   }
   const close = closeSupplierDialog.bind(null, setOpen);
   const saving = intent.kind === "saving";
   return (
-    <section className="commerce-actions" aria-label="Purchasing actions">
+    <section className="commerce-actions" aria-label={words.actions}>
       <div className="commerce-actions-row">
         <button
           type="button"
           className="connection-primary-action"
           onClick={openSupplierDialog.bind(null, setOpen)}
         >
-          Add supplier
+          {words.addSupplier}
         </button>
         <button
           type="button"
@@ -153,8 +163,8 @@ export function PurchasingControls(
           onClick={reconcilePurchasingFromPanel.bind(null, props, setIntent)}
         >
           {intent.kind === "saving" && intent.action === "reconcile"
-            ? "Checking stock…"
-            : "Recheck stock"}
+            ? words.checkingStock
+            : words.recheckStock}
         </button>
       </div>
       {open ? null : renderPurchasingIntent(intent)}
@@ -174,46 +184,43 @@ export function PurchasingControls(
         >
           <DialogHeading
             id="supplier-creation-title"
-            title="Add supplier"
+            title={words.addSupplier}
             close={close}
           />
-          <p>
-            Record who you buy from, how long they take, and which items they
-            supply.
-          </p>
+          <p>{words.dialogIntro}</p>
           <div className="commerce-dialog-fields">
             <label>
-              <span>Supplier name</span>
+              <span>{words.supplierName}</span>
               <input
                 name="displayName"
                 required
                 autoComplete="off"
-                placeholder="Aoyama Packaging Co."
+                placeholder={words.supplierNameExample}
               />
             </label>
             <label>
-              <span>Legal name</span>
+              <span>{words.legalName}</span>
               <input
                 name="legalName"
                 required
                 autoComplete="off"
-                placeholder="Aoyama Packaging Co., Ltd."
+                placeholder={words.legalNameExample}
               />
             </label>
             <label>
-              <span>Contact</span>
+              <span>{words.contact}</span>
               <input name="contactName" autoComplete="off" />
             </label>
             <label>
-              <span>Email</span>
+              <span>{words.email}</span>
               <input name="email" type="email" autoComplete="off" />
             </label>
             <label>
-              <span>Phone</span>
+              <span>{words.phone}</span>
               <input name="phone" type="tel" autoComplete="off" />
             </label>
             <label>
-              <span>Country</span>
+              <span>{text.country}</span>
               <input
                 name="countryCode"
                 maxLength={2}
@@ -222,7 +229,7 @@ export function PurchasingControls(
               />
             </label>
             <label>
-              <span>Lead time (days)</span>
+              <span>{words.leadTimeDays}</span>
               <input
                 name="leadTimeDays"
                 type="number"
@@ -234,7 +241,7 @@ export function PurchasingControls(
             </label>
             {/* The label names the amount; the unit beside it has its own name. */}
             <label>
-              <span>Minimum order</span>
+              <span>{words.minimumOrder}</span>
               <span className="commerce-supplier-minimum">
                 <input
                   name="minimumOrderQuantity"
@@ -243,31 +250,31 @@ export function PurchasingControls(
                 />
                 <input
                   name="minimumOrderUnit"
-                  aria-label="Minimum order unit"
-                  placeholder="case"
+                  aria-label={words.minimumOrderUnit}
+                  placeholder={words.unitExample}
                   autoComplete="off"
                 />
               </span>
             </label>
           </div>
           <fieldset className="commerce-supplier-items">
-            <legend>Items they supply</legend>
+            <legend>{text.itemsTheySupply}</legend>
             {items.kind === "loading" ? (
-              <p role="status">Loading inventory items…</p>
+              <p role="status">{words.loadingItems}</p>
             ) : null}
             {items.kind === "failed" ? (
               <>
-                <p role="alert">Inventory items could not be loaded.</p>
+                <p role="alert">{words.itemsNotLoaded}</p>
                 <button
                   type="button"
                   onClick={setItemsRevision.bind(null, incrementRevision)}
                 >
-                  Try again
+                  {common.tryAgain}
                 </button>
               </>
             ) : null}
             {items.kind === "ready" && items.items.length === 0 ? (
-              <p>Add inventory items before you add a supplier.</p>
+              <p>{words.addItemsFirst}</p>
             ) : null}
             {items.kind === "ready" && items.items.length > 0 ? (
               <div className="commerce-supplier-item-rows">
@@ -276,11 +283,11 @@ export function PurchasingControls(
             ) : null}
           </fieldset>
           <label>
-            <span>Purchasing notes</span>
+            <span>{words.purchasingNotes}</span>
             <textarea
               name="purchasingNotes"
               rows={3}
-              placeholder="Order before Thursday for Monday delivery."
+              placeholder={words.notesExample}
             />
           </label>
           {intent.kind === "failed" ? (
@@ -290,7 +297,7 @@ export function PurchasingControls(
           ) : null}
           <div className="access35-dialog-actions">
             <button type="button" className="secondary" onClick={close}>
-              Cancel
+              {common.cancel}
             </button>
             <button
               type="submit"
@@ -299,7 +306,7 @@ export function PurchasingControls(
                 saving || items.kind !== "ready" || items.items.length === 0
               }
             >
-              {saving ? "Adding supplier…" : "Add supplier"}
+              {saving ? words.addingSupplier : words.addSupplier}
             </button>
           </div>
         </form>
@@ -402,6 +409,7 @@ export function purchaseRequestRowSummary(
   const supplier = text("supplier_id");
   const required = text("required_quantity");
   const owner = text("owner");
+  const words = entityPlaneText().purchasing;
   return {
     secondary: supplier.length === 0 ? null : supplier,
     columns: [
@@ -409,8 +417,8 @@ export function purchaseRequestRowSummary(
         id: "required_quantity",
         text:
           required.length === 0
-            ? "—"
-            : `${required} ${text("quantity_unit")}`.trim(),
+            ? COMMERCE_VALUE_ABSENT
+            : commerceQuantityText(required, text("quantity_unit")),
         numeric: true,
       },
       {
@@ -420,7 +428,7 @@ export function purchaseRequestRowSummary(
       },
       {
         id: "owner",
-        text: owner.length === 0 ? "No owner yet" : owner,
+        text: owner.length === 0 ? words.noOwner : owner,
         numeric: false,
       },
     ],
@@ -429,13 +437,14 @@ export function purchaseRequestRowSummary(
 
 /** "Due 3 Sep", or that the request has no date yet. */
 function purchaseRequestDue(entry: CommerceListEntry): string {
+  const words = entityPlaneText().purchasing;
   const delivery = listEntryLocalTimestamp(entry, "expected_delivery_at");
-  if (delivery.length === 0) return "No date yet";
-  const day = new Date(delivery).toLocaleDateString(undefined, {
+  if (delivery.length === 0) return words.noDate;
+  const day = new Date(delivery).toLocaleDateString(portalLocale(), {
     day: "numeric",
     month: "short",
   });
-  return `Due ${day}`;
+  return words.due(day);
 }
 
 /** The facts that the order form edits, so the drawer shows them one time. */
@@ -465,6 +474,8 @@ export function PurchaseRequestDrawer(
     refresh: React.Dispatch<React.SetStateAction<number>>;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES);
+  const words = text.purchasing;
   const [intent, setIntent] = React.useState<PurchasingControlIntent>({
     kind: "idle",
   });
@@ -492,7 +503,7 @@ export function PurchaseRequestDrawer(
             className="connection-primary-action"
             disabled={saving}
           >
-            {saving ? "Saving…" : "Save order"}
+            {saving ? text.saving : words.saveOrder}
           </button>
         ) : undefined
       }
@@ -501,7 +512,7 @@ export function PurchaseRequestDrawer(
         <form
           id={formId}
           className="commerce-order-form"
-          aria-label={`Order ${props.row.entity.displayName}`}
+          aria-label={words.orderFor(props.row.entity.displayName)}
           onSubmit={submitPurchaseRequestCard.bind(
             null,
             { ...props, saved: props.close },
@@ -509,7 +520,7 @@ export function PurchaseRequestDrawer(
           )}
         >
           <label>
-            <span>Who is ordering</span>
+            <span>{words.whoIsOrdering}</span>
             <input
               name="owner"
               required
@@ -518,7 +529,7 @@ export function PurchaseRequestDrawer(
             />
           </label>
           <label>
-            <span>Expected delivery</span>
+            <span>{words.expectedDelivery}</span>
             <input
               name="expectedDeliveryAt"
               type="datetime-local"
@@ -529,7 +540,7 @@ export function PurchaseRequestDrawer(
             />
           </label>
           <label>
-            <span>Notes</span>
+            <span>{words.notes}</span>
             <textarea
               name="notes"
               rows={3}
@@ -566,7 +577,7 @@ async function activatePurchasingFromPanel(
   try {
     await activatePurchasing(props.organisationId, props.mutate);
     setIntent({ kind: "idle" });
-    toast.success("Purchasing is ready.");
+    toast.success(entityPlaneText().purchasing.ready);
     props.refresh(incrementRevision);
   } catch (error) {
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
@@ -582,7 +593,7 @@ async function reconcilePurchasingFromPanel(
   try {
     await reconcilePurchasing(props.organisationId, props.mutate);
     setIntent({ kind: "idle" });
-    toast.success("Stock checked. The queue is up to date.");
+    toast.success(entityPlaneText().purchasing.stockChecked);
     props.refresh(incrementRevision);
   } catch (error) {
     setIntent({ kind: "failed", message: purchasingErrorMessage(error) });
@@ -611,7 +622,7 @@ async function submitSupplierFromPanel(
     form.reset();
     setIntent({ kind: "idle" });
     setOpen(false);
-    toast.success(`${supplier.displayName} was added.`);
+    toast.success(entityPlaneText().purchasing.added(supplier.displayName));
     props.refresh(incrementRevision);
   } catch (error) {
     // The dialog stays open so the operator keeps everything they typed.
@@ -666,7 +677,7 @@ async function savePurchaseRequest(
     );
     setIntent({ kind: "idle" });
     props.saved();
-    toast.success("Order saved.");
+    toast.success(entityPlaneText().purchasing.orderSaved);
     props.refresh(incrementRevision);
   } catch (error) {
     const permission = permissionRequiredOf(error);
@@ -675,7 +686,7 @@ async function savePurchaseRequest(
       message:
         permission === null
           ? purchasingErrorMessage(error)
-          : "Saving this order needs a permission that was not allowed.",
+          : entityPlaneText().purchasing.savingNeedsPermission,
       permission:
         permission === null
           ? null
@@ -696,53 +707,38 @@ function retryPurchaseRequest(
 }
 
 function supplierCreationFromForm(form: FormData): SupplierCreation {
-  const displayName = requiredFormText(
-    form,
-    "displayName",
-    "Enter the supplier's name.",
-  );
+  const words = entityPlaneText().purchasing;
+  const displayName = requiredFormText(form, "displayName", words.enterName);
   const inventoryItemIds = form
     .getAll("inventoryItemIds")
     .filter(isInventoryItemField)
     .map(normalizeInventoryItemId)
     .filter(nonemptyText);
   if (inventoryItemIds.length === 0) {
-    throw new Error("Choose at least one item this supplier provides.");
+    throw new Error(words.chooseItem);
   }
   if (new Set(inventoryItemIds).size !== inventoryItemIds.length) {
-    throw new Error("Each item can only be listed once.");
+    throw new Error(words.itemOnce);
   }
   const leadTimeDays = Number(
-    requiredFormText(
-      form,
-      "leadTimeDays",
-      "Enter how many days this supplier takes to deliver.",
-    ),
+    requiredFormText(form, "leadTimeDays", words.enterLeadTime),
   );
   if (
     !Number.isSafeInteger(leadTimeDays) ||
     leadTimeDays < 0 ||
     leadTimeDays > 365
   ) {
-    throw new Error(
-      "Lead time must be a whole number of days between 0 and 365.",
-    );
+    throw new Error(words.leadTimeRange);
   }
   const minimumOrderQuantity = optionalFormText(form, "minimumOrderQuantity");
   const minimumOrderUnit = optionalFormText(form, "minimumOrderUnit");
   if ((minimumOrderQuantity === null) !== (minimumOrderUnit === null)) {
-    throw new Error(
-      "Enter both the minimum order amount and its unit, or neither.",
-    );
+    throw new Error(words.minimumBoth);
   }
   return {
     supplierId: requiredSupplierId(displayName),
     displayName,
-    legalName: requiredFormText(
-      form,
-      "legalName",
-      "Enter the supplier's legal name.",
-    ),
+    legalName: requiredFormText(form, "legalName", words.enterLegalName),
     countryCode: optionalFormText(form, "countryCode"),
     contactName: optionalFormText(form, "contactName"),
     email: optionalFormText(form, "email"),
@@ -763,7 +759,11 @@ function purchaseRequestUpdateFromForm(
   const expectedDeliveryAt =
     expectedDelivery === null ? null : new Date(expectedDelivery).toISOString();
   return {
-    owner: requiredFormText(form, "owner", "Enter who is placing this order."),
+    owner: requiredFormText(
+      form,
+      "owner",
+      entityPlaneText().purchasing.enterOwner,
+    ),
     purchaseRequestId,
     expectedDeliveryAt,
     notes: optionalFormText(form, "notes"),
@@ -783,7 +783,7 @@ function requiredFormText(
 function requiredSupplierId(displayName: string): string {
   const supplierId = supplierIdFromName(displayName);
   if (supplierId === null)
-    throw new Error("Enter a supplier name that contains letters or numbers.");
+    throw new Error(entityPlaneText().purchasing.nameNeedsLetters);
   return supplierId;
 }
 
@@ -863,9 +863,10 @@ function renderPurchasingIntent(
         <PermissionRequiredPrompt
           organisationId={organisationId}
           permission={intent.permission.required}
-          action="Saving this order"
-          grantScope="for this entry only"
+          action={entityPlaneText().purchasing.savingOrder}
+          grantScope={entityPlaneText().forThisEntry}
           onAllowed={intent.permission.retry}
+          language={portalLanguage()}
           onClose={setIntent.bind(null, { ...intent, permission: null })}
         />
       ) : null}
@@ -876,5 +877,5 @@ function renderPurchasingIntent(
 function purchasingErrorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "Purchasing could not be updated. Try again.";
+    : entityPlaneText().purchasing.notUpdated;
 }

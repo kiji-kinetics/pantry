@@ -25,6 +25,42 @@ import {
   PlaybackTimeContext,
   elapsedText,
 } from "./playback-cursor";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const PREVIEW_TEXT = defineMessages({
+  en: {
+    section: "Unaccepted native recording preview",
+    summary: (outcome: string, seconds: string) =>
+      `Preview only · ${outcome} · ${seconds}s recorded`,
+    playback: "Preview playback",
+    pause: "Pause preview",
+    play: "Play preview",
+    restart: "Restart preview",
+    seek: "Seek within recording preview",
+    completed: "Completed result",
+    failed: (reason: string) => `Failed result: ${reason}`,
+    runnerError: (message: string) => `Runner error: ${message}`,
+    loading: "Loading 3D preview…",
+    unavailable:
+      "3D preview unavailable. Recording time and result remain available.",
+  },
+  ja: {
+    section: "受け入れていないネイティブ記録のプレビュー",
+    summary: (outcome, seconds) =>
+      `プレビューのみ · ${outcome} · ${seconds}秒を記録`,
+    playback: "プレビューの再生",
+    pause: "プレビューを一時停止",
+    play: "プレビューを再生",
+    restart: "プレビューを最初から",
+    seek: "記録のプレビュー内を移動",
+    completed: "完了した結果",
+    failed: (reason) => `失敗した結果: ${reason}`,
+    runnerError: (message) => `実行エラー: ${message}`,
+    loading: "3Dプレビューを読み込み中…",
+    unavailable: "3Dプレビューは利用できません。記録の時間と結果は使えます。",
+  },
+});
 
 type Props = Readonly<{ recording: PhysicsReplay }>;
 type State = Readonly<{
@@ -152,37 +188,38 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
   render(): React.ReactNode {
     const recording = this.props.recording;
     const duration = physicsDuration(recording);
+    const text = PREVIEW_TEXT[portalLanguage()];
     return (
       <PlaybackTimeContext.Provider value={this.time}>
         <section
           className="recording-candidate-preview"
-          aria-label="Unaccepted native recording preview"
+          aria-label={text.section}
         >
           <p>
-            Preview only · {outcomeLabel(physicsOutcome(recording))} ·{" "}
-            {duration.toFixed(2)}s recorded
+            {text.summary(
+              outcomeLabel(physicsOutcome(recording)),
+              duration.toFixed(2),
+            )}
           </p>
           <div ref={this.host} className="recording-candidate-scene" />
           <p role="status">{sceneStatusMessage(this.state.scene)}</p>
           <div
             className="recording-candidate-controls"
             role="group"
-            aria-label="Preview playback"
+            aria-label={text.playback}
           >
             <button
               type="button"
               disabled={duration <= 0}
               onClick={this.playback.toggle.bind(this.playback)}
             >
-              {this.state.playback === "playing"
-                ? "Pause preview"
-                : "Play preview"}
+              {this.state.playback === "playing" ? text.pause : text.play}
             </button>
             <button type="button" onClick={this.restart.bind(this)}>
-              Restart preview
+              {text.restart}
             </button>
             <label>
-              Seek within recording preview
+              {text.seek}
               <PlaybackScrubber
                 min={0}
                 end={Math.max(duration, 0.01)}
@@ -206,26 +243,28 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
 }
 
 function outcomeLabel(outcome: PhysicsOutcome): string {
+  const text = PREVIEW_TEXT[portalLanguage()];
   switch (outcome.kind) {
     case "completed":
-      return "Completed result";
+      return text.completed;
     case "failed":
-      return `Failed result: ${outcome.reason}`;
+      return text.failed(outcome.reason);
     case "execution-error":
-      return `Runner error: ${outcome.message}`;
+      return text.runnerError(outcome.message);
     default:
       return assertNever(outcome, "Unexpected recording outcome");
   }
 }
 
 function sceneStatusMessage(scene: State["scene"]): string {
+  const text = PREVIEW_TEXT[portalLanguage()];
   switch (scene) {
     case "loading":
-      return "Loading 3D preview…";
+      return text.loading;
     case "ready":
       return "";
     case "unavailable":
-      return "3D preview unavailable. Recording time and result remain available.";
+      return text.unavailable;
     default:
       return assertNever(scene, "Unexpected recording outcome");
   }

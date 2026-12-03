@@ -1,0 +1,296 @@
+import React from "react";
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
+import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
+import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
+import type { FinancierBakeRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
+import type { FinancierBatterRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
+import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
+import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
+import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BakeryShiftAuthor } from "../production-run/bakery-shift-author";
+import { BlackSesameCobotRecipeAuthor } from "../production-run/black-sesame/black-sesame-cobot-recipe-author";
+import { BlackSesameRecipeAuthor } from "../production-run/black-sesame-recipe-author";
+import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
+import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
+import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/financier-bake-recipe-author";
+import { FinancierBatterRecipeAuthor } from "../production-run/financier-batter/financier-batter-recipe-author";
+import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/financier-pack-recipe-author";
+import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
+import { GingerMilkTeaRecipeAuthor } from "../production-run/ginger-milk-tea-recipe-author";
+import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-tea-cobot-recipe-author";
+import { GingerTeaRecipeAuthor } from "../production-run/ginger-tea-recipe-author";
+import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
+import type { FactoryResult } from "../production-run/factory-comparison";
+import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
+import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
+import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
+import { RecipeSetupForms } from "../production-run/shared/recipe-form";
+import { SiphonRecipeAuthor } from "../production-run/siphon/siphon-recipe-author";
+import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
+import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
+import type {
+  SimulatorConnection,
+  WorkspaceRunSaveStatus,
+} from "./simulator-state";
+import type { CatalogSection } from "./workflow-catalog";
+import {
+  WorkspaceRunsPanel,
+  type WorkspaceRunSaveChanged,
+} from "./workspace-runs-panel";
+
+const MESSAGES = defineMessages({
+  en: {
+    cafeRehearsals: "Café appliance rehearsals",
+    lineaHeading: "Linea Classic S · two groups",
+    lineaNote:
+      "Rehearse doses, cup handling and recovery with the shared Rust/MuJoCo runner. Physical values remain uncalibrated.",
+    openLinea: "Open Linea rehearsal",
+    eagleRehearsal: "Eagle One appliance rehearsal",
+    eagleHeading: "Eagle One · two groups",
+    eagleNote:
+      "Rehearse heating, extraction, guided portafilter handling and water-loss recovery. Save locally or to the current workspace.",
+    openEagle: "Open Eagle One rehearsal",
+    openFile: "Open recipe, oven route or saved production run",
+    openFileHint: "Import a .json definition or recorded run file",
+  },
+  ja: {
+    cafeRehearsals: "カフェ機器のリハーサル",
+    lineaHeading: "Linea Classic S · 2グループ",
+    lineaNote:
+      "共有の Rust/MuJoCo ランナーで、粉量、カップの扱い、復旧をリハーサルします。物理値は未校正です。",
+    openLinea: "Linea のリハーサルを開く",
+    eagleRehearsal: "Eagle One のリハーサル",
+    eagleHeading: "Eagle One · 2グループ",
+    eagleNote:
+      "加熱、抽出、ガイド付きのポルタフィルター操作、水の損失からの復旧をリハーサルします。この端末か現在のワークスペースに保存します。",
+    openEagle: "Eagle One のリハーサルを開く",
+    openFile: "レシピ、オーブンのルート、保存した製造の実行を開く",
+    openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
+  },
+});
+
+/** What each recipe view runs: the result of a setup form or of a file. */
+type RecipeSources = Readonly<{
+  oven: OvenRunSource;
+  siphon: SiphonRecipeConfig;
+  latte: LatteRecipeConfig;
+  blackSesame: BlackSesameCobotRecipeConfig;
+  gingerTea: GingerTeaCobotRecipeConfig;
+  financierBatter: FinancierBatterRecipeConfig;
+  financierBake: FinancierBakeRecipeConfig;
+  financierPack: FinancierPackRecipeConfig;
+  pastryBench: PastryBenchRecipeConfig;
+  cafeShift: CafeShiftRecipeConfig;
+}>;
+
+/** A prepared recipe: the one recipe view that the Simulator shows. */
+export type PreparedRecipe = {
+  [Kind in keyof RecipeSources]: Readonly<{
+    kind: Kind;
+    value: RecipeSources[Kind];
+  }>;
+}[keyof RecipeSources];
+
+/** The link of a production workspace to the floor that opened it. */
+export type FloorRecipes = Readonly<{
+  /** The recipe that the floor prepared; the workspace opens on its view. */
+  prepared: PreparedRecipe | null;
+  /** "Back to recipes" from that view: the floor and its Recipes panel. */
+  back(): void;
+  /** The workspace now shows its production, not the recipe of the floor. */
+  released(): void;
+  /** The results that a person keeps to compare, across recipe views. */
+  comparisons: readonly FactoryResult[];
+  captureComparison(result: FactoryResult): void;
+  clearComparisons(): void;
+}>;
+
+type SetupProps = Readonly<{
+  section: CatalogSection;
+  connection: SimulatorConnection;
+  /** The floor's settings and procedure, for the oven and cobot rehearsal. */
+  settings: Settings;
+  procedure: CompiledProcedure | null;
+  persistentSaveStatus: WorkspaceRunSaveStatus;
+  saveChanged: WorkspaceRunSaveChanged;
+  prepared(recipe: PreparedRecipe): void;
+  runSpanner(launch: SpannerLaunchRequest): void;
+  openSharedRun(id: string): Promise<void>;
+}>;
+
+/**
+ * The setup of one catalog entry: its forms, its links or its saved runs. The
+ * Recipes panel of the floor and the Workflow panel of a production show the
+ * same setup. A production itself has no setup here.
+ */
+export function RecipeSetup(props: SetupProps): React.ReactNode {
+  return (
+    <RecipeSetupForms>
+      <SetupOfSection {...props} />
+    </RecipeSetupForms>
+  );
+}
+
+function SetupOfSection(props: SetupProps): React.ReactNode {
+  const text = useMessages(MESSAGES);
+  const { prepared } = props;
+  const oven = (value: OvenRunSource): void =>
+    prepared({ kind: "oven", value });
+  switch (props.section) {
+    case "active-production":
+    case "rehearsal-production":
+      return null;
+    case "ceiling-gantry":
+      return <GantryRecipeAuthor prepared={oven} />;
+    case "spanner-oven-cobot":
+      return (
+        <SpannerOvenCobotAuthor
+          settings={props.settings}
+          procedure={props.procedure}
+          runInViewer={props.runSpanner}
+          preparedOven={oven}
+        />
+      );
+    case "siphon":
+      return (
+        <SiphonRecipeAuthor
+          prepared={(value) => prepared({ kind: "siphon", value })}
+        />
+      );
+    case "espresso":
+      return <EspressoRecipeAuthor prepared={oven} />;
+    case "latte":
+      return (
+        <LatteRecipeAuthor
+          prepared={(value) => prepared({ kind: "latte", value })}
+        />
+      );
+    case "black-sesame":
+      return (
+        <div className="production-subview-stack">
+          <BlackSesameCobotRecipeAuthor
+            prepared={(value) => prepared({ kind: "blackSesame", value })}
+          />
+          <BlackSesameRecipeAuthor prepared={oven} />
+        </div>
+      );
+    case "ginger-tea":
+      return (
+        <div className="production-subview-stack">
+          <GingerTeaCobotRecipeAuthor
+            prepared={(value) => prepared({ kind: "gingerTea", value })}
+          />
+          <GingerTeaRecipeAuthor prepared={oven} />
+          <GingerMilkTeaRecipeAuthor prepared={oven} />
+        </div>
+      );
+    case "financier-batter":
+      return (
+        <FinancierBatterRecipeAuthor
+          prepared={(value) => prepared({ kind: "financierBatter", value })}
+        />
+      );
+    case "financier-bake":
+      return (
+        <FinancierBakeRecipeAuthor
+          prepared={(value) => prepared({ kind: "financierBake", value })}
+        />
+      );
+    case "financier-pack":
+      return (
+        <FinancierPackRecipeAuthor
+          prepared={(value) => prepared({ kind: "financierPack", value })}
+        />
+      );
+    case "pastry-bench":
+      return (
+        <PastryBenchRecipeAuthor
+          prepared={(value) => prepared({ kind: "pastryBench", value })}
+        />
+      );
+    case "cafe-shift":
+      return (
+        <div className="production-subview-stack">
+          <BakeryShiftAuthor prepared={oven} />
+          <CafeShiftRecipeAuthor
+            prepared={(value) => prepared({ kind: "cafeShift", value })}
+          />
+          <ColdCellRouteAuthor prepared={oven} />
+        </div>
+      );
+    case "pour-over":
+      return <PourOverRecipeAuthor prepared={oven} />;
+    case "appliance-rehearsals": {
+      const query =
+        props.connection.kind === "workspace"
+          ? `?organisation=${encodeURIComponent(props.connection.organisationId)}`
+          : "";
+      return (
+        <div className="production-subview-stack">
+          <section aria-label={text.cafeRehearsals}>
+            <h3>{text.lineaHeading}</h3>
+            <p>{text.lineaNote}</p>
+            <a
+              href={`/linea-rehearsal.html${query}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {text.openLinea}
+            </a>
+          </section>
+          <section aria-label={text.eagleRehearsal}>
+            <h3>{text.eagleHeading}</h3>
+            <p>{text.eagleNote}</p>
+            <a
+              href={`/eagle-rehearsal.html${query}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {text.openEagle}
+            </a>
+          </section>
+        </div>
+      );
+    }
+    case "shared-runs":
+      return props.connection.kind === "workspace" ? (
+        <WorkspaceRunsPanel
+          connection={props.connection}
+          kind="persistent-production"
+          source={null}
+          proposal={null}
+          saveStatus={props.persistentSaveStatus}
+          saveChanged={props.saveChanged}
+          open={props.openSharedRun}
+        />
+      ) : null;
+  }
+}
+
+/** The file field of the catalog: a recipe, an oven route or a saved run. */
+export function RecipeFilePicker(
+  props: Readonly<{
+    disabled: boolean;
+    onChange(event: React.ChangeEvent<HTMLInputElement>): void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(MESSAGES);
+  return (
+    <label className="production-file-picker">
+      <span className="production-file-picker-title">{text.openFile}</span>
+      <span className="production-file-picker-hint">{text.openFileHint}</span>
+      <input
+        type="file"
+        accept=".json,application/json"
+        disabled={props.disabled}
+        onChange={props.onChange}
+      />
+    </label>
+  );
+}

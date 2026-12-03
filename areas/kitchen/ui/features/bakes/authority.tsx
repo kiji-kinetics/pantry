@@ -5,7 +5,9 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { useMutation } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { BAKES_MESSAGES } from "./bakes-messages";
 import { refusalText, saveBakeAuthority } from "./requests";
 
 /**
@@ -16,11 +18,7 @@ import { refusalText, saveBakeAuthority } from "./requests";
  * An admin or the owner changes the mode; every other member reads it.
  */
 
-const MODES: readonly Readonly<{ value: BakeAuthorityMode; label: string }>[] =
-  [
-    { value: "shadow", label: "Shadow: watch only" },
-    { value: "approval", label: "Approval: send the tasks" },
-  ];
+const MODES: readonly BakeAuthorityMode[] = ["shadow", "approval"];
 
 export function BakeAuthorityList(
   props: Readonly<{
@@ -31,6 +29,8 @@ export function BakeAuthorityList(
   }>,
 ): React.ReactNode {
   const { organisationId, authority, mayEdit, saved } = props;
+  const text = useMessages(BAKES_MESSAGES).authority;
+  const modes = MODES.map((mode) => ({ value: mode, label: text.mode[mode] }));
   const save = useMutation(
     (
       input: Readonly<{ location: BakeAuthorityView; mode: BakeAuthorityMode }>,
@@ -47,14 +47,9 @@ export function BakeAuthorityList(
       ),
     () => saved(),
   );
-  if (authority.length === 0)
-    return (
-      <p className="bakes-note">
-        A kitchen shows here when its gateway is on the Devices page.
-      </p>
-    );
+  if (authority.length === 0) return <p className="bakes-note">{text.none}</p>;
   return (
-    <ul className="bakes-authority" aria-label="Authority of each kitchen">
+    <ul className="bakes-authority" aria-label={text.list}>
       {authority.map((location) => {
         const state = save.state(location.kitchenLocation);
         return (
@@ -64,7 +59,7 @@ export function BakeAuthorityList(
             </span>
             {mayEdit ? (
               <Select.Root
-                items={MODES}
+                items={modes}
                 value={location.mode}
                 disabled={state.kind === "running"}
                 onValueChange={(mode) => {
@@ -75,12 +70,12 @@ export function BakeAuthorityList(
                 <Select.Trigger
                   variant="ghost"
                   size="sm"
-                  aria-label={`Authority of ${location.kitchenLocation}`}
+                  aria-label={text.of(location.kitchenLocation)}
                 >
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {MODES.map((mode) => (
+                  {modes.map((mode) => (
                     <Select.Item key={mode.value} value={mode.value}>
                       {mode.label}
                     </Select.Item>
@@ -88,9 +83,7 @@ export function BakeAuthorityList(
                 </Select.Popup>
               </Select.Root>
             ) : (
-              <span>
-                {MODES.find((mode) => mode.value === location.mode)?.label}
-              </span>
+              <span>{text.mode[location.mode]}</span>
             )}
             {state.kind === "failed" ? (
               <span className="bakes-refusal" role="alert">

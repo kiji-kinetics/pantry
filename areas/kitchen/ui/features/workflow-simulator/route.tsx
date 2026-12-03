@@ -36,7 +36,8 @@ import {
   type DemoPreset,
 } from "@kiji-kinetics/production-simulation/simulator/demo";
 import { shiftFloorPlanLayout } from "./shift-layout";
-import { runShiftInputs, SHIFT_RUN_NOTICE } from "./shift-run";
+import { runShiftInputs } from "./shift-run";
+import { simulatorNotices } from "./simulator-notices";
 import { readScenario } from "./scenario-api.ts";
 import React from "react";
 import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
@@ -159,13 +160,27 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import { bakerySurfaceEffectIsPending } from "../bakery-surface-effect-bridge";
 import { simulationResult } from "./simulation-result";
+import { AgentScenarioSave } from "./agent-scenario-save";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import "./styles.css";
+import "./floor-frame.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = {
   readonly connection: SimulatorConnection;
 };
+
+type ViewProps = Props & Readonly<{ language: Language }>;
+
+/**
+ * The Simulator is a tree of classes that read the Portal's language as they
+ * render. A new language renders the tree again; its scene labels follow.
+ */
+export default function WorkflowSimulatorRoute(props: Props): React.ReactNode {
+  return <WorkflowSimulator {...props} language={useLanguage()} />;
+}
 
 type SurfaceCommit = {
   transition: BakerySurfaceCommandTransition | null;
@@ -237,10 +252,7 @@ function rehearsedRecording(
     : state;
 }
 
-export default class WorkflowSimulatorRoute extends React.Component<
-  Props,
-  State
-> {
+class WorkflowSimulator extends React.Component<ViewProps, State> {
   static contextType = UserPreferencesContext;
   declare context: React.ContextType<typeof UserPreferencesContext>;
   private unsubscribePreferences: (() => void) | null = null;
@@ -281,7 +293,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     file: BakeryExportFile;
   }> | null = null;
   private attachmentGeneration = 0;
-  constructor(props: Props) {
+  constructor(props: ViewProps) {
     super(props);
     this.state = initialSimulatorState(
       readDock(),
@@ -405,7 +417,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
       );
     }
   }
-  componentDidUpdate(_previous: Props, previousState: State): void {
+  componentDidUpdate(_previous: ViewProps, previousState: State): void {
     this.playback.synced();
     if (this.state.replay.kind === "workflow") {
       this.sceneController.update(this.sceneFrame());
@@ -456,8 +468,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         kind: "spatialLayoutRecalculated",
         shift,
         layout,
-        notice:
-          "Walk times and shift schedule recalculated from live 3D station positions.",
+        notice: simulatorNotices().walkTimes,
       }),
     );
   }
@@ -496,7 +507,13 @@ export default class WorkflowSimulatorRoute extends React.Component<
     const presetSpec = VITRINE_RUSH_PRESETS.find(
       (p) => p.id === getActiveVitrineRushPreset(),
     );
-    const notice = `Scaled shift to ${rec.batchCount} batches, ${rec.workerCount} workers, and ${nextOvenTrays} oven trays for ${presetSpec?.shortLabel ?? "customer demand"} (${presetSpec?.orderCount ?? 8} orders).`;
+    const notice = simulatorNotices().scaledShift(
+      rec.batchCount,
+      rec.workerCount,
+      nextOvenTrays,
+      presetSpec?.shortLabel ?? null,
+      presetSpec?.orderCount ?? 8,
+    );
     this.setState((prev) => {
       let next = prev;
       if (
@@ -912,8 +929,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
             handoff: step.handoff,
           },
           panel: "files",
-          notice:
-            "Browser result ready. Review it below before accepting it; the run is unchanged.",
+          notice: simulatorNotices().browserResultReady,
         },
       }),
       this.scheduledCandidateShown.bind(this, step),
@@ -1403,6 +1419,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         open: shown && view.dock === "floorPlan",
         minimap: overviewShown(view),
       },
+      language: this.props.language,
     };
   }
   private sceneView(change: SceneViewChange): void {
@@ -1468,8 +1485,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.setState(
       applySimulatorWorkspaceAction.bind(null, {
         kind: "noticeChanged",
-        notice:
-          "This step does not start for the selected batch within this shift. Extend the horizon or inspect its waits.",
+        notice: simulatorNotices().stepOutsideShift,
       }),
     );
   }
@@ -1550,7 +1566,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
       applySimulatorReplayAction.bind(null, { kind: "compareOutage" }),
     );
     floorPlanWorkspace.recordHistory({
-      label: "Compare outage shift",
+      label: simulatorNotices().history.compareOutage,
       undo: () => {
         if (!this.mounted) return;
         this.stopFrame();
@@ -1631,18 +1647,14 @@ export default class WorkflowSimulatorRoute extends React.Component<
       return;
     }
     if (this.state.scenario.assumptionDraft.size > 0) {
-      this.failWorkspaceOperation(
-        "Run or discard the assumption draft before saving a scenario copy. The displayed runs still use the applied inputs.",
-      );
+      this.failWorkspaceOperation(simulatorNotices().runOrDiscardDraft);
       return;
     }
     const name = this.state.scenario.copyName.trim();
     const note = this.state.scenario.copyNote.trim();
     const id = this.state.scenario.copyId;
     if (!name || !note) {
-      this.failWorkspaceOperation(
-        "Enter a scenario name and timing note with at least one non-space character.",
-      );
+      this.failWorkspaceOperation(simulatorNotices().nameAndNote);
       const input = event.currentTarget.elements.namedItem(
         !name ? "copyName" : "copyNote",
       );
@@ -1678,7 +1690,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and load the saved scenario?")
+      !window.confirm(simulatorNotices().confirmScenario)
     ) {
       return;
     }
@@ -1708,9 +1720,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm(
-        "Discard unrun assumptions and load the workspace sample?",
-      )
+      !window.confirm(simulatorNotices().confirmSample)
     ) {
       return;
     }
@@ -1726,7 +1736,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     this.workspaceProcedureLoaded(
       result.procedure,
-      "Sample loaded · timings need calibration.",
+      simulatorNotices().sampleLoaded,
     );
   }
   private async loadProcedureId(value: string): Promise<void> {
@@ -1738,7 +1748,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and load the saved procedure?")
+      !window.confirm(simulatorNotices().confirmProcedure)
     ) {
       return;
     }
@@ -1758,7 +1768,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     this.workspaceProcedureLoaded(
       result.procedure,
-      "Procedure loaded. Both simulations use the pinned entity snapshot.",
+      simulatorNotices().procedureLoaded,
     );
   }
   private useSample(): void {
@@ -1767,7 +1777,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and use the local sample?")
+      !window.confirm(simulatorNotices().confirmLocalSample)
     ) {
       return;
     }
@@ -1823,7 +1833,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and start this demo?")
+      !window.confirm(simulatorNotices().confirmDemo)
     ) {
       return;
     }
@@ -1838,8 +1848,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         outage: demo.outage,
       },
       variant: demo.variant,
-      notice:
-        "Demo ready. Select Play shift or a workflow step. Workspace records are unchanged.",
+      notice: simulatorNotices().demoReady,
     };
     this.stopFrame();
     this.setState(applySimulatorExperimentAction.bind(null, nextAction));
@@ -1923,7 +1932,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
     const nextDraft = new Map(draft);
     floorPlanWorkspace.recordHistory({
-      label: "Stage measured settings",
+      label: simulatorNotices().history.stageMeasured,
       undo: () => {
         if (!this.mounted) return;
         this.setState(
@@ -1953,7 +1962,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
     if (prevDraft.size > 0) {
       floorPlanWorkspace.recordHistory({
-        label: "Discard assumption draft",
+        label: simulatorNotices().history.discardDraft,
         undo: () => {
           if (!this.mounted) return;
           this.setState(
@@ -2044,12 +2053,12 @@ export default class WorkflowSimulatorRoute extends React.Component<
       kind: "experimentApplied" as const,
       shift: result.shift,
       copyId,
-      notice: SHIFT_RUN_NOTICE,
+      notice: simulatorNotices().shiftRun,
     };
     this.stopFrame();
     this.setState(applySimulatorExperimentAction.bind(null, nextAction));
     floorPlanWorkspace.recordHistory({
-      label: "Run shift assumptions",
+      label: simulatorNotices().history.runAssumptions,
       undo: () => {
         if (!this.mounted) return;
         this.stopFrame();
@@ -2235,8 +2244,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     return new Promise(
       this.openRehearsedRecording.bind(this, recording, {
         plan: result.plan,
-        notice:
-          "Tray A opened from the recording with its result accepted. Clear its results to run it in browser MuJoCo.",
+        notice: simulatorNotices().trayOpened,
       }),
     );
   }
@@ -2287,9 +2295,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     )
       this.setState({
         browserJob: { kind: "idle" },
-        workcellNotice: running
-          ? "Browser simulation stopped because the production run changed. Run in browser executes the new requests."
-          : "",
+        workcellNotice: running ? simulatorNotices().browserStoppedChanged : "",
       });
   }
   private runProductionInBrowser(): void {
@@ -2620,74 +2626,12 @@ export default class WorkflowSimulatorRoute extends React.Component<
           prepareRunOpen={this.prepareRunOpen.bind(this)}
           actions={this.actions}
         />
-        {proposal.kind !== "none" && (
-          <section
-            className="bakery-agent-scenario-save"
-            role="dialog"
-            aria-label="Review agent scenario save"
-          >
-            <p className="bakery-agent-scenario-save__eyebrow">
-              Agent prepared copy
-            </p>
-            <h2>Review and save this scenario</h2>
-            <p>
-              <strong>{proposal.manifest.name}</strong> ·{" "}
-              {proposal.manifest.kind === "scenario"
-                ? "Shift scenario"
-                : "Production scenario"}
-            </p>
-            <p>{proposal.payload.copy.note}</p>
-            <dl>
-              <dt>Copy ID</dt>
-              <dd>{proposal.manifest.id}</dd>
-              <dt>Source fingerprint</dt>
-              <dd>
-                <code>{proposal.manifest.sourceFingerprint}</code>
-              </dd>
-              <dt>Frozen payload</dt>
-              <dd>
-                {proposal.manifest.bytes} bytes ·{" "}
-                <code>{proposal.manifest.digest}</code>
-              </dd>
-            </dl>
-            {(proposal.kind === "outcome-unknown" ||
-              proposal.kind === "saving" ||
-              proposal.kind === "saved-readback-failed" ||
-              proposal.kind === "failed-before-save" ||
-              proposal.kind === "verified") && (
-              <p role="status">{proposal.message}</p>
-            )}
-            {!canConfirmScenarioSave && (
-              <p>Workspace admin access is required to confirm this save.</p>
-            )}
-            <div className="bakery-agent-scenario-save__actions">
-              <button
-                type="button"
-                className="bakery-agent-scenario-save__confirm"
-                disabled={
-                  proposal.kind === "saving" ||
-                  proposal.kind === "failed-before-save" ||
-                  proposal.kind === "verified" ||
-                  !canConfirmScenarioSave
-                }
-                onClick={this.confirmAgentScenarioSave}
-              >
-                {scenarioSaveButtonLabel(proposal.kind)}
-              </button>
-              <button
-                type="button"
-                disabled={
-                  proposal.kind === "saving" ||
-                  proposal.kind === "outcome-unknown" ||
-                  proposal.kind === "saved-readback-failed"
-                }
-                onClick={this.dismissAgentScenarioSave}
-              >
-                Dismiss
-              </button>
-            </div>
-          </section>
-        )}
+        <AgentScenarioSave
+          proposal={proposal}
+          canConfirm={canConfirmScenarioSave}
+          confirm={this.confirmAgentScenarioSave}
+          dismiss={this.dismissAgentScenarioSave}
+        />
       </PlaybackTimeContext.Provider>
     );
   }
@@ -2741,8 +2685,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
             effectId: proposal.effectId,
             outcome: {
               kind: "outcome-unknown",
-              message:
-                "The save response was interrupted. Resume the same exact copy to reconcile it.",
+              message: simulatorNotices().saveInterrupted,
             },
           }),
         );
@@ -2770,11 +2713,14 @@ export default class WorkflowSimulatorRoute extends React.Component<
           effectId: proposal.effectId,
           outcome: {
             kind: "verified",
-            message: "The exact scenario copy was saved and verified.",
+            message: simulatorNotices().copySaved,
           },
         }),
       );
-      const notice = `Saved and verified “${proposal.manifest.name}” as ${proposal.manifest.id}. Your current edits remain in the workspace.`;
+      const notice = simulatorNotices().savedAs(
+        proposal.manifest.name,
+        proposal.manifest.id,
+      );
       if (this.state.workspace.kind === "shift")
         this.setState(
           applySimulatorWorkspaceAction.bind(null, {
@@ -2829,6 +2775,9 @@ export default class WorkflowSimulatorRoute extends React.Component<
       sceneView: {
         toggleCamera: this.toggleCamera,
         resetCamera: this.resetCamera.bind(this),
+        focusStation: this.sceneController.focusStation.bind(
+          this.sceneController,
+        ),
         setLabels: this.setLabels.bind(this),
         toggleMinimap: this.toggleMinimap,
       },
@@ -2939,25 +2888,6 @@ export default class WorkflowSimulatorRoute extends React.Component<
         focus: "unchanged",
       }),
     );
-  }
-}
-
-function scenarioSaveButtonLabel(
-  kind: State["workspace"]["scenarioSaveProposal"]["kind"],
-): string {
-  switch (kind) {
-    case "none":
-    case "prepared":
-      return "Confirm save";
-    case "saving":
-      return "Saving…";
-    case "outcome-unknown":
-    case "saved-readback-failed":
-      return "Resume exact save";
-    case "failed-before-save":
-      return "Save unavailable";
-    case "verified":
-      return "Saved and verified";
   }
 }
 

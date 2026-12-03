@@ -5,6 +5,9 @@ import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { MenuDraftClient } from "../content-studio/menu-client";
 import { readCafeMenuOptions, type CafeMenuProduct } from "../content-studio/route";
 import { money } from "./board-view";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./products-panel.css";
 
 /**
@@ -15,6 +18,29 @@ import "./products-panel.css";
  * the menu yet goes into the menu draft first; it shows a price after a
  * person publishes the menu.
  */
+
+const MESSAGES = defineMessages({
+  en: {
+    search: "Search products",
+    notPublished: "Not published in Menu items yet",
+    soldOutToday: (price: string) => `${price} · sold out today`,
+    notInMenuItems: "Not in Menu items",
+    addsToMenuItems: "Adds it to Menu items",
+    noMatch: "No product has that name.",
+    noProducts: "No products yet. Add products on the Products page.",
+    note: "Prices and sold-out marks come from the shop and stay live on every screen.",
+  },
+  ja: {
+    search: "商品を検索",
+    notPublished: "メニュー項目でまだ公開していません",
+    soldOutToday: (price) => `${price} · 本日売り切れ`,
+    notInMenuItems: "メニュー項目にない商品",
+    addsToMenuItems: "メニュー項目に追加します",
+    noMatch: "その名前の商品はありません。",
+    noProducts: "商品がまだありません。商品ページで追加してください。",
+    note: "価格と売り切れ表示はショップから取得し、どの画面でも最新の状態を保ちます。",
+  },
+});
 
 /** What a product drag carries. */
 export const PRODUCT_DRAG_TYPE = "application/x-pantry-board-product";
@@ -30,6 +56,8 @@ export function ProductsPanel(props: Readonly<{
   editable: boolean;
   onAdd: (product: BoardProduct) => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const [products, setProducts] = React.useState<readonly CafeMenuProduct[]>([]);
   const [query, setQuery] = React.useState("");
   React.useEffect(() => {
@@ -72,7 +100,7 @@ export function ProductsPanel(props: Readonly<{
       event.dataTransfer.setData("text/plain", product.name);
       event.dataTransfer.effectAllowed = "copy";
     }}
-    title={props.editable ? "Drag onto the menu" : undefined}
+    title={props.editable ? shared.dragOntoMenu : undefined}
   >
     {photo === null
       ? <span className="menu-board-product-mark" aria-hidden="true">{product.name.slice(0, 1).toUpperCase()}</span>
@@ -84,18 +112,18 @@ export function ProductsPanel(props: Readonly<{
     <button
       type="button"
       className="menu-board-icon-button"
-      aria-label={`Add ${product.name} to the menu`}
+      aria-label={shared.addToMenu(product.name)}
       disabled={!props.editable}
       onClick={() => props.onAdd(product)}
     >
       <Plus size={16} aria-hidden="true" />
     </button>
   </li>;
-  return <section className="menu-board-products" aria-label="Products">
+  return <section className="menu-board-products" aria-label={shared.products}>
     <label className="menu-board-products-search">
-      <span>Search products</span>
+      <span>{messages.search}</span>
       <Search size={14} aria-hidden="true" />
-      <input value={query} placeholder="Search products" onChange={(event) => setQuery(event.target.value)} />
+      <input value={query} placeholder={messages.search} onChange={(event) => setQuery(event.target.value)} />
     </label>
     <div className="menu-board-products-list">
       {sections.map(({ section, items }) => <div key={section.id}>
@@ -104,9 +132,9 @@ export function ProductsPanel(props: Readonly<{
           {items.map((item) => {
             const entry = entries.get(item.id);
             const line = entry === undefined
-              ? "Not published in Menu items yet"
+              ? messages.notPublished
               : entry.availability === "unavailable"
-                ? `${money(entry.price)} · sold out today`
+                ? messages.soldOutToday(money(entry.price))
                 : money(entry.price);
             const photo = entry?.image ?? photos.get(item.productId) ?? null;
             return row({ kind: "item", itemId: item.id, name: item.displayName }, line, item.id, photo);
@@ -114,21 +142,21 @@ export function ProductsPanel(props: Readonly<{
         </ul>
       </div>)}
       {others.length > 0 ? <div>
-        <h4>Not in Menu items</h4>
+        <h4>{messages.notInMenuItems}</h4>
         <ul>
           {others.map((product) => row(
             { kind: "product", productId: product.productId, name: product.title },
-            "Adds it to Menu items",
+            messages.addsToMenuItems,
             product.productId,
             product.image,
           ))}
         </ul>
       </div> : null}
       {sections.length === 0 && others.length === 0 ? <p className="menu-boards-drawer-note">
-        {words.length > 0 ? "No product has that name." : "No products yet. Add products on the Products page."}
+        {words.length > 0 ? messages.noMatch : messages.noProducts}
       </p> : null}
     </div>
-    <p className="menu-board-products-note">Prices and sold-out marks come from the shop and stay live on every screen.</p>
+    <p className="menu-board-products-note">{messages.note}</p>
   </section>;
 }
 

@@ -15,6 +15,31 @@ import {
 import { COLD_CELL } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import type { ActiveAttempt } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    invalid:
+      "Use whole millimetres from −600 to 600 on each axis. This position cannot be applied.",
+    part: { table: "source table", "robot-base": "robot base" },
+    blocked: (part: string) =>
+      `Blocked: Rack overlaps the ${part}. Move the rack before applying.`,
+    clear: (part: string) => `Rack and ${part}: no modeled solid overlap.`,
+    unchecked:
+      "No modeled solid overlap. Robot reach, swept motion and stability require a new simulation. Room and service clearances are unchecked.",
+  },
+  ja: {
+    invalid:
+      "各軸に−600から600までの整数のミリメートルを入れてください。この位置は適用できません。",
+    part: { table: "元のテーブル", "robot-base": "ロボットの土台" },
+    blocked: (part) =>
+      `干渉: ラックが${part}と重なっています。適用する前にラックを動かしてください。`,
+    clear: (part) => `ラックと${part}: モデルの形状は重なっていません。`,
+    unchecked:
+      "モデルの形状は重なっていません。ロボットの届く範囲、動く範囲、安定性には新しいシミュレーションが必要です。部屋と作業スペースの間隔は未確認です。",
+  },
+});
 
 // The rack translation moves the table-to-rack destination of the Robot cell.
 const RACK = COLD_CELL.skills["table-to-rack"];
@@ -92,8 +117,7 @@ export function evaluateRackLayout(
       epoch,
       xMm,
       yMm,
-      message:
-        "Use whole millimetres from −600 to 600 on each axis. This position cannot be applied.",
+      message: MESSAGES[portalLanguage()].invalid,
     };
   }
   return {
@@ -167,6 +191,7 @@ export async function prepareRackLayout(
 
 /** Use the verified fixture's individual solids; a rack envelope includes empty space. */
 export function rackPlacementFit(layout: PhysicsLayout): RackPlacementFit {
+  const text = MESSAGES[portalLanguage()];
   const [x, y] = rackOffset(layout);
   const checks: FitFinding[] = [];
   let obstruction: "table" | "robot-base" | null = null;
@@ -196,33 +221,29 @@ export function rackPlacementFit(layout: PhysicsLayout): RackPlacementFit {
         if (moved.intersectsOBB(fixtureBox(solid))) blocked = true;
       }
     }
-    const label = target === "table" ? "source table" : "robot base";
+    const label = text.part[target];
     checks.push({
       source: "geometry",
       rule: "solid-overlap",
       kind: blocked ? "blocked" : "clear",
       first: RACK.destination,
       second: target === "table" ? RACK.source : RACK.arm,
-      message: blocked
-        ? `Blocked: Rack overlaps the ${label}. Move the rack before applying.`
-        : `Rack and ${label}: no modeled solid overlap.`,
+      message: blocked ? text.blocked(label) : text.clear(label),
     });
     if (blocked && obstruction === null) obstruction = target;
   }
   if (obstruction !== null) {
-    const label = obstruction === "table" ? "source table" : "robot base";
     return {
       kind: "blocked",
       obstruction,
       checks,
-      message: `Blocked: Rack overlaps the ${label}. Move the rack before applying.`,
+      message: text.blocked(text.part[obstruction]),
     };
   }
   return {
     kind: "unchecked",
     checks,
-    message:
-      "No modeled solid overlap. Robot reach, swept motion and stability require a new simulation. Room and service clearances are unchecked.",
+    message: text.unchecked,
   };
 }
 

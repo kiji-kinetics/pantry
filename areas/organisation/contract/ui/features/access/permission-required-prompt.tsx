@@ -23,22 +23,71 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { createAccessRouteTransport } from "./api";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   createGrants,
   enableCapabilities,
   mayEnableEvery,
 } from "./permission-enable";
 
+const MESSAGES = defineMessages({
+  en: {
+    you: "You",
+    close: "Close",
+    cancel: "Cancel",
+    askOwner: (label: string) =>
+      `Ask an owner or admin of this workspace to allow you to ${label}. Only they can allow it.`,
+    title: (action: string, label: string) =>
+      `${action} needs permission to ${label}`,
+    listHeading: "This will allow you to:",
+    allowWorkspace:
+      "Allow turns this on for the whole workspace, then tries again.",
+    allowGrant: (grantScope: string) =>
+      `Allow gives you this permission ${grantScope}, then tries again.`,
+    turnOffWorkspace:
+      "Every role that holds this permission can then use it. Turn it off in Access and data flow.",
+    turnOffBoth:
+      "Allow also turns this on for the whole workspace. Change both in Access and data flow.",
+  },
+  ja: {
+    you: "あなた",
+    close: "閉じる",
+    cancel: "キャンセル",
+    askOwner: (label) =>
+      `このワークスペースのオーナーまたは管理者に、「${label}」の許可を依頼してください。許可できるのはオーナーと管理者だけです。`,
+    title: (action, label) => `「${action}」には「${label}」の権限が必要です`,
+    listHeading: "許可される内容:",
+    allowWorkspace:
+      "「許可」を押すと、ワークスペース全体でこれをオンにして、もう一度実行します。",
+    allowGrant: (grantScope) =>
+      `「許可」を押すと、${grantScope}この権限を付与して、もう一度実行します。`,
+    turnOffWorkspace:
+      "この権限を持つすべての役割が使えるようになります。オフにするには「アクセスとデータの流れ」を開いてください。",
+    turnOffBoth:
+      "「許可」を押すと、ワークスペース全体でもこれがオンになります。どちらも「アクセスとデータの流れ」で変更できます。",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
 type Props = Readonly<{
   organisationId: string;
   permission: PermissionRequired;
   /** The refused action, as on its button: "Send for approval". */
   action: string;
-  /** What a grant covers, as "for this product only". */
+  /**
+   * What a grant covers, as "for this product only". In Japanese it leads
+   * the verb: "この商品だけを対象に".
+   */
   grantScope: string;
   onAllowed: () => void;
   onClose: () => void;
   access?: Pick<AccessRouteTransport, "read" | "mutate">;
+  /**
+   * The language of the text, with `action` and `grantScope` in it: the
+   * caller passes `useLanguage()`. A contract reads no Portal state.
+   */
+  language: Language;
 }>;
 
 type Authority = "loading" | "grant" | "explain";
@@ -60,6 +109,8 @@ const ACCESS = createAccessRouteTransport(
 
 export function PermissionRequiredPrompt(props: Props): React.ReactNode {
   const { organisationId, permission, onAllowed } = props;
+  const language = props.language;
+  const messages = MESSAGES[language];
   const access = props.access ?? ACCESS;
   const [authority, setAuthority] = React.useState<Authority>("loading");
   const [pending, setPending] = React.useState<"allow" | null>(null);
@@ -85,10 +136,20 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
     setError(null);
     try {
       const failure =
-        (await enableCapabilities(access, organisationId, [permission])) ??
+        (await enableCapabilities(
+          access,
+          organisationId,
+          [permission],
+          language,
+        )) ??
         (permission.grant === null
           ? null
-          : await createGrants(access, organisationId, [permission.grant]));
+          : await createGrants(
+              access,
+              organisationId,
+              [permission.grant],
+              language,
+            ));
       if (failure !== null) {
         setError(failure);
         return false;
@@ -98,17 +159,19 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
     } finally {
       setPending(null);
     }
-  }, [access, organisationId, permission, onAllowed]);
+  }, [access, organisationId, permission, onAllowed, language]);
 
-  const label = lowerFirst(permission.label);
+  // English reads the label inside its sentence; Japanese quotes it.
+  const label =
+    language === "en" ? lowerFirst(permission.label) : permission.label;
   const decision: PermissionRequestDecision =
     authority === "explain"
       ? {
           kind: "explain",
-          message: `Ask an owner or admin of this workspace to allow you to ${label}. Only they can allow it.`,
+          message: messages.askOwner(label),
           pending: null,
           error: null,
-          primary: { label: "Close", onSelect: props.onClose },
+          primary: { label: messages.close, onSelect: props.onClose },
           secondary: null,
         }
       : {
@@ -117,17 +180,17 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
           error,
           onAllow: allow,
           onDeny: props.onClose,
-          denyLabel: "Cancel",
+          denyLabel: messages.cancel,
         };
   return (
     <PermissionRequestDialog
       open={true}
       onClose={props.onClose}
-      requester={{ name: "You", icon: <UserRound aria-hidden="true" /> }}
+      requester={{ name: messages.you, icon: <UserRound aria-hidden="true" /> }}
       target={{ name: "Kiji Pantry", icon: <PantryMark /> }}
-      title={`${props.action} needs permission to ${label}`}
-      subtitle={subtitle(permission, props.grantScope)}
-      listHeading="This will allow you to:"
+      title={messages.title(props.action, label)}
+      subtitle={subtitle(messages, permission, props.grantScope)}
+      listHeading={messages.listHeading}
       items={[
         {
           id: permission.capabilityId,
@@ -139,23 +202,30 @@ export function PermissionRequiredPrompt(props: Props): React.ReactNode {
       selectedIds={[permission.capabilityId]}
       onSelectionChange={ignoreSelection}
       decision={decision}
-      footnote={footnote(permission)}
+      footnote={footnote(messages, permission)}
       signedInAs={null}
     />
   );
 }
 
-function subtitle(permission: PermissionRequired, grantScope: string): string {
+function subtitle(
+  messages: Messages,
+  permission: PermissionRequired,
+  grantScope: string,
+): string {
   return permission.grant === null
-    ? "Allow turns this on for the whole workspace, then tries again."
-    : `Allow gives you this permission ${grantScope}, then tries again.`;
+    ? messages.allowWorkspace
+    : messages.allowGrant(grantScope);
 }
 
-function footnote(permission: PermissionRequired): string | null {
+function footnote(
+  messages: Messages,
+  permission: PermissionRequired,
+): string | null {
   if (permission.mode === "enabled") return null;
   return permission.grant === null
-    ? "Every role that holds this permission can then use it. Turn it off in Access and data flow."
-    : "Allow also turns this on for the whole workspace. Change both in Access and data flow.";
+    ? messages.turnOffWorkspace
+    : messages.turnOffBoth;
 }
 
 function noGoogleDrivePicker(): Promise<null> {

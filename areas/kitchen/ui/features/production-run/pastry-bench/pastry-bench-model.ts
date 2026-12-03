@@ -894,32 +894,3 @@ export function samplePastryBenchRunAtTime(
   }
   return last;
 }
-
-// The choices of the pastry bench form and view.
-export const PIE_TYPE_ITEMS = [
-  { value: "steak-and-pepper", label: "Steak & cracked black pepper pie" },
-  { value: "beef-bourguignon", label: "Beef bourguignon pie" },
-];
-
-export const THICKNESS_ITEMS = [
-  { value: "2.5", label: "2.5 mm delicate shortcrust shell" },
-  { value: "3.0", label: "3.0 mm standard patisserie shell" },
-  { value: "3.5", label: "3.5 mm deep-braise reinforced shell" },
-];
-
-export const CRIMP_FORCE_ITEMS = [
-  { value: "36", label: "36 N gentle fluted seal" },
-  { value: "42", label: "42 N standard rim crimp" },
-  { value: "52", label: "52 N high-compression steam lock" },
-];
-
-export const FAULT_CHECK_ITEMS = [
-  {
-    value: "none",
-    label: "Nominal floured marble bench (330 g base + 240 g puff lid)",
-  },
-  {
-    value: "unfloured-bench",
-    label: "Unfloured bench sticking fault + 14 g T55 flour recovery",
-  },
-];

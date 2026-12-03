@@ -3,13 +3,49 @@ import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-physics
 import { prepareNativeRecipe } from "../oven-recipe-file";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { preloadEspressoVisual } from "./espresso-scene";
-import { prepareRecipe, RecipeChoice } from "../shared/recipe-form";
+import {
+  prepareRecipe,
+  RecipeChoice,
+  RecipeAuthorForm,
+  type AuthorText,
+} from "../shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  ESPRESSO_MACHINE_ITEMS,
+  RECIPE_VIEW_WORDS,
+} from "../recipe-view-words";
 
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
-const MACHINES = [
-  { value: "linea", label: "La Marzocco Linea Classic S" },
-  { value: "eagle-one", label: "Victoria Arduino Eagle One" },
-];
+const MESSAGES = defineMessages({
+  en: {
+    frame: {
+      label: "Espresso service recipe",
+      notes: [
+        "Pulls an 18-second, 9-bar espresso for each order.",
+        "The recipe doses 18 g coffee and yields 36 g espresso per order. Completed cups stay on the front service mat and spent pucks collect in the knock-box across multi-cup runs.",
+      ],
+      prepare: "Prepare espresso service",
+    } as AuthorText,
+    orders: "Espresso orders",
+    preparing: "Preparing the espresso station…",
+    failed: "The espresso station could not open.",
+  },
+  ja: {
+    frame: {
+      label: "エスプレッソ提供のレシピ",
+      notes: [
+        "注文ごとに 9 bar で 18 秒のエスプレッソを抽出します。",
+        "1注文につきコーヒー 18 g でエスプレッソ 36 g を抽出します。できたカップは手前の提供用マットに残り、使用済みのパックは複数杯の実行の間ノックボックスにたまります。",
+      ],
+      prepare: "エスプレッソの提供を準備",
+    },
+    orders: "エスプレッソの注文数",
+    preparing: "エスプレッソのステーションを準備しています…",
+    failed: "エスプレッソのステーションを開けませんでした。",
+  },
+});
+
 type State = Readonly<{
   orders: string;
   notice: string;
@@ -43,15 +79,13 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
   private async prepare(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (this.state.kind !== "editing") return;
-    this.setState({
-      kind: "preparing",
-      notice: "Preparing the espresso station…",
-    });
+    const m = MESSAGES[portalLanguage()];
+    this.setState({ kind: "preparing", notice: m.preparing });
     await prepareRecipe<OvenRunSource>(
       {
         mounted: () => this.mounted,
+        ready: (notice) => this.setState({ kind: "editing", notice }),
         prepared: (source) => this.props.prepared(source),
-        failed: (notice) => this.setState({ kind: "editing", notice }),
       },
       () => {
         const espresso = {
@@ -64,42 +98,37 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
           input: espresso,
         });
       },
-      "The espresso station could not open.",
+      m.failed,
     );
   }
   render(): React.ReactNode {
+    const language = portalLanguage();
+    const m = MESSAGES[language];
     return (
-      <form
-        aria-label="Espresso service recipe"
-        onSubmit={this.prepare.bind(this)}
+      <RecipeAuthorForm
+        text={m.frame}
+        fieldset
+        busy={this.state.kind === "preparing"}
+        notice={this.state.notice}
+        submit={this.prepare.bind(this)}
       >
-        <p>Pulls an 18-second, 9-bar espresso for each order.</p>
-        <p>
-          The recipe doses 18 g coffee and yields 36 g espresso per order.
-          Completed cups stay on the front service mat and spent pucks collect
-          in the knock-box across multi-cup runs.
-        </p>
-        <fieldset disabled={this.state.kind === "preparing"}>
-          <RecipeChoice
-            label="Espresso machine "
-            items={MACHINES}
-            value={this.state.appliance}
-            choose={this.machine.bind(this)}
+        <RecipeChoice
+          label={`${RECIPE_VIEW_WORDS[language].espressoMachine} `}
+          items={ESPRESSO_MACHINE_ITEMS}
+          value={this.state.appliance}
+          choose={this.machine.bind(this)}
+        />
+        <label>
+          {m.orders}{" "}
+          <input
+            type="number"
+            min="1"
+            max="4"
+            value={this.state.orders}
+            onChange={this.orders.bind(this)}
           />
-          <label>
-            Espresso orders{" "}
-            <input
-              type="number"
-              min="1"
-              max="4"
-              value={this.state.orders}
-              onChange={this.orders.bind(this)}
-            />
-          </label>
-          <button type="submit">Prepare espresso service</button>
-        </fieldset>
-        <p role="status">{this.state.notice}</p>
-      </form>
+        </label>
+      </RecipeAuthorForm>
     );
   }
 }

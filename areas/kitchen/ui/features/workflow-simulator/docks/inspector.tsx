@@ -4,13 +4,11 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { batchTimeline, duration, machineSummary } from "@kiji-kinetics/production-simulation/simulator/demo";
 import { finishLabel } from "../results";
 import {
-  CAFE_BEVERAGE_ROTATION,
   VITRINE_ORDER_CHANNELS,
   VITRINE_RUSH_PRESETS,
   applyRecommendedVitrineCapacity,
   batchAt,
   clock,
-  describe,
   distance,
   exportVitrineShiftServiceCsv,
   exportVitrineShiftServiceJson,
@@ -22,7 +20,6 @@ import {
   humanResource,
   machineAt,
   outageAt,
-  plan61ASubstepAt,
   removeCustomVitrineOrder,
   setActiveVitrineChannelFilter,
   setActiveVitrineRushPreset,
@@ -31,8 +28,6 @@ import {
   setVitrineOrderArrivalMinutes,
   setVitrineOrderItems,
   station,
-  stationLabel,
-  stationZoneLabel,
   stations,
   subscribeVitrineRushPreset,
   summarizeVitrineShiftService,
@@ -59,6 +54,431 @@ import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { InspectorView, SimulatorConnection } from "../simulator-state";
 import { OrderScheduleControls } from "./order-arrivals";
 import { DockHeader, SegmentedControl, taskStatusLabel } from "./shared";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { SIMULATOR_WORDS } from "../simulator-words";
+import {
+  staffRoleShort,
+  staffRoleTitle,
+  stationZoneName,
+} from "../station-names";
+import {
+  describeStep,
+  durationJapanese,
+  stationName,
+  substepAt,
+} from "../shift-words";
+import {
+  DETAILS_MESSAGES,
+  beverageItems,
+  channelItems,
+  channelName,
+  orderBeverage,
+  presetDescription,
+  presetName,
+  vitrineText,
+} from "./details-messages";
+
+/** Minutes and seconds, as "12分30秒". */
+const MESSAGES = defineMessages({
+  en: {
+    inspector: "Selection inspector",
+    closeInspector: "Close Inspector",
+    ovenOut: "Oven unavailable for new work. Existing bake continues.",
+    ovenCycles: "Shared oven cycles",
+    ovenCycleCount: (count: number) => `Shared oven cycles (${count})`,
+    noCycle: "No bake cycle started within this shift.",
+    cycleColumns: {
+      cycle: "Cycle",
+      batches: "Batches",
+      trays: "Trays",
+      start: "Start",
+      ends: "Bake ends",
+    },
+    cycle: (id: number) => `Cycle ${id}`,
+    beyondShift: " (beyond shift)",
+    demandPreset: "Customer demand preset",
+    presetTitle: (
+      description: string,
+      batches: number,
+      workers: number,
+      trays: number,
+    ) =>
+      `${description} · Recommended: ${batches} batches · ${workers} workers · ${trays} oven trays`,
+    autoScaleTitle:
+      "Automatically scale batches, workers, and oven trays when switching customer rush presets",
+    report: "Shift customer and bar report",
+    reportHeading: (percent: number) =>
+      `Shift customer & bar report (${percent}% fulfilled)`,
+    fulfillmentRate: "Fulfillment rate",
+    fulfillment: (
+      percent: number,
+      fulfilled: number,
+      total: number,
+      waiting: number,
+    ) => `${percent}% (${fulfilled}/${total} orders · ${waiting} waiting)`,
+    stockoutWait: "Vitrine stockout wait",
+    stockout: (delayed: number, mean: number, max: number) =>
+      `${delayed} delayed · mean ${mean}s · max ${max}s`,
+    barService: "Café bar service",
+    bar: (served: number, total: number, mean: number, peak: number) =>
+      `${served}/${total} cups · mean wait ${mean}s · peak wait ${peak}s`,
+    reportExports: "Shift customer report exports",
+    reportJson: "Report JSON",
+    reportJsonLabel: "Download shift customer report JSON",
+    reportJsonTitle:
+      "Download customer order and beverage service shift report as JSON",
+    reportCsv: "Report CSV",
+    reportCsvLabel: "Download shift customer report CSV",
+    reportCsvTitle:
+      "Download customer order and beverage service shift report as CSV",
+    downloadedJson: (file: string, percent: number) =>
+      `Downloaded ${file} (${percent}% fulfilled).`,
+    downloadedCsv: (file: string, orders: number) =>
+      `Downloaded ${file} (${orders} orders).`,
+    refillWaves: "Vitrine refill waves",
+    refillWaveCount: (count: number) => `Vitrine refill waves (${count})`,
+    waveColumns: {
+      wave: "Wave",
+      batch: "Batch",
+      yield: "Yield",
+      start: "Refill start",
+      stocked: "Stocked",
+    },
+    wave: (wave: number) => `Wave ${wave}`,
+    waveYield: (loose: number, boxes: number) =>
+      `+${loose} loose · +${boxes} ballotin`,
+    customerOrders: "Customer vitrine orders",
+    customerOrderCount: (
+      fulfilled: number,
+      total: number,
+      custom: number | null,
+    ) =>
+      `Customer orders (${fulfilled}/${total} fulfilled${custom === null ? "" : ` · ${custom} custom`})`,
+    snapLabel: "Snap dragged order markers to refill waves",
+    snapTitle:
+      "Snap dragged timeline order markers to the nearest refill wave completion (or hold Alt while dragging)",
+    snap: "Snap to waves",
+    removeLabel: (id: string) => `Remove ${id}`,
+    removeTitle: (id: string) => `Remove custom order ${id}`,
+    filterLabel: "Filter customer orders by channel",
+    allOrders: (count: number) => `All (${count})`,
+    orderColumns: {
+      order: "Order",
+      channel: "Channel",
+      items: "Items",
+      beverage: "Beverage",
+      time: "Time",
+      status: "Status",
+    },
+    items: {
+      boxAndLoose: (boxes: number, loose: number) =>
+        `${boxes} box + ${loose} loose`,
+      boxes: (boxes: number) =>
+        `${boxes} ballotin box${boxes === 1 ? "" : "es"}`,
+      loose: (loose: number) => `${loose} loose pcs`,
+    },
+    orderStatus: {
+      fulfilledWave: (wave: number) => `Fulfilled (Wave ${wave})`,
+      fulfilled: "Fulfilled",
+      waiting: "Waiting refill",
+      upcoming: "Upcoming",
+    },
+    drinkStatus: {
+      served: (seconds: number) => `Served (${seconds} s)`,
+      brewing: "Brewing",
+      queued: "Queued at bar",
+      upcoming: "Upcoming",
+    },
+    channelTitle: (id: string) => `Select order channel for ${id}`,
+    boxesLabel: (id: string) => `Ballotin boxes for ${id}`,
+    boxesTitle: (id: string) => `Ballotin gift boxes (5 pcs) for ${id}`,
+    looseLabel: (id: string) => `Loose pieces for ${id}`,
+    looseTitle: (id: string) => `Loose financier pieces for ${id}`,
+    cups: (id: string) => `Beverage cups for ${id}`,
+    beverageTitle: (id: string) => `Select the drink recipe for ${id}`,
+    arrivalLabel: (id: string) => `Arrival minute for ${id}`,
+    arrivalTitle: (id: string, minutes: number) =>
+      `Arrival minute from 06:00 for ${id} (default ${minutes} min)`,
+    worker: "Worker",
+    staffRole: "Staff role",
+    assignedZone: "Assigned zone",
+    homeStation: "Home station",
+    zoneHandoffs: "Zone handoffs",
+    crossZone: (count: number) =>
+      `${count} cross-zone pass${count === 1 ? "" : "es"}`,
+    status: "Status",
+    available: "Available",
+    working: "Working",
+    currentStep: "Current step",
+    batch: "Batch",
+    batchLink: (id: string) => `Batch ${id} ↗`,
+    equipment: "Equipment",
+    zoneHandoff: "Zone handoff",
+    window: "Window",
+    now: "Now",
+    applianceSink: "Appliance / sink",
+    assignedTasks: (count: number) => `Assigned tasks (${count})`,
+    station: "Station",
+    kitchenZone: "Kitchen zone",
+    machineState: {
+      idle: "idle",
+      running: "running",
+      ready: "ready",
+      fault: "fault",
+    } satisfies Record<MachineState, string>,
+    activity: "Activity",
+    batchesHere: "Batches here",
+    none: "None",
+    waiting: "Waiting",
+    customerDemand: "Customer demand",
+    batchScaling: "Batch scaling",
+    scaling: (
+      scheduled: number,
+      recommended: number,
+      deficit: number,
+      auto: boolean,
+    ) =>
+      `${scheduled} / ${recommended} recommended batches (${deficit > 0 ? `${deficit}-batch deficit · ` : "Demand covered · "}${auto ? "Auto-scale on" : "Auto-scale off"})`,
+    capacity: "Staff & oven capacity",
+    stockStatus: "Vitrine stock status",
+    looseTrays: "Vitrine loose trays",
+    looseStock: (
+      pieces: number,
+      capacity: number,
+      sold: number,
+      restocked: number,
+    ) =>
+      `${pieces} / ${capacity} loose financiers (${sold} sold, +${restocked} restocked)`,
+    ballotins: "Vitrine ballotin boxes",
+    ballotinStock: (
+      boxes: number,
+      capacity: number,
+      sold: number,
+      restocked: number,
+    ) =>
+      `${boxes} / ${capacity} 5-pc boxes (${sold} sold, +${restocked} restocked)`,
+    barDrinks: "Café bar drinks",
+    arrivalSchedule: "Order arrival schedule",
+    handoff3d: "3D handoff (x, z)",
+    walk3d: (from: string, to: string) => `3D walk (${from} → ${to})`,
+    walkLeg: (metres: string, seconds: number, summary: string) =>
+      `${metres} m · ${seconds} s (${summary})`,
+    unfinished: "Unfinished",
+    late: (seconds: number) => `${duration(seconds)} late`,
+    onTime: "On time",
+    size: "Size",
+    sizeValue: (quantity: number, trays: number) =>
+      `${quantity} financiers · ${trays} trays`,
+    dueBy: "Due by",
+    expectedFinish: "Expected finish",
+    mass: "Mass",
+    waits: "Waits",
+    task: "Task",
+    assignment: "Assignment",
+    robot: "Robot arm and cell",
+    noWorker: "No worker needed",
+    refillWave: "Vitrine refill wave",
+    refillWaveValue: (wave: number) =>
+      `Wave ${wave} · +5 loose financiers & +2 gold-ribbon ballotins (15 pcs)`,
+    starts: "Starts",
+    approachWalk: "Approach walk",
+    walkSeconds: (metres: string, seconds: number) =>
+      `${metres} m (${seconds} s)`,
+    pickup: "Pickup / handoff",
+    walkDistance: "3D walk distance",
+    carry: (metres: string, seconds: number) =>
+      `${metres} m (${seconds} s carry)`,
+    plannedFinish: "Planned finish",
+    assignedTask: (batch: string, step: string, time: string) =>
+      `Batch ${batch}: ${step} · ${time}`,
+    batchChip: (id: string) => `Batch ${id}`,
+    waitButton: (seconds: number, start: string) =>
+      `${duration(seconds)} wait · ${start}`,
+  },
+  ja: {
+    inspector: "選択の詳細",
+    closeInspector: "詳細を閉じる",
+    ovenOut:
+      "オーブンは新しい作業に使えません。焼成中のものはそのまま続きます。",
+    ovenCycles: "共用オーブンのサイクル",
+    ovenCycleCount: (count) => `共用オーブンのサイクル（${count}）`,
+    noCycle: "このシフトでは焼成サイクルが始まりません。",
+    cycleColumns: {
+      cycle: "サイクル",
+      batches: "バッチ",
+      trays: "天板",
+      start: "開始",
+      ends: "焼成終了",
+    },
+    cycle: (id) => `サイクル${id}`,
+    beyondShift: "（シフト終了後）",
+    demandPreset: "客数のプリセット",
+    presetTitle: (description, batches, workers, trays) =>
+      `${description} · 推奨: ${batches}バッチ・作業者${workers}人・オーブン天板${trays}枚`,
+    autoScaleTitle:
+      "客数のプリセットを切り替えるとき、バッチ数、作業者数、オーブン天板数を自動で調整します",
+    report: "シフトの注文とバーのレポート",
+    reportHeading: (percent) =>
+      `シフトの注文とバーのレポート（${percent}%お渡し済み）`,
+    fulfillmentRate: "お渡し率",
+    fulfillment: (percent, fulfilled, total, waiting) =>
+      `${percent}%（注文${total}件中${fulfilled}件・${waiting}件待ち）`,
+    stockoutWait: "ショーケースの品切れ待ち",
+    stockout: (delayed, mean, max) =>
+      `${delayed}件遅延・平均${mean}秒・最大${max}秒`,
+    barService: "カフェバーの提供",
+    bar: (served, total, mean, peak) =>
+      `${total}杯中${served}杯・平均待ち${mean}秒・最大待ち${peak}秒`,
+    reportExports: "シフトの注文レポートの書き出し",
+    reportJson: "レポート JSON",
+    reportJsonLabel: "シフトの注文レポートをJSONでダウンロード",
+    reportJsonTitle:
+      "注文とドリンク提供のシフトレポートをJSONでダウンロードします",
+    reportCsv: "レポート CSV",
+    reportCsvLabel: "シフトの注文レポートをCSVでダウンロード",
+    reportCsvTitle:
+      "注文とドリンク提供のシフトレポートをCSVでダウンロードします",
+    downloadedJson: (file, percent) =>
+      `${file}をダウンロードしました（${percent}%お渡し済み）。`,
+    downloadedCsv: (file, orders) =>
+      `${file}をダウンロードしました（注文${orders}件）。`,
+    refillWaves: "ショーケースの補充",
+    refillWaveCount: (count) => `ショーケースの補充（${count}回）`,
+    waveColumns: {
+      wave: "補充",
+      batch: "バッチ",
+      yield: "補充数",
+      start: "補充開始",
+      stocked: "陳列完了",
+    },
+    wave: (wave) => `${wave}回目`,
+    waveYield: (loose, boxes) => `バラ+${loose}個・バロタン+${boxes}箱`,
+    customerOrders: "ショーケースの注文",
+    customerOrderCount: (fulfilled, total, custom) =>
+      `注文（${total}件中${fulfilled}件お渡し済み${custom === null ? "" : `・追加${custom}件`}）`,
+    snapLabel: "ドラッグした注文の印を補充に合わせる",
+    snapTitle:
+      "タイムラインでドラッグした注文の印を、いちばん近い補充の完了時刻に合わせます（ドラッグ中にAltキーを押しても合わせます）",
+    snap: "補充に合わせる",
+    removeLabel: (id) => `${id}を削除`,
+    removeTitle: (id) => `追加した注文${id}を削除`,
+    filterLabel: "注文経路で注文を絞り込む",
+    allOrders: (count) => `すべて（${count}）`,
+    orderColumns: {
+      order: "注文",
+      channel: "注文経路",
+      items: "品目",
+      beverage: "ドリンク",
+      time: "時刻",
+      status: "状態",
+    },
+    items: {
+      boxAndLoose: (boxes, loose) => `${boxes}箱＋バラ${loose}個`,
+      boxes: (boxes) => `バロタン${boxes}箱`,
+      loose: (loose) => `バラ${loose}個`,
+    },
+    orderStatus: {
+      fulfilledWave: (wave) => `お渡し済み（${wave}回目の補充）`,
+      fulfilled: "お渡し済み",
+      waiting: "補充待ち",
+      upcoming: "これから",
+    },
+    drinkStatus: {
+      served: (seconds) => `提供済み（${seconds}秒）`,
+      brewing: "抽出中",
+      queued: "バーで待ち",
+      upcoming: "これから",
+    },
+    channelTitle: (id) => `${id}の注文経路を選ぶ`,
+    boxesLabel: (id) => `${id}のバロタンの箱数`,
+    boxesTitle: (id) => `${id}のバロタン（5個入りギフト箱）`,
+    looseLabel: (id) => `${id}のバラの個数`,
+    looseTitle: (id) => `${id}のバラのフィナンシェ`,
+    cups: (id) => `${id}のドリンクの杯数`,
+    beverageTitle: (id) => `${id}のドリンクを選ぶ`,
+    arrivalLabel: (id) => `${id}の来店時刻（分）`,
+    arrivalTitle: (id, minutes) =>
+      `${id}の来店時刻。06:00からの分数です（初期値${minutes}分）`,
+    worker: "作業者",
+    staffRole: "担当",
+    assignedZone: "担当ゾーン",
+    homeStation: "持ち場",
+    zoneHandoffs: "ゾーン間の受け渡し",
+    crossZone: (count) => `ゾーンをまたぐ受け渡し${count}回`,
+    status: "状態",
+    available: "空き",
+    working: "作業中",
+    currentStep: "現在のステップ",
+    batch: "バッチ",
+    batchLink: (id) => `バッチ${id} ↗`,
+    equipment: "設備",
+    zoneHandoff: "ゾーン間の受け渡し",
+    window: "時間帯",
+    now: "現在",
+    applianceSink: "機器・シンク",
+    assignedTasks: (count) => `割り当てられた作業（${count}）`,
+    station: "ステーション",
+    kitchenZone: "厨房のゾーン",
+    machineState: {
+      idle: "待機",
+      running: "稼働中",
+      ready: "準備完了",
+      fault: "故障",
+    },
+    activity: "動き",
+    batchesHere: "ここにあるバッチ",
+    none: "なし",
+    waiting: "待ち",
+    customerDemand: "客数",
+    batchScaling: "バッチ数の調整",
+    scaling: (scheduled, recommended, deficit, auto) =>
+      `推奨${recommended}バッチ中${scheduled}バッチ（${deficit > 0 ? `${deficit}バッチ不足・` : "需要を満たしています・"}${auto ? "自動調整オン" : "自動調整オフ"}）`,
+    capacity: "人員とオーブンの能力",
+    stockStatus: "ショーケースの在庫状況",
+    looseTrays: "ショーケースのバラ",
+    looseStock: (pieces, capacity, sold, restocked) =>
+      `バラのフィナンシェ ${pieces} / ${capacity}個（${sold}個販売・${restocked}個補充）`,
+    ballotins: "ショーケースのバロタン",
+    ballotinStock: (boxes, capacity, sold, restocked) =>
+      `5個入りの箱 ${boxes} / ${capacity}箱（${sold}箱販売・${restocked}箱補充）`,
+    barDrinks: "カフェバーのドリンク",
+    arrivalSchedule: "注文の到着予定",
+    handoff3d: "3Dの受け渡し位置（x, z）",
+    walk3d: (from, to) => `3Dの歩行（${from} → ${to}）`,
+    walkLeg: (metres, seconds, summary) =>
+      `${metres} m・${seconds}秒（${summary}）`,
+    unfinished: "未完了",
+    late: (seconds) => `${durationJapanese(seconds)}遅れ`,
+    onTime: "予定どおり",
+    size: "量",
+    sizeValue: (quantity, trays) => `フィナンシェ${quantity}個・天板${trays}枚`,
+    dueBy: "期限",
+    expectedFinish: "完了見込み",
+    mass: "重量",
+    waits: "待ち",
+    task: "作業",
+    assignment: "担当",
+    robot: "ロボットアームとセル",
+    noWorker: "作業者は不要",
+    refillWave: "ショーケースの補充",
+    refillWaveValue: (wave) =>
+      `${wave}回目・バラのフィナンシェ+5個、金リボンのバロタン+2箱（15個）`,
+    starts: "開始",
+    approachWalk: "移動",
+    walkSeconds: (metres, seconds) => `${metres} m（${seconds}秒）`,
+    pickup: "受け取り・受け渡し",
+    walkDistance: "3Dの歩行距離",
+    carry: (metres, seconds) => `${metres} m（運搬${seconds}秒）`,
+    plannedFinish: "完了予定",
+    assignedTask: (batch, step, time) => `バッチ${batch}: ${step} · ${time}`,
+    batchChip: (id) => `バッチ${id}`,
+    waitButton: (seconds, start) =>
+      `${durationJapanese(seconds)}待ち · ${start}`,
+  },
+});
 
 type InspectorState = Pick<
   InspectorView,
@@ -81,16 +501,10 @@ type Props = Readonly<{
   openInputs: () => void;
 }>;
 
-const CHANNEL_ITEMS = VITRINE_ORDER_CHANNELS.map((ch) => ({
-  value: ch.id,
-  label: ch.label,
-}));
-const BEVERAGE_ITEMS = CAFE_BEVERAGE_ROTATION.map((bev) => ({
-  value: bev.recipe,
-  label: bev.shortName,
-}));
-
 export function InspectorDock(props: Props): React.ReactNode {
+  const text = useMessages(MESSAGES);
+  const details = useMessages(DETAILS_MESSAGES);
+  const words = useMessages(SIMULATOR_WORDS);
   React.useSyncExternalStore(
     subscribeVitrineRushPreset,
     getActiveVitrineRushPreset,
@@ -122,26 +536,26 @@ export function InspectorDock(props: Props): React.ReactNode {
       id="workflow-dock-inspector"
       className="workflow-dock workflow-dock-right workflow-inspector"
       hidden={!props.open}
-      aria-label="Selection inspector"
+      aria-label={text.inspector}
     >
       <DockHeader
-        label="Details"
+        label={words.details}
         id="workflow-heading-Inspector"
-        closeLabel="Close Inspector"
+        closeLabel={text.closeInspector}
         onClose={props.actions.closeDock}
       />
       <SegmentedControl
-        ariaLabel="Details category"
+        ariaLabel={details.category}
         value={activeTab}
         options={[
           {
             value: "inputs",
-            label: "Inputs",
+            label: details.tabs.inputs,
             onSelect: props.openInputs,
           },
           {
             value: "batches",
-            label: "Batches",
+            label: details.tabs.batches,
             onSelect: props.actions.select.bind(null, {
               kind: "batch",
               id: firstBatch,
@@ -149,7 +563,7 @@ export function InspectorDock(props: Props): React.ReactNode {
           },
           {
             value: "workers",
-            label: "Workers",
+            label: details.tabs.workers,
             onSelect: props.actions.select.bind(null, {
               kind: "resource",
               id: firstWorker,
@@ -157,7 +571,7 @@ export function InspectorDock(props: Props): React.ReactNode {
           },
           {
             value: "equipment",
-            label: "Equipment",
+            label: details.tabs.equipment,
             onSelect: props.actions.select.bind(null, {
               kind: "station",
               id: firstStation,
@@ -199,28 +613,27 @@ export function InspectorDock(props: Props): React.ReactNode {
 }
 
 function OvenDetails(props: Props): React.ReactNode {
+  const text = useMessages(MESSAGES);
   const run = props.run;
   return (
     <>
       {outageAt(run, props.state.time) && (
-        <p className="workflow-notice">
-          Oven unavailable for new work. Existing bake continues.
-        </p>
+        <p className="workflow-notice">{text.ovenOut}</p>
       )}
-      <section className="portal-band" aria-label="Shared oven cycles">
-        <h3>Shared oven cycles ({run.cycles.length})</h3>
+      <section className="portal-band" aria-label={text.ovenCycles}>
+        <h3>{text.ovenCycleCount(run.cycles.length)}</h3>
         {run.cycles.length === 0 ? (
-          <p>No bake cycle started within this shift.</p>
+          <p>{text.noCycle}</p>
         ) : (
           <div className="workflow-table">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Cycle</th>
-                  <th scope="col">Batches</th>
-                  <th scope="col">Trays</th>
-                  <th scope="col">Start</th>
-                  <th scope="col">Bake ends</th>
+                  <th scope="col">{text.cycleColumns.cycle}</th>
+                  <th scope="col">{text.cycleColumns.batches}</th>
+                  <th scope="col">{text.cycleColumns.trays}</th>
+                  <th scope="col">{text.cycleColumns.start}</th>
+                  <th scope="col">{text.cycleColumns.ends}</th>
                 </tr>
               </thead>
               <tbody>{run.cycles.map(renderCycle.bind(null, props))}</tbody>
@@ -233,10 +646,13 @@ function OvenDetails(props: Props): React.ReactNode {
 }
 
 function VitrineDetails(props: Props): React.ReactNode {
+  const text = useMessages(MESSAGES);
+  const details = useMessages(DETAILS_MESSAGES);
   const [reportNotice, setReportNotice] = React.useState<string | null>(null);
   const channelFilter = getActiveVitrineChannelFilter();
   const snapToWaves = getSnapVitrineOrdersToWaves();
   const stock = vitrineStockAt(props.run, props.state.time);
+  const stockText = vitrineText(stock, props.run.end);
   const visibleOrders =
     channelFilter === "all"
       ? stock.orders
@@ -252,79 +668,83 @@ function VitrineDetails(props: Props): React.ReactNode {
     stock.ovenTrayDeficit > 0;
   return (
     <>
-      <div className="workflow-presets" aria-label="Customer demand preset">
+      <div className="workflow-presets" aria-label={text.demandPreset}>
         {VITRINE_RUSH_PRESETS.map((preset) => (
           <button
             key={preset.id}
             type="button"
             aria-pressed={stock.rushPreset === preset.id}
-            title={`${preset.description} · Recommended: ${preset.recommendedBatchCount} batches · ${preset.recommendedWorkerCount} workers · ${preset.recommendedOvenTrays} oven trays`}
+            title={text.presetTitle(
+              presetDescription(preset),
+              preset.recommendedBatchCount,
+              preset.recommendedWorkerCount,
+              preset.recommendedOvenTrays,
+            )}
             onClick={setActiveVitrineRushPreset.bind(null, preset.id)}
           >
-            {preset.shortLabel} ({preset.orderCount})
+            {presetName(preset)} ({preset.orderCount})
           </button>
         ))}
         <button
           type="button"
           aria-pressed={stock.autoScaleBatches}
-          title="Automatically scale batches, workers, and oven trays when switching customer rush presets"
+          title={text.autoScaleTitle}
           onClick={() => setAutoScaleVitrineBatches(!stock.autoScaleBatches)}
         >
-          Auto-scale batches
+          {details.autoScale}
         </button>
         {hasCapacityDeficit && (
           <button
             type="button"
-            title={stock.capacityRecommendationLabel}
+            title={stockText.capacity}
             onClick={applyRecommendedVitrineCapacity}
           >
-            Apply recommended ({stock.recommendedBatchCount}B ·{" "}
-            {stock.recommendedWorkerCount}W · {stock.recommendedOvenTrays}T)
+            {details.applyRecommended(
+              stock.recommendedBatchCount,
+              stock.recommendedWorkerCount,
+              stock.recommendedOvenTrays,
+            )}
           </button>
         )}
       </div>
       {stock.waitingOrders.length > 0 && (
-        <p className="workflow-notice">
-          {stock.statusLabel}
-        </p>
+        <p className="workflow-notice">{stockText.status}</p>
       )}
-      <section
-        className="portal-band"
-        aria-label="Shift customer and bar report"
-      >
-        <h3>
-          Shift customer &amp; bar report ({shiftServiceReport.fulfillmentRatePercent}%
-          fulfilled)
-        </h3>
+      <section className="portal-band" aria-label={text.report}>
+        <h3>{text.reportHeading(shiftServiceReport.fulfillmentRatePercent)}</h3>
         <dl className="workflow-plan61a-dl">
-          <dt>Fulfillment rate</dt>
+          <dt>{text.fulfillmentRate}</dt>
           <dd>
-            {shiftServiceReport.fulfillmentRatePercent}% (
-            {shiftServiceReport.fulfilledOrders}/{shiftServiceReport.totalOrders}{" "}
-            orders · {shiftServiceReport.waitingOrders} waiting)
+            {text.fulfillment(
+              shiftServiceReport.fulfillmentRatePercent,
+              shiftServiceReport.fulfilledOrders,
+              shiftServiceReport.totalOrders,
+              shiftServiceReport.waitingOrders,
+            )}
           </dd>
-          <dt>Vitrine stockout wait</dt>
+          <dt>{text.stockoutWait}</dt>
           <dd>
-            {shiftServiceReport.stockoutOrderCount} delayed · mean{" "}
-            {shiftServiceReport.meanStockoutWaitSeconds}s · max{" "}
-            {shiftServiceReport.maxStockoutWaitSeconds}s
+            {text.stockout(
+              shiftServiceReport.stockoutOrderCount,
+              shiftServiceReport.meanStockoutWaitSeconds,
+              shiftServiceReport.maxStockoutWaitSeconds,
+            )}
           </dd>
-          <dt>Café bar service</dt>
+          <dt>{text.barService}</dt>
           <dd>
-            {shiftServiceReport.servedBeverageCups}/
-            {shiftServiceReport.totalBeverageCups} cups · mean wait{" "}
-            {shiftServiceReport.meanBeverageWaitSeconds}s · peak wait{" "}
-            {shiftServiceReport.maxBeverageWaitSeconds}s
+            {text.bar(
+              shiftServiceReport.servedBeverageCups,
+              shiftServiceReport.totalBeverageCups,
+              shiftServiceReport.meanBeverageWaitSeconds,
+              shiftServiceReport.maxBeverageWaitSeconds,
+            )}
           </dd>
         </dl>
-        <div
-          className="workflow-presets"
-          aria-label="Shift customer report exports"
-        >
+        <div className="workflow-presets" aria-label={text.reportExports}>
           <button
             type="button"
-            aria-label="Download shift customer report JSON"
-            title="Download customer order and beverage service shift report as JSON"
+            aria-label={text.reportJsonLabel}
+            title={text.reportJsonTitle}
             onClick={() => {
               const payload = exportVitrineShiftServiceJson(
                 props.run,
@@ -336,16 +756,19 @@ function VitrineDetails(props: Props): React.ReactNode {
                 payload,
               );
               setReportNotice(
-                `Downloaded shift-customer-report-${stock.rushPreset}.json (${shiftServiceReport.fulfillmentRatePercent}% fulfilled).`,
+                text.downloadedJson(
+                  `shift-customer-report-${stock.rushPreset}.json`,
+                  shiftServiceReport.fulfillmentRatePercent,
+                ),
               );
             }}
           >
-            Report JSON
+            {text.reportJson}
           </button>
           <button
             type="button"
-            aria-label="Download shift customer report CSV"
-            title="Download customer order and beverage service shift report as CSV"
+            aria-label={text.reportCsvLabel}
+            title={text.reportCsvTitle}
             onClick={() => {
               const csv = exportVitrineShiftServiceCsv(
                 props.run,
@@ -358,28 +781,29 @@ function VitrineDetails(props: Props): React.ReactNode {
                 "text/csv;charset=utf-8",
               );
               setReportNotice(
-                `Downloaded shift-customer-report-${stock.rushPreset}.csv (${shiftServiceReport.totalOrders} orders).`,
+                text.downloadedCsv(
+                  `shift-customer-report-${stock.rushPreset}.csv`,
+                  shiftServiceReport.totalOrders,
+                ),
               );
             }}
           >
-            Report CSV
+            {text.reportCsv}
           </button>
         </div>
         {reportNotice !== null && <p role="status">{reportNotice}</p>}
       </section>
-      <section className="portal-band" aria-label="Vitrine refill waves">
-        <h3>
-          Vitrine refill waves ({stock.refillWaves.length})
-        </h3>
+      <section className="portal-band" aria-label={text.refillWaves}>
+        <h3>{text.refillWaveCount(stock.refillWaves.length)}</h3>
         <div className="workflow-table">
           <table>
             <thead>
               <tr>
-                <th scope="col">Wave</th>
-                <th scope="col">Batch</th>
-                <th scope="col">Yield</th>
-                <th scope="col">Refill start</th>
-                <th scope="col">Stocked</th>
+                <th scope="col">{text.waveColumns.wave}</th>
+                <th scope="col">{text.waveColumns.batch}</th>
+                <th scope="col">{text.waveColumns.yield}</th>
+                <th scope="col">{text.waveColumns.start}</th>
+                <th scope="col">{text.waveColumns.stocked}</th>
               </tr>
             </thead>
             <tbody>
@@ -388,14 +812,13 @@ function VitrineDetails(props: Props): React.ReactNode {
           </table>
         </div>
       </section>
-      <section className="portal-band" aria-label="Customer vitrine orders">
+      <section className="portal-band" aria-label={text.customerOrders}>
         <h3>
-          Customer orders ({stock.fulfilledOrders.length}/
-          {stock.orders.length} fulfilled
-          {stock.hasCustomArrivals
-            ? ` · ${stock.customArrivalCount} custom`
-            : ""}
-          )
+          {text.customerOrderCount(
+            stock.fulfilledOrders.length,
+            stock.orders.length,
+            stock.hasCustomArrivals ? stock.customArrivalCount : null,
+          )}
         </h3>
         <OrderScheduleControls
           vitrine={stock}
@@ -403,11 +826,11 @@ function VitrineDetails(props: Props): React.ReactNode {
             <button
               type="button"
               aria-pressed={snapToWaves}
-              aria-label="Snap dragged order markers to refill waves"
-              title="Snap dragged timeline order markers to the nearest refill wave completion (or hold Alt while dragging)"
+              aria-label={text.snapLabel}
+              title={text.snapTitle}
               onClick={() => setSnapVitrineOrdersToWaves(!snapToWaves)}
             >
-              Snap to waves
+              {text.snap}
             </button>
           }
           end={stock.orders
@@ -416,25 +839,22 @@ function VitrineDetails(props: Props): React.ReactNode {
               <button
                 key={`remove-${o.id}`}
                 type="button"
-                aria-label={`Remove ${o.id}`}
-                title={`Remove custom order ${o.id}`}
+                aria-label={text.removeLabel(o.id)}
+                title={text.removeTitle(o.id)}
                 onClick={() => removeCustomVitrineOrder(o.id)}
               >
-                Remove {o.id}
+                {text.removeLabel(o.id)}
               </button>
             ))}
         />
-        <div
-          className="workflow-presets"
-          aria-label="Filter customer orders by channel"
-        >
+        <div className="workflow-presets" aria-label={text.filterLabel}>
           <button
             type="button"
             data-channel-filter="all"
             aria-pressed={channelFilter === "all"}
             onClick={() => setActiveVitrineChannelFilter("all")}
           >
-            All ({stock.orders.length})
+            {text.allOrders(stock.orders.length)}
           </button>
           {VITRINE_ORDER_CHANNELS.map((ch) => {
             const count = stock.orders.filter(
@@ -452,7 +872,7 @@ function VitrineDetails(props: Props): React.ReactNode {
                   )
                 }
               >
-                {ch.label} ({count})
+                {channelName(ch)} ({count})
               </button>
             );
           })}
@@ -461,12 +881,12 @@ function VitrineDetails(props: Props): React.ReactNode {
           <table>
             <thead>
               <tr>
-                <th scope="col">Order</th>
-                <th scope="col">Channel</th>
-                <th scope="col">Items</th>
-                <th scope="col">Beverage</th>
-                <th scope="col">Time</th>
-                <th scope="col">Status</th>
+                <th scope="col">{text.orderColumns.order}</th>
+                <th scope="col">{text.orderColumns.channel}</th>
+                <th scope="col">{text.orderColumns.items}</th>
+                <th scope="col">{text.orderColumns.beverage}</th>
+                <th scope="col">{text.orderColumns.time}</th>
+                <th scope="col">{text.orderColumns.status}</th>
               </tr>
             </thead>
             <tbody>
@@ -483,9 +903,10 @@ function renderRefillWaveRow(
   props: Props,
   wave: VitrineRefillWave,
 ): React.ReactNode {
+  const text = MESSAGES[portalLanguage()];
   return (
     <tr key={wave.waveNumber}>
-      <td>Wave {wave.waveNumber}</td>
+      <td>{text.wave(wave.waveNumber)}</td>
       <td>
         <button
           type="button"
@@ -495,12 +916,10 @@ function renderRefillWaveRow(
             id: wave.batchId,
           })}
         >
-          Batch {wave.batchId} ↗
+          {text.batchLink(wave.batchId)}
         </button>
       </td>
-      <td>
-        +{wave.loosePiecesAdded} loose · +{wave.ballotinBoxesAdded} ballotin
-      </td>
+      <td>{text.waveYield(wave.loosePiecesAdded, wave.ballotinBoxesAdded)}</td>
       <td>
         <button
           type="button"
@@ -527,35 +946,39 @@ function renderCustomerOrderRow(
   props: Props,
   ord: VitrineCustomerOrder,
 ): React.ReactNode {
+  const text = MESSAGES[portalLanguage()];
+  const details = DETAILS_MESSAGES[portalLanguage()];
+  const channels = channelItems();
+  const beverages = beverageItems();
   const itemSummary =
     ord.ballotinBoxes > 0 && ord.loosePieces > 0
-      ? `${ord.ballotinBoxes} box + ${ord.loosePieces} loose`
+      ? text.items.boxAndLoose(ord.ballotinBoxes, ord.loosePieces)
       : ord.ballotinBoxes > 0
-        ? `${ord.ballotinBoxes} ballotin box${ord.ballotinBoxes === 1 ? "" : "es"}`
-        : `${ord.loosePieces} loose pcs`;
+        ? text.items.boxes(ord.ballotinBoxes)
+        : text.items.loose(ord.loosePieces);
   const statusLabel =
     ord.status === "fulfilled"
       ? ord.fulfilledByWave !== null
-        ? `Fulfilled (Wave ${ord.fulfilledByWave})`
-        : "Fulfilled"
+        ? text.orderStatus.fulfilledWave(ord.fulfilledByWave)
+        : text.orderStatus.fulfilled
       : ord.status === "waiting-refill"
-        ? "Waiting refill"
-        : "Upcoming";
+        ? text.orderStatus.waiting
+        : text.orderStatus.upcoming;
   const bevStatusLabel =
     ord.beverageStatus === "served"
-      ? `Served (${ord.beverageWaitSeconds} s)`
+      ? text.drinkStatus.served(ord.beverageWaitSeconds)
       : ord.beverageStatus === "brewing"
-        ? "Brewing"
+        ? text.drinkStatus.brewing
         : ord.beverageStatus === "queued-bar"
-          ? "Queued at bar"
-          : "Upcoming";
+          ? text.drinkStatus.queued
+          : text.drinkStatus.upcoming;
   return (
     <tr key={ord.id}>
       <td title={ord.label}>{ord.id}</td>
       <td>
-        <div>{ord.channelLabel}</div>
+        <div>{channelName({ id: ord.channel, label: ord.channelLabel })}</div>
         <Select.Root
-          items={CHANNEL_ITEMS}
+          items={channels}
           value={ord.channel}
           onValueChange={(value) => {
             if (value === null) return;
@@ -565,14 +988,14 @@ function renderCustomerOrderRow(
           }}
         >
           <Select.Trigger
-            aria-label={`Channel for ${ord.id}`}
-            title={`Select order channel for ${ord.id}`}
+            aria-label={details.channelFor(ord.id)}
+            title={text.channelTitle(ord.id)}
             style={{ marginTop: "0.2rem", maxWidth: "7.8rem" }}
           >
             <Select.Value />
           </Select.Trigger>
           <Select.Popup>
-            {CHANNEL_ITEMS.map((ch) => (
+            {channels.map((ch) => (
               <Select.Item key={ch.value} value={ch.value}>
                 {ch.label}
               </Select.Item>
@@ -592,12 +1015,12 @@ function renderCustomerOrderRow(
         >
           <input
             type="number"
-            aria-label={`Ballotin boxes for ${ord.id}`}
+            aria-label={text.boxesLabel(ord.id)}
             min={0}
             max={8}
             step={1}
             value={ord.ballotinBoxes}
-            title={`Ballotin gift boxes (5 pcs) for ${ord.id}`}
+            title={text.boxesTitle(ord.id)}
             style={{ width: "3.1rem" }}
             onChange={(e) => {
               const val = Number(e.currentTarget.value);
@@ -606,15 +1029,15 @@ function renderCustomerOrderRow(
               }
             }}
           />
-          <small>box</small>
+          <small>{details.box}</small>
           <input
             type="number"
-            aria-label={`Loose pieces for ${ord.id}`}
+            aria-label={text.looseLabel(ord.id)}
             min={0}
             max={24}
             step={1}
             value={ord.loosePieces}
-            title={`Loose financier pieces for ${ord.id}`}
+            title={text.looseTitle(ord.id)}
             style={{ width: "3.3rem" }}
             onChange={(e) => {
               const val = Number(e.currentTarget.value);
@@ -623,12 +1046,12 @@ function renderCustomerOrderRow(
               }
             }}
           />
-          <small>pcs</small>
+          <small>{details.pieces}</small>
         </div>
       </td>
       <td title={ord.beverageEquipment}>
         <div>
-          {ord.beverageLabel} · {bevStatusLabel}
+          {orderBeverage(ord)} · {bevStatusLabel}
         </div>
         <div
           style={{
@@ -640,12 +1063,12 @@ function renderCustomerOrderRow(
         >
           <input
             type="number"
-            aria-label={`Beverage cups for ${ord.id}`}
+            aria-label={text.cups(ord.id)}
             min={1}
             max={6}
             step={1}
             value={ord.beverageCount}
-            title={`Beverage cups for ${ord.id}`}
+            title={text.cups(ord.id)}
             style={{ width: "2.9rem" }}
             onChange={(e) => {
               const val = Number(e.currentTarget.value);
@@ -656,7 +1079,7 @@ function renderCustomerOrderRow(
           />
           <small>×</small>
           <Select.Root
-            items={BEVERAGE_ITEMS}
+            items={beverages}
             value={ord.beverageRecipe}
             onValueChange={(value) => {
               if (value === null) return;
@@ -666,14 +1089,14 @@ function renderCustomerOrderRow(
             }}
           >
             <Select.Trigger
-              aria-label={`Beverage recipe for ${ord.id}`}
-              title={`Select the drink recipe for ${ord.id}`}
+              aria-label={details.beverageFor(ord.id)}
+              title={text.beverageTitle(ord.id)}
               style={{ maxWidth: "10.5rem" }}
             >
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              {BEVERAGE_ITEMS.map((bev) => (
+              {beverages.map((bev) => (
                 <Select.Item key={bev.value} value={bev.value}>
                   {bev.label}
                 </Select.Item>
@@ -693,12 +1116,12 @@ function renderCustomerOrderRow(
         <input
           type="number"
           className="workflow-order-arrival-input"
-          aria-label={`Arrival minute for ${ord.id}`}
+          aria-label={text.arrivalLabel(ord.id)}
           min={1}
           max={180}
           step={1}
           value={ord.orderedAtMinutes}
-          title={`Arrival minute from 06:00 for ${ord.id} (default ${ord.defaultOrderedAtMinutes} min)`}
+          title={text.arrivalTitle(ord.id, ord.defaultOrderedAtMinutes)}
           style={{ width: "3.6rem", marginLeft: "0.25rem" }}
           onChange={(e) => {
             const val = Number(e.currentTarget.value);
@@ -707,7 +1130,7 @@ function renderCustomerOrderRow(
             }
           }}
         />
-        <small>m</small>
+        <small>{details.minutes}</small>
       </td>
       <td>{statusLabel}</td>
     </tr>
@@ -715,6 +1138,7 @@ function renderCustomerOrderRow(
 }
 
 function Inspection(props: Props): React.ReactNode {
+  const text = useMessages(MESSAGES);
   const selection = props.state.selection;
   const context = selectionContext(props.run, selection, props.state.time);
   if (selection.kind === "task") {
@@ -734,31 +1158,28 @@ function Inspection(props: Props): React.ReactNode {
     return (
       <>
         <dl>
-          <dt>Worker</dt>
+          <dt>{text.worker}</dt>
           <dd>{context.resource.name}</dd>
-          <dt>Staff role</dt>
-          <dd>{context.resource.roleTitle}</dd>
-          <dt>Assigned zone</dt>
-          <dd>{context.resource.zoneLabel}</dd>
-          <dt>Home station</dt>
-          <dd>{stationLabel(context.resource.homeStation)}</dd>
-          <dt>Zone handoffs</dt>
-          <dd>
-            {zoneHandoffTasks.length} cross-zone pass
-            {zoneHandoffTasks.length === 1 ? "" : "es"}
-          </dd>
-          <dt>Status</dt>
+          <dt>{text.staffRole}</dt>
+          <dd>{staffRoleTitle(context.resource)}</dd>
+          <dt>{text.assignedZone}</dt>
+          <dd>{stationZoneName(context.resource.homeStation)}</dd>
+          <dt>{text.homeStation}</dt>
+          <dd>{stationName(context.resource.homeStation)}</dd>
+          <dt>{text.zoneHandoffs}</dt>
+          <dd>{text.crossZone(zoneHandoffTasks.length)}</dd>
+          <dt>{text.status}</dt>
           <dd>
             <span
               className="workflow-status-pill"
               data-tone={context.task === null ? "completed" : "running"}
             >
-              {context.task === null ? "Available" : "Working"}
+              {context.task === null ? text.available : text.working}
             </span>
           </dd>
           {context.task !== null && (
             <>
-              <dt>Current step</dt>
+              <dt>{text.currentStep}</dt>
               <dd>
                 <button
                   type="button"
@@ -768,10 +1189,10 @@ function Inspection(props: Props): React.ReactNode {
                     context.task,
                   )}
                 >
-                  {describe(context.task)} ↗
+                  {describeStep(context.task)} ↗
                 </button>
               </dd>
-              <dt>Batch</dt>
+              <dt>{text.batch}</dt>
               <dd>
                 <button
                   type="button"
@@ -781,18 +1202,18 @@ function Inspection(props: Props): React.ReactNode {
                     id: context.task.batch,
                   })}
                 >
-                  Batch {context.task.batch} ↗
+                  {text.batchLink(context.task.batch)}
                 </button>
               </dd>
-              <dt>Equipment</dt>
+              <dt>{text.equipment}</dt>
               <dd>
                 {context.task.kind === "transfer"
-                  ? `${stationLabel(context.task.from)} → ${stationLabel(context.task.station)}`
-                  : stationLabel(context.task.station)}
+                  ? `${stationName(context.task.from)} → ${stationName(context.task.station)}`
+                  : stationName(context.task.station)}
               </dd>
               {context.task.kind === "transfer" && (
                 <>
-                  <dt>Zone handoff</dt>
+                  <dt>{text.zoneHandoff}</dt>
                   <dd>
                     {
                       transferZoneHandoff(
@@ -804,27 +1225,23 @@ function Inspection(props: Props): React.ReactNode {
                   </dd>
                 </>
               )}
-              <dt>Window</dt>
+              <dt>{text.window}</dt>
               <dd>
                 {clock(context.task.start)} → {clock(context.task.end)}
               </dd>
               {context.task.kind === "process" && (
                 <>
-                  <dt>Now</dt>
-                  <dd>
-                    {plan61ASubstepAt(context.task, props.state.time).label}
-                  </dd>
-                  <dt>Appliance / sink</dt>
-                  <dd>
-                    {plan61ASubstepAt(context.task, props.state.time).equipment}
-                  </dd>
+                  <dt>{text.now}</dt>
+                  <dd>{substepAt(context.task, props.state.time).label}</dd>
+                  <dt>{text.applianceSink}</dt>
+                  <dd>{substepAt(context.task, props.state.time).equipment}</dd>
                 </>
               )}
             </>
           )}
         </dl>
         <details>
-          <summary>Assigned tasks ({assigned.length})</summary>
+          <summary>{text.assignedTasks(assigned.length)}</summary>
           <ol className="workflow-assigned-tasks">
             {assigned.map(renderAssignedTask.bind(null, props))}
           </ol>
@@ -842,68 +1259,77 @@ function Inspection(props: Props): React.ReactNode {
       selection.id === "pack"
         ? vitrineStockAt(props.run, props.state.time)
         : null;
+    const vitrineLines =
+      vitrine === null ? null : vitrineText(vitrine, props.run.end);
     return (
       <dl>
-        <dt>Station</dt>
-        <dd>{liveStation.label}</dd>
-        <dt>Kitchen zone</dt>
-        <dd>{stationZoneLabel(selection.id)}</dd>
-        <dt>Status</dt>
-        <dd>{status.state}</dd>
-        <dt>Activity</dt>
+        <dt>{text.station}</dt>
+        <dd>{stationName(liveStation.id)}</dd>
+        <dt>{text.kitchenZone}</dt>
+        <dd>{stationZoneName(selection.id)}</dd>
+        <dt>{text.status}</dt>
+        <dd>{text.machineState[status.state]}</dd>
+        <dt>{text.activity}</dt>
         <dd>{machineSummary(props.run, selection.id, props.state.time)}</dd>
-        <dt>Batches here</dt>
-        <dd>{status.occupants.join(", ") || "None"}</dd>
-        <dt>Waiting</dt>
-        <dd>{status.queue.join(", ") || "None"}</dd>
-        {vitrine !== null && (
+        <dt>{text.batchesHere}</dt>
+        <dd>{status.occupants.join(", ") || text.none}</dd>
+        <dt>{text.waiting}</dt>
+        <dd>{status.queue.join(", ") || text.none}</dd>
+        {vitrine !== null && vitrineLines !== null && (
           <>
-            <dt>Customer demand</dt>
-            <dd>{vitrine.rushPresetLabel}</dd>
-            <dt>Batch scaling</dt>
+            <dt>{text.customerDemand}</dt>
+            <dd>{vitrineLines.demand}</dd>
+            <dt>{text.batchScaling}</dt>
             <dd>
-              {vitrine.scheduledBatchCount} / {vitrine.recommendedBatchCount}{" "}
-              recommended batches (
-              {vitrine.batchDeficit > 0
-                ? `${vitrine.batchDeficit}-batch deficit · `
-                : "Demand covered · "}
-              {vitrine.autoScaleBatches ? "Auto-scale on" : "Auto-scale off"})
+              {text.scaling(
+                vitrine.scheduledBatchCount,
+                vitrine.recommendedBatchCount,
+                vitrine.batchDeficit,
+                vitrine.autoScaleBatches,
+              )}
             </dd>
-            <dt>Staff &amp; oven capacity</dt>
-            <dd>{vitrine.capacityRecommendationLabel}</dd>
-            <dt>Vitrine stock status</dt>
-            <dd>{vitrine.statusLabel}</dd>
-            <dt>Vitrine loose trays</dt>
+            <dt>{text.capacity}</dt>
+            <dd>{vitrineLines.capacity}</dd>
+            <dt>{text.stockStatus}</dt>
+            <dd>{vitrineLines.status}</dd>
+            <dt>{text.looseTrays}</dt>
             <dd>
-              {vitrine.loosePieces} / {vitrine.looseCapacity} loose financiers (
-              {vitrine.soldLoosePieces} sold, +{vitrine.restockedLoosePieces}{" "}
-              restocked)
+              {text.looseStock(
+                vitrine.loosePieces,
+                vitrine.looseCapacity,
+                vitrine.soldLoosePieces,
+                vitrine.restockedLoosePieces,
+              )}
             </dd>
-            <dt>Vitrine ballotin boxes</dt>
+            <dt>{text.ballotins}</dt>
             <dd>
-              {vitrine.ballotinBoxes} / {vitrine.ballotinCapacity} 5-pc boxes (
-              {vitrine.soldBallotinBoxes} sold, +
-              {vitrine.restockedBallotinBoxes} restocked)
+              {text.ballotinStock(
+                vitrine.ballotinBoxes,
+                vitrine.ballotinCapacity,
+                vitrine.soldBallotinBoxes,
+                vitrine.restockedBallotinBoxes,
+              )}
             </dd>
-            <dt>Café bar drinks</dt>
-            <dd>{vitrine.barStatusLabel}</dd>
-            <dt>Order arrival schedule</dt>
-            <dd>{vitrine.customArrivalSummary}</dd>
+            <dt>{text.barDrinks}</dt>
+            <dd>{vitrineLines.bar}</dd>
+            <dt>{text.arrivalSchedule}</dt>
+            <dd>{vitrineLines.arrivals}</dd>
           </>
         )}
-        <dt>3D handoff (x, z)</dt>
+        <dt>{text.handoff3d}</dt>
         <dd>
           {liveStation.handoff[0].toFixed(2)} m,{" "}
           {liveStation.handoff[1].toFixed(2)} m
         </dd>
         {walkLegs.map((leg) => (
           <React.Fragment key={`${leg.from}-${leg.to}`}>
-            <dt>
-              3D walk ({stationLabel(leg.from)} → {stationLabel(leg.to)})
-            </dt>
+            <dt>{text.walk3d(stationName(leg.from), stationName(leg.to))}</dt>
             <dd>
-              {leg.distanceMeters.toFixed(2)} m · {leg.walkSeconds} s (
-              {leg.handoffSummary})
+              {text.walkLeg(
+                leg.distanceMeters.toFixed(2),
+                leg.walkSeconds,
+                leg.handoffSummary,
+              )}
             </dd>
           </React.Fragment>
         ))}
@@ -920,10 +1346,10 @@ function Inspection(props: Props): React.ReactNode {
   const isLate = finish !== null && finish > batch.deadline;
   const delayStatus =
     finish === null
-      ? "Unfinished"
+      ? text.unfinished
       : isLate
-        ? `${duration(finish - batch.deadline)} late`
-        : "On time";
+        ? text.late(finish - batch.deadline)
+        : text.onTime;
   const waits = batchTimeline(props.run, batch.id).filter(isWaitInterval);
   const stepSnapshot =
     current.kind === "process" || current.kind === "transfer"
@@ -933,11 +1359,9 @@ function Inspection(props: Props): React.ReactNode {
   return (
     <>
       <dl>
-        <dt>Size</dt>
-        <dd>
-          {batch.quantity} financiers · {batch.trays} trays
-        </dd>
-        <dt>Current step</dt>
+        <dt>{text.size}</dt>
+        <dd>{text.sizeValue(batch.quantity, batch.trays)}</dd>
+        <dt>{text.currentStep}</dt>
         <dd>
           {current.kind === "process" || current.kind === "transfer" ? (
             <button
@@ -945,15 +1369,15 @@ function Inspection(props: Props): React.ReactNode {
               className="workflow-step-jump"
               onClick={props.actions.inspectInterval.bind(null, current)}
             >
-              {describe(current)} ↗
+              {describeStep(current)} ↗
             </button>
           ) : (
-            describe(current)
+            describeStep(current)
           )}
         </dd>
         {stepSnapshot !== null ? (
           <>
-            <dt>Status</dt>
+            <dt>{text.status}</dt>
             <dd>
               <span
                 className="workflow-status-pill"
@@ -964,9 +1388,9 @@ function Inspection(props: Props): React.ReactNode {
             </dd>
           </>
         ) : null}
-        <dt>Due by</dt>
+        <dt>{text.dueBy}</dt>
         <dd>{clock(batch.deadline)}</dd>
-        <dt>Expected finish</dt>
+        <dt>{text.expectedFinish}</dt>
         <dd className="workflow-finish-cell">
           <span>{finishLabel(props.run, batch.id)}</span>
           {finish !== null && (
@@ -981,23 +1405,23 @@ function Inspection(props: Props): React.ReactNode {
         {(current.kind === "process" || current.kind === "transfer") &&
         current.attended ? (
           <>
-            <dt>Worker</dt>
+            <dt>{text.worker}</dt>
             <dd>{humanResource(props.run, current.executor).name}</dd>
           </>
         ) : null}
         {current.kind === "process" && (
           <>
-            <dt>Now</dt>
-            <dd>{plan61ASubstepAt(current, props.state.time).label}</dd>
-            <dt>Mass</dt>
-            <dd>{plan61ASubstepAt(current, props.state.time).massNote}</dd>
+            <dt>{text.now}</dt>
+            <dd>{substepAt(current, props.state.time).label}</dd>
+            <dt>{text.mass}</dt>
+            <dd>{substepAt(current, props.state.time).massNote}</dd>
           </>
         )}
       </dl>
       {waits.length > 0 && (
-        <section aria-label="Waits">
+        <section aria-label={text.waits}>
           <h3>
-            Waits <span className="workflow-count">{waits.length}</span>
+            {text.waits} <span className="workflow-count">{waits.length}</span>
           </h3>
           <div className="workflow-wait-links">
             {waits.map(renderWaitButton.bind(null, props))}
@@ -1011,19 +1435,20 @@ function Inspection(props: Props): React.ReactNode {
 function TaskInspection(
   props: Props & Readonly<{ task: BakeryTask }>,
 ): React.ReactNode {
+  const text = useMessages(MESSAGES);
   const task = props.task;
   const status = taskAt(props.run, task, props.state.time);
   return (
     <dl>
-      <dt>Task</dt>
-      <dd>{describe(task)}</dd>
-      <dt>Status</dt>
+      <dt>{text.task}</dt>
+      <dd>{describeStep(task)}</dd>
+      <dt>{text.status}</dt>
       <dd>
         <span className="workflow-status-pill" data-tone={status.kind}>
           {taskStatusLabel(status.kind)}
         </span>
       </dd>
-      <dt>Batch</dt>
+      <dt>{text.batch}</dt>
       <dd>
         <button
           type="button"
@@ -1033,10 +1458,10 @@ function TaskInspection(
             id: task.batch,
           })}
         >
-          Batch {task.batch} ↗
+          {text.batchLink(task.batch)}
         </button>
       </dd>
-      <dt>Assignment</dt>
+      <dt>{text.assignment}</dt>
       <dd>
         {task.attended ? (
           <button
@@ -1048,23 +1473,23 @@ function TaskInspection(
             })}
           >
             {humanResource(props.run, task.executor).name} ·{" "}
-            {humanResource(props.run, task.executor).shortRole} ↗
+            {staffRoleShort(humanResource(props.run, task.executor))} ↗
           </button>
         ) : task.kind === "native" ? (
-          "Robot arm and cell"
+          text.robot
         ) : (
-          "No worker needed"
+          text.noWorker
         )}
       </dd>
-      <dt>Equipment</dt>
+      <dt>{text.equipment}</dt>
       <dd>
         {task.kind === "transfer"
-          ? `${stationLabel(task.from)} → ${stationLabel(task.station)}`
-          : stationLabel(task.station)}
+          ? `${stationName(task.from)} → ${stationName(task.station)}`
+          : stationName(task.station)}
       </dd>
       {task.kind === "transfer" && (
         <>
-          <dt>Zone handoff</dt>
+          <dt>{text.zoneHandoff}</dt>
           <dd>
             {
               transferZoneHandoff(
@@ -1078,27 +1503,27 @@ function TaskInspection(
       )}
       {task.kind === "process" && (
         <>
-          <dt>Kitchen zone</dt>
-          <dd>{stationZoneLabel(task.station)}</dd>
-          <dt>Now</dt>
-          <dd>{plan61ASubstepAt(task, props.state.time).label}</dd>
-          <dt>Mass</dt>
-          <dd>{plan61ASubstepAt(task, props.state.time).massNote}</dd>
+          <dt>{text.kitchenZone}</dt>
+          <dd>{stationZoneName(task.station)}</dd>
+          <dt>{text.now}</dt>
+          <dd>{substepAt(task, props.state.time).label}</dd>
+          <dt>{text.mass}</dt>
+          <dd>{substepAt(task, props.state.time).massNote}</dd>
           {task.operation === "pack" && (
             <>
-              <dt>Vitrine refill wave</dt>
+              <dt>{text.refillWave}</dt>
               <dd>
-                Wave{" "}
-                {vitrineStockAt(props.run, props.state.time).refillWaves.find(
-                  (w) => w.batchId === task.batch,
-                )?.waveNumber ?? 1}{" "}
-                · +5 loose financiers &amp; +2 gold-ribbon ballotins (15 pcs)
+                {text.refillWaveValue(
+                  vitrineStockAt(props.run, props.state.time).refillWaves.find(
+                    (w) => w.batchId === task.batch,
+                  )?.waveNumber ?? 1,
+                )}
               </dd>
             </>
           )}
         </>
       )}
-      <dt>Starts</dt>
+      <dt>{text.starts}</dt>
       <dd>
         <button
           type="button"
@@ -1110,16 +1535,18 @@ function TaskInspection(
       </dd>
       {task.kind === "process" && task.attended && (
         <>
-          <dt>Approach walk</dt>
+          <dt>{text.approachWalk}</dt>
           <dd>
-            {distance(task.emptyRoute).toFixed(2)} m (
-            {Math.max(0, task.arrival - task.start)} s)
+            {text.walkSeconds(
+              distance(task.emptyRoute).toFixed(2),
+              Math.max(0, task.arrival - task.start),
+            )}
           </dd>
         </>
       )}
       {task.kind === "transfer" && (
         <>
-          <dt>Pickup / handoff</dt>
+          <dt>{text.pickup}</dt>
           <dd>
             <button
               type="button"
@@ -1129,32 +1556,37 @@ function TaskInspection(
               {clock(task.pickup)}
             </button>
           </dd>
-          <dt>3D walk distance</dt>
+          <dt>{text.walkDistance}</dt>
           <dd>
-            {distance(task.route).toFixed(2)} m (
-            {Math.max(0, task.loadedEnd - task.pickup)} s carry)
+            {text.carry(
+              distance(task.route).toFixed(2),
+              Math.max(0, task.loadedEnd - task.pickup),
+            )}
           </dd>
-          <dt>Approach walk</dt>
+          <dt>{text.approachWalk}</dt>
           <dd>
-            {distance(task.emptyRoute).toFixed(2)} m (
-            {Math.max(0, task.pickupStart - task.start)} s)
+            {text.walkSeconds(
+              distance(task.emptyRoute).toFixed(2),
+              Math.max(0, task.pickupStart - task.start),
+            )}
           </dd>
         </>
       )}
-      <dt>Planned finish</dt>
+      <dt>{text.plannedFinish}</dt>
       <dd>
         {clock(task.end)}
-        {task.end > props.run.end ? " (beyond shift)" : ""}
+        {task.end > props.run.end ? text.beyondShift : ""}
       </dd>
     </dl>
   );
 }
 
 function renderAssignedTask(props: Props, task: BakeryTask): React.ReactNode {
+  const text = MESSAGES[portalLanguage()];
   return (
     <li key={task.id}>
       <button onClick={props.actions.inspectInterval.bind(null, task)}>
-        Batch {task.batch}: {describe(task)} · {clock(task.start)}
+        {text.assignedTask(task.batch, describeStep(task), clock(task.start))}
       </button>
     </li>
   );
@@ -1182,7 +1614,7 @@ function renderWorker(props: Props, resource: HumanResource): React.ReactNode {
       })}
     >
       <span className="workflow-chip-dot" data-tone={tone} aria-hidden="true" />
-      {resource.name} · {resource.shortRole}
+      {resource.name} · {staffRoleShort(resource)}
     </button>
   );
 }
@@ -1216,12 +1648,13 @@ function renderBatchButton(props: Props, batch: Batch): React.ReactNode {
       })}
     >
       <span className="workflow-chip-dot" data-tone={tone} aria-hidden="true" />
-      Batch {batch.id}
+      {MESSAGES[portalLanguage()].batchChip(batch.id)}
     </button>
   );
 }
 
 function renderCycle(props: Props, cycle: OvenCycle): React.ReactNode {
+  const text = MESSAGES[portalLanguage()];
   return (
     <tr key={cycle.id}>
       <th scope="row">
@@ -1230,7 +1663,7 @@ function renderCycle(props: Props, cycle: OvenCycle): React.ReactNode {
           className="workflow-step-jump"
           onClick={props.actions.goTo.bind(null, cycle.start)}
         >
-          Cycle {cycle.id}
+          {text.cycle(cycle.id)}
         </button>
       </th>
       <td>{cycle.batches.join(", ")}</td>
@@ -1240,7 +1673,7 @@ function renderCycle(props: Props, cycle: OvenCycle): React.ReactNode {
       <td>{clock(cycle.start)}</td>
       <td>
         {clock(cycle.end)}
-        {cycle.end > props.run.end ? " (beyond shift)" : ""}
+        {cycle.end > props.run.end ? text.beyondShift : ""}
       </td>
     </tr>
   );
@@ -1271,7 +1704,7 @@ function renderStation(props: Props, item: Station): React.ReactNode {
       })}
     >
       <span className="workflow-chip-dot" data-tone={tone} aria-hidden="true" />
-      {item.label}
+      {stationName(item.id)}
     </button>
   );
 }
@@ -1284,9 +1717,9 @@ function renderWaitButton(props: Props, interval: Interval): React.ReactNode {
       type="button"
       onClick={props.actions.inspectInterval.bind(null, interval)}
     >
-      <span>{describe(interval)}</span>
+      <span>{describeStep(interval)}</span>
       <small>
-        {duration(elapsed)} wait · {clock(interval.start)}
+        {MESSAGES[portalLanguage()].waitButton(elapsed, clock(interval.start))}
       </small>
     </button>
   );

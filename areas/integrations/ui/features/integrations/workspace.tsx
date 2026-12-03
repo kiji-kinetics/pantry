@@ -16,6 +16,7 @@ import {
   mutationBlocked,
   renderMutationFeedback,
 } from "./settings-support";
+import { integrationsMessages } from "./integrations-messages";
 import type {
   ControlRole,
   OrganisationInvitation,
@@ -39,7 +40,6 @@ const MESSAGES = defineMessages({
     keepOneOwner: "Keep at least one owner.",
     ownerChangesOwner: "Only an owner can change an owner.",
     roleFor: (name: string) => `Role for ${name}`,
-    remove: "Remove",
     confirmRemoval: "Confirm removal",
     invitedAs: (role: string, until: string) =>
       `Invited as ${role} · until ${until}`,
@@ -60,7 +60,6 @@ const MESSAGES = defineMessages({
     keepOneOwner: "オーナーを1人以上残してください。",
     ownerChangesOwner: "オーナーを変更できるのはオーナーだけです。",
     roleFor: (name) => `${name} の役割`,
-    remove: "削除",
     confirmRemoval: "削除を確定",
     invitedAs: (role, until) => `${role}として招待 · ${until}まで有効`,
     revoke: "取り消し",
@@ -294,7 +293,7 @@ function renderOrganisationMember(
             requestConfirm={controls.requestConfirm}
             onConfirmed={remove}
             disabled={rowBusy || isFinalOwner}
-            label={messages.remove}
+            label={integrationsMessages().remove}
             confirmLabel={messages.confirmRemoval}
             name={member.displayName}
             data={{ "control-identity-id": member.userId }}

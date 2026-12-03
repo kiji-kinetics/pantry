@@ -7,31 +7,16 @@ import { SimulatorHistoryControls } from "./docks/history-controls";
 import { ChevronDown, LocateFixed, Map as MapIcon } from "lucide-react";
 import type {
   FinancierBakeOutcome,
-  FinancierBakeRecipeConfig,
   FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBatterOutcome,
-  FinancierBatterRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierPackOutcome,
-  FinancierPackRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import { workspaceTitle, type CatalogSection } from "./workflow-catalog";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { downloadBakeryFile } from "./file-download";
-import type { FactoryResult } from "../production-run/factory-comparison";
 import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
-import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import {
   prepareProductionFile,
@@ -118,11 +103,92 @@ import {
 } from "./production-workspace-queries";
 import {
   productionDefinitionFiles,
+  leaveForRecipe,
   productionRecipeViews,
 } from "./production-recipe-files";
 import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
 import { productionSurfaceViews } from "./production-surface-views";
 import { productionAuthorViews } from "./production-author-views";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
+import { SIMULATOR_WORDS } from "./simulator-words";
+
+const WORKSPACE_TEXT = defineMessages({
+  en: {
+    oneBatchPrepared:
+      "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result.",
+    replacementReview: "Review production replacement",
+    freshRun: (label: string) => `${label} as a fresh run.`,
+    replaces: (current: number, proposed: number) =>
+      `This replaces ${current} accepted results with ${proposed} new native requests. Saved runs are kept.`,
+    confirmReplacement: "Confirm production replacement",
+    discardReplacement: "Discard production replacement",
+    readingFile: "Reading file…",
+    fileChecked:
+      "File checked. Review and confirm below; the current run is unchanged.",
+    startedFromConversion:
+      "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+    rehearsal: "Multi-tray rehearsal",
+    production: "Multi-batch production",
+    workflow: "Workflow",
+    chooseWorkflow: "Choose a workflow",
+    recipes: "Recipes",
+    allRecipes: "All recipes",
+    views: "Production workcell views",
+    editTrays: "Edit trays",
+    editScenario: "Edit scenario",
+    backToExamples: "Back to examples",
+    sceneUnavailable:
+      "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
+    resizeWidth: "Resize panel width",
+    resizeWidthHint: "Drag to resize width (double-click to reset)",
+    playProduction: "Play production",
+    unfinished: (count: number) => `${count} unfinished`,
+    productionTime: "Production time",
+    timeline: "Timeline",
+    cameraControls: "Camera controls",
+    recenter: "Recenter camera",
+    topView: "Top view",
+  },
+  ja: {
+    oneBatchPrepared:
+      "フィナンシェ + ロボットを準備しました。適用済みの製造時間で1バッチ1天板です。天板はネイティブ結果を待っています。",
+    replacementReview: "製造の置き換えを確認",
+    freshRun: (label) => `${label}を新しい実行として行います。`,
+    replaces: (current, proposed) =>
+      `受け入れた結果${current}件を、新しいネイティブリクエスト${proposed}件に置き換えます。保存した実行は残ります。`,
+    confirmReplacement: "製造の置き換えを確定",
+    discardReplacement: "製造の置き換えを破棄",
+    readingFile: "ファイルを読み込み中…",
+    fileChecked:
+      "ファイルを確認しました。下で確認して確定します。現在の実行は変わりません。",
+    startedFromConversion:
+      "変換した実行から新しいリハーサルを始めました。引き継がなかった内容は含みません。",
+    rehearsal: "複数天板のリハーサル",
+    production: "複数バッチの製造",
+    workflow: "ワークフロー",
+    chooseWorkflow: "ワークフローを選ぶ",
+    recipes: "レシピ",
+    allRecipes: "すべてのレシピ",
+    views: "製造ワークセルの表示",
+    editTrays: "天板を編集",
+    editScenario: "シナリオを編集",
+    backToExamples: "例に戻る",
+    sceneUnavailable:
+      "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
+    resizeWidth: "パネルの幅を変更",
+    resizeWidthHint: "ドラッグで幅を変更 (ダブルクリックで元に戻す)",
+    playProduction: "製造を再生",
+    unfinished: (count) => `未完了${count}件`,
+    productionTime: "製造の時刻",
+    timeline: "タイムライン",
+    cameraControls: "カメラの操作",
+    recenter: "カメラを中央に戻す",
+    topView: "真上",
+  },
+});
 
 type Props = Readonly<{
   cameraView: WorkspaceCameraView;
@@ -180,6 +246,8 @@ type Props = Readonly<{
   runSpanner(launch: SpannerLaunchRequest): void;
   persistentOvenVisible(visible: boolean): void;
   close(): void;
+  /** The floor that opened this workspace: its recipe and its comparisons. */
+  floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
   openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
@@ -194,19 +262,12 @@ type MenuSnapshot = Readonly<{
 }>;
 
 type RehearsalAuthoring = Readonly<{
-  comparisons: readonly FactoryResult[];
   rackCase: "nominal" | "slip";
   preset: RehearsalPreset;
-  oven: OvenRunSource | null;
-  siphon: SiphonRecipeConfig | null;
-  latte: LatteRecipeConfig | null;
-  blackSesame: BlackSesameCobotRecipeConfig | null;
-  gingerTea: GingerTeaCobotRecipeConfig | null;
-  financierBatter: FinancierBatterRecipeConfig | null;
-  financierBake: FinancierBakeRecipeConfig | null;
-  financierPack: FinancierPackRecipeConfig | null;
-  pastryBench: PastryBenchRecipeConfig | null;
-  cafeShift: CafeShiftRecipeConfig | null;
+  /** The recipe view that takes the place of the production. */
+  recipe: PreparedRecipe | null;
+  /** The floor prepared that recipe; "Back to recipes" returns there. */
+  recipeFromFloor: boolean;
   calibratedBatter: Variant<FinancierBatterOutcome, "completed"> | null;
   calibratedBake: Variant<FinancierBakeOutcome, "completed"> | null;
   calibratedPack: Variant<FinancierPackOutcome, "completed"> | null;
@@ -218,7 +279,6 @@ type RehearsalAuthoring = Readonly<{
   activeBatchId: string | null;
   panelHidden: boolean;
   panelWidth: number | null;
-  panelHeight: number | null;
   menuHistory: readonly MenuSnapshot[];
   transitionDirection: "forward" | "back";
 }>;
@@ -228,19 +288,10 @@ export class ProductionWorkspace extends React.Component<
   RehearsalAuthoring
 > {
   state: RehearsalAuthoring = {
-    comparisons: [],
     rackCase: "nominal",
     preset: "two-trays",
-    oven: null,
-    siphon: null,
-    latte: null,
-    blackSesame: null,
-    gingerTea: null,
-    financierBatter: null,
-    financierBake: null,
-    financierPack: null,
-    pastryBench: null,
-    cafeShift: null,
+    recipe: this.props.floor.prepared,
+    recipeFromFloor: this.props.floor.prepared !== null,
     calibratedBatter: null,
     calibratedBake: null,
     calibratedPack: null,
@@ -252,7 +303,6 @@ export class ProductionWorkspace extends React.Component<
     activeBatchId: null,
     panelHidden: false,
     panelWidth: null,
-    panelHeight: null,
     menuHistory: [],
     transitionDirection: "forward",
   };
@@ -270,6 +320,7 @@ export class ProductionWorkspace extends React.Component<
   sceneMounted = false;
   generation = 0;
   private restoringMenu = false;
+  private definitionRequested = false;
 
   componentDidMount(): void {
     this.mounted = true;
@@ -277,10 +328,24 @@ export class ProductionWorkspace extends React.Component<
     // The scene follows the live playback time, outside React state.
     this.unsubscribeTime = this.context.subscribe(this.updateScene.bind(this));
     this.updateScene();
-    if (this.props.session.data.kind === "loading")
-      void (this.props.session.procedure === "rehearsal"
-        ? this.prepareRehearsal("two-trays")
-        : this.prepare());
+    if (this.state.recipe !== null) leaveForRecipe(this);
+    this.ensurePrepared();
+  }
+  /**
+   * Compiles the production one time. A recipe view of the floor needs no
+   * production, so the compile waits until the production itself shows.
+   */
+  private ensurePrepared(): void {
+    if (
+      this.definitionRequested ||
+      this.state.recipe !== null ||
+      this.props.session.data.kind !== "loading"
+    )
+      return;
+    this.definitionRequested = true;
+    void (this.props.session.procedure === "rehearsal"
+      ? this.prepareRehearsal("two-trays")
+      : this.prepare());
   }
   componentDidUpdate(previous: Props): void {
     if (
@@ -295,6 +360,12 @@ export class ProductionWorkspace extends React.Component<
         menuHistory: [],
         transitionDirection: "forward",
       });
+    }
+    // The floor prepared a recipe while this workspace was open.
+    const prepared = this.props.floor.prepared;
+    if (prepared !== null && prepared !== previous.floor.prepared) {
+      leaveForRecipe(this);
+      this.setState({ recipe: prepared, recipeFromFloor: true });
     }
     // An agent-prepared save opens Files so the operator can review it.
     if (
@@ -340,6 +411,7 @@ export class ProductionWorkspace extends React.Component<
       this.props.session.pending.kind === "run"
     )
       this.runReviewHeading.current?.focus();
+    this.ensurePrepared();
     this.updateScene();
     if (
       previous.cameraView.cameraResetRevision !==
@@ -446,49 +518,32 @@ export class ProductionWorkspace extends React.Component<
       transitionDirection: "forward",
     });
   }
-  private startPanelResize(
-    axis: "x" | "y" | "xy",
-    event: React.PointerEvent<HTMLDivElement>,
-  ): void {
+  /** The panel is a column of the frame; a person changes its width. */
+  private startPanelResize(event: React.PointerEvent<HTMLDivElement>): void {
     if (event.button !== 0) return;
     const panelEl = this.panelBox.current;
     if (panelEl === null) return;
     event.preventDefault();
     event.stopPropagation();
-    const rect = panelEl.getBoundingClientRect();
     const startX = event.clientX;
-    const startY = event.clientY;
-    const startWidth = rect.width;
-    const startHeight = rect.height;
-    const target = event.currentTarget;
-    const pointerId = event.pointerId;
+    const startWidth = panelEl.getBoundingClientRect().width;
+    // The panel of the details is at the end: a pull to the start widens it.
+    const direction = panelEl.matches('[data-side="end"]') ? -1 : 1;
     try {
-      target.setPointerCapture(pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic pointer events may not support capture.
     }
     const onMove = (moveEvent: PointerEvent): void => {
-      const nextWidth =
-        axis === "x" || axis === "xy"
-          ? Math.max(
-              340,
-              Math.min(
-                window.innerWidth - 24,
-                Math.round(startWidth + (moveEvent.clientX - startX)),
-              ),
-            )
-          : this.state.panelWidth;
-      const nextHeight =
-        axis === "y" || axis === "xy"
-          ? Math.max(
-              220,
-              Math.min(
-                window.innerHeight - 130,
-                Math.round(startHeight + (moveEvent.clientY - startY)),
-              ),
-            )
-          : this.state.panelHeight;
-      this.setState({ panelWidth: nextWidth, panelHeight: nextHeight });
+      this.setState({
+        panelWidth: Math.max(
+          340,
+          Math.min(
+            window.innerWidth * 0.6,
+            Math.round(startWidth + direction * (moveEvent.clientX - startX)),
+          ),
+        ),
+      });
     };
     const onEnd = (): void => {
       window.removeEventListener("pointermove", onMove);
@@ -500,7 +555,7 @@ export class ProductionWorkspace extends React.Component<
     window.addEventListener("pointercancel", onEnd);
   }
   private resetPanelSize(): void {
-    this.setState({ panelWidth: null, panelHeight: null });
+    this.setState({ panelWidth: null });
   }
   private toggleCamera(): void {
     this.props.controlView({
@@ -522,6 +577,7 @@ export class ProductionWorkspace extends React.Component<
       time: this.context.get(),
       selection: this.props.session.selection,
       top: this.props.cameraView.camera === "overhead",
+      language: portalLanguage(),
     };
     if (!this.sceneMounted) {
       this.sceneMounted = true;
@@ -608,7 +664,7 @@ export class ProductionWorkspace extends React.Component<
       settings,
       defaultAssignments(settings),
       preset === "one-batch"
-        ? "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result."
+        ? WORKSPACE_TEXT[portalLanguage()].oneBatchPrepared
         : undefined,
     );
   }
@@ -622,8 +678,9 @@ export class ProductionWorkspace extends React.Component<
   async prepareDefinition(
     settings: Settings,
     draft: readonly ProductionAssignment[],
-    notice = "Production prepared. Each assigned tray awaits its own native result; export a request from Files.",
+    notice = PRODUCTION_TEXT[portalLanguage()].productionPrepared,
   ): Promise<void> {
+    this.definitionRequested = true;
     const generation = ++this.generation;
     try {
       const procedure =
@@ -798,31 +855,33 @@ export class ProductionWorkspace extends React.Component<
   productionReplacementReview(): React.ReactNode {
     const review = this.props.session.replacement;
     if (review === null) return null;
+    const text = WORKSPACE_TEXT[portalLanguage()];
     return (
       <section
         className="workcell-save-review"
-        aria-label="Review production replacement"
+        aria-label={text.replacementReview}
       >
-        <h4>Review production replacement</h4>
+        <h4>{text.replacementReview}</h4>
         <p>
-          {productionReplacementLabel(review.summary.source)} as a fresh run.
+          {text.freshRun(productionReplacementLabel(review.summary.source))}
         </p>
         <p>
-          This replaces {review.summary.currentResults} accepted results with{" "}
-          {review.summary.proposedOperations} new native requests. Saved runs
-          are kept.
+          {text.replaces(
+            review.summary.currentResults,
+            review.summary.proposedOperations,
+          )}
         </p>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "apply")}
         >
-          Confirm production replacement
+          {text.confirmReplacement}
         </button>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "discard")}
         >
-          Discard production replacement
+          {text.discardReplacement}
         </button>
       </section>
     );
@@ -840,6 +899,9 @@ export class ProductionWorkspace extends React.Component<
     if (preview !== null)
       this.props.authored({ kind: "productionPreviewed", preview });
   }
+  showRecipe(...args: Parameters<typeof productionRecipeViews.showRecipe>) {
+    return productionRecipeViews.showRecipe.apply(this, args);
+  }
   showOven(...args: Parameters<typeof productionRecipeViews.showOven>) {
     return productionRecipeViews.showOven.apply(this, args);
   }
@@ -848,96 +910,15 @@ export class ProductionWorkspace extends React.Component<
   ) {
     return productionRecipeViews.openSharedProduction.apply(this, args);
   }
-  private closeOven(
-    ...args: Parameters<typeof productionRecipeViews.closeOven>
+  private closeRecipe(
+    ...args: Parameters<typeof productionRecipeViews.closeRecipe>
   ) {
-    return productionRecipeViews.closeOven.apply(this, args);
+    return productionRecipeViews.closeRecipe.apply(this, args);
   }
-  showSiphon(...args: Parameters<typeof productionRecipeViews.showSiphon>) {
-    return productionRecipeViews.showSiphon.apply(this, args);
-  }
-  private closeSiphon(
-    ...args: Parameters<typeof productionRecipeViews.closeSiphon>
+  showProduction(
+    ...args: Parameters<typeof productionRecipeViews.showProduction>
   ) {
-    return productionRecipeViews.closeSiphon.apply(this, args);
-  }
-  showLatte(...args: Parameters<typeof productionRecipeViews.showLatte>) {
-    return productionRecipeViews.showLatte.apply(this, args);
-  }
-  private closeLatte(
-    ...args: Parameters<typeof productionRecipeViews.closeLatte>
-  ) {
-    return productionRecipeViews.closeLatte.apply(this, args);
-  }
-  showBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.showBlackSesame>
-  ) {
-    return productionRecipeViews.showBlackSesame.apply(this, args);
-  }
-  private closeBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.closeBlackSesame>
-  ) {
-    return productionRecipeViews.closeBlackSesame.apply(this, args);
-  }
-  showGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.showGingerTea>
-  ) {
-    return productionRecipeViews.showGingerTea.apply(this, args);
-  }
-  private closeGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.closeGingerTea>
-  ) {
-    return productionRecipeViews.closeGingerTea.apply(this, args);
-  }
-  showFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBatter>
-  ) {
-    return productionRecipeViews.showFinancierBatter.apply(this, args);
-  }
-  private closeFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBatter>
-  ) {
-    return productionRecipeViews.closeFinancierBatter.apply(this, args);
-  }
-  showFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBake>
-  ) {
-    return productionRecipeViews.showFinancierBake.apply(this, args);
-  }
-  private closeFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBake>
-  ) {
-    return productionRecipeViews.closeFinancierBake.apply(this, args);
-  }
-  showFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierPack>
-  ) {
-    return productionRecipeViews.showFinancierPack.apply(this, args);
-  }
-  private closeFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierPack>
-  ) {
-    return productionRecipeViews.closeFinancierPack.apply(this, args);
-  }
-  showPastryBench(
-    ...args: Parameters<typeof productionRecipeViews.showPastryBench>
-  ) {
-    return productionRecipeViews.showPastryBench.apply(this, args);
-  }
-  private closePastryBench(
-    ...args: Parameters<typeof productionRecipeViews.closePastryBench>
-  ) {
-    return productionRecipeViews.closePastryBench.apply(this, args);
-  }
-  showCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.showCafeShift>
-  ) {
-    return productionRecipeViews.showCafeShift.apply(this, args);
-  }
-  private closeCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.closeCafeShift>
-  ) {
-    return productionRecipeViews.closeCafeShift.apply(this, args);
+    return productionRecipeViews.showProduction.apply(this, args);
   }
   private applyCafeShiftToSchedule(
     ...args: Parameters<typeof productionRecipeViews.applyCafeShiftToSchedule>
@@ -1262,11 +1243,11 @@ export class ProductionWorkspace extends React.Component<
     this.update({
       reading: true,
       pending: { kind: "none" },
-      notice: "Reading file…",
+      notice: WORKSPACE_TEXT[portalLanguage()].readingFile,
     });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
-        throw new Error("Choose a file within the recording size limit.");
+        throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
       const text = await file.text();
       const pending = await prepareProductionFile(
         session,
@@ -1284,8 +1265,7 @@ export class ProductionWorkspace extends React.Component<
       if (this.mounted && generation === this.generation)
         this.update({
           pending,
-          notice:
-            "File checked. Review and confirm below; the current run is unchanged.",
+          notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
         });
     } catch (error) {
       if (this.mounted && generation === this.generation)
@@ -1331,8 +1311,7 @@ export class ProductionWorkspace extends React.Component<
   startFromConversion(): void {
     this.update({
       readOnly: [],
-      notice:
-        "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+      notice: WORKSPACE_TEXT[portalLanguage()].startedFromConversion,
     });
   }
   resolveRunOpen(
@@ -1366,16 +1345,6 @@ export class ProductionWorkspace extends React.Component<
     });
     this.fileInput.current?.focus();
   }
-  captureComparison(result: FactoryResult): void {
-    const comparisons: FactoryResult[] = [];
-    for (const previous of this.state.comparisons)
-      if (previous.identity !== result.identity) comparisons.push(previous);
-    comparisons.push(result);
-    this.setState({ comparisons });
-  }
-  clearComparisons(): void {
-    this.setState({ comparisons: [] });
-  }
   private recipeWorkspaceFor = {
     connection: null as SimulatorConnection | null,
     value: null as RecipeWorkspace | null,
@@ -1405,92 +1374,81 @@ export class ProductionWorkspace extends React.Component<
       </RecipeWorkspaceContext.Provider>
     );
   }
+  private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
+    const close = this.closeRecipe.bind(this);
+    switch (recipe.kind) {
+      case "siphon":
+        return <Views.SiphonWorkspace recipe={recipe.value} close={close} />;
+      case "latte":
+        return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
+      case "blackSesame":
+        return (
+          <Views.BlackSesameWorkspace recipe={recipe.value} close={close} />
+        );
+      case "gingerTea":
+        return <Views.GingerTeaWorkspace recipe={recipe.value} close={close} />;
+      case "financierBatter":
+        return (
+          <Views.FinancierBatterWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
+          />
+        );
+      case "financierBake":
+        return (
+          <Views.FinancierBakeWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
+          />
+        );
+      case "financierPack":
+        return (
+          <Views.FinancierPackWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
+          />
+        );
+      case "pastryBench":
+        return (
+          <Views.PastryBenchWorkspace
+            organisationId={
+              this.props.connection.kind === "workspace"
+                ? this.props.connection.organisationId
+                : undefined
+            }
+            recipe={recipe.value}
+            close={close}
+          />
+        );
+      case "cafeShift":
+        return (
+          <Views.CafeShiftWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
+          />
+        );
+      case "oven":
+        return (
+          <Views.OvenWorkspace
+            source={recipe.value}
+            comparisons={this.props.floor.comparisons}
+            captureComparison={this.props.floor.captureComparison}
+            clearComparisons={this.props.floor.clearComparisons}
+            connection={this.props.connection}
+            saveStatus={this.props.persistentSaveStatus}
+            saveChanged={this.props.saveChanged}
+            close={close}
+          />
+        );
+    }
+  }
   private renderSurface(): React.ReactNode {
-    if (this.state.siphon !== null)
-      return (
-        <Views.SiphonWorkspace
-          recipe={this.state.siphon}
-          close={this.closeSiphon.bind(this)}
-        />
-      );
-    if (this.state.latte !== null)
-      return (
-        <Views.LatteWorkspace
-          recipe={this.state.latte}
-          close={this.closeLatte.bind(this)}
-        />
-      );
-    if (this.state.blackSesame !== null)
-      return (
-        <Views.BlackSesameWorkspace
-          recipe={this.state.blackSesame}
-          close={this.closeBlackSesame.bind(this)}
-        />
-      );
-    if (this.state.gingerTea !== null)
-      return (
-        <Views.GingerTeaWorkspace
-          recipe={this.state.gingerTea}
-          close={this.closeGingerTea.bind(this)}
-        />
-      );
-    if (this.state.financierBatter !== null)
-      return (
-        <Views.FinancierBatterWorkspace
-          recipe={this.state.financierBatter}
-          close={this.closeFinancierBatter.bind(this)}
-          applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierBake !== null)
-      return (
-        <Views.FinancierBakeWorkspace
-          recipe={this.state.financierBake}
-          close={this.closeFinancierBake.bind(this)}
-          applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierPack !== null)
-      return (
-        <Views.FinancierPackWorkspace
-          recipe={this.state.financierPack}
-          close={this.closeFinancierPack.bind(this)}
-          applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
-        />
-      );
-    if (this.state.pastryBench !== null)
-      return (
-        <Views.PastryBenchWorkspace
-          organisationId={
-            this.props.connection.kind === "workspace"
-              ? this.props.connection.organisationId
-              : undefined
-          }
-          recipe={this.state.pastryBench}
-          close={this.closePastryBench.bind(this)}
-        />
-      );
-    if (this.state.cafeShift !== null)
-      return (
-        <Views.CafeShiftWorkspace
-          recipe={this.state.cafeShift}
-          close={this.closeCafeShift.bind(this)}
-          applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
-        />
-      );
-    if (this.state.oven !== null)
-      return (
-        <Views.OvenWorkspace
-          source={this.state.oven}
-          comparisons={this.state.comparisons}
-          captureComparison={this.captureComparison.bind(this)}
-          clearComparisons={this.clearComparisons.bind(this)}
-          connection={this.props.connection}
-          saveStatus={this.props.persistentSaveStatus}
-          saveChanged={this.props.saveChanged}
-          close={this.closeOven.bind(this)}
-        />
-      );
+    const recipe = this.state.recipe;
+    if (recipe !== null) return this.renderRecipe(recipe);
     const data = this.props.session.data;
     const activePanel =
       this.props.session.panel === "timeline"
@@ -1498,13 +1456,16 @@ export class ProductionWorkspace extends React.Component<
         : this.props.session.panel;
     const timelineOpen =
       this.state.timelineOpen || this.props.session.panel === "timeline";
+    const language = portalLanguage();
+    const text = WORKSPACE_TEXT[language];
+    const shared = PRODUCTION_TEXT[language];
     return (
       <section
         className="production-workspace"
         aria-label={
           this.props.session.procedure === "rehearsal"
-            ? "Multi-tray rehearsal"
-            : "Multi-batch production"
+            ? text.rehearsal
+            : text.production
         }
       >
         <div
@@ -1517,6 +1478,14 @@ export class ProductionWorkspace extends React.Component<
             {/* The name and its arrow are the workflow picker, as in the bar
                 of the shift. The arrow is the button named "Workflow". */}
             <div className="workflow-title-picker">
+              <button
+                type="button"
+                className="workflow-crumb"
+                aria-label={text.allRecipes}
+                onClick={this.selectPanel.bind(this, "workflow")}
+              >
+                {text.recipes}
+              </button>
               <h2
                 ref={this.heading}
                 tabIndex={-1}
@@ -1530,8 +1499,8 @@ export class ProductionWorkspace extends React.Component<
               <button
                 type="button"
                 className="workflow-title-arrow"
-                aria-label="Workflow"
-                title="Choose a workflow"
+                aria-label={text.workflow}
+                title={text.chooseWorkflow}
                 aria-pressed={
                   !this.state.panelHidden && activePanel === "workflow"
                 }
@@ -1540,7 +1509,7 @@ export class ProductionWorkspace extends React.Component<
                 <ChevronDown size={15} aria-hidden="true" />
               </button>
             </div>
-            <nav aria-label="Production workcell views">
+            <nav aria-label={text.views}>
               <button
                 type="button"
                 className="production-sr-alias"
@@ -1550,7 +1519,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "author")}
               >
-                Inputs
+                {shared.inputs}
               </button>
               <button
                 type="button"
@@ -1559,8 +1528,8 @@ export class ProductionWorkspace extends React.Component<
                 onClick={this.selectPanel.bind(this, "author")}
               >
                 {this.props.session.procedure === "rehearsal"
-                  ? "Edit trays"
-                  : "Edit scenario"}
+                  ? text.editTrays
+                  : text.editScenario}
               </button>
               <button
                 type="button"
@@ -1570,7 +1539,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "details")}
               >
-                Details
+                {SIMULATOR_WORDS[language].details}
               </button>
               <button
                 type="button"
@@ -1579,7 +1548,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "files")}
               >
-                Files
+                {shared.files}
               </button>
               <button
                 type="button"
@@ -1587,7 +1556,7 @@ export class ProductionWorkspace extends React.Component<
                 tabIndex={-1}
                 onClick={this.props.close}
               >
-                Back to examples
+                {text.backToExamples}
               </button>
             </nav>
             <SimulatorHistoryControls />
@@ -1598,20 +1567,16 @@ export class ProductionWorkspace extends React.Component<
           className="production-panel"
           data-panel={activePanel}
           hidden={this.state.panelHidden}
-          style={{
-            ...(this.state.panelWidth !== null
-              ? {
-                  width: `${this.state.panelWidth}px`,
-                  maxWidth: "calc(100vw - 24px)",
-                }
-              : null),
-            ...(this.state.panelHeight !== null
-              ? {
-                  height: `${this.state.panelHeight}px`,
-                  maxHeight: "calc(100vh - 130px)",
-                }
-              : null),
-          }}
+          data-side={
+            activePanel === "author" || activePanel === "details"
+              ? "end"
+              : "start"
+          }
+          style={
+            this.state.panelWidth !== null
+              ? { width: `${this.state.panelWidth}px` }
+              : undefined
+          }
         >
           <div className="production-panel-scroll">
             <p
@@ -1624,10 +1589,7 @@ export class ProductionWorkspace extends React.Component<
               {this.props.session.notice}
             </p>
             {this.props.session.scene === "unavailable" && (
-              <p>
-                3D unavailable. Workflow, Timeline, Details and file controls
-                remain usable.
-              </p>
+              <p>{text.sceneUnavailable}</p>
             )}
             {!this.state.panelHidden && data.kind === "ready" && (
               <div
@@ -1643,25 +1605,9 @@ export class ProductionWorkspace extends React.Component<
             className="production-panel-resizer-x"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize panel width"
-            title="Drag to resize width (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "x")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-y"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize panel height"
-            title="Drag to resize height (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "y")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-corner"
-            aria-hidden="true"
-            title="Drag to resize panel (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "xy")}
+            aria-label={text.resizeWidth}
+            title={text.resizeWidthHint}
+            onPointerDown={this.startPanelResize.bind(this)}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
         </div>
@@ -1687,19 +1633,21 @@ export class ProductionWorkspace extends React.Component<
                   onClick={this.props.playback.toggle}
                 >
                   {this.props.session.cursor.playback === "playing"
-                    ? "Pause"
-                    : "Play production"}
+                    ? SIMULATOR_WORDS[language].pause
+                    : text.playProduction}
                 </button>
                 <div className="production-scrubber">
                   <strong>
                     <PlaybackTimeText text={elapsedText} /> /{" "}
                     {elapsedText(data.run.end)} ·{" "}
-                    {metrics(data.run).unfinished} unfinished
+                    {text.unfinished(metrics(data.run).unfinished)}
                   </strong>
                   <label>
-                    <span className="production-sr-only">Production time</span>
+                    <span className="production-sr-only">
+                      {text.productionTime}
+                    </span>
                     <PlaybackScrubber
-                      aria-label="Production time"
+                      aria-label={text.productionTime}
                       min="0"
                       end={data.run.end}
                       step="any"
@@ -1713,7 +1661,7 @@ export class ProductionWorkspace extends React.Component<
                   aria-expanded={timelineOpen}
                   onClick={this.toggleTimeline.bind(this)}
                 >
-                  <span>Timeline</span>
+                  <span>{text.timeline}</span>
                   <span aria-hidden="true">{timelineOpen ? "▾" : "▴"}</span>
                 </button>
               </div>
@@ -1722,12 +1670,12 @@ export class ProductionWorkspace extends React.Component<
           <div
             className="production-camera-bar workflow-scene-controls"
             role="group"
-            aria-label="Camera controls"
+            aria-label={text.cameraControls}
           >
             <button
               type="button"
-              aria-label="Recenter camera"
-              data-tooltip="Recenter camera"
+              aria-label={text.recenter}
+              data-tooltip={text.recenter}
               disabled={this.props.session.scene !== "ready"}
               onClick={this.resetCamera.bind(this)}
             >
@@ -1737,8 +1685,8 @@ export class ProductionWorkspace extends React.Component<
               <BakeryAppearanceControl />
               <button
                 type="button"
-                aria-label="Top view"
-                data-tooltip="Top view"
+                aria-label={text.topView}
+                data-tooltip={text.topView}
                 disabled={this.props.session.scene !== "ready"}
                 aria-pressed={this.props.cameraView.camera === "overhead"}
                 onClick={this.toggleCamera.bind(this)}

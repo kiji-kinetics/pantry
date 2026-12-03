@@ -1,3 +1,4 @@
+import type { Variant } from "@kiji-kinetics/type-utils";
 import React from "react";
 import type { ChatApproval, ChatReceiptReference } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
@@ -13,7 +14,73 @@ import {
   TraceDescription,
   type TraceStatus,
 } from "@kiji-kinetics/ui/trace";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import "@kiji-kinetics/ui/operations-trace.css";
+
+type ApprovalOutcome = Variant<ChatApproval, "settled">["outcome"];
+
+const OPERATION_MESSAGES = defineMessages({
+  en: {
+    actionApproval: "Action approval",
+    approvalDecision: "Approval decision",
+    expires: (time: React.ReactNode): React.ReactNode => <>Expires {time}.</>,
+    decisionRecorded: (time: React.ReactNode): React.ReactNode => (
+      <>Decision recorded {time}.</>
+    ),
+    inheritedApproval:
+      "Historical approval from the source chat. New actions need their own approval.",
+    reviewInIntegration:
+      "Review the current action in its integration review. This entry records the approval event.",
+    actionReceipt: "Action receipt",
+    receipt: "Receipt",
+    outcomeUnknownDetail:
+      "The recorded outcome is unknown. Reconcile this action before another attempt.",
+    approvalRequested: "Approval requested",
+    outcome: {
+      allowed_once: "Approved once",
+      always_allowed: "Always allowed",
+      denied: "Declined",
+      expired: "Expired",
+      failed: "Failed",
+    } satisfies Record<ApprovalOutcome, string>,
+    receiptState: {
+      pending: "Receipt pending",
+      succeeded: "Action receipt recorded",
+      failed: "Action failed",
+      reconciliation_required: "Outcome unknown",
+    } satisfies Record<ChatReceiptReference["state"], string>,
+  },
+  ja: {
+    actionApproval: "操作の承認",
+    approvalDecision: "承認の判断",
+    expires: (time) => <>{time}に期限切れになります。</>,
+    decisionRecorded: (time) => <>{time}に判断を記録しました。</>,
+    inheritedApproval:
+      "元のチャットでの過去の承認です。新しい操作には、それぞれ承認が必要です。",
+    reviewInIntegration:
+      "現在の操作は、その連携の確認画面で確認してください。この項目は承認の記録です。",
+    actionReceipt: "操作の受領記録",
+    receipt: "受領記録",
+    outcomeUnknownDetail:
+      "記録された結果が不明です。もう一度試す前に、この操作の結果を照合してください。",
+    approvalRequested: "承認を依頼中",
+    outcome: {
+      allowed_once: "今回のみ承認",
+      always_allowed: "常に許可",
+      denied: "却下",
+      expired: "期限切れ",
+      failed: "失敗",
+    },
+    receiptState: {
+      pending: "受領記録を待っています",
+      succeeded: "操作の受領記録を保存しました",
+      failed: "操作に失敗しました",
+      reconciliation_required: "結果が不明",
+    },
+  },
+});
 
 export function ChatApprovalTrace({
   approval,
@@ -22,8 +89,9 @@ export function ChatApprovalTrace({
   readonly approval: ChatApproval;
   readonly inherited: boolean;
 }): React.ReactNode {
+  const text = useMessages(OPERATION_MESSAGES);
   return (
-    <Trace className="operations-trace" aria-label="Action approval">
+    <Trace className="operations-trace" aria-label={text.actionApproval}>
       <TraceCollapsible defaultOpen={approval.kind === "requested"}>
         <TraceCollapsibleTrigger>
           <TraceLine status={approvalStatus(approval)}>
@@ -33,9 +101,13 @@ export function ChatApprovalTrace({
             <TraceTitle>
               {approval.kind === "requested"
                 ? approval.operation
-                : "Approval decision"}
+                : text.approvalDecision}
             </TraceTitle>
-            <TraceDescription>{approvalLabel(approval)}</TraceDescription>
+            <TraceDescription>
+              {approval.kind === "requested"
+                ? text.approvalRequested
+                : text.outcome[approval.outcome]}
+            </TraceDescription>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
@@ -48,26 +120,26 @@ export function ChatApprovalTrace({
                 {Object.entries(approval.fields).map(renderField)}
               </dl>
               <p>
-                Expires{" "}
-                <time dateTime={new Date(approval.expiresAt).toISOString()}>
-                  {new Date(approval.expiresAt).toLocaleString()}
-                </time>
-                .
+                {text.expires(
+                  <time dateTime={new Date(approval.expiresAt).toISOString()}>
+                    {new Date(approval.expiresAt).toLocaleString(
+                      portalLocale(),
+                    )}
+                  </time>,
+                )}
               </p>
             </>
           ) : (
             <p>
-              Decision recorded{" "}
-              <time dateTime={new Date(approval.settledAt).toISOString()}>
-                {new Date(approval.settledAt).toLocaleString()}
-              </time>
-              .
+              {text.decisionRecorded(
+                <time dateTime={new Date(approval.settledAt).toISOString()}>
+                  {new Date(approval.settledAt).toLocaleString(portalLocale())}
+                </time>,
+              )}
             </p>
           )}
           <p>
-            {inherited
-              ? "Historical approval from the source chat. New actions need their own approval."
-              : "Review the current action in its integration review. This entry records the approval event."}
+            {inherited ? text.inheritedApproval : text.reviewInIntegration}
           </p>
         </TraceCollapsibleContent>
       </TraceCollapsible>
@@ -80,8 +152,9 @@ export function ChatReceiptTrace({
 }: {
   readonly receipt: ChatReceiptReference;
 }): React.ReactNode {
+  const text = useMessages(OPERATION_MESSAGES);
   return (
-    <Trace className="operations-trace" aria-label="Action receipt">
+    <Trace className="operations-trace" aria-label={text.actionReceipt}>
       <TraceCollapsible
         defaultOpen={
           receipt.state === "failed" ||
@@ -93,20 +166,17 @@ export function ChatReceiptTrace({
             <TraceIcon>
               <ShieldCheck />
             </TraceIcon>
-            <TraceTitle>{receiptLabel(receipt.state)}</TraceTitle>
+            <TraceTitle>{text.receiptState[receipt.state]}</TraceTitle>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
           <p>{receipt.summary}</p>
           <dl className="operations-trace-facts">
-            <dt>Receipt</dt>
+            <dt>{text.receipt}</dt>
             <dd>{receipt.receiptId}</dd>
           </dl>
           {receipt.state === "reconciliation_required" && (
-            <p>
-              The recorded outcome is unknown. Reconcile this action before
-              another attempt.
-            </p>
+            <p>{text.outcomeUnknownDetail}</p>
           )}
         </TraceCollapsibleContent>
       </TraceCollapsible>
@@ -136,23 +206,6 @@ function approvalStatus(approval: ChatApproval): TraceStatus {
       return assertNever(approval.outcome);
   }
 }
-function approvalLabel(approval: ChatApproval): string {
-  if (approval.kind === "requested") return "Approval requested";
-  switch (approval.outcome) {
-    case "allowed_once":
-      return "Approved once";
-    case "always_allowed":
-      return "Always allowed";
-    case "denied":
-      return "Declined";
-    case "expired":
-      return "Expired";
-    case "failed":
-      return "Failed";
-    default:
-      return assertNever(approval.outcome);
-  }
-}
 function receiptStatus(state: ChatReceiptReference["state"]): TraceStatus {
   switch (state) {
     case "pending":
@@ -162,20 +215,6 @@ function receiptStatus(state: ChatReceiptReference["state"]): TraceStatus {
       return "completed";
     case "failed":
       return "error";
-    default:
-      return assertNever(state);
-  }
-}
-function receiptLabel(state: ChatReceiptReference["state"]): string {
-  switch (state) {
-    case "pending":
-      return "Receipt pending";
-    case "succeeded":
-      return "Action receipt recorded";
-    case "failed":
-      return "Action failed";
-    case "reconciliation_required":
-      return "Outcome unknown";
     default:
       return assertNever(state);
   }

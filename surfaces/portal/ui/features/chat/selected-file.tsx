@@ -1,5 +1,7 @@
 import React from "react";
 import { FileText, X } from "lucide-react";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHAT_MESSAGES } from "./chat-messages";
 
 /** One file in the composer before it is sent; an image shows a thumbnail. */
 export function ChatSelectedFile({
@@ -12,6 +14,7 @@ export function ChatSelectedFile({
   readonly onRemove: () => void;
 }): React.ReactNode {
   const preview = useImagePreview(file);
+  const text = useMessages(CHAT_MESSAGES).parts;
   return (
     <li
       className="chat-selected-file"
@@ -31,7 +34,7 @@ export function ChatSelectedFile({
       )}
       <button
         type="button"
-        aria-label={`Remove ${file.name}`}
+        aria-label={text.removeFile(file.name)}
         disabled={disabled}
         onClick={onRemove}
       >

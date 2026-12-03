@@ -3,15 +3,27 @@ import type {
   StockOperationView,
   StockQuantity,
 } from "@kiji-kinetics/control-api/portal/stock-operation";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "../commerce/commerce-messages";
+import {
+  GOVERNED_ACTION_MESSAGES,
+  type GovernedActionText,
+} from "./governed-action-messages";
+
+type StockText = GovernedActionText["stock"];
 
 function amount(value: StockQuantity): string {
-  return `${(value.amount / 10 ** value.scale).toLocaleString("en", {
-    maximumFractionDigits: value.scale,
-  })} ${value.unit}`;
+  return COMMERCE_MESSAGES[portalLanguage()].amountName(
+    (value.amount / 10 ** value.scale).toLocaleString(portalLocale(), {
+      maximumFractionDigits: value.scale,
+    }),
+    value.unit,
+  );
 }
 
 function time(value: string): string {
-  return new Date(value).toLocaleString("en", {
+  return new Date(value).toLocaleString(portalLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   });
@@ -19,32 +31,35 @@ function time(value: string): string {
 
 type Fact = readonly [label: string, value: string];
 
-function facts(operation: StockOperationView): {
+function facts(
+  operation: StockOperationView,
+  text: StockText,
+): {
   readonly summary: string;
   readonly rows: readonly Fact[];
 } {
   switch (operation.kind) {
     case "receive_stock":
       return {
-        summary: `Receive ${amount(operation.quantity)} of ${operation.itemName}`,
+        summary: text.receive(amount(operation.quantity), operation.itemName),
         rows: [
-          ["Location", operation.locationName],
+          [text.location, operation.locationName],
           ...(operation.lot.kind === "tracked"
-            ? ([["Lot", operation.lot.lotCode]] as const)
+            ? ([[text.lot, operation.lot.lotCode]] as const)
             : []),
           ...(operation.lot.kind === "tracked" &&
           operation.lot.expiresAt !== null
-            ? ([["Expires", time(operation.lot.expiresAt)]] as const)
+            ? ([[text.expires, time(operation.lot.expiresAt)]] as const)
             : []),
           [
-            "Received",
+            text.received,
             operation.receivedAt === null
-              ? "When you approve"
+              ? text.whenApproved
               : time(operation.receivedAt),
           ],
           [
-            "Purchase request",
-            operation.purchaseRequestEntryId === null ? "None" : "Linked",
+            text.purchaseRequest,
+            operation.purchaseRequestEntryId === null ? text.none : text.linked,
           ],
         ],
       };
@@ -52,56 +67,65 @@ function facts(operation: StockOperationView): {
       return {
         summary:
           operation.change.kind === "count"
-            ? `Set ${operation.itemName} to the counted ${amount(operation.change.observedQuantity)}`
-            : `${operation.change.direction === "increase" ? "Add" : "Remove"} ${amount(operation.change.quantity)} of ${operation.itemName}`,
+            ? text.setCounted(
+                operation.itemName,
+                amount(operation.change.observedQuantity),
+              )
+            : text.adjust(
+                operation.change.direction === "increase",
+                amount(operation.change.quantity),
+                operation.itemName,
+              ),
         rows: [
-          ["Location", operation.locationName],
+          [text.location, operation.locationName],
           ...(operation.target.kind === "lot"
-            ? ([["Lot", operation.target.lotCode]] as const)
+            ? ([[text.lot, operation.target.lotCode]] as const)
             : []),
           [
-            "Record now",
+            text.recordNow,
             operation.onHandAtProposal === null
-              ? "Not recorded"
+              ? text.notRecorded
               : amount(operation.onHandAtProposal),
           ],
           ...(operation.change.kind === "adjustment"
-            ? ([["Type", operation.change.reason]] as const)
+            ? ([
+                [text.type, text.adjustments[operation.change.reason]],
+              ] as const)
             : []),
         ],
       };
     case "request_production":
       return {
-        summary: `Make ${amount(operation.quantity)} of ${operation.itemName}`,
+        summary: text.make(amount(operation.quantity), operation.itemName),
         rows: [
-          ["Location", operation.locationName],
-          ["Recipe", operation.recipeName],
-          ["Needed by", time(operation.neededBy)],
+          [text.location, operation.locationName],
+          [text.recipe, operation.recipeName],
+          [text.neededBy, time(operation.neededBy)],
         ],
       };
     case "advance_production_request":
       return {
-        summary: `Mark the request for ${operation.itemName} as ${operation.status}`,
+        summary: text.advance(operation.itemName, operation.status),
         rows: [
-          ["Quantity", amount(operation.quantity)],
-          ["Needed by", time(operation.neededBy)],
+          [text.quantity, amount(operation.quantity)],
+          [text.neededBy, time(operation.neededBy)],
         ],
       };
     case "update_purchase_request":
       return {
-        summary: `Record the purchase of ${operation.itemName}`,
+        summary: text.recordPurchase(operation.itemName),
         rows: [
-          ["Owner", operation.owner],
-          ["Purchase request", operation.purchaseRequestId],
+          [text.owner, operation.owner],
+          [text.purchaseRequest, operation.purchaseRequestId],
           [
-            "Expected delivery",
+            text.expectedDelivery,
             operation.expectedDeliveryAt === null
-              ? "Not known"
+              ? text.notKnown
               : time(operation.expectedDeliveryAt),
           ],
           ...(operation.notes === null
             ? []
-            : ([["Notes", operation.notes]] as const)),
+            : ([[text.notes, operation.notes]] as const)),
         ],
       };
   }
@@ -111,7 +135,8 @@ function facts(operation: StockOperationView): {
 export function StockOperationCard(input: {
   readonly details: StockOperationDetails;
 }): React.JSX.Element {
-  const { summary, rows } = facts(input.details.operation);
+  const messages = useMessages(GOVERNED_ACTION_MESSAGES);
+  const { summary, rows } = facts(input.details.operation, messages.stock);
   return (
     <>
       <p className="action-summary">
@@ -125,7 +150,7 @@ export function StockOperationCard(input: {
           </div>
         ))}
         <div>
-          <dt>Reason</dt>
+          <dt>{messages.reason}</dt>
           <dd>{input.details.reason}</dd>
         </div>
       </dl>

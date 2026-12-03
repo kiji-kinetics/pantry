@@ -5,6 +5,8 @@ import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { RecoverableError } from "@kiji-kinetics/ui/page-components";
 import { ViewSwitch } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   needsOperator,
   payoutGuidance,
@@ -23,12 +25,15 @@ import {
   type PayoutReadRole,
 } from "./read-permission";
 import { PayoutTimeline } from "./payout-lanes";
+import { PAYOUT_MESSAGES, type PayoutText } from "./payout-messages";
 import "./styles.css";
 
-const PAYOUT_VIEWS = [
-  { view: "queue", name: "Outstanding" },
-  { view: "timeline", name: "Timeline" },
-] as const;
+function payoutViews(text: PayoutText["supplier"]) {
+  return [
+    { view: "queue", name: text.views.queue },
+    { view: "timeline", name: text.views.timeline },
+  ] as const;
+}
 
 type PayoutsState =
   | Readonly<{ kind: "loading" }>
@@ -67,6 +72,8 @@ export function SupplierPayoutsPanel(props: {
     status: Readonly<{ readable: boolean; attention: number }>,
   ) => void;
 }): React.ReactNode {
+  const messages = useMessages(PAYOUT_MESSAGES);
+  const text = messages.supplier;
   const [state, setState] = React.useState<PayoutsState>({ kind: "loading" });
   const { onStatus } = props;
   React.useEffect(() => {
@@ -89,7 +96,7 @@ export function SupplierPayoutsPanel(props: {
   if (state.kind === "loading") {
     return (
       <section className="payout-panel payout-panel-quiet">
-        Loading payouts…
+        {text.loading}
       </section>
     );
   }
@@ -99,7 +106,7 @@ export function SupplierPayoutsPanel(props: {
         message={state.message}
         action={
           <button type="button" onClick={readAgain}>
-            Retry payouts
+            {text.retry}
           </button>
         }
       />
@@ -111,15 +118,13 @@ export function SupplierPayoutsPanel(props: {
     if (props.accessRole === null) return null;
     return (
       <section className="payout-panel payout-panel-quiet payout-panel-hidden">
-        <span>
-          Supplier payouts are hidden. Your role is not allowed to read them.
-        </span>
+        <span>{text.hidden}</span>
         <button
           type="button"
           className="secondary-button"
           onClick={() => setAsking(true)}
         >
-          Allow payout reads
+          {text.allowReads}
         </button>
         <PayoutReadPermission
           organisationId={props.organisationId}
@@ -135,9 +140,9 @@ export function SupplierPayoutsPanel(props: {
   }
   const displaySwitch = (
     <ViewSwitch
-      label="Show payouts as"
+      label={text.showAs}
       value={display}
-      views={PAYOUT_VIEWS}
+      views={payoutViews(text)}
       onChange={setDisplay}
     />
   );
@@ -148,7 +153,7 @@ export function SupplierPayoutsPanel(props: {
   ) {
     return (
       <section className="payout-panel payout-panel-quiet payout-panel-hidden">
-        <span>No outstanding supplier payouts.</span>
+        <span>{text.noneOutstanding}</span>
         {displaySwitch}
       </section>
     );
@@ -159,21 +164,18 @@ export function SupplierPayoutsPanel(props: {
   const heading = (
     <header className="payout-panel-heading">
       <h2 className={props.inTab === true ? "visually-hidden" : undefined}>
-        Supplier payouts
+        {text.heading}
       </h2>
       <div className="payout-panel-badges">
         {displaySwitch}
         {state.exceptions.length === 0 ? null : (
           <span className="payout-badge payout-badge-attention">
-            {state.exceptions.length}{" "}
-            {state.exceptions.length === 1
-              ? "evidence conflict"
-              : "evidence conflicts"}
+            {text.conflicts(state.exceptions.length)}
           </span>
         )}
         {waiting.length === 0 ? null : (
           <span className="payout-badge payout-badge-attention">
-            {waiting.length} waiting on someone
+            {text.waitingOnSomeone(waiting.length)}
           </span>
         )}
       </div>
@@ -204,25 +206,25 @@ export function SupplierPayoutsPanel(props: {
             </div>
             <p className="payout-row-state">
               <span className={`payout-badge payout-badge-${toneFor(payout)}`}>
-                {labelFor(payout)}
+                {text.states[payout.state]}
               </span>
               {/* "Needs approval" already says that it is not approved. */}
               {payout.approved || payout.state === "approval_pending" ? null : (
                 <span className="payout-badge payout-badge-quiet">
-                  Not approved
+                  {text.notApproved}
                 </span>
               )}
               {payoutGuidance(payout)}
             </p>
             <p className="payout-row-detail">
-              {railLabel(payout.rail)} · payable {payout.payableId} ·{" "}
+              {railLabel(payout.rail)} · {messages.payable(payout.payableId)} ·{" "}
               <a
                 href={supplierPayoutAuditPath(
                   props.organisationId,
                   payout.payoutId,
                 )}
               >
-                Download audit
+                {messages.downloadAudit}
               </a>
             </p>
           </li>
@@ -235,26 +237,27 @@ export function SupplierPayoutsPanel(props: {
 function PayoutExceptions(props: {
   readonly events: readonly PayoutAuditEvent[];
 }): React.ReactNode {
+  const text = useMessages(PAYOUT_MESSAGES).supplier;
   return (
     <section
       className="payout-exceptions"
       aria-labelledby="payout-exceptions-title"
     >
       <div>
-        <h3 id="payout-exceptions-title">Evidence conflicts</h3>
-        <p>
-          These provider records contradict stored payout evidence. The payable
-          stays blocked while they are investigated.
-        </p>
+        <h3 id="payout-exceptions-title">{text.exceptionsTitle}</h3>
+        <p>{text.exceptionsDetail}</p>
       </div>
       <ul className="payout-exception-list">
-        {props.events.map(renderPayoutException)}
+        {props.events.map((event) => renderPayoutException(event, text))}
       </ul>
     </section>
   );
 }
 
-function renderPayoutException(event: PayoutAuditEvent): React.ReactNode {
+function renderPayoutException(
+  event: PayoutAuditEvent,
+  text: PayoutText["supplier"],
+): React.ReactNode {
   return (
     <li
       key={`${event.providerEventId}:${event.cursor}`}
@@ -273,48 +276,17 @@ function renderPayoutException(event: PayoutAuditEvent): React.ReactNode {
         {formatEventTime(event.occurredAt)}
       </span>
       <span className="payout-row-detail">
-        Provider event {event.providerEventId}
+        {text.providerEvent(event.providerEventId)}
       </span>
     </li>
   );
 }
 
 function formatEventTime(value: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(portalLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
-}
-
-function labelFor(payout: SupplierPayout): string {
-  switch (payout.state) {
-    case "approval_pending":
-      return "Needs approval";
-    case "approved":
-      return "Ready to send";
-    case "submitting":
-      return "Sending";
-    case "provider_action_required":
-      return "Bank action needed";
-    case "provider_pending":
-      return "With the provider";
-    case "settled":
-      return "Sent";
-    case "return_pending":
-      return "Being returned";
-    case "returned":
-      return "Returned";
-    case "reversal_pending":
-      return "Being reversed";
-    case "reversed":
-      return "Reversed";
-    case "failed":
-      return "Refused";
-    case "indeterminate":
-      return "Unknown";
-    case "cancelled":
-      return "Cancelled";
-  }
 }
 
 function toneFor(
@@ -373,7 +345,9 @@ function loadPayoutsEffect(
         return;
       }
       const message =
-        cause instanceof Error ? cause.message : "Payouts are unavailable.";
+        cause instanceof Error
+          ? cause.message
+          : PAYOUT_MESSAGES[portalLanguage()].supplier.unavailable;
       setState({ kind: "failed", message });
       toast.error(message);
     },

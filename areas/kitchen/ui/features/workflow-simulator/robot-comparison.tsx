@@ -30,9 +30,12 @@ import { summarizeMargins } from "@kiji-kinetics/bakery-model/bakery-margins";
 import {
   SPANNER_ROBOT_IDS,
   SPANNER_ROBOT_ITEMS,
-  SPANNER_SCENARIO_ITEMS,
   isSpannerRobot,
+  ovenRouteText,
 } from "../production-run/spanner-oven-cobot";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
 
 type Task = "table-to-rack" | "table-to-oven";
 type Workcell = "separate" | "spanner-oven";
@@ -41,19 +44,135 @@ const ROBOT_ITEMS = ROBOT_IDS.map((robot) => ({
   value: robot,
   label: ROBOTS[robot].label,
 }));
-const WORKCELL_ITEMS = [
-  { value: "separate", label: "Standard fork clamp" },
-  { value: "spanner-oven", label: "Spanner oven (MBCO-4ME)" },
-];
-const TASK_ITEMS = [
-  { value: "table-to-rack", label: "Table to rack" },
-  { value: "table-to-oven", label: "Table to oven" },
-];
-const SCENARIO_ITEMS = [
-  { value: "nominal", label: "Nominal" },
-  { value: "blocked", label: "Blocked destination" },
-  { value: "unreachable", label: "Unreachable destination" },
-];
+
+const COMPARISON_TEXT = defineMessages({
+  en: {
+    forkClamp: "Standard fork clamp",
+    blocked: "Blocked destination",
+    unreachable: "Unreachable destination",
+    stopped: "Comparison stopped. Completed recordings remain available.",
+    robotFailed: "Robot execution failed.",
+    viewRecording: "View recording",
+    section: "Robot selection and comparison",
+    heading: "Choose a robot",
+    intro:
+      "Run the same cold-tray task with a selected arm. Compare existing arms runs each arm twice. An unreachable result means the planner found no continuous path.",
+    workcell: "Workcell",
+    robot: "Robot",
+    task: "Task",
+    case: "Case",
+    load: "Comparison ingredient load",
+    loadNote:
+      "Every selected arm receives this load. UR5e results include a chart estimate for the combined tool, tray and ingredients. Prototype masses are unmeasured. Motion completion does not establish hardware suitability.",
+    runSelected: "Run selected robot",
+    compare: "Compare existing arms",
+    stop: "Stop comparison",
+    export: "Export comparison",
+    columns: {
+      robot: "Robot",
+      run: "Run",
+      outcome: "Motion outcome",
+      ingredients: "Ingredients: mass; forward / lateral",
+      chart: "Load-chart estimate",
+      time: "Simulated time",
+      limits: "Robot limits",
+      repeat: "Repeat check",
+      playback: "Playback",
+    },
+    footnote:
+      "Source inertias, flange adapters, friction and motor settings remain uncalibrated. Failed runs are diagnostics, not speed scores. Robot limits compare each move with the rated joint speeds and torques in the robot's description file. A move over a rated speed fails; a long time at a torque limit, a deep contact or a large grip slip gives a warning.",
+    noChart: "No chart assessment for this arm",
+    newAssessment: "Model requires a new assessment",
+    margin: (kg: string) => `margin ${kg} kg`,
+    baseline: "Baseline",
+    matches: "Matches baseline",
+    different: "Different motion",
+    idle: "Shared Rust + MuJoCo engine · 2 ms timestep · Simulation only",
+    running: (completed: number, total: number, robot: string) =>
+      `${completed}/${total} complete · ${robot}`,
+    complete:
+      "Run complete. Inspect failures and assumptions before comparing results.",
+  },
+  ja: {
+    forkClamp: "標準のフォーククランプ",
+    blocked: "行き先がふさがっている",
+    unreachable: "行き先に届かない",
+    stopped: "比較を止めました。完了した記録は使えます。",
+    robotFailed: "ロボットの実行に失敗しました。",
+    viewRecording: "記録を見る",
+    section: "ロボットの選択と比較",
+    heading: "ロボットを選ぶ",
+    intro:
+      "選んだアームで同じ冷却天板の作業を実行します。「既存のアームを比較」では各アームを2回実行します。届かないという結果は、プランナーが連続した経路を見つけられなかったことを表します。",
+    workcell: "ワークセル",
+    robot: "ロボット",
+    task: "作業",
+    case: "ケース",
+    load: "比較する材料の積載",
+    loadNote:
+      "選んだすべてのアームにこの積載をかけます。UR5e の結果には、道具、天板、材料を合わせたチャートの推定を含みます。試作品の質量は測っていません。動きが完了しても、実機に適しているとは限りません。",
+    runSelected: "選んだロボットを実行",
+    compare: "既存のアームを比較",
+    stop: "比較を止める",
+    export: "比較を書き出す",
+    columns: {
+      robot: "ロボット",
+      run: "回",
+      outcome: "動きの結果",
+      ingredients: "材料: 質量; 前後 / 左右",
+      chart: "積載チャートの推定",
+      time: "シミュレーション時間",
+      limits: "ロボットの限界",
+      repeat: "再現の確認",
+      playback: "再生",
+    },
+    footnote:
+      "元の慣性、フランジアダプター、摩擦、モーターの設定は未校正です。失敗した実行は診断のためのもので、速さの点数ではありません。ロボットの限界は、各動作をロボットの記述ファイルにある関節の定格速度とトルクと比べます。定格速度を超える動作は失敗です。トルクの限界での長い時間、深い接触、大きなグリップのすべりは警告になります。",
+    noChart: "このアームにはチャートの評価がありません",
+    newAssessment: "モデルに新しい評価が必要です",
+    margin: (kg) => `余裕 ${kg} kg`,
+    baseline: "基準",
+    matches: "基準と一致",
+    different: "動きが違う",
+    idle: "共有の Rust + MuJoCo エンジン · 2 ms 刻み · シミュレーションのみ",
+    running: (completed, total, robot) =>
+      `${completed}/${total} 完了 · ${robot}`,
+    complete:
+      "実行が完了しました。結果を比べる前に、失敗と想定を確認してください。",
+  },
+});
+
+function comparisonText(): (typeof COMPARISON_TEXT)["en"] {
+  return COMPARISON_TEXT[portalLanguage()];
+}
+
+type Item = Readonly<{ value: string; label: string }>;
+
+/** The workcell, task and case items, in the Portal's language. */
+function comparisonItems(): Readonly<{
+  workcells: readonly Item[];
+  tasks: readonly Item[];
+  scenarios: readonly Item[];
+}> {
+  const language = portalLanguage();
+  const text = COMPARISON_TEXT[language];
+  const shared = PRODUCTION_TEXT[language];
+  return {
+    workcells: [
+      { value: "separate", label: text.forkClamp },
+      { value: "spanner-oven", label: shared.spannerOven },
+    ],
+    tasks: [
+      { value: "table-to-rack", label: shared.tableToRack },
+      { value: "table-to-oven", label: shared.tableToOven },
+    ],
+    scenarios: [
+      { value: "nominal", label: shared.nominal },
+      { value: "blocked", label: text.blocked },
+      { value: "unreachable", label: text.unreachable },
+    ],
+  };
+}
 type Entry = Readonly<{
   robot: RobotModel;
   repetition: number;
@@ -131,7 +250,7 @@ export class RobotComparison extends React.Component<Props, State> {
     this.setState({
       progress: {
         kind: "failed",
-        message: "Comparison stopped. Completed recordings remain available.",
+        message: comparisonText().stopped,
       },
     });
   }
@@ -301,7 +420,9 @@ export class RobotComparison extends React.Component<Props, State> {
         progress: {
           kind: "failed",
           message:
-            error instanceof Error ? error.message : "Robot execution failed.",
+            error instanceof Error
+              ? error.message
+              : comparisonText().robotFailed,
         },
       });
     }
@@ -358,7 +479,7 @@ export class RobotComparison extends React.Component<Props, State> {
             type="button"
             onClick={this.openRecording.bind(this, recording)}
           >
-            View recording
+            {comparisonText().viewRecording}
           </button>
         </td>
       </tr>
@@ -370,24 +491,21 @@ export class RobotComparison extends React.Component<Props, State> {
     const busy = progress.kind === "running";
     const disabled = busy || this.props.disabled;
     const isSpanner = this.state.cell === "spanner-oven";
+    const items = comparisonItems();
     const robots = isSpanner ? SPANNER_ROBOT_ITEMS : ROBOT_ITEMS;
-    const scenarios = isSpanner ? SPANNER_SCENARIO_ITEMS : SCENARIO_ITEMS;
+    const scenarios = isSpanner ? ovenRouteText().scenarios : items.scenarios;
+    const language = portalLanguage();
+    const text = COMPARISON_TEXT[language];
+    const shared = PRODUCTION_TEXT[language];
     return (
-      <section
-        className="robot-comparison"
-        aria-label="Robot selection and comparison"
-      >
-        <h3>Choose a robot</h3>
-        <p>
-          Run the same cold-tray task with a selected arm. Compare existing arms
-          runs each arm twice. An unreachable result means the planner found no
-          continuous path.
-        </p>
+      <section className="robot-comparison" aria-label={text.section}>
+        <h3>{text.heading}</h3>
+        <p>{text.intro}</p>
         <div className="robot-comparison-controls">
           <label>
-            Workcell
+            {text.workcell}
             <Select.Root
-              items={WORKCELL_ITEMS}
+              items={items.workcells}
               value={this.state.cell}
               onValueChange={this.chooseWorkcell.bind(this)}
               disabled={disabled}
@@ -395,11 +513,11 @@ export class RobotComparison extends React.Component<Props, State> {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{WORKCELL_ITEMS.map(renderItem)}</Select.Popup>
+              <Select.Popup>{items.workcells.map(renderItem)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
-            Robot
+            {text.robot}
             <Select.Root
               items={robots}
               value={this.state.robot}
@@ -413,9 +531,9 @@ export class RobotComparison extends React.Component<Props, State> {
             </Select.Root>
           </label>
           <label>
-            Task
+            {text.task}
             <Select.Root
-              items={TASK_ITEMS}
+              items={items.tasks}
               value={this.state.task}
               onValueChange={this.chooseTask.bind(this)}
               disabled={disabled || isSpanner}
@@ -423,11 +541,11 @@ export class RobotComparison extends React.Component<Props, State> {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{TASK_ITEMS.map(renderItem)}</Select.Popup>
+              <Select.Popup>{items.tasks.map(renderItem)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
-            Case
+            {text.case}
             <Select.Root
               items={scenarios}
               value={this.state.scenario}
@@ -442,9 +560,9 @@ export class RobotComparison extends React.Component<Props, State> {
           </label>
         </div>
         <fieldset className="robot-comparison-controls" disabled={disabled}>
-          <legend>Comparison ingredient load</legend>
+          <legend>{text.load}</legend>
           <label>
-            Ingredient mass (kg)
+            {shared.ingredientMass}
             <input
               type="number"
               min="0"
@@ -455,7 +573,7 @@ export class RobotComparison extends React.Component<Props, State> {
             />
           </label>
           <label>
-            Forward offset (mm)
+            {shared.forwardOffset}
             <input
               type="number"
               min="-100"
@@ -466,7 +584,7 @@ export class RobotComparison extends React.Component<Props, State> {
             />
           </label>
           <label>
-            Lateral offset (mm)
+            {shared.lateralOffset}
             <input
               type="number"
               min="-60"
@@ -476,12 +594,7 @@ export class RobotComparison extends React.Component<Props, State> {
               onChange={this.loadField.bind(this, "lateralMm")}
             />
           </label>
-          <p>
-            Every selected arm receives this load. UR5e results include a chart
-            estimate for the combined tool, tray and ingredients. Prototype
-            masses are unmeasured. Motion completion does not establish hardware
-            suitability.
-          </p>
+          <p>{text.loadNote}</p>
         </fieldset>
         <div className="robot-comparison-actions">
           <button
@@ -489,18 +602,18 @@ export class RobotComparison extends React.Component<Props, State> {
             disabled={disabled}
             onClick={this.runSelected.bind(this)}
           >
-            Run selected robot
+            {text.runSelected}
           </button>
           <button
             type="button"
             disabled={disabled}
             onClick={this.compare.bind(this)}
           >
-            Compare existing arms
+            {text.compare}
           </button>
           {busy && (
             <button type="button" onClick={this.stop.bind(this)}>
-              Stop comparison
+              {text.stop}
             </button>
           )}
           <button
@@ -508,7 +621,7 @@ export class RobotComparison extends React.Component<Props, State> {
             disabled={this.state.entries.length === 0 || busy}
             onClick={this.export.bind(this)}
           >
-            Export comparison
+            {text.export}
           </button>
         </div>
         <p role="status">{progressLabel(progress)}</p>
@@ -517,15 +630,15 @@ export class RobotComparison extends React.Component<Props, State> {
             <table>
               <thead>
                 <tr>
-                  <th>Robot</th>
-                  <th>Run</th>
-                  <th>Motion outcome</th>
-                  <th>Ingredients: mass; forward / lateral</th>
-                  <th>Load-chart estimate</th>
-                  <th>Simulated time</th>
-                  <th>Robot limits</th>
-                  <th>Repeat check</th>
-                  <th>Playback</th>
+                  <th>{text.columns.robot}</th>
+                  <th>{text.columns.run}</th>
+                  <th>{text.columns.outcome}</th>
+                  <th>{text.columns.ingredients}</th>
+                  <th>{text.columns.chart}</th>
+                  <th>{text.columns.time}</th>
+                  <th>{text.columns.limits}</th>
+                  <th>{text.columns.repeat}</th>
+                  <th>{text.columns.playback}</th>
                 </tr>
               </thead>
               <tbody>
@@ -534,14 +647,7 @@ export class RobotComparison extends React.Component<Props, State> {
             </table>
           </div>
         )}
-        <p>
-          Source inertias, flange adapters, friction and motor settings remain
-          uncalibrated. Failed runs are diagnostics, not speed scores. Robot
-          limits compare each move with the rated joint speeds and torques in
-          the robot's description file. A move over a rated speed fails; a long
-          time at a torque limit, a deep contact or a large grip slip gives a
-          warning.
-        </p>
+        <p>{text.footnote}</p>
       </section>
     );
   }
@@ -565,14 +671,14 @@ function renderLoadAssessment(
       <span>
         {robotLoadLabel(assessment)} ·{" "}
         {assessment.reason === "unsupported-robot"
-          ? "No chart assessment for this arm"
-          : "Model requires a new assessment"}
+          ? comparisonText().noChart
+          : comparisonText().newAssessment}
       </span>
     );
   return (
     <span>
-      {robotLoadLabel(assessment)} · margin{" "}
-      {assessment.chartMarginKg.toFixed(2)} kg
+      {robotLoadLabel(assessment)} ·{" "}
+      {comparisonText().margin(assessment.chartMarginKg.toFixed(2))}
     </span>
   );
 }
@@ -590,20 +696,22 @@ function sameMotion(
 }
 
 function repeatLabel(entry: Entry, previous: Entry | undefined): string {
-  if (entry.repetition === 1) return "Baseline";
+  const text = comparisonText();
+  if (entry.repetition === 1) return text.baseline;
   if (previous && sameMotion(previous.recording, entry.recording))
-    return "Matches baseline";
-  return "Different motion";
+    return text.matches;
+  return text.different;
 }
 
 function progressLabel(progress: Progress): string {
+  const text = comparisonText();
   switch (progress.kind) {
     case "idle":
-      return "Shared Rust + MuJoCo engine · 2 ms timestep · Simulation only";
+      return text.idle;
     case "running":
-      return `${progress.completed}/${progress.total} complete · ${ROBOTS[progress.robot].label}${jobStepLabel(progress.steps)}`;
+      return `${text.running(progress.completed, progress.total, ROBOTS[progress.robot].label)}${jobStepLabel(progress.steps, portalLanguage())}`;
     case "complete":
-      return "Run complete. Inspect failures and assumptions before comparing results.";
+      return text.complete;
     case "failed":
       return progress.message;
     default:

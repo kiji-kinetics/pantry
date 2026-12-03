@@ -1,5 +1,12 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
 import "./crm-table.css";
+
+const MESSAGES = defineMessages({
+  en: { notEnoughData: (label: string) => `${label}: not enough data` },
+  ja: { notEnoughData: (label) => `${label}: データが足りません` },
+});
 
 export function CrmIdentity(props: {
   readonly label: string;
@@ -42,9 +49,10 @@ export function CrmSparkline(props: {
   readonly values: readonly number[];
   readonly label: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const values = props.values.filter(Number.isFinite);
   if (values.length < 2)
-    return <span aria-label={`${props.label}: not enough data`}>—</span>;
+    return <span aria-label={messages.notEnoughData(props.label)}>—</span>;
   const min = Math.min(...values);
   const range = Math.max(...values) - min || 1;
   const points: string[] = [];

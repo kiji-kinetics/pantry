@@ -4,7 +4,7 @@ import {
   DecisionButtons,
 } from "@kiji-kinetics/ui/index";
 import {
-  GOVERNED_ACTION_ALLOW,
+  governedActionAllow,
   governedActionRefusal,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
 import {
@@ -61,14 +61,30 @@ import type {
   CustomConnectorSetupAttempt,
   CustomConnectorSummary,
 } from "@kiji-kinetics/control-api/portal/custom-connectors";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, errorMessage, isRecord } from "@kiji-kinetics/std";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import {
+  CUSTOM_CONNECTOR_MESSAGES,
+  customConnectorMessages,
+  type CustomConnectorMessages,
+} from "./custom-connector-messages";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 
 const RECONCILIATION_OUTCOMES = [
-  { value: "indeterminate", label: "I can’t confirm yet" },
-  { value: "confirmed", label: "The provider confirms the change happened" },
-  { value: "failed", label: "The provider confirms no change happened" },
-];
+  "indeterminate",
+  "confirmed",
+  "failed",
+] as const;
+
+function reconciliationOutcomeItems(
+  messages: CustomConnectorMessages,
+): { value: string; label: string }[] {
+  return RECONCILIATION_OUTCOMES.map((value) => ({
+    value,
+    label: messages.reconciliationOutcomes[value],
+  }));
+}
 
 export function CustomConnectorsWorkspace(props: {
   readonly organisationId: string;
@@ -91,6 +107,8 @@ export function CustomConnectorsWorkspace(props: {
       };
 }): React.ReactNode {
   const navigate = useNavigate();
+  const language = useLanguage();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const selection = readSelection();
   const [catalog, setCatalog] = React.useState<
     Loadable<readonly CustomConnectorSummary[]>
@@ -169,7 +187,7 @@ export function CustomConnectorsWorkspace(props: {
         setConfigurationVersion={setConfigurationVersion}
       />
     ) : (
-      <p role="alert">A workspace admin can add custom connectors.</p>
+      <p role="alert">{messages.adminAddsConnectors}</p>
     );
   } else if (selection.connectorId !== null) {
     selectedContent = (
@@ -199,7 +217,9 @@ export function CustomConnectorsWorkspace(props: {
   if (props.presentation.kind === "embedded") return selectedContent;
   const title =
     props.presentation.title ??
-    (selection.connectorId === "new" ? "Connect another app" : "Another app");
+    (selection.connectorId === "new"
+      ? messages.connectAnotherApp
+      : messages.anotherApp);
   return (
     <>
       <IntegrationsOverview
@@ -217,6 +237,7 @@ export function CustomConnectorsWorkspace(props: {
         tile={props.presentation.tile}
         description={props.presentation.description}
         close={props.presentation.close}
+        language={language}
       >
         {props.presentation.detail ?? selectedContent}
       </ConnectionDialog>
@@ -231,19 +252,24 @@ function CustomConnectorAuthoring(
   const [method, setMethod] = React.useState<"chat" | "import">("chat");
   const [source, setSource] = React.useState("");
   const [filename, setFilename] = React.useState<string | null>(null);
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <section
       className="custom-connector-editor"
-      aria-label="Custom connector definition"
+      aria-label={messages.definitionEditor}
     >
-      <div className="connector-method-tabs" aria-label="Connection method">
+      <div
+        className="connector-method-tabs"
+        aria-label={messages.connectionMethod}
+      >
         <button
           type="button"
           aria-pressed={method === "chat"}
           onClick={setMethod.bind(null, "chat")}
         >
           <MessageCircle size={18} aria-hidden="true" />
-          Build with AI
+          {messages.buildWithAi}
         </button>
         <button
           type="button"
@@ -251,7 +277,7 @@ function CustomConnectorAuthoring(
           onClick={setMethod.bind(null, "import")}
         >
           <FileCode2 size={18} aria-hidden="true" />
-          Import JSON
+          {messages.importJson}
         </button>
       </div>
       <div hidden={method !== "chat"}>
@@ -262,7 +288,9 @@ function CustomConnectorAuthoring(
           className="stacked-form custom-connector-definition-form"
           onSubmit={submitConnectorDraft.bind(null, props)}
         >
-          <label htmlFor="custom-connector-import">Connector definition</label>
+          <label htmlFor="custom-connector-import">
+            {messages.connectorDefinition}
+          </label>
           <input
             id="custom-connector-import"
             type="file"
@@ -275,27 +303,33 @@ function CustomConnectorAuthoring(
             )}
             aria-describedby="custom-connector-source-hint custom-connector-feedback"
           />
-          {filename === null ? null : <p role="status">Loaded {filename}</p>}
-          <label htmlFor="custom-connector-definition">Or paste the JSON</label>
+          {filename === null ? null : (
+            <p role="status">{messages.loadedFile(filename)}</p>
+          )}
+          <label htmlFor="custom-connector-definition">
+            {messages.orPasteJson}
+          </label>
           <textarea
             id="custom-connector-definition"
             name="definition"
             rows={8}
             spellCheck={false}
-            placeholder="Paste the complete definition"
+            placeholder={messages.pasteDefinition}
             value={source}
             onChange={changeDefinitionSource.bind(null, setSource)}
             aria-describedby="custom-connector-source-hint custom-connector-feedback"
             aria-invalid={props.feedback === null ? undefined : true}
           />
           <p id="custom-connector-source-hint" className="field-hint">
-            Keep API keys out of the definition.
+            {messages.keepKeysOut}
           </p>
           <MutationFeedback message={props.feedback} />
           <div className="connector-step-footer">
-            <a href={props.basePath}>Cancel</a>
+            <a href={props.basePath}>{shared.cancel}</a>
             <Button type="submit" variant="primary" disabled={props.busy}>
-              {props.busy ? "Checking definition…" : "Review definition"}
+              {props.busy
+                ? messages.checkingDefinition
+                : messages.reviewDefinition}
             </Button>
           </div>
         </form>
@@ -313,7 +347,7 @@ async function importConnectorDefinition(
   const file = event.currentTarget.files?.[0];
   if (file === undefined) return;
   if (file.size > 1_048_576) {
-    setFeedback("Choose a JSON definition smaller than 1 MB.");
+    setFeedback(customConnectorMessages().fileTooLarge);
     return;
   }
   try {
@@ -322,9 +356,7 @@ async function importConnectorDefinition(
     setFilename(file.name);
     setFeedback(null);
   } catch {
-    setFeedback(
-      "Unable to read this file. Choose it again or paste the JSON definition.",
-    );
+    setFeedback(customConnectorMessages().fileUnreadable);
   }
 }
 
@@ -338,8 +370,9 @@ function changeDefinitionSource(
 function CustomConnectorDetailView(
   props: ConnectorDetailProps,
 ): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   if (props.detail.kind === "loading") {
-    return <p role="status">Loading custom connector…</p>;
+    return <p role="status">{messages.loadingConnector}</p>;
   }
   if (props.detail.kind === "failed") {
     return (
@@ -350,7 +383,7 @@ function CustomConnectorDetailView(
   }
   const head = props.detail.value.revisions[0];
   if (head === undefined) {
-    return <p role="alert">This connector has no revision to review.</p>;
+    return <p role="alert">{messages.noRevision}</p>;
   }
   return (
     <section
@@ -392,6 +425,7 @@ function CustomConnectorReview(props: {
   readonly detail: CustomConnectorDetail;
   readonly head: CustomConnectorRevisionView;
 }): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const definition = shownDefinition(props.head);
   const operations = readOperationReviews(definition);
   // The destination of the head revision, which an approval names.
@@ -404,42 +438,44 @@ function CustomConnectorReview(props: {
       <header className="custom-connector-review-heading">
         <div>
           <h3 id="custom-connector-detail-title">
-            {props.detail.summary.name ?? "Untitled connector"}
+            {props.detail.summary.name ?? messages.untitledConnector}
           </h3>
           {props.detail.summary.description === null ? null : (
             <p>{props.detail.summary.description}</p>
           )}
         </div>
         <span className="custom-connector-state">
-          {reviewStateLabel(props.head.reviewState)}
+          {messages.reviewStates[props.head.reviewState]}
         </span>
       </header>
       <section
         className="connector-review-content"
-        aria-label="Destination and operations"
+        aria-label={messages.destinationAndOperations}
       >
         {origin === null ? null : (
           <dl className="custom-connector-review-facts">
             <div>
-              <dt>API destination</dt>
+              <dt>{messages.apiDestination}</dt>
               <dd>{origin}</dd>
             </div>
           </dl>
         )}
         {operations.length === 0 ? null : (
           <div className="custom-connector-operations">
-            <h4>What this connector can do</h4>
-            <ul>{operations.map(renderOperationReview)}</ul>
+            <h4>{messages.whatItCanDo}</h4>
+            <ul>
+              {operations.map(renderOperationReview.bind(null, messages))}
+            </ul>
           </div>
         )}
         {props.head.validationFailure === null ? null : (
           <p className="notice notice-danger" role="alert">
-            {validationFailureMessage(props.head.validationFailure)}
+            {validationFailureMessage(props.head.validationFailure, messages)}
           </p>
         )}
         {props.head.rejectionReason === null ? null : (
           <p className="notice notice-danger">
-            Rejected: {props.head.rejectionReason}
+            {messages.rejectedBecause(props.head.rejectionReason)}
           </p>
         )}
       </section>
@@ -458,8 +494,9 @@ function ConnectorManagement(input: {
   readonly head: CustomConnectorRevisionView;
 }): React.ReactNode {
   const [editing, setEditing] = React.useState(false);
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const { props, detail, head } = input;
-  const connectorName = detail.summary.name ?? "this connector";
+  const connectorName = detail.summary.name ?? messages.thisConnector;
   const disabled = detail.summary.lifecycle === "disabled";
   const editorOpen = editing || head.validationFailure !== null;
   return (
@@ -474,15 +511,15 @@ function ConnectorManagement(input: {
       <div className="custom-connector-actions">
         {editorOpen ? null : (
           <Button disabled={props.busy} onClick={setEditing.bind(null, true)}>
-            Edit the definition
+            {messages.editDefinition}
           </Button>
         )}
         {head.reviewState === "approved" ? (
           <ConfirmInPlace
-            label="Retire revision…"
-            question={`Retire version ${head.revision}?`}
-            consequence="Agents stop using it. Its accounts need a newer reviewed version."
-            confirmLabel="Retire revision"
+            label={messages.retireRevisionOpen}
+            question={messages.retireQuestion(head.revision)}
+            consequence={messages.retireConsequence}
+            confirmLabel={messages.retireRevision}
             busy={props.busy}
             onConfirm={retireRevision.bind(null, props, head)}
           />
@@ -492,26 +529,26 @@ function ConnectorManagement(input: {
             disabled={props.busy}
             onClick={runLifecycleAction.bind(null, props, "resume")}
           >
-            Resume connector
+            {messages.resumeConnector}
           </Button>
         ) : null}
         {disabled ? (
           detail.accounts.length === 0 ? (
             <ConfirmInPlace
-              label="Remove connector…"
-              question={`Remove ${connectorName}?`}
-              consequence="Its definition and revisions are deleted. To use this API again, add the connector again."
-              confirmLabel="Remove connector"
+              label={messages.removeConnectorOpen}
+              question={messages.removeQuestion(connectorName)}
+              consequence={messages.removeConsequence}
+              confirmLabel={messages.removeConnector}
               busy={props.busy}
               onConfirm={runLifecycleAction.bind(null, props, "remove")}
             />
           ) : null
         ) : (
           <ConfirmInPlace
-            label="Disable connector…"
-            question={`Disable ${connectorName}?`}
-            consequence="Agents stop using it and its accounts at once. Resume it to use it again."
-            confirmLabel="Disable connector"
+            label={messages.disableConnectorOpen}
+            question={messages.disableQuestion(connectorName)}
+            consequence={messages.disableConsequence}
+            confirmLabel={messages.disableConnector}
             busy={props.busy}
             onConfirm={runLifecycleAction.bind(null, props, "disable")}
           />
@@ -526,6 +563,8 @@ function ConnectorRevisionEditor(input: {
   readonly head: CustomConnectorRevisionView;
   readonly close: () => void;
 }): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <div className="custom-connector-technical connector-revision-editor">
       <form
@@ -538,7 +577,7 @@ function ConnectorRevisionEditor(input: {
         )}
       >
         <label htmlFor="custom-connector-revision-document">
-          Definition JSON
+          {messages.definitionJson}
         </label>
         <textarea
           id="custom-connector-revision-document"
@@ -551,10 +590,12 @@ function ConnectorRevisionEditor(input: {
         />
         <div className="custom-connector-actions">
           <Button type="submit" variant="primary" disabled={input.props.busy}>
-            {input.props.busy ? "Checking definition…" : "Save the definition"}
+            {input.props.busy
+              ? messages.checkingDefinition
+              : messages.saveDefinition}
           </Button>
           {input.head.validationFailure === null ? (
-            <Button onClick={input.close}>Cancel</Button>
+            <Button onClick={input.close}>{shared.cancel}</Button>
           ) : null}
         </div>
       </form>
@@ -566,8 +607,10 @@ function CustomConnectorWriteReview(input: {
   readonly props: ConnectorDetailProps;
   readonly action: Loadable<CustomConnectorAction>;
 }): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const language = useLanguage();
   if (input.action.kind === "loading") {
-    return <p role="status">Loading write approval…</p>;
+    return <p role="status">{messages.loadingWriteApproval}</p>;
   }
   if (input.action.kind === "failed") {
     return <p role="alert">{input.action.message}</p>;
@@ -583,21 +626,21 @@ function CustomConnectorWriteReview(input: {
           <h4 id="custom-connector-write-title">
             {action.preview.kind === "available"
               ? action.preview.operationLabel
-              : "Review proposed action"}
+              : messages.reviewProposedAction}
           </h4>
           <p>
             {action.effect === "external_record_create"
-              ? "Create a record in the connected account."
-              : "Update the selected record in the connected account."}
+              ? messages.createRecord
+              : messages.updateRecord}
           </p>
         </div>
         <span className="custom-connector-state">
-          {actionStateLabel(action.state)}
+          {actionStateLabel(action.state, messages)}
         </span>
       </div>
       <dl className="custom-connector-review-facts">
         <div>
-          <dt>Account</dt>
+          <dt>{messages.account}</dt>
           <dd>
             {action.preview.kind === "available"
               ? action.preview.accountDisplayName
@@ -607,15 +650,20 @@ function CustomConnectorWriteReview(input: {
       </dl>
       <CustomConnectorWriteFields preview={action.preview} />
       {action.providerResult === null ? null : (
-        <section className="connector-receipt" aria-label="Action receipt">
+        <section
+          className="connector-receipt"
+          aria-label={messages.actionReceipt}
+        >
           <h4>
             {action.state === "confirmed"
-              ? "Action confirmed"
-              : "Action result"}
+              ? messages.actionConfirmed
+              : messages.actionResult}
           </h4>
           <p>
-            Recorded {new Date(action.updatedAt).toLocaleString()} · Reference{" "}
-            {action.providerEffectId}
+            {messages.recorded(
+              new Date(action.updatedAt).toLocaleString(portalLocale()),
+              action.providerEffectId,
+            )}
           </p>
           <div className="custom-connector-technical">
             <pre>{JSON.stringify(action.providerResult, null, 2)}</pre>
@@ -628,12 +676,12 @@ function CustomConnectorWriteReview(input: {
         action.state === "signed") ? (
         <DecisionButtons
           className="custom-connector-actions"
-          groupLabel="Decide on this write"
+          groupLabel={messages.decideOnWrite}
           disabled={input.props.busy}
           allow={
             action.state === "signed"
               ? {
-                  label: GOVERNED_ACTION_ALLOW.apply,
+                  label: governedActionAllow(language).apply,
                   onSelect: runCustomWriteExecution.bind(
                     null,
                     input.props,
@@ -644,7 +692,7 @@ function CustomConnectorWriteReview(input: {
                   disabled: action.preview.kind === "unavailable",
                 }
               : {
-                  label: GOVERNED_ACTION_ALLOW.approve,
+                  label: governedActionAllow(language).approve,
                   onSelect: approveAndApplyCustomWrite.bind(
                     null,
                     input.props,
@@ -658,26 +706,18 @@ function CustomConnectorWriteReview(input: {
               ? null
               : governedActionRefusal({
                   onSelect: rejectCustomWrite.bind(null, input.props, action),
+                  language,
                 })
           }
         />
       ) : null}
       {action.state === "indeterminate" ? (
         <div className="notice notice-warning">
-          <strong>Outcome unknown</strong>
+          <strong>{messages.outcomeUnknown}</strong>
           {action.idempotencyHeader === null ? (
-            <p>
-              Check the provider’s records before recording an outcome. This
-              action will stay unresolved until the provider outcome is
-              confirmed.
-            </p>
+            <p>{messages.checkRecordsFirst}</p>
           ) : (
-            <p>
-              A retry sends the same key in the {action.idempotencyHeader}{" "}
-              header. The service must apply one write for each key, as the
-              reviewed definition states. You can also check the provider’s
-              records and record the outcome.
-            </p>
+            <p>{messages.retrySendsKey(action.idempotencyHeader)}</p>
           )}
         </div>
       ) : null}
@@ -690,7 +730,7 @@ function CustomConnectorWriteReview(input: {
             disabled={input.props.busy}
             onClick={retryCustomWriteExecution.bind(null, input.props, action)}
           >
-            Retry with the same key
+            {messages.retrySameKey}
           </Button>
         </div>
       ) : null}
@@ -704,11 +744,11 @@ function CustomConnectorWriteReview(input: {
           )}
         >
           <label htmlFor="custom-connector-reconciliation-outcome">
-            Provider outcome
+            {messages.providerOutcome}
           </label>
           <Select.Root
             name="outcome"
-            items={RECONCILIATION_OUTCOMES}
+            items={reconciliationOutcomeItems(messages)}
             defaultValue="indeterminate"
           >
             <Select.Trigger id="custom-connector-reconciliation-outcome">
@@ -716,14 +756,14 @@ function CustomConnectorWriteReview(input: {
             </Select.Trigger>
             <Select.Popup>
               {RECONCILIATION_OUTCOMES.map((outcome) => (
-                <Select.Item key={outcome.value} value={outcome.value}>
-                  {outcome.label}
+                <Select.Item key={outcome} value={outcome}>
+                  {messages.reconciliationOutcomes[outcome]}
                 </Select.Item>
               ))}
             </Select.Popup>
           </Select.Root>
           <label htmlFor="custom-connector-reconciliation-evidence">
-            Evidence or provider reference
+            {messages.evidence}
           </label>
           <textarea
             id="custom-connector-reconciliation-evidence"
@@ -733,7 +773,7 @@ function CustomConnectorWriteReview(input: {
             required
           />
           <Button type="submit" variant="primary" disabled={input.props.busy}>
-            Save outcome
+            {messages.saveOutcome}
           </Button>
         </form>
       ) : null}
@@ -752,9 +792,7 @@ async function submitConnectorDraft(
   event.preventDefault();
   const source = new FormData(event.currentTarget).get("definition");
   if (typeof source !== "string" || source.trim().length === 0) {
-    props.setFeedback(
-      "Import a definition JSON file or paste the complete definition.",
-    );
+    props.setFeedback(customConnectorMessages().importOrPaste);
     return;
   }
   const document = parseDefinitionSource(source, props.setFeedback);
@@ -770,7 +808,7 @@ async function submitConnectorDraft(
     saved.connectorId = created.connectorId;
     if (created.connectorId !== null)
       await validateSavedDraft(chain, created.connectorId, created);
-    return "Saved.";
+    return customConnectorMessages().saved;
   });
   if (saved.connectorId !== null)
     window.location.assign(
@@ -800,7 +838,7 @@ async function submitConnectorRevision(
       intent: `custom-connector-revision-create:${connectorId}:${head.revision}:${source}`,
     });
     await validateSavedDraft(chain, connectorId, created);
-    return "Saved.";
+    return customConnectorMessages().saved;
   });
   if (!done) return;
   close();
@@ -838,11 +876,11 @@ function parseDefinitionSource(
   try {
     document = JSON.parse(source);
   } catch {
-    setFeedback("Use valid JSON for the connector definition.");
+    setFeedback(customConnectorMessages().invalidJson);
     return null;
   }
   if (!isRecord(document)) {
-    setFeedback("The connector definition must be a JSON object.");
+    setFeedback(customConnectorMessages().notObject);
     return null;
   }
   return document;
@@ -874,7 +912,7 @@ async function retireRevision(
       },
       intent: `custom-connector-revision:${connectorId}:${revision.revision}:retire`,
     });
-    return "Revision retired.";
+    return customConnectorMessages().revisionRetired;
   });
   if (done) await refreshDetail(props, connectorId);
 }
@@ -896,7 +934,7 @@ async function runLifecycleAction(
       body: { expectedHeadRevision: summary.headRevision },
       intent: `custom-connector-lifecycle:${summary.connectorId}:${action}:${summary.headRevision}`,
     });
-    return "Saved.";
+    return customConnectorMessages().saved;
   });
   if (!done) return;
   if (action === "remove") {
@@ -956,11 +994,12 @@ async function approveAndApplyCustomWrite(
     props.setAction({ kind: "ready", value: applied });
     props.setFeedback(customWriteFeedback(applied));
   } catch (error) {
+    const messages = customConnectorMessages();
     props.setFeedback(
       error instanceof ControlApiError &&
         error.kind === "approval_step_up_required"
-        ? "The sign-in did not finish, so nothing changed. Try again."
-        : errorMessage(error, "The write could not be approved. Try again."),
+        ? messages.signInNotFinished
+        : errorMessage(error, messages.writeNotApproved),
     );
   } finally {
     props.setBusy(false);
@@ -1006,7 +1045,7 @@ async function submitCustomWriteReconciliation(
     typeof evidence !== "string" ||
     evidence.trim().length === 0
   ) {
-    props.setFeedback("Choose an outcome and enter the provider evidence.");
+    props.setFeedback(customConnectorMessages().chooseOutcome);
     return;
   }
   await updateCustomWriteAction(props, action, "reconcile", {
@@ -1044,10 +1083,11 @@ async function sendCustomWriteAction(
 }
 
 function customWriteFeedback(next: CustomConnectorAction): string {
-  if (next.state !== "indeterminate") return "Action updated.";
+  const messages = customConnectorMessages();
+  if (next.state !== "indeterminate") return messages.actionUpdated;
   return next.idempotencyHeader === null
-    ? "The provider outcome is uncertain. Reconcile it before any retry."
-    : "The provider outcome is uncertain. Retry with the same key, or reconcile it.";
+    ? messages.uncertainReconcile
+    : messages.uncertainRetry;
 }
 
 async function updateCustomWriteAction(
@@ -1064,7 +1104,7 @@ async function updateCustomWriteAction(
     props.setFeedback(customWriteFeedback(next));
   } catch (error) {
     props.setFeedback(
-      errorMessage(error, "Unable to load custom connectors. Try again."),
+      errorMessage(error, customConnectorMessages().loadFailed),
     );
   } finally {
     props.setBusy(false);
@@ -1130,7 +1170,7 @@ async function resumeCustomApproval(input: {
     input.setFeedback(customWriteFeedback(applied));
   } catch (error) {
     input.setFeedback(
-      errorMessage(error, "Unable to load custom connectors. Try again."),
+      errorMessage(error, customConnectorMessages().loadFailed),
     );
   } finally {
     input.setBusy(false);
@@ -1256,10 +1296,7 @@ function applyCatalogFailure(
   if (active())
     setCatalog({
       kind: "failed",
-      message: errorMessage(
-        error,
-        "Unable to load custom connectors. Try again.",
-      ),
+      message: errorMessage(error, customConnectorMessages().loadFailed),
     });
 }
 
@@ -1296,10 +1333,7 @@ function applyDetailFailure(
   if (active())
     setDetail({
       kind: "failed",
-      message: errorMessage(
-        error,
-        "Unable to load custom connectors. Try again.",
-      ),
+      message: errorMessage(error, customConnectorMessages().loadFailed),
     });
 }
 
@@ -1330,20 +1364,24 @@ function readSelection(): {
   };
 }
 
-function renderOperationReview(operation: {
-  readonly id: string;
-  readonly description: string;
-  readonly effect: "read" | "external_record_create" | "external_record_update";
-  readonly idempotencyHeader: string | null;
-}): React.ReactNode {
+function renderOperationReview(
+  messages: CustomConnectorMessages,
+  operation: {
+    readonly id: string;
+    readonly description: string;
+    readonly effect:
+      "read" | "external_record_create" | "external_record_update";
+    readonly idempotencyHeader: string | null;
+  },
+): React.ReactNode {
   return (
     <li key={operation.id}>
       <strong>{operation.description}</strong>
       <span>
-        {effectLabel(operation.effect)}
+        {messages.effects[operation.effect]}
         {operation.idempotencyHeader === null
           ? null
-          : ` · can retry with a key in ${operation.idempotencyHeader}`}
+          : messages.retryWithKeyIn(operation.idempotencyHeader)}
       </span>
     </li>
   );
@@ -1360,59 +1398,28 @@ function matchesAcceptedRevision(
   return account.acceptedRevision === revision;
 }
 
-function effectLabel(
-  effect: "read" | "external_record_create" | "external_record_update",
+function actionStateLabel(
+  state: CustomConnectorAction["state"],
+  messages: CustomConnectorMessages,
 ): string {
-  switch (effect) {
-    case "read":
-      return "Reads data";
-    case "external_record_create":
-      return "Creates records after approval";
-    case "external_record_update":
-      return "Updates records after approval";
-    default:
-      return assertNever(effect, "Unexpected custom connector state");
-  }
-}
-
-function reviewStateLabel(
-  state: CustomConnectorSummary["reviewState"],
-): string {
-  switch (state) {
-    case "draft":
-      return "Draft";
-    case "validated":
-      return "Ready for review";
-    case "approved":
-      return "Approved";
-    case "rejected":
-      return "Rejected";
-    case "retired":
-      return "Retired";
-    default:
-      return assertNever(state, "Unexpected custom connector state");
-  }
-}
-
-function actionStateLabel(state: CustomConnectorAction["state"]): string {
   switch (state) {
     case "proposed":
     case "approval_requested":
-      return "Approval needed";
+      return messages.approvalNeeded;
     case "signed":
-      return "Approved · ready to run";
+      return messages.approvedReadyToRun;
     case "executing":
-      return "Running action";
+      return messages.runningAction;
     case "confirmed":
-      return "Confirmed";
+      return messages.confirmed;
     case "failed":
-      return "Failed";
+      return messages.failed;
     case "rejected":
-      return "Rejected";
+      return messages.reviewStates.rejected;
     case "expired":
-      return "Approval expired";
+      return messages.approvalExpired;
     case "indeterminate":
-      return "Outcome unknown";
+      return messages.outcomeUnknown;
     default:
       return assertNever(state, "Unexpected custom connector state");
   }
@@ -1420,13 +1427,16 @@ function actionStateLabel(state: CustomConnectorAction["state"]): string {
 
 function validationFailureMessage(
   failure: Readonly<Record<string, unknown>>,
+  messages: CustomConnectorMessages,
 ): string {
   const field =
-    typeof failure.field === "string" ? failure.field : "definition";
+    typeof failure.field === "string"
+      ? failure.field
+      : messages.definitionField;
   const reason =
     typeof failure.reason === "string"
       ? failure.reason
-      : "Review the definition and try again.";
+      : messages.reviewAndRetry;
   return `${field}: ${reason}`;
 }
 
@@ -1447,10 +1457,11 @@ function MutationFeedback(props: {
 export function CustomConnectorWriteFields(props: {
   readonly preview: CustomConnectorWritePreview;
 }): React.ReactNode {
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   if (props.preview.kind === "unavailable") {
     return (
       <p className="notice notice-warning" role="alert">
-        {writePreviewUnavailableCopy(props.preview.reason)}
+        {messages.previewUnavailable[props.preview.reason]}
       </p>
     );
   }
@@ -1459,32 +1470,15 @@ export function CustomConnectorWriteFields(props: {
       className="connector-write-fields"
       aria-labelledby="connector-write-fields-title"
     >
-      <h4 id="connector-write-fields-title">What will be sent</h4>
+      <h4 id="connector-write-fields-title">{messages.whatWillBeSent}</h4>
       <p>
         {props.preview.method} {props.preview.origin}
         {props.preview.path}
       </p>
       <dl>{props.preview.fields.map(renderWriteField)}</dl>
-      {props.preview.fields.length === 0 ? (
-        <p>This request has no query or body fields.</p>
-      ) : null}
+      {props.preview.fields.length === 0 ? <p>{messages.noFields}</p> : null}
     </section>
   );
-}
-
-function writePreviewUnavailableCopy(
-  reason: Variant<CustomConnectorWritePreview, "unavailable">["reason"],
-): string {
-  switch (reason) {
-    case "permission_required":
-      return "A workspace admin can review the request values and approve this action.";
-    case "definition_unavailable":
-      return "The reviewed definition is unavailable. Refresh the connector before approving this action.";
-    case "input_invalid":
-      return "The proposed request could not be verified. Ask for a new proposal before approving.";
-    default:
-      return assertNever(reason, "Unexpected custom connector state");
-  }
 }
 
 function renderWriteField(field: {

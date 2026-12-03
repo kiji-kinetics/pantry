@@ -5,6 +5,7 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import { errorMessage } from "@kiji-kinetics/std";
+import { chatText } from "./chat-messages";
 import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import { captureSurfaceObservation } from "@kiji-kinetics/ui/features/surface-observation";
 import { takeScreenChipDecision } from "./screen-chip";
@@ -100,8 +101,11 @@ async function withKitchenState(
   try {
     context = (await surface.capture()).context;
   } catch (error) {
+    const text = chatText();
     throw new Error(
-      `The Kitchen current view could not be captured: ${errorMessage(error, "Something went wrong. Try again.")}`,
+      text.parts.kitchenCaptureFailed(
+        errorMessage(error, text.somethingWentWrong),
+      ),
     );
   }
   const withState = parseSurfaceObservation({
@@ -119,7 +123,6 @@ async function withKitchenState(
     view: [],
     state: context,
   });
-  if (withState === null)
-    throw new Error("The Kitchen current view is too large to send.");
+  if (withState === null) throw new Error(chatText().parts.kitchenTooLarge);
   return withState;
 }

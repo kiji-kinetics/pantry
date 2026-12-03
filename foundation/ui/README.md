@@ -93,6 +93,15 @@ pill of native radios. Its `label` names the choice for a screen reader. Use
 `Select` for more options, and `ViewTabs` for the views of a page. An option
 with `lang` marks a label in another language, such as `日本語`.
 
+### ChoiceCards
+
+`ChoiceCards` is one choice of two to four options that need more words than
+a segment holds: a name and an optional second line on each card, as native
+radios. Its `label` is the visible name of the choice. Two options sit side
+by side, and more are one column. An option with `name` gives the card
+another name for a screen reader. Use `SegmentedChoice` for short words and
+`Select` for more options. Import it from `@kiji-kinetics/ui/choice-cards`.
+
 ### Languages
 
 The Portal speaks English and Japanese
@@ -117,8 +126,20 @@ const messages = useMessages(MESSAGES);
   `portalLanguage()` and `portalLocale()` from `language-state.ts`; pass
   `portalLocale()` to each `Intl` call that the person reads. The formatters of
   `formatting.ts` already follow the language.
-- `page-names.ts` names the pages, the sidebar entries and their groups in
-  Japanese. A new page needs its Japanese name there.
+- `page-names.ts` names the pages, the sidebar entries, their groups and the
+  surface areas (`workspaceAreaLabel`) in Japanese. A new page needs its
+  Japanese name there.
+- A function or a prop that words text takes a required `language`. A contract
+  file takes it from its caller; it imports no more of `foundation/ui`.
+- A fixed value from the server (a status, a unit, a reason) gets its label
+  from a client catalogue keyed by the value, with the server's label as the
+  fallback.
+- `common-messages.ts` holds the words that several shared parts show:
+  Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
+  step. Use it before you add one of these words to a catalogue.
+- The words of a timeline follow the language: `periodWords` gives "this
+  week" or "今週", a noun that a Japanese sentence follows with "の", and
+  `duration` gives "12 min" or "12分".
 - `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
   account menu.
 

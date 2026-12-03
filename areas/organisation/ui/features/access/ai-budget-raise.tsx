@@ -9,6 +9,10 @@ import type { AiBudgetLimits, AiBudgetView } from "@kiji-kinetics/control-api/po
 import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { intlLocale, type Language } from "@kiji-kinetics/std/language";
+import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -36,6 +40,8 @@ type Raise = Readonly<{
  * Slack threads and chats that start after the change.
  */
 export function AiBudgetRaisePrompt(props: Props): React.ReactNode {
+  const language = useLanguage();
+  const messages = ACCESS_MESSAGES[language].raise;
   const [load, setLoad] = React.useState<Load>({ kind: "loading" });
   const [selected, setSelected] = React.useState<readonly string[] | null>(
     null,
@@ -51,18 +57,17 @@ export function AiBudgetRaisePrompt(props: Props): React.ReactNode {
         setLoad({
           kind: "failed",
           message:
-            caught instanceof Error
-              ? caught.message
-              : "AI budget settings are unavailable.",
+            caught instanceof Error ? caught.message : messages.unavailable,
         }),
     );
     return () => {
       current = false;
     };
-  }, [props.access, props.organisationId]);
+  }, [messages, props.access, props.organisationId]);
 
   if (load.kind === "loading") return null;
-  const raises = load.kind === "ready" ? raisesFor(load.view) : [];
+  const raises =
+    load.kind === "ready" ? raisesFor(messages, language, load.view) : [];
   const chosen = selected ?? raises.map((raise) => raise.id);
   const items: PermissionRequestItem[] = raises.map((raise) => ({
     id: raise.id,
@@ -70,58 +75,61 @@ export function AiBudgetRaisePrompt(props: Props): React.ReactNode {
     description: raise.description,
     required: false,
   }));
-  const decision = decisionFor(load, raises, pending, error, props.onClose, {
-    raise: async (ids) => {
-      if (load.kind !== "ready") return false;
-      setPending(true);
-      setError(null);
-      const limits = raisedLimits(load.view.limits, raises, ids);
-      try {
-        await props.access.saveBudget(
-          props.organisationId,
-          load.view.revision,
-          limits,
-        );
-        setLoad({ kind: "saved", limits });
-        return true;
-      } catch (caught) {
-        setError(
-          caught instanceof Error
-            ? caught.message
-            : "The AI budget could not be saved. Try again.",
-        );
-        return false;
-      } finally {
-        setPending(false);
-      }
+  const decision = decisionFor(
+    messages,
+    COMMON_MESSAGES[language].close,
+    load,
+    raises,
+    pending,
+    error,
+    props.onClose,
+    {
+      raise: async (ids) => {
+        if (load.kind !== "ready") return false;
+        setPending(true);
+        setError(null);
+        const limits = raisedLimits(load.view.limits, raises, ids);
+        try {
+          await props.access.saveBudget(
+            props.organisationId,
+            load.view.revision,
+            limits,
+          );
+          setLoad({ kind: "saved", limits });
+          return true;
+        } catch (caught) {
+          setError(
+            caught instanceof Error ? caught.message : messages.saveFailed,
+          );
+          return false;
+        } finally {
+          setPending(false);
+        }
+      },
     },
-  });
+  );
   return (
     <PermissionRequestDialog
       open
       onClose={props.onClose}
       requester={{ name: AGENT_NAME, icon: <PantryMark /> }}
       target={workspaceParty(props.workspaceName)}
-      title="Raise the AI budget for new threads"
-      subtitle={<>A request in Slack stopped at an AI budget limit.</>}
-      listHeading="Choose what to raise:"
+      title={messages.title}
+      subtitle={messages.subtitle}
+      listHeading={messages.listHeading}
       items={items}
       selectedIds={chosen}
       onSelectionChange={setSelected}
       decision={decision}
-      footnote={
-        <>
-          New limits apply to Slack threads and chats that start after this
-          change; a thread that stopped keeps its limits. Change them in Access
-          and data flow.
-        </>
-      }
+      footnote={messages.footnote}
       signedInAs={null}
     />
   );
 }
 
 function decisionFor(
+  messages: AccessMessages["raise"],
+  closeLabel: string,
   load: Exclude<Load, Readonly<{ kind: "loading" }>>,
   raises: readonly Raise[],
   pending: boolean,
@@ -129,7 +137,7 @@ function decisionFor(
   close: () => void,
   actions: Readonly<{ raise: (ids: readonly string[]) => Promise<boolean> }>,
 ): PermissionRequestDecision {
-  const closeAction = { label: "Close", onSelect: close };
+  const closeAction = { label: closeLabel, onSelect: close };
   const explain = (message: string): PermissionRequestDecision => ({
     kind: "explain",
     message,
@@ -139,20 +147,13 @@ function decisionFor(
     secondary: null,
   });
   if (load.kind === "failed") return explain(load.message);
-  if (load.kind === "saved")
-    return explain(
-      "The AI budget was raised. New threads and chats use the new limits.",
-    );
-  if (!load.view.canManage)
-    return explain(
-      "Only an owner or admin can raise the AI budget. Send them this page.",
-    );
-  if (raises.length === 0)
-    return explain("Every AI budget limit is already at its maximum.");
+  if (load.kind === "saved") return explain(messages.raised);
+  if (!load.view.canManage) return explain(messages.onlyOwner);
+  if (raises.length === 0) return explain(messages.atMaximum);
   return {
     kind: "grant",
-    allowLabel: "Raise",
-    denyLabel: "Not now",
+    allowLabel: messages.raise,
+    denyLabel: messages.notNow,
     pending: pending ? "allow" : null,
     error,
     onAllow: actions.raise,
@@ -161,29 +162,44 @@ function decisionFor(
 }
 
 /** Each limit below its maximum, doubled up to that maximum. */
-function raisesFor(view: AiBudgetView): readonly Raise[] {
+function raisesFor(
+  messages: AccessMessages["raise"],
+  language: Language,
+  view: AiBudgetView,
+): readonly Raise[] {
+  const count = (value: number): string => formatCount(language, value);
+  const duration = (ms: number): string => formatDuration(messages, ms);
   const raises: Raise[] = [];
   const next = (key: keyof AiBudgetLimits) =>
     Math.min(view.maximum[key], view.limits[key] * 2);
   if (view.limits.maxTokens < view.maximum.maxTokens)
     raises.push({
       id: "maxTokens",
-      label: `Tokens for each thread: ${count(view.limits.maxTokens)} to ${count(next("maxTokens"))}`,
-      description: "Tokens count for a whole Slack thread or chat.",
+      label: messages.tokens(
+        count(view.limits.maxTokens),
+        count(next("maxTokens")),
+      ),
+      description: messages.tokensDetail,
       value: next("maxTokens"),
     });
   if (view.limits.maxWallMs < view.maximum.maxWallMs)
     raises.push({
       id: "maxWallMs",
-      label: `Time for one request: ${duration(view.limits.maxWallMs)} to ${duration(next("maxWallMs"))}`,
-      description: "Each request may run this long before Kiji Pantry stops it.",
+      label: messages.time(
+        duration(view.limits.maxWallMs),
+        duration(next("maxWallMs")),
+      ),
+      description: messages.timeDetail,
       value: Math.floor(next("maxWallMs") / 1000) * 1000,
     });
   if (view.limits.maxToolCalls < view.maximum.maxToolCalls)
     raises.push({
       id: "maxToolCalls",
-      label: `Tool calls for each thread: ${count(view.limits.maxToolCalls)} to ${count(next("maxToolCalls"))}`,
-      description: "Tool calls count for a whole Slack thread or chat.",
+      label: messages.toolCalls(
+        count(view.limits.maxToolCalls),
+        count(next("maxToolCalls")),
+      ),
+      description: messages.toolCallsDetail,
       value: next("maxToolCalls"),
     });
   return raises;
@@ -200,13 +216,16 @@ function raisedLimits(
   return raised;
 }
 
-function count(value: number): string {
-  return value.toLocaleString("en-GB");
+/** English keeps its British grouping; Japanese takes its own. */
+function formatCount(language: Language, value: number): string {
+  return value.toLocaleString(
+    language === "en" ? "en-GB" : intlLocale(language),
+  );
 }
 
-function duration(ms: number): string {
+function formatDuration(messages: AccessMessages["raise"], ms: number): string {
   const seconds = Math.round(ms / 1000);
   return seconds % 60 === 0
-    ? `${seconds / 60} minute${seconds === 60 ? "" : "s"}`
-    : `${seconds} seconds`;
+    ? messages.minutes(seconds / 60)
+    : messages.seconds(seconds);
 }

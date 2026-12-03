@@ -5,6 +5,7 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { chatText } from "./chat-messages";
 import {
   ControlApiError,
   controlRefusal,
@@ -61,7 +62,7 @@ async function sideCaseMutation(
   path: string,
 ): Promise<Record<string, unknown>> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to act on this side Case.");
+  if (csrf === null) throw new Error(chatText().signInAgain.actOnSideCase);
   let raw: unknown;
   try {
     raw = await controlWrite(path, "POST", {});
@@ -78,20 +79,21 @@ async function sideCaseMutation(
 }
 
 function sideCaseErrorMessage(code: string | null): string {
+  const text = chatText().sideCase;
   switch (code) {
     case "side_case_closed":
-      return "Someone already started or dismissed this side Case. Refresh the chat.";
+      return text.closed;
     case "side_case_expired":
-      return "This proposal expired. Ask the agent again if the work still matters.";
+      return text.expired;
     case "side_case_not_found":
-      return "This side Case is not available to you.";
+      return text.notFound;
     case "side_case_read_only":
-      return "Your project role lets you view this chat only.";
+      return text.readOnly;
     case "side_case_model_unavailable":
-      return "Connect the workspace's AI in Integrations, then start the chat again.";
+      return text.noModel;
     case "side_case_capacity":
-      return "The new chat could not hold this brief. Start a chat and paste the brief.";
+      return text.capacity;
     default:
-      return "The side Case did not start. Try again.";
+      return text.failed;
   }
 }

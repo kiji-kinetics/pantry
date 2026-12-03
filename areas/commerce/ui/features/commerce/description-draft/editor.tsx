@@ -13,6 +13,12 @@ import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import { PermissionRequiredPrompt, permissionRequiredOf } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "../commerce-messages";
+import { DESCRIPTION_DRAFT_MESSAGES, type DescriptionDraftText } from "./description-draft-messages";
 
 export type ProductDescriptionSnapshot = Readonly<{
   productId: string;
@@ -56,6 +62,8 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
   const [view, setView] = React.useState<DescriptionDraftView>(INITIAL_VIEW);
   const [reviewState, setReview] = React.useState<DescriptionReviewState>({ kind: "idle" });
   const id = React.useId();
+  const language = useLanguage();
+  const text = DESCRIPTION_DRAFT_MESSAGES[language].editor;
   const blocker = useBlocker(hasUnsyncedDraft.bind(null, client));
   React.useEffect(connectEditor.bind(null, props.organisationId, props.productId, textarea, client, setView), [props.organisationId, props.productId]);
   const metadata = view.initialization.kind === "initialized" ? view.initialization.metadata : null;
@@ -66,13 +74,13 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
     <DraftMousePointers participants={view.participants} />
     <div className="description-draft-editor-header">
       <div>
-        <label htmlFor={id}>Shared description</label>
-        <p className="description-draft-editor-help" id={`${id}-help`}>Changes sync automatically while this page is open.</p>
+        <label htmlFor={id}>{text.shared}</label>
+        <p className="description-draft-editor-help" id={`${id}-help`}>{text.syncHelp}</p>
       </div>
       <div className="description-draft-editor-status">
-        <span className="description-draft-sync-status" data-state={view.kind}>{connectionLabel(view)}</span>
+        <span className="description-draft-sync-status" data-state={view.kind}>{connectionLabel(language, view)}</span>
         <DraftParticipants participants={view.participants} />
-        <span role="status">{view.agents.map(descriptionAgentLabel).join(" · ")}</span>
+        <span role="status">{view.agents.map(descriptionAgentLabel.bind(null, text)).join(" · ")}</span>
       </div>
     </div>
     <div className="description-draft-textarea-wrap">
@@ -80,16 +88,17 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
       defaultValue="" readOnly={view.readOnly} aria-invalid={view.kind === "failed"}
       aria-describedby={`${id}-help ${id}-count ${id}-error`} />
       <DraftPresenceOverlay textarea={textarea} participants={view.participants} />
-      <AgentCursors activities={view.agents} target="description" action="Edit description" labelLeft={true} />
+      <AgentCursors activities={view.agents} target="description" action={text.agentAction} labelLeft={true} />
     </div>
     <div className="description-draft-editor-footer">
-      <p id={`${id}-count`}>{view.description.length.toLocaleString()} / {DESCRIPTION_LIMIT.toLocaleString()} characters</p>
+      <p id={`${id}-count`}>{text.characters(view.description.length.toLocaleString(portalLocale()), DESCRIPTION_LIMIT.toLocaleString(portalLocale()))}</p>
     </div>
     <p className="description-draft-error" id={`${id}-error`}>{view.kind === "failed" ? view.message : ""}</p>
     {metadata !== null && Math.max(props.currentProductRevision, metadata.currentProductRevision) !== metadata.initializedFromProductRevision &&
-      <p className="description-draft-source-warning">The product description changed after this draft started. This shared draft is preserved.</p>}
-    {metadata?.access === "read" && view.kind !== "failed" && <p className="description-draft-source-warning">You can view this draft. To change it, ask an owner or admin to give you an editing role.</p>}
+      <p className="description-draft-source-warning">{text.changedAfterStart}</p>}
+    {metadata?.access === "read" && view.kind !== "failed" && <p className="description-draft-source-warning">{text.viewOnly}</p>}
     <DescriptionReviewPanel
+      language={language}
       state={reviewState}
       reviewable={reviewable}
       proposalReady={proposalReady}
@@ -100,10 +109,10 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
       onRetry={retryDescriptionReview.bind(null, props.organisationId, props.actionTransport, props.onActionProposed, props.onReviewRefresh, reviewState, setReview)}
     />
     {reviewState.kind === "permission" && <PermissionRequiredPrompt organisationId={props.organisationId} permission={reviewState.permission}
-      action="Send for approval" grantScope="for this product only"
+      action={text.sendForApproval} grantScope={text.grantScope} language={language}
       onAllowed={submitDescriptionReview.bind(null, props.organisationId, props.actionTransport, props.onActionProposed, props.onReviewRefresh, setReview, { kind: "reviewing", review: reviewState.review })}
-      onClose={setReview.bind(null, { kind: "failed", review: reviewState.review, message: "Send for approval needs a permission that was not allowed. The shared draft is preserved." })} />}
-    {blocker.state === "blocked" && <DescriptionLeaveDialog blocker={blocker} unsynced={hasUnsyncedDraft(client)} />}
+      onClose={setReview.bind(null, { kind: "failed", review: reviewState.review, message: text.permissionRefused })} />}
+    {blocker.state === "blocked" && <DescriptionLeaveDialog text={text} blocker={blocker} unsynced={hasUnsyncedDraft(client)} />}
   </div>;
 }
 
@@ -130,6 +139,7 @@ function hasUnsyncedDraft(ref: React.RefObject<DescriptionDraftClient | null>): 
 }
 
 function DescriptionReviewPanel(props: Readonly<{
+  language: Language;
   state: DescriptionReviewState;
   reviewable: boolean;
   proposalReady: boolean;
@@ -141,41 +151,43 @@ function DescriptionReviewPanel(props: Readonly<{
 }>): React.ReactNode {
   const review = props.state.kind === "idle" ? null : props.state.review;
   const submitDisabled = props.busy || props.state.kind === "submitting" || !props.proposalReady;
+  const text = DESCRIPTION_DRAFT_MESSAGES[props.language];
+  const words = text.editor;
   return <section className="description-draft-review" aria-labelledby="description-draft-review-title">
     <div className="description-draft-review-heading">
       <div>
-        <p className="description-draft-eyebrow">Before it changes</p>
-        <h4 id="description-draft-review-title">Review the shared draft</h4>
+        <p className="description-draft-eyebrow">{words.beforeChange}</p>
+        <h4 id="description-draft-review-title">{words.reviewTitle}</h4>
       </div>
-      {props.state.kind === "idle" && <button type="button" className="secondary" disabled={!props.reviewable} onClick={props.onReview}>Review draft</button>}
+      {props.state.kind === "idle" && <button type="button" className="secondary" disabled={!props.reviewable} onClick={props.onReview}>{words.reviewDraft}</button>}
     </div>
-    {props.state.kind === "idle" && <p className="description-draft-muted">Review becomes available after the draft is synced and the current product is loaded.</p>}
+    {props.state.kind === "idle" && <p className="description-draft-muted">{words.reviewLater}</p>}
     {review !== null && <>
       <div className="description-draft-review-grid">
-        <ReviewCopy label="Current product" value={review.productDescription} />
-        <ReviewCopy label="Reviewed draft" value={review.description} />
+        <ReviewCopy label={text.currentProduct} empty={words.noDescription} value={review.productDescription} />
+        <ReviewCopy label={words.reviewedDraft} empty={words.noDescription} value={review.description} />
       </div>
-      <p className="description-draft-review-revision">Frozen at product revision {review.productRevision}.</p>
-      {props.reviewedDescriptionChanged && <p className="description-draft-source-warning">The shared draft changed after this review. Send the frozen version, or review again.</p>}
+      <p className="description-draft-review-revision">{words.frozen(review.productRevision)}</p>
+      {props.reviewedDescriptionChanged && <p className="description-draft-source-warning">{words.changedAfterReview}</p>}
       {props.state.kind === "failed" && <p className="description-draft-error" role="alert">{props.state.message}</p>}
-      {props.state.kind === "submitted" && <p className="description-draft-success" role="status">Proposal ready for approval. The shared draft stays open for further edits.</p>}
+      {props.state.kind === "submitted" && <p className="description-draft-success" role="status">{words.proposed}</p>}
       <div className="description-draft-review-actions">
-        <button type="button" className="secondary" disabled={props.state.kind === "submitting" || !props.reviewable} onClick={props.onReview}>Review current text again</button>
+        <button type="button" className="secondary" disabled={props.state.kind === "submitting" || !props.reviewable} onClick={props.onReview}>{words.reviewAgain}</button>
         {props.state.kind === "failed"
-          ? <button type="button" disabled={submitDisabled} onClick={props.onRetry}>Try again</button>
+          ? <button type="button" disabled={submitDisabled} onClick={props.onRetry}>{COMMON_MESSAGES[props.language].tryAgain}</button>
           : props.state.kind === "submitted"
             ? null
-            : <button type="button" disabled={submitDisabled} onClick={props.onSubmit}>{props.state.kind === "submitting" ? "Sending…" : "Send for approval"}</button>}
+            : <button type="button" disabled={submitDisabled} onClick={props.onSubmit}>{props.state.kind === "submitting" ? words.sending : words.sendForApproval}</button>}
       </div>
-      {!props.proposalReady && <p className="description-draft-muted">Approval is available to owners and admins on this workspace.</p>}
+      {!props.proposalReady && <p className="description-draft-muted">{words.ownersOnly}</p>}
     </>}
   </section>;
 }
 
-function ReviewCopy(props: Readonly<{ label: string; value: string }>): React.ReactNode {
+function ReviewCopy(props: Readonly<{ label: string; empty: string; value: string }>): React.ReactNode {
   return <div className="description-draft-review-copy">
     <p>{props.label}</p>
-    <div>{props.value || "No description"}</div>
+    <div>{props.value || props.empty}</div>
   </div>;
 }
 
@@ -243,12 +255,13 @@ async function proposeDescriptionReview(
       return;
     }
     onReviewRefresh();
-    setReview({ kind: "failed", review, message: "Approval submission failed. Your shared draft is preserved, and the current product is unchanged. Review the latest product before retrying." });
+    setReview({ kind: "failed", review, message: DESCRIPTION_DRAFT_MESSAGES[portalLanguage()].editor.submissionFailed });
   }
 }
 
 function DescriptionLeaveDialog(
   props: Readonly<{
+    text: DescriptionDraftText["editor"];
     blocker: VariantBy<Blocker, "state", "blocked">;
     unsynced: boolean;
   }>,
@@ -256,16 +269,15 @@ function DescriptionLeaveDialog(
   const ref = React.useRef<HTMLDialogElement>(null);
   const id = React.useId();
   React.useLayoutEffect(openLeaveDialog.bind(null, ref), []);
+  const text = props.text;
   return <dialog ref={ref} className="access35-dialog" aria-labelledby={id} aria-describedby={`${id}-detail`}
     onCancel={cancelDialog.bind(null, props.blocker.reset)}>
     <form method="dialog">
-      <h2 id={id}>Leave this product?</h2>
-      <p id={`${id}-detail`}>{props.unsynced
-        ? "Some edits have not been confirmed by the server. If you leave now, unsynced text may be lost."
-        : "All edits are now synced. You can leave this product safely."}</p>
+      <h2 id={id}>{text.leaveTitle}</h2>
+      <p id={`${id}-detail`}>{props.unsynced ? text.leaveUnsynced : text.leaveSynced}</p>
       <div className="access35-dialog-actions">
-        <button type="button" autoFocus onClick={props.blocker.reset}>Keep editing</button>
-        <button type="button" onClick={props.blocker.proceed}>{props.unsynced ? "Leave without waiting" : "Leave product"}</button>
+        <button type="button" autoFocus onClick={props.blocker.reset}>{text.keepEditing}</button>
+        <button type="button" onClick={props.blocker.proceed}>{props.unsynced ? text.leaveNow : text.leave}</button>
       </div>
     </form>
   </dialog>;
@@ -278,17 +290,21 @@ function openLeaveDialog(ref: React.RefObject<HTMLDialogElement | null>): () => 
 
 function noCleanup(): void {}
 
-function connectionLabel(view: DescriptionDraftView): string {
+function connectionLabel(language: Language, view: DescriptionDraftView): string {
+  const text = DESCRIPTION_DRAFT_MESSAGES[language].editor;
   switch (view.kind) {
-    case "connecting": return "Connecting…";
-    case "synced": return "Synced";
-    case "syncing": return "Syncing…";
-    case "reconnecting": return "Reconnecting… Unsynced edits are held only on this page.";
-    case "failed": return "Sync stopped";
+    case "connecting": return COMMERCE_MESSAGES[language].connecting;
+    case "synced": return text.synced;
+    case "syncing": return text.syncing;
+    case "reconnecting": return text.reconnecting;
+    case "failed": return text.stopped;
     default: return assertNever(view, "Unexpected editor state");
   }
 }
 
-function descriptionAgentLabel(activity: DescriptionDraftView["agents"][number]): string {
-  return `${activity.agent.displayName} edits description`;
+function descriptionAgentLabel(
+  text: DescriptionDraftText["editor"],
+  activity: DescriptionDraftView["agents"][number],
+): string {
+  return text.agentEdits(activity.agent.displayName);
 }

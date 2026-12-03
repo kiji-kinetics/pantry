@@ -12,7 +12,13 @@ import {
   Select,
   type CrmColumn,
 } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { compatibleUnitsForBase, formatCostQuantity } from "./api";
+import {
+  COSTS_MESSAGES,
+  COST_UNIT_NAMES,
+  type CostsText,
+} from "./costs-messages";
 import { renderSupplyLotCostCell } from "./costs-lots-drawer";
 import {
   supplyDraftFromItem,
@@ -80,6 +86,9 @@ export function CostsSuppliesSheet(
     digits,
   } = props;
 
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.supplies;
+  const unitNames = useMessages(COST_UNIT_NAMES);
   const fmtMoney = (minor: number) =>
     formatMoneyMinor(Math.round(minor), currency);
   const usageByItemId = new Map(
@@ -121,7 +130,7 @@ export function CostsSuppliesSheet(
           disabled={!canEdit}
           data-sheet-row={rowIndex}
           data-sheet-col={cell.column}
-          aria-label={`${item.name} ${cell.label}`}
+          aria-label={words.cell(item.name, cell.label)}
           value={cellValue(focusedCell, key, value)}
           onFocus={(e) => props.onFocusCell(key, value, e.currentTarget)}
           onBlur={() => props.onBlurCell(key)}
@@ -143,7 +152,7 @@ export function CostsSuppliesSheet(
   const columns: readonly CrmColumn<SupplyCostItem>[] = [
     {
       id: "supply",
-      label: "Ingredient or packaging",
+      label: words.supply,
       kind: "text",
       width: 244,
       minWidth: 184,
@@ -156,13 +165,11 @@ export function CostsSuppliesSheet(
             <div className="costs-product-meta">
               <span className="costs-product-title">{item.name}</span>
               <span className="costs-product-sub">
-                {formatSupplyCategory(item.category)}
+                {text.category[item.category]}
                 {item.merchantCode.length > 0
                   ? ` · ${item.merchantCode}`
-                  : ` · ${item.baseUnit}`}
-                {skuCount > 0
-                  ? ` · ${skuCount} ${skuCount === 1 ? "SKU" : "SKUs"}`
-                  : ""}
+                  : ` · ${unitNames[item.baseUnit]}`}
+                {skuCount > 0 ? words.skus(skuCount) : ""}
               </span>
             </div>
           </div>
@@ -171,7 +178,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "packQty",
-      label: "Pack qty",
+      label: words.packQty,
       kind: "number",
       width: 92,
       minWidth: 78,
@@ -185,7 +192,7 @@ export function CostsSuppliesSheet(
       render: (item, rowIndex) =>
         numberCell(item, rowIndex, "packQuantity", {
           column: "pack_qty",
-          label: "pack quantity",
+          label: words.packQtyCell,
           min: 0.001,
           step: "any",
           prefix: dirtyInfo.dirtySupplies.has(item.id) && (
@@ -195,7 +202,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "packUnit",
-      label: "Unit",
+      label: words.unit,
       kind: "text",
       width: 88,
       minWidth: 76,
@@ -218,7 +225,7 @@ export function CostsSuppliesSheet(
             <Select.Root
               items={allowedUnits.map((unitOption) => ({
                 value: unitOption,
-                label: unitOption,
+                label: unitNames[unitOption],
               }))}
               disabled={!canEdit}
               value={draft.packUnit}
@@ -234,7 +241,7 @@ export function CostsSuppliesSheet(
                 className="costs-cell-select"
                 data-sheet-row={rowIndex}
                 data-sheet-col="pack_unit"
-                aria-label={`${item.name} pack unit`}
+                aria-label={words.packUnitCell(item.name)}
                 onFocus={() => props.onFocusCell(key, draft.packUnit)}
                 onBlur={() => props.onBlurCell(key)}
                 onKeyDown={(event) => {
@@ -247,7 +254,7 @@ export function CostsSuppliesSheet(
               <Select.Popup>
                 {allowedUnits.map((unitOption) => (
                   <Select.Item key={unitOption} value={unitOption}>
-                    {unitOption}
+                    {unitNames[unitOption]}
                   </Select.Item>
                 ))}
               </Select.Popup>
@@ -258,7 +265,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "packPrice",
-      label: "Pack price",
+      label: words.packPrice,
       kind: "number",
       width: 98,
       minWidth: 82,
@@ -273,7 +280,7 @@ export function CostsSuppliesSheet(
       render: (item, rowIndex) =>
         numberCell(item, rowIndex, "packPriceMajor", {
           column: "pack_price",
-          label: "pack price",
+          label: words.packPriceCell,
           min: 0,
           step: priceStep,
           prefix: <span className="costs-cell-affix">{sym}</span>,
@@ -281,7 +288,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "usage7d",
-      label: "7d usage",
+      label: words.usage,
       kind: "number",
       align: "end",
       width: 96,
@@ -298,7 +305,7 @@ export function CostsSuppliesSheet(
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="usage7d"
-            aria-label={`${item.name} 7-day usage`}
+            aria-label={words.usageCell(item.name)}
             onKeyDown={(event) =>
               handleSheetKeyDown(event, rowIndex, "usage7d")
             }
@@ -314,7 +321,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "stockCoverage",
-      label: "Stock coverage",
+      label: words.coverage,
       kind: "number",
       align: "start",
       width: 132,
@@ -331,11 +338,12 @@ export function CostsSuppliesSheet(
           onInspectSupply: props.onInspectSupplyLots,
           onKeyDown: (event) =>
             handleSheetKeyDown(event, rowIndex, "stock_coverage"),
+          text,
         }),
     },
     {
       id: "lotCost",
-      label: "Lot cost",
+      label: words.lotCost,
       kind: "number",
       width: 118,
       minWidth: 96,
@@ -366,16 +374,16 @@ export function CostsSuppliesSheet(
     },
     {
       id: "tier",
-      label: "Active tier",
+      label: words.tier,
       kind: "text",
       width: 96,
       minWidth: 84,
       value: (item) => {
         const usage = usageByItemId.get(item.id);
-        if (usage?.effectiveCostPerBaseUnitMinor == null) return "Unpriced";
-        if (usage.costSource === "fifo_lot") return "FIFO lot";
-        if (usage.costSource === "weighted_lot") return "Weighted lot";
-        return usage.bulkUnlocked ? "Bulk tier" : "Standard";
+        if (usage?.effectiveCostPerBaseUnitMinor == null) return text.unpriced;
+        if (usage.costSource === "fifo_lot") return words.tiers.fifo;
+        if (usage.costSource === "weighted_lot") return words.tiers.weighted;
+        return usage.bulkUnlocked ? words.tiers.bulk : words.tiers.standard;
       },
       cellProps: (item) => ({
         cellKey: `supply:${item.id}:tier`,
@@ -384,15 +392,15 @@ export function CostsSuppliesSheet(
         const usage = usageByItemId.get(item.id);
         const tag =
           usage?.effectiveCostPerBaseUnitMinor == null ? (
-            <CrmTag tone="warning">Unpriced</CrmTag>
+            <CrmTag tone="warning">{text.unpriced}</CrmTag>
           ) : usage.costSource === "fifo_lot" ? (
-            <CrmTag tone="positive">FIFO lot</CrmTag>
+            <CrmTag tone="positive">{words.tiers.fifo}</CrmTag>
           ) : usage.costSource === "weighted_lot" ? (
-            <CrmTag tone="positive">Weighted lot</CrmTag>
+            <CrmTag tone="positive">{words.tiers.weighted}</CrmTag>
           ) : usage.bulkUnlocked ? (
-            <CrmTag tone="positive">Bulk tier</CrmTag>
+            <CrmTag tone="positive">{words.tiers.bulk}</CrmTag>
           ) : (
-            <CrmTag>Standard</CrmTag>
+            <CrmTag>{words.tiers.standard}</CrmTag>
           );
         return (
           <button
@@ -400,8 +408,8 @@ export function CostsSuppliesSheet(
             className="costs-cell-box is-readonly is-align-start costs-tier-cell-btn"
             data-sheet-row={rowIndex}
             data-sheet-col="tier"
-            aria-label={`${item.name} active cost tier — edit bulk contract`}
-            title="Inspect bulk contract tier & received lots"
+            aria-label={words.tierCell(item.name)}
+            title={words.tierTitle}
             onClick={() => props.onInspectSupplyLots(item.id)}
             onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, "tier")}
           >
@@ -412,7 +420,7 @@ export function CostsSuppliesSheet(
     },
     {
       id: "dailySpend",
-      label: "Daily spend",
+      label: words.dailySpend,
       kind: "number",
       width: 96,
       minWidth: 82,
@@ -428,7 +436,7 @@ export function CostsSuppliesSheet(
           tabIndex={0}
           data-sheet-row={rowIndex}
           data-sheet-col="dailySpend"
-          aria-label={`${item.name} daily spend`}
+          aria-label={words.dailySpendCell(item.name)}
           onKeyDown={(event) =>
             handleSheetKeyDown(event, rowIndex, "dailySpend")
           }
@@ -448,7 +456,7 @@ export function CostsSuppliesSheet(
     <CrmTable
       key="supplies"
       className="costs-crm-sheet"
-      label="Supplier pack prices spreadsheet"
+      label={words.sheet}
       rows={items}
       columns={columns}
       rowId={(item) => item.id}
@@ -458,8 +466,8 @@ export function CostsSuppliesSheet(
         packPrice: "average",
         dailySpend: "sum",
       }}
-      emptyTitle="No matching supplies"
-      emptyDescription="Clear the search box to view all stock items."
+      emptyTitle={words.none}
+      emptyDescription={words.noneHint}
     />
   );
 }
@@ -470,12 +478,6 @@ function cellValue(
   formatted: string,
 ): string {
   return focused?.cellKey === cellKey ? focused.raw : formatted;
-}
-
-function formatSupplyCategory(section: string): string {
-  if (section.length === 0) return "General";
-  const spaced = section.replace(/_/gu, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 function supplyStockCoverageSortValue(
@@ -497,25 +499,25 @@ function renderSupplyCoverageCell(
     usage: CalculatedSupplyUsage | undefined;
     onInspectSupply: (itemId: string) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
+    text: CostsText;
   }>,
 ): React.ReactNode {
-  const { item, rowIndex, usage, onInspectSupply, onKeyDown } = input;
+  const { item, rowIndex, usage, onInspectSupply, onKeyDown, text } = input;
+  const words = text.supplies;
   let badge: React.ReactNode;
   if (usage === undefined || usage.onHandBaseQuantity === null) {
-    badge = <span className="costs-cell-muted">Uncounted</span>;
+    badge = <span className="costs-cell-muted">{text.uncounted}</span>;
   } else if (usage.daysOfSupply !== null) {
     if (usage.reorderSuggested) {
       badge = (
         <span className="costs-coverage-pill is-reorder">
-          {usage.daysOfSupply.toFixed(1)}d left · Reorder
+          {text.coverage.daysLeft(usage.daysOfSupply)}
         </span>
       );
     } else {
-      const daysText =
-        usage.daysOfSupply >= 99 ? "99d+" : `${usage.daysOfSupply.toFixed(1)}d`;
       badge = (
         <span className="costs-coverage-pill is-healthy">
-          {daysText} on hand
+          {text.coverage.onHand(usage.daysOfSupply)}
         </span>
       );
     }
@@ -529,8 +531,10 @@ function renderSupplyCoverageCell(
 
   const onHandHint =
     usage?.onHandBaseQuantity != null
-      ? `On hand: ${formatCostQuantity(usage.onHandBaseQuantity, item.baseUnit)}`
-      : "Stock not counted yet";
+      ? words.onHand(
+          formatCostQuantity(usage.onHandBaseQuantity, item.baseUnit),
+        )
+      : words.notCounted;
 
   return (
     <div className="costs-cell-box is-lot-cell">
@@ -540,7 +544,7 @@ function renderSupplyCoverageCell(
         data-sheet-row={rowIndex}
         data-sheet-col="stock_coverage"
         title={onHandHint}
-        aria-label={`${item.name} stock coverage (${onHandHint})`}
+        aria-label={words.coverageCell(item.name, onHandHint)}
         onClick={() => onInspectSupply(item.id)}
         onKeyDown={onKeyDown}
       >

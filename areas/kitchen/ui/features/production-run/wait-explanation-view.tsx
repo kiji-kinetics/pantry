@@ -7,6 +7,7 @@ import {
   carrierNoun,
   financierStation,
   placeLabel,
+  stationName,
   taskLabel,
 } from "./factory-places";
 import { explainWait, storeHolders, type WaitLink } from "./wait-explanation";
@@ -24,6 +25,100 @@ import {
   type SynchronizedCobotTransferState,
 } from "./morning-shift-appliances";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/*
+ * The words of the wait and station panels (Plan 101). The telemetry tables
+ * of the appliances are evidence for engineers and stay in English.
+ */
+const MESSAGES = defineMessages({
+  en: {
+    why: "Why this waits",
+    missing: "Missing",
+    currentTask: "Its current task",
+    constraint: "Downstream constraint",
+    none: "None",
+    store: (place: string, used: number, capacity: number, noun: string) =>
+      `${place}: ${used} of ${capacity} ${noun}`,
+    proposeRecovery: "Propose chat recovery",
+    restore: "Restore from checkpoint",
+    restored: (digest: string) => `Restored ${digest} `,
+    simulateFault: "Simulate mid-cycle fault",
+    cascade: "Multi-batch fault-cascade recovery",
+    cascadeHeld: (seconds: number, cells: string) =>
+      `Cascade hold active (+${seconds} s) across ${cells}.`,
+    cascadeRecovered: (seconds: number, cells: string) =>
+      `Cascade recovered from checkpoint (+${seconds} s) across ${cells}.`,
+    batch: "Batch",
+    workflow: "Workflow",
+    linkedCell: "Linked cell",
+    shift: "Shift",
+    status: "Status",
+    cobotCell: "Selected cobot cell",
+    robot: "Robot",
+    state: "State",
+    phase: "Phase",
+    transfers: "Transfers",
+    transferCount: (done: number, total: number, step: number, share: number) =>
+      `${done}/${total} · step ${step} (${share}%)`,
+    task: "Task",
+    station: "Selected station",
+    appliancesLabel: "Synchronized station appliances",
+    appliances: "Synchronized appliances",
+    appliance: "Appliance",
+    program: "Program",
+    temperature: "Temp",
+    acoustics: "Acoustics & Vib",
+    tasks: "Tasks",
+    checkpoint: "Checkpoint",
+    waitingHere: "Waiting here",
+    noWork: "No work waits for this station.",
+    waitingLabel: "Work waiting at this station",
+  },
+  ja: {
+    why: "待っている理由",
+    missing: "不足しているもの",
+    currentTask: "その現在の作業",
+    constraint: "下流の制約",
+    none: "なし",
+    store: (place, used, capacity, noun) =>
+      `${place}: ${noun}${capacity}個中${used}個`,
+    proposeRecovery: "チャットで復旧を提案",
+    restore: "チェックポイントから復元",
+    restored: (digest) => `復元済み ${digest} `,
+    simulateFault: "サイクル途中の故障をシミュレーション",
+    cascade: "複数バッチの連鎖故障からの復旧",
+    cascadeHeld: (seconds, cells) => `連鎖停止中(+${seconds} s): ${cells}`,
+    cascadeRecovered: (seconds, cells) =>
+      `チェックポイントから連鎖を復旧しました(+${seconds} s): ${cells}`,
+    batch: "バッチ",
+    workflow: "ワークフロー",
+    linkedCell: "関連するセル",
+    shift: "ずれ",
+    status: "状態",
+    cobotCell: "選択した協働ロボットのセル",
+    robot: "ロボット",
+    state: "状態",
+    phase: "フェーズ",
+    transfers: "移送",
+    transferCount: (done, total, step, share) =>
+      `${done}/${total} · ステップ${step}(${share}%)`,
+    task: "作業",
+    station: "選択したステーション",
+    appliancesLabel: "ステーションの連動機器",
+    appliances: "連動機器",
+    appliance: "機器",
+    program: "プログラム",
+    temperature: "温度",
+    acoustics: "騒音と振動",
+    tasks: "作業",
+    checkpoint: "チェックポイント",
+    waitingHere: "ここで待っている作業",
+    noWork: "このステーションで待っている作業はありません。",
+    waitingLabel: "このステーションで待っている作業",
+  },
+});
 
 type Logistics = Variant<LogisticsView, "available">;
 
@@ -63,19 +158,20 @@ export function WaitExplanationView(
     }
   let constraint: string | null = null;
   for (const link of links) if (link.place !== null) constraint = link.place;
+  const messages = MESSAGES[portalLanguage()];
   return (
-    <section aria-label="Why this waits">
-      <h4>Why this waits</h4>
+    <section aria-label={messages.why}>
+      <h4>{messages.why}</h4>
       <dl className="wait-summary">
-        <dt>Missing</dt>
+        <dt>{messages.missing}</dt>
         <dd data-wait-missing={first.place ?? ""}>
           {first.place === null ? first.text : placeLabel(first.place)}
         </dd>
-        <dt>Its current task</dt>
-        <dd>{holder === null ? "None" : taskLabel(holder)}</dd>
-        <dt>Downstream constraint</dt>
+        <dt>{messages.currentTask}</dt>
+        <dd>{holder === null ? messages.none : taskLabel(holder)}</dd>
+        <dt>{messages.constraint}</dt>
         <dd data-wait-constraint={constraint ?? ""}>
-          {constraint === null ? "None" : placeLabel(constraint)}
+          {constraint === null ? messages.none : placeLabel(constraint)}
         </dd>
       </dl>
       <ol className="wait-chain">
@@ -103,8 +199,12 @@ function storeLine(
   const holders = storeHolders(props.scenario, props.view, store.id);
   return (
     <li key={store.id} data-station-store={store.id}>
-      {placeLabel(store.id)}: {store.occupants.length} of {store.capacity}{" "}
-      {carrierNoun(store.id, store.capacity)}
+      {MESSAGES[portalLanguage()].store(
+        placeLabel(store.id),
+        store.occupants.length,
+        store.capacity,
+        carrierNoun(store.id, store.capacity),
+      )}
       {holders.length > 0 ? ` (${holders.join("; ")})` : ""}.
     </li>
   );
@@ -120,6 +220,7 @@ function stationApplianceRow(
   state: SynchronizedApplianceState,
 ): React.ReactNode {
   const inspectTask = state.activeTaskId ?? state.lastTaskId;
+  const messages = MESSAGES[portalLanguage()];
   return (
     <tr
       key={state.appliance}
@@ -155,7 +256,8 @@ function stationApplianceRow(
       >
         {state.acousticNoiseDba.toFixed(1)} dBA ·{" "}
         {state.vibrationMmPerSecRms.toFixed(2)} mm/s RMS
-        {state.isRotary && state.peakAcousticNoiseDba > state.acousticNoiseDba ? (
+        {state.isRotary &&
+        state.peakAcousticNoiseDba > state.acousticNoiseDba ? (
           <>
             {" "}
             <small>
@@ -181,7 +283,7 @@ function stationApplianceRow(
                 data-fault-appliance={state.appliance}
                 onClick={props.proposeChatRecovery.bind(null, state.appliance)}
               >
-                Propose chat recovery
+                {messages.proposeRecovery}
               </button>
             )}{" "}
             {props.restoreCheckpoint !== undefined && (
@@ -191,17 +293,15 @@ function stationApplianceRow(
                 data-fault-appliance={state.appliance}
                 onClick={props.restoreCheckpoint.bind(null, state.appliance)}
               >
-                Restore from checkpoint
+                {messages.restore}
               </button>
             )}
           </div>
         ) : (
           <div>
             {state.fault?.restored && (
-              <small
-                data-checkpoint-restored={state.fault.checkpointDigest}
-              >
-                Restored {state.fault.checkpointDigest.slice(0, 8)}{" "}
+              <small data-checkpoint-restored={state.fault.checkpointDigest}>
+                {messages.restored(state.fault.checkpointDigest.slice(0, 8))}
               </small>
             )}
             {props.injectFault !== undefined && (
@@ -211,7 +311,7 @@ function stationApplianceRow(
                 data-fault-appliance={state.appliance}
                 onClick={props.injectFault.bind(null, state.appliance)}
               >
-                Simulate mid-cycle fault
+                {messages.simulateFault}
               </button>
             )}
           </div>
@@ -494,7 +594,9 @@ function dishwasherWarewashSection(
       data-dishwasher-heat-recovered-kj={dw.totalGreywaterRecoveredKj}
       data-dishwasher-recovery-efficiency-pct={dw.heatRecoveryEfficiencyPercent}
     >
-      <h4>Winterhalter UC-L chemical dosing, sanitizer & greywater heat recovery</h4>
+      <h4>
+        Winterhalter UC-L chemical dosing, sanitizer & greywater heat recovery
+      </h4>
       <p>
         Wash tank: {dw.washTankC.toFixed(1)} °C · Final rinse boiler:{" "}
         {dw.rinseBoilerC.toFixed(1)} °C ({dw.thermalHue} HUE) · Sanitizer:{" "}
@@ -502,8 +604,9 @@ function dishwasherWarewashSection(
         Dosing: {dw.totalDetergentDosedMl.toFixed(2)} mL detergent /{" "}
         {dw.totalRinseAidDosedMl.toFixed(2)} mL rinse aid · Greywater heat
         recovery: {dw.incomingMakeupWaterC.toFixed(1)} °C →{" "}
-        {dw.preheatedWaterC.toFixed(1)} °C makeup ({dw.greywaterDrainC.toFixed(1)}{" "}
-        °C drain · {dw.totalGreywaterRecoveredKj.toFixed(1)} kJ /{" "}
+        {dw.preheatedWaterC.toFixed(1)} °C makeup (
+        {dw.greywaterDrainC.toFixed(1)} °C drain ·{" "}
+        {dw.totalGreywaterRecoveredKj.toFixed(1)} kJ /{" "}
         {dw.totalRecoveredWh.toFixed(1)} Wh ·{" "}
         {dw.heatRecoveryEfficiencyPercent.toFixed(1)}% eff).
       </p>
@@ -852,8 +955,8 @@ function precisionScaleSection(
               <td>{w.settlingTimeSeconds.toFixed(2)} s</td>
               <td>+{w.zeroTareDriftMg.toFixed(1)} mg</td>
               <td>
-                {w.airDraftPeakMg.toFixed(1)} mg ({w.filterRejectionDb.toFixed(1)}{" "}
-                dB)
+                {w.airDraftPeakMg.toFixed(1)} mg (
+                {w.filterRejectionDb.toFixed(1)} dB)
               </td>
               <td>{w.stabilityStatus}</td>
             </tr>
@@ -962,8 +1065,8 @@ function milkFrotherSection(
         Status: <strong>{mf.status}</strong> · Mean microfoam overrun:{" "}
         {mf.meanMicrofoamOverrunPercent.toFixed(1)}% (d₃₂{" "}
         {mf.meanBubbleDiameterMicrons.toFixed(1)} µm) · Peak vortex shear rate:{" "}
-        {mf.peakVortexShearRateInverseSec} s⁻¹ · Mean β-lactoglobulin
-        unfolding: {mf.meanWheyDenaturationPercent.toFixed(1)}% (max pitcher{" "}
+        {mf.peakVortexShearRateInverseSec} s⁻¹ · Mean β-lactoglobulin unfolding:{" "}
+        {mf.meanWheyDenaturationPercent.toFixed(1)}% (max pitcher{" "}
         {mf.maxPitcherExitTempC.toFixed(1)} °C).
       </p>
       <table className="oven-workspace-cells">
@@ -1031,9 +1134,9 @@ function continuousWavesCarrierReturnSection(
       <p>
         Wave {cw.activeWaveIndex} of {cw.waveCount} ({cw.waveCadenceMinutes} min
         cadence) · {cw.totalCarrierAcquisitions} acquisitions ·{" "}
-        {cw.totalWashCycles} UC-L sanitization cycles ·{" "}
-        {cw.totalCarrierReturns} closed-loop returns ({cw.overallReuseRatio}×
-        reuse · {cw.meanTurnaroundSeconds} s mean turnaround).
+        {cw.totalWashCycles} UC-L sanitization cycles · {cw.totalCarrierReturns}{" "}
+        closed-loop returns ({cw.overallReuseRatio}× reuse ·{" "}
+        {cw.meanTurnaroundSeconds} s mean turnaround).
       </p>
       <table className="oven-workspace-cells">
         <thead>
@@ -1222,27 +1325,34 @@ function faultCascadeSection(
   if (cascade.status === "nominal") return null;
   const linkedCells =
     cascade.status === "held" ? cascade.heldCells : cascade.recoveredCells;
+  const messages = MESSAGES[portalLanguage()];
   return (
     <section
-      aria-label="Multi-batch fault-cascade recovery"
+      aria-label={messages.cascade}
       data-cascade-summary={cascade.status}
       data-cascade-status={cascade.status}
       data-cascade-delay-seconds={cascade.totalRecoveryDelaySeconds}
     >
-      <h4>Multi-batch fault-cascade recovery</h4>
+      <h4>{messages.cascade}</h4>
       <p>
         {cascade.status === "held"
-          ? `Cascade hold active (+${cascade.totalRecoveryDelaySeconds} s) across ${linkedCells.join(", ")}.`
-          : `Cascade recovered from checkpoint (+${cascade.totalRecoveryDelaySeconds} s) across ${linkedCells.join(", ")}.`}
+          ? messages.cascadeHeld(
+              cascade.totalRecoveryDelaySeconds,
+              linkedCells.join(", "),
+            )
+          : messages.cascadeRecovered(
+              cascade.totalRecoveryDelaySeconds,
+              linkedCells.join(", "),
+            )}
       </p>
       <table className="oven-workspace-cells">
         <thead>
           <tr>
-            <th>Batch</th>
-            <th>Workflow</th>
-            <th>Linked cell</th>
-            <th>Shift</th>
-            <th>Status</th>
+            <th>{messages.batch}</th>
+            <th>{messages.workflow}</th>
+            <th>{messages.linkedCell}</th>
+            <th>{messages.shift}</th>
+            <th>{messages.status}</th>
           </tr>
         </thead>
         <tbody>
@@ -1292,20 +1402,28 @@ export function StationDetails(
       ? computeFacilityUtilityTelemetry(props.appliances)
       : null;
   const cobot = (props.cobotTransfers ?? []).find((t) => t.cellId === props.id);
+  const messages = MESSAGES[portalLanguage()];
   if (cobot !== undefined) {
     return (
-      <section aria-label="Selected cobot cell" data-selected-cobot={cobot.cellId}>
+      <section
+        aria-label={messages.cobotCell}
+        data-selected-cobot={cobot.cellId}
+      >
         <dl className="wait-summary">
-          <dt>Robot</dt>
+          <dt>{messages.robot}</dt>
           <dd>{cobot.robot}</dd>
-          <dt>State</dt>
+          <dt>{messages.state}</dt>
           <dd data-cobot-status={cobot.status}>{cobot.status}</dd>
-          <dt>Phase</dt>
+          <dt>{messages.phase}</dt>
           <dd>{cobot.label}</dd>
-          <dt>Transfers</dt>
+          <dt>{messages.transfers}</dt>
           <dd>
-            {cobot.completedTransfers}/{cobot.totalTransfers} · step{" "}
-            {cobot.step} ({Math.round(cobot.progress * 100)}%)
+            {messages.transferCount(
+              cobot.completedTransfers,
+              cobot.totalTransfers,
+              cobot.step,
+              Math.round(cobot.progress * 100),
+            )}
           </dd>
           <dt>6-DOF IK joints (rad)</dt>
           <dd data-cobot-joints={cobot.jointAnglesRad.join(",")}>
@@ -1322,7 +1440,7 @@ export function StationDetails(
           </dd>
           {cobot.taskId !== null && (
             <>
-              <dt>Task</dt>
+              <dt>{messages.task}</dt>
               <dd>
                 <button onClick={props.select.bind(null, cobot.taskId)}>
                   {taskLabel(cobot.taskId)}
@@ -1353,8 +1471,8 @@ export function StationDetails(
       for (const task of queue.tasks)
         if (!waiting.includes(task)) waiting.push(task);
   return (
-    <section aria-label="Selected station" data-selected-station={station.id}>
-      <h3>{station.label}</h3>
+    <section aria-label={messages.station} data-selected-station={station.id}>
+      <h3>{stationName(station.label)}</h3>
       {utilities !== null && (
         <p
           className="station-utility-summary"
@@ -1384,24 +1502,22 @@ export function StationDetails(
         </p>
       )}
       {stationAppliances.length > 0 && (
-        <section aria-label="Synchronized station appliances">
-          <h4>Synchronized appliances</h4>
+        <section aria-label={messages.appliancesLabel}>
+          <h4>{messages.appliances}</h4>
           <table className="oven-workspace-cells">
             <thead>
               <tr>
-                <th>Appliance</th>
-                <th>State</th>
-                <th>Program</th>
-                <th>Temp</th>
-                <th>Acoustics & Vib</th>
-                <th>Tasks</th>
-                <th>Checkpoint</th>
+                <th>{messages.appliance}</th>
+                <th>{messages.state}</th>
+                <th>{messages.program}</th>
+                <th>{messages.temperature}</th>
+                <th>{messages.acoustics}</th>
+                <th>{messages.tasks}</th>
+                <th>{messages.checkpoint}</th>
               </tr>
             </thead>
             <tbody>
-              {stationAppliances.map(
-                stationApplianceRow.bind(null, props),
-              )}
+              {stationAppliances.map(stationApplianceRow.bind(null, props))}
             </tbody>
           </table>
         </section>
@@ -1421,11 +1537,11 @@ export function StationDetails(
       {aisleWalkCongestionSection(props.appliances)}
       {faultCascadeSection(cascade)}
       <ul>{stores.map(storeLine.bind(null, props))}</ul>
-      <h4>Waiting here</h4>
+      <h4>{messages.waitingHere}</h4>
       {waiting.length === 0 ? (
-        <p>No work waits for this station.</p>
+        <p>{messages.noWork}</p>
       ) : (
-        <ul aria-label="Work waiting at this station">
+        <ul aria-label={messages.waitingLabel}>
           {waiting.map(waitingButton.bind(null, props.select))}
         </ul>
       )}

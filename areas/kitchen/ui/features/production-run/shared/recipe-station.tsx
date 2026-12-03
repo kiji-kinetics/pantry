@@ -2,9 +2,13 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { errorMessage } from "@kiji-kinetics/std";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_MESSAGES } from "../recipe-messages";
 import type { RecipeFrames } from "./playback-controller";
 import { Live, LiveText, useLive, useLiveEffect } from "./live";
 import type { LiveSource } from "./live-value";
+import "./camera-bar.css";
 import "./recipe-station.css";
 
 /** The Three.js scene of a recipe station. */
@@ -202,7 +206,7 @@ export class RecipeStation<
           aria-label={this.props.canvasLabel}
         />
         <RecipeCameraBar
-          label="Camera"
+          label={RECIPE_MESSAGES[portalLanguage()].station.camera}
           camera={this.state.camera}
           cameras={this.props.cameras}
           select={this.selectCamera.bind(this)}
@@ -309,7 +313,7 @@ export class RecipeSampleStation<
       >
         <div className="pour-over-canvas" ref={this.element} />
         <RecipeCameraBar
-          label="Camera view"
+          label={RECIPE_MESSAGES[portalLanguage()].station.cameraView}
           camera={this.state.camera}
           cameras={this.props.cameras}
           select={this.selectCamera.bind(this)}
@@ -337,7 +341,13 @@ export function RecipeStepPills<Sample>(
     index(sample: Sample): number;
   }>,
 ): React.ReactNode {
-  const steps = useLive(props.frames, (frames) => props.steps(frames.sample));
+  // A caller builds the steps from its catalogue on each read, so two lists
+  // with the same steps count as one value; else the store never settles.
+  const steps = useLive(
+    props.frames,
+    (frames) => props.steps(frames.sample),
+    sameSteps,
+  );
   const index = useLive(props.frames, (frames) => props.index(frames.sample));
   return (
     <div
@@ -365,6 +375,21 @@ export function RecipeStepPills<Sample>(
   );
 }
 
+function sameSteps(
+  a: readonly RecipeStep[],
+  b: readonly RecipeStep[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (step, position) =>
+        step.id === b[position]?.id &&
+        step.label === b[position]?.label &&
+        step.detail === b[position]?.detail,
+    )
+  );
+}
+
 /** The Stage readout: the stage text, and the phase in a data attribute. */
 export function RecipeStageReadout<
   Sample extends Readonly<{ phase: string; stage: string }>,
@@ -375,9 +400,10 @@ export function RecipeStageReadout<
   }>,
 ): React.ReactNode {
   const { frames } = props;
+  const messages = useMessages(RECIPE_MESSAGES).station;
   return (
     <>
-      <dt>Stage</dt>
+      <dt>{messages.stage}</dt>
       <Live source={frames} select={(f) => f.sample.phase}>
         {(phase) => (
           <LiveText

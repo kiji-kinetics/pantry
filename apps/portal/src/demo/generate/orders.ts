@@ -1,4 +1,4 @@
-import { ITEMS, type DemoItem } from "../catalogue";
+import { DRINK_OPTION_NAMES, ITEMS, type DemoItem } from "../catalogue";
 import { HOUR, MINUTE, startOfLocalDay } from "../clock";
 import { numbers, type Numbers } from "./random";
 
@@ -51,7 +51,7 @@ function linesOf(random: Numbers): readonly SaleLine[] {
   const drink = random.weighted(DRINKS, weightOf);
   const bake = random.weighted(BAKES, weightOf);
   const shape = random.next();
-  const modifiers = random.chance(0.18) ? ["Oat milk"] : [];
+  const modifiers = random.chance(0.18) ? [DRINK_OPTION_NAMES.oatMilk] : [];
   const small = bake.slug.startsWith("financier");
   if (shape < 0.22) return [{ item: drink, quantity: 1, modifiers }];
   if (shape < 0.46)

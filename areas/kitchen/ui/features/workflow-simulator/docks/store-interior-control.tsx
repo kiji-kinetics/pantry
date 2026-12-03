@@ -12,6 +12,7 @@ import {
   WALL_MATERIAL_CHOICES,
   applyStoreInteriorPreset,
   getStoreInteriorDesign,
+  interiorText,
   subscribeStoreInteriorDesign,
   updateStoreInteriorDesign,
   type FixtureFinishId,
@@ -22,6 +23,39 @@ import {
   type WallMaterialId,
 } from "../store-interior-design";
 import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: {
+    trigger: "Store interior design & materials",
+    tooltip: "Store interior design",
+    theme: "Store interior theme",
+    floor: "Floor material",
+    wall: "Wall & wainscot material",
+    fixture: "Storefront & fixture metal",
+    lighting: "Overhead lighting fixtures",
+    wallHeight: "Wall cutaway height",
+    furnishings: "Show bench, pastry vitrine & planter",
+    furnishingsHint: "Drag any furniture piece in 3D to rearrange",
+    resetRoom: "Reset room & furniture layout",
+    resetRoomHint: "Restore default positions for this floor plan",
+  },
+  ja: {
+    trigger: "店内のデザインと素材",
+    tooltip: "店内のデザイン",
+    theme: "店内のテーマ",
+    floor: "床の素材",
+    wall: "壁と腰壁の素材",
+    fixture: "店頭と金物の金属",
+    lighting: "天井の照明",
+    wallHeight: "壁の断面の高さ",
+    furnishings: "ベンチ、ショーケース、鉢植えを表示",
+    furnishingsHint: "3D表示で家具をドラッグして並べ替えます",
+    resetRoom: "部屋と家具の配置をリセット",
+    resetRoomHint: "この間取り図の初期の位置に戻します",
+  },
+});
 
 function Swatch(props: Readonly<{ hex: string }>): React.ReactNode {
   return (
@@ -57,8 +91,8 @@ function renderChoiceItem<T extends string>(
       </span>
       <Swatch hex={choice.swatchHex} />
       <span className="workflow-labels-choice">
-        <span>{choice.label}</span>
-        <small>{choice.detail}</small>
+        <span>{interiorText(choice).label}</span>
+        <small>{interiorText(choice).detail}</small>
       </span>
     </DropdownMenu.RadioItem>
   );
@@ -72,6 +106,7 @@ export function StoreInteriorDesignControl(
     getStoreInteriorDesign,
     getStoreInteriorDesign,
   );
+  const messages = useMessages(MESSAGES);
 
   return (
     <DropdownMenu.Root>
@@ -80,8 +115,8 @@ export function StoreInteriorDesignControl(
           type="button"
           className="workflow-labels-trigger"
           disabled={props.disabled}
-          aria-label="Store interior design & materials"
-          data-tooltip="Store interior design"
+          aria-label={messages.trigger}
+          data-tooltip={messages.tooltip}
         >
           <Armchair aria-hidden="true" />
         </button>
@@ -93,7 +128,7 @@ export function StoreInteriorDesignControl(
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          aria-label="Store interior design"
+          aria-label={messages.tooltip}
           style={{
             maxHeight: "min(78vh, 560px)",
             overflowY: "auto",
@@ -102,7 +137,7 @@ export function StoreInteriorDesignControl(
         >
           <GlideHighlight target="[data-highlighted]" />
           <DropdownMenu.Label className="preference-appearance-label">
-            Store interior theme
+            {messages.theme}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.preset}>
             {STORE_INTERIOR_PRESET_ORDER.map((presetId) => {
@@ -119,8 +154,8 @@ export function StoreInteriorDesignControl(
                     </DropdownMenu.ItemIndicator>
                   </span>
                   <span className="workflow-labels-choice">
-                    <span>{preset.label}</span>
-                    <small>{preset.detail}</small>
+                    <span>{interiorText(preset).label}</span>
+                    <small>{interiorText(preset).detail}</small>
                   </span>
                 </DropdownMenu.RadioItem>
               );
@@ -129,7 +164,7 @@ export function StoreInteriorDesignControl(
 
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Floor material
+            {messages.floor}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.floorMaterial}>
             {FLOOR_MATERIAL_CHOICES.map((choice) =>
@@ -143,7 +178,7 @@ export function StoreInteriorDesignControl(
 
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Wall & wainscot material
+            {messages.wall}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.wallMaterial}>
             {WALL_MATERIAL_CHOICES.map((choice) =>
@@ -157,7 +192,7 @@ export function StoreInteriorDesignControl(
 
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Storefront & fixture metal
+            {messages.fixture}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.fixtureFinish}>
             {FIXTURE_FINISH_CHOICES.map((choice) =>
@@ -171,7 +206,7 @@ export function StoreInteriorDesignControl(
 
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Overhead lighting fixtures
+            {messages.lighting}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.lightingStyle}>
             {LIGHTING_STYLE_CHOICES.map((choice) =>
@@ -185,7 +220,7 @@ export function StoreInteriorDesignControl(
 
           <DropdownMenu.Separator />
           <DropdownMenu.Label className="preference-appearance-label">
-            Wall cutaway height
+            {messages.wallHeight}
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup value={design.wallHeightMode}>
             {WALL_HEIGHT_CHOICES.map((choice) =>
@@ -212,8 +247,8 @@ export function StoreInteriorDesignControl(
               </DropdownMenu.ItemIndicator>
             </span>
             <span className="workflow-labels-choice">
-              <span>Show bench, pastry vitrine & planter</span>
-              <small>Drag any furniture piece in 3D to rearrange</small>
+              <span>{messages.furnishings}</span>
+              <small>{messages.furnishingsHint}</small>
             </span>
           </DropdownMenu.CheckboxItem>
           <DropdownMenu.Item
@@ -227,8 +262,8 @@ export function StoreInteriorDesignControl(
               <RotateCcw size={15} aria-hidden="true" />
             </span>
             <span className="workflow-labels-choice">
-              <span>Reset room & furniture layout</span>
-              <small>Restore default positions for this floor plan</small>
+              <span>{messages.resetRoom}</span>
+              <small>{messages.resetRoomHint}</small>
             </span>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

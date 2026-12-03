@@ -361,7 +361,8 @@ describe("WhatsApp onboarding", () => {
       whatsappAttemptFailureCopy("authorization_cancelled").summary,
     ).toContain("closed or declined");
     expect(
-      providerAttemptFailureCopy("Dropbox", "authorization_expired").summary,
+      providerAttemptFailureCopy("Dropbox", "authorization_expired", "en")
+        .summary,
     ).toContain("expired");
   });
 });

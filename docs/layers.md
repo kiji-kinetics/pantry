@@ -214,7 +214,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 12
+- Folders: 13
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
@@ -222,6 +222,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
+  - `areas/cafe/ui/features/`
   - `areas/cafe/ui/features/content-studio/`
   - `areas/cafe/ui/features/menu-boards/`
   - `areas/cafe/ui/features/order-queue/`

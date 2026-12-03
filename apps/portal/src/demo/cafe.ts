@@ -7,6 +7,7 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { isOrderQueueAction } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import {
   isRead,
@@ -17,12 +18,35 @@ import {
   type DemoArea,
   type DemoRequest,
 } from "./answers";
-import { ITEMS, itemBy, MENU_SECTIONS, type DemoItem } from "./catalogue";
+import {
+  DRINK_OPTION_NAMES,
+  ITEMS,
+  itemBy,
+  MENU_NAME,
+  MENU_SECTIONS,
+  type DemoItem,
+} from "./catalogue";
 import { iso, startOfLocalDay, DAY } from "./clock";
 import { amountOf, type Sale, type SaleLine } from "./generate/orders";
+import { demoText } from "./language";
 import { fulfillmentOf, type DemoShop, type OpenOrder } from "./shop";
 
 /* The Register, the order queue and "Sold out today" of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      options: "Options",
+      noSale: "There is no such sale.",
+      moved: "This order moved before.",
+    },
+    ja: {
+      options: "オプション",
+      noSale: "この会計はありません。",
+      moved: "この注文はすでに進んでいます。",
+    },
+  }),
+);
 
 const MENU_ID = "menu_cafe_main";
 const COUNTER = "main-counter";
@@ -32,19 +56,19 @@ const EXTRA_SHOT = "modifier_option_extra_shot";
 const DRINK_OPTIONS: CounterRegisterModifierGroup = {
   modifierGroupId: "modifier_group_drinks",
   revision: 1,
-  name: "Options",
+  name: TEXT.options,
   minimumSelections: 0,
   maximumSelections: 2,
   options: [
     {
       modifierOptionId: OAT_MILK,
-      name: "Oat milk",
+      name: DRINK_OPTION_NAMES.oatMilk,
       priceDeltaMinor: 0,
       currency: "JPY",
     },
     {
       modifierOptionId: EXTRA_SHOT,
-      name: "Extra shot",
+      name: DRINK_OPTION_NAMES.extraShot,
       priceDeltaMinor: 0,
       currency: "JPY",
     },
@@ -63,7 +87,7 @@ function soldOutUntil(shop: DemoShop, item: DemoItem): string | null {
 function menu(shop: DemoShop): CounterRegisterMenu {
   return {
     menuId: MENU_ID,
-    name: "Shop menu",
+    name: MENU_NAME,
     sections: MENU_SECTIONS.map((section, position) => ({
       sectionId: section.id,
       name: section.name,
@@ -77,7 +101,7 @@ function menu(shop: DemoShop): CounterRegisterMenu {
             offerId: item.offerId,
             variantId: item.variantId,
             title: item.title,
-            description: item.item.description,
+            description: item.description,
             image: item.image,
             unitPrice: { amountMinor: item.priceMinor, currency: "JPY" },
             soldOutUntil: until,
@@ -289,7 +313,7 @@ function sales(request: DemoRequest): DemoAnswer | null {
   const checkoutId = decodeURIComponent(match[1] ?? "");
   const checkout = checkouts.get(checkoutId);
   if (checkout === undefined)
-    return refused("counter_sale_not_found", "There is no such sale.", 404);
+    return refused("counter_sale_not_found", TEXT.noSale, 404);
   switch (match[2]) {
     case "cash": {
       const received = isRecord(body) ? body.cashReceived : null;
@@ -359,7 +383,7 @@ export const cafeArea: DemoArea = (request) => {
       !isRecord(body) ||
       !isOrderQueueAction(body.action)
     )
-      return refused("order_queue_entry_closed", "This order moved before.");
+      return refused("order_queue_entry_closed", TEXT.moved);
     shop.advance(order, body.action);
     return ok({});
   }

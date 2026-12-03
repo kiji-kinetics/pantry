@@ -11,6 +11,7 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 import { loadIntegrationsRoute } from "./route-loading";
+import { integrationsRouteMessages } from "./settings-messages";
 import type {
   IntegrationsRouteData,
   IntegrationsRouteMutationContext,
@@ -213,11 +214,12 @@ export function providerAuthorizationInterruptedMessage(
   outcome: Exclude<ProviderAuthorizationOutcome, "waiting">,
 ): string {
   const service = authorizationServiceName(pending.provider);
+  const messages = integrationsRouteMessages();
   switch (outcome) {
     case "closed":
-      return `The ${service} window closed before sign-in finished. Nothing was changed. Try again when you're ready.`;
+      return messages.windowClosed(service);
     case "returned":
-      return `${service} sent you back without finishing the connection. Nothing was changed. Try again, and contact support if it keeps happening.`;
+      return messages.sentBack(service);
     default:
       return assertNever(outcome, "Unexpected settings state");
   }
@@ -389,13 +391,11 @@ function processProviderCompletion(
       : null;
   if (awaited !== null) context.setAuthorization(null);
   context.setFeedback(null);
+  const messages = integrationsRouteMessages();
+  const provider = providerCompletionProviderLabel(completion.provider);
   switch (completion.terminal_state) {
     case "connected": {
-      toast.success(
-        completion.provider === null
-          ? "Connection complete."
-          : `${providerLabel(completion.provider)} connected.`,
-      );
+      toast.success(messages.connected(provider));
       const fileProvider = parseFileContextProvider(completion.provider);
       if (
         fileProvider !== null &&
@@ -416,16 +416,10 @@ function processProviderCompletion(
       toast.error(providerCompletionFailureMessage(completion));
       break;
     case "cancelled":
-      toast.info(
-        providerCompletionProviderLabel(completion.provider, "Connection") +
-          " cancelled.",
-      );
+      toast.info(messages.cancelled(provider));
       break;
     case "expired":
-      toast.warning(
-        providerCompletionProviderLabel(completion.provider, "Connection") +
-          " expired. Start again when you’re ready.",
-      );
+      toast.warning(messages.expired(provider));
       break;
     default:
       assertNever(completion, "Unexpected settings state");
@@ -440,27 +434,28 @@ function processProviderCompletion(
 function providerCompletionFailureMessage(
   completion: VariantBy<ProviderCompletionMessage, "terminal_state", "failed">,
 ): string {
+  const messages = integrationsRouteMessages();
   if (completion.provider === "whatsapp") {
     switch (completion.failure_reason_code) {
       case "provider_account_ineligible":
-        return "WhatsApp wasn’t connected. Reopen Meta and choose Edit settings. If Meta says it can’t onboard customers, Meta has not approved Kiji yet.";
+        return messages.whatsappIneligible;
       case "provider_scope_missing":
-        return "WhatsApp wasn’t connected. Reopen Meta, choose Edit settings, and approve all requested access.";
+        return messages.whatsappScopeMissing;
       case "provider_distribution_disabled":
-        return "WhatsApp setup is waiting for Meta to approve Kiji.";
+        return messages.whatsappAwaitingMeta;
     }
   }
+  const provider = providerCompletionProviderLabel(completion.provider);
   if (completion.failure_reason_code === "provider_account_already_claimed") {
-    return `${providerCompletionProviderLabel(completion.provider, "Connection")} wasn’t connected. That account is already connected to another Kiji Pantry organisation.`;
+    return messages.alreadyClaimed(provider);
   }
-  return `${providerCompletionProviderLabel(completion.provider, "Connection")} wasn’t connected. Review the provider window and try again.`;
+  return messages.notConnected(provider);
 }
 
 function providerCompletionProviderLabel(
   provider: string | null,
-  fallback: string,
-): string {
-  return provider === null ? fallback : providerLabel(provider);
+): string | null {
+  return provider === null ? null : providerLabel(provider);
 }
 
 function parseFileContextProvider(

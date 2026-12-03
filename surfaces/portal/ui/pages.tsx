@@ -58,6 +58,9 @@ import {
   workspaceResourcePath,
 } from "@kiji-kinetics/ui/route";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { portalMessages } from "./portal-messages";
 import {
   checkoutProfileControlMutation,
   commerceBoardPresenceTransport,
@@ -242,7 +245,9 @@ function renderInbox(page: PageContext): React.ReactNode {
       )}
       mailboxSettings={(accountId, backHref) => (
         <React.Suspense
-          fallback={<PageSkeleton label="Loading mailbox settings" />}
+          fallback={
+            <PageSkeleton label={portalMessages().loadingMailboxSettings} />
+          }
         >
           <MailboxSettingsRoute
             organisationId={state.organisation.organisation.organisationId}
@@ -256,7 +261,10 @@ function renderInbox(page: PageContext): React.ReactNode {
             transport={INTEGRATIONS_ROUTE_TRANSPORT}
             signedInAs={state.identity.displayName}
             accountId={accountId}
-            back={{ href: backHref, label: "Inbox" }}
+            back={{
+              href: backHref,
+              label: workspacePageText("inbox", portalLanguage()).title,
+            }}
           />
         </React.Suspense>
       )}

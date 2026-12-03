@@ -3,8 +3,12 @@ import type {
   CaseExecutionNodeKind,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
-import type { CaseExecution } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
+import {
+  kindLabel,
+  type CaseExecution,
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
 /**
  * The places of the records of one Case on the Activity canvas.
@@ -21,20 +25,23 @@ import type { CaseExecution } from "@kiji-kinetics/area-brain-contract/ui/featur
 export type ExecutionStage =
   "request" | "assignment" | "work" | "proposal" | "decision" | "delivery";
 
-export function stageLabel(stage: ExecutionStage): string {
+const MESSAGES = defineMessages({
+  en: { work: "Turn and tools", decision: "Approval and effect" },
+  ja: { work: "ターンとツール", decision: "承認と処理" },
+});
+
+/** The heading of a stage: the kind of its records, or the kinds it joins. */
+export function stageLabel(stage: ExecutionStage, language: Language): string {
   switch (stage) {
     case "request":
-      return "Request";
+      return kindLabel("trigger", language);
     case "assignment":
-      return "Assignment";
-    case "work":
-      return "Turn and tools";
     case "proposal":
-      return "Proposal";
-    case "decision":
-      return "Approval and effect";
     case "delivery":
-      return "Delivery";
+      return kindLabel(stage, language);
+    case "work":
+    case "decision":
+      return MESSAGES[language][stage];
     default:
       return assertNever(stage, "Unexpected value");
   }

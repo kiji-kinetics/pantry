@@ -15,6 +15,9 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { ReadExample } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import { compileWorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
 
 // Tray edits of a multi-tray rehearsal. Edit trays and chat both prepare an
 // edit here from the plan in view; the workspace's rehearsalEdited action then
@@ -30,6 +33,51 @@ type RehearsalEditResult =
   | Readonly<{ kind: "ready"; edit: PreparedRehearsalEdit }>
   | Readonly<{ kind: "rejected"; message: string }>;
 
+const EDIT_TEXT = defineMessages({
+  en: {
+    unchanged: "Ingredient load unchanged. Accepted results are kept.",
+    add: "Loading, retrieval and racking are planned. Run in browser executes each step and carries its state forward.",
+    humanTransfer:
+      "Human transfer added: cell 1 rack → one-slot buffer → cell 2 source. Timing and placement are assumed; native evidence remains local to each cell.",
+    ingredients: (tray: string) =>
+      `Tray ${tray} ingredient load changed. Its results were cleared; run the tray again.`,
+    cell: (tray: string, cell: string) =>
+      `Tray ${tray} assigned to ${cell}. Its results were cleared; run the tray again.`,
+    worker: (tray: string) =>
+      `Tray ${tray} baker changed. Accepted results are kept.`,
+    start: "Start constraint changed. Accepted results are kept.",
+    prerequisites: (tray: string) =>
+      `Tray ${tray} prerequisites changed. Accepted results are kept.`,
+    reset: (tray: string) =>
+      `Tray ${tray} results cleared. Run in browser executes it again.`,
+    remove: (tray: string) => `Tray ${tray} removed with its results.`,
+    faults: "Fault assumptions changed.",
+    layout: (tray: string) =>
+      `Rack placement applied to tray ${tray}. Its results were cleared; run it in the browser to simulate the new placement.`,
+  },
+  ja: {
+    unchanged: "材料の積載は変わりません。受け入れた結果は残ります。",
+    add: "積み込み、取り出し、ラックへの移動を予定しました。「ブラウザーで実行」は各ステップを実行し、その状態を次に引き継ぎます。",
+    humanTransfer:
+      "人による搬送を追加しました: セル1のラック → 1段のバッファー → セル2の元の台。時間と配置は想定です。ネイティブ結果は各セルに残ります。",
+    ingredients: (tray) =>
+      `天板${tray}の材料の積載を変えました。結果を消去しました。天板をもう一度実行してください。`,
+    cell: (tray, cell) =>
+      `天板${tray}を${cell}に割り当てました。結果を消去しました。天板をもう一度実行してください。`,
+    worker: (tray) =>
+      `天板${tray}の作業者を変えました。受け入れた結果は残ります。`,
+    start: "開始の条件を変えました。受け入れた結果は残ります。",
+    prerequisites: (tray) =>
+      `天板${tray}の前提作業を変えました。受け入れた結果は残ります。`,
+    reset: (tray) =>
+      `天板${tray}の結果を消去しました。「ブラウザーで実行」でもう一度実行します。`,
+    remove: (tray) => `天板${tray}を結果とともに削除しました。`,
+    faults: "失敗の想定を変えました。",
+    layout: (tray) =>
+      `天板${tray}にラックの配置を適用しました。結果を消去しました。新しい配置をシミュレーションするには、ブラウザーで実行します。`,
+  },
+});
+
 export async function prepareRehearsalEdit(
   from: ProductionWorkcells,
   edit: RehearsalEdit,
@@ -43,37 +91,36 @@ export async function prepareRehearsalEdit(
       from,
       plan: result.plan,
       notice:
-        result.plan === from
-          ? "Ingredient load unchanged. Accepted results are kept."
-          : notice,
+        result.plan === from ? EDIT_TEXT[portalLanguage()].unchanged : notice,
     },
   };
 }
 
 function trayEditNotice(edit: RehearsalEdit): string {
+  const text = EDIT_TEXT[portalLanguage()];
   switch (edit.kind) {
     case "add":
-      return "Loading, retrieval and racking are planned. Run in browser executes each step and carries its state forward.";
+      return text.add;
     case "human-transfer":
-      return "Human transfer added: cell 1 rack → one-slot buffer → cell 2 source. Timing and placement are assumed; native evidence remains local to each cell.";
+      return text.humanTransfer;
     case "ingredients":
-      return `Tray ${edit.batchId} ingredient load changed. Its results were cleared; run the tray again.`;
+      return text.ingredients(edit.batchId);
     case "cell":
-      return `Tray ${edit.batchId} assigned to ${edit.cellId}. Its results were cleared; run the tray again.`;
+      return text.cell(edit.batchId, edit.cellId);
     case "worker":
-      return `Tray ${edit.batchId} baker changed. Accepted results are kept.`;
+      return text.worker(edit.batchId);
     case "start":
-      return "Start constraint changed. Accepted results are kept.";
+      return text.start;
     case "prerequisites":
-      return `Tray ${edit.batchId} prerequisites changed. Accepted results are kept.`;
+      return text.prerequisites(edit.batchId);
     case "reset":
-      return `Tray ${edit.batchId} results cleared. Run in browser executes it again.`;
+      return text.reset(edit.batchId);
     case "remove":
-      return `Tray ${edit.batchId} removed with its results.`;
+      return text.remove(edit.batchId);
     case "faults":
-      return "Fault assumptions changed.";
+      return text.faults;
     case "layout":
-      return `Rack placement applied to tray ${edit.batchId}. Its results were cleared; run it in the browser to simulate the new placement.`;
+      return text.layout(edit.batchId);
   }
 }
 
@@ -140,8 +187,10 @@ export async function prepareRehearsalReview(
           plan: result.plan,
           notice:
             change.preset === "two-trays"
-              ? "Rehearsal prepared with two recorded trays. Use Edit trays to add a browser chain."
-              : `${presetName(change.preset)} opened from its recorded result. Clear its results to run it in browser MuJoCo.`,
+              ? PRODUCTION_TEXT[portalLanguage()].rehearsalPrepared
+              : PRODUCTION_TEXT[portalLanguage()].presetOpened(
+                  presetName(change.preset),
+                ),
         },
       };
       break;

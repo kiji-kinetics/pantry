@@ -68,6 +68,7 @@ async function emailsInProgressJourney({ task }: TestContext): Promise<void> {
     { kind: "automatic" },
     true,
     null,
+    "en",
   );
   const policy = await mailboxPolicy(owner, mailboxPath);
   expect(policy).toMatchObject({ kind: "enabled", maxActiveCases: 3 });

@@ -4,6 +4,7 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import {
   isRead,
@@ -14,6 +15,7 @@ import {
 import { STOCKED, SUPPLIES } from "./catalogue";
 import { DAY, MINUTE } from "./clock";
 import type { Sale } from "./generate/orders";
+import { DEMO_LANGUAGE, DEMO_LOCALE, demoText } from "./language";
 import { salesBetween } from "./sales";
 import type { DemoShop } from "./shop";
 
@@ -23,7 +25,114 @@ import type { DemoShop } from "./shop";
  * picker says "Example answers".
  */
 const MODEL = "example-answers";
-const MODEL_NAME = "Example answers";
+
+type Bake = Readonly<{ name: string; pieces: number }>;
+type Stock = Readonly<{ counter: number; level: number }>;
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      model: "Example answers",
+      modelDetail: "Answers from the demo shop. No AI model runs.",
+      sales: {
+        took: (amount: string, orders: number) =>
+          `The shop took **${amount}** from **${String(orders)} orders** so far today.`,
+        against: (change: string, weekday: string, amount: string) =>
+          `That is ${change} against last ${weekday} at the same time (${amount}).`,
+        channels: (online: number, counter: number) =>
+          `${String(online)} orders came online, and ${String(counter)} at the counter.`,
+      },
+      best: {
+        lead: "The best sellers today:",
+        head: "| Product | Pieces |",
+      },
+      bake: {
+        running: ({ name, pieces }: Bake) =>
+          `- **${name}**: ${String(pieces)} pieces bake now.`,
+        open: ({ name, pieces }: Bake, { counter, level }: Stock) =>
+          `- **${name}**: bake ${String(pieces)}. ${String(counter)} are on the counter, and the level is ${String(level)}.`,
+        byHand: ({ name, pieces }: Bake, { counter, level }: Stock) =>
+          `- **${name}**: bake ${String(pieces)} by hand. ${String(counter)} are on the counter, and the level is ${String(level)}.`,
+        none: "Each product is at its level. Nothing needs a bake now.",
+        approve:
+          "You can approve an open bake on Today or on Bakes. Nothing starts before a person approves it.",
+      },
+      stock: {
+        lead: (count: number) =>
+          `${String(count)} ingredients are at or below their reorder point:`,
+        head: "| Ingredient | Left | Order |",
+        requests:
+          "Purchasing holds the request of each one. The butter and the matcha wait for your review.",
+      },
+      help: "This is a demo, so I answer from the example shop and no AI model runs. Ask me about:",
+      topics:
+        "- the sales of today\n- what sold best\n- what to bake now\n- which ingredients to order",
+      tools: {
+        bakes: "Read the bakes",
+        stock: "Read the stock",
+        orders: "Read the orders",
+        sales: "Read the sales",
+        guide: "Read the demo guide",
+      },
+      questions: {
+        sales: "How are the sales today?",
+        bake: "What should we bake next?",
+        order: "Which ingredients do we have to order?",
+      },
+    },
+    ja: {
+      model: "見本の回答",
+      modelDetail: "デモの店舗の記録から答えます。AIモデルは動いていません。",
+      sales: {
+        took: (amount, orders) =>
+          `今日はここまでに **${String(orders)}件の注文** で **${amount}** の売上です。`,
+        against: (change, weekday, amount) =>
+          `先週の${weekday}の同じ時刻（${amount}）と比べて ${change} です。`,
+        channels: (online, counter) =>
+          `オンラインの注文が${String(online)}件、カウンターの注文が${String(counter)}件です。`,
+      },
+      best: {
+        lead: "今日の売れ筋です：",
+        head: "| 商品 | 個数 |",
+      },
+      bake: {
+        running: ({ name, pieces }) =>
+          `- **${name}**：いま${String(pieces)}個を焼成しています。`,
+        open: ({ name, pieces }, { counter, level }) =>
+          `- **${name}**：${String(pieces)}個を焼いてください。店頭に${String(counter)}個、目安は${String(level)}個です。`,
+        byHand: ({ name, pieces }, { counter, level }) =>
+          `- **${name}**：手で${String(pieces)}個を焼いてください。店頭に${String(counter)}個、目安は${String(level)}個です。`,
+        none: "すべての商品が目安に達しています。いま焼く必要はありません。",
+        approve:
+          "未決定の焼成は、「今日」または「焼成」のページで承認できます。担当者が承認するまで、何も始まりません。",
+      },
+      stock: {
+        lead: (count) => `${String(count)}種類の材料が発注点以下です：`,
+        head: "| 材料 | 残り | 発注 |",
+        requests:
+          "仕入れのページに、各材料の発注依頼があります。バターと抹茶は確認をお待ちしています。",
+      },
+      help: "これはデモのため、見本の店舗の記録からお答えします。AIモデルは動いていません。次のことを質問できます：",
+      topics: "- 今日の売上\n- 売れ筋の商品\n- いま焼くもの\n- 発注する材料",
+      tools: {
+        bakes: "焼成を確認",
+        stock: "在庫を確認",
+        orders: "注文を確認",
+        sales: "売上を確認",
+        guide: "デモの案内を確認",
+      },
+      questions: {
+        sales: "今日の売上はどうですか？",
+        bake: "次に何を焼けばいいですか？",
+        order: "どの材料を発注する必要がありますか？",
+      },
+    },
+  }),
+);
+
+/** The unit of an order in the stock answer; English writes the wire unit. */
+const UNITS: Readonly<Record<string, string>> =
+  DEMO_LANGUAGE === "ja" ? { gram: "g", milliliter: "ml", each: "個" } : {};
 
 function known<T>(
   parsed: Readonly<{ ok: true; value: T }> | Readonly<{ ok: false }>,
@@ -74,22 +183,26 @@ function salesAnswer(shop: DemoShop): string {
   const today = shop.salesToday();
   const before = salesBetween(shop.dayStart - 7 * DAY, now - 7 * DAY, []);
   const change = Math.round((total(today) / total(before) - 1) * 100);
-  const weekday = new Date(now).toLocaleDateString("en-US", {
+  const weekday = new Date(now).toLocaleDateString(DEMO_LOCALE, {
     weekday: "long",
   });
   const online = today.filter((sale) => sale.online).length;
   return [
-    `The shop took **${yen(total(today))}** from **${String(today.length)} orders** so far today.`,
-    `That is ${change >= 0 ? "+" : ""}${String(change)}% against last ${weekday} at the same time (${yen(total(before))}).`,
-    `${String(online)} orders came online, and ${String(today.length - online)} at the counter.`,
+    TEXT.sales.took(yen(total(today)), today.length),
+    TEXT.sales.against(
+      `${change >= 0 ? "+" : ""}${String(change)}%`,
+      weekday,
+      yen(total(before)),
+    ),
+    TEXT.sales.channels(online, today.length - online),
   ].join("\n\n");
 }
 
 function bestAnswer(shop: DemoShop): string {
   const rows = sold(shop.salesToday()).slice(0, 5);
   return [
-    "The best sellers today:",
-    "| Product | Pieces |\n| --- | --- |\n" +
+    TEXT.best.lead,
+    `${TEXT.best.head}\n| --- | --- |\n` +
       rows
         .map(([title, count]) => `| ${title} | ${String(count)} |`)
         .join("\n"),
@@ -107,60 +220,67 @@ function bakeAnswer(shop: DemoShop): string {
   const byHand = STOCKED.filter(
     (item) => shop.toBake(item) > 0 && !proposed.has(item.inventoryItemId),
   );
+  const bake = (proposal: (typeof shop.proposals)[number]): Bake => ({
+    name: proposal.productName,
+    pieces: proposal.quantityPieces,
+  });
   const lines = [
-    ...running.map(
-      (proposal) =>
-        `- **${proposal.productName}**: ${String(proposal.quantityPieces)} pieces bake now.`,
+    ...running.map((proposal) => TEXT.bake.running(bake(proposal))),
+    ...open.map((proposal) =>
+      TEXT.bake.open(bake(proposal), {
+        counter: proposal.stockAvailable,
+        level: proposal.stockLevel,
+      }),
     ),
-    ...open.map(
-      (proposal) =>
-        `- **${proposal.productName}**: bake ${String(proposal.quantityPieces)}. ${String(proposal.stockAvailable)} are on the counter, and the level is ${String(proposal.stockLevel)}.`,
-    ),
-    ...byHand.map(
-      (item) =>
-        `- **${item.title}**: bake ${String(shop.toBake(item))} by hand. ${String(shop.counter(item))} are on the counter, and the level is ${String(item.level ?? 0)}.`,
+    ...byHand.map((item) =>
+      TEXT.bake.byHand(
+        { name: item.title, pieces: shop.toBake(item) },
+        { counter: shop.counter(item), level: item.level ?? 0 },
+      ),
     ),
   ];
   return lines.length === 0
-    ? "Each product is at its level. Nothing needs a bake now."
-    : `${lines.join("\n")}\n\nYou can approve an open bake on Today or on Bakes. Nothing starts before a person approves it.`;
+    ? TEXT.bake.none
+    : `${lines.join("\n")}\n\n${TEXT.bake.approve}`;
 }
 
 function stockAnswer(): string {
   const low = SUPPLIES.filter((supply) => supply.status !== "healthy");
   const rows = low.map(
-    ({ supply, available, target }) =>
-      `| ${supply.name} | ${available.toLocaleString("en-US")} | ${(target - available).toLocaleString("en-US")} ${supply.unit} |`,
+    ({ supply, name, available, target }) =>
+      `| ${name} | ${available.toLocaleString("en-US")} | ${(target - available).toLocaleString("en-US")} ${UNITS[supply.unit] ?? supply.unit} |`,
   );
   return [
-    `${String(low.length)} ingredients are at or below their reorder point:`,
-    `| Ingredient | Left | Order |\n| --- | --- | --- |\n${rows.join("\n")}`,
-    "Purchasing holds the request of each one. The butter and the matcha wait for your review.",
+    TEXT.stock.lead(low.length),
+    `${TEXT.stock.head}\n| --- | --- | --- |\n${rows.join("\n")}`,
+    TEXT.stock.requests,
   ].join("\n\n");
 }
 
-const HELP = [
-  "This is a demo, so I answer from the example shop and no AI model runs. Ask me about:",
-  "- the sales of today\n- what sold best\n- what to bake now\n- which ingredients to order",
-].join("\n\n");
+const HELP = [TEXT.help, TEXT.topics].join("\n\n");
 
 type Reply = Readonly<{ text: string; tool: string }>;
 
+/** The topic of a question, in English or in Japanese. */
 function replyTo(question: string, shop: DemoShop): Reply {
   const words = question.toLowerCase();
-  if (/bake|counter|oven|tray/u.test(words))
-    return { text: bakeAnswer(shop), tool: "Read the bakes" };
+  if (/bake|counter|oven|tray|焼|店頭|オーブン|トレイ/u.test(words))
+    return { text: bakeAnswer(shop), tool: TEXT.tools.bakes };
   if (
-    /stock|ingredient|order more|reorder|supplier|low|butter|matcha/u.test(
+    /stock|ingredient|order more|reorder|supplier|low|butter|matcha|在庫|材料|発注|仕入|バター|抹茶/u.test(
       words,
     )
   )
-    return { text: stockAnswer(), tool: "Read the stock" };
-  if (/best|sold|popular|product/u.test(words))
-    return { text: bestAnswer(shop), tool: "Read the orders" };
-  if (/sale|today|revenue|take|how.*(doing|going)|busy/u.test(words))
-    return { text: salesAnswer(shop), tool: "Read the sales" };
-  return { text: HELP, tool: "Read the demo guide" };
+    return { text: stockAnswer(), tool: TEXT.tools.stock };
+  if (/best|sold|popular|product|売れ筋|人気|商品/u.test(words))
+    return { text: bestAnswer(shop), tool: TEXT.tools.orders };
+  if (
+    /sale|today|revenue|take|how.*(doing|going)|busy|売上|今日|調子|忙し/u.test(
+      words,
+    )
+  )
+    return { text: salesAnswer(shop), tool: TEXT.tools.sales };
+  return { text: HELP, tool: TEXT.tools.guide };
 }
 
 const chats = new Map<ConversationId, DemoChat>();
@@ -169,9 +289,9 @@ function ensureSeeded(shop: DemoShop): void {
   if (chats.size > 0) return;
   (
     [
-      ["1", "How are the sales today?", 18],
-      ["2", "What should we bake next?", 41],
-      ["3", "Which ingredients do we have to order?", 190],
+      ["1", TEXT.questions.sales, 18],
+      ["2", TEXT.questions.bake, 41],
+      ["3", TEXT.questions.order, 190],
     ] as const
   ).forEach(([digit, question, minutes]) => {
     const id = known(
@@ -325,12 +445,12 @@ function page(open: DemoChat | null, search: string): object {
       kind: "ready",
       selected: MODEL,
       agent: "Pi",
-      name: MODEL_NAME,
+      name: TEXT.model,
       options: [
         {
           id: MODEL,
-          name: MODEL_NAME,
-          description: "Answers from the demo shop. No AI model runs.",
+          name: TEXT.model,
+          description: TEXT.modelDetail,
           capabilities: {
             input: { text: true, images: false, documents: false },
             tools: true,
@@ -393,6 +513,12 @@ function finish(chat: DemoChat): void {
   chat.running = null;
 }
 
+/**
+ * The parts of an answer as it arrives: English comes word by word, and
+ * Japanese, which has no spaces, a few characters at a time.
+ */
+const ANSWER_PARTS = DEMO_LANGUAGE === "ja" ? /[\s\S]{1,3}/gu : /\S+\s*/gu;
+
 /** The answer as it arrives: a progress line, then the words in small parts. */
 export function chatStream(query: URLSearchParams): Response {
   const chat = chatOf(query.get("conversation"));
@@ -412,7 +538,7 @@ export function chatStream(query: URLSearchParams): Response {
       if (running !== null) {
         write({ kind: "progress", label: running.tool });
         await wait(900);
-        for (const part of running.answer.match(/\S+\s*/gu) ?? []) {
+        for (const part of running.answer.match(ANSWER_PARTS) ?? []) {
           write({ kind: "assistant_text_delta", text: part });
           await wait(28);
         }

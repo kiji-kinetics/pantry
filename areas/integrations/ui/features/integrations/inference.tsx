@@ -1,5 +1,7 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button, SegmentedChoice } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { ProviderTile, StatusChip } from "@kiji-kinetics/ui/page-components";
 import type {
   IntegrationsPageActions,
@@ -10,12 +12,16 @@ import type {
   OrganisationInferenceSelection,
 } from "@kiji-kinetics/control-api/portal/settings";
 import {
+  AI_ACCOUNT_MESSAGES,
   AI_KEY_SOURCES,
   AI_SOURCES,
   OPENAI_KEY_SOURCE,
   aiKeySource,
+  aiSourceLabel,
   aiSourceState,
   aiSourceStatus,
+  aiSourceUse,
+  type AiAccountMessages,
   type AiConnections,
   type AiKeySource,
   type AiSource,
@@ -25,10 +31,57 @@ import {
   type ClaudeConnectionState,
 } from "./claude-connection";
 import { CodexConnectionPanel } from "./codex";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import {
   mutationFeedbackMessage,
   renderMutationFeedback,
 } from "./settings-support";
+
+const MESSAGES = defineMessages({
+  en: {
+    onlyAdminChanges: "Only an admin can change the AI account.",
+    usePlan: (name: string) => `Use your ${name} plan.`,
+    kijiProvides: "Kiji provides the AI. You need no other account.",
+    apiKey: "API key",
+    ownKey: "Use your own key from OpenAI, Anthropic or Google.",
+    keySaved: (name: string) => `Your ${name} key is saved.`,
+    workspaceAccount: "The AI account of this workspace.",
+    setup: (label: string) => `${label} setup`,
+    newConversationsOnly: "A change applies to new conversations only.",
+    removesSavedKey: (label: string) =>
+      `A change applies to new conversations only. It removes the saved ${label}.`,
+    billsYou: (provider: string) => `${provider} bills you.`,
+    keyNotShownAgain: "Kiji Pantry does not show the key again.",
+    newKeyToReplace: "Enter a new key only to replace it.",
+    keyProvider: "Provider of the API key",
+    enterKey: (label: string) => `Enter the ${label}.`,
+    replaceKey: "Replace key",
+    /** The space between two sentences of one hint. */
+    sentenceSpace: " ",
+  },
+  ja: {
+    onlyAdminChanges: "AIアカウントを変更できるのは管理者だけです。",
+    usePlan: (name) => `${name} のプランを使います。`,
+    kijiProvides: "Kiji が AI を用意します。ほかのアカウントは必要ありません。",
+    apiKey: "APIキー",
+    ownKey: "OpenAI、Anthropic、Google のご自身のキーを使います。",
+    keySaved: (name) => `${name} のキーを保存済みです。`,
+    workspaceAccount: "このワークスペースのAIアカウントです。",
+    setup: (label) => `${label} の設定`,
+    newConversationsOnly: "変更は新しい会話にだけ適用されます。",
+    removesSavedKey: (label) =>
+      `変更は新しい会話にだけ適用されます。保存した ${label} は削除されます。`,
+    billsYou: (provider) => `料金は ${provider} から請求されます。`,
+    keyNotShownAgain: "Kiji Pantry はこのキーを二度と表示しません。",
+    newKeyToReplace: "キーを置き換えるときだけ、新しいキーを入力してください。",
+    keyProvider: "APIキーのプロバイダー",
+    enterKey: (label) => `${label} を入力してください。`,
+    replaceKey: "キーを置き換える",
+    sentenceSpace: "",
+  },
+});
+
+type InferenceMessages = (typeof MESSAGES)["en"];
 
 type InferencePanelProps = Readonly<{
   claudeState: ClaudeConnectionState;
@@ -69,6 +122,9 @@ export function InferenceIntegrationPanel(
   });
   const shown = props.feedback === seen ? null : props.feedback;
   const context: PanelContext = {
+    messages: useMessages(MESSAGES),
+    account: useMessages(AI_ACCOUNT_MESSAGES),
+    saving: useMessages(INTEGRATIONS_MESSAGES).saving,
     props,
     connections,
     draft,
@@ -81,54 +137,58 @@ export function InferenceIntegrationPanel(
     },
   };
   const savedKey = aiKeySource(props.selection.kind);
+  const { messages } = context;
   if (!props.canManage)
     return (
       <div className="inference-choices">
         {renderSavedCard(context)}
         {/* The ChatGPT setup says itself who can change it. */}
         {props.selection.kind === "codex_subscription" ? null : (
-          <p className="field-hint">Only an admin can change the AI account.</p>
+          <p className="field-hint">{messages.onlyAdminChanges}</p>
         )}
       </div>
     );
   return (
     <fieldset className="inference-choices">
-      <legend className="visually-hidden">AI account</legend>
+      <legend className="visually-hidden">{context.account.aiAccount}</legend>
       {renderCard(context, {
         source: "codex_subscription",
-        label: AI_SOURCES.codex_subscription.label,
+        label: AI_SOURCES.codex_subscription.name,
         tile: AI_SOURCES.codex_subscription.tile,
-        detail: "Use your ChatGPT plan.",
+        detail: messages.usePlan(AI_SOURCES.codex_subscription.name),
       })}
       {renderCard(context, {
         source: "claude_oauth",
-        label: AI_SOURCES.claude_oauth.label,
+        label: AI_SOURCES.claude_oauth.name,
         tile: AI_SOURCES.claude_oauth.tile,
-        detail: "Use your Claude plan.",
+        detail: messages.usePlan(AI_SOURCES.claude_oauth.name),
       })}
       {renderCard(context, {
         source: "pantry_platform",
-        label: AI_SOURCES.pantry_platform.label,
+        label: AI_SOURCES.pantry_platform.name,
         tile: AI_SOURCES.pantry_platform.tile,
-        detail: "Kiji provides the AI. You need no other account.",
+        detail: messages.kijiProvides,
       })}
       {renderCard(context, {
         // One card for the three providers: the setup chooses between them,
         // and the row keeps the state of the saved key.
         source: (aiKeySource(draft) ?? savedKey ?? OPENAI_KEY_SOURCE).kind,
         stateOf: savedKey?.kind,
-        label: "API key",
+        label: messages.apiKey,
         tile: "api_key",
         detail:
           savedKey === null
-            ? "Use your own key from OpenAI, Anthropic or Google."
-            : `Your ${savedKey.segment} key is saved.`,
+            ? messages.ownKey
+            : messages.keySaved(AI_SOURCES[savedKey.kind].name),
       })}
     </fieldset>
   );
 }
 
 type PanelContext = Readonly<{
+  messages: InferenceMessages;
+  account: AiAccountMessages;
+  saving: string;
   props: InferencePanelProps;
   connections: AiConnections;
   draft: AiSource;
@@ -226,7 +286,10 @@ function renderCard(context: PanelContext, card: Card): React.ReactNode {
         {renderIdentity(context, card)}
       </label>
       {chosen ? (
-        <ChosenSetup label={card.label} reveal={context.moved}>
+        <ChosenSetup
+          label={context.messages.setup(card.label)}
+          reveal={context.moved}
+        >
           {renderSetup(context)}
         </ChosenSetup>
       ) : null}
@@ -237,7 +300,8 @@ function renderCard(context: PanelContext, card: Card): React.ReactNode {
 /** A person who cannot change the account sees the saved one, with no list. */
 function renderSavedCard(context: PanelContext): React.ReactNode {
   const source = context.props.selection.kind;
-  const { label, tile } = AI_SOURCES[source];
+  const label = aiSourceLabel(source, context.account);
+  const { tile } = AI_SOURCES[source];
   return (
     <div className="inference-choice">
       <div className="inference-choice-row">
@@ -245,7 +309,7 @@ function renderSavedCard(context: PanelContext): React.ReactNode {
           source,
           label,
           tile,
-          detail: "The AI account of this workspace.",
+          detail: context.messages.workspaceAccount,
         })}
       </div>
       <div className="inference-choice-setup">
@@ -281,6 +345,7 @@ function renderIdentity(context: PanelContext, card: Card): React.ReactNode {
  * sheet itself opens at its top.
  */
 function ChosenSetup(props: {
+  /** The name of the group: "ChatGPT setup". */
   readonly label: string;
   readonly reveal: boolean;
   readonly children: React.ReactNode;
@@ -292,7 +357,7 @@ function ChosenSetup(props: {
       ref={ref}
       className="inference-choice-setup"
       role="group"
-      aria-label={`${props.label} setup`}
+      aria-label={props.label}
     >
       {props.children}
     </div>
@@ -331,7 +396,9 @@ function renderSetup(context: PanelContext): React.ReactNode {
               variant="primary"
               disabled={props.selectionBusy}
             >
-              {props.selectionBusy ? "Saving…" : AI_SOURCES[draft].use}
+              {props.selectionBusy
+                ? context.saving
+                : aiSourceUse(draft, context.account)}
             </Button>
           </div>
         </form>
@@ -343,18 +410,20 @@ function renderSetup(context: PanelContext): React.ReactNode {
       )}
       {renderAccount(context, draft)}
       {changed ? (
-        <p className="field-hint">{changeConsequence(props)}</p>
+        <p className="field-hint">{changeConsequence(context)}</p>
       ) : null}
     </>
   );
 }
 
 /** A change away from a key source removes its key (spec FND-04). */
-function changeConsequence(props: InferencePanelProps): string {
-  const removed = aiKeySource(props.selection.kind);
+function changeConsequence(context: PanelContext): string {
+  const removed = aiKeySource(context.props.selection.kind);
   return removed === null
-    ? "A change applies to new conversations only."
-    : `A change applies to new conversations only. It removes the saved ${AI_SOURCES[removed.kind].label}.`;
+    ? context.messages.newConversationsOnly
+    : context.messages.removesSavedKey(
+        aiSourceLabel(removed.kind, context.account),
+      );
 }
 
 function renderAccount(
@@ -393,15 +462,13 @@ function renderKeyForm(
   key: AiKeySource,
   error: string | null,
 ): React.ReactNode {
-  const { props } = context;
+  const { props, messages } = context;
   const changed = key.kind !== props.selection.kind;
-  const { label, use } = AI_SOURCES[key.kind];
+  const label = aiSourceLabel(key.kind, context.account);
   const about = [
-    key.note,
-    `${key.provider} bills you.`,
-    changed
-      ? "Kiji Pantry does not show the key again."
-      : "Enter a new key only to replace it.",
+    key.paidProjectOnly ? context.account.paidProjectNote : null,
+    messages.billsYou(key.provider),
+    changed ? messages.keyNotShownAgain : messages.newKeyToReplace,
   ];
   return (
     <form
@@ -410,7 +477,7 @@ function renderKeyForm(
     >
       <input type="hidden" name="inferenceSelection" value={key.kind} />
       <SegmentedChoice
-        label="Provider of the API key"
+        label={messages.keyProvider}
         options={KEY_SEGMENTS}
         value={key.kind}
         disabled={props.selectionBusy}
@@ -424,7 +491,7 @@ function renderKeyForm(
           name={key.field}
           required
           pattern=".*\S.*"
-          title={`Enter the ${label}.`}
+          title={messages.enterKey(label)}
           autoComplete="off"
           spellCheck={false}
           disabled={props.selectionBusy}
@@ -437,7 +504,7 @@ function renderKeyForm(
         />
       </label>
       <p id="inference-api-key-help" className="field-hint">
-        {about.filter((text) => text !== null).join(" ")}
+        {about.filter((text) => text !== null).join(messages.sentenceSpace)}
       </p>
       {error === null ? null : (
         <p id="inference-api-key-error" className="error-text" role="alert">
@@ -446,7 +513,11 @@ function renderKeyForm(
       )}
       <div className="connection-actions">
         <Button type="submit" variant="primary" disabled={props.selectionBusy}>
-          {props.selectionBusy ? "Saving…" : changed ? use : "Replace key"}
+          {props.selectionBusy
+            ? context.saving
+            : changed
+              ? aiSourceUse(key.kind, context.account)
+              : messages.replaceKey}
         </Button>
       </div>
     </form>
@@ -455,5 +526,5 @@ function renderKeyForm(
 
 const KEY_SEGMENTS = AI_KEY_SOURCES.map((source) => ({
   value: source.kind,
-  label: source.segment,
+  label: AI_SOURCES[source.kind].name,
 }));

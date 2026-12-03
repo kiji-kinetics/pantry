@@ -16,6 +16,80 @@ import {
   type ScenarioDraft,
 } from "./eval-editor-model";
 import { outcomeLabel } from "./evals-model";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BRAIN_MESSAGES } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    role: {
+      target: "The behaviour under test",
+      control: "A case that must stay the same",
+    },
+    scenarios: "Scenarios of this eval",
+    addScenario: "Add a scenario",
+    savingNote:
+      "Saving makes a new version to review. Runs keep the reviewed scenarios until someone accepts it.",
+    currentContact: "The contact that it names now",
+    unverifiedContact: "A contact that is no longer verified",
+    scenario: (number: number) => `Scenario ${number}`,
+    title: "Title",
+    whatItChecks: "What it checks",
+    from: "The message is from",
+    chooseContact: "Choose a verified contact",
+    readingContacts: "Reading the verified contacts of this mailbox.",
+    onlyVerified: "Only a verified contact of this mailbox can be the sender.",
+    chooseToRun:
+      "This scenario cannot run until you choose a verified contact.",
+    subject: "Subject",
+    message: "Message",
+    arrives: "Arrives",
+    timeZone: "Time zone",
+    expectedResults: "Expected results",
+    resultKind: (number: number) => `Kind of expected result ${number}`,
+    result: (number: number) => `Expected result ${number}`,
+    replyWords: "Words of the reply",
+    removeResult: (result: number, scenario: number) =>
+      `Remove expected result ${String(result)} of scenario ${String(scenario)}`,
+    remove: "Remove",
+    addResult: "Add an expected result",
+    removeScenario: (number: number) => `Remove scenario ${number}`,
+  },
+  ja: {
+    role: {
+      target: "テストする動作",
+      control: "変わってはいけないケース",
+    },
+    scenarios: "このテストのシナリオ",
+    addScenario: "シナリオを追加",
+    savingNote:
+      "保存すると、確認用の新しいバージョンができます。承認されるまで、実行には確認済みのシナリオを使います。",
+    currentContact: "現在指定している連絡先",
+    unverifiedContact: "確認済みではなくなった連絡先",
+    scenario: (number) => `シナリオ${number}`,
+    title: "タイトル",
+    whatItChecks: "確認する内容",
+    from: "メッセージの送信者",
+    chooseContact: "確認済みの連絡先を選択",
+    readingContacts: "このメールボックスの確認済みの連絡先を読み込んでいます。",
+    onlyVerified:
+      "送信者には、このメールボックスの確認済みの連絡先だけを選べます。",
+    chooseToRun: "確認済みの連絡先を選ぶまで、このシナリオは実行できません。",
+    subject: "件名",
+    message: "メッセージ",
+    arrives: "受信日時",
+    timeZone: "タイムゾーン",
+    expectedResults: "期待する結果",
+    resultKind: (number) => `期待する結果${number}の種類`,
+    result: (number) => `期待する結果${number}`,
+    replyWords: "返信の言葉",
+    removeResult: (result, scenario) =>
+      `シナリオ${String(scenario)}の期待する結果${String(result)}を削除`,
+    remove: "削除",
+    addResult: "期待する結果を追加",
+    removeScenario: (number) => `シナリオ${number}を削除`,
+  },
+});
 
 /** The verified contacts that a scenario can name as its sender. */
 export type SenderChoices =
@@ -34,18 +108,7 @@ const CRITERION_KINDS: readonly CriterionDraft["kind"][] = [
   "reply_includes",
   "reply_excludes",
 ];
-const CRITERION_KIND_ITEMS = CRITERION_KINDS.map((kind) => ({
-  value: kind,
-  label: criterionKindLabel(kind),
-}));
-const OUTCOME_ITEMS = EVAL_OUTCOMES.map((outcome) => ({
-  value: outcome,
-  label: outcomeLabel(outcome),
-}));
-const SCENARIO_ROLES = [
-  { value: "target", label: "The behaviour under test" },
-  { value: "control", label: "A case that must stay the same" },
-];
+const SCENARIO_ROLES = ["target", "control"] as const;
 
 /**
  * The scenarios of one Eval as a form. A person adds, changes and removes
@@ -62,6 +125,8 @@ export function ScenarioEditor(props: {
   readonly onSave: () => void;
   readonly onCancel: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { drafts } = props;
   const choices = props.senders.kind === "ready" ? props.senders.choices : [];
   const replace = (index: number, next: ScenarioDraft): void =>
@@ -88,7 +153,7 @@ export function ScenarioEditor(props: {
       id={EDITOR_ID}
       tabIndex={-1}
       className="brain-form brain-eval-editor"
-      aria-label="Scenarios of this eval"
+      aria-label={messages.scenarios}
       onSubmit={(event) => {
         event.preventDefault();
         props.onSave();
@@ -127,7 +192,7 @@ export function ScenarioEditor(props: {
             props.onChange([...drafts, added]);
           }}
         >
-          Add a scenario
+          {messages.addScenario}
         </button>
       </div>
       {props.problem === null ? null : (
@@ -135,17 +200,14 @@ export function ScenarioEditor(props: {
           {props.problem}
         </Notice>
       )}
-      <p className="brain-muted">
-        Saving makes a new version to review. Runs keep the reviewed scenarios
-        until someone accepts it.
-      </p>
+      <p className="brain-muted">{messages.savingNote}</p>
       <div className="proposal-decision">
         <button
           type="submit"
           className="connection-primary-action"
           disabled={props.busy}
         >
-          Save for review
+          {shared.saveForReview}
         </button>
         <button
           type="button"
@@ -153,7 +215,7 @@ export function ScenarioEditor(props: {
           disabled={props.busy}
           onClick={props.onCancel}
         >
-          Cancel
+          {shared.cancel}
         </button>
       </div>
     </form>
@@ -172,8 +234,22 @@ function ScenarioFields(props: {
   readonly onFocus: (id: string) => void;
   readonly onRemove: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { draft } = props;
   const id = scenarioFieldId(draft);
+  const roleItems = SCENARIO_ROLES.map((role) => ({
+    value: role,
+    label: messages.role[role],
+  }));
+  const kindItems = CRITERION_KINDS.map((kind) => ({
+    value: kind,
+    label: criterionKindLabel(kind),
+  }));
+  const outcomeItems = EVAL_OUTCOMES.map((outcome) => ({
+    value: outcome,
+    label: outcomeLabel(outcome),
+  }));
   const set = (change: Partial<ScenarioDraft>): void =>
     props.onChange({ ...draft, ...change });
   const known = props.choices.some(
@@ -186,8 +262,8 @@ function ScenarioFields(props: {
           {
             value: draft.sender,
             label: props.loadingSenders
-              ? "The contact that it names now"
-              : "A contact that is no longer verified",
+              ? messages.currentContact
+              : messages.unverifiedContact,
           },
         ]),
     ...props.choices.map((choice) => ({
@@ -203,10 +279,10 @@ function ScenarioFields(props: {
     });
   return (
     <fieldset className="brain-scenario brain-scenario-fields">
-      <legend>Scenario {props.number}</legend>
+      <legend>{messages.scenario(props.number)}</legend>
       <div className="brain-form-row">
         <div>
-          <label htmlFor={`${id}-title`}>Title</label>
+          <label htmlFor={`${id}-title`}>{messages.title}</label>
           <input
             id={`${id}-title`}
             required
@@ -216,9 +292,9 @@ function ScenarioFields(props: {
           />
         </div>
         <div>
-          <label htmlFor={`${id}-role`}>What it checks</label>
+          <label htmlFor={`${id}-role`}>{messages.whatItChecks}</label>
           <Select.Root
-            items={SCENARIO_ROLES}
+            items={roleItems}
             value={draft.role}
             onValueChange={(value) => {
               if (value !== null)
@@ -229,7 +305,7 @@ function ScenarioFields(props: {
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              {SCENARIO_ROLES.map((item) => (
+              {roleItems.map((item) => (
                 <Select.Item key={item.value} value={item.value}>
                   {item.label}
                 </Select.Item>
@@ -239,7 +315,7 @@ function ScenarioFields(props: {
         </div>
       </div>
       <div>
-        <label htmlFor={`${id}-sender`}>The message is from</label>
+        <label htmlFor={`${id}-sender`}>{messages.from}</label>
         <Select.Root
           required
           items={senderItems}
@@ -250,7 +326,7 @@ function ScenarioFields(props: {
             id={`${id}-sender`}
             aria-describedby={`${id}-sender-hint`}
           >
-            <Select.Value placeholder="Choose a verified contact" />
+            <Select.Value placeholder={messages.chooseContact} />
           </Select.Trigger>
           <Select.Popup>
             {senderItems.map((item) => (
@@ -262,14 +338,14 @@ function ScenarioFields(props: {
         </Select.Root>
         <span className="brain-muted" id={`${id}-sender-hint`}>
           {props.loadingSenders
-            ? "Reading the verified contacts of this mailbox."
+            ? messages.readingContacts
             : known || draft.sender === ""
-              ? "Only a verified contact of this mailbox can be the sender."
-              : "This scenario cannot run until you choose a verified contact."}
+              ? messages.onlyVerified
+              : messages.chooseToRun}
         </span>
       </div>
       <div>
-        <label htmlFor={`${id}-subject`}>Subject</label>
+        <label htmlFor={`${id}-subject`}>{messages.subject}</label>
         <input
           id={`${id}-subject`}
           required
@@ -279,7 +355,7 @@ function ScenarioFields(props: {
         />
       </div>
       <div>
-        <label htmlFor={`${id}-body`}>Message</label>
+        <label htmlFor={`${id}-body`}>{messages.message}</label>
         <textarea
           id={`${id}-body`}
           required
@@ -291,7 +367,7 @@ function ScenarioFields(props: {
       </div>
       <div className="brain-form-row">
         <div>
-          <label htmlFor={`${id}-arrives`}>Arrives</label>
+          <label htmlFor={`${id}-arrives`}>{messages.arrives}</label>
           <input
             id={`${id}-arrives`}
             type="datetime-local"
@@ -301,7 +377,7 @@ function ScenarioFields(props: {
           />
         </div>
         <div>
-          <label htmlFor={`${id}-timezone`}>Time zone</label>
+          <label htmlFor={`${id}-timezone`}>{messages.timeZone}</label>
           <input
             id={`${id}-timezone`}
             required
@@ -311,22 +387,22 @@ function ScenarioFields(props: {
             onChange={(event) => set({ timezone: event.target.value })}
           />
           <span className="brain-muted" id={`${id}-timezone-hint`}>
-            For example, Australia/Sydney.
+            {shared.timezoneExample}
           </span>
         </div>
       </div>
       <fieldset className="brain-criteria-fields">
-        <legend>Expected results</legend>
+        <legend>{messages.expectedResults}</legend>
         {draft.criteria.map((criterion, index) => (
           <div key={criterion.criterionId} className="brain-criterion-row">
             <label
               className="visually-hidden"
               htmlFor={`${id}-kind-${criterion.criterionId}`}
             >
-              Kind of expected result {index + 1}
+              {messages.resultKind(index + 1)}
             </label>
             <Select.Root
-              items={CRITERION_KIND_ITEMS}
+              items={kindItems}
               value={criterion.kind}
               onValueChange={(value) => {
                 const kind = CRITERION_KINDS.find((entry) => entry === value);
@@ -338,9 +414,9 @@ function ScenarioFields(props: {
                 <Select.Value />
               </Select.Trigger>
               <Select.Popup>
-                {CRITERION_KINDS.map((kind) => (
-                  <Select.Item key={kind} value={kind}>
-                    {criterionKindLabel(kind)}
+                {kindItems.map((item) => (
+                  <Select.Item key={item.value} value={item.value}>
+                    {item.label}
                   </Select.Item>
                 ))}
               </Select.Popup>
@@ -349,11 +425,11 @@ function ScenarioFields(props: {
               className="visually-hidden"
               htmlFor={`${id}-value-${criterion.criterionId}`}
             >
-              Expected result {index + 1}
+              {messages.result(index + 1)}
             </label>
             {criterion.kind === "outcome" ? (
               <Select.Root
-                items={OUTCOME_ITEMS}
+                items={outcomeItems}
                 value={criterion.expected}
                 onValueChange={(value) => {
                   const expected = EVAL_OUTCOMES.find(
@@ -367,9 +443,9 @@ function ScenarioFields(props: {
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {EVAL_OUTCOMES.map((outcome) => (
-                    <Select.Item key={outcome} value={outcome}>
-                      {outcomeLabel(outcome)}
+                  {outcomeItems.map((item) => (
+                    <Select.Item key={item.value} value={item.value}>
+                      {item.label}
                     </Select.Item>
                   ))}
                 </Select.Popup>
@@ -379,7 +455,7 @@ function ScenarioFields(props: {
                 id={`${id}-value-${criterion.criterionId}`}
                 required
                 maxLength={200}
-                placeholder="Words of the reply"
+                placeholder={messages.replyWords}
                 value={criterion.text}
                 onChange={(event) =>
                   setCriterion(index, {
@@ -393,7 +469,7 @@ function ScenarioFields(props: {
               type="button"
               className="secondary"
               disabled={props.disabled || draft.criteria.length === 1}
-              aria-label={`Remove expected result ${String(index + 1)} of scenario ${String(props.number)}`}
+              aria-label={messages.removeResult(index + 1, props.number)}
               onClick={() => {
                 props.onFocus(`${id}-add-result`);
                 set({
@@ -401,7 +477,7 @@ function ScenarioFields(props: {
                 });
               }}
             >
-              Remove
+              {messages.remove}
             </button>
           </div>
         ))}
@@ -417,7 +493,7 @@ function ScenarioFields(props: {
               set({ criteria: [...draft.criteria, added] });
             }}
           >
-            Add an expected result
+            {messages.addResult}
           </button>
         </div>
       </fieldset>
@@ -429,7 +505,7 @@ function ScenarioFields(props: {
             disabled={props.disabled}
             onClick={props.onRemove}
           >
-            Remove scenario {props.number}
+            {messages.removeScenario(props.number)}
           </button>
         </div>
       ) : null}

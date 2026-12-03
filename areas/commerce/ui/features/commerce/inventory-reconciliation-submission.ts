@@ -10,6 +10,8 @@ import {
   type ReconcileCommerceInventoryV1,
 } from "@kiji-kinetics/commerce-client";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 export type ReconciliationScope = Readonly<{
   userId: string;
@@ -41,9 +43,7 @@ export function readReconciliationSubmission(
     !isNormalizedText(raw.idempotencyKey) ||
     !isRecord(raw.body)
   )
-    throw new Error(
-      "The pending stock update could not be restored. Keep this tab open and contact support.",
-    );
+    throw new Error(reconciliationText().notRestored);
   const value = raw.body;
   if (
     !isPositiveInteger(value.merchantRevision) ||
@@ -52,12 +52,10 @@ export function readReconciliationSubmission(
     !isNormalizedText(value.requestedAt) ||
     !Number.isFinite(Date.parse(value.requestedAt))
   )
-    throw new Error(
-      "The pending stock update is invalid. Keep this tab open and contact support.",
-    );
+    throw new Error(reconciliationText().invalid);
   const change = parseInventoryReconciliationChange(value.change);
   if (change.kind !== scope.kind)
-    throw new Error("The pending stock update does not match this operation.");
+    throw new Error(reconciliationText().mismatch);
   return {
     idempotencyKey: raw.idempotencyKey,
     body: {
@@ -79,9 +77,7 @@ export function storeReconciliationSubmission(
   const encoded = JSON.stringify(submission);
   sessionStorage.setItem(key, encoded);
   if (sessionStorage.getItem(key) !== encoded)
-    throw new Error(
-      "This browser could not save the stock update for recovery. Enable tab storage before submitting.",
-    );
+    throw new Error(reconciliationText().notStored);
 }
 
 export function clearReconciliationSubmission(
@@ -111,6 +107,10 @@ export function reconciliationFailure(
   } catch {
     return { kind: "uncertain" };
   }
+}
+
+function reconciliationText(): StockText["reconciliation"] {
+  return STOCK_MESSAGES[portalLanguage()].reconciliation;
 }
 
 function storageKey(scope: ReconciliationScope): string {

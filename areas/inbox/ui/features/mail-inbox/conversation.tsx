@@ -1,7 +1,10 @@
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
-import { EMAIL_REPLY_DECISION } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/decision-labels";
+import { EMAIL_REPLY_DECISION_TEXT } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/decision-labels";
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { inboxText } from "./inbox-messages";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   takesNoReplies,
@@ -44,6 +47,160 @@ import {
   senderParts,
   type MailThreadDraft,
 } from "./thread";
+
+const CONVERSATION_TEXT = defineMessages({
+  en: {
+    unexpectedWork: "Conversation work returned an unexpected response.",
+    otherConversation:
+      "This reply belongs to a different conversation. Refresh conversation work.",
+    stillSyncing: "Your last change is still syncing. Save again in a moment.",
+    notConfirmed:
+      "Gmail did not confirm this send. Kiji Pantry does not retry it. Check the exact message in Gmail first.",
+    notSentYet: "Gmail does not show this reply as sent yet.",
+    checkSendState: "Check send state in Gmail",
+    fetchingDraft: "Fetching the current draft from Gmail…",
+    to: (address: string) => `To ${address}`,
+    selectIt: "Select it",
+    changeIt: "Change it",
+    youEdited: "You edited this draft.",
+    personNotConfirmed:
+      "Gmail did not confirm this send. Kiji Pantry does not retry it. Check the thread in Gmail.",
+    replyFailed: "The reply did not go. Try again.",
+    replyTo: (name: string) => `Reply to ${name}`,
+    continueReply: "Continue your reply",
+    noSubject: "(no subject)",
+    loadGmailVersion: "Load the Gmail version",
+    sources: "Sources",
+    subject: "Subject",
+    expires: "Expires",
+    changeCancels:
+      "A changed recipient, subject or thread in Gmail cancels this draft.",
+    activity: "Activity and receipts",
+    assignments: "Assignments",
+    noAssignments: "No assignments recorded.",
+    recentAssignments: "Showing the 20 most recent assignments.",
+    replies: "Replies",
+    noReplies: "No reply proposals recorded.",
+    recentReplies: "Showing the 20 most recent proposals.",
+    details: "Conversation details",
+    loadingWork: "Loading conversation work…",
+    senderTakesNoReplies: "This sender does not take replies.",
+    lifecycle: (label: string) => `${label}.`,
+    gone: {
+      missing: "The Gmail draft is gone, so there is nothing to approve.",
+      unsupported:
+        "The Gmail draft gained an attachment or rich content, which cancelled this draft reply.",
+      changed:
+        "A recipient, subject or thread changed in Gmail, which cancelled this draft reply.",
+      expired: "This draft reply expired before approval.",
+    },
+    pending: {
+      approve: "Sending the reply…",
+      save: "Saving the draft…",
+      reject: "Rejecting the draft…",
+      resolve: "Checking Gmail…",
+    },
+    version: (version: number) => ` · Version ${version}`,
+    gmailReceipt: (id: string) => `Gmail receipt ${id}`,
+    gmailConfirmed: "Gmail confirmed the send ·",
+    started: "Started",
+    finished: "Finished",
+    assignment: {
+      assigned: "Assigned",
+      running: "Running",
+      completed: "Completed",
+      cancelled: "Cancelled",
+      failed: "Failed",
+      budget_exhausted: "Budget exhausted",
+    } satisfies Record<MailWorkAssignment["kind"], string>,
+    caseState: {
+      open: "Case open",
+      waiting: "Waiting for approval",
+    } satisfies Record<MailWorkCaseState["kind"], string>,
+    workFailed: "Conversation work could not be loaded. Refresh to try again.",
+    reviewFailed: "The email review action could not be completed. Try again.",
+  },
+  ja: {
+    unexpectedWork: "会話の作業の読み込みで、予期しない応答がありました。",
+    otherConversation:
+      "この返信は別の会話のものです。会話の作業を更新してください。",
+    stillSyncing:
+      "最後の変更をまだ同期しています。少し待ってから、もう一度保存してください。",
+    notConfirmed:
+      "Gmail はこの送信を確認できませんでした。Kiji Pantry は再送しません。まず Gmail で該当のメッセージを確認してください。",
+    notSentYet: "Gmail では、この返信はまだ送信済みになっていません。",
+    checkSendState: "Gmail で送信状態を確認",
+    fetchingDraft: "Gmail から最新の下書きを取得中…",
+    to: (address) => `宛先: ${address}`,
+    selectIt: "選択する",
+    changeIt: "変更する",
+    youEdited: "この下書きは編集済みです。",
+    personNotConfirmed:
+      "Gmail はこの送信を確認できませんでした。Kiji Pantry は再送しません。Gmail でスレッドを確認してください。",
+    replyFailed: "返信を送信できませんでした。もう一度お試しください。",
+    replyTo: (name) => `${name} に返信`,
+    continueReply: "返信の続きを書く",
+    noSubject: "（件名なし）",
+    loadGmailVersion: "Gmail の版を読み込む",
+    sources: "参照元",
+    subject: "件名",
+    expires: "期限",
+    changeCancels:
+      "Gmail で宛先、件名、スレッドを変えると、この下書きは取り消されます。",
+    activity: "アクティビティと受領記録",
+    assignments: "割り当て",
+    noAssignments: "割り当ての記録はありません。",
+    recentAssignments: "最新の割り当て20件を表示しています。",
+    replies: "返信",
+    noReplies: "返信の提案の記録はありません。",
+    recentReplies: "最新の提案20件を表示しています。",
+    details: "会話の詳細",
+    loadingWork: "会話の作業を読み込み中…",
+    senderTakesNoReplies: "この送信者には返信できません。",
+    lifecycle: (label) => `${label}。`,
+    gone: {
+      missing: "Gmail の下書きがないため、承認するものはありません。",
+      unsupported:
+        "Gmail の下書きに添付ファイルか装飾された内容が加わったため、この返信の下書きは取り消されました。",
+      changed:
+        "Gmail で宛先、件名、スレッドのいずれかが変わったため、この返信の下書きは取り消されました。",
+      expired: "この返信の下書きは、承認の前に期限が切れました。",
+    },
+    pending: {
+      approve: "返信を送信中…",
+      save: "下書きを保存中…",
+      reject: "下書きを却下中…",
+      resolve: "Gmail を確認中…",
+    },
+    version: (version) => ` · バージョン ${version}`,
+    gmailReceipt: (id) => `Gmail の受領番号 ${id}`,
+    gmailConfirmed: "Gmail が送信を確認しました ·",
+    started: "開始",
+    finished: "終了",
+    assignment: {
+      assigned: "割り当て済み",
+      running: "実行中",
+      completed: "完了",
+      cancelled: "キャンセル済み",
+      failed: "失敗",
+      budget_exhausted: "予算切れ",
+    },
+    caseState: {
+      open: "ケース対応中",
+      waiting: "承認待ち",
+    },
+    workFailed:
+      "会話の作業を読み込めませんでした。更新して再試行してください。",
+    reviewFailed:
+      "メールの確認の操作を完了できませんでした。もう一度お試しください。",
+  },
+});
+
+type ConversationText = (typeof CONVERSATION_TEXT)["en"];
+
+function conversationText(): ConversationText {
+  return CONVERSATION_TEXT[portalLanguage()];
+}
 
 type Load<T> =
   | Readonly<{ kind: "loading" }>
@@ -147,7 +304,10 @@ export class MailConversation extends React.Component<Props, State> {
     claimFocus: null,
     editorBody: null,
   };
-  private actions = createEmailReviewActions(this.props.organisationId);
+  private actions = createEmailReviewActions(
+    this.props.organisationId,
+    portalLanguage,
+  );
   private request: AbortController | null = null;
   private root = React.createRef<HTMLDivElement>();
   private scroller = React.createRef<HTMLDivElement>();
@@ -250,7 +410,7 @@ export class MailConversation extends React.Component<Props, State> {
       );
       if (request.signal.aborted) return null;
       if (result.kind !== "work" || result.threadId !== this.props.threadId)
-        throw new Error("Conversation work returned an unexpected response.");
+        throw new Error(conversationText().unexpectedWork);
       work = result.work;
     } catch (error) {
       if (!request.signal.aborted)
@@ -273,14 +433,13 @@ export class MailConversation extends React.Component<Props, State> {
         this.props.organisationId,
         proposalId,
         request.signal,
+        portalLanguage(),
       );
       if (
         result.kind === "current" &&
         result.proposal.gmailThreadId !== this.props.threadId
       )
-        throw new Error(
-          "This reply belongs to a different conversation. Refresh conversation work.",
-        );
+        throw new Error(conversationText().otherConversation);
       draft = { kind: "ready", proposalId, result };
     } catch (error) {
       draft = { kind: "failed", proposalId, message: reviewProblem(error) };
@@ -409,7 +568,7 @@ export class MailConversation extends React.Component<Props, State> {
       this.setState({
         mutation: {
           kind: "failed",
-          message: "Your last change is still syncing. Save again in a moment.",
+          message: conversationText().stillSyncing,
           stale: false,
         },
       });
@@ -573,6 +732,7 @@ export class MailConversation extends React.Component<Props, State> {
   private renderUnconfirmed = (reply: MailWorkReply): React.ReactNode => {
     if (reply.state.kind !== "send_indeterminate") return null;
     const settled = this.state.settled;
+    const text = conversationText();
     return (
       <section
         key={reply.proposalId}
@@ -586,17 +746,12 @@ export class MailConversation extends React.Component<Props, State> {
           data-mail-outcome
           tabIndex={-1}
         >
-          Send not confirmed
+          {inboxText().sendNotConfirmed}
         </h3>
-        <p>
-          Gmail did not confirm this send. Kiji Pantry does not retry it.
-          Check the exact message in Gmail first.
-        </p>
+        <p>{text.notConfirmed}</p>
         {settled?.proposalId === reply.proposalId &&
         settled.change === "resolve" ? (
-          <p className="mail-inbox-note">
-            Gmail does not show this reply as sent yet.
-          </p>
+          <p className="mail-inbox-note">{text.notSentYet}</p>
         ) : null}
         {this.props.canManage ? (
           <button
@@ -604,7 +759,7 @@ export class MailConversation extends React.Component<Props, State> {
             onClick={this.resolve.bind(this, reply)}
             disabled={this.state.mutation.kind === "running"}
           >
-            Check send state in Gmail
+            {text.checkSendState}
           </button>
         ) : null}
       </section>
@@ -613,20 +768,22 @@ export class MailConversation extends React.Component<Props, State> {
 
   private renderDraft(): React.ReactNode {
     const { work, draft, mutation } = this.state;
+    const text = conversationText();
+    const words = inboxText();
     if (
       draft.kind === "loading" ||
       (draft.kind === "none" &&
         work.kind === "loading" &&
         this.props.draftExpected)
     )
-      return <p role="status">Fetching the current draft from Gmail…</p>;
+      return <p role="status">{text.fetchingDraft}</p>;
     if (draft.kind === "none") return null;
     if (draft.kind === "failed")
       return (
         <div className="mail-conversation-problem">
           <p role="alert">{draft.message}</p>
           <button type="button" onClick={this.retry}>
-            Try again
+            {words.tryAgain}
           </button>
         </div>
       );
@@ -655,9 +812,9 @@ export class MailConversation extends React.Component<Props, State> {
           data-mail-outcome
           tabIndex={-1}
         >
-          Suggested reply
+          {words.suggestedReply}
         </h3>
-        <p className="mail-draft-to">To {proposal.to}</p>
+        <p className="mail-draft-to">{text.to(proposal.to)}</p>
         {draft.kind === "editing" ? (
           <ReplyDraftEditor
             ref={this.replyEditor}
@@ -678,6 +835,7 @@ export class MailConversation extends React.Component<Props, State> {
           />
         )}
         <ClaimSummary
+          language={portalLanguage()}
           claims={claims}
           open={this.state.traceOpen}
           controls={traceId}
@@ -685,6 +843,7 @@ export class MailConversation extends React.Component<Props, State> {
         />
         {this.state.traceOpen && claims.length > 0 ? (
           <ClaimTrace
+            language={portalLanguage()}
             id={traceId}
             claims={claims}
             sources={sources}
@@ -699,18 +858,17 @@ export class MailConversation extends React.Component<Props, State> {
               !this.props.canManage
                 ? null
                 : {
-                    label: draft.kind === "editing" ? "Select it" : "Change it",
+                    label:
+                      draft.kind === "editing" ? text.selectIt : text.changeIt,
                     run: this.editClaim,
                   }
             }
           />
         ) : null}
         {proposal.bodyEdited || proposal.version > 1 ? (
-          <p className="mail-inbox-note">You edited this draft.</p>
+          <p className="mail-inbox-note">{text.youEdited}</p>
         ) : (
-          <p className="mail-inbox-note">
-            Not sent. It waits for your approval.
-          </p>
+          <p className="mail-inbox-note">{words.waitsForApproval}</p>
         )}
       </section>
     );
@@ -743,21 +901,24 @@ export class MailConversation extends React.Component<Props, State> {
     const address = this.personReplyAddress();
     if (address === null || takesNoReplies(address)) return null;
     const recipient = this.replyRecipient(address);
+    const text = conversationText();
     const problem =
       personSend === "unconfirmed" ? (
         <p role="alert" className="mail-reply-problem">
-          Gmail did not confirm this send. Kiji Pantry does not retry it.
-          Check the thread in Gmail.
+          {text.personNotConfirmed}
         </p>
       ) : personSend === "failed" ? (
         <p role="alert" className="mail-reply-problem">
-          The reply did not go. Try again.
+          {text.replyFailed}
         </p>
       ) : null;
     return (
       <>
         {personReplyOpen ? null : (
-          <section className="mail-reply-closed" aria-label="Your reply">
+          <section
+            className="mail-reply-closed"
+            aria-label={inboxText().yourReply}
+          >
             {problem}
             <button
               type="button"
@@ -767,8 +928,8 @@ export class MailConversation extends React.Component<Props, State> {
               <Reply size={16} aria-hidden="true" />
               <span className="mail-reply-open-label">
                 {personReply.trim() === ""
-                  ? `Reply to ${recipient.name}`
-                  : "Continue your reply"}
+                  ? text.replyTo(recipient.name)
+                  : text.continueReply}
               </span>
               {personReply.trim() === "" ? null : (
                 <span className="mail-reply-open-preview">{personReply}</span>
@@ -806,7 +967,7 @@ export class MailConversation extends React.Component<Props, State> {
   /** Gmail keeps the reply in the thread, under the thread's subject. */
   private replySubject(): string {
     const subject = this.props.messages[0]?.subject.trim() ?? "";
-    if (subject === "") return "(no subject)";
+    if (subject === "") return conversationText().noSubject;
     return /^re:/iu.test(subject) ? subject : `Re: ${subject}`;
   }
 
@@ -915,6 +1076,8 @@ export class MailConversation extends React.Component<Props, State> {
       (editing || (draft.kind === "ready" && draft.result.kind === "current"));
     if (!actions && mutation.kind === "idle") return null;
     const busy = mutation.kind === "running";
+    const words = inboxText();
+    const decision = EMAIL_REPLY_DECISION_TEXT[portalLanguage()].decision;
     return (
       <div className="mail-draft-bar">
         {mutation.kind === "failed" ? (
@@ -924,7 +1087,7 @@ export class MailConversation extends React.Component<Props, State> {
         mutation.stale &&
         this.props.canManage ? (
           <button type="button" onClick={this.reloadSharedDraft}>
-            Load the Gmail version
+            {conversationText().loadGmailVersion}
           </button>
         ) : null}
         {mutation.kind === "running" ? (
@@ -934,7 +1097,7 @@ export class MailConversation extends React.Component<Props, State> {
           <div
             className="mail-draft-actions"
             role="group"
-            aria-label="Draft reply actions"
+            aria-label={words.draftReplyActions}
           >
             {editing ? (
               <>
@@ -944,17 +1107,17 @@ export class MailConversation extends React.Component<Props, State> {
                   onClick={this.saveSharedDraft}
                   disabled={busy}
                 >
-                  Save draft
+                  {words.saveDraft}
                 </button>
                 <button type="button" onClick={this.cancelEdit} disabled={busy}>
-                  Close
+                  {words.close}
                 </button>
               </>
             ) : (
               <DecisionButtons
                 disabled={busy}
                 allow={{
-                  label: EMAIL_REPLY_DECISION.sendLabel,
+                  label: decision.sendLabel,
                   className: "connection-primary-action",
                   onSelect: this.approve,
                 }}
@@ -965,11 +1128,11 @@ export class MailConversation extends React.Component<Props, State> {
                     onClick={this.startEdit}
                     disabled={busy}
                   >
-                    Edit
+                    {words.edit}
                   </button>
                 }
                 refuse={{
-                  label: EMAIL_REPLY_DECISION.discardLabel,
+                  label: decision.discardLabel,
                   onSelect: this.reject,
                 }}
               />
@@ -993,8 +1156,9 @@ export class MailConversation extends React.Component<Props, State> {
       return null;
     return (
       <section className="mail-details-section">
-        <h4>Sources</h4>
+        <h4>{conversationText().sources}</h4>
         <MailDraftSources
+          language={portalLanguage()}
           sources={draft.result.sources}
           active={this.state.activeSource}
           links={{
@@ -1020,28 +1184,27 @@ export class MailConversation extends React.Component<Props, State> {
     )
       return null;
     const proposal = draft.result.proposal;
+    const text = conversationText();
     return (
       // The facts of the suggested reply below: it has one name.
       <section className="mail-details-section">
         <dl className="mail-details-facts">
           <div>
-            <dt>Subject</dt>
+            <dt>{text.subject}</dt>
             <dd>{proposal.subject}</dd>
           </div>
           <div>
-            <dt>Expires</dt>
+            <dt>{text.expires}</dt>
             <dd>{formatAbsoluteTime(proposal.expiresAt)}</dd>
           </div>
         </dl>
-        <p className="mail-inbox-note">
-          A changed recipient, subject or thread in Gmail cancels this draft.
-        </p>
+        <p className="mail-inbox-note">{text.changeCancels}</p>
         <a
           href={`https://mail.google.com/mail/#all/${encodeURIComponent(proposal.gmailThreadId)}`}
           target="_blank"
           rel="noreferrer"
         >
-          Open in Gmail
+          {inboxText().openInGmail}
         </a>
       </section>
     );
@@ -1086,7 +1249,7 @@ export class MailConversation extends React.Component<Props, State> {
             ref={this.correctionButton}
             onClick={this.startCorrection}
           >
-            Correct purchasing link
+            {inboxText().correctPurchasingLink}
           </button>
         )}
       </section>
@@ -1094,32 +1257,31 @@ export class MailConversation extends React.Component<Props, State> {
   }
 
   private renderActivity(work: LinkedWork): React.ReactNode {
+    const text = conversationText();
     return (
       <section className="mail-details-section">
-        <h4>Activity and receipts</h4>
-        <h5>Assignments</h5>
+        <h4>{text.activity}</h4>
+        <h5>{text.assignments}</h5>
         {work.assignments.length === 0 ? (
-          <p className="mail-inbox-note">No assignments recorded.</p>
+          <p className="mail-inbox-note">{text.noAssignments}</p>
         ) : (
           <ul className="mail-work-list">
-            {work.assignments.map(renderAssignment)}
+            {work.assignments.map(renderAssignment.bind(null, text))}
           </ul>
         )}
         {work.moreAssignments ? (
-          <p className="mail-inbox-note">
-            Showing the 20 most recent assignments.
-          </p>
+          <p className="mail-inbox-note">{text.recentAssignments}</p>
         ) : null}
-        <h5>Replies</h5>
+        <h5>{text.replies}</h5>
         {work.replies.length === 0 ? (
-          <p className="mail-inbox-note">No reply proposals recorded.</p>
+          <p className="mail-inbox-note">{text.noReplies}</p>
         ) : (
-          <ul className="mail-work-list">{work.replies.map(renderReply)}</ul>
+          <ul className="mail-work-list">
+            {work.replies.map(renderReply.bind(null, text))}
+          </ul>
         )}
         {work.moreReplies ? (
-          <p className="mail-inbox-note">
-            Showing the 20 most recent proposals.
-          </p>
+          <p className="mail-inbox-note">{text.recentReplies}</p>
         ) : null}
       </section>
     );
@@ -1135,6 +1297,7 @@ export class MailConversation extends React.Component<Props, State> {
     const draft = this.renderDraft();
     const reply = draft ?? this.renderPersonReply();
     const bar = this.renderBar();
+    const text = conversationText();
     return (
       <div
         className="mail-conversation"
@@ -1157,17 +1320,14 @@ export class MailConversation extends React.Component<Props, State> {
             <div className="mail-conversation-problem">
               <p role="alert">{work.message}</p>
               <button type="button" onClick={this.retry}>
-                Try again
+                {inboxText().tryAgain}
               </button>
             </div>
           ) : null}
           {this.renderSettled(linked)}
           {linked?.replies.map(this.renderUnconfirmed)}
           {sources}
-          <section
-            className="mail-case-details"
-            aria-label="Conversation details"
-          >
+          <section className="mail-case-details" aria-label={text.details}>
             {this.renderDraftFacts()}
             {this.renderSender()}
             {/* A suggested reply with its actions says that it waits. */}
@@ -1180,7 +1340,7 @@ export class MailConversation extends React.Component<Props, State> {
           </section>
           {work.kind === "loading" ? (
             <p className="mail-inbox-status" role="status">
-              Loading conversation work…
+              {text.loadingWork}
             </p>
           ) : null}
           {correction}
@@ -1199,7 +1359,7 @@ export class MailConversation extends React.Component<Props, State> {
         )}
         {reply === null && takesNoReplies(this.personReplyAddress() ?? "") ? (
           <p className="mail-inbox-note mail-no-reply">
-            This sender does not take replies.
+            {text.senderTakesNoReplies}
           </p>
         ) : null}
       </div>
@@ -1217,16 +1377,17 @@ function waitingReply(work: MailInboxWork): MailWorkReply | null {
 }
 
 function settledNotice(state: MailWorkReplyState): string | null {
+  const words = inboxText();
   switch (state.kind) {
     case "awaiting_approval":
     case "send_indeterminate":
       return null;
     case "sent":
-      return "Reply sent.";
+      return words.replySent;
     case "rejected":
-      return "Draft rejected.";
+      return words.draftRejected;
     case "approved":
-      return "Reply approved.";
+      return words.replyApproved;
     case "draft_creation_indeterminate":
     case "proposal_missing":
     case "expired":
@@ -1235,7 +1396,9 @@ function settledNotice(state: MailWorkReplyState): string | null {
     case "operator_attested_present":
     case "operator_attested_absent":
     case "invalidated":
-      return `${emailReplyLifecycleLabel(state.kind)}.`;
+      return conversationText().lifecycle(
+        emailReplyLifecycleLabel(state.kind, portalLanguage()),
+      );
     default:
       return assertNever(state);
   }
@@ -1244,46 +1407,53 @@ function settledNotice(state: MailWorkReplyState): string | null {
 function goneDraftNotice(
   result: Exclude<EmailReplyPreviewResult, CurrentDraft>,
 ): string {
+  const text = conversationText().gone;
   switch (result.kind) {
     case "proposal_missing":
-      return "The Gmail draft is gone, so there is nothing to approve.";
+      return text.missing;
     case "invalidated":
       return result.reason === "unsupported_content"
-        ? "The Gmail draft gained an attachment or rich content, which cancelled this draft reply."
-        : "A recipient, subject or thread changed in Gmail, which cancelled this draft reply.";
+        ? text.unsupported
+        : text.changed;
     case "expired":
-      return "This draft reply expired before approval.";
+      return text.expired;
     default:
       return assertNever(result);
   }
 }
 
 function pendingMessage(change: Change): string {
+  const text = conversationText().pending;
   switch (change) {
     case "approve":
-      return "Sending the reply…";
+      return text.approve;
     case "edit":
     case "correct":
-      return "Saving the draft…";
+      return text.save;
     case "reject":
-      return "Rejecting the draft…";
+      return text.reject;
     case "resolve":
-      return "Checking Gmail…";
+      return text.resolve;
     default:
       return assertNever(change);
   }
 }
 
-function renderReply(reply: MailWorkReply): React.ReactNode {
+function renderReply(
+  text: ConversationText,
+  reply: MailWorkReply,
+): React.ReactNode {
   return (
     <li key={reply.proposalId} className="mail-work-reply">
       <p>
-        <strong>{emailReplyLifecycleLabel(reply.state.kind)}</strong> · Version{" "}
-        {reply.version}
+        <strong>
+          {emailReplyLifecycleLabel(reply.state.kind, portalLanguage())}
+        </strong>
+        {text.version(reply.version)}
       </p>
       {reply.state.kind === "sent" ? (
-        <p title={`Gmail receipt ${reply.state.providerMessageId}`}>
-          Gmail confirmed the send ·{" "}
+        <p title={text.gmailReceipt(reply.state.providerMessageId)}>
+          {text.gmailConfirmed}{" "}
           <time dateTime={new Date(reply.state.sentAt).toISOString()}>
             {formatAbsoluteTime(reply.state.sentAt)}
           </time>
@@ -1293,13 +1463,16 @@ function renderReply(reply: MailWorkReply): React.ReactNode {
   );
 }
 
-function renderAssignment(assignment: MailWorkAssignment): React.ReactNode {
+function renderAssignment(
+  text: ConversationText,
+  assignment: MailWorkAssignment,
+): React.ReactNode {
   return (
     <li key={assignment.assignmentId}>
-      <strong>{assignmentLabel(assignment)}</strong>
+      <strong>{text.assignment[assignment.kind]}</strong>
       {assignment.kind !== "assigned" ? (
         <p className="mail-inbox-note">
-          {assignment.kind === "running" ? "Started" : "Finished"}{" "}
+          {assignment.kind === "running" ? text.started : text.finished}{" "}
           <time
             dateTime={new Date(
               assignment.kind === "running"
@@ -1319,48 +1492,20 @@ function renderAssignment(assignment: MailWorkAssignment): React.ReactNode {
   );
 }
 
-function assignmentLabel(assignment: MailWorkAssignment): string {
-  switch (assignment.kind) {
-    case "assigned":
-      return "Assigned";
-    case "running":
-      return "Running";
-    case "completed":
-      return "Completed";
-    case "cancelled":
-      return "Cancelled";
-    case "failed":
-      return "Failed";
-    case "budget_exhausted":
-      return "Budget exhausted";
-    default:
-      return assertNever(assignment);
-  }
-}
-
 function waitsForApproval(state: MailWorkCaseState): boolean {
   return state.kind === "waiting";
 }
 
 function caseLabel(state: MailWorkCaseState): string {
-  switch (state.kind) {
-    case "open":
-      return "Case open";
-    case "waiting":
-      return "Waiting for approval";
-    default:
-      return assertNever(state);
-  }
+  return conversationText().caseState[state.kind];
 }
 
 function workError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Conversation work could not be loaded. Refresh to try again.";
+  return error instanceof Error ? error.message : conversationText().workFailed;
 }
 
 function reviewProblem(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "The email review action could not be completed. Try again.";
+    : conversationText().reviewFailed;
 }

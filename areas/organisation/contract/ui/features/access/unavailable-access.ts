@@ -1,4 +1,5 @@
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
+import { ACCESS_TRANSPORT_MESSAGES } from "./api";
 
 /** A page with no Access backend (a preview, or the public workflow demo):
  * a permission prompt opens in explain mode. */
@@ -16,7 +17,7 @@ function unavailable(): Promise<{
     ok: false,
     error: {
       kind: "network",
-      message: "Access is not available in this preview.",
+      message: ACCESS_TRANSPORT_MESSAGES.en.preview,
     },
   });
 }

@@ -6,7 +6,7 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { isRead, ok, type DemoArea } from "./answers";
-import { LOCATIONS, STOCKED } from "./catalogue";
+import { LOCATIONS, STOCKED, supplyName } from "./catalogue";
 import { DAY, iso } from "./clock";
 import { quantity } from "./generate/stock";
 import { openDeliveries } from "./purchasing";
@@ -159,7 +159,7 @@ function productionContext(
           row.locationId === LOCATIONS.shop.id,
       )?.available;
       return {
-        name: ingredient.name,
+        name: supplyName(ingredient),
         // A request counts a box or a bag in whole units.
         quantity:
           used.unit === "each"

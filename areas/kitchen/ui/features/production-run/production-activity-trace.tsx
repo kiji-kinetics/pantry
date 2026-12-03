@@ -24,6 +24,104 @@ import {
 import { blockerDescription, taskTime } from "./oven-logistics";
 import "@kiji-kinetics/ui/operations-trace.css";
 import "./production-activity-trace.css";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/** The group of the tasks that change equipment over, by its key. */
+const CHANGEOVERS = "Equipment changeovers";
+
+/** The words of the task trace. Task and step names come from the engine. */
+const MESSAGES = defineMessages({
+  en: {
+    unavailable:
+      "Task activity is unavailable in this retained simulation build.",
+    label: "Production activity",
+    activity: "Task activity",
+    simulation: "Simulation ·",
+    none: "No tasks have entered this run.",
+    unresolved:
+      "An execution outcome is unresolved. The simulation must reconcile its accepted state before it can continue.",
+    changeovers: CHANGEOVERS,
+    task: {
+      queued: "Queued",
+      waiting: "Waiting",
+      reserved: "Reserved",
+      completed: "Completed",
+      skipped: "Skipped after inspection",
+      recoveryRequired: "Recovery required",
+      recovery: (state: string) => `Recovery · ${state}`,
+      recoveryFailed: "Recovery failed",
+      failed: "Failed · resolved",
+      cancelled: "Cancelled",
+    },
+    execution: {
+      advancing: "In progress",
+      paused: "Paused",
+      "pause-requested": "Pause requested",
+      blocked: "Blocked",
+      "awaiting-inspection": "Awaiting inspection",
+      "stopped-at-limit": "Execution limit reached",
+      ready: "Ready",
+      completed: "Run ended",
+    },
+    change: (resource: string, from: string, to: string) =>
+      `Change ${resource} from ${from} to ${to}`,
+    capacity: (units: number) => `${units} capacity units`,
+    atRisk: "At risk",
+    time: "Time (seconds):",
+    atRiskOn: (appliance: string) => `At risk (${appliance}):`,
+    blockers: "Task blockers",
+    allocations: "Resource allocations",
+    prerequisites: "Prerequisites",
+    recorded: "Simulation result recorded",
+    inspect: "Inspect task",
+    reviewRecovery: "Review recovery",
+  },
+  ja: {
+    unavailable:
+      "この保存済みのシミュレーションビルドでは、作業の記録を表示できません。",
+    label: "製造の作業",
+    activity: "作業の記録",
+    simulation: "シミュレーション ·",
+    none: "この実行に入った作業はまだありません。",
+    unresolved:
+      "実行の結果が確定していません。シミュレーションを続ける前に、確定した状態と照合する必要があります。",
+    changeovers: "設備の段取り替え",
+    task: {
+      queued: "順番待ち",
+      waiting: "待ち",
+      reserved: "予約済み",
+      completed: "完了",
+      skipped: "検品後にスキップ",
+      recoveryRequired: "復旧が必要",
+      recovery: (state) => `復旧 · ${state}`,
+      recoveryFailed: "復旧に失敗",
+      failed: "失敗 · 解決済み",
+      cancelled: "取り消し",
+    },
+    execution: {
+      advancing: "進行中",
+      paused: "一時停止中",
+      "pause-requested": "一時停止を待っています",
+      blocked: "停止中",
+      "awaiting-inspection": "検品待ち",
+      "stopped-at-limit": "実行の上限に到達",
+      ready: "準備完了",
+      completed: "実行終了",
+    },
+    change: (resource, from, to) => `${resource}を${from}から${to}に切り替え`,
+    capacity: (units) => `容量${units}単位`,
+    atRisk: "要注意",
+    time: "時間(秒):",
+    atRiskOn: (appliance) => `要注意(${appliance}):`,
+    blockers: "作業を止めているもの",
+    allocations: "設備の割り当て",
+    prerequisites: "前提条件",
+    recorded: "シミュレーションの結果を記録しました",
+    inspect: "作業を確認",
+    reviewRecovery: "復旧を確認",
+  },
+});
 
 type Props = Readonly<{
   view: HostView;
@@ -34,17 +132,14 @@ type Props = Readonly<{
 
 /** The accepted simulation view owns every state. This component never dispatches work. */
 export function ProductionActivityTrace(props: Props): React.ReactNode {
+  const messages = MESSAGES[portalLanguage()];
   if (props.view.logistics.kind === "unavailable")
-    return (
-      <p>Task activity is unavailable in this retained simulation build.</p>
-    );
+    return <p>{messages.unavailable}</p>;
   const tasks = props.view.logistics.tasks;
   const groups = new Map<string, TaskView[]>();
   for (const task of tasks) {
     const groupId =
-      task.subject.kind === "workflow"
-        ? task.subject.instance
-        : "Equipment changeovers";
+      task.subject.kind === "workflow" ? task.subject.instance : CHANGEOVERS;
     const group = groups.get(groupId) ?? [];
     group.push(task);
     groups.set(groupId, group);
@@ -52,25 +147,22 @@ export function ProductionActivityTrace(props: Props): React.ReactNode {
   return (
     <Trace
       className="operations-trace production-activity-trace"
-      aria-label="Production activity"
+      aria-label={messages.label}
     >
       <p className="operations-trace-context">
-        Task activity{" "}
+        {messages.activity}{" "}
         <span>
-          Simulation ·{" "}
+          {messages.simulation}{" "}
           <span className="production-activity-seconds">
             {(props.view.time / 1_000_000).toFixed(1)}
           </span>{" "}
           s
         </span>
       </p>
-      {tasks.length === 0 && <p>No tasks have entered this run.</p>}
+      {tasks.length === 0 && <p>{messages.none}</p>}
       {Array.from(groups.entries()).map(renderGroup.bind(null, props))}
       {props.view.cells.some(unresolvedCell) && (
-        <p role="status">
-          An execution outcome is unresolved. The simulation must reconcile its
-          accepted state before it can continue.
-        </p>
+        <p role="status">{messages.unresolved}</p>
       )}
     </Trace>
   );
@@ -93,6 +185,7 @@ function renderGroup(
 }
 
 function groupTitle(identity: string): string {
+  if (identity === CHANGEOVERS) return MESSAGES[portalLanguage()].changeovers;
   const match = /^(.*)#(\d+)$/u.exec(identity);
   if (match)
     return `${displayName(match[1] ?? identity)} · ${Number(match[2]) + 1}`;
@@ -108,52 +201,49 @@ function unresolvedCell(cell: HostView["cells"][number]): boolean {
 }
 
 function taskLabel(task: TaskView, view: HostView): string {
+  const words = MESSAGES[portalLanguage()].task;
   switch (task.kind) {
     case "waiting":
-      return task.blockers.length === 0 ? "Queued" : "Waiting";
+      return task.blockers.length === 0 ? words.queued : words.waiting;
     case "reserved":
-      return "Reserved";
+      return words.reserved;
     case "executing":
       return executionLabel(view);
     case "completed":
-      return "Completed";
+      return words.completed;
     case "skipped":
-      return "Skipped after inspection";
+      return words.skipped;
     case "recovery-required":
-      return "Recovery required";
+      return words.recoveryRequired;
     case "recovering":
-      return `Recovery · ${executionLabel(view)}`;
+      return words.recovery(executionLabel(view));
     case "recovery-failed":
-      return "Recovery failed";
+      return words.recoveryFailed;
     case "failed":
-      return "Failed · resolved";
+      return words.failed;
     case "cancelled":
-      return "Cancelled";
+      return words.cancelled;
     default:
       return assertNever(task);
   }
 }
 function executionLabel(view: HostView): string {
-  switch (view.status.kind) {
+  const words = MESSAGES[portalLanguage()].execution;
+  const kind = view.status.kind;
+  switch (kind) {
     case "advancing":
     case "awaiting-execution":
-      return "In progress";
+      return words.advancing;
     case "paused":
-      return "Paused";
     case "pause-requested":
-      return "Pause requested";
     case "blocked":
-      return "Blocked";
     case "awaiting-inspection":
-      return "Awaiting inspection";
     case "stopped-at-limit":
-      return "Execution limit reached";
     case "ready":
-      return "Ready";
     case "completed":
-      return "Run ended";
+      return words[kind];
     default:
-      return assertNever(view.status.kind);
+      return assertNever(kind);
   }
 }
 function isAdvancing(view: HostView): boolean {
@@ -194,7 +284,11 @@ function taskTitle(task: TaskView): string {
     case "workflow":
       return displayName(task.subject.key);
     case "changeover":
-      return `Change ${task.subject.resource} from ${task.subject.from} to ${task.subject.to}`;
+      return MESSAGES[portalLanguage()].change(
+        task.subject.resource,
+        task.subject.from,
+        task.subject.to,
+      );
     default:
       return assertNever(task.subject);
   }
@@ -217,6 +311,7 @@ function prerequisiteLabel(
   return identity;
 }
 function renderTask(props: Props, task: TaskView): React.ReactNode {
+  const messages = MESSAGES[portalLanguage()];
   const status = taskStatus(task, props.view);
   const Icon = taskIcon(task, status);
   const risk = props.atRisk?.get(task.id);
@@ -231,8 +326,8 @@ function renderTask(props: Props, task: TaskView): React.ReactNode {
         if (allocation.task === task.id)
           resources.push(
             <li key={resource.id}>
-              {resource.id} · {allocation.kind} · {allocation.units} capacity
-              units
+              {resource.id} · {allocation.kind} ·{" "}
+              {messages.capacity(allocation.units)}
             </li>,
           );
   const prerequisites: React.ReactNode[] = [];
@@ -275,36 +370,40 @@ function renderTask(props: Props, task: TaskView): React.ReactNode {
             <span>{taskLabel(task, props.view)}</span>
             {risk !== undefined && (
               <span className="appliance-risk-badge" data-risk="at-risk">
-                At risk
+                {messages.atRisk}
               </span>
             )}
           </TraceDescription>
         </TraceLine>
       </TraceCollapsibleTrigger>
       <TraceCollapsibleContent keepMounted>
-        <p className="production-task-time">Time (seconds): {taskTime(task)}</p>
+        <p className="production-task-time">
+          {messages.time} {taskTime(task)}
+        </p>
         {risk !== undefined && (
           <p className="appliance-risk-detail" data-task-at-risk={task.id}>
-            <strong>At risk ({risk.appliance}):</strong> {risk.reason}
+            <strong>{messages.atRiskOn(risk.appliance)}</strong> {risk.reason}
           </p>
         )}
-        {blockers.length > 0 && <ul aria-label="Task blockers">{blockers}</ul>}
+        {blockers.length > 0 && (
+          <ul aria-label={messages.blockers}>{blockers}</ul>
+        )}
         {resources.length > 0 && (
           <>
-            <h4>Resource allocations</h4>
+            <h4>{messages.allocations}</h4>
             <ul>{resources}</ul>
           </>
         )}
         {prerequisites.length > 0 && (
           <>
-            <h4>Prerequisites</h4>
+            <h4>{messages.prerequisites}</h4>
             <ul className="production-task-prerequisites">{prerequisites}</ul>
           </>
         )}
         {task.kind === "completed" && (
           <p className="operations-trace-receipt">
             <Check size={14} />
-            Simulation result recorded
+            {messages.recorded}
           </p>
         )}
         <div className="operations-trace-actions">
@@ -313,7 +412,7 @@ function renderTask(props: Props, task: TaskView): React.ReactNode {
             type="button"
             onClick={props.select.bind(null, task.id)}
           >
-            Inspect task
+            {messages.inspect}
           </button>
           {(task.kind === "recovery-required" ||
             task.kind === "recovery-failed") && (
@@ -322,7 +421,7 @@ function renderTask(props: Props, task: TaskView): React.ReactNode {
               type="button"
               onClick={props.reviewRecovery}
             >
-              Review recovery
+              {messages.reviewRecovery}
             </button>
           )}
         </div>

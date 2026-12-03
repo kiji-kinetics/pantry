@@ -12,6 +12,8 @@ import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/ov
 import { buildShiftFloorPlanTravel } from "./floor-plan-shift-travel";
 import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
 import "./bakery-shift-author.css";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
 type ShiftScope = "bounded" | "morning-shift" | "six-hour-shift";
@@ -72,89 +74,6 @@ function shiftFields(
   };
 }
 
-const SHIFT_SCOPE_ITEMS = [
-  { value: "bounded", label: "Financiers and milk tea" },
-  {
-    value: "morning-shift",
-    label: "Full morning shift: four financiers, two pies and drinks",
-  },
-  {
-    value: "six-hour-shift",
-    label:
-      "6-hour shift: multi-wave financiers, two pies, three tea waves and relief breaks",
-  },
-];
-
-const DEMAND_PRESET_ITEMS = [
-  { value: "steady", label: "Steady service" },
-  { value: "rush", label: "Early rush" },
-  { value: "gift-box-surge", label: "Midday gift orders" },
-];
-
-const SHIFT_BREAK_POLICY_ITEMS = [
-  {
-    value: "staggered-relief",
-    label: "Staggered 15-min relief breaks + cross-station handoff (baseline)",
-  },
-  { value: "fixed-window", label: "Shared break at 170–185 minutes" },
-  { value: "continuous-no-break", label: "Continuous shift (no relief break)" },
-];
-
-const WALK_SPEED_PRESET_ITEMS = [
-  {
-    value: "standard",
-    label: "Standard walk speed (1.25 m/s · 1.2 m clear aisle · 5 s / 15 s)",
-  },
-  {
-    value: "brisk",
-    label: "Brisk floor pace (1.50 m/s · priority pass · 4 s / 11 s)",
-  },
-  {
-    value: "congested-aisle",
-    label: "Narrow aisle congestion (0.95 m/s · two-way yield · 7 s / 21 s)",
-  },
-];
-
-const WALK_ROUTE_SOURCE_ITEMS = [
-  { value: "auto", label: "Auto (3D floor plan when customised)" },
-  { value: "floor-plan", label: "Live 3D floor-plan obstacle routing" },
-  { value: "preset", label: "Fixed cluster preset (5 s / 15 s)" },
-];
-
-const FINANCIER_WAVES_ITEMS = [
-  { value: "1", label: "1 wave (single batch)" },
-  { value: "2", label: "2 recurring waves (closed-loop return)" },
-  { value: "3", label: "3 recurring waves (continuous shift)" },
-];
-
-const WAVE_INTERVAL_MINUTES_ITEMS = [
-  { value: "30", label: "Every 30 min" },
-  { value: "45", label: "Every 45 min (baseline)" },
-  { value: "60", label: "Every 60 min" },
-  { value: "75", label: "Every 75 min (6-hour shift)" },
-];
-
-const MOULD_COUNT_ITEMS = [
-  { value: "2", label: "2 silicone moulds (baseline)" },
-  { value: "3", label: "3 silicone moulds (+1 clean mould)" },
-];
-
-const COOLING_GRID_SLOTS_ITEMS = [
-  { value: "2", label: "2 cooling grids (baseline)" },
-  { value: "3", label: "3 cooling grids" },
-  { value: "4", label: "4 cooling grids" },
-];
-
-const SESAME_PREPARATION_ITEMS = [
-  { value: "baseline", label: "Start with morning rush (600 s)" },
-  { value: "early", label: "Start 10 min earlier (0 s)" },
-];
-
-const SESAME_ROAST_ITEMS = [
-  { value: "refresh", label: "Refresh roast (oven changeover)" },
-  { value: "skip", label: "Skip roast" },
-];
-
 const ESPRESSO_APPLIANCE_ITEMS = [
   { value: "linea", label: "La Marzocco Linea Classic S 2G" },
   { value: "eagle-one", label: "Victoria Arduino Eagle One 2G" },
@@ -167,21 +86,298 @@ const COFFEE_GRINDER_ITEMS = [
   { value: "miicoffee-df64-gen2", label: "MiiCoffee DF64 II (Gen 2)" },
 ];
 
-const WORKER_ITEMS = [
-  { value: "1", label: "1 worker (baseline)" },
-  { value: "2", label: "2 workers" },
-];
+type Item = Readonly<{ value: string; label: string }>;
 
-const HOB_ZONE_ITEMS = [
-  { value: "1", label: "1 cooking zone (baseline)" },
-  { value: "2", label: "2 cooking zones" },
-];
-
-const PAN_COUNT_ITEMS = [
-  { value: "2", label: "2 shared pans, 1 initially dirty (baseline)" },
-  { value: "3", label: "3 shared pans (+1 clean pan)" },
-  { value: "4", label: "4 shared pans (optimised shift)" },
-];
+const MESSAGES = defineMessages({
+  en: {
+    scopeItems: [
+      { value: "bounded", label: "Financiers and milk tea" },
+      {
+        value: "morning-shift",
+        label: "Full morning shift: four financiers, two pies and drinks",
+      },
+      {
+        value: "six-hour-shift",
+        label:
+          "6-hour shift: multi-wave financiers, two pies, three tea waves and relief breaks",
+      },
+    ] as readonly Item[],
+    demandItems: [
+      { value: "steady", label: "Steady service" },
+      { value: "rush", label: "Early rush" },
+      { value: "gift-box-surge", label: "Midday gift orders" },
+    ] as readonly Item[],
+    breakItems: [
+      {
+        value: "staggered-relief",
+        label:
+          "Staggered 15-min relief breaks + cross-station handoff (baseline)",
+      },
+      { value: "fixed-window", label: "Shared break at 170–185 minutes" },
+      {
+        value: "continuous-no-break",
+        label: "Continuous shift (no relief break)",
+      },
+    ] as readonly Item[],
+    walkSpeedItems: [
+      {
+        value: "standard",
+        label:
+          "Standard walk speed (1.25 m/s · 1.2 m clear aisle · 5 s / 15 s)",
+      },
+      {
+        value: "brisk",
+        label: "Brisk floor pace (1.50 m/s · priority pass · 4 s / 11 s)",
+      },
+      {
+        value: "congested-aisle",
+        label:
+          "Narrow aisle congestion (0.95 m/s · two-way yield · 7 s / 21 s)",
+      },
+    ] as readonly Item[],
+    walkRouteItems: [
+      { value: "auto", label: "Auto (3D floor plan when customised)" },
+      { value: "floor-plan", label: "Live 3D floor-plan obstacle routing" },
+      { value: "preset", label: "Fixed cluster preset (5 s / 15 s)" },
+    ] as readonly Item[],
+    wavesItems: [
+      { value: "1", label: "1 wave (single batch)" },
+      { value: "2", label: "2 recurring waves (closed-loop return)" },
+      { value: "3", label: "3 recurring waves (continuous shift)" },
+    ] as readonly Item[],
+    intervalItems: [
+      { value: "30", label: "Every 30 min" },
+      { value: "45", label: "Every 45 min (baseline)" },
+      { value: "60", label: "Every 60 min" },
+      { value: "75", label: "Every 75 min (6-hour shift)" },
+    ] as readonly Item[],
+    mouldItems: [
+      { value: "2", label: "2 silicone moulds (baseline)" },
+      { value: "3", label: "3 silicone moulds (+1 clean mould)" },
+    ] as readonly Item[],
+    coolingItems: [
+      { value: "2", label: "2 cooling grids (baseline)" },
+      { value: "3", label: "3 cooling grids" },
+      { value: "4", label: "4 cooling grids" },
+    ] as readonly Item[],
+    sesamePreparationItems: [
+      { value: "baseline", label: "Start with morning rush (600 s)" },
+      { value: "early", label: "Start 10 min earlier (0 s)" },
+    ] as readonly Item[],
+    sesameRoastItems: [
+      { value: "refresh", label: "Refresh roast (oven changeover)" },
+      { value: "skip", label: "Skip roast" },
+    ] as readonly Item[],
+    workerItems: [
+      { value: "1", label: "1 worker (baseline)" },
+      { value: "2", label: "2 workers" },
+    ] as readonly Item[],
+    hobItems: [
+      { value: "1", label: "1 cooking zone (baseline)" },
+      { value: "2", label: "2 cooking zones" },
+    ] as readonly Item[],
+    panItems: [
+      { value: "2", label: "2 shared pans, 1 initially dirty (baseline)" },
+      { value: "3", label: "3 shared pans (+1 clean pan)" },
+      { value: "4", label: "4 shared pans (optimised shift)" },
+    ] as readonly Item[],
+    preparing: "Preparing the bakery shift…",
+    notPrepared: "The shift could not be prepared.",
+    horizon: {
+      "six-hour-shift": "6 h horizon (21,600 s)",
+      "morning-shift": "8 h horizon (28,800 s)",
+      bounded: "Bounded run",
+    } satisfies Record<ShiftScope, string>,
+    financierPlan: (waves: string, loads: string, threshold: string) =>
+      `${waves} wave${waves === "1" ? "" : "s"} · ${loads} tray${loads === "1" ? "" : "s"}/flavour · reorder < ${threshold}`,
+    hazelnutTrays: (loads: string) =>
+      `${loads} hazelnut tray${loads === "1" ? "" : "s"}`,
+    staffingPlan: (workers: string, pans: string, hobs: string) =>
+      `${workers} worker${workers === "1" ? "" : "s"} · ${pans} pans · ${hobs} hob${hobs === "1" ? "" : "s"}`,
+    teaBatches: (tea: string) =>
+      `${tea} milk tea batch${tea === "1" ? "" : "es"}`,
+    form: "Bakery shift",
+    heading: "Run a bakery shift",
+    lead: "Prepare hazelnut, coffee, matcha and black sesame financiers, savory pies, black sesame milk, ginger teas, espresso and Blue Bottle pour-over on one shared logical clock.",
+    summary: "Selected shift summary",
+    quantities: "Production quantities",
+    rhythm: "Shift preset & service rhythm",
+    scope: "Shift scope",
+    demand: "Customer demand pattern",
+    breaks: "Worker break policy",
+    walkSpeed: "Operator walk speed & aisle congestion",
+    walkSpeedTrigger: "Operator walk speed and aisle congestion",
+    walkRoute: "Station walk routing",
+    patisserie: "Pâtisserie & stock replenishment",
+    flavourTrays: "Financier trays of each flavour",
+    hazelnutTrayCount: "Hazelnut financier trays",
+    trays: "Financier trays",
+    waves: "Financier production waves",
+    cadence: "Wave cadence (minutes)",
+    reorder: "Financier reorder threshold (units per flavour)",
+    moulds: "Silicone mould count",
+    grids: "Cooling rack grids",
+    beverages: "Café beverage bar & appliances",
+    milkTea: "Milk tea batches",
+    blackTea: "Black tea batches",
+    sesameBatches: "Sesame concentrate batches",
+    sesamePreparation: "Sesame preparation timing",
+    sesameRoast: "Sesame oven roast",
+    espressoOrders: "Espresso orders",
+    espressoMachine: "Espresso machine",
+    pourOverOrders: "Pour-over orders",
+    grinder: "Coffee grinder",
+    capacity: "Staffing & shared kitchen capacity",
+    staffing: "Staffing comparison",
+    hob: "Hob capacity comparison",
+    pans: "Pan availability comparison",
+    prepare: "Prepare bakery shift",
+    trayNote:
+      "Each tray holds eight financiers of one flavour; the full shift bakes the set number of trays of each flavour and a tray of six 12 cm pies of each type. One piece from the first tray is sampled. Each tea batch serves two cups and each sesame batch yields ten drink portions. Review bakes, packing and tea extraction before release. Rejected products leave through the recorded disposal path.",
+    robotNote:
+      "The robot stages tea pans and transfers cold carriers. Other handling, heating and cooling use declared assumptions. Save a shared copy before closing the browser.",
+  },
+  ja: {
+    scopeItems: [
+      { value: "bounded", label: "フィナンシェとミルクティー" },
+      {
+        value: "morning-shift",
+        label: "朝のシフト全体: フィナンシェ4種、パイ2種、ドリンク",
+      },
+      {
+        value: "six-hour-shift",
+        label:
+          "6時間のシフト: フィナンシェを複数回、パイ2種、紅茶を3回、交代休憩",
+      },
+    ],
+    demandItems: [
+      { value: "steady", label: "一定の客足" },
+      { value: "rush", label: "朝の混雑" },
+      { value: "gift-box-surge", label: "昼のギフト注文" },
+    ],
+    breakItems: [
+      {
+        value: "staggered-relief",
+        label: "15分の交代休憩を時差で取り、ステーション間で引き継ぐ (基準)",
+      },
+      { value: "fixed-window", label: "170–185分に全員で休憩" },
+      { value: "continuous-no-break", label: "連続シフト (交代休憩なし)" },
+    ],
+    walkSpeedItems: [
+      {
+        value: "standard",
+        label: "標準の歩行速度 (1.25 m/s · 通路幅 1.2 m · 5 s / 15 s)",
+      },
+      {
+        value: "brisk",
+        label: "速めの歩行 (1.50 m/s · 優先して通行 · 4 s / 11 s)",
+      },
+      {
+        value: "congested-aisle",
+        label: "狭い通路の混雑 (0.95 m/s · すれ違いで譲る · 7 s / 21 s)",
+      },
+    ],
+    walkRouteItems: [
+      { value: "auto", label: "自動 (変更した場合は3Dの間取り図)" },
+      { value: "floor-plan", label: "3Dの間取り図で障害物を避ける経路" },
+      { value: "preset", label: "固定のプリセット (5 s / 15 s)" },
+    ],
+    wavesItems: [
+      { value: "1", label: "1回 (1バッチ)" },
+      { value: "2", label: "2回の繰り返し (型を戻して再利用)" },
+      { value: "3", label: "3回の繰り返し (連続シフト)" },
+    ],
+    intervalItems: [
+      { value: "30", label: "30分ごと" },
+      { value: "45", label: "45分ごと (基準)" },
+      { value: "60", label: "60分ごと" },
+      { value: "75", label: "75分ごと (6時間のシフト)" },
+    ],
+    mouldItems: [
+      { value: "2", label: "シリコン型2枚 (基準)" },
+      { value: "3", label: "シリコン型3枚 (きれいな型 +1)" },
+    ],
+    coolingItems: [
+      { value: "2", label: "冷却網2枚 (基準)" },
+      { value: "3", label: "冷却網3枚" },
+      { value: "4", label: "冷却網4枚" },
+    ],
+    sesamePreparationItems: [
+      { value: "baseline", label: "朝の混雑に合わせて開始 (600 s)" },
+      { value: "early", label: "10分早く開始 (0 s)" },
+    ],
+    sesameRoastItems: [
+      { value: "refresh", label: "焙煎し直す (オーブンの切り替え)" },
+      { value: "skip", label: "焙煎しない" },
+    ],
+    workerItems: [
+      { value: "1", label: "作業者1人 (基準)" },
+      { value: "2", label: "作業者2人" },
+    ],
+    hobItems: [
+      { value: "1", label: "加熱ゾーン1つ (基準)" },
+      { value: "2", label: "加熱ゾーン2つ" },
+    ],
+    panItems: [
+      { value: "2", label: "共有の鍋2つ、うち1つは最初は洗う前 (基準)" },
+      { value: "3", label: "共有の鍋3つ (きれいな鍋 +1)" },
+      { value: "4", label: "共有の鍋4つ (最適化したシフト)" },
+    ],
+    preparing: "ベーカリーのシフトを準備中…",
+    notPrepared: "シフトを準備できませんでした。",
+    horizon: {
+      "six-hour-shift": "6時間の範囲 (21,600 s)",
+      "morning-shift": "8時間の範囲 (28,800 s)",
+      bounded: "短い実行",
+    },
+    financierPlan: (waves, loads, threshold) =>
+      `${waves}回 · 1種につき天板${loads}枚 · 補充 < ${threshold}`,
+    hazelnutTrays: (loads) => `ヘーゼルナッツの天板${loads}枚`,
+    staffingPlan: (workers, pans, hobs) =>
+      `作業者${workers}人 · 鍋${pans}つ · コンロ${hobs}台`,
+    teaBatches: (tea) => `ミルクティー${tea}バッチ`,
+    form: "ベーカリーのシフト",
+    heading: "ベーカリーのシフトを実行",
+    lead: "ヘーゼルナッツ、コーヒー、抹茶、黒ごまのフィナンシェ、塩味のパイ、黒ごまミルク、ジンジャーティー、エスプレッソ、Blue Bottle のハンドドリップを、共通の1つの時計で準備します。",
+    summary: "選んだシフトの概要",
+    quantities: "製造の数量",
+    rhythm: "シフトのプリセットと提供のリズム",
+    scope: "シフトの範囲",
+    demand: "お客様の需要パターン",
+    breaks: "作業者の休憩ルール",
+    walkSpeed: "作業者の歩行速度と通路の混雑",
+    walkSpeedTrigger: "作業者の歩行速度と通路の混雑",
+    walkRoute: "ステーション間の歩行経路",
+    patisserie: "製菓と在庫の補充",
+    flavourTrays: "フィナンシェの天板 (1種あたり)",
+    hazelnutTrayCount: "ヘーゼルナッツのフィナンシェの天板",
+    trays: "フィナンシェの天板",
+    waves: "フィナンシェの製造回数",
+    cadence: "製造の間隔 (分)",
+    reorder: "フィナンシェの補充しきい値 (1種あたりの個数)",
+    moulds: "シリコン型の数",
+    grids: "冷却ラックの網",
+    beverages: "カフェのドリンクバーと機器",
+    milkTea: "ミルクティーのバッチ数",
+    blackTea: "紅茶のバッチ数",
+    sesameBatches: "ごまペーストのバッチ数",
+    sesamePreparation: "ごまの準備のタイミング",
+    sesameRoast: "ごまのオーブン焙煎",
+    espressoOrders: "エスプレッソの注文数",
+    espressoMachine: "エスプレッソマシン",
+    pourOverOrders: "ハンドドリップの注文数",
+    grinder: "コーヒーグラインダー",
+    capacity: "人員と共有の厨房設備",
+    staffing: "人員の比較",
+    hob: "コンロの容量の比較",
+    pans: "鍋の数の比較",
+    prepare: "ベーカリーのシフトを準備",
+    trayNote:
+      "1枚の天板に、同じ種類のフィナンシェが8個のります。シフト全体では、種類ごとに決めた枚数の天板と、12 cm のパイ6個の天板を1枚ずつ焼成します。最初の天板から1個をサンプルにします。紅茶は1バッチで2杯分、ごまは1バッチで10杯分です。出荷の前に、焼成、包装、紅茶の抽出を確認してください。不合格の商品は、記録した廃棄の経路で出ます。",
+    robotNote:
+      "ロボットが紅茶の鍋を用意し、冷たいキャリアを運びます。そのほかの運搬、加熱、冷却は、宣言した前提で計算します。ブラウザーを閉じる前に、共有のコピーを保存してください。",
+  },
+});
 
 export class BakeryShiftAuthor extends React.Component<Props, State> {
   state: State = {
@@ -380,7 +576,7 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
     if (this.state.activity === "preparing") return;
     this.setState({
       activity: "preparing",
-      notice: "Preparing the bakery shift…",
+      notice: MESSAGES[portalLanguage()].preparing,
     });
     try {
       const useFloorPlanTravel =
@@ -453,42 +649,42 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
           notice:
             error instanceof Error
               ? error.message
-              : "The shift could not be prepared.",
+              : MESSAGES[portalLanguage()].notPrepared,
         });
     }
   }
   render(): React.ReactNode {
+    const messages = MESSAGES[portalLanguage()];
     const isExtended = this.state.scope !== "bounded";
-    const horizonLabel =
-      this.state.scope === "six-hour-shift"
-        ? "6 h horizon (21,600 s)"
-        : this.state.scope === "morning-shift"
-          ? "8 h horizon (28,800 s)"
-          : "Bounded run";
+    const horizonLabel = messages.horizon[this.state.scope];
     const financierPlanLabel = isExtended
-      ? `${this.state.financierWaves} wave${this.state.financierWaves === "1" ? "" : "s"} · ${this.state.loads} tray${this.state.loads === "1" ? "" : "s"}/flavour · reorder < ${this.state.reorderThresholdUnits}`
-      : `${this.state.loads} hazelnut tray${this.state.loads === "1" ? "" : "s"}`;
+      ? messages.financierPlan(
+          this.state.financierWaves,
+          this.state.loads,
+          this.state.reorderThresholdUnits,
+        )
+      : messages.hazelnutTrays(this.state.loads);
     const staffingLabel = isExtended
-      ? `${this.state.workers} worker${this.state.workers === "1" ? "" : "s"} · ${this.state.panCount} pans · ${this.state.hobZones} hob${this.state.hobZones === "1" ? "" : "s"}`
-      : `${this.state.tea} milk tea batch${this.state.tea === "1" ? "" : "es"}`;
+      ? messages.staffingPlan(
+          this.state.workers,
+          this.state.panCount,
+          this.state.hobZones,
+        )
+      : messages.teaBatches(this.state.tea);
     return (
       <form
-        aria-label="Bakery shift"
+        aria-label={messages.form}
         className="bakery-shift-author"
         onSubmit={this.prepare.bind(this)}
       >
         <div className="bakery-shift-header">
           <div>
-            <h3>Run a bakery shift</h3>
-            <p className="bakery-shift-lead">
-              Prepare hazelnut, coffee, matcha and black sesame financiers,
-              savory pies, black sesame milk, ginger teas, espresso and Blue
-              Bottle pour-over on one shared logical clock.
-            </p>
+            <h3>{messages.heading}</h3>
+            <p className="bakery-shift-lead">{messages.lead}</p>
           </div>
           <div
             className="bakery-shift-summary-pills"
-            aria-label="Selected shift summary"
+            aria-label={messages.summary}
           >
             <span className="bakery-shift-pill" data-tone="accent">
               {horizonLabel}
@@ -501,71 +697,71 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
           className="bakery-shift-fieldset"
           disabled={this.state.activity === "preparing"}
         >
-          <legend>Production quantities</legend>
+          <legend>{messages.quantities}</legend>
           <div className="bakery-shift-section">
             <span className="bakery-shift-section-title">
-              Shift preset &amp; service rhythm
+              {messages.rhythm}
             </span>
             <div className="bakery-shift-grid">
               <label className="bakery-shift-span-full">
-                <span>Shift scope</span>
+                <span>{messages.scope}</span>
                 <Select.Root
-                  items={SHIFT_SCOPE_ITEMS}
+                  items={messages.scopeItems}
                   value={this.state.scope}
                   onValueChange={this.scope.bind(this)}
                 >
-                  <Select.Trigger aria-label="Shift scope">
+                  <Select.Trigger aria-label={messages.scope}>
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Popup>
-                    {SHIFT_SCOPE_ITEMS.map(renderItem)}
+                    {messages.scopeItems.map(renderItem)}
                   </Select.Popup>
                 </Select.Root>
               </label>
               {isExtended ? (
                 <>
                   <label>
-                    <span>Customer demand pattern</span>
+                    <span>{messages.demand}</span>
                     <Select.Root
-                      items={DEMAND_PRESET_ITEMS}
+                      items={messages.demandItems}
                       value={this.state.demandPreset}
                       onValueChange={this.demandPreset.bind(this)}
                     >
-                      <Select.Trigger aria-label="Customer demand pattern">
+                      <Select.Trigger aria-label={messages.demand}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {DEMAND_PRESET_ITEMS.map(renderItem)}
+                        {messages.demandItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label className="bakery-shift-span-2">
-                    <span>Worker break policy</span>
+                    <span>{messages.breaks}</span>
                     <Select.Root
-                      items={SHIFT_BREAK_POLICY_ITEMS}
+                      items={messages.breakItems}
                       value={this.state.shiftBreakPolicy}
                       onValueChange={this.shiftBreakPolicy.bind(this)}
                     >
-                      <Select.Trigger aria-label="Worker break policy">
+                      <Select.Trigger aria-label={messages.breaks}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {SHIFT_BREAK_POLICY_ITEMS.map(renderItem)}
+                        {messages.breakItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label className="bakery-shift-span-2">
-                    <span>Operator walk speed &amp; aisle congestion</span>
+                    <span>{messages.walkSpeed}</span>
                     <Select.Root
-                      items={WALK_SPEED_PRESET_ITEMS}
+                      items={messages.walkSpeedItems}
                       value={this.state.walkSpeedPreset}
                       onValueChange={this.walkSpeedPreset.bind(this)}
                     >
-                      <Select.Trigger aria-label="Operator walk speed and aisle congestion">
+                      <Select.Trigger aria-label={messages.walkSpeedTrigger}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {WALK_SPEED_PRESET_ITEMS.map(renderItem)}
+                        {messages.walkSpeedItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
@@ -574,17 +770,17 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               <label
                 className={isExtended ? undefined : "bakery-shift-span-full"}
               >
-                <span>Station walk routing</span>
+                <span>{messages.walkRoute}</span>
                 <Select.Root
-                  items={WALK_ROUTE_SOURCE_ITEMS}
+                  items={messages.walkRouteItems}
                   value={this.state.walkRouteSource}
                   onValueChange={this.walkRouteSource.bind(this)}
                 >
-                  <Select.Trigger aria-label="Station walk routing">
+                  <Select.Trigger aria-label={messages.walkRoute}>
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Popup>
-                    {WALK_ROUTE_SOURCE_ITEMS.map(renderItem)}
+                    {messages.walkRouteItems.map(renderItem)}
                   </Select.Popup>
                 </Select.Root>
               </label>
@@ -593,17 +789,17 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
 
           <div className="bakery-shift-section">
             <span className="bakery-shift-section-title">
-              Pâtisserie &amp; stock replenishment
+              {messages.patisserie}
             </span>
             <div className="bakery-shift-grid">
               <label>
                 <span>
                   {isExtended
-                    ? "Financier trays of each flavour"
-                    : "Hazelnut financier trays"}
+                    ? messages.flavourTrays
+                    : messages.hazelnutTrayCount}
                 </span>
                 <input
-                  aria-label="Financier trays"
+                  aria-label={messages.trays}
                   type="number"
                   min={1}
                   max={3}
@@ -615,39 +811,39 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               {isExtended ? (
                 <>
                   <label>
-                    <span>Financier production waves</span>
+                    <span>{messages.waves}</span>
                     <Select.Root
-                      items={FINANCIER_WAVES_ITEMS}
+                      items={messages.wavesItems}
                       value={this.state.financierWaves}
                       onValueChange={this.financierWaves.bind(this)}
                     >
-                      <Select.Trigger aria-label="Financier production waves">
+                      <Select.Trigger aria-label={messages.waves}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {FINANCIER_WAVES_ITEMS.map(renderItem)}
+                        {messages.wavesItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Wave cadence (minutes)</span>
+                    <span>{messages.cadence}</span>
                     <Select.Root
-                      items={WAVE_INTERVAL_MINUTES_ITEMS}
+                      items={messages.intervalItems}
                       value={this.state.waveIntervalMinutes}
                       onValueChange={this.waveIntervalMinutes.bind(this)}
                     >
-                      <Select.Trigger aria-label="Wave cadence (minutes)">
+                      <Select.Trigger aria-label={messages.cadence}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {WAVE_INTERVAL_MINUTES_ITEMS.map(renderItem)}
+                        {messages.intervalItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Financier reorder threshold (units per flavour)</span>
+                    <span>{messages.reorder}</span>
                     <input
-                      aria-label="Financier reorder threshold (units per flavour)"
+                      aria-label={messages.reorder}
                       type="number"
                       min={0}
                       max={16}
@@ -657,32 +853,32 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     />
                   </label>
                   <label>
-                    <span>Silicone mould count</span>
+                    <span>{messages.moulds}</span>
                     <Select.Root
-                      items={MOULD_COUNT_ITEMS}
+                      items={messages.mouldItems}
                       value={this.state.mouldCount}
                       onValueChange={this.mouldCount.bind(this)}
                     >
-                      <Select.Trigger aria-label="Silicone mould count">
+                      <Select.Trigger aria-label={messages.moulds}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {MOULD_COUNT_ITEMS.map(renderItem)}
+                        {messages.mouldItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Cooling rack grids</span>
+                    <span>{messages.grids}</span>
                     <Select.Root
-                      items={COOLING_GRID_SLOTS_ITEMS}
+                      items={messages.coolingItems}
                       value={this.state.coolingGridSlots}
                       onValueChange={this.coolingGridSlots.bind(this)}
                     >
-                      <Select.Trigger aria-label="Cooling rack grids">
+                      <Select.Trigger aria-label={messages.grids}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {COOLING_GRID_SLOTS_ITEMS.map(renderItem)}
+                        {messages.coolingItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
@@ -693,13 +889,13 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
 
           <div className="bakery-shift-section">
             <span className="bakery-shift-section-title">
-              Café beverage bar &amp; appliances
+              {messages.beverages}
             </span>
             <div className="bakery-shift-grid">
               <label>
-                <span>Milk tea batches</span>
+                <span>{messages.milkTea}</span>
                 <input
-                  aria-label="Milk tea batches"
+                  aria-label={messages.milkTea}
                   type="number"
                   min={1}
                   max={this.state.scope === "six-hour-shift" ? 3 : 2}
@@ -711,9 +907,9 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               {isExtended ? (
                 <>
                   <label>
-                    <span>Black tea batches</span>
+                    <span>{messages.blackTea}</span>
                     <input
-                      aria-label="Black tea batches"
+                      aria-label={messages.blackTea}
                       type="number"
                       min={1}
                       max={this.state.scope === "six-hour-shift" ? 3 : 2}
@@ -723,9 +919,9 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     />
                   </label>
                   <label>
-                    <span>Sesame concentrate batches</span>
+                    <span>{messages.sesameBatches}</span>
                     <input
-                      aria-label="Sesame concentrate batches"
+                      aria-label={messages.sesameBatches}
                       type="number"
                       min={1}
                       max={2}
@@ -735,39 +931,39 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     />
                   </label>
                   <label>
-                    <span>Sesame preparation timing</span>
+                    <span>{messages.sesamePreparation}</span>
                     <Select.Root
-                      items={SESAME_PREPARATION_ITEMS}
+                      items={messages.sesamePreparationItems}
                       value={this.state.sesamePreparation}
                       onValueChange={this.sesamePreparation.bind(this)}
                     >
-                      <Select.Trigger aria-label="Sesame preparation timing">
+                      <Select.Trigger aria-label={messages.sesamePreparation}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {SESAME_PREPARATION_ITEMS.map(renderItem)}
+                        {messages.sesamePreparationItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Sesame oven roast</span>
+                    <span>{messages.sesameRoast}</span>
                     <Select.Root
-                      items={SESAME_ROAST_ITEMS}
+                      items={messages.sesameRoastItems}
                       value={this.state.sesameRoast}
                       onValueChange={this.sesameRoast.bind(this)}
                     >
-                      <Select.Trigger aria-label="Sesame oven roast">
+                      <Select.Trigger aria-label={messages.sesameRoast}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {SESAME_ROAST_ITEMS.map(renderItem)}
+                        {messages.sesameRoastItems.map(renderItem)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Espresso orders</span>
+                    <span>{messages.espressoOrders}</span>
                     <input
-                      aria-label="Espresso orders"
+                      aria-label={messages.espressoOrders}
                       type="number"
                       min={0}
                       max={4}
@@ -777,13 +973,13 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     />
                   </label>
                   <label>
-                    <span>Espresso machine</span>
+                    <span>{messages.espressoMachine}</span>
                     <Select.Root
                       items={ESPRESSO_APPLIANCE_ITEMS}
                       value={this.state.espressoAppliance}
                       onValueChange={this.espressoAppliance.bind(this)}
                     >
-                      <Select.Trigger aria-label="Espresso machine">
+                      <Select.Trigger aria-label={messages.espressoMachine}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
@@ -792,9 +988,9 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     </Select.Root>
                   </label>
                   <label>
-                    <span>Pour-over orders</span>
+                    <span>{messages.pourOverOrders}</span>
                     <input
-                      aria-label="Pour-over orders"
+                      aria-label={messages.pourOverOrders}
                       type="number"
                       min={0}
                       max={2}
@@ -804,13 +1000,13 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                     />
                   </label>
                   <label>
-                    <span>Coffee grinder</span>
+                    <span>{messages.grinder}</span>
                     <Select.Root
                       items={COFFEE_GRINDER_ITEMS}
                       value={this.state.coffeeGrinder}
                       onValueChange={this.coffeeGrinder.bind(this)}
                     >
-                      <Select.Trigger aria-label="Coffee grinder">
+                      <Select.Trigger aria-label={messages.grinder}>
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
@@ -826,51 +1022,51 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
           {isExtended ? (
             <div className="bakery-shift-section">
               <span className="bakery-shift-section-title">
-                Staffing &amp; shared kitchen capacity
+                {messages.capacity}
               </span>
               <div className="bakery-shift-grid">
                 <label>
-                  <span>Staffing comparison</span>
+                  <span>{messages.staffing}</span>
                   <Select.Root
-                    items={WORKER_ITEMS}
+                    items={messages.workerItems}
                     value={this.state.workers}
                     onValueChange={this.workers.bind(this)}
                   >
-                    <Select.Trigger aria-label="Staffing comparison">
+                    <Select.Trigger aria-label={messages.staffing}>
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Popup>
-                      {WORKER_ITEMS.map(renderItem)}
+                      {messages.workerItems.map(renderItem)}
                     </Select.Popup>
                   </Select.Root>
                 </label>
                 <label>
-                  <span>Hob capacity comparison</span>
+                  <span>{messages.hob}</span>
                   <Select.Root
-                    items={HOB_ZONE_ITEMS}
+                    items={messages.hobItems}
                     value={this.state.hobZones}
                     onValueChange={this.hobZones.bind(this)}
                   >
-                    <Select.Trigger aria-label="Hob capacity comparison">
+                    <Select.Trigger aria-label={messages.hob}>
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Popup>
-                      {HOB_ZONE_ITEMS.map(renderItem)}
+                      {messages.hobItems.map(renderItem)}
                     </Select.Popup>
                   </Select.Root>
                 </label>
                 <label>
-                  <span>Pan availability comparison</span>
+                  <span>{messages.pans}</span>
                   <Select.Root
-                    items={PAN_COUNT_ITEMS}
+                    items={messages.panItems}
                     value={this.state.panCount}
                     onValueChange={this.panCount.bind(this)}
                   >
-                    <Select.Trigger aria-label="Pan availability comparison">
+                    <Select.Trigger aria-label={messages.pans}>
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Popup>
-                      {PAN_COUNT_ITEMS.map(renderItem)}
+                      {messages.panItems.map(renderItem)}
                     </Select.Popup>
                   </Select.Root>
                 </label>
@@ -878,25 +1074,14 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
             </div>
           ) : null}
 
-          <button className="bakery-shift-submit">Prepare bakery shift</button>
+          <button className="bakery-shift-submit">{messages.prepare}</button>
         </fieldset>
         <p role="status" className="bakery-shift-status">
           {this.state.notice}
         </p>
         <div className="bakery-shift-notes">
-          <p>
-            Each tray holds eight financiers of one flavour; the full shift
-            bakes the set number of trays of each flavour and a tray of six 12
-            cm pies of each type. One piece from the first tray is sampled. Each
-            tea batch serves two cups and each sesame batch yields ten drink
-            portions. Review bakes, packing and tea extraction before release.
-            Rejected products leave through the recorded disposal path.
-          </p>
-          <p>
-            The robot stages tea pans and transfers cold carriers. Other
-            handling, heating and cooling use declared assumptions. Save a
-            shared copy before closing the browser.
-          </p>
+          <p>{messages.trayNote}</p>
+          <p>{messages.robotNote}</p>
         </div>
       </form>
     );

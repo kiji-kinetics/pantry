@@ -40,6 +40,7 @@ import {
 } from "./setting";
 import { StartAttempt } from "./start-attempt";
 import { VoiceTransport } from "./transport";
+import type { VoiceTalkKey } from "./voice-messages";
 import { WAKE_PHRASE } from "./wake-phrase";
 import type { VoiceWorkerEvent } from "./worker-protocol";
 
@@ -110,10 +111,10 @@ function isTalkKey(event: KeyboardEvent): boolean {
   return event.code === "AltRight" || event.code === "Fn" || event.key === "Fn";
 }
 
-/** The name to show, or null on a device with no keyboard to speak of. */
-export function voiceTalkKeyName(): string | null {
+/** The talk key to name, or null on a device with no keyboard to speak of. */
+export function voiceTalkKey(): VoiceTalkKey | null {
   if (!matchMedia("(pointer: fine)").matches) return null;
-  return /Mac/u.test(navigator.userAgent) ? "Right Option" : "Right Alt";
+  return /Mac/u.test(navigator.userAgent) ? "right_option" : "right_alt";
 }
 
 /**

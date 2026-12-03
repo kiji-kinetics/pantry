@@ -23,7 +23,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
 import "./prompt-toast.css";
+
+const MESSAGES = defineMessages({
+  en: { openRequest: " Open the request." },
+  ja: { openRequest: " リクエストを開きます。" },
+});
 
 type PromptToastTone = "waiting" | "loading" | "success" | "denied" | "failure";
 
@@ -135,6 +142,7 @@ function PromptToast(
   }>,
 ): React.ReactNode {
   const { view } = props;
+  const messages = useMessages(MESSAGES);
   const body = (
     <>
       <span
@@ -155,7 +163,7 @@ function PromptToast(
           <span className="prompt-toast-open" aria-hidden="true">
             <Maximize2 size={14} />
           </span>
-          <span className="visually-hidden"> Open the request.</span>
+          <span className="visually-hidden">{messages.openRequest}</span>
         </>
       )}
     </>

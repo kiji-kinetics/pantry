@@ -1,6 +1,8 @@
 import React from "react";
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { BODY_LIMIT } from "@kiji-kinetics/mail-reply-crdt";
 import { AgentCursors } from "@kiji-kinetics/collaboration/portal/agent-cursors";
 import {
@@ -8,6 +10,44 @@ import {
   DraftPresenceOverlay,
 } from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { ReplyDraftClient, type ReplyDraftView } from "./reply-draft-client";
+import { inboxText } from "./inbox-messages";
+
+const EDITOR_TEXT = defineMessages({
+  en: {
+    connection: {
+      connecting: "Opening the shared draft…",
+      syncing: "Syncing…",
+      readOnly: "Shared draft, read only",
+      synced: "Shared draft",
+      reconnecting: "Reconnecting…",
+      failed: "Not connected",
+    },
+    unsaved:
+      "This draft has changes that are not saved to Gmail. The recipient and the subject stay fixed.",
+    syncNote:
+      "Changes sync to everyone who has this reply open. Save writes them to the Gmail draft. The recipient and the subject stay fixed.",
+    editing: (name: string) => `${name} is editing`,
+    editReply: "Edit reply",
+  },
+  ja: {
+    connection: {
+      connecting: "共有の下書きを開いています…",
+      syncing: "同期中…",
+      readOnly: "共有の下書き（読み取り専用）",
+      synced: "共有の下書き",
+      reconnecting: "再接続中…",
+      failed: "未接続",
+    },
+    unsaved:
+      "この下書きには、Gmail に保存していない変更があります。宛先と件名は変わりません。",
+    syncNote:
+      "変更は、この返信を開いている全員に同期されます。保存すると Gmail の下書きに書き込みます。宛先と件名は変わりません。",
+    editing: (name) => `${name} が編集中`,
+    editReply: "返信を編集",
+  },
+});
+
+type EditorText = (typeof EDITOR_TEXT)["en"];
 
 type Props = Readonly<{
   organisationId: string;
@@ -104,19 +144,22 @@ export class ReplyDraftEditor extends React.Component<Props, State> {
   render(): React.ReactNode {
     const { view } = this.state;
     const id = `mail-reply-draft-${this.props.proposalId}`;
+    const text = EDITOR_TEXT[portalLanguage()];
     return (
       <div className="mail-reply-draft">
         <div className="mail-reply-draft-status">
-          <span data-state={view.kind}>{connectionLabel(view)}</span>
+          <span data-state={view.kind}>{connectionLabel(text, view)}</span>
           <DraftParticipants participants={view.participants} />
-          <span role="status">{view.agents.map(agentLabel).join(" · ")}</span>
+          <span role="status">
+            {view.agents.map(agentLabel.bind(null, text)).join(" · ")}
+          </span>
         </div>
         <div className="mail-reply-draft-wrap">
           <textarea
             ref={this.textarea}
             id={id}
             name="body"
-            aria-label="Reply message"
+            aria-label={inboxText().replyMessage}
             aria-describedby={`${id}-hint ${id}-error`}
             defaultValue=""
             rows={8}
@@ -131,12 +174,12 @@ export class ReplyDraftEditor extends React.Component<Props, State> {
           <AgentCursors
             activities={view.agents}
             target="body"
-            action="Edit reply"
+            action={text.editReply}
             labelLeft={true}
           />
         </div>
         <p className="mail-inbox-note" id={`${id}-hint`}>
-          {savedNote(view)}
+          {savedNote(text, view)}
         </p>
         <p className="mail-reply-draft-error" id={`${id}-error`} role="alert">
           {view.kind === "failed" ? view.message : ""}
@@ -146,29 +189,31 @@ export class ReplyDraftEditor extends React.Component<Props, State> {
   }
 }
 
-function connectionLabel(view: ReplyDraftView): string {
+function connectionLabel(text: EditorText, view: ReplyDraftView): string {
+  const words = text.connection;
   switch (view.kind) {
     case "connecting":
-      return "Opening the shared draft…";
+      return words.connecting;
     case "syncing":
-      return "Syncing…";
+      return words.syncing;
     case "synced":
-      return view.readOnly ? "Shared draft, read only" : "Shared draft";
+      return view.readOnly ? words.readOnly : words.synced;
     case "reconnecting":
-      return "Reconnecting…";
+      return words.reconnecting;
     case "failed":
-      return "Not connected";
+      return words.failed;
     default:
       return assertNever(view);
   }
 }
 
-function savedNote(view: ReplyDraftView): string {
-  return view.metadata?.unsaved === true
-    ? "This draft has changes that are not saved to Gmail. The recipient and the subject stay fixed."
-    : "Changes sync to everyone who has this reply open. Save writes them to the Gmail draft. The recipient and the subject stay fixed.";
+function savedNote(text: EditorText, view: ReplyDraftView): string {
+  return view.metadata?.unsaved === true ? text.unsaved : text.syncNote;
 }
 
-function agentLabel(activity: CollaborationAgentActivity): string {
-  return `${activity.agent.displayName} is editing`;
+function agentLabel(
+  text: EditorText,
+  activity: CollaborationAgentActivity,
+): string {
+  return text.editing(activity.agent.displayName);
 }

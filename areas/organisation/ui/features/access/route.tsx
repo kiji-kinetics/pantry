@@ -51,6 +51,16 @@ import { HeldOutputPrompt } from "./held-output-prompt";
 import { PermissionRequestQueue } from "./permission-request-queue";
 import { refreshPermissionRequests } from "./permission-requests-summary";
 import { AiBudgetRaisePrompt } from "./ai-budget-raise";
+import {
+  ACCESS_TRANSPORT_MESSAGES,
+  accessTransportText,
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/api";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { roleName } from "@kiji-kinetics/ui/role-names";
+import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
+import { modeLabel } from "./presentation";
 
 type AccessRouteProps = Readonly<{
   organisationId: string;
@@ -70,6 +80,8 @@ type MutationState =
   | Readonly<{ kind: "failed"; message: string }>;
 
 export function AccessRoute(props: AccessRouteProps): React.ReactNode {
+  const language = useLanguage();
+  const messages = ACCESS_MESSAGES[language];
   const [content, setContent] = React.useState<AccessContent>({
     kind: "loading",
   });
@@ -151,24 +163,22 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
   );
 
   if (content.kind === "loading")
-    return <PageSkeleton label="Loading access and data flow" />;
+    return <PageSkeleton label={messages.route.loading} />;
   if (content.kind === "failed") {
     return (
       <section
         className="portal-band access35-load-failure"
         aria-labelledby="access35-load-failure-title"
       >
-        <h2 id="access35-load-failure-title">
-          Access controls are unavailable
-        </h2>
+        <h2 id="access35-load-failure-title">{messages.route.unavailable}</h2>
         <p role="alert">
-          {accessProblem(content.error, "Refresh the page and try again.")}
+          {accessProblem(content.error, messages.route.refreshPage)}
         </p>
         <button
           type="button"
           onClick={beginLoad.bind(null, props, loadRevision, setContent)}
         >
-          Try again
+          {COMMON_MESSAGES[language].tryAgain}
         </button>
       </section>
     );
@@ -209,6 +219,8 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
             loadRevision,
             setContent,
           )}
+          language={language}
+          roleName={roleName}
         />
       ) : null}
       {heldOutputId !== null ? (
@@ -242,7 +254,7 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
       {props.subview === "access" ? null : (
         <Link className="access35-back-link" to={props.paths.access}>
           <ArrowLeft aria-hidden="true" size={16} />
-          Access
+          {messages.route.access}
         </Link>
       )}
       {props.subview === "access" ? (
@@ -371,10 +383,7 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
       )}
       {props.subview === "data_flow" && selectedSources.size > 0 ? (
         <div className="access35-combined-check">
-          <p>
-            {selectedSources.size}{" "}
-            {selectedSources.size === 1 ? "source" : "sources"} selected
-          </p>
+          <p>{messages.route.sourcesSelected(selectedSources.size)}</p>
           <button
             type="button"
             onClick={openCombinedSourceCheck.bind(
@@ -385,7 +394,7 @@ export function AccessRoute(props: AccessRouteProps): React.ReactNode {
               setDestinationDialogOpen,
             )}
           >
-            Check selected sources
+            {messages.route.checkSelectedSources}
           </button>
         </div>
       ) : null}
@@ -636,7 +645,7 @@ async function readOptionsOrFallback(
 function accessFailure(): AccessError {
   return {
     kind: "internal",
-    message: "Access control request failed. Try again.",
+    message: ACCESS_TRANSPORT_MESSAGES[portalLanguage()].requestFailed,
   };
 }
 
@@ -657,7 +666,7 @@ function existingConversationSubjectOptions(
       refId: grant.subject.subjectRefId,
       revision: 1,
       label: grant.subject.label,
-      detail: "Conversation",
+      detail: accessMessages().route.conversation,
       availability: grant.subject.availability,
     });
   }
@@ -699,7 +708,7 @@ async function runMutation(
       kind: "failed",
       message: accessProblem(
         result.error,
-        "Refresh the controls and try again.",
+        accessMessages().route.refreshControls,
       ),
     });
     return false;
@@ -726,7 +735,7 @@ async function createGrant(
     setMutation({
       kind: "failed",
       message: target.ok
-        ? "Choose a current subject and try again."
+        ? accessMessages().route.chooseSubject
         : target.message,
     });
     return false;
@@ -745,7 +754,7 @@ async function createGrant(
       },
       target: target.value,
     },
-    "Access granted.",
+    accessMessages().route.accessGranted,
   );
 }
 
@@ -878,20 +887,20 @@ async function createGrants(
   drafts: readonly GrantDraft[],
 ): Promise<void> {
   setMutation({ kind: "busy" });
+  const messages = accessMessages().route;
   let expectedRevision = view.revision;
   let granted = 0;
   const stop = async (problem: string): Promise<void> => {
     await beginLoad(props, revision, setContent);
     setMutation({
       kind: "failed",
-      message: `${problem} ${granted} of ${drafts.length} actions were granted.`,
+      message: messages.grantedOf(problem, granted, drafts.length),
     });
   };
   for (const draft of drafts) {
     const target = grantTarget(draft);
     if (!target.ok) return stop(target.message);
-    if (draft.subject.revision === null)
-      return stop("Choose a current subject and try again.");
+    if (draft.subject.revision === null) return stop(messages.chooseSubject);
     const result = await props.transport.mutate(props.organisationId, {
       kind: "create_grant",
       expectedRevision,
@@ -902,16 +911,12 @@ async function createGrants(
       target: target.value,
     });
     if (!result.ok)
-      return stop(
-        accessProblem(result.error, "Refresh the controls and try again."),
-      );
+      return stop(accessProblem(result.error, messages.refreshControls));
     granted += 1;
     if (granted === drafts.length) break;
     const next = await props.transport.read(props.organisationId, null, null);
     if (!next.ok)
-      return stop(
-        accessProblem(next.error, "Refresh the controls and try again."),
-      );
+      return stop(accessProblem(next.error, messages.refreshControls));
     expectedRevision = next.value.revision;
   }
   await refreshAfterMutation(
@@ -919,7 +924,9 @@ async function createGrants(
     revision,
     setContent,
     setMutation,
-    granted === 1 ? "Access granted." : `Access granted: ${granted} actions.`,
+    granted === 1
+      ? messages.accessGranted
+      : messages.accessGrantedCount(granted),
   );
 }
 
@@ -954,7 +961,7 @@ async function revokeAccess(
       grantRevision: grant.revision,
       reason: "Revoked after operator review.",
     },
-    "Access revoked.",
+    accessMessages().route.accessRevoked,
   );
 }
 
@@ -981,7 +988,11 @@ async function changeCapabilityMode(
       capabilityRevision: capability.revision,
       mode,
     },
-    `${capability.definition.label} is now ${mode.replaceAll("_", " ")}.`,
+    accessMessages().route.modeChanged(
+      capability.definition.label,
+      mode,
+      modeLabel(mode),
+    ),
   );
 }
 
@@ -991,7 +1002,7 @@ function confirmCapabilityModeChange(
 ): boolean {
   if (mode !== "disabled" || capability.activeGrantCount === 0) return true;
   return window.confirm(
-    `Turn off ${capability.definition.label}? It stops at once for everyone it is shared with. The shares stay listed.`,
+    accessMessages().route.confirmTurnOff(capability.definition.label),
   );
 }
 
@@ -1012,7 +1023,7 @@ async function applyDefaults(
       kind: "apply_defaults",
       expectedRevision: view.revision,
     },
-    "Recommended access applied.",
+    accessMessages().route.defaultsApplied,
   );
   if (complete) setOpen(false);
 }
@@ -1053,7 +1064,7 @@ async function loadResourceOptions(
       kind: "failed",
       message: accessProblem(
         result.error,
-        "Reconnect the account or choose another resource.",
+        accessMessages().route.reconnectAccount,
       ),
     });
   }
@@ -1085,7 +1096,7 @@ async function readAllOptions(
         ok: false,
         error: {
           kind: "internal",
-          message: "The access option list is too large to load safely.",
+          message: accessMessages().route.optionListTooLarge,
         },
       };
     }
@@ -1124,7 +1135,10 @@ async function loadMorePage(
     } else {
       setMutation({
         kind: "failed",
-        message: accessProblem(result.error, "Refresh the page and try again."),
+        message: accessProblem(
+          result.error,
+          accessMessages().route.refreshPage,
+        ),
       });
     }
   } finally {
@@ -1195,7 +1209,7 @@ async function checkDataFlow(
   if (question === null) {
     setMutation({
       kind: "failed",
-      message: "Choose current sources, subjects, and targets, then try again.",
+      message: accessMessages().route.chooseCheckParts,
     });
     return;
   }
@@ -1206,14 +1220,17 @@ async function checkDataFlow(
       kind: "failed",
       message: accessProblem(
         result.error,
-        "Choose current sources and try again.",
+        accessMessages().route.chooseSources,
       ),
     });
     return;
   }
   setExplanation(result.value);
   setOpen(false);
-  setMutation({ kind: "complete", message: "Data-flow check complete." });
+  setMutation({
+    kind: "complete",
+    message: accessMessages().route.checkComplete,
+  });
 }
 
 function dataFlowQuestion(
@@ -1402,7 +1419,7 @@ function grantTarget(
 function grantTargetMismatch(): Readonly<{ ok: false; message: string }> {
   return {
     ok: false,
-    message: "Refresh the exact resource scopes and choose again.",
+    message: accessMessages().route.refreshScopes,
   };
 }
 
@@ -1441,7 +1458,7 @@ async function selectCapabilityResources(
         kind: "failed",
         message: accessProblem(
           result.error,
-          "Refresh the published commerce resources and try again.",
+          accessMessages().route.refreshCommerce,
         ),
       });
     }
@@ -1530,7 +1547,7 @@ function existingTargetOptions(
       refId: grant.resource.targetRefId,
       revision: grant.resource.revision,
       label: grant.resource.label,
-      detail: "Existing exact access scope",
+      detail: accessMessages().route.existingScope,
       availability:
         grant.lifecycle.kind === "active" ? "available" : "unavailable",
     });
@@ -1712,8 +1729,7 @@ function openInitialFileGrant(
   ) {
     setMutation({
       kind: "failed",
-      message:
-        "The account connected, but file access setup is not ready yet. Refresh this page and try Grant access.",
+      message: accessMessages().route.fileSetupNotReady,
     });
     return;
   }
@@ -1786,11 +1802,17 @@ function openCombinedSourceCheck(
 function accessProblem(error: AccessError, remediation: string): string {
   switch (error.kind) {
     case "decode":
-      return `The server returned an invalid ${error.boundary} response (${error.code}: ${error.reason}). ${remediation}`;
+      return accessMessages().route.invalidResponse(
+        error.boundary,
+        error.code,
+        error.reason,
+        remediation,
+      );
     case "control":
+      return `${error.message} ${remediation}`;
     case "network":
     case "internal":
-      return `${error.message} ${remediation}`;
+      return `${accessTransportText(error.message, portalLanguage())} ${remediation}`;
     default:
       return assertNever(error, "Unhandled access subview");
   }
@@ -1801,7 +1823,7 @@ function mutationMessage(state: MutationState): string {
     case "idle":
       return "";
     case "busy":
-      return "Updating access…";
+      return accessMessages().route.updating;
     case "complete":
       return state.message;
     case "failed":

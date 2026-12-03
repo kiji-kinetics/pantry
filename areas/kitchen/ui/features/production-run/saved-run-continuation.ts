@@ -13,6 +13,8 @@ import {
   type OvenSave,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages, LANGUAGES } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 /**
  * How the Portal continues a saved run (Refactor 16, step 8). The Portal
@@ -37,14 +39,64 @@ export async function continuationOrigin(save: OvenSave, bundleId: string) {
       } as const);
 }
 
-const READY = "Ready for review.";
+/** The notices of a saved run that continues on the present engine. */
+const CONTINUATION = defineMessages({
+  en: {
+    ready: "Ready for review.",
+    earlier:
+      "An earlier engine made this save. Continue runs its inputs again on the present engine. The results can differ from the saved recording.",
+    replaying: (to: string) =>
+      `Running the saved inputs again on the present engine, to ${to}…`,
+    refused: (count: number) =>
+      ` ${count} saved ${count === 1 ? "command" : "commands"} did not apply.`,
+    same: (refused: string) =>
+      `The saved inputs ran again on the present engine. Each task has the times of the saved recording.${refused}`,
+    noStepNow: "has no such step now",
+    transition: {
+      "task-started": (at: string) => `starts at ${at} now`,
+      "task-completed": (at: string) => `completes at ${at} now`,
+      "task-failed": (at: string) => `fails at ${at} now`,
+    },
+    noStepSaved: "the saved recording has no such step",
+    savedAt: (at: string) => `the saved recording has ${at}`,
+    differs: (task: string, now: string, before: string, refused: string) =>
+      `The saved inputs ran again on the present engine. The run differs from the saved recording: ${task} ${now}, and ${before}.${refused}`,
+  },
+  ja: {
+    ready: "確認の準備ができました。",
+    earlier:
+      "この保存は以前のエンジンで作られました。続けると、保存した入力を現在のエンジンでもう一度実行します。結果は保存した記録と異なる場合があります。",
+    replaying: (to) =>
+      `保存した入力を現在のエンジンで${to}まで再実行しています…`,
+    refused: (count) =>
+      ` 保存したコマンドのうち${count}件は適用されませんでした。`,
+    same: (refused) =>
+      `保存した入力を現在のエンジンで再実行しました。各作業の時刻は保存した記録と同じです。${refused}`,
+    noStepNow: "は現在そのステップがありません",
+    transition: {
+      "task-started": (at) => `は現在${at}に開始します`,
+      "task-completed": (at) => `は現在${at}に完了します`,
+      "task-failed": (at) => `は現在${at}に失敗します`,
+    },
+    noStepSaved: "保存した記録にはそのステップがありません",
+    savedAt: (at) => `保存した記録では${at}です`,
+    differs: (task, now, before, refused) =>
+      `保存した入力を現在のエンジンで再実行しました。実行は保存した記録と異なります: ${task}${now}。${before}。${refused}`,
+  },
+});
 
 /** The text of the review page, before a person starts or continues a run. */
 export function reviewNotice(source: OvenRunSource): string {
+  const words = CONTINUATION[portalLanguage()];
   return source.kind === "snapshot" &&
     savedByAnotherBuild(source.save, PRODUCTION_EXECUTION_MANIFEST.bundle.id)
-    ? "An earlier engine made this save. Continue runs its inputs again on the present engine. The results can differ from the saved recording."
-    : READY;
+    ? words.earlier
+    : words.ready;
+}
+
+/** The plain "Ready" notice, in any language that a page may still show. */
+function isReady(notice: string): boolean {
+  return LANGUAGES.some((language) => CONTINUATION[language].ready === notice);
 }
 
 /**
@@ -57,7 +109,7 @@ export function replayAttention(
   replay: ReplayReport | null,
   notice: string,
 ): boolean {
-  if (notice === READY) return false;
+  if (isReady(notice)) return false;
   return (
     notice === reviewNotice(source) ||
     (replay !== null && notice === replayNotice(replay))
@@ -95,30 +147,22 @@ function seconds(microseconds: number): string {
   return `${(microseconds / 1_000_000).toFixed(1)} s`;
 }
 
-const TRANSITION = {
-  "task-started": "starts",
-  "task-completed": "completes",
-  "task-failed": "fails",
-} as const;
-
 /** What the page says while the saved inputs run again, and after. */
 export function replayNotice(report: ReplayReport): string {
+  const words = CONTINUATION[portalLanguage()];
   if (report.state === "replaying")
-    return `Running the saved inputs again on the present engine, to ${seconds(report.saved.time)}…`;
+    return words.replaying(seconds(report.saved.time));
   const refused =
-    report.refused.length === 0
-      ? ""
-      : ` ${report.refused.length} saved ${report.refused.length === 1 ? "command" : "commands"} did not apply.`;
+    report.refused.length === 0 ? "" : words.refused(report.refused.length);
   const difference = report.difference;
-  if (difference === null)
-    return `The saved inputs ran again on the present engine. Each task has the times of the saved recording.${refused}`;
+  if (difference === null) return words.same(refused);
   const now =
     difference.replayed === null
-      ? "has no such step now"
-      : `${TRANSITION[difference.transition]} at ${seconds(difference.replayed)} now`;
+      ? words.noStepNow
+      : words.transition[difference.transition](seconds(difference.replayed));
   const before =
     difference.saved === null
-      ? "the saved recording has no such step"
-      : `the saved recording has ${seconds(difference.saved)}`;
-  return `The saved inputs ran again on the present engine. The run differs from the saved recording: ${difference.task} ${now}, and ${before}.${refused}`;
+      ? words.noStepSaved
+      : words.savedAt(seconds(difference.saved));
+  return words.differs(difference.task, now, before, refused);
 }

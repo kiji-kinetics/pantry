@@ -7,6 +7,7 @@ import {
 import { itemBy, STOCKED, type DemoItem } from "./catalogue";
 import { DAY, HOUR, MINUTE, startOfLocalDay } from "./clock";
 import { amountOf, pickupCode, salesOfDay, type Sale } from "./generate/orders";
+import { localText } from "./language";
 
 /*
  * The one state of the demo shop. Each answer of the backend reads it, and
@@ -161,7 +162,7 @@ export class DemoShop {
         role: "owner",
         via: "portal",
         at,
-        reason: approved ? null : "Not now.",
+        reason: approved ? null : localText("Not now.", "今回は見送ります。"),
       },
     };
     if (approved) this.runStarts.set(proposalId, at);
@@ -279,10 +280,23 @@ export class DemoShop {
 export const DEMO_PERSON = {
   userId: "user_00000000-0000-4000-8000-0000000000de",
   email: "owner@demo.example",
-  displayName: "Demo owner",
+  displayName: localText("Demo owner", "デモオーナー"),
 } as const;
 
-export const KITCHEN = "Shop kitchen";
+/** The second member of the shop, who bakes. */
+export const DEMO_BAKER = {
+  userId: "user_demo_baker",
+  email: "baker@demo.example",
+  displayName: localText("Demo baker", "デモパティシエ"),
+} as const;
+
+export const KITCHEN = localText("Shop kitchen", "店舗の厨房");
+
+/** The oven of the robot line, which each bake proposal names. */
+export const DECK_OVEN = {
+  deviceId: "device_oven_1",
+  name: localText("Deck oven 1", "デッキオーブン 1"),
+} as const;
 
 /** A product of one tray bakes a whole tray at a time. */
 export function trayOf(item: DemoItem): number {
@@ -353,7 +367,7 @@ function openProposal(
     mouldGroups: pieces / tray,
     piecesPerGroup: tray,
     kitchenLocation: KITCHEN,
-    oven: { deviceId: "device_oven_1", name: "Deck oven 1" },
+    oven: DECK_OVEN,
     stockLocationId: "location_cafe",
     stockAvailable: available,
     stockLevel: item.level ?? 1,

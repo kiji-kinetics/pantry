@@ -1,7 +1,8 @@
 import { SLACK_BOT_NAME } from "@kiji-kinetics/control-api";
 import React from "react";
 
-import { identityServiceErrorMessage } from "./identity-copy";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { identityMessages, identityServiceErrorMessage } from "./identity-copy";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import { readCookie } from "@kiji-kinetics/control/portal/control-client";
 import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
@@ -48,11 +49,12 @@ export class IdentityApp extends React.Component<
     const token = readBrowserToken(window.location.href);
 
     if (token === null) {
+      const messages = identityMessages();
       this.setState(
         {
           kind: "failed",
-          title: "Unable to connect Slack",
-          message: `This link is incomplete. Return to Slack and mention ${SLACK_BOT_NAME} again to get a new one.`,
+          title: messages.unableToConnect,
+          message: messages.linkIncomplete(SLACK_BOT_NAME),
         },
         focusSecurePage,
       );
@@ -69,7 +71,7 @@ export class IdentityApp extends React.Component<
       this.setState(
         {
           kind: "failed",
-          title: "Unable to connect Slack",
+          title: identityMessages().unableToConnect,
           message: identityLinkErrorMessage(error),
         },
         focusSecurePage,
@@ -79,15 +81,14 @@ export class IdentityApp extends React.Component<
 
   render(): React.ReactNode {
     switch (this.state.kind) {
-      case "loading":
+      case "loading": {
+        const messages = identityMessages();
         return (
           <PageFrame>
-            <StatusPanel
-              title="Checking your link"
-              detail="This will only take a moment."
-            />
+            <StatusPanel title={messages.checking} detail={messages.moment} />
           </PageFrame>
         );
+      }
       case "failed":
         return (
           <PageFrame>
@@ -133,12 +134,13 @@ class IdentityLinkController extends React.Component<
   }
 
   render(): React.ReactNode {
+    const messages = identityMessages();
     if (this.state.link.kind === "complete") {
       return (
         <PageFrame>
           <StatusPanel
-            title="Slack account connected"
-            detail={`Return to Slack, mention ${SLACK_BOT_NAME}, and try your request again.`}
+            title={messages.connected}
+            detail={messages.returnToSlack(SLACK_BOT_NAME)}
           />
         </PageFrame>
       );
@@ -149,18 +151,15 @@ class IdentityLinkController extends React.Component<
         <section className="identity-panel" aria-labelledby="identity-title">
           <p className="brand">Kiji Pantry</p>
           <h1 id="identity-title" tabIndex={-1}>
-            Connect your Slack account
+            {messages.connectTitle}
           </h1>
-          <p className="summary">
-            Sign in with the Google account you use for Kiji Pantry, then
-            confirm the connection.
-          </p>
+          <p className="summary">{messages.connectSummary}</p>
           <dl className="invitation-facts">
-            <dt>Workspace</dt>
+            <dt>{messages.workspace}</dt>
             <dd>{this.props.invitation.workspaceId}</dd>
-            <dt>Slack account</dt>
+            <dt>{messages.slackAccount}</dt>
             <dd>{this.props.invitation.externalUserId}</dd>
-            <dt>Use this link by</dt>
+            <dt>{messages.useBy}</dt>
             <dd>{formatExpiry(this.props.invitation.expiresAt)}</dd>
           </dl>
           {this.renderLinkAction()}
@@ -173,17 +172,15 @@ class IdentityLinkController extends React.Component<
     const link = this.state.link;
     const busy = link.kind === "signing";
     const message = link.kind === "failed" ? link.message : null;
+    const messages = identityMessages();
 
     if (!hasControlSession()) {
       return (
         <div className="action-region">
           <a className="signin-button" href={signInPath()}>
-            Sign in with Google
+            {messages.signInWithGoogle}
           </a>
-          <p>
-            After signing in, you will return here to confirm the Slack
-            connection.
-          </p>
+          <p>{messages.afterSignIn}</p>
         </div>
       );
     }
@@ -191,7 +188,7 @@ class IdentityLinkController extends React.Component<
     return (
       <div className="action-region">
         <button type="button" onClick={this.linkIdentity} disabled={busy}>
-          {busy ? "Connecting Slack…" : "Connect Slack account"}
+          {busy ? messages.connecting : messages.connectSlackAccount}
         </button>
         {message === null ? null : (
           <p className="error-text" role="alert">
@@ -327,7 +324,7 @@ function readApiError(raw: unknown): string {
 }
 
 function formatExpiry(expiresAt: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(portalLocale(), {
     hour: "numeric",
     minute: "2-digit",
     timeZoneName: "short",

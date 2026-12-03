@@ -20,6 +20,14 @@ import type { RackLayoutReview } from "./rack-layout";
 import type { RunSummary } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
 import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+
+const SESSION_TEXT = defineMessages({
+  en: { preparing: "Preparing production requests…" },
+  ja: { preparing: "製造のリクエストを準備中…" },
+});
 
 export type ProductionReady = Readonly<{
   kind: "ready";
@@ -128,7 +136,7 @@ export function initialProductionSession(
     presentation: {},
     draftVariant: "normal",
     draftName: "",
-    draftNote: "Assumed production timings; calibrate with a measured shift.",
+    draftNote: PRODUCTION_TEXT[portalLanguage()].defaultNote,
     identity: { kind: "new", id: `production-${crypto.randomUUID()}` },
     openingDefinition: false,
     sourceProcedure: null,
@@ -140,7 +148,7 @@ export function initialProductionSession(
     replacement: null,
     layout: null,
     reading: false,
-    notice: "Preparing production requests…",
+    notice: SESSION_TEXT[portalLanguage()].preparing,
     scene: "loading",
   };
 }

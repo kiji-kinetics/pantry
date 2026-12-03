@@ -9,6 +9,14 @@ import type {
   GoogleDrivePickedFile,
 } from "@kiji-kinetics/control-api/portal/access-models";
 import type { FileResourceDiscoveryEntry } from "@kiji-kinetics/control-api";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import {
+  ACCESS_MESSAGES,
+  accessMessages,
+  type AccessMessages,
+} from "./access-messages";
+
+type Words = AccessMessages["files"];
 export type FileResourcePickerTransport = Readonly<{
   discoverDropbox: (
     input: Readonly<{
@@ -41,6 +49,7 @@ export function FileResourcePicker(
     transport: FileResourcePickerTransport;
   }>,
 ): React.ReactNode {
+  const words = useMessages(ACCESS_MESSAGES).files;
   const [accountId, setAccountId] = React.useState(
     firstAccountId(props.accounts),
   );
@@ -48,13 +57,13 @@ export function FileResourcePicker(
   if (props.accounts.length === 0) {
     return (
       <p className="access35-inline-alert" role="status">
-        Connect Dropbox or Google Drive before granting file access.
+        {words.connectFirst}
       </p>
     );
   }
   return (
     <div className="access35-file-picker">
-      <label htmlFor="access35-file-account">Connected file account</label>
+      <label htmlFor="access35-file-account">{words.account}</label>
       <Select.Root
         items={props.accounts.map(accountItem)}
         value={accountId}
@@ -81,7 +90,7 @@ export function FileResourcePicker(
         />
       ) : null}
       <p className="access35-picker-status" role="status">
-        {selectionLabel(props.selection)}
+        {selectionLabel(words, props.selection)}
       </p>
     </div>
   );
@@ -179,22 +188,24 @@ class DropboxResourcePicker extends React.Component<
   }
 
   render(): React.ReactNode {
+    // The dialog around it re-renders on a change of language.
+    const words = accessMessages().files;
     const discovery = this.state.discovery;
     const page = visibleDiscoveryPage(discovery);
     const busy = discovery.kind === "loading";
     return (
       <div className="access35-picker-controls" aria-busy={busy}>
-        <label htmlFor="access35-dropbox-path">Dropbox folder path</label>
+        <label htmlFor="access35-dropbox-path">{words.dropboxPath}</label>
         <input
           id="access35-dropbox-path"
           value={this.state.path}
           disabled={busy}
           maxLength={2_048}
-          placeholder="/ or /Recipes"
+          placeholder={words.pathPlaceholder}
           onChange={this.setPath.bind(this)}
           onKeyDown={this.searchKey.bind(this)}
         />
-        <label htmlFor="access35-dropbox-query">Find a folder or file</label>
+        <label htmlFor="access35-dropbox-query">{words.find}</label>
         <input
           id="access35-dropbox-query"
           type="search"
@@ -210,7 +221,7 @@ class DropboxResourcePicker extends React.Component<
           disabled={busy}
           onClick={this.search.bind(this, null)}
         >
-          {busy ? "Searching Dropbox…" : "Search Dropbox"}
+          {busy ? words.searching : words.search}
         </button>
         {discovery.kind === "failed" ? (
           <p
@@ -225,14 +236,9 @@ class DropboxResourcePicker extends React.Component<
         {page !== null ? (
           <>
             {page.entries.length === 0 ? (
-              <p role="status">
-                No files or folders match. Try another folder path or search.
-              </p>
+              <p role="status">{words.noMatch}</p>
             ) : null}
-            <ul
-              className="access35-picker-results"
-              aria-label="Dropbox search results"
-            >
+            <ul className="access35-picker-results" aria-label={words.results}>
               {page.entries.map(
                 renderDropboxChoice.bind(
                   null,
@@ -248,7 +254,7 @@ class DropboxResourcePicker extends React.Component<
                 disabled={busy}
                 onClick={this.search.bind(this, page)}
               >
-                Load more Dropbox results
+                {words.loadMore}
               </button>
             )}
           </>
@@ -281,6 +287,7 @@ function GoogleDriveResourcePicker(
     transport: FileResourcePickerTransport;
   }>,
 ): React.ReactNode {
+  const words = useMessages(ACCESS_MESSAGES).files;
   const [problem, setProblem] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const container = React.useRef<HTMLDivElement>(null);
@@ -291,10 +298,7 @@ function GoogleDriveResourcePicker(
   ]);
   return (
     <div className="access35-picker-controls" ref={container}>
-      <p>
-        Choose a file in Google Drive. Sign in to the connected account if
-        Google asks.
-      </p>
+      <p>{words.chooseInDrive}</p>
       <button
         type="button"
         ref={trigger}
@@ -310,7 +314,7 @@ function GoogleDriveResourcePicker(
           container,
         )}
       >
-        {busy ? "Opening Google Drive…" : "Choose a Google Drive file"}
+        {busy ? words.openingDrive : words.chooseDriveFile}
       </button>
       {problem === null ? null : (
         <p className="access35-inline-alert" role="alert">
@@ -470,15 +474,18 @@ function dropboxResourceId(resource: FileResourceDiscoveryEntry): string {
   }
 }
 
-function selectionLabel(selection: FileResourceSelection | null): string {
-  if (selection === null) return "No file resource selected.";
+function selectionLabel(
+  words: Words,
+  selection: FileResourceSelection | null,
+): string {
+  if (selection === null) return words.noSelection;
   switch (selection.scope.kind) {
     case "dropbox_folder":
-      return `Selected folder: ${selection.scope.pathDisplay}`;
+      return words.selectedFolder(selection.scope.pathDisplay);
     case "dropbox_file":
-      return `Selected file: ${selection.scope.pathDisplay}`;
+      return words.selectedFile(selection.scope.pathDisplay);
     case "gdrive_file":
-      return `Selected file: ${selection.scope.name}`;
+      return words.selectedFile(selection.scope.name);
   }
 }
 
@@ -489,10 +496,11 @@ function integrationReference(integrationAccountId: string): string {
 function pickerProblem(error: unknown): string {
   // A network failure surfaces as a bare TypeError ("Failed to fetch"),
   // which is not operator copy; state the problem and the recovery instead.
+  const words = accessMessages().files;
   if (error instanceof TypeError) {
-    return "The file provider could not be reached. Try again.";
+    return words.unreachable;
   }
   return error instanceof Error && error.message.length > 0
     ? error.message
-    : "File selection failed. Try again.";
+    : words.failed;
 }

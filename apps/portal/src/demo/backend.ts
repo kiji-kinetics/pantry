@@ -4,7 +4,6 @@ import {
   isPreferenceArea,
   isUserId,
   parsePreferenceEdit,
-  parseUserPreferenceDocument,
   type PreferenceArea,
   type UserId,
   type UserPreferenceDocument,
@@ -30,6 +29,7 @@ import { evalsArea } from "./evals";
 import { inboxArea } from "./inbox";
 import { kitchenArea } from "./kitchen";
 import { demoRoom, menusArea, participant } from "./menus";
+import { storedDocument, storeDocument } from "./preferences";
 import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
 import { DEMO_PERSON, DemoShop } from "./shop";
@@ -76,14 +76,10 @@ declare global {
 }
 
 /*
- * The preferences of the demo person: the theme, the chat widths and the
- * language. They apply each edit as Pantry does, and the tab's storage keeps
- * them, so a choice stays after a reload. The shop itself starts again.
+ * The preferences of the demo person. They apply each edit as Pantry does,
+ * and the tab's storage keeps them (`preferences.ts`). The shop starts again
+ * on each load, in the language of the person (`language.ts`).
  */
-function preferenceKey(area: PreferenceArea): string {
-  return `pantry:demo:preferences:${area}`;
-}
-
 function demoUserId(): UserId {
   const userId: unknown = DEMO_PERSON.userId;
   if (!isUserId(userId)) throw new Error("The demo person needs a user ID.");
@@ -91,16 +87,21 @@ function demoUserId(): UserId {
 }
 
 function storedPreference(area: PreferenceArea): UserPreferenceDocument {
-  try {
-    const raw = localStorage.getItem(preferenceKey(area));
-    const parsed =
-      raw === null ? null : parseUserPreferenceDocument(JSON.parse(raw));
-    if (parsed?.ok === true) return parsed.value;
-  } catch {
-    // A demo without storage keeps the choice in the tab.
-  }
-  return defaultPreferenceDocument(demoUserId(), area, Date.now());
+  return (
+    storedDocument(area) ??
+    defaultPreferenceDocument(demoUserId(), area, Date.now())
+  );
 }
+
+function languageOf(document: UserPreferenceDocument): string | null {
+  return document.area === "language" ? document.values.language : null;
+}
+
+/**
+ * The time from the save answer to the new start of the tab. The Portal
+ * keeps the answer first, so the new start shows the new language at once.
+ */
+const RESTART_AFTER_MS = 300;
 
 function preference(area: string, method: string, body: unknown): DemoAnswer {
   if (!isPreferenceArea(area))
@@ -122,11 +123,11 @@ function preference(area: string, method: string, body: unknown): DemoAnswer {
     revision: current.revision + 1,
     updatedAt: Date.now(),
   };
-  try {
-    localStorage.setItem(preferenceKey(area), JSON.stringify(document));
-  } catch {
-    // The answer still carries the choice for this tab.
-  }
+  storeDocument(document);
+  // The shop's records have one language, so a new language starts the shop
+  // again: the tab loads again after the Portal has the answer.
+  if (languageOf(document) !== languageOf(current))
+    setTimeout(() => window.location.reload(), RESTART_AFTER_MS);
   return { status: 200, body: { kind: "saved", document } };
 }
 

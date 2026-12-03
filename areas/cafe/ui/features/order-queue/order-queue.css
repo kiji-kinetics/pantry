@@ -1,28 +1,40 @@
-/* The staff order queue: one list for a tablet at the counter, with large
-   codes and large buttons. Colors come from the portal theme tokens. */
+/* The staff order queue: the orders to make as tickets, and the ready orders
+   as one button each. Colors come from the portal theme tokens. */
 .order-queue {
   display: grid;
-  gap: 32px;
-  max-inline-size: 860px;
+  gap: 28px;
   min-width: 0;
 }
 
-.order-queue > .pantry-button {
-  justify-self: start;
+.order-queue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-block-end: 12px;
 }
 
 .order-queue h2 {
-  margin: 0 0 12px;
+  margin: 0;
+  margin-inline-end: auto;
   color: var(--ink-strong);
   font-family: var(--display);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 400;
 }
 
 .order-queue h2 span {
   color: var(--ink-2);
-  font-size: 16px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
+}
+
+.order-queue-late {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 14px;
 }
 
 .order-queue ul {
@@ -36,83 +48,75 @@
   color: var(--ink-2);
 }
 
-.order-queue-row {
+/* As many tickets in a row as the page holds; a ticket is as tall as the
+   tallest one of its row. */
+.order-queue ul.order-queue-tickets {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) auto;
-  gap: 8px 20px;
-  align-items: center;
-  padding: 16px 0;
-  border-block-start: 1px solid var(--border);
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
 }
 
-.order-queue-code {
-  display: grid;
-  gap: 2px;
-  color: var(--ink-2);
-  font-size: 13px;
-}
-
-.order-queue-code strong {
-  color: var(--ink-strong);
-  font-size: 26px;
+.order-queue-started {
+  padding: 2px 9px;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--pantry-info-surface);
+  color: var(--pantry-info-text);
+  font-size: 12.5px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.order-queue-lines li {
-  padding-block: 2px;
-  color: var(--ink-strong);
-  font-size: 16px;
-}
-
-.order-queue-lines b {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.order-queue-lines small {
-  display: block;
-  color: var(--ink-2);
-  font-size: 13px;
 }
 
 .order-queue-actions {
   display: flex;
-  align-items: center;
+  flex: none;
   gap: 8px;
 }
 
 .order-queue-actions button.pantry-button {
-  min-block-size: 48px;
-  min-inline-size: 96px;
+  flex: 1;
+  min-block-size: 44px;
   font-size: 16px;
 }
 
 .order-queue-actions button.pantry-button[data-variant="primary"] {
+  flex: 2;
   font-weight: 500;
 }
 
-.order-queue-started {
-  color: var(--ink-2);
-  font-size: 13px;
+.order-queue ul.order-queue-ready {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.order-queue-ready button.pantry-button {
+  min-block-size: 44px;
+  gap: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-queue-ready strong {
+  font-size: 17px;
+  font-weight: 500;
 }
 
 .order-queue-refusal {
-  grid-column: 1 / -1;
   margin: 0;
   color: var(--danger-text);
   font-size: 14px;
 }
 
-@media (max-width: 640px) {
-  .order-queue-row {
-    grid-template-columns: 88px minmax(0, 1fr);
-  }
+.order-queue-ready + .order-queue-refusal {
+  margin-block-start: 8px;
+}
 
-  .order-queue-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
+/* The items to mark keep the width of a list that a person reads. */
+.order-queue-sold-out {
+  max-inline-size: 860px;
+}
+
+.order-queue-sold-out h2 {
+  margin-block-end: 12px;
 }
 
 .order-queue-sold-out ul {
@@ -140,13 +144,6 @@
 .order-queue-sold-out-row[data-sold-out="true"] span {
   color: var(--ink-2);
   text-decoration: line-through;
-}
-
-/* The photo of the line's product, before its count. */
-.order-queue-lines .product-thumb {
-  display: inline-block;
-  margin-inline-end: 8px;
-  vertical-align: middle;
 }
 
 .order-queue-sold-out-name {

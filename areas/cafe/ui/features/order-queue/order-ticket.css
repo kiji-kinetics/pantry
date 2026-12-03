@@ -1,0 +1,116 @@
+/* One order as a ticket. The sizes here are those of the order queue page; the
+   full screen sets larger ones (kitchen-screen.css). Colours are the Portal
+   tokens. */
+.order-ticket {
+  --ticket-pad: 14px;
+  --ticket-gap: 8px;
+  --ticket-radius: 14px;
+  --ticket-edge: 1px;
+  --ticket-code: 21px;
+  --ticket-label: 14px;
+  --ticket-line: 15.5px;
+  --ticket-line-height: 34px;
+  --ticket-modifier: 13.5px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ticket-gap);
+  min-block-size: 0;
+  padding: var(--ticket-pad);
+  border: var(--ticket-edge) solid var(--pantry-border);
+  border-radius: var(--ticket-radius);
+  background: var(--pantry-paper);
+  color: var(--pantry-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-ticket-head {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.order-ticket-head strong {
+  font-size: var(--ticket-code);
+  font-weight: 500;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.order-ticket-head span {
+  color: var(--pantry-ink-muted);
+  font-size: var(--ticket-label);
+  text-align: end;
+}
+
+.order-ticket-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--pantry-ink-muted);
+  font-size: var(--ticket-label);
+}
+
+.order-ticket[data-new] {
+  border-color: var(--pantry-ink);
+}
+
+.order-ticket[data-new] .order-ticket-head span {
+  color: var(--pantry-ink);
+  font-weight: 500;
+}
+
+/* Colour is never the only sign: a late ticket also says "late". */
+.order-ticket[data-late] {
+  border-color: color-mix(
+    in oklch,
+    var(--pantry-warning-text) 60%,
+    var(--pantry-warning-surface)
+  );
+  background: var(--pantry-warning-surface);
+}
+
+.order-ticket[data-late] .order-ticket-head span {
+  color: var(--pantry-warning-text);
+  font-weight: 500;
+}
+
+.order-ticket ul.order-ticket-lines {
+  flex: 1;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.order-ticket-lines li {
+  box-sizing: border-box;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-block-size: var(--ticket-line-height);
+  padding-block: 3px;
+  font-size: var(--ticket-line);
+  line-height: 1.2;
+}
+
+.order-ticket-lines li > span:first-child {
+  flex: none;
+  min-inline-size: 1ch;
+  font-weight: 500;
+}
+
+.order-ticket-lines b {
+  display: block;
+  font-size: var(--ticket-modifier);
+  font-weight: 500;
+}
+
+/* The photo of the line's product, between its count and its name. */
+.order-ticket-lines .product-thumb {
+  align-self: center;
+}

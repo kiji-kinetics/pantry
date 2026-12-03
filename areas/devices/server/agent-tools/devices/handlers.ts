@@ -1,4 +1,5 @@
 import { runDeviceCommand } from "../../commands";
+import { readDeviceHistory } from "../../history";
 import { listStoredSnapshots, snapshotsAreEnabled } from "../../snapshots";
 import { listDevices } from "../../store";
 import { readKitchenDeviceViews } from "../../views";
@@ -45,6 +46,36 @@ export function readDevicesForEmbeddedHarness(
         mayReadFaultText: roleMayOperate(member.role),
         now,
       });
+      // The history is for an operator, as it is on the Devices page.
+      const history = roleMayOperate(member.role)
+        ? new Map(
+            (await readDeviceHistory(env, scope, { now, views })).devices.map(
+              (entry) => [entry.deviceId, entry],
+            ),
+          )
+        : null;
+      const historyOf = (
+        deviceId: string,
+      ): Readonly<Record<string, unknown>> => {
+        const entry = history?.get(deviceId);
+        if (entry === undefined) return {};
+        const values = entry.reading?.points.map((point) => point.value) ?? [];
+        const latest = values[values.length - 1];
+        return {
+          last24Hours: entry.spans,
+          ...(entry.reading === null || latest === undefined
+            ? {}
+            : {
+                reading: {
+                  name: untrustedDeviceText(entry.reading.name),
+                  unit: untrustedDeviceText(entry.reading.unit),
+                  latest,
+                  lowest: Math.min(...values),
+                  highest: Math.max(...values),
+                },
+              }),
+        };
+      };
       const macs = await shopMacDevices
         .use()
         .readShopMacDevices(env, scope.database, scope.organisationId, {
@@ -58,6 +89,7 @@ export function readDevicesForEmbeddedHarness(
           enrollment: gateway.enrollment,
           connection: gateway.connection.state,
           needsAttention: gateway.needsAttention,
+          ...historyOf(gateway.deviceId),
         })),
         devices: views.devices.map((device) => ({
           deviceId: device.deviceId,
@@ -78,6 +110,7 @@ export function readDevicesForEmbeddedHarness(
           pauseConfirmed: device.pauseConfirmed,
           work: device.work,
           needsAttention: device.needsAttention,
+          ...historyOf(device.deviceId),
         })),
         // Pantry names each Mac, and the engine ids come from the catalogue, so a
         // row holds no text that the Mac wrote.

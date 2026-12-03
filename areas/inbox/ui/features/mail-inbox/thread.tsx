@@ -1,6 +1,30 @@
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type { MailInboxThreadMessage } from "@kiji-kinetics/control-api";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+
+const THREAD_TEXT = defineMessages({
+  en: {
+    acknowledgementSent: "Automatic acknowledgement sent",
+    fromMailbox: "From this mailbox",
+    unknownSender: "Unknown sender",
+    noReadableText: "This message has no readable text.",
+    attachments: (names: string) =>
+      `Attachments: ${names}. Open Gmail to download.`,
+  },
+  ja: {
+    acknowledgementSent: "自動の受付返信を送信しました",
+    fromMailbox: "このメールボックスから",
+    unknownSender: "不明な送信者",
+    noReadableText: "このメッセージには読めるテキストがありません。",
+    attachments: (names) =>
+      `添付ファイル: ${names}。ダウンロードするには Gmail を開いてください。`,
+  },
+});
+
+type ThreadText = (typeof THREAD_TEXT)["en"];
 
 /**
  * The fixed text that the mailbox sends when a reply waits for review. The
@@ -28,8 +52,9 @@ type Props = Readonly<{
  * reply box shows it.
  */
 export function MailThreadMessages(props: Props): React.ReactNode {
+  const text = useMessages(THREAD_TEXT);
   return visibleThreadMessages(props).map(
-    renderThreadMessage.bind(null, props.addresses),
+    renderThreadMessage.bind(null, text, props.addresses),
   );
 }
 
@@ -129,6 +154,7 @@ function oneLine(text: string): string {
 }
 
 function renderThreadMessage(
+  text: ThreadText,
   addresses: readonly string[],
   message: MailInboxThreadMessage,
   index: number,
@@ -136,9 +162,7 @@ function renderThreadMessage(
   if (isAcknowledgement(message))
     return (
       <p key={message.messageId} className="mail-inbox-own">
-        <span className="mail-inbox-own-label">
-          Automatic acknowledgement sent
-        </span>
+        <span className="mail-inbox-own-label">{text.acknowledgementSent}</span>
         <span className="visually-hidden">, </span>
         {renderTime(message)}
       </p>
@@ -153,10 +177,10 @@ function renderThreadMessage(
         data-own="true"
       >
         <header className="mail-message-head">
-          <h3>From this mailbox</h3>
+          <h3>{text.fromMailbox}</h3>
           {renderTime(message)}
         </header>
-        {renderBody(message, historyInThread)}
+        {renderBody(text, message, historyInThread)}
       </article>
     );
   const sender = senderParts(message.from);
@@ -169,7 +193,7 @@ function renderThreadMessage(
         )}
         {renderTime(message)}
       </header>
-      {renderBody(message, historyInThread)}
+      {renderBody(text, message, historyInThread)}
     </article>
   );
 }
@@ -180,7 +204,10 @@ export function senderParts(
 ): Readonly<{ name: string; address: string | null }> {
   const bracketed = /^(.*?)\s*<([^<>]+)>\s*$/u.exec(from);
   if (bracketed === null)
-    return { name: from.trim() || "Unknown sender", address: null };
+    return {
+      name: from.trim() || THREAD_TEXT[portalLanguage()].unknownSender,
+      address: null,
+    };
   const name = (bracketed[1] ?? "").replaceAll('"', "").trim();
   const address = (bracketed[2] ?? "").trim();
   return name === "" ? { name: address, address: null } : { name, address };
@@ -195,6 +222,7 @@ function renderTime(message: MailInboxThreadMessage): React.ReactNode {
 }
 
 function renderBody(
+  text: ThreadText,
   message: MailInboxThreadMessage,
   historyInThread: boolean,
 ): React.ReactNode {
@@ -202,7 +230,7 @@ function renderBody(
   return (
     <>
       <div className="mail-inbox-body">
-        {own === "" ? "This message has no readable text." : linkedText(own)}
+        {own === "" ? text.noReadableText : linkedText(own)}
       </div>
       {quoted === null || historyInThread ? null : (
         <div className="mail-inbox-quoted">
@@ -211,8 +239,7 @@ function renderBody(
       )}
       {message.attachmentNames.length > 0 ? (
         <p className="mail-inbox-note">
-          Attachments: {message.attachmentNames.join(", ")}. Open Gmail to
-          download.
+          {text.attachments(message.attachmentNames.join(", "))}
         </p>
       ) : null}
     </>
@@ -327,7 +354,7 @@ function isQuoteOrBlank(line: string): boolean {
 }
 
 export function formatMailDate(timestamp: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(portalLocale(), {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(timestamp);
@@ -338,11 +365,11 @@ export function formatListDate(timestamp: number): string {
   const date = new Date(timestamp);
   const now = new Date();
   if (date.toDateString() === now.toDateString())
-    return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
-      date,
-    );
+    return new Intl.DateTimeFormat(portalLocale(), {
+      timeStyle: "short",
+    }).format(date);
   return new Intl.DateTimeFormat(
-    undefined,
+    portalLocale(),
     date.getFullYear() === now.getFullYear()
       ? { month: "short", day: "numeric" }
       : { dateStyle: "short" },

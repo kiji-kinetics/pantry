@@ -1,0 +1,102 @@
+/* The stage rail of a run bar: one track for the whole run. A stage is as
+   wide as its share of the run; it fills as the clock moves through it, and
+   the playhead stands at the clock. A press goes to the start of a stage.
+   The run bar of a recipe and the run bar of the floor show the same rail. */
+.factory-rail {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  min-width: 0;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+:is(.factory-playback, .workflow-playback-controls)
+  .factory-rail
+  > button:not(:where(.pantry-select-trigger)) {
+  position: relative;
+  flex: 1 1 0;
+  display: block;
+  min-width: 26px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-align: start;
+  container-type: inline-size;
+}
+:is(.factory-playback, .workflow-playback-controls)
+  .factory-rail
+  > button:not(:where(.pantry-select-trigger))
+  + button {
+  box-shadow: inset 1px 0 0 var(--border);
+}
+.factory-rail > button::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--stage-fill, 0%);
+  background: color-mix(in oklch, var(--ink) 11%, transparent);
+}
+.factory-rail-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.factory-rail-label > b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.factory-rail-label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A short stage shows its number only; its name is in its title. */
+@container (max-width: 72px) {
+  .factory-rail-label {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .factory-rail-label > span {
+    display: none;
+  }
+}
+.factory-rail > button[data-phase="completed"] {
+  color: var(--ink-2);
+}
+:is(.factory-playback, .workflow-playback-controls)
+  .factory-rail
+  > button:not(:where(.pantry-select-trigger))[data-phase="active"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  :is(.factory-playback, .workflow-playback-controls)
+    .factory-rail
+    > button:not(:where(.pantry-select-trigger)):hover {
+    background: color-mix(in oklch, var(--ink) 5%, transparent);
+    color: var(--ink);
+  }
+}
+.factory-rail-head {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}

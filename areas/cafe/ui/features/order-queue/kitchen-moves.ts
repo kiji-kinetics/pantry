@@ -1,5 +1,6 @@
 import React from "react";
 import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
+import { orderQueueMessages } from "./order-queue-messages";
 import { moveRefusal, type OrderQueue } from "./use-order-queue";
 
 /** A move that a person made and can still undo. Nothing is sent yet. */
@@ -55,7 +56,10 @@ export function useKitchenMoves(queue: OrderQueue): KitchenMoves {
     if (move === null) return;
     const { code, fulfillmentId } = move.entry;
     if (lost.current) {
-      setRefusal({ code, message: "No connection. This order did not move." });
+      setRefusal({
+        code,
+        message: orderQueueMessages().refusal.noConnection,
+      });
       return;
     }
     void run(fulfillmentId, move.action).then((outcome) => {

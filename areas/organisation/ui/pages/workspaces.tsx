@@ -48,7 +48,131 @@ import type {
 import { ORGANISATION_LOGO_ACTIONS } from "./organisation-logo-transport";
 import { AccountSetup } from "./account-onboarding";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { roleName } from "@kiji-kinetics/ui/role-names";
+import { ACCOUNT_MESSAGES, planName } from "./account-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    loadFailedWith: (detail: string) =>
+      `Pantry could not load your organisations: ${detail}`,
+    loadFailed: "Pantry could not load your organisations.",
+    refreshOrganisations: "Refresh organisations",
+    membershipsUnavailable:
+      "Your organisations are temporarily unavailable. Refresh the list or sign in again.",
+    someUnavailable:
+      "Some organisations are unavailable. Refresh the list or sign in again.",
+    refreshing: "Refreshing organisations…",
+    noOrganisations: "No organisations yet",
+    organisationsUnavailable: "Organisations are unavailable",
+    loading: "Loading organisations",
+    organisations: "Organisations",
+    setUpPantry: "Set up Kiji Pantry",
+    manage: (name: string) => `Manage ${name}`,
+    rename: "Rename",
+    changeLogo: "Change logo",
+    unarchive: "Unarchive",
+    archive: "Archive",
+    delete: "Delete",
+    saving: "Saving…",
+    renameOrganisation: "Rename organisation",
+    renameDescription:
+      "Update the name shown across Kiji Pantry. Workspace URLs stay the same.",
+    saveName: "Save name",
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    cannotBeUndone: "This action cannot be undone.",
+    deleting: "Deleting…",
+    deleteOrganisation: "Delete organisation",
+    deleteWarning:
+      "Connected services will be disabled and cleanup will begin immediately.",
+    nameLength: (min: number, max: number) =>
+      `Enter an organisation name of ${min} to ${max} characters.`,
+    renameFailed: "Pantry could not rename this organisation. Try again.",
+    deleteFailed: "Pantry could not delete this organisation. Try again.",
+    updateFailed: "Pantry could not update this organisation. Try again.",
+    noWorkspaces: "No workspaces yet.",
+    workspacesOf: (name: string) => `Workspaces of ${name}`,
+    setupNotFinished: "Setup not finished",
+    maintenance: "Workspace maintenance",
+    maintenanceDetail:
+      "Enter a workspace ID to review an older workspace with no owner before archiving it.",
+    organisationId: "Organisation ID",
+    inspect: "Inspect",
+    environment: "Environment",
+    environments: {
+      development: "Development",
+      production: "Production",
+    } satisfies Readonly<Record<OnboardingEnvironment, string>>,
+    status: "Status",
+    setupVersion: "Setup version",
+    archiveWorkspace: "Archive workspace",
+  },
+  ja: {
+    loadFailedWith: (detail) =>
+      `Pantry は組織を読み込めませんでした: ${detail}`,
+    loadFailed: "Pantry は組織を読み込めませんでした。",
+    refreshOrganisations: "組織を再読み込み",
+    membershipsUnavailable:
+      "組織を一時的に表示できません。一覧を再読み込みするか、もう一度ログインしてください。",
+    someUnavailable:
+      "表示できない組織があります。一覧を再読み込みするか、もう一度ログインしてください。",
+    refreshing: "組織を再読み込みしています…",
+    noOrganisations: "組織はまだありません",
+    organisationsUnavailable: "組織を表示できません",
+    loading: "組織を読み込んでいます",
+    organisations: "組織",
+    setUpPantry: "Kiji Pantry を設定",
+    manage: (name) => `${name} を管理`,
+    rename: "名前を変更",
+    changeLogo: "ロゴを変更",
+    unarchive: "アーカイブを解除",
+    archive: "アーカイブ",
+    delete: "削除",
+    saving: "保存しています…",
+    renameOrganisation: "組織の名前を変更",
+    renameDescription:
+      "Kiji Pantry 全体に表示される名前を変更します。ワークスペースの URL は変わりません。",
+    saveName: "名前を保存",
+    deleteTitle: (name) => `${name} を削除しますか？`,
+    cannotBeUndone: "この操作は元に戻せません。",
+    deleting: "削除しています…",
+    deleteOrganisation: "組織を削除",
+    deleteWarning:
+      "接続したサービスは無効になり、データの削除がすぐに始まります。",
+    nameLength: (min, max) =>
+      `組織の名前は${min}〜${max}文字で入力してください。`,
+    renameFailed:
+      "Pantry はこの組織の名前を変更できませんでした。もう一度お試しください。",
+    deleteFailed:
+      "Pantry はこの組織を削除できませんでした。もう一度お試しください。",
+    updateFailed:
+      "Pantry はこの組織を更新できませんでした。もう一度お試しください。",
+    noWorkspaces: "ワークスペースはまだありません。",
+    workspacesOf: (name) => `${name} のワークスペース`,
+    setupNotFinished: "設定が完了していません",
+    maintenance: "ワークスペースの保守",
+    maintenanceDetail:
+      "オーナーのいない古いワークスペースをアーカイブする前に、ワークスペース ID を入力して確認します。",
+    organisationId: "組織 ID",
+    inspect: "確認",
+    environment: "環境",
+    environments: { development: "開発", production: "本番" },
+    status: "状態",
+    setupVersion: "設定のバージョン",
+    archiveWorkspace: "ワークスペースをアーカイブ",
+  },
+});
+
+type OrganisationsMessages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component, such as a failed read. */
+function currentMessages(): OrganisationsMessages {
+  return MESSAGES[portalLanguage()];
+}
 import "./organisations.css";
 
 export type WorkspaceRouteTarget = {
@@ -190,13 +314,14 @@ async function loadOrganisations(
     });
   } catch (error) {
     if (requestRevision.current !== revision) return;
+    const messages = currentMessages();
     setContent({
       kind: "failed",
       problem:
         error instanceof ControlApiError
-          ? `Pantry could not load your organisations: ${error.message}`
-          : "Pantry could not load your organisations.",
-      recovery: { label: "Try again" },
+          ? messages.loadFailedWith(error.message)
+          : messages.loadFailed,
+      recovery: { label: COMMON_MESSAGES[portalLanguage()].tryAgain },
     });
   }
 }
@@ -225,13 +350,15 @@ function OrganisationsRouteContent(props: {
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const membershipRecovery = (
     <div className="connection-actions">
       <button type="button" onClick={props.retryMemberships}>
-        Refresh organisations
+        {messages.refreshOrganisations}
       </button>
       <a className="button-link" href={signInPath("/portal")}>
-        Sign in again
+        {ACCOUNT_MESSAGES[language].signInAgain}
       </a>
     </div>
   );
@@ -246,7 +373,7 @@ function OrganisationsRouteContent(props: {
         return (
           <OrganisationPage>
             <RecoverableError
-              message="Your organisations are temporarily unavailable. Refresh the list or sign in again."
+              message={messages.membershipsUnavailable}
               action={membershipRecovery}
             />
           </OrganisationPage>
@@ -259,15 +386,14 @@ function OrganisationsRouteContent(props: {
               {props.membershipAvailability === "incomplete" ? (
                 <>
                   <Notice tone="neutral" announcement="polite">
-                    Some organisations are unavailable. Refresh the list or sign
-                    in again.
+                    {messages.someUnavailable}
                   </Notice>
                   {membershipRecovery}
                 </>
               ) : null}
               {props.content.updating ? (
                 <Notice tone="neutral" announcement="polite">
-                  Refreshing organisations…
+                  {messages.refreshing}
                 </Notice>
               ) : null}
             </>
@@ -295,14 +421,14 @@ function OrganisationsRouteContent(props: {
     case "empty":
       return (
         <EmptyState
-          title="No organisations yet"
+          title={messages.noOrganisations}
           detail={props.content.reason}
         />
       );
     case "unauthorized":
       return (
         <EmptyState
-          title="Organisations are unavailable"
+          title={messages.organisationsUnavailable}
           detail={props.content.reason}
         />
       );
@@ -312,9 +438,10 @@ function OrganisationsRouteContent(props: {
 }
 
 export function OrganisationListLoading(): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <OrganisationPage>
-      <PageSkeleton label="Loading organisations" />
+      <PageSkeleton label={messages.loading} />
     </OrganisationPage>
   );
 }
@@ -324,10 +451,11 @@ function OrganisationPage(props: {
   readonly action?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <div className="organisation-page">
       <div className="organisation-page-head">
-        <PageHeader title="Organisations" description={null} />
+        <PageHeader title={messages.organisations} description={null} />
         {props.action}
       </div>
       {props.children}
@@ -344,13 +472,14 @@ export function OrganisationListPage(props: {
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const createButton = (
     <button
       type="button"
       className="organisation-create-button"
       onClick={props.openSetup}
     >
-      Set up Kiji Pantry
+      {messages.setUpPantry}
     </button>
   );
   return (
@@ -359,6 +488,7 @@ export function OrganisationListPage(props: {
     >
       {props.notice}
       {renderOrganisationList(
+        messages,
         props.organisationActions,
         props.refresh,
         props.organisations,
@@ -390,6 +520,7 @@ function focusDialogField(
 }
 
 function renderOrganisationList(
+  messages: OrganisationsMessages,
   actions: OrganisationActions,
   refresh: () => void,
   organisations: readonly OrganisationListItem[],
@@ -398,13 +529,13 @@ function renderOrganisationList(
   if (organisations.length === 0) {
     return (
       <div className="organisation-empty">
-        <strong>No organisations yet</strong>
+        <strong>{messages.noOrganisations}</strong>
         {createButton}
       </div>
     );
   }
   return (
-    <ul className="organisation-list" aria-label="Organisations">
+    <ul className="organisation-list" aria-label={messages.organisations}>
       {[...organisations]
         .sort(compareArchivedLast)
         .map(renderOrganisationListItem.bind(null, actions, refresh))}
@@ -460,16 +591,17 @@ function OrganisationListRow(props: {
   readonly actions: OrganisationActions;
   readonly refresh: () => void;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const [state, setState] = React.useState<OrganisationRowState>({
     kind: "idle",
   });
   const canManage = props.item.role === "owner";
   const facts = [
-    // English until the Organisations page has its phase (Plan 101).
-    roleName(props.item.role, "en"),
-    organisationPlanLabel(props.item.plan),
+    roleName(props.item.role, language),
+    planName({ id: props.item.plan }, language),
   ];
-  const lifecycle = organisationLifecycleNote(props.item.lifecycle);
+  const lifecycle = organisationLifecycleNote(messages, props.item.lifecycle);
   if (lifecycle !== null) facts.push(lifecycle);
   return (
     <li
@@ -502,7 +634,7 @@ function OrganisationListRow(props: {
             className="organisation-menu"
             onKeyDown={closeOrganisationMenuOnEscape}
           >
-            <summary aria-label={`Manage ${props.item.name}`}>
+            <summary aria-label={messages.manage(props.item.name)}>
               <MoreHorizontal size={18} strokeWidth={1.5} aria-hidden="true" />
             </summary>
             <div className="organisation-menu-popover">
@@ -511,14 +643,14 @@ function OrganisationListRow(props: {
                 onClick={showOrganisationRename.bind(null, setState)}
               >
                 <PencilLine size={16} strokeWidth={1.5} aria-hidden="true" />
-                Rename
+                {messages.rename}
               </button>
               <button
                 type="button"
                 onClick={showOrganisationLogos.bind(null, setState)}
               >
                 <ImageIcon size={16} strokeWidth={1.5} aria-hidden="true" />
-                Change logo
+                {messages.changeLogo}
               </button>
               <button
                 type="button"
@@ -535,12 +667,12 @@ function OrganisationListRow(props: {
                 {props.item.lifecycle === "archived" ? (
                   <>
                     <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
-                    Unarchive
+                    {messages.unarchive}
                   </>
                 ) : (
                   <>
                     <Archive size={16} strokeWidth={1.5} aria-hidden="true" />
-                    Archive
+                    {messages.archive}
                   </>
                 )}
               </button>
@@ -550,17 +682,17 @@ function OrganisationListRow(props: {
                 onClick={showOrganisationDelete.bind(null, setState)}
               >
                 <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
-                Delete
+                {messages.delete}
               </button>
             </div>
           </details>
         ) : null}
       </div>
-      {renderOrganisationWorkspaces(props.item)}
+      {renderOrganisationWorkspaces(messages, props.item)}
       {renderOrganisationActionDialog(props, state, setState)}
       {state.kind === "busy" ? (
         <p className="organisation-row-status" role="status">
-          Saving…
+          {messages.saving}
         </p>
       ) : null}
       {state.kind === "failed" ? (
@@ -641,13 +773,15 @@ function RenameOrganisationDialog(props: {
   readonly request: OrganisationDialogRequest;
   readonly setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const formId = `rename-${props.item.organisationId}`;
   const nameField = useDialogFieldFocus();
   const busy = props.request.kind === "busy";
   return (
     <AgentModal
-      title="Rename organisation"
-      description="Update the name shown across Kiji Pantry. Workspace URLs stay the same."
+      title={messages.renameOrganisation}
+      description={messages.renameDescription}
       close={resetOrganisationRow.bind(null, props.setState)}
       footer={
         <>
@@ -657,7 +791,7 @@ function RenameOrganisationDialog(props: {
             onClick={resetOrganisationRow.bind(null, props.setState)}
             disabled={busy}
           >
-            Cancel
+            {COMMON_MESSAGES[language].cancel}
           </button>
           <button
             type="submit"
@@ -665,7 +799,7 @@ function RenameOrganisationDialog(props: {
             className="modal-primary-button"
             disabled={busy}
           >
-            {busy ? "Saving…" : "Save name"}
+            {busy ? messages.saving : messages.saveName}
           </button>
         </>
       }
@@ -682,7 +816,7 @@ function RenameOrganisationDialog(props: {
         )}
       >
         <label>
-          <span>Organisation name</span>
+          <span>{ACCOUNT_MESSAGES[language].organisationName}</span>
           <input
             ref={nameField}
             name="organisationName"
@@ -712,11 +846,13 @@ function DeleteOrganisationDialog(props: {
   readonly request: OrganisationDialogRequest;
   readonly setState: React.Dispatch<React.SetStateAction<OrganisationRowState>>;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const busy = props.request.kind === "busy";
   return (
     <AgentModal
-      title={`Delete ${props.item.name}?`}
-      description="This action cannot be undone."
+      title={messages.deleteTitle(props.item.name)}
+      description={messages.cannotBeUndone}
       close={resetOrganisationRow.bind(null, props.setState)}
       footer={
         <>
@@ -726,7 +862,7 @@ function DeleteOrganisationDialog(props: {
             onClick={resetOrganisationRow.bind(null, props.setState)}
             disabled={busy}
           >
-            Cancel
+            {COMMON_MESSAGES[language].cancel}
           </button>
           <button
             type="button"
@@ -739,17 +875,14 @@ function DeleteOrganisationDialog(props: {
             )}
             disabled={busy}
           >
-            {busy ? "Deleting…" : "Delete organisation"}
+            {busy ? messages.deleting : messages.deleteOrganisation}
           </button>
         </>
       }
     >
       <div className="organisation-delete-warning">
         <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
-        <p>
-          Connected services will be disabled and cleanup will begin
-          immediately.
-        </p>
+        <p>{messages.deleteWarning}</p>
       </div>
       {props.request.kind === "failed" ? (
         <p className="error-text" role="alert">
@@ -820,7 +953,10 @@ async function submitOrganisationRename(
       kind: "renaming",
       request: {
         kind: "failed",
-        message: `Enter an organisation name of ${ORGANISATION_NAME_MIN} to ${ORGANISATION_NAME_MAX} characters.`,
+        message: currentMessages().nameLength(
+          ORGANISATION_NAME_MIN,
+          ORGANISATION_NAME_MAX,
+        ),
       },
     });
     return;
@@ -835,7 +971,7 @@ async function submitOrganisationRename(
       kind: "renaming",
       request: {
         kind: "failed",
-        message: "Pantry could not rename this organisation. Try again.",
+        message: currentMessages().renameFailed,
       },
     });
   }
@@ -866,7 +1002,7 @@ async function runOrganisationDelete(
       kind: "confirming_delete",
       request: {
         kind: "failed",
-        message: "Pantry could not delete this organisation. Try again.",
+        message: currentMessages().deleteFailed,
       },
     });
   }
@@ -885,21 +1021,22 @@ async function runOrganisationAction(
   } catch {
     setState({
       kind: "failed",
-      message: "Pantry could not update this organisation. Try again.",
+      message: currentMessages().updateFailed,
     });
   }
 }
 
 function renderOrganisationWorkspaces(
+  messages: OrganisationsMessages,
   item: OrganisationListItem,
 ): React.ReactNode {
   if (item.lifecycle === "archived") return null;
   if (item.workspaces.length === 0)
-    return <p className="organisation-row-note">No workspaces yet.</p>;
+    return <p className="organisation-row-note">{messages.noWorkspaces}</p>;
   return (
     <ul
       className="organisation-row-workspaces"
-      aria-label={`Workspaces of ${item.name}`}
+      aria-label={messages.workspacesOf(item.name)}
     >
       {item.workspaces.map(renderOrganisationWorkspace.bind(null, item))}
     </ul>
@@ -944,15 +1081,15 @@ function renderOrganisationWorkspace(
 
 /** The state of an organisation that is not active, or null. */
 function organisationLifecycleNote(
+  messages: OrganisationsMessages,
   lifecycle: OrganisationOnboardingLifecycle["kind"],
 ): string | null {
   switch (lifecycle) {
     case "configuring":
-      return "Setup not finished";
+      return messages.setupNotFinished;
     case "activating":
-      return "Activating";
     case "archived":
-      return "Archived";
+      return formatLifecycle(lifecycle);
     case "active":
       return null;
     default:
@@ -960,13 +1097,11 @@ function organisationLifecycleNote(
   }
 }
 
-function organisationPlanLabel(plan: string): string {
-  return plan === "beta" ? "Beta" : "Organisation plan";
-}
-
 function WorkspaceSupportToolsPanel(props: {
   readonly tools: WorkspaceSupportTools;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const supportCase = props.tools.operatorCase;
   const errorId = "workspace-support-error";
   return (
@@ -975,15 +1110,12 @@ function WorkspaceSupportToolsPanel(props: {
       aria-labelledby="workspace-maintenance-title"
     >
       <div>
-        <h2 id="workspace-maintenance-title">Workspace maintenance</h2>
-        <p>
-          Enter a workspace ID to review an older workspace with no owner before
-          archiving it.
-        </p>
+        <h2 id="workspace-maintenance-title">{messages.maintenance}</h2>
+        <p>{messages.maintenanceDetail}</p>
       </div>
       <form className="inline-form" onSubmit={props.tools.inspect}>
         <label>
-          <span>Organisation ID</span>
+          <span>{messages.organisationId}</span>
           <input
             name="operatorOrganisationId"
             required
@@ -993,7 +1125,7 @@ function WorkspaceSupportToolsPanel(props: {
           />
         </label>
         <button type="submit" disabled={props.tools.busy}>
-          Inspect
+          {messages.inspect}
         </button>
       </form>
       {props.tools.error === null ? null : (
@@ -1005,19 +1137,19 @@ function WorkspaceSupportToolsPanel(props: {
         <div className="archive-confirm">
           <dl>
             <div>
-              <dt>Organisation ID</dt>
+              <dt>{messages.organisationId}</dt>
               <dd>{supportCase.organisationId}</dd>
             </div>
             <div>
-              <dt>Environment</dt>
-              <dd>{supportEnvironmentLabel(supportCase.environment)}</dd>
+              <dt>{messages.environment}</dt>
+              <dd>{messages.environments[supportCase.environment]}</dd>
             </div>
             <div>
-              <dt>Status</dt>
-              <dd>{supportCaseLifecycleLabel(supportCase.lifecycle)}</dd>
+              <dt>{messages.status}</dt>
+              <dd>{formatLifecycle(supportCase.lifecycle)}</dd>
             </div>
             <div>
-              <dt>Setup version</dt>
+              <dt>{messages.setupVersion}</dt>
               <dd>#{supportCase.configurationVersion}</dd>
             </div>
           </dl>
@@ -1026,34 +1158,12 @@ function WorkspaceSupportToolsPanel(props: {
               organisationName={supportCase.organisationId}
               busy={props.tools.busy}
               onArchive={props.tools.archive}
-              confirmLabel="Archive workspace"
+              confirmLabel={messages.archiveWorkspace}
+              language={language}
             />
           ) : null}
         </div>
       )}
     </section>
   );
-}
-
-function supportEnvironmentLabel(environment: OnboardingEnvironment): string {
-  return environment === "development" ? "Development" : "Production";
-}
-
-function supportCaseLifecycleLabel(lifecycle: string): string {
-  switch (lifecycle) {
-    case "active":
-      return "Active";
-    case "archived":
-      return "Archived";
-    case "draft":
-      return "Draft";
-    case "configuring":
-      return "Configuring";
-    case "activating":
-      return "Activating";
-    case "suspended":
-      return "Suspended";
-    default:
-      return "Unknown status";
-  }
 }

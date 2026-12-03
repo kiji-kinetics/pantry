@@ -7,14 +7,128 @@ import type {
   ScheduleRun,
 } from "@kiji-kinetics/control-api";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+
 import { isRead, ok, windowOf, type DemoArea } from "./answers";
 import { DAY, HOUR, MINUTE, localDay } from "./clock";
 import { DELIVERY_TITLE, deliveryRuns } from "./evals";
+import { demoText } from "./language";
 
 /*
  * What the agents of the demo shop did: the Cases of the Activity page, the
  * runs of each schedule, and the execution of one Case.
  */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      opening: {
+        title: "Opening check",
+        reply:
+          "The counter is ready. Two products are below their level: maple financier and yuzu tart. I proposed one bake of each.",
+      },
+      deliveries: {
+        title: "Deliveries of the day",
+        reply:
+          "Three deliveries are due today. The cups of Orizuru Packaging are one day late; the other two are on time.",
+      },
+      closing: {
+        title: "Closing report",
+        reply:
+          "The shop sold 212 pieces today. Nine pieces stay unsold. For tomorrow I propose one more tray of houjicha financiers.",
+      },
+      butter: { title: "Cultured butter is low: compare two suppliers" },
+      cups: {
+        title: "The cup delivery is one day late",
+        reply:
+          "I drafted a reply that asks Orizuru Packaging for the new delivery date. It waits for your approval.",
+      },
+      catering: {
+        title: "Catering order for Saturday",
+        reply:
+          "The order is 60 financiers and 24 tarts, pickup on Saturday at 10:00. The stock reservation waits for your approval.",
+      },
+      refund: {
+        title: "Refund for order 2038",
+        reply: "The refund of ¥1,480 for order 2038 is confirmed by Square.",
+      },
+      weekend: {
+        title: "Weekend bake plan from four weeks of sales",
+        reply:
+          "The plan for the weekend has 14 bakes. Saturday needs one more tray of houjicha financiers at 13:30.",
+      },
+      price: {
+        title: "Price change for the matcha roll",
+        reply: "The price of the matcha roll stays at ¥620.",
+      },
+      allergen: {
+        title: "A customer asks about nuts in the yuzu tart",
+        reply:
+          "I sent the allergen card of the yuzu tart. It lists almond flour.",
+      },
+      testRun: (test: string) => `Test run: ${test}`,
+      chat: {
+        title: "A question in the Portal chat",
+        reply: "I answered the question from the records of the shop.",
+      },
+      records: "The records of the example shop.",
+    },
+    ja: {
+      opening: {
+        title: "開店前のチェック",
+        reply:
+          "店頭の準備ができています。2つの商品が目安を下回っています。メープルフィナンシェと柚子のタルトです。それぞれ1回の焼成を提案しました。",
+      },
+      deliveries: {
+        title: "当日の納品",
+        reply:
+          "今日は3件の納品があります。折鶴パッケージのカップは1日遅れます。ほかの2件は予定どおりです。",
+      },
+      closing: {
+        title: "閉店時の報告",
+        reply:
+          "今日は212個を販売しました。売れ残りは9個です。明日は、ほうじ茶フィナンシェをもう1トレイ焼くことを提案します。",
+      },
+      butter: {
+        title: "発酵バターが残り少なくなりました。仕入れ先2社を比べます",
+      },
+      cups: {
+        title: "カップの納品が1日遅れます",
+        reply:
+          "折鶴パッケージに新しい納品日を尋ねる返信の下書きを作りました。承認をお待ちしています。",
+      },
+      catering: {
+        title: "土曜日のケータリング注文",
+        reply:
+          "ご注文はフィナンシェ60個とタルト24個で、土曜日の10:00に受け取りです。在庫の確保は承認をお待ちしています。",
+      },
+      refund: {
+        title: "注文2038の返金",
+        reply: "注文2038の返金¥1,480は、Squareで完了しました。",
+      },
+      weekend: {
+        title: "過去4週間の売上から作る週末の焼成計画",
+        reply:
+          "週末の計画には14回の焼成があります。土曜日は13:30に、ほうじ茶フィナンシェをもう1トレイ焼く必要があります。",
+      },
+      price: {
+        title: "抹茶ロールの価格変更",
+        reply: "抹茶ロールの価格は¥620のままです。",
+      },
+      allergen: {
+        title: "お客様から柚子のタルトのナッツについて質問",
+        reply:
+          "柚子のタルトのアレルゲン表を送りました。アーモンドプードルが記載されています。",
+      },
+      testRun: (test) => `テスト実行: ${test}`,
+      chat: {
+        title: "Portalのチャットでの質問",
+        reply: "店舗の記録から質問に答えました。",
+      },
+      records: "見本の店舗の記録です。",
+    },
+  }),
+);
 
 /** How a Case ended, or where it stands. */
 type Ending =
@@ -59,28 +173,25 @@ const SCHEDULES = [
     bindingId: "schedule_opening",
     installationId: "installation_agent_sous_chef",
     hour: 6.5,
-    title: "Opening check",
+    title: TEXT.opening.title,
     reads: ["inventory_read", "commerce_entity_context"],
-    reply:
-      "The counter is ready. Two products are below their level: maple financier and yuzu tart. I proposed one bake of each.",
+    reply: TEXT.opening.reply,
   },
   {
     bindingId: "schedule_deliveries",
     installationId: "installation_agent_purchasing",
     hour: 9,
-    title: "Deliveries of the day",
+    title: TEXT.deliveries.title,
     reads: ["inventory_read", "mail_organization"],
-    reply:
-      "Three deliveries are due today. The cups of Orizuru Packaging are one day late; the other two are on time.",
+    reply: TEXT.deliveries.reply,
   },
   {
     bindingId: "schedule_closing",
     installationId: "installation_agent_sous_chef",
     hour: 19.25,
-    title: "Closing report",
+    title: TEXT.closing.title,
     reads: ["commerce_merchant_report", "inventory_read", "costs_read"],
-    reply:
-      "The shop sold 212 pieces today. Nine pieces stay unsold. For tomorrow I propose one more tray of houjicha financiers.",
+    reply: TEXT.closing.reply,
   },
 ] as const;
 
@@ -117,7 +228,7 @@ function askedCases(now: number): readonly DemoCase[] {
     {
       caseId: "case_butter",
       origin: "portal_chat",
-      title: "Cultured butter is low: compare two suppliers",
+      title: TEXT.butter.title,
       startedAt: at(0.2),
       minutes: 12,
       reads: ["inventory_read", "costs_read"],
@@ -128,72 +239,68 @@ function askedCases(now: number): readonly DemoCase[] {
     {
       caseId: "case_cups",
       origin: "email",
-      title: "The cup delivery is one day late",
+      title: TEXT.cups.title,
       startedAt: at(1.5),
       minutes: 2,
       reads: ["mail_organization", "inventory_read"],
       memories: 1,
       ending: "waiting",
-      reply:
-        "I drafted a reply that asks Orizuru Packaging for the new delivery date. It waits for your approval.",
+      reply: TEXT.cups.reply,
     },
     {
       caseId: "case_catering",
       origin: "whatsapp",
-      title: "Catering order for Saturday",
+      title: TEXT.catering.title,
       startedAt: at(3),
       minutes: 4,
       reads: ["commerce_entity_context", "inventory_read"],
       memories: 2,
       ending: "waiting",
-      reply:
-        "The order is 60 financiers and 24 tarts, pickup on Saturday at 10:00. The stock reservation waits for your approval.",
+      reply: TEXT.catering.reply,
     },
     {
       caseId: "case_refund_2038",
       origin: "slack",
-      title: "Refund for order 2038",
+      title: TEXT.refund.title,
       startedAt: at(5),
       minutes: 3,
       reads: ["commerce_entity_context", "commerce_payment_routes_read"],
       memories: 0,
       ending: "receipt",
-      reply: "The refund of ¥1,480 for order 2038 is confirmed by Square.",
+      reply: TEXT.refund.reply,
     },
     {
       caseId: "case_weekend",
       origin: "portal_chat",
-      title: "Weekend bake plan from four weeks of sales",
+      title: TEXT.weekend.title,
       startedAt: at(7),
       minutes: 9,
       reads: ["commerce_merchant_report", "inventory_read", "costs_read"],
       memories: 3,
       ending: "delivered",
-      reply:
-        "The plan for the weekend has 14 bakes. Saturday needs one more tray of houjicha financiers at 13:30.",
+      reply: TEXT.weekend.reply,
     },
     {
       caseId: "case_price_matcha",
       origin: "commerce_approval",
-      title: "Price change for the matcha roll",
+      title: TEXT.price.title,
       startedAt: at(26),
       minutes: 2,
       reads: ["costs_read", "commerce_entity_context"],
       memories: 1,
       ending: "rejected",
-      reply: "The price of the matcha roll stays at ¥620.",
+      reply: TEXT.price.reply,
     },
     {
       caseId: "case_allergen",
       origin: "whatsapp",
-      title: "A customer asks about nuts in the yuzu tart",
+      title: TEXT.allergen.title,
       startedAt: at(29),
       minutes: 1,
       reads: ["commerce_entity_context"],
       memories: 1,
       ending: "delivered",
-      reply:
-        "I sent the allergen card of the yuzu tart. It lists almond flour.",
+      reply: TEXT.allergen.reply,
     },
   ];
 }
@@ -203,7 +310,7 @@ function evalRunCases(): readonly DemoCase[] {
   return deliveryRuns().map((run) => ({
     caseId: run.caseId,
     origin: "direct",
-    title: `Test run: ${DELIVERY_TITLE}`,
+    title: TEXT.testRun(DELIVERY_TITLE),
     startedAt: run.startedAt,
     minutes: 4,
     reads: [],
@@ -225,13 +332,13 @@ function otherCase(caseId: string): DemoCase {
   return {
     caseId,
     origin: "portal_chat",
-    title: "A question in the Portal chat",
+    title: TEXT.chat.title,
     startedAt: Date.now() - 2 * DAY,
     minutes: 2,
     reads: ["commerce_entity_context"],
     memories: 1,
     ending: "delivered",
-    reply: "I answered the question from the records of the shop.",
+    reply: TEXT.chat.reply,
   };
 }
 
@@ -410,7 +517,7 @@ function steps(from: DemoCase): readonly Step[] {
           settledGeneration: 1,
         },
         under: { nodeId: turn, basis: "turn" },
-        content: text("result", "The records of the example shop."),
+        content: text("result", TEXT.records),
       };
     }),
   ];

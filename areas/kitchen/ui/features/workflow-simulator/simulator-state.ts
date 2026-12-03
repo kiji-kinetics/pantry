@@ -1,4 +1,5 @@
 import type { JobProgress } from "../production-run/job-progress";
+import { simulatorNotices } from "./simulator-notices";
 import type {
   BakeryWorkspaceViewAction,
   BakeryRecordingCameraView,
@@ -721,7 +722,7 @@ export function initialSimulatorState(
       surfaceEditProposal: null,
       surfaceEditUndo: null,
       error: null,
-      notice: "Shift ready",
+      notice: simulatorNotices().shiftReady,
       copyId: `scenario-${crypto.randomUUID()}`,
       copyName: "",
       copyNote: "",
@@ -1073,8 +1074,7 @@ export function applyBakeryWorkspaceAction(
             pending: { kind: "run", review: action.review },
             panel: "files",
             cursor: { time: session.cursor.time, playback: "paused" },
-            notice:
-              "Saved run checked. Review its setup and recorded results before replacing the current run.",
+            notice: simulatorNotices().savedRunChecked,
           },
         },
         state,
@@ -1094,7 +1094,7 @@ export function applyBakeryWorkspaceAction(
             kind: "productionSessionChanged",
             patch: {
               pending: { kind: "none" },
-              notice: "Saved run review discarded. The current run is kept.",
+              notice: simulatorNotices().savedRunDiscarded,
             },
           },
           state,
@@ -1190,8 +1190,8 @@ export function applyBakeryWorkspaceAction(
               action.action === "pin" ? summarizeRun(action.source) : null,
             notice:
               action.action === "pin"
-                ? "Current run pinned as the comparison baseline."
-                : "Baseline cleared.",
+                ? simulatorNotices().baselinePinned
+                : simulatorNotices().baselineCleared,
           },
         },
         state,
@@ -1212,7 +1212,7 @@ export function applyBakeryWorkspaceAction(
           patch: {
             rehearsalReview: action.review,
             panel: "author",
-            notice: "Review this change before replacing trays or results.",
+            notice: simulatorNotices().reviewChange,
           },
         },
         state,
@@ -1232,7 +1232,7 @@ export function applyBakeryWorkspaceAction(
             kind: "productionSessionChanged",
             patch: {
               rehearsalReview: null,
-              notice: "Change discarded. The rehearsal is unchanged.",
+              notice: simulatorNotices().changeDiscarded,
             },
           },
           state,
@@ -1323,7 +1323,7 @@ export function applyBakeryWorkspaceAction(
           patch: {
             replacement: action.review,
             panel: "author",
-            notice: "Review the production replacement before applying it.",
+            notice: simulatorNotices().reviewReplacement,
           },
         },
         state,
@@ -1341,7 +1341,7 @@ export function applyBakeryWorkspaceAction(
             kind: "productionSessionChanged",
             patch: {
               replacement: null,
-              notice: "Replacement discarded. The production run is unchanged.",
+              notice: simulatorNotices().replacementDiscarded,
             },
           },
           state,
@@ -1360,7 +1360,7 @@ export function applyBakeryWorkspaceAction(
             ...appliedRunPatch(
               session,
               action.review.proposed,
-              "Replacement applied. New native requests are ready in Files.",
+              simulatorNotices().replacementApplied,
             ),
             replacement: null,
             ...(preset === "preview"
@@ -1394,7 +1394,7 @@ export function applyBakeryWorkspaceAction(
           patch: appliedRunPatch(
             session,
             action.preview,
-            "Preview applied. New native requests are ready in Files.",
+            simulatorNotices().previewApplied,
           ),
         },
         state,
@@ -1411,8 +1411,7 @@ export function applyBakeryWorkspaceAction(
           kind: "productionSessionChanged",
           patch: {
             pending: { kind: "none" },
-            notice:
-              "Current production run kept. The native result was not accepted.",
+            notice: simulatorNotices().runKept,
           },
         },
         state,
@@ -1429,7 +1428,7 @@ export function applyBakeryWorkspaceAction(
           ? { kind: "ready" as const, plan: target.accepted.plan }
           : {
               kind: "rejected" as const,
-              message: "The run changed before acceptance.",
+              message: simulatorNotices().runChangedBeforeAcceptance,
             };
       if (result.kind === "rejected")
         return applyBakeryWorkspaceAction(
@@ -1458,8 +1457,7 @@ export function applyBakeryWorkspaceAction(
             pending: { kind: "none" },
             operationId: operation.id,
             selection: { kind: "batch", id: operation.batchId },
-            notice:
-              "Matching native evidence accepted. Production recomputed through the same scheduler.",
+            notice: simulatorNotices().evidenceAccepted,
           },
         },
         state,
@@ -1538,8 +1536,7 @@ export function applyBakeryWorkspaceAction(
                 : session.preview,
             cursor: { time: 0, playback: "paused" },
             pending: { kind: "none" },
-            notice:
-              "Previous native results cleared. Running MuJoCo in this browser.",
+            notice: simulatorNotices().resultsCleared,
           },
         },
         state,
@@ -1633,7 +1630,7 @@ export function applyBakeryWorkspaceAction(
             payload: proposal.payload,
             manifest: proposal.manifest,
             effectId: proposal.effectId,
-            message: "Saving the reviewed copy…",
+            message: simulatorNotices().savingCopy,
           },
         },
       };
@@ -2310,7 +2307,7 @@ export function applySimulatorExperimentAction(
           surfaceEditProposal: null,
           surfaceEditUndo: state.scenario.assumptionDraft,
           error: null,
-          notice: "Reviewed agent changes are in the assumption draft.",
+          notice: simulatorNotices().agentChangesInDraft,
         },
       };
     }
@@ -2325,7 +2322,7 @@ export function applySimulatorExperimentAction(
           surfaceEditProposal: null,
           surfaceEditUndo: null,
           error: null,
-          notice: "Reviewed agent changes were undone.",
+          notice: simulatorNotices().agentChangesUndone,
         },
       };
     case "assumptionsInvalid":
@@ -2461,8 +2458,7 @@ function presetSession(
   return {
     ...session,
     financierPreset: preset,
-    notice:
-      "Your production run is still open. Use Replace with preset in Edit scenario to start from this preset.",
+    notice: simulatorNotices().productionStillOpen,
   };
 }
 
@@ -2549,9 +2545,7 @@ export function applySimulatorBrowserStop(
   wasRunning: boolean,
   state: SimulatorState,
 ): SimulatorState {
-  const message = wasRunning
-    ? "Browser simulation stopped. Completed tasks are preserved; run again to continue."
-    : "";
+  const message = wasRunning ? simulatorNotices().browserStopped : "";
   const stopped: SimulatorState = {
     ...state,
     browserJob: { kind: "idle" },

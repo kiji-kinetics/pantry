@@ -1,10 +1,12 @@
 import type { SceneFrame, SceneViewListener } from "./scene";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 
 type ScenePort = Readonly<{
   load(): Promise<void>;
   update(frame: SceneFrame): void;
   resetView(): void;
+  focusStation(station: StationId): void;
   dispose(): void;
 }>;
 
@@ -76,6 +78,10 @@ export class SceneController {
 
   resetView(): void {
     this.scene?.resetView();
+  }
+
+  focusStation(station: StationId): void {
+    this.scene?.focusStation(station);
   }
 
   dispose(): void {
@@ -165,6 +171,7 @@ function sameFrame(a: SceneFrame | null, b: SceneFrame): boolean {
     a.selection === b.selection &&
     a.top === b.top &&
     a.labels === b.labels &&
+    a.language === b.language &&
     a.floorPlan?.open === b.floorPlan?.open &&
     a.floorPlan?.minimap === b.floorPlan?.minimap
   );

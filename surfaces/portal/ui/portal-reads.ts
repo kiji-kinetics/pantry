@@ -19,6 +19,7 @@ import {
   workspacePagePath,
 } from "@kiji-kinetics/ui/route";
 import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   OrganisationChoice,
   WorkspaceChoice,
@@ -654,7 +655,10 @@ export function offerPriceAllowanceInteraction(
   const csrf = readCookie("pantry_csrf");
   return {
     canConfigure,
-    transport: csrf === null ? undefined : offerPriceAllowanceTransport(csrf),
+    transport:
+      csrf === null
+        ? undefined
+        : offerPriceAllowanceTransport(csrf, portalLanguage),
   };
 }
 

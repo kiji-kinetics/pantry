@@ -87,12 +87,223 @@ import {
 import { readExample } from "./rehearsal-examples";
 import "./physics-replay.css";
 import { ProductionWorkspace } from "./production-workspace";
+import type { FloorRecipes } from "./recipe-setup";
 import type { CatalogSection } from "./workflow-catalog";
 import type { ProductionSession } from "./production-session";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import { ActionMenu } from "@kiji-kinetics/ui/index";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "./simulator-words";
+import { PRODUCTION_TEXT } from "./production-messages";
+
+const REPLAY_TEXT = defineMessages({
+  en: {
+    heading: "Robot rehearsal",
+    intro: "Try a robot moving a tray. No real equipment is controlled.",
+    sceneUnavailable:
+      " 3D unavailable. Floor plan, playback and details remain usable.",
+    panels: "Recording panels",
+    setup: "Setup & files",
+    camera: "3D camera",
+    wholeBakery: "Show entire bakery",
+    topView: "Top view",
+    focusCell: "Focus robot cell",
+    backToProduction: "Back to production",
+    setupPanel: "Recording setup",
+    setupMode: "Setup mode",
+    examples: "Examples",
+    compareFiles: "Compare & files",
+    chooseExample: "Choose an example",
+    emptyIntro:
+      "Watch a recorded robot move, then rehearse it with bakers and trays.",
+    multiBatch: "Multi-batch + robot",
+    multiBatchNote:
+      "Applied batches, shared oven and workers · Native evidence per tray",
+    multiTray: "Multi-tray rehearsal",
+    multiTrayNote:
+      "Tray chains on the production scheduler · Browser MuJoCo · Shared robot cell",
+    financierRobot: "Financier + robot",
+    financierRobotNote:
+      "One batch, one tray · Production scheduler · Browser MuJoCo",
+    tableToRackNote: "Move a tray to storage · 29 sec",
+    tableToOvenNote: "FANUC · Place a tray on shelf 3 · 36 sec",
+    coldOvenCycle: "Cold oven cycle",
+    coldOvenCycleNote: "FANUC · Load the oven and bring the tray back · 73 sec",
+    rackCycleNote: "FANUC · Three continuous native operations · 101 sec",
+    spannerRobot: "Spanner cobot (MBCO-4ME)",
+    spannerRobotTrigger: "Spanner cobot",
+    spannerOvenNote: (robot: string) =>
+      `${robot} · Overhead spanner to Rail #2 · Browser MuJoCo`,
+    spannerOvenCycle: "Spanner oven cycle (MBCO-4ME)",
+    spannerOvenCycleNote: (robot: string) =>
+      `${robot} · Load and retrieve on MBCO-4ME · Browser MuJoCo`,
+    spannerRackCycle: "Spanner oven → table → rack (MBCO-4ME)",
+    spannerRackCycleNote: (robot: string) =>
+      `${robot} · Load, retrieve and rack on MBCO-4ME · Browser MuJoCo`,
+    rehearse: "Rehearse this recording",
+    rehearseNote:
+      "Opens Multi-tray rehearsal with this recording as tray A and its result accepted. Clear its results there to run it again in browser MuJoCo.",
+    preparingRehearsal: "Preparing rehearsal…",
+    filesHeading: "Open or save a recording",
+    filesNote: "Open a saved recording or loading handoff.",
+    recordingFile: "Recording file (.json)",
+    saveRecording: "Save recording only",
+    player: "Robot playback",
+    runningMuJoCo: "Running browser MuJoCo",
+    emptyHeading: "See your robot in motion",
+    emptyNote:
+      "Choose Table to rack to get started. Then rehearse it with bakers, trays and the shared robot cell.",
+    loadingScene: "Loading bakery and robot cell…",
+    recordingTime: "Recording time",
+    playbackControls: "Playback controls",
+    playRecording: "Play recording",
+    nextEvent: "Next event",
+    playbackSpeed: "Playback speed",
+    recordingPosition: "Recording position",
+    recordedTransfers: "Recorded transfers",
+    currentPhase: "Current phase: ",
+    phaseResult: " s · Recorded phase result: ",
+    seconds: (seconds: string) => `${seconds} seconds`,
+    runningRackCycle: (robot: string) =>
+      `Running ${robot} spanner oven → table → rack cycle in browser MuJoCo…`,
+    runningOvenCycle: (robot: string) =>
+      `Running ${robot} spanner oven cycle in browser MuJoCo…`,
+    runningLoad: (robot: string, scenario: string) =>
+      `Running ${robot} spanner oven load (${scenario}) in browser MuJoCo…`,
+    runningPercent: (robot: string, percent: number) =>
+      `Running ${robot} spanner oven in browser MuJoCo… ${percent}%`,
+    spannerFinished: (robot: string) =>
+      `${robot} spanner oven simulation finished. Watch its motion here, or rehearse it on the production scheduler.`,
+    spannerFailed: "Unable to run the spanner oven simulation.",
+    fileTooLarge: "Choose a file smaller than 16 MiB plus 64 KiB.",
+    openingFile: "Opening file…",
+    handoffOpened:
+      "Loading recording opened from the native handoff. Keep the original handoff file to resume MuJoCo: Multi-tray rehearsal → Files accepts it for a tray's loading step.",
+    recordingOpened:
+      "Recording opened. Watch its motion here, or rehearse it on the production scheduler.",
+    unreadable: "Unable to read this file.",
+    tableToRackTask: "Table → rack",
+    tableToOvenTask: "Table → oven shelf 3",
+    spannerRackSequence: "Spanner oven (MBCO-4ME) → table → cooling rack",
+    coldRackSequence: "Cold oven → table → cooling rack",
+    spannerSequence: "Spanner oven (MBCO-4ME) load–unload cycle",
+    coldSequence: "Cold oven load–unload cycle",
+    outcome: {
+      completed: "Completed",
+      failed: "Failed",
+      "execution-error": "Execution error",
+    } satisfies Record<PhysicsOutcome["kind"], string>,
+  },
+  ja: {
+    heading: "ロボットのリハーサル",
+    intro: "ロボットが天板を運ぶ様子を試せます。実際の設備は動かしません。",
+    sceneUnavailable:
+      " 3D表示は利用できません。間取り図、再生、詳細は使えます。",
+    panels: "記録のパネル",
+    setup: "準備とファイル",
+    camera: "3Dカメラ",
+    wholeBakery: "ベーカリー全体を表示",
+    topView: "真上",
+    focusCell: "ロボットセルを表示",
+    backToProduction: "製造に戻る",
+    setupPanel: "記録の準備",
+    setupMode: "準備の種類",
+    examples: "例",
+    compareFiles: "比較とファイル",
+    chooseExample: "例を選ぶ",
+    emptyIntro:
+      "記録したロボットの動きを見てから、作業者と天板でリハーサルします。",
+    multiBatch: "複数バッチ + ロボット",
+    multiBatchNote:
+      "適用済みのバッチ、共有のオーブンと作業者 · 天板ごとのネイティブ結果",
+    multiTray: "複数天板のリハーサル",
+    multiTrayNote:
+      "製造スケジューラー上の天板の連鎖 · ブラウザーの MuJoCo · 共有ロボットセル",
+    financierRobot: "フィナンシェ + ロボット",
+    financierRobotNote:
+      "1バッチ、1天板 · 製造スケジューラー · ブラウザーの MuJoCo",
+    tableToRackNote: "天板を保管場所へ運ぶ · 29秒",
+    tableToOvenNote: "FANUC · 天板を3段目に置く · 36秒",
+    coldOvenCycle: "冷えたオーブンのサイクル",
+    coldOvenCycleNote: "FANUC · オーブンに入れて天板を戻す · 73秒",
+    rackCycleNote: "FANUC · 3つの連続したネイティブ操作 · 101秒",
+    spannerRobot: "Spanner 協働ロボット (MBCO-4ME)",
+    spannerRobotTrigger: "Spanner 協働ロボット",
+    spannerOvenNote: (robot) =>
+      `${robot} · 天井の Spanner からレール2へ · ブラウザーの MuJoCo`,
+    spannerOvenCycle: "Spanner オーブンのサイクル (MBCO-4ME)",
+    spannerOvenCycleNote: (robot) =>
+      `${robot} · MBCO-4ME に入れて取り出す · ブラウザーの MuJoCo`,
+    spannerRackCycle: "Spanner オーブン → 台 → ラック (MBCO-4ME)",
+    spannerRackCycleNote: (robot) =>
+      `${robot} · MBCO-4ME に入れ、取り出し、ラックに置く · ブラウザーの MuJoCo`,
+    rehearse: "この記録をリハーサル",
+    rehearseNote:
+      "この記録を天板Aとし、結果を受け入れた状態で複数天板のリハーサルを開きます。ブラウザーの MuJoCo でもう一度実行するには、そこで結果を消去します。",
+    preparingRehearsal: "リハーサルを準備中…",
+    filesHeading: "記録を開く・保存する",
+    filesNote: "保存した記録か、積み込みの引き継ぎファイルを開きます。",
+    recordingFile: "記録ファイル (.json)",
+    saveRecording: "記録だけを保存",
+    player: "ロボットの再生",
+    runningMuJoCo: "ブラウザーで MuJoCo を実行中",
+    emptyHeading: "ロボットの動きを見る",
+    emptyNote:
+      "まず「台からラックへ」を選びます。次に、作業者、天板、共有ロボットセルでリハーサルします。",
+    loadingScene: "ベーカリーとロボットセルを読み込み中…",
+    recordingTime: "記録の時刻",
+    playbackControls: "再生の操作",
+    playRecording: "記録を再生",
+    nextEvent: "次のイベント",
+    playbackSpeed: "再生速度",
+    recordingPosition: "記録の位置",
+    recordedTransfers: "記録した搬送",
+    currentPhase: "現在の段階: ",
+    phaseResult: " s · 記録した段階の結果: ",
+    seconds: (seconds) => `${seconds}秒`,
+    runningRackCycle: (robot) =>
+      `${robot} の Spanner オーブン → 台 → ラックのサイクルをブラウザーの MuJoCo で実行中…`,
+    runningOvenCycle: (robot) =>
+      `${robot} の Spanner オーブンのサイクルをブラウザーの MuJoCo で実行中…`,
+    runningLoad: (robot, scenario) =>
+      `${robot} の Spanner オーブンへの積み込み (${scenario}) をブラウザーの MuJoCo で実行中…`,
+    runningPercent: (robot, percent) =>
+      `${robot} の Spanner オーブンをブラウザーの MuJoCo で実行中… ${percent}%`,
+    spannerFinished: (robot) =>
+      `${robot} の Spanner オーブンのシミュレーションが終わりました。ここで動きを見るか、製造スケジューラーでリハーサルします。`,
+    spannerFailed: "Spanner オーブンのシミュレーションを実行できません。",
+    fileTooLarge: "16 MiB + 64 KiB より小さいファイルを選んでください。",
+    openingFile: "ファイルを開いています…",
+    handoffOpened:
+      "ネイティブの引き継ぎから積み込みの記録を開きました。MuJoCo を再開するには、元の引き継ぎファイルを保管します。複数天板のリハーサル → ファイルで、天板の積み込みステップに使えます。",
+    recordingOpened:
+      "記録を開きました。ここで動きを見るか、製造スケジューラーでリハーサルします。",
+    unreadable: "このファイルを読み込めません。",
+    tableToRackTask: "台 → ラック",
+    tableToOvenTask: "台 → オーブン3段目",
+    spannerRackSequence: "Spanner オーブン (MBCO-4ME) → 台 → 冷却ラック",
+    coldRackSequence: "冷えたオーブン → 台 → 冷却ラック",
+    spannerSequence: "Spanner オーブン (MBCO-4ME) の出し入れサイクル",
+    coldSequence: "冷えたオーブンの出し入れサイクル",
+    outcome: {
+      completed: "完了",
+      failed: "失敗",
+      "execution-error": "実行エラー",
+    },
+  },
+});
+
+function replayText(): (typeof REPLAY_TEXT)["en"] &
+  Pick<
+    (typeof PRODUCTION_TEXT)["en"],
+    "tableToRack" | "tableToOven" | "spannerOven" | "rackCycle"
+  > {
+  const language = portalLanguage();
+  return { ...PRODUCTION_TEXT[language], ...REPLAY_TEXT[language] };
+}
 
 type Progress =
   | Readonly<{ kind: "idle" }>
@@ -123,6 +334,8 @@ type Props = Readonly<{
   browserNotice: string;
   browserJob: SimulatorState["browserJob"];
   browser: BrowserRunActions;
+  /** The floor's link to the production workspace: its recipe, its results. */
+  floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
   openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
@@ -337,9 +550,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     if (file === undefined) return;
     const text =
       file.size > MAX_RUN_FILE_BYTES
-        ? Promise.reject(
-            new Error("Choose a file smaller than 16 MiB plus 64 KiB."),
-          )
+        ? Promise.reject(new Error(replayText().fileTooLarge))
         : file.text();
     await this.readFile(text);
   }
@@ -352,7 +563,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
     if (isSpannerRobot(value)) this.setState({ spannerRobot: value });
   }
 
-  private launchSpanner(launch: SpannerLaunchRequest): void {
+  /** Runs the oven and cobot rehearsal in the recording viewer. */
+  launchSpanner(launch: SpannerLaunchRequest): void {
     this.setState({
       spannerRobot: launch.robot,
       setupOpen: true,
@@ -372,15 +584,16 @@ export class PhysicsReplay extends React.Component<Props, State> {
     this.props.actions.pause();
     const generation = ++this.importGeneration;
     const shortName = spannerRobotShortLabel(robot);
+    const text = replayText();
     this.setState({
       importing: { kind: "reading" },
       rehearsing: { kind: "idle" },
       notice:
         mode === "rack-cycle"
-          ? `Running ${shortName} spanner oven → table → rack cycle in browser MuJoCo…`
+          ? text.runningRackCycle(shortName)
           : mode === "oven-cycle"
-            ? `Running ${shortName} spanner oven cycle in browser MuJoCo…`
-            : `Running ${shortName} spanner oven load (${scenario}) in browser MuJoCo…`,
+            ? text.runningOvenCycle(shortName)
+            : text.runningLoad(shortName, scenario),
     });
     try {
       const result = await this.props.robotRunner.execute(
@@ -410,7 +623,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
                 )
               : 0;
           this.setState({
-            notice: `Running ${shortName} spanner oven in browser MuJoCo… ${percent}%`,
+            notice: replayText().runningPercent(shortName, percent),
           });
         },
       );
@@ -425,7 +638,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       this.setState((state) => ({
         importing: { kind: "idle" },
         setupOpen: fromCatalog === true ? false : state.setupOpen,
-        notice: `${shortName} spanner oven simulation finished. Watch its motion here, or rehearse it on the production scheduler.`,
+        notice: replayText().spannerFinished(shortName),
       }));
     } catch (error) {
       if (
@@ -435,9 +648,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       )
         return;
       const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to run the spanner oven simulation.";
+        error instanceof Error ? error.message : replayText().spannerFailed;
       this.setState({
         importing: { kind: "rejected", message },
         notice: "",
@@ -451,7 +662,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     this.setState({
       importing: { kind: "reading" },
       rehearsing: { kind: "idle" },
-      notice: "Opening file…",
+      notice: replayText().openingFile,
     });
     try {
       const result = parseRehearsalFile(await text);
@@ -468,8 +679,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
         importing: { kind: "idle" },
         notice:
           result.kind === "loading-handoff"
-            ? "Loading recording opened from the native handoff. Keep the original handoff file to resume MuJoCo: Multi-tray rehearsal → Files accepts it for a tray's loading step."
-            : "Recording opened. Watch its motion here, or rehearse it on the production scheduler.",
+            ? replayText().handoffOpened
+            : replayText().recordingOpened,
       });
     } catch (error) {
       if (
@@ -479,7 +690,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       )
         return;
       const message =
-        error instanceof Error ? error.message : "Unable to read this file.";
+        error instanceof Error ? error.message : replayText().unreadable;
       this.setState(
         {
           importing: { kind: "rejected", message },
@@ -683,6 +894,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           runSpanner={this.launchSpanner.bind(this)}
           persistentOvenVisible={this.props.browser.persistentOvenVisible}
           close={this.closeProduction.bind(this)}
+          floor={this.props.floor}
           initialCatalogSection={this.props.initialCatalogSection}
           openFinancierMorning={this.props.openFinancierMorning}
           returnToCatalog={this.props.returnToCatalog}
@@ -696,6 +908,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       this.state.importing.kind === "rejected"
         ? this.state.importing.message
         : "";
+    const text = replayText();
     return (
       <section
         className="physics-replay"
@@ -706,32 +919,31 @@ export class PhysicsReplay extends React.Component<Props, State> {
         <header className="physics-header">
           <div>
             <h2 id="physics-heading" tabIndex={-1} ref={this.heading}>
-              Robot rehearsal
+              {text.heading}
             </h2>
             <p>
-              Try a robot moving a tray. No real equipment is controlled.
-              {this.state.scene === "unavailable" &&
-                " 3D unavailable. Floor plan, playback and details remain usable."}
+              {text.intro}
+              {this.state.scene === "unavailable" && text.sceneUnavailable}
             </p>
           </div>
-          <nav aria-label="Recording panels">
+          <nav aria-label={text.panels}>
             <button
               ref={this.setupToggle}
               aria-expanded={this.state.setupOpen}
               aria-controls="physics-setup"
               onClick={this.toggleSetup.bind(this)}
             >
-              Setup &amp; files
+              {text.setup}
             </button>
             <div
               className="physics-camera-group"
               role="group"
-              aria-label="3D camera"
+              aria-label={text.camera}
             >
               <BakeryAppearanceControl />
               <button
-                aria-label="Show entire bakery"
-                title="Show entire bakery"
+                aria-label={text.wholeBakery}
+                title={text.wholeBakery}
                 disabled={this.state.scene !== "ready"}
                 onClick={this.resetCamera.bind(this)}
               >
@@ -745,17 +957,17 @@ export class PhysicsReplay extends React.Component<Props, State> {
                 }
                 onClick={this.toggleCamera.bind(this)}
               >
-                Top view
+                {text.topView}
               </button>
               <button
                 disabled={this.state.scene !== "ready"}
                 onClick={this.focusCell.bind(this)}
               >
-                Focus robot cell
+                {text.focusCell}
               </button>
             </div>
             <button onClick={this.props.actions.close}>
-              <ArrowLeft size={16} aria-hidden="true" /> Back to production
+              <ArrowLeft size={16} aria-hidden="true" /> {text.backToProduction}
             </button>
           </nav>
         </header>
@@ -763,21 +975,21 @@ export class PhysicsReplay extends React.Component<Props, State> {
           id="physics-setup"
           className="physics-setup"
           hidden={!this.state.setupOpen}
-          aria-label="Recording setup"
+          aria-label={text.setupPanel}
         >
           <div className="physics-setup-tabs">
             <SegmentedControl
-              ariaLabel="Setup mode"
+              ariaLabel={text.setupMode}
               value={this.state.setupTab}
               options={[
                 {
                   value: "examples",
-                  label: "Examples",
+                  label: text.examples,
                   onSelect: this.selectSetupTab.bind(this, "examples"),
                 },
                 {
                   value: "files",
-                  label: "Compare & files",
+                  label: text.compareFiles,
                   onSelect: this.selectSetupTab.bind(this, "files"),
                 },
               ]}
@@ -788,13 +1000,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
             aria-labelledby="physics-transfer-heading"
             hidden={this.state.setupTab !== "examples"}
           >
-            <h3 id="physics-transfer-heading">Choose an example</h3>
-            {document.kind === "empty" && (
-              <p>
-                Watch a recorded robot move, then rehearse it with bakers and
-                trays.
-              </p>
-            )}
+            <h3 id="physics-transfer-heading">{text.chooseExample}</h3>
+            {document.kind === "empty" && <p>{text.emptyIntro}</p>}
             <div className="physics-examples">
               <button
                 className="physics-example"
@@ -803,11 +1010,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Multi-batch + robot</strong>
-                  <small>
-                    Applied batches, shared oven and workers · Native evidence
-                    per tray
-                  </small>
+                  <strong>{text.multiBatch}</strong>
+                  <small>{text.multiBatchNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -818,11 +1022,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Multi-tray rehearsal</strong>
-                  <small>
-                    Tray chains on the production scheduler · Browser MuJoCo ·
-                    Shared robot cell
-                  </small>
+                  <strong>{text.multiTray}</strong>
+                  <small>{text.multiTrayNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -833,10 +1034,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Financier + robot</strong>
-                  <small>
-                    One batch, one tray · Production scheduler · Browser MuJoCo
-                  </small>
+                  <strong>{text.financierRobot}</strong>
+                  <small>{text.financierRobotNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -851,8 +1050,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Table to rack</strong>
-                  <small>Move a tray to storage · 29 sec</small>
+                  <strong>{text.tableToRack}</strong>
+                  <small>{text.tableToRackNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -863,8 +1062,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Table to oven</strong>
-                  <small>FANUC · Place a tray on shelf 3 · 36 sec</small>
+                  <strong>{text.tableToOven}</strong>
+                  <small>{text.tableToOvenNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -875,10 +1074,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Cold oven cycle</strong>
-                  <small>
-                    FANUC · Load the oven and bring the tray back · 73 sec
-                  </small>
+                  <strong>{text.coldOvenCycle}</strong>
+                  <small>{text.coldOvenCycleNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
@@ -889,22 +1086,20 @@ export class PhysicsReplay extends React.Component<Props, State> {
               >
                 <Box size={20} aria-hidden="true" />
                 <span>
-                  <strong>Oven → table → rack</strong>
-                  <small>
-                    FANUC · Three continuous native operations · 101 sec
-                  </small>
+                  <strong>{text.rackCycle}</strong>
+                  <small>{text.rackCycleNote}</small>
                 </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
               <label className="physics-spanner-robot">
-                Spanner cobot (MBCO-4ME)
+                {text.spannerRobot}
                 <Select.Root
                   items={SPANNER_ROBOT_ITEMS}
                   value={this.state.spannerRobot}
                   onValueChange={this.chooseSpannerRobot.bind(this)}
                   disabled={busy || this.props.robotRunner.running}
                 >
-                  <Select.Trigger aria-label="Spanner cobot">
+                  <Select.Trigger aria-label={text.spannerRobotTrigger}>
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Popup>
@@ -916,69 +1111,43 @@ export class PhysicsReplay extends React.Component<Props, State> {
                   </Select.Popup>
                 </Select.Root>
               </label>
-              <button
-                className="physics-example"
-                disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(
-                  this,
-                  "transfer",
-                  this.state.spannerRobot,
-                  "nominal",
-                  false,
-                )}
-              >
-                <Box size={20} aria-hidden="true" />
-                <span>
-                  <strong>Spanner oven (MBCO-4ME)</strong>
-                  <small>
-                    {spannerRobotShortLabel(this.state.spannerRobot)} · Overhead
-                    spanner to Rail #2 · Browser MuJoCo
-                  </small>
-                </span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-              <button
-                className="physics-example"
-                disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(
-                  this,
-                  "oven-cycle",
-                  this.state.spannerRobot,
-                  "nominal",
-                  false,
-                )}
-              >
-                <Box size={20} aria-hidden="true" />
-                <span>
-                  <strong>Spanner oven cycle (MBCO-4ME)</strong>
-                  <small>
-                    {spannerRobotShortLabel(this.state.spannerRobot)} · Load and
-                    retrieve on MBCO-4ME · Browser MuJoCo
-                  </small>
-                </span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
-              <button
-                className="physics-example"
-                disabled={busy || this.props.robotRunner.running}
-                onClick={this.runSpanner.bind(
-                  this,
-                  "rack-cycle",
-                  this.state.spannerRobot,
-                  "nominal",
-                  false,
-                )}
-              >
-                <Box size={20} aria-hidden="true" />
-                <span>
-                  <strong>Spanner oven → table → rack (MBCO-4ME)</strong>
-                  <small>
-                    {spannerRobotShortLabel(this.state.spannerRobot)} · Load,
-                    retrieve and rack on MBCO-4ME · Browser MuJoCo
-                  </small>
-                </span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </button>
+              {(
+                [
+                  ["transfer", text.spannerOven, text.spannerOvenNote],
+                  [
+                    "oven-cycle",
+                    text.spannerOvenCycle,
+                    text.spannerOvenCycleNote,
+                  ],
+                  [
+                    "rack-cycle",
+                    text.spannerRackCycle,
+                    text.spannerRackCycleNote,
+                  ],
+                ] as const
+              ).map(([mode, title, note]) => (
+                <button
+                  key={mode}
+                  className="physics-example"
+                  disabled={busy || this.props.robotRunner.running}
+                  onClick={this.runSpanner.bind(
+                    this,
+                    mode,
+                    this.state.spannerRobot,
+                    "nominal",
+                    false,
+                  )}
+                >
+                  <Box size={20} aria-hidden="true" />
+                  <span>
+                    <strong>{title}</strong>
+                    <small>
+                      {note(spannerRobotShortLabel(this.state.spannerRobot))}
+                    </small>
+                  </span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              ))}
             </div>
             {this.state.importing.kind === "reading" &&
               this.state.notice !== "" && (
@@ -995,20 +1164,16 @@ export class PhysicsReplay extends React.Component<Props, State> {
               className="physics-rehearse"
               aria-labelledby="physics-rehearse-heading"
             >
-              <h3 id="physics-rehearse-heading">Rehearse this recording</h3>
-              <p>
-                Opens Multi-tray rehearsal with this recording as tray A and its
-                result accepted. Clear its results there to run it again in
-                browser MuJoCo.
-              </p>
+              <h3 id="physics-rehearse-heading">{text.rehearse}</h3>
+              <p>{text.rehearseNote}</p>
               <button
                 className="replay-primary"
                 disabled={busy}
                 onClick={this.rehearse.bind(this)}
               >
                 {this.state.rehearsing.kind === "reading"
-                  ? "Preparing rehearsal…"
-                  : "Rehearse this recording"}
+                  ? text.preparingRehearsal
+                  : text.rehearse}
               </button>
               <p role="alert">
                 {this.state.rehearsing.kind === "rejected"
@@ -1028,11 +1193,11 @@ export class PhysicsReplay extends React.Component<Props, State> {
               className="physics-file-tools"
               aria-labelledby="physics-files-heading"
             >
-              <h3 id="physics-files-heading">Open or save a recording</h3>
+              <h3 id="physics-files-heading">{text.filesHeading}</h3>
               <div className="physics-import">
-                <p>Open a saved recording or loading handoff.</p>
+                <p>{text.filesNote}</p>
                 <label>
-                  Recording file (.json)
+                  {text.recordingFile}
                   <input
                     ref={this.file}
                     type="file"
@@ -1055,7 +1220,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
                   className="physics-recording-file"
                   onClick={this.exportFile.bind(this)}
                 >
-                  Save recording only
+                  {text.saveRecording}
                 </button>
               )}
             </section>
@@ -1065,7 +1230,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           id="physics-player"
           tabIndex={-1}
           className="physics-player"
-          aria-label="Robot playback"
+          aria-label={text.player}
         >
           <div className="physics-viewport">
             <div className="physics-scene" ref={this.host} />
@@ -1075,24 +1240,19 @@ export class PhysicsReplay extends React.Component<Props, State> {
                 {this.state.importing.kind === "reading" &&
                 this.state.notice !== "" ? (
                   <>
-                    <h3>Running browser MuJoCo</h3>
+                    <h3>{text.runningMuJoCo}</h3>
                     <p>{this.state.notice}</p>
                   </>
                 ) : (
                   <>
-                    <h3>See your robot in motion</h3>
-                    <p>
-                      Choose Table to rack to get started. Then rehearse it with
-                      bakers, trays and the shared robot cell.
-                    </p>
+                    <h3>{text.emptyHeading}</h3>
+                    <p>{text.emptyNote}</p>
                   </>
                 )}
               </div>
             )}
             {this.state.scene === "loading" && (
-              <p className="physics-scene-status">
-                Loading bakery and robot cell…
-              </p>
+              <p className="physics-scene-status">{text.loadingScene}</p>
             )}
           </div>
           {document.kind === "ready" && this.renderControls(document)}
@@ -1107,13 +1267,15 @@ export class PhysicsReplay extends React.Component<Props, State> {
     end: number,
     step: number,
   ): React.ReactNode {
+    const text = replayText();
+    const words = SIMULATOR_WORDS[portalLanguage()];
     return (
       <>
         <div className="workflow-playback-controls">
           <div className="workflow-playback-clock">
             <PlaybackTimeText
               as="output"
-              aria-label="Recording time"
+              aria-label={text.recordingTime}
               aria-live="off"
               text={recordingClockText.bind(null, end)}
             />
@@ -1121,34 +1283,34 @@ export class PhysicsReplay extends React.Component<Props, State> {
           <div
             className="workflow-playback-transport"
             role="group"
-            aria-label="Playback controls"
+            aria-label={text.playbackControls}
           >
             <PlaybackToggle
               playing={replay.playback === "playing"}
-              playLabel="Play recording"
-              pauseLabel="Pause"
+              playLabel={text.playRecording}
+              pauseLabel={words.pause}
               disabled={end === 0 || this.state.importing.kind === "reading"}
               onToggle={this.props.actions.toggle}
             />
             <button
               className="workflow-playback-restart"
-              aria-label="Restart"
-              title="Restart"
+              aria-label={words.restart}
+              title={words.restart}
               onClick={this.props.actions.seek.bind(null, 0)}
             >
               <RotateCcw size={16} aria-hidden="true" />
             </button>
             <button onClick={this.nextEvent.bind(this)}>
               <StepForward size={16} aria-hidden="true" />
-              Next event
+              {text.nextEvent}
             </button>
             <ActionMenu
-              label="Playback speed"
+              label={text.playbackSpeed}
               side="top"
               align="end"
               trigger={
                 <button className="workflow-playback-speed">
-                  <span>Speed</span>
+                  <span>{words.speed}</span>
                   <span>{replay.speed}×</span>
                   <ChevronDown aria-hidden="true" />
                 </button>
@@ -1168,7 +1330,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           </div>
         </div>
         <label className="physics-scrubber">
-          Recording position
+          {text.recordingPosition}
           <PlaybackScrubber
             min={0}
             end={end}
@@ -1195,7 +1357,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       <footer className="physics-controls">
         {this.renderTransport(document.replay, document.source, end, step)}
         <section
-          aria-label="Recorded transfers"
+          aria-label={replayText().recordedTransfers}
           className="physics-transfers-row"
         >
           <div className="physics-toolbar">
@@ -1221,14 +1383,17 @@ export class PhysicsReplay extends React.Component<Props, State> {
     document: Variant<RecordingDocument, "ready">,
     leg: RecordingLeg,
   ): React.ReactNode {
+    const text = replayText();
     return (
       <p className="physics-phase-summary">
-        Current phase: <strong>{leg.label}</strong> ·{" "}
+        {text.currentPhase}
+        <strong>{leg.label}</strong> ·{" "}
         <LiveText
           source={this.context}
           text={legTimeText.bind(null, document)}
         />{" "}
-        / {physicsDuration(leg.recording).toFixed(2)} s · Recorded phase result:{" "}
+        / {physicsDuration(leg.recording).toFixed(2)}
+        {text.phaseResult}
         <span
           className="physics-outcome-badge"
           data-outcome={leg.recording.outcome.kind}
@@ -1412,7 +1577,7 @@ function recordingClockText(end: number, seconds: number): string {
 }
 
 function recordingValueText(seconds: number): string {
-  return `${seconds.toFixed(2)} seconds`;
+  return replayText().seconds(seconds.toFixed(2));
 }
 
 function formatCoordinate(value: number): string {
@@ -1432,9 +1597,9 @@ function revokeDownload(url: string): void {
 function taskLabel(task: PhysicsRequest["bakeryTaskId"]): string {
   switch (task) {
     case "table-to-rack":
-      return "Table → rack";
+      return replayText().tableToRackTask;
     case "table-to-oven":
-      return "Table → oven shelf 3";
+      return replayText().tableToOvenTask;
   }
 }
 
@@ -1445,16 +1610,17 @@ function isSpannerReplay(replay: PhysicsReplayData): boolean {
 }
 
 function replayLabel(replay: PhysicsReplayData): string {
+  const text = replayText();
   if (replay.kind === "bakery-physics-rack-sequence")
     return isSpannerReplay(replay)
-      ? `${ROBOTS[replay.loading.request.robot].label} · Spanner oven (MBCO-4ME) → table → cooling rack`
-      : `${ROBOTS[replay.loading.request.robot].label} · Cold oven → table → cooling rack`;
+      ? `${ROBOTS[replay.loading.request.robot].label} · ${text.spannerRackSequence}`
+      : `${ROBOTS[replay.loading.request.robot].label} · ${text.coldRackSequence}`;
   if (replay.kind === "bakery-physics-sequence")
     return isSpannerReplay(replay)
-      ? `${ROBOTS[replay.loading.request.robot].label} · Spanner oven (MBCO-4ME) load–unload cycle`
-      : `${ROBOTS[replay.loading.request.robot].label} · Cold oven load–unload cycle`;
+      ? `${ROBOTS[replay.loading.request.robot].label} · ${text.spannerSequence}`
+      : `${ROBOTS[replay.loading.request.robot].label} · ${text.coldSequence}`;
   if (isSpannerReplay(replay))
-    return `${ROBOTS[replay.request.robot].label} · Spanner oven (MBCO-4ME) · ${replay.request.case}`;
+    return `${ROBOTS[replay.request.robot].label} · ${text.spannerOven} · ${replay.request.case}`;
   return `${ROBOTS[replay.request.robot].label} · ${taskLabel(replay.request.bakeryTaskId)} · ${replay.request.case}`;
 }
 
@@ -1462,14 +1628,7 @@ function renderAssumption(text: string, index: number): React.ReactNode {
   return <li key={index}>{text}</li>;
 }
 function outcomeLabel(outcome: PhysicsOutcome): string {
-  switch (outcome.kind) {
-    case "completed":
-      return "Completed";
-    case "failed":
-      return "Failed";
-    case "execution-error":
-      return "Execution error";
-  }
+  return replayText().outcome[outcome.kind];
 }
 function outcomeDescription(outcome: PhysicsOutcome): string {
   switch (outcome.kind) {

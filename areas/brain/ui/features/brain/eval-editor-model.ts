@@ -7,7 +7,51 @@ import {
   type EvalScenario,
   type EvalSenderChoice,
 } from "@kiji-kinetics/control-api";
-import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/** The words of the scenario form, and what a person must correct in it. */
+const MESSAGES = defineMessages({
+  en: {
+    criterionKind: {
+      outcome: "The agent's decision",
+      reply_includes: "The reply includes",
+      reply_excludes: "The reply does not include",
+    } satisfies Record<EvalCriterion["kind"], string>,
+    titled: (title: string) => `"${title}"`,
+    numbered: (number: number) => `Scenario ${String(number)}`,
+    needsTitle: (name: string) => `${name} needs a title.`,
+    needsSender: (name: string) => `${name} needs a sender.`,
+    needsMessage: (name: string) => `${name} needs a subject and a message.`,
+    needsTime: (name: string) =>
+      `${name} needs a valid time zone, date and time.`,
+    emptyResult: (name: string) =>
+      `${name} has an expected result with no words.`,
+    needsResult: (name: string) => `${name} needs an expected result.`,
+    needsScenario: "An eval needs one scenario or more.",
+  },
+  ja: {
+    criterionKind: {
+      outcome: "エージェントの判断",
+      reply_includes: "返信に含む",
+      reply_excludes: "返信に含まない",
+    },
+    titled: (title) => `「${title}」`,
+    numbered: (number) => `シナリオ${String(number)}`,
+    needsTitle: (name) => `${name}にタイトルが必要です。`,
+    needsSender: (name) => `${name}に送信者が必要です。`,
+    needsMessage: (name) => `${name}に件名とメッセージが必要です。`,
+    needsTime: (name) => `${name}に有効なタイムゾーン、日付、時刻が必要です。`,
+    emptyResult: (name) => `${name}に、言葉が空の期待する結果があります。`,
+    needsResult: (name) => `${name}に期待する結果が必要です。`,
+    needsScenario: "テストにはシナリオが1件以上必要です。",
+  },
+});
+
+function messages(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 /**
  * The scenarios of one Eval while a person edits them. Saving makes a new
@@ -43,16 +87,7 @@ export const EVAL_OUTCOMES: readonly EvalReplyOutcome[] = [
 ];
 
 export function criterionKindLabel(kind: EvalCriterion["kind"]): string {
-  switch (kind) {
-    case "outcome":
-      return "The agent's decision";
-    case "reply_includes":
-      return "The reply includes";
-    case "reply_excludes":
-      return "The reply does not include";
-    default:
-      return assertNever(kind, "Unexpected value");
-  }
+  return messages().criterionKind[kind];
 }
 
 /** The name of one verification revision in a sender choice. */
@@ -210,28 +245,22 @@ export function scenariosFromDrafts(
 ):
   | Readonly<{ ok: true; scenarios: readonly EvalScenario[] }>
   | Readonly<{ ok: false; message: string }> {
+  const words = messages();
   const scenarios: EvalScenario[] = [];
   for (const [index, draft] of drafts.entries()) {
     const name =
       draft.title.trim().length > 0
-        ? `"${draft.title.trim()}"`
-        : `Scenario ${String(index + 1)}`;
+        ? words.titled(draft.title.trim())
+        : words.numbered(index + 1);
     const sender = parseSenderKey(draft.sender);
     const receivedAt = epochFromClock(draft.arrives, draft.timezone.trim());
     if (draft.title.trim().length === 0)
-      return { ok: false, message: `${name} needs a title.` };
-    if (sender === null)
-      return { ok: false, message: `${name} needs a sender.` };
+      return { ok: false, message: words.needsTitle(name) };
+    if (sender === null) return { ok: false, message: words.needsSender(name) };
     if (draft.subject.trim().length === 0 || draft.body.trim().length === 0)
-      return {
-        ok: false,
-        message: `${name} needs a subject and a message.`,
-      };
+      return { ok: false, message: words.needsMessage(name) };
     if (receivedAt === null || receivedAt < 0)
-      return {
-        ok: false,
-        message: `${name} needs a valid time zone, date and time.`,
-      };
+      return { ok: false, message: words.needsTime(name) };
     const criteria: EvalCriterion[] = [];
     for (const criterion of draft.criteria) {
       if (criterion.kind === "outcome") {
@@ -243,10 +272,7 @@ export function scenariosFromDrafts(
         continue;
       }
       if (criterion.text.trim().length === 0)
-        return {
-          ok: false,
-          message: `${name} has an expected result with no words.`,
-        };
+        return { ok: false, message: words.emptyResult(name) };
       criteria.push({
         criterionId: criterion.criterionId,
         kind: criterion.kind,
@@ -254,7 +280,7 @@ export function scenariosFromDrafts(
       });
     }
     if (criteria.length === 0)
-      return { ok: false, message: `${name} needs an expected result.` };
+      return { ok: false, message: words.needsResult(name) };
     scenarios.push({
       scenarioId: draft.scenarioId,
       role: draft.role,
@@ -270,6 +296,6 @@ export function scenariosFromDrafts(
     });
   }
   if (scenarios.length === 0)
-    return { ok: false, message: "An eval needs one scenario or more." };
+    return { ok: false, message: words.needsScenario };
   return { ok: true, scenarios };
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import type React from "react";
 
 import type {
   AgentConfigurationProposal,
@@ -13,13 +13,6 @@ import type {
   ScheduleBinding,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
-import {
-  Notice,
-  RecoverableError,
-  type StatusChipStatus,
-} from "@kiji-kinetics/ui/page-components";
-import { humanizeIdentifier } from "@kiji-kinetics/ui/formatting";
-import { assertNever } from "@kiji-kinetics/std";
 import type { AgentSkillRef } from "@kiji-kinetics/control-api";
 
 export type AgentOperationMutationState =
@@ -114,147 +107,6 @@ export function activateAgentSteps(
 
 function areaIsActive(area: AgentOperationsSnapshot["areas"][number]): boolean {
   return area.lifecycle === "active";
-}
-
-type CapabilityChoice = {
-  readonly value: string;
-  readonly label: string;
-};
-
-export const AGENT_CAPABILITIES: readonly CapabilityChoice[] = [
-  {
-    value: "commerce.entity_plane.context",
-    label: "Read commerce data",
-  },
-  {
-    value: "commerce.action.propose",
-    label: "Propose commerce changes",
-  },
-];
-
-export const CUE_CHOICES: readonly CapabilityChoice[] = [
-  { value: "inventory_low_stock", label: "Low stock" },
-  { value: "inventory_shortage", label: "Inventory shortage" },
-];
-
-export function cueEventLabel(value: string): string {
-  const known = CUE_CHOICES.find(capabilityChoiceHasValue.bind(null, value));
-  return known?.label ?? humanizeIdentifier(value);
-}
-
-export function capabilityLabel(value: string): string {
-  const known = AGENT_CAPABILITIES.find(
-    capabilityChoiceHasValue.bind(null, value),
-  );
-  return known?.label ?? humanizeIdentifier(value);
-}
-
-export function buildCapabilityChoice(value: string): CapabilityChoice {
-  return { value, label: capabilityLabel(value) };
-}
-
-function capabilityChoiceHasValue(
-  value: string,
-  choice: CapabilityChoice,
-): boolean {
-  return choice.value === value;
-}
-
-export function MutationFeedback(props: {
-  readonly mutation: AgentOperationMutationState;
-  readonly formKey: string;
-}): React.ReactNode {
-  if (
-    props.mutation.kind === "idle" ||
-    props.mutation.formKey !== props.formKey
-  )
-    return null;
-  switch (props.mutation.kind) {
-    case "submitting":
-      return (
-        <Notice tone="neutral" announcement="polite">
-          Saving…
-        </Notice>
-      );
-    case "succeeded":
-      return (
-        <Notice tone="success" announcement="polite">
-          {props.mutation.message}
-        </Notice>
-      );
-    case "failed":
-      return (
-        <RecoverableError message={props.mutation.message} action={null} />
-      );
-    default:
-      return assertNever(props.mutation, "Unhandled agent console value");
-  }
-}
-
-export function CapabilityChoices(props: {
-  readonly name: "requestedCapabilities" | "grantedCapabilities";
-  readonly capabilities: readonly CapabilityChoice[];
-  readonly selected: readonly string[] | "all";
-  readonly disabled: boolean;
-}): React.ReactNode {
-  return (
-    <fieldset className="permission-choices">
-      <legend>Permissions</legend>
-      {props.capabilities.length === 0 ? (
-        <p>This agent does not request any permissions.</p>
-      ) : (
-        <div>
-          {props.capabilities.map(
-            renderCapabilityChoice.bind(
-              null,
-              props.name,
-              props.disabled,
-              props.selected,
-            ),
-          )}
-        </div>
-      )}
-    </fieldset>
-  );
-}
-
-function renderCapabilityChoice(
-  name: "requestedCapabilities" | "grantedCapabilities",
-  disabled: boolean,
-  selected: readonly string[] | "all",
-  capability: CapabilityChoice,
-): React.ReactNode {
-  return (
-    <label key={capability.value}>
-      <input
-        type="checkbox"
-        name={name}
-        value={capability.value}
-        defaultChecked={
-          selected === "all" || selected.includes(capability.value)
-        }
-        disabled={disabled}
-      />
-      <span>{capability.label}</span>
-    </label>
-  );
-}
-
-export function lifecycleChip(
-  lifecycle: "active" | "archived" | "suspended" | "published",
-): StatusChipStatus {
-  switch (lifecycle) {
-    case "active":
-      return { kind: "success", label: "Active" };
-    case "published":
-      return { kind: "success", label: "Published" };
-    case "suspended":
-      return { kind: "warning", label: "Suspended" };
-    case "archived":
-      return { kind: "neutral", label: "Archived" };
-    default:
-      return assertNever(lifecycle, "Unhandled agent console value");
-  }
 }
 
 export function installationsForDefinition(
@@ -375,8 +227,6 @@ export function readFormList(
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
 }
-
-export { humanizeIdentifier } from "@kiji-kinetics/ui/formatting";
 
 export function runAsync(operation: () => Promise<void>): void {
   void operation();

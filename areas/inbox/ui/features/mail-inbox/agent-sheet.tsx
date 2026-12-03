@@ -2,6 +2,8 @@ import React from "react";
 import { WHATSAPP_DEFAULT_ALWAYS_WAIT_TOPICS } from "@kiji-kinetics/control-api";
 import type { WhatsAppAgentMode } from "@kiji-kinetics/control-api";
 import { Check } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import {
   controlMutation,
   controlRead,
@@ -17,6 +19,58 @@ import {
 import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/connection-dialog";
 import { disableMailAgent } from "./api";
 import type { MailAgentState } from "@kiji-kinetics/control-api/portal/mail-agent";
+import { INBOX_TEXT } from "./inbox-messages";
+
+const SHEET_TEXT = defineMessages({
+  en: {
+    title: "How should the agent help?",
+    description: "Choose for each channel. You can change it later.",
+    noAgent: "No agent",
+    agentDrafts: "Agent drafts",
+    agentAnswers: "Agent answers",
+    email: {
+      off: "People read and answer every email. The agent does not read this mailbox.",
+      draft:
+        "The agent prepares each reply. A person approves it before it is sent. A reply to a linked supplier contact can go at once.",
+      answer: "Not available for email.",
+    },
+    whatsapp: {
+      off: "People answer every message. Only your fixed acknowledgement goes by itself.",
+      draft:
+        "The agent prepares each reply. A person approves it before it is sent.",
+      answer:
+        "The agent answers your published topics. A person can take over at any time.",
+    },
+    topics: "Topics that always wait for a person",
+    turnOnFirst:
+      "Turn on message handling for this number in Integrations first.",
+    saveFailed: "The setting did not save. Try again.",
+    save: "Save",
+  },
+  ja: {
+    title: "エージェントにどう手伝ってもらいますか？",
+    description: "チャネルごとに選んでください。あとで変更できます。",
+    noAgent: "エージェントなし",
+    agentDrafts: "エージェントが下書き",
+    agentAnswers: "エージェントが返信",
+    email: {
+      off: "すべてのメールを人が読んで返信します。エージェントはこのメールボックスを読みません。",
+      draft:
+        "エージェントが各返信を用意し、送信の前に人が承認します。紐付けた仕入れ先の連絡先への返信は、すぐに送られることがあります。",
+      answer: "メールでは使えません。",
+    },
+    whatsapp: {
+      off: "すべてのメッセージに人が返信します。自動で送られるのは、決まった受付の返信だけです。",
+      draft: "エージェントが各返信を用意し、送信の前に人が承認します。",
+      answer:
+        "公開したトピックには、エージェントが返信します。人はいつでも対応を引き継げます。",
+    },
+    topics: "常に人の対応を待つトピック",
+    turnOnFirst: "先に、連携でこの番号のメッセージ処理をオンにしてください。",
+    saveFailed: "設定を保存できませんでした。もう一度お試しください。",
+    save: "保存",
+  },
+});
 
 type Channel = "email" | "whatsapp";
 type Props = Readonly<{
@@ -39,6 +93,9 @@ type Props = Readonly<{
  */
 export function InboxAgentSheet(props: Props): React.ReactNode {
   const { open, organisationId } = props;
+  const language = useLanguage();
+  const text = SHEET_TEXT[language];
+  const words = INBOX_TEXT[language];
   const [channel, setChannel] = React.useState<Channel>(
     props.accountId === null ? "whatsapp" : "email",
   );
@@ -114,23 +171,24 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
   return (
     <ConnectionDialog
       open={open}
-      title="How should the agent help?"
-      description="Choose for each channel. You can change it later."
+      title={text.title}
+      description={text.description}
       close={props.close}
+      language={language}
     >
       <div className="inbox-agent-sheet">
         {props.accountId !== null && props.hasWhatsApp ? (
           <div
             className="inbox-agent-channels"
             role="group"
-            aria-label="Channel"
+            aria-label={words.channel}
           >
             <button
               type="button"
               aria-pressed={channel === "email"}
               onClick={() => setChannel("email")}
             >
-              Email
+              {words.email}
             </button>
             <button
               type="button"
@@ -142,22 +200,26 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
           </div>
         ) : null}
         {channel === "email" ? (
-          <div className="inbox-agent-choices" role="group" aria-label="Agent">
+          <div
+            className="inbox-agent-choices"
+            role="group"
+            aria-label={words.agent}
+          >
             <Choice
-              title="No agent"
-              detail="People read and answer every email. The agent does not read this mailbox."
+              title={text.noAgent}
+              detail={text.email.off}
               selected={emailMode === "off"}
               onSelect={() => setEmailMode("off")}
             />
             <Choice
-              title="Agent drafts"
-              detail="The agent prepares each reply. A person approves it before it is sent. A reply to a linked supplier contact can go at once."
+              title={text.agentDrafts}
+              detail={text.email.draft}
               selected={emailMode === "draft"}
               onSelect={() => setEmailMode("draft")}
             />
             <Choice
-              title="Agent answers"
-              detail="Not available for email."
+              title={text.agentAnswers}
+              detail={text.email.answer}
               selected={false}
               disabled={true}
               onSelect={() => undefined}
@@ -168,30 +230,30 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
             <div
               className="inbox-agent-choices"
               role="group"
-              aria-label="Agent"
+              aria-label={words.agent}
             >
               <Choice
-                title="No agent"
-                detail="People answer every message. Only your fixed acknowledgement goes by itself."
+                title={text.noAgent}
+                detail={text.whatsapp.off}
                 selected={mode === "off"}
                 onSelect={() => setMode("off")}
               />
               <Choice
-                title="Agent drafts"
-                detail="The agent prepares each reply. A person approves it before it is sent."
+                title={text.agentDrafts}
+                detail={text.whatsapp.draft}
                 selected={mode === "draft"}
                 onSelect={() => setMode("draft")}
               />
               <Choice
-                title="Agent answers"
-                detail="The agent answers your published topics. A person can take over at any time."
+                title={text.agentAnswers}
+                detail={text.whatsapp.answer}
                 selected={mode === "answer"}
                 onSelect={() => setMode("answer")}
               />
             </div>
             {mode === "answer" ? (
               <label className="inbox-agent-topics">
-                Topics that always wait for a person
+                {text.topics}
                 <textarea
                   rows={2}
                   maxLength={2000}
@@ -202,13 +264,11 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
             ) : null}
           </>
         ) : (
-          <p className="notice-text">
-            Turn on message handling for this number in Integrations first.
-          </p>
+          <p className="notice-text">{text.turnOnFirst}</p>
         )}
         {run === "failed" ? (
           <p className="error-text" role="alert">
-            The setting did not save. Try again.
+            {text.saveFailed}
           </p>
         ) : null}
         <div className="connection-actions">
@@ -220,10 +280,10 @@ export function InboxAgentSheet(props: Props): React.ReactNode {
             }
             onClick={() => void save()}
           >
-            Save
+            {text.save}
           </button>
           <button type="button" onClick={props.close}>
-            Cancel
+            {words.cancel}
           </button>
         </div>
       </div>

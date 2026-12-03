@@ -68,6 +68,7 @@ export {
   type CollaborationAgent,
   type CollaborationAgentAction,
   type CollaborationAgentActivity,
+  type CollaborationAgentColor,
   type CollaborationAgentColorKey,
 } from "./agent-presence.ts";
 export {

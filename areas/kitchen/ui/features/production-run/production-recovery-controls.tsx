@@ -6,10 +6,94 @@ import type {
   RecoveryView,
   CompiledScenario,
 } from "@kiji-kinetics/production-simulation";
-import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { seconds } from "./oven-logistics";
+import { ReviewedControl } from "./reviewed-control";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-export type ReviewedRecovery = Variant<HostRequest, "recover" | "recover-with-worker"> &
+/** The words of physical recovery. Ids of tasks, resources and stores stay. */
+const MESSAGES = defineMessages({
+  en: {
+    chooseStorage: "Choose a declared carrier storage location.",
+    chooseHandling:
+      "Choose a handling time from 0.002 to 300 seconds on the 2 ms clock.",
+    chooseDestination: (product: string) =>
+      `Choose a rejected-output destination for ${product}.`,
+    chooseLocation: "Choose the location where the worker removes the carrier.",
+    invalid: "Invalid recovery.",
+    chooseResource: "Choose a declared recovery resource.",
+    state: (
+      task: string,
+      kind: string,
+      phase: string,
+      resource: string,
+      storage: string,
+    ) =>
+      `${task}: ${kind}, ${phase}. Resource ${resource}; destination ${storage}.`,
+    unavailable: (task: string) =>
+      `Recovery bindings for ${task} are unavailable in this retained build.`,
+    review: (task: string) => `Review recovery for ${task}`,
+    remove: (carrier: string) =>
+      `Remove ${carrier}, reject its contents, and return the arm from its failed state. Handling time is an explicit assumption.`,
+    form: (task: string) => `Recovery for ${task}`,
+    resource: "Recovery resource",
+    location: "Worker recovery location",
+    locationNote:
+      "The location applies when a worker performs recovery. The engine checks travel and available capacity.",
+    destination: "Recovered carrier destination",
+    handling: "Recovery handling seconds",
+    reviewButton: "Review recovery",
+    label: "Physical recovery controls",
+    title: "Physical recovery",
+    recover: (task: string, resource: string, storage: string, at: string) =>
+      `Recover ${task} with ${resource}. Move its carrier to ${storage} after ${at} seconds of handling.`,
+    reject:
+      "Reject all held contents at the selected reporting destinations. Keep the failed order and its evidence. Admitted recovery resumes execution.",
+    confirm: "Confirm physical recovery",
+    edit: "Edit recovery",
+    rejected: (product: string) => `Rejected ${product} destination`,
+  },
+  ja: {
+    chooseStorage: "登録済みの容器の保管場所を選んでください。",
+    chooseHandling:
+      "取り扱い時間を0.002〜300秒の範囲で、2 msの単位で選んでください。",
+    chooseDestination: (product) =>
+      `不合格の${product}の行き先を選んでください。`,
+    chooseLocation: "作業者が容器を取り出す場所を選んでください。",
+    invalid: "復旧の内容が正しくありません。",
+    chooseResource: "登録済みの復旧の担当を選んでください。",
+    state: (task, kind, phase, resource, storage) =>
+      `${task}: ${kind}、${phase}。担当 ${resource}、行き先 ${storage}。`,
+    unavailable: (task) =>
+      `この保存済みビルドでは、${task}の復旧の割り当てを利用できません。`,
+    review: (task) => `${task}の復旧を確認`,
+    remove: (carrier) =>
+      `${carrier}を取り出して中身を不合格にし、アームを故障の状態から戻します。取り扱い時間は明示した仮定です。`,
+    form: (task) => `${task}の復旧`,
+    resource: "復旧の担当",
+    location: "作業者が復旧する場所",
+    locationNote:
+      "この場所は作業者が復旧するときに使います。移動と空き容量はエンジンが確認します。",
+    destination: "復旧した容器の行き先",
+    handling: "復旧の取り扱い時間(秒)",
+    reviewButton: "復旧を確認",
+    label: "現場での復旧の操作",
+    title: "現場での復旧",
+    recover: (task, resource, storage, at) =>
+      `${resource}で${task}を復旧します。${at}秒の取り扱いの後、容器を${storage}に移します。`,
+    reject:
+      "保持している中身はすべて、選んだ報告先で不合格にします。失敗した注文とその記録は残します。受け付けた復旧で実行を再開します。",
+    confirm: "現場での復旧を確定",
+    edit: "復旧を編集",
+    rejected: (product) => `不合格の${product}の行き先`,
+  },
+});
+
+export type ReviewedRecovery = Variant<
+  HostRequest,
+  "recover" | "recover-with-worker"
+> &
   Readonly<{ expectedControlRevision: number }>;
 type RequiredRecovery = Variant<RecoveryView, "recovery-required">;
 type Props = Readonly<{
@@ -18,29 +102,17 @@ type Props = Readonly<{
   enabled: boolean;
   apply(command: ReviewedRecovery): void;
 }>;
-type State = StrictUnion<
-  | Readonly<{ kind: "editing"; message: string }>
-  | Readonly<{ kind: "reviewing"; command: ReviewedRecovery }>
->;
-
-export class ProductionRecoveryControls extends React.Component<
-  Props,
-  Readonly<{ review: State }>
+export class ProductionRecoveryControls extends ReviewedControl<
+  ReviewedRecovery,
+  Props
 > {
-  state: Readonly<{ review: State }> = {
-    review: { kind: "editing", message: "" },
-  };
-
-  private setReview(review: State): void {
-    this.setState({ review });
-  }
-
   private review(
     task: RequiredRecovery,
     event: React.FormEvent<HTMLFormElement>,
   ): void {
     event.preventDefault();
     if (task.contents.kind !== "available") return;
+    const messages = MESSAGES[portalLanguage()];
     try {
       const fields = new FormData(event.currentTarget);
       const resource = recoveryResource(
@@ -52,7 +124,7 @@ export class ProductionRecoveryControls extends React.Component<
         typeof storage !== "string" ||
         !recoveryStores(this.props.scenario).includes(storage)
       )
-        throw new Error("Choose a declared carrier storage location.");
+        throw new Error(messages.chooseStorage);
       const rawHandling = fields.get("handling");
       const handling =
         typeof rawHandling === "string" ? Number(rawHandling) * 1e6 : NaN;
@@ -62,9 +134,7 @@ export class ProductionRecoveryControls extends React.Component<
         handling > 300e6 ||
         handling % 2000 !== 0
       )
-        throw new Error(
-          "Choose a handling time from 0.002 to 300 seconds on the 2 ms clock.",
-        );
+        throw new Error(messages.chooseHandling);
       const reports = [];
       for (const product of task.contents.products) {
         const destination = fields.get(`report:${product.product}`);
@@ -72,9 +142,7 @@ export class ProductionRecoveryControls extends React.Component<
           typeof destination !== "string" ||
           !product.destinations.includes(destination)
         )
-          throw new Error(
-            `Choose a rejected-output destination for ${product.product}.`,
-          );
+          throw new Error(messages.chooseDestination(product.product));
         reports.push({ product: product.product, destination });
       }
       let command: ReviewedRecovery;
@@ -84,9 +152,7 @@ export class ProductionRecoveryControls extends React.Component<
           typeof location !== "string" ||
           !recoveryLocations(this.props.scenario).includes(location)
         )
-          throw new Error(
-            "Choose the location where the worker removes the carrier.",
-          );
+          throw new Error(messages.chooseLocation);
         command = {
           kind: "recover-with-worker",
           commandId: crypto.randomUUID(),
@@ -113,59 +179,39 @@ export class ProductionRecoveryControls extends React.Component<
         };
       this.setReview({ kind: "reviewing", command });
     } catch (error) {
-      this.setReview({
-        kind: "editing",
-        message: error instanceof Error ? error.message : "Invalid recovery.",
-      });
+      this.failed(error, messages.invalid);
     }
   }
 
-  private edit(): void {
-    this.setReview({ kind: "editing", message: "" });
-  }
-  private confirm(): void {
-    if (
-      this.state.review.kind !== "reviewing" ||
-      !this.props.enabled ||
-      this.state.review.command.expectedControlRevision !==
-        this.props.view.controlRevision
-    )
-      return;
-    this.props.apply(this.state.review.command);
-    this.edit();
-  }
-
   private row(task: RecoveryView): React.ReactNode {
+    const messages = MESSAGES[portalLanguage()];
     if (task.kind !== "recovery-required")
       return (
         <p key={task.task}>
-          {task.task}: {task.kind}, {task.phase}. Resource {task.resource};
-          destination {task.storage}.
+          {messages.state(
+            task.task,
+            task.kind,
+            task.phase,
+            task.resource,
+            task.storage,
+          )}
         </p>
       );
     if (task.contents.kind === "unavailable")
-      return (
-        <p key={task.task}>
-          Recovery bindings for {task.task} are unavailable in this retained
-          build.
-        </p>
-      );
+      return <p key={task.task}>{messages.unavailable(task.task)}</p>;
     const resources = recoveryResources(this.props.scenario);
     const locations = recoveryLocations(this.props.scenario);
     const stores = recoveryStores(this.props.scenario);
     return (
-      <section key={task.task} aria-label={`Review recovery for ${task.task}`}>
-        <h4>Review recovery for {task.task}</h4>
-        <p>
-          Remove {task.contents.carrier}, reject its contents, and return the
-          arm from its failed state. Handling time is an explicit assumption.
-        </p>
+      <section key={task.task} aria-label={messages.review(task.task)}>
+        <h4>{messages.review(task.task)}</h4>
+        <p>{messages.remove(task.contents.carrier)}</p>
         <form
-          aria-label={`Recovery for ${task.task}`}
+          aria-label={messages.form(task.task)}
           onSubmit={this.review.bind(this, task)}
         >
           <label>
-            Recovery resource
+            {messages.resource}
             <Select.Root
               name="resource"
               required
@@ -179,7 +225,7 @@ export class ProductionRecoveryControls extends React.Component<
             </Select.Root>
           </label>
           <label>
-            Worker recovery location
+            {messages.location}
             <Select.Root
               name="location"
               items={recoveryItems(locations)}
@@ -191,12 +237,9 @@ export class ProductionRecoveryControls extends React.Component<
               <Select.Popup>{locations.map(recoveryOption)}</Select.Popup>
             </Select.Root>
           </label>
-          <p>
-            The location applies when a worker performs recovery. The engine
-            checks travel and available capacity.
-          </p>
+          <p>{messages.locationNote}</p>
           <label>
-            Recovered carrier destination
+            {messages.destination}
             <Select.Root
               name="storage"
               required
@@ -210,7 +253,7 @@ export class ProductionRecoveryControls extends React.Component<
             </Select.Root>
           </label>
           <label>
-            Recovery handling seconds
+            {messages.handling}
             <input
               name="handling"
               type="number"
@@ -222,7 +265,9 @@ export class ProductionRecoveryControls extends React.Component<
             />
           </label>
           {task.contents.products.map(recoveryProductField)}
-          <button disabled={!this.props.enabled}>Review recovery</button>
+          <button disabled={!this.props.enabled}>
+            {messages.reviewButton}
+          </button>
         </form>
       </section>
     );
@@ -230,9 +275,10 @@ export class ProductionRecoveryControls extends React.Component<
 
   render(): React.ReactNode {
     if (this.props.view.recoveries.length === 0) return null;
+    const messages = MESSAGES[portalLanguage()];
     return (
-      <section aria-label="Physical recovery controls">
-        <h3>Physical recovery</h3>
+      <section aria-label={messages.label}>
+        <h3>{messages.title}</h3>
         {this.state.review.kind === "editing" ? (
           <>
             {this.state.review.message && (
@@ -243,27 +289,23 @@ export class ProductionRecoveryControls extends React.Component<
         ) : (
           <>
             <p>
-              Recover {this.state.review.command.task} with{" "}
-              {this.state.review.command.resource}. Move its carrier to{" "}
-              {this.state.review.command.storage} after{" "}
-              {seconds(this.state.review.command.handling)} seconds of handling.
+              {messages.recover(
+                this.state.review.command.task,
+                this.state.review.command.resource,
+                this.state.review.command.storage,
+                seconds(this.state.review.command.handling),
+              )}
             </p>
-            <p>
-              Reject all held contents at the selected reporting destinations.
-              Keep the failed order and its evidence. Admitted recovery resumes
-              execution.
-            </p>
+            <p>{messages.reject}</p>
             <button
               disabled={
-                !this.props.enabled ||
-                this.state.review.command.expectedControlRevision !==
-                  this.props.view.controlRevision
+                !this.props.enabled || !this.current(this.state.review.command)
               }
               onClick={this.confirm.bind(this)}
             >
-              Confirm physical recovery
+              {messages.confirm}
             </button>
-            <button onClick={this.edit.bind(this)}>Edit recovery</button>
+            <button onClick={this.edit.bind(this)}>{messages.edit}</button>
           </>
         )}
       </section>
@@ -273,7 +315,7 @@ export class ProductionRecoveryControls extends React.Component<
 function recoveryResource(scenario: CompiledScenario, id: unknown) {
   for (const resource of scenario.resources)
     if (resource.id === id && resource.kind !== "batch") return resource;
-  throw new Error("Choose a declared recovery resource.");
+  throw new Error(MESSAGES[portalLanguage()].chooseResource);
 }
 function recoveryStores(scenario: CompiledScenario): string[] {
   const stores = [];
@@ -324,7 +366,7 @@ function recoveryProductField(
 ): React.ReactNode {
   return (
     <label key={product.product}>
-      Rejected {product.product} destination
+      {MESSAGES[portalLanguage()].rejected(product.product)}
       <Select.Root
         name={`report:${product.product}`}
         required
@@ -334,9 +376,7 @@ function recoveryProductField(
         <Select.Trigger>
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup>
-          {product.destinations.map(recoveryOption)}
-        </Select.Popup>
+        <Select.Popup>{product.destinations.map(recoveryOption)}</Select.Popup>
       </Select.Root>
     </label>
   );

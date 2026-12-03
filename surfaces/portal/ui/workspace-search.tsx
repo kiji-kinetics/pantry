@@ -14,6 +14,7 @@ import {
 } from "@kiji-kinetics/ui/page-names";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { LANGUAGES, type Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { SHELL_MESSAGES } from "./shell-messages";
 import "./workspace-search.css";
 
@@ -295,7 +296,7 @@ export function WorkspaceSearchDialog(props: {
           <kbd>↵</kbd> {messages.open}
         </span>
         <span>
-          <kbd>Esc</kbd> {messages.close}
+          <kbd>Esc</kbd> {COMMON_MESSAGES[language].close}
         </span>
       </footer>
     </dialog>

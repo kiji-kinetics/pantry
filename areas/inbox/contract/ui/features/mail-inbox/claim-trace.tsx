@@ -1,11 +1,58 @@
 import React from "react";
 import type { MailReplySource } from "@kiji-kinetics/control-api";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   recordHref,
   recordLinkLabel,
   sourceKindLabel,
   type MailSourceLinks,
 } from "./draft-sources";
+
+/**
+ * The words of the claim trace. A caller passes the Portal's language: a
+ * contract reads no Portal state.
+ */
+const TRACE_TEXT = defineMessages({
+  en: {
+    hide: "Hide sources",
+    show: "Show sources",
+    oneSourced: "The claim has a source.",
+    allSourced: (total: number) => `All ${String(total)} claims have a source.`,
+    oneUnsourced: "The claim has no source. Check it before you approve.",
+    noneSourced: (total: number) =>
+      `No claim has a source. Check all ${String(total)} before you approve.`,
+    someSourced: (sourced: number, total: number, missing: number) =>
+      `${String(sourced)} of ${String(total)} claims have a source. ${
+        missing === 1
+          ? "Check the one without a source."
+          : `Check the ${String(missing)} without a source.`
+      }`,
+    claims: "Claims in the draft",
+    noSource: "No source",
+    records: "Records behind the claims",
+    noRecord: "No record supports this claim",
+    checkIt: "Check it, or change it before you approve.",
+  },
+  ja: {
+    hide: "参照元を隠す",
+    show: "参照元を表示",
+    oneSourced: "この記述には参照元があります。",
+    allSourced: (total) => `${total}件の記述すべてに参照元があります。`,
+    oneUnsourced:
+      "この記述には参照元がありません。承認する前に確認してください。",
+    noneSourced: (total) =>
+      `どの記述にも参照元がありません。承認する前に、${total}件すべてを確認してください。`,
+    someSourced: (sourced, total, missing) =>
+      `${total}件中${sourced}件の記述に参照元があります。参照元のない${missing}件を確認してください。`,
+    claims: "下書きの記述",
+    noSource: "参照元なし",
+    records: "記述を裏付ける記録",
+    noRecord: "この記述を裏付ける記録はありません",
+    checkIt: "承認する前に、確認するか変更してください。",
+  },
+});
+
+type TraceText = (typeof TRACE_TEXT)["en"];
 
 /**
  * One claim of a reply draft: a run of words that a record supports, or a
@@ -191,8 +238,11 @@ export function ClaimSummary(
     open: boolean;
     controls: string;
     onToggle: () => void;
+    /** The caller passes `useLanguage()`. */
+    language: Language;
   }>,
 ): React.ReactNode {
+  const text = TRACE_TEXT[props.language];
   const total = props.claims.length;
   if (total === 0) return null;
   const sourced = props.claims.filter(
@@ -202,7 +252,7 @@ export function ClaimSummary(
   return (
     <div className="mail-claim-summary">
       <p data-unsourced={unsourced > 0 ? "true" : undefined}>
-        {summaryText(total, sourced)}
+        {summaryText(text, total, sourced)}
       </p>
       <button
         type="button"
@@ -210,26 +260,18 @@ export function ClaimSummary(
         aria-controls={props.controls}
         onClick={props.onToggle}
       >
-        {props.open ? "Hide sources" : "Show sources"}
+        {props.open ? text.hide : text.show}
       </button>
     </div>
   );
 }
 
-function summaryText(total: number, sourced: number): string {
+function summaryText(text: TraceText, total: number, sourced: number): string {
   if (sourced === total)
-    return total === 1
-      ? "The claim has a source."
-      : `All ${String(total)} claims have a source.`;
+    return total === 1 ? text.oneSourced : text.allSourced(total);
   if (sourced === 0)
-    return total === 1
-      ? "The claim has no source. Check it before you approve."
-      : `No claim has a source. Check all ${String(total)} before you approve.`;
-  const missing = total - sourced;
-  const count = `${String(sourced)} of ${String(total)} claims have a source.`;
-  return missing === 1
-    ? `${count} Check the one without a source.`
-    : `${count} Check the ${String(missing)} without a source.`;
+    return total === 1 ? text.oneUnsourced : text.noneSourced(total);
+  return text.someSourced(sourced, total, total - sourced);
 }
 
 type Line = Readonly<{
@@ -260,8 +302,12 @@ export function ClaimTrace(
       label: string;
       run: (claim: DraftClaim) => void;
     }> | null;
+    /** The caller passes `useLanguage()`. */
+    language: Language;
   }>,
 ): React.ReactNode {
+  const language = props.language;
+  const text = TRACE_TEXT[language];
   const root = React.useRef<HTMLDivElement>(null);
   const [lines, setLines] = React.useState<readonly Line[]>([]);
   const cited = props.sources
@@ -368,7 +414,7 @@ export function ClaimTrace(
           );
         })}
       </svg>
-      <ol className="mail-trace-claims" aria-label="Claims in the draft">
+      <ol className="mail-trace-claims" aria-label={text.claims}>
         {props.claims.map((claim) => (
           <li
             key={claim.key}
@@ -382,7 +428,7 @@ export function ClaimTrace(
             <q>{claim.text}</q>
             <span className="mail-trace-claim-refs">
               {claim.numbers.length === 0
-                ? "No source"
+                ? text.noSource
                 : claim.numbers.map((number) => (
                     <span key={number} className="mail-source-number">
                       {number}
@@ -392,7 +438,7 @@ export function ClaimTrace(
           </li>
         ))}
       </ol>
-      <ul className="mail-trace-records" aria-label="Records behind the claims">
+      <ul className="mail-trace-records" aria-label={text.records}>
         {cited.map((source) => {
           const number = source.number ?? 0;
           return (
@@ -407,7 +453,7 @@ export function ClaimTrace(
               <span className="mail-trace-record-head">
                 <span className="mail-source-number">{number}</span>
                 <span className="mail-trace-record-kind">
-                  {sourceKindLabel(source.record)}
+                  {sourceKindLabel(source.record, language)}
                 </span>
               </span>
               <strong>{source.title}</strong>
@@ -418,7 +464,7 @@ export function ClaimTrace(
               )}
               {props.links === null ? null : (
                 <a href={recordHref(props.links, source.record)}>
-                  {recordLinkLabel(source.record)}
+                  {recordLinkLabel(source.record, language)}
                 </a>
               )}
             </li>
@@ -433,10 +479,8 @@ export function ClaimTrace(
             data-lit={claimLit(claim) ? "true" : undefined}
             {...point({ kind: "claim", key: claim.key })}
           >
-            <strong>No record supports this claim</strong>
-            <span className="mail-trace-record-detail">
-              Check it, or change it before you approve.
-            </span>
+            <strong>{text.noRecord}</strong>
+            <span className="mail-trace-record-detail">{text.checkIt}</span>
             {props.unsourcedAction === null ? null : (
               <button
                 type="button"

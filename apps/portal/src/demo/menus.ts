@@ -12,6 +12,7 @@ import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
 import {
   menuBoardStartStyle,
   type MenuBoardDesign,
+  type MenuBoardElement,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import {
   encodeMenuBoardServerMessage,
@@ -26,8 +27,9 @@ import {
 
 import { AGENT_STEP_MS, agentsAt } from "./agent-cursors";
 import { isRead, ok, refused, type DemoArea } from "./answers";
-import { ITEMS, MENU_SECTIONS } from "./catalogue";
+import { ITEMS, MENU_NAME, MENU_SECTIONS } from "./catalogue";
 import { DAY, HOUR } from "./clock";
+import { localText } from "./language";
 import { DEMO_MEDIA_BASE, demoMediaId } from "./media-id";
 import { documentRoom, ROOM_SESSION, type Room } from "./rooms";
 import { DEMO_PERSON } from "./shop";
@@ -48,7 +50,7 @@ const BOARDS: readonly Readonly<{
 }>[] = [
   {
     boardId: "board_main",
-    title: "Main menu",
+    title: localText("Main menu", "メインメニュー"),
     design: "catalogue",
     sections: ["financiers", "drinks"],
     screens: 2,
@@ -56,7 +58,7 @@ const BOARDS: readonly Readonly<{
   },
   {
     boardId: "board_evening",
-    title: "Evening menu",
+    title: localText("Evening menu", "夜のメニュー"),
     design: "night_market",
     sections: ["pies", "drinks"],
     screens: 1,
@@ -64,7 +66,7 @@ const BOARDS: readonly Readonly<{
   },
   {
     boardId: "board_gifts",
-    title: "Gifts",
+    title: localText("Gifts", "ギフト"),
     design: "gallery",
     sections: ["financiers", "hotcake"],
     screens: 0,
@@ -73,7 +75,7 @@ const BOARDS: readonly Readonly<{
 ];
 
 function menuDocument(): MenuDraftDoc {
-  const created = MenuDraftDoc.create("Shop menu");
+  const created = MenuDraftDoc.create(MENU_NAME);
   if (!created.ok) throw new Error("The demo menu could not be made.");
   MENU_SECTIONS.forEach((section, order) =>
     created.value.addSection({ id: section.id, title: section.name, order }),
@@ -85,11 +87,50 @@ function menuDocument(): MenuDraftDoc {
           id: item.menuEntryId,
           productId: item.productId,
           displayName: item.title,
-          description: item.item.description,
+          description: item.description,
           placement: { sectionId: section.id, order },
         }),
     );
   return created.value;
+}
+
+/**
+ * The fixed words of the board templates, in Japanese. The templates write
+ * English and give the words no ID, so this list keys them by the English.
+ */
+const TEMPLATE_WORDS: Readonly<Record<string, string>> = {
+  "Prices include tax": "価格はすべて税込です",
+  "Scan to order": "スキャンしてご注文ください",
+  "Order ahead": "事前注文",
+  "Scan, pay, and collect at the counter with your pickup code.":
+    "スキャンしてご注文とお支払いを済ませ、受け取り番号でカウンターにてお受け取りください。",
+  Preparing: "準備中",
+  Ready: "お渡しできます",
+  "Today’s pick": "本日のおすすめ",
+};
+
+function word(text: string): string {
+  return localText(text, TEMPLATE_WORDS[text]);
+}
+
+/** A template element with the shop's words in the demo person's language. */
+function localElement(element: MenuBoardElement): MenuBoardElement {
+  switch (element.kind) {
+    case "heading":
+      return { ...element, detail: word(element.detail) };
+    case "order_qr":
+      return {
+        ...element,
+        title: word(element.title),
+        detail: word(element.detail),
+      };
+    case "pickup_codes":
+      return { ...element, title: word(element.title) };
+    case "featured":
+      return { ...element, label: word(element.label) };
+    default:
+      return element;
+  }
 }
 
 let menu: MenuDraftDoc | null = null;
@@ -119,7 +160,7 @@ function boardDocument(boardId: string): MenuBoardDoc | null {
     shown,
     board.design,
   ))
-    created.value.addElement(element);
+    created.value.addElement(localElement(element));
   documents.set(boardId, created.value);
   return created.value;
 }
@@ -224,6 +265,25 @@ function costsRoom(): Room {
   });
 }
 
+/** The screens that show a board; the Devices page lists them too. */
+export const MENU_SCREENS = [
+  {
+    screenId: "screen_counter",
+    name: localText("Counter TV", "カウンターのテレビ"),
+    boardId: "board_main",
+  },
+  {
+    screenId: "screen_window",
+    name: localText("Window TV", "窓際のテレビ"),
+    boardId: "board_main",
+  },
+  {
+    screenId: "screen_evening",
+    name: localText("Bar screen", "バーの画面"),
+    boardId: "board_evening",
+  },
+] as const;
+
 /** The room behind a socket address of the demo, or none. */
 export function demoRoom(path: string): Room | null {
   if (path.endsWith("/collaboration/menu-draft/socket")) return menuRoom();
@@ -249,7 +309,13 @@ function picture(boardId: string): object | null {
 export const menusArea: DemoArea = ({ path, ...request }) => {
   // Each image of the demo is the photo of a product, so the shop keeps it.
   if (path === "/commerce/media/delete" && request.method === "POST")
-    return refused("media_on_product", "A product shows this image.");
+    return refused(
+      "media_on_product",
+      localText(
+        "A product shows this image.",
+        "この画像は商品に使われています。",
+      ),
+    );
   if (!isRead({ path, ...request })) return null;
   const { shop } = request;
   switch (path) {
@@ -290,11 +356,7 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
       });
     case "/menu-boards/screens":
       return ok({
-        screens: [
-          ["screen_counter", "Counter TV", "board_main"],
-          ["screen_window", "Window TV", "board_main"],
-          ["screen_evening", "Bar screen", "board_evening"],
-        ].map(([screenId, name, boardId]) => ({
+        screens: MENU_SCREENS.map(({ screenId, name, boardId }) => ({
           screenId,
           name,
           boardId,

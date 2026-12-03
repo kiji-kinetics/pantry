@@ -13,6 +13,11 @@ import {
   controlUpload,
 } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+} from "./entity-plane-messages";
 
 type SaleDetails = InventoryData["untrackedProducts"][number] | null;
 type PhotoWork = Readonly<
@@ -22,9 +27,6 @@ type Attempt = Readonly<{ key: string; fingerprint: string }>;
 /** Where focus goes once a change ends, because saving disables the buttons. */
 type FocusTarget =
   Readonly<{ mediaId: string; control: "earlier" | "later" }> | "add" | null;
-
-const PHOTO_RULE =
-  "Choose a JPEG, PNG, WebP, AVIF or GIF photo of 20 MB or less.";
 
 /**
  * What a buyer sees for one product: its photos, its description and its
@@ -40,6 +42,8 @@ export function ProductSaleDetails(
     canEdit: boolean;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ENTITY_PLANE_MESSAGES);
+  const text = messages.photos;
   const [details, setDetails] = React.useState<SaleDetails>(null);
   const [work, setWork] = React.useState<PhotoWork>({ kind: "idle" });
   const latest = React.useRef<SaleDetails>(null);
@@ -159,9 +163,9 @@ export function ProductSaleDetails(
         before.filter((_, position) => position !== index),
       )
     )
-      toast.success("Photo removed.", {
+      toast.success(text.removed, {
         action: {
-          label: "Undo",
+          label: text.undo,
           onClick: () => {
             const now = latest.current;
             if (now !== null) void arrange(now, before);
@@ -180,7 +184,7 @@ export function ProductSaleDetails(
       !(MEDIA_CONTENT_TYPES as readonly string[]).includes(file.type) ||
       file.size > MEDIA_MAX_BYTES
     ) {
-      setWork({ kind: "failed", message: PHOTO_RULE });
+      setWork({ kind: "failed", message: text.rule });
       return;
     }
     focusAfter.current = "add";
@@ -206,7 +210,7 @@ export function ProductSaleDetails(
         file.lastModified,
       ]),
     );
-    if (added) toast.success("Photo added.");
+    if (added) toast.success(text.added);
   }
 
   if (details === null) return null;
@@ -217,9 +221,9 @@ export function ProductSaleDetails(
       {photos.length === 0 && !props.canEdit ? null : (
         <div className="product-photos" ref={gallery}>
           {photos.length === 0 ? (
-            <p>No photos yet.</p>
+            <p>{text.none}</p>
           ) : (
-            <ol className="product-photo-list" aria-label="Photos">
+            <ol className="product-photo-list" aria-label={text.photos}>
               {photos.map((photo, index) => (
                 <li key={photo.mediaId} className="product-photo">
                   <img
@@ -231,15 +235,15 @@ export function ProductSaleDetails(
                     }
                   />
                   {index === 0 && photos.length > 1 ? (
-                    <span className="product-photo-main">Main photo</span>
+                    <span className="product-photo-main">{text.main}</span>
                   ) : null}
                   {props.canEdit ? (
                     <span className="product-photo-actions">
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Move photo ${index + 1} earlier`}
-                        title="Move earlier"
+                        aria-label={text.moveEarlier(index + 1)}
+                        title={text.earlier}
                         data-photo={photo.mediaId}
                         data-control="earlier"
                         disabled={saving || index === 0}
@@ -250,8 +254,8 @@ export function ProductSaleDetails(
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Move photo ${index + 1} later`}
-                        title="Move later"
+                        aria-label={text.moveLater(index + 1)}
+                        title={text.later}
                         data-photo={photo.mediaId}
                         data-control="later"
                         disabled={saving || index === photos.length - 1}
@@ -262,8 +266,8 @@ export function ProductSaleDetails(
                       <button
                         type="button"
                         className="icon-button"
-                        aria-label={`Remove photo ${index + 1}`}
-                        title="Remove"
+                        aria-label={text.remove(index + 1)}
+                        title={text.removeShort}
                         data-photo={photo.mediaId}
                         data-control="remove"
                         disabled={saving}
@@ -294,7 +298,7 @@ export function ProductSaleDetails(
                 onClick={() => fileInput.current?.click()}
               >
                 <ImagePlus size={16} aria-hidden="true" />
-                {saving ? "Saving…" : "Add photo"}
+                {saving ? messages.saving : text.add}
               </button>
             </div>
           ) : null}
@@ -307,14 +311,14 @@ export function ProductSaleDetails(
       )}
       <dl className="commerce-facts">
         <div>
-          <dt>Price</dt>
+          <dt>{text.price}</dt>
           <dd className="commerce-numeric">
             {formatMoneyMinor(details.price.amountMinor, details.price.currency)}
           </dd>
         </div>
         {details.description.length === 0 ? null : (
           <div className="commerce-fact-prose">
-            <dt>Description</dt>
+            <dt>{text.description}</dt>
             <dd>{details.description}</dd>
           </div>
         )}
@@ -355,8 +359,8 @@ function staleChange(error: unknown): boolean {
 }
 
 function photoFailure(error: unknown): string {
-  if (staleChange(error))
-    return "Someone changed these photos. Check them and try again.";
+  const text = entityPlaneText().photos;
+  if (staleChange(error)) return text.changed;
   if (
     error instanceof ControlApiError &&
     typeof error.details === "object" &&
@@ -364,6 +368,6 @@ function photoFailure(error: unknown): string {
     "error" in error.details &&
     error.details.error === "product_photo_invalid"
   )
-    return PHOTO_RULE;
-  return "The photos couldn’t be saved. Try again.";
+    return text.rule;
+  return text.notSaved;
 }

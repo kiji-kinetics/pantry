@@ -17,6 +17,8 @@ import {
   rehearsalFromRecording,
   rehearsalSettings,
 } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 // Chat preparation opens a one-tray rehearsal on the production scheduler.
 // The tray keeps its request but starts without results, so simulate_workcell
@@ -42,6 +44,23 @@ export function canPrepareWorkcell(state: SimulatorState): boolean {
   );
 }
 
+// The notice is for the person; the invalid messages answer the agent's
+// command, so they stay English.
+const PREPARED_TEXT = defineMessages({
+  en: {
+    openRecording: "the open recording",
+    example: (example: string) => `the ${example} example`,
+    prepared: (source: string) =>
+      `Tray A prepared from ${source}. Its steps have no results yet; simulate each step, then review and accept it.`,
+  },
+  ja: {
+    openRecording: "開いている記録",
+    example: (example) => `例「${example}」`,
+    prepared: (source) =>
+      `${source}から天板Aを準備しました。ステップにはまだ結果がありません。各ステップをシミュレーションしてから、確認して受け入れます。`,
+  },
+});
+
 export async function prepareWorkcell(
   state: SimulatorState,
   preparation: BakeryWorkcellPreparation,
@@ -52,6 +71,7 @@ export async function prepareWorkcell(
       message:
         "Finish or preserve the current run and its save outcome before preparing another rehearsal.",
     };
+  const text = PREPARED_TEXT[portalLanguage()];
   let recording: PhysicsReplay;
   let source: string;
   switch (preparation.source) {
@@ -63,7 +83,7 @@ export async function prepareWorkcell(
           message: "Open a recording before preparing it as a rehearsal.",
         };
       recording = document.recording;
-      source = "the open recording";
+      source = text.openRecording;
       break;
     }
     case "example": {
@@ -74,7 +94,7 @@ export async function prepareWorkcell(
           message: "The selected example is not a recording.",
         };
       recording = parsed.recording;
-      source = `the ${preparation.example} example`;
+      source = text.example(preparation.example);
       break;
     }
   }
@@ -104,7 +124,7 @@ export async function prepareWorkcell(
     kind: "ready",
     prepared: {
       plan: started.plan,
-      notice: `Tray A prepared from ${source}. Its steps have no results yet; simulate each step, then review and accept it.`,
+      notice: text.prepared(source),
     },
   };
 }

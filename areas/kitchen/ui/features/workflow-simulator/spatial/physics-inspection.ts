@@ -8,6 +8,7 @@ import type {
 import { PhysicsModel, disposePhysicsObject } from "./physics-model";
 import { TaskSpatialGuide } from "./task-spatial-guide";
 import { DoorInspection } from "./door-inspection";
+import { floorPlanText } from "./floor-plan-messages";
 import type { FloorPlan } from "./floor-plan";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { robotCellPosition } from "@kiji-kinetics/production-simulation/simulator/rehearsal-spatial";
@@ -112,8 +113,7 @@ export class PhysicsInspection {
     } catch {
       if (this.abort.signal.aborted) return;
       this.unavailable = document.createElement("p");
-      this.unavailable.textContent =
-        "Door opening unchecked: verified hinge geometry could not be loaded.";
+      this.unavailable.textContent = floorPlanText().hingeUnavailable;
       this.plan.addInspectionControl(this.unavailable);
     }
     if (!this.abort.signal.aborted) this.changed();

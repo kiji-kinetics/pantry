@@ -6,6 +6,7 @@ import {
 
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { vaultStorePath } from "@kiji-kinetics/control/portal/control-paths";
+import { integrationsMessages } from "../integrations/integrations-messages";
 
 /**
  * The 1Password card's status on Integrations (Plan 79). It reads where the
@@ -48,10 +49,11 @@ export function useOnePasswordStatus(
 export function onePasswordStatusLabel(
   state: OnePasswordStatusState,
 ): Readonly<{ kind: "attention" | "connected" | "idle"; label: string }> {
-  if (state.kind === "loading") return { kind: "idle", label: "Loading" };
+  const shared = integrationsMessages();
+  if (state.kind === "loading") return { kind: "idle", label: shared.loading };
   if (state.kind === "failed")
-    return { kind: "attention", label: "Unavailable" };
+    return { kind: "attention", label: shared.unavailable };
   return state.store.kind === "onepassword"
-    ? { kind: "connected", label: "Connected" }
-    : { kind: "idle", label: "Not connected" };
+    ? { kind: "connected", label: shared.connected }
+    : { kind: "idle", label: shared.notConnected };
 }

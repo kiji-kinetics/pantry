@@ -156,7 +156,7 @@ it(
         })
       ).json(),
     );
-    expect(commerceActionTitle(record.verb)).toBe("Change a menu price");
+    expect(commerceActionTitle(record.verb, "en")).toBe("Change a menu price");
     expect(record.details).toMatchObject({
       kind: "change_menu_price",
       menuEntryId: script.itemId,

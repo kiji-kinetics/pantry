@@ -430,10 +430,13 @@ shop's own systems access. It is for owners and admins; another person sees one 
   `<html lang>` and the language of the formatters. The device keeps the last language
   (`pantry:portal-language`), so the frame of the account load and the startup script of
   `apps/portal/index.html` use it before the account's choice loads.
-- Translated in phase 1: the shell (sidebar, tabs, page titles, top bar, switcher,
-  appearance menu, account menu, page search, loading frame), Today and Workspace
-  settings. Other pages show English until their phase. Data (product names, people,
-  server errors, agent answers) stays as it is.
+- Each page of the Portal has its text in both languages: the shell, the page bodies,
+  their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
+  Data (product names, people, server errors, agent answers) stays as it is. Text that
+  the server words stays English (Plan 101, "Known limits").
+- A function or a prop that words text for a person takes the language as a required
+  parameter: a contract file takes it from its caller, and an agent-only caller
+  passes `"en"`.
 - The page search finds a page by its name in either language.
 - Dates, numbers and yen use `Intl` with `ja-JP` for Japanese. Japanese uses Inter for
   Latin letters and figures and a Japanese system font for the rest
@@ -442,7 +445,9 @@ shop's own systems access. It is for owners and admins; another person sees one 
   stays in the browser.
 - `language-journey.js` (`pnpm frontend:journeys --languages`) proves the choice, the
   reload, a phone, 320 px and the way back to English, with screenshots in
-  `output/portal-japanese/`.
+  `output/portal-japanese/`. `language-sweep.js` (`--language-sweep`) lists the English
+  that each demo page still shows in Japanese (`output/portal-japanese/sweep.json`): a
+  measure for a person, not a check.
 
 ### Page states and feedback
 
@@ -500,7 +505,8 @@ most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 104
 `/demo` opens the real Portal on an example shop, for a presentation. It needs no
 sign-in. The tab answers each request itself: no request to `/v1` and no live socket
 leaves it. Only the preferences are saved, in the tab's storage, so a theme or a
-language stays after a reload. A sale, a bake or a hand-over changes the shop of the
+language stays after a reload. The example shop starts in the demo person's language;
+a language change loads the tab again, so that each record has one language. A sale, a bake or a hand-over changes the shop of the
 tab until the page loads again. The clock starts at 14:20 of the day. No label marks the
 demo. The chat answers from the shop, and no model runs. A link to a page
 below `/portal/demo-patisserie` starts the demo too, and no organisation gets that

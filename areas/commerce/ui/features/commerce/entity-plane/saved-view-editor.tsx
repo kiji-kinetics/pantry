@@ -1,6 +1,6 @@
 import { Select } from "@kiji-kinetics/ui/select";
 import {
-  COMMERCE_TABLE_DENSITIES,
+  commerceSelectItems,
   renderCommerceSelectParts,
   type CommerceSelectItem,
 } from "./select-items";
@@ -18,6 +18,8 @@ import {
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { Notice } from "@kiji-kinetics/ui/page-components";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { publishCommerceSavedViewPresentation } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
@@ -27,10 +29,22 @@ import type {
   CommerceSavedViewEditorProps,
 } from "./entity-plane-types";
 import { incrementCommerceRefreshRevision } from "./entity-plane-shared";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+  type EntityPlaneText,
+} from "./entity-plane-messages";
+import { commerceAttributeLabel } from "./presentation";
+import { renderCommerceIntentActions } from "./collection-board";
+
+type DisplayText = EntityPlaneText["display"];
+
+const TABLE_DENSITIES = ["compact", "comfortable", "spacious"] as const;
 
 export function CommerceSavedViewEditor(
   props: CommerceSavedViewEditorProps,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).display;
   const [intent, setIntent] = React.useState<CommerceSavedViewEditIntent>({
     kind: "idle",
   });
@@ -43,34 +57,36 @@ export function CommerceSavedViewEditor(
     return null;
   return (
     <details className="commerce-display-options">
-      <summary>Display options</summary>
+      <summary>{text.options}</summary>
       <div className="commerce-display-options-body">
-        <p>Changes apply for everyone in this workspace.</p>
+        <p>{text.forEveryone}</p>
         {view.presentation.kind === "table"
-          ? renderCommerceTableViewEditor(props, intent, setIntent)
-          : renderCommerceBoardViewEditor(props, intent, setIntent)}
-        {renderCommerceSavedViewEditIntent(props, intent, setIntent)}
+          ? renderCommerceTableViewEditor(text, props, intent, setIntent)
+          : renderCommerceBoardViewEditor(text, props, intent, setIntent)}
+        {renderCommerceSavedViewEditIntent(text, props, intent, setIntent)}
       </div>
       <p className="visually-hidden" role="status" aria-live="polite">
-        {commerceSavedViewEditAnnouncement(intent)}
+        {commerceSavedViewEditAnnouncement(text, intent)}
       </p>
     </details>
   );
 }
 
 function renderCommerceTableViewEditor(
+  text: DisplayText,
   props: CommerceSavedViewEditorProps,
   intent: CommerceSavedViewEditIntent,
   setIntent: React.Dispatch<React.SetStateAction<CommerceSavedViewEditIntent>>,
 ): React.ReactNode {
   const view = props.model.view;
   if (view === null || view.presentation.kind !== "table") return null;
+  const densities = commerceSelectItems(TABLE_DENSITIES, text.densities);
   return (
     <div className="commerce-view-editor-fields">
       <label>
-        <span>Table density</span>
+        <span>{text.density}</span>
         <Select.Root
-          items={COMMERCE_TABLE_DENSITIES}
+          items={densities}
           value={view.presentation.configuration.density}
           disabled={intent.kind === "saving"}
           onValueChange={changeCommerceTableDensity.bind(
@@ -79,7 +95,7 @@ function renderCommerceTableViewEditor(
             setIntent,
           )}
         >
-          {renderCommerceSelectParts(COMMERCE_TABLE_DENSITIES)}
+          {renderCommerceSelectParts(densities)}
         </Select.Root>
       </label>
       <label className="commerce-view-editor-checkbox">
@@ -89,13 +105,14 @@ function renderCommerceTableViewEditor(
           disabled={intent.kind === "saving"}
           onChange={changeCommerceTableRowNumbers.bind(null, props, setIntent)}
         />
-        <span>Show row numbers</span>
+        <span>{text.rowNumbers}</span>
       </label>
     </div>
   );
 }
 
 function renderCommerceBoardViewEditor(
+  text: DisplayText,
   props: CommerceSavedViewEditorProps,
   intent: CommerceSavedViewEditIntent,
   setIntent: React.Dispatch<React.SetStateAction<CommerceSavedViewEditIntent>>,
@@ -110,7 +127,7 @@ function renderCommerceBoardViewEditor(
   return (
     <div className="commerce-view-editor-fields">
       <label>
-        <span>Lane field</span>
+        <span>{text.laneField}</span>
         <Select.Root
           items={laneFields}
           value={String(view.presentation.configuration.laneAttributeId)}
@@ -125,7 +142,7 @@ function renderCommerceBoardViewEditor(
         </Select.Root>
       </label>
       <fieldset disabled={intent.kind === "saving"}>
-        <legend>Card fields</legend>
+        <legend>{text.cardFields}</legend>
         {list.entryAttributeDefinitions.map(
           renderCommerceBoardCardAttributeControl.bind(null, props, setIntent),
         )}
@@ -150,7 +167,7 @@ function commerceBoardStatusDefinitionItem(
 ): CommerceSelectItem {
   return {
     value: String(definition.attributeId),
-    label: definition.definition.label,
+    label: commerceAttributeLabel(String(definition.attributeId), definition),
   };
 }
 
@@ -183,7 +200,9 @@ function renderCommerceBoardCardAttributeControl(
           definition.attributeId,
         )}
       />
-      <span>{definition.definition.label}</span>
+      <span>
+        {commerceAttributeLabel(String(definition.attributeId), definition)}
+      </span>
     </label>
   );
 }
@@ -332,7 +351,7 @@ async function saveCommerceViewPresentation(
       mutate,
     );
     setIntent({ kind: "idle" });
-    toast.success("Display updated for everyone.");
+    toast.success(entityPlaneText().display.updated);
     props.interaction.refresh(incrementCommerceRefreshRevision);
   } catch (error) {
     if (
@@ -344,94 +363,60 @@ async function saveCommerceViewPresentation(
       return;
     }
     const permission = permissionRequiredOf(error);
+    const text = entityPlaneText().display;
     setIntent({
       kind: "failed",
       ...evidence,
       message:
         permission !== null
-          ? "Updating this view needs a permission that was not allowed."
+          ? text.needsPermission
           : error instanceof Error
             ? error.message
-            : "Unable to publish the view. Check your connection and retry the update.",
+            : text.notPublished,
       permission,
     });
   }
 }
 
 function renderCommerceSavedViewEditIntent(
+  text: DisplayText,
   props: CommerceSavedViewEditorProps,
   intent: CommerceSavedViewEditIntent,
   setIntent: React.Dispatch<React.SetStateAction<CommerceSavedViewEditIntent>>,
 ): React.ReactNode {
+  if (intent.kind !== "stale" && intent.kind !== "failed") return null;
+  const retry = retryCommerceSavedViewEdit.bind(null, props, intent, setIntent);
+  const actions = renderCommerceIntentActions(
+    text.retry,
+    retry,
+    text.discard,
+    discardCommerceSavedViewEdit.bind(null, setIntent),
+  );
   if (intent.kind === "stale") {
     return (
       <Notice tone="warning" announcement="none">
-        This view changed in another session. Review the latest presentation,
-        then retry your update.
-        <span className="commerce-board-intent-actions">
-          <button
-            type="button"
-            onClick={retryCommerceSavedViewEdit.bind(
-              null,
-              props,
-              intent,
-              setIntent,
-            )}
-          >
-            Retry view update
-          </button>
-          <button
-            type="button"
-            onClick={discardCommerceSavedViewEdit.bind(null, setIntent)}
-          >
-            Discard view update
-          </button>
-        </span>
+        {text.changedElsewhere}
+        {actions}
       </Notice>
     );
   }
-  if (intent.kind === "failed") {
-    return (
-      <Notice tone="warning" announcement="none">
-        {intent.message}
-        {intent.permission != null && (
-          <PermissionRequiredPrompt
-            organisationId={props.interaction.organisationId}
-            permission={intent.permission}
-            action="Updating this view"
-            grantScope="for this view only"
-            onAllowed={retryCommerceSavedViewEdit.bind(
-              null,
-              props,
-              intent,
-              setIntent,
-            )}
-            onClose={setIntent.bind(null, { ...intent, permission: null })}
-          />
-        )}
-        <span className="commerce-board-intent-actions">
-          <button
-            type="button"
-            onClick={retryCommerceSavedViewEdit.bind(
-              null,
-              props,
-              intent,
-              setIntent,
-            )}
-          >
-            Retry view update
-          </button>
-          <button
-            type="button"
-            onClick={discardCommerceSavedViewEdit.bind(null, setIntent)}
-          >
-            Discard view update
-          </button>
-        </span>
-      </Notice>
-    );
-  }
-  return null;
+  return (
+    <Notice tone="warning" announcement="none">
+      {intent.message}
+      {intent.permission != null && (
+        <PermissionRequiredPrompt
+          organisationId={props.interaction.organisationId}
+          permission={intent.permission}
+          action={text.updatingView}
+          grantScope={text.forThisView}
+          onAllowed={retry}
+          language={portalLanguage()}
+          onClose={setIntent.bind(null, { ...intent, permission: null })}
+        />
+      )}
+      {actions}
+    </Notice>
+  );
 }
 
 function retryCommerceSavedViewEdit(
@@ -449,15 +434,16 @@ function discardCommerceSavedViewEdit(
 }
 
 function commerceSavedViewEditAnnouncement(
+  text: DisplayText,
   intent: CommerceSavedViewEditIntent,
 ): string {
   switch (intent.kind) {
     case "idle":
       return "";
     case "saving":
-      return "Publishing the saved-view presentation.";
+      return text.publishing;
     case "stale":
-      return "The saved view changed in another session. The presentation update is preserved.";
+      return text.stale;
     case "failed":
       return intent.message;
     default:

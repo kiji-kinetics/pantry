@@ -5,7 +5,14 @@ import {
   prepareBlackSesameRecipe,
   type OvenRunSource,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
-import { prepareRecipe, RecipeChoice } from "./shared/recipe-form";
+import {
+  prepareRecipe,
+  RecipeChoice,
+  RecipeAuthorForm,
+  type AuthorText,
+} from "./shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type ColdHandling = "manual" | "fairino-fr10";
 type Props = Readonly<{ prepared(source: OvenRunSource): void }>;
@@ -18,10 +25,50 @@ type State = Readonly<{
   notice: string;
 }>;
 
-const COLD_HANDLING_ITEMS = [
-  { value: "manual", label: "Manual container transfer" },
-  { value: "fairino-fr10", label: "FAIRINO FR10 cold rack cell" },
-];
+const MESSAGES = defineMessages({
+  en: {
+    frame: {
+      label: "Black sesame milk recipe",
+      heading: "Black sesame milk: concentrate to service",
+      notes: [
+        "Serves twelve drinks of 76 g concentrate and 210 g milk.",
+        "This rehearsal assumes 12 g evaporation, 8 g residue, 2 g spills and 20 g added water per 762 g batch. Cooling releases on its declared duration. Equipment limits and cooling temperatures still need qualification.",
+      ],
+      legend: "Batch assumptions",
+      prepare: "Prepare black sesame milk",
+    } as AuthorText,
+    cooling: "Cooling minutes per sesame batch",
+    secondBatch: "Second sesame batch starts after minutes",
+    refresh: "Refresh the sesame roast",
+    handling: "Cold container carrier handling",
+    handlings: {
+      manual: "Manual container transfer",
+      fr10: "FAIRINO FR10 cold rack cell",
+    },
+    preparing: "Preparing black sesame milk…",
+  },
+  ja: {
+    frame: {
+      label: "黒ごまミルクのレシピ",
+      heading: "黒ごまミルク: 濃縮液から提供まで",
+      notes: [
+        "濃縮液 76 g とミルク 210 g のドリンクを12杯提供します。",
+        "このリハーサルでは、762 g のバッチごとに蒸発 12 g、残り 8 g、こぼれ 2 g、追加の水 20 g を仮定します。冷却は決めた時間で終わります。設備の限度と冷却温度はまだ検証が必要です。",
+      ],
+      legend: "バッチの仮定",
+      prepare: "黒ごまミルクを準備",
+    },
+    cooling: "ごまのバッチごとの冷却時間（分）",
+    secondBatch: "2回目のごまのバッチを始めるまでの時間（分）",
+    refresh: "ごまの香りを焙煎で戻す",
+    handling: "冷蔵容器キャリアの運び方",
+    handlings: {
+      manual: "人が容器を運ぶ",
+      fr10: "FAIRINO FR10 の冷蔵ラックのセル",
+    },
+    preparing: "黒ごまミルクを準備しています…",
+  },
+});
 
 export class BlackSesameRecipeAuthor extends React.Component<Props, State> {
   state: State = {
@@ -58,7 +105,7 @@ export class BlackSesameRecipeAuthor extends React.Component<Props, State> {
     if (this.state.activity === "preparing") return;
     this.setState({
       activity: "preparing",
-      notice: "Preparing black sesame milk…",
+      notice: MESSAGES[portalLanguage()].preparing,
     });
     const input = blackSesameRecipeInput();
     input.roast = this.state.roast;
@@ -70,8 +117,8 @@ export class BlackSesameRecipeAuthor extends React.Component<Props, State> {
     await prepareRecipe<OvenRunSource>(
       {
         mounted: () => this.mounted,
+        ready: (notice) => this.setState({ activity: "editing", notice }),
         prepared: (source) => this.props.prepared(source),
-        failed: (notice) => this.setState({ activity: "editing", notice }),
       },
       () =>
         this.state.coldHandling === "fairino-fr10"
@@ -80,61 +127,55 @@ export class BlackSesameRecipeAuthor extends React.Component<Props, State> {
     );
   }
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
     return (
-      <form
-        aria-label="Black sesame milk recipe"
-        onSubmit={this.prepare.bind(this)}
+      <RecipeAuthorForm
+        text={m.frame}
+        fieldset
+        busy={this.state.activity === "preparing"}
+        notice={this.state.notice}
+        submit={this.prepare.bind(this)}
       >
-        <h3>Black sesame milk: concentrate to service</h3>
-        <p>Serves twelve drinks of 76 g concentrate and 210 g milk.</p>
-        <p>
-          This rehearsal assumes 12 g evaporation, 8 g residue, 2 g spills and
-          20 g added water per 762 g batch. Cooling releases on its declared
-          duration. Equipment limits and cooling temperatures still need
-          qualification.
-        </p>
-        <fieldset disabled={this.state.activity === "preparing"}>
-          <legend>Batch assumptions</legend>
-          <label>
-            Cooling minutes per sesame batch
-            <input
-              type="number"
-              min={1}
-              max={120}
-              step={1}
-              value={this.state.coolingMinutes}
-              onChange={this.cooling.bind(this)}
-            />
-          </label>
-          <label>
-            Second sesame batch starts after minutes
-            <input
-              type="number"
-              min={0}
-              max={300}
-              step={1}
-              value={this.state.secondBatchMinutes}
-              onChange={this.arrival.bind(this)}
-            />
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={this.state.roast === "refresh"}
-              onChange={this.roast.bind(this)}
-            />
-            Refresh the sesame roast
-          </label>
-          <RecipeChoice
-            label="Cold container carrier handling"
-            items={COLD_HANDLING_ITEMS}
-            value={this.state.coldHandling}
-            choose={this.changeHandling.bind(this)}
+        <label>
+          {m.cooling}
+          <input
+            type="number"
+            min={1}
+            max={120}
+            step={1}
+            value={this.state.coolingMinutes}
+            onChange={this.cooling.bind(this)}
           />
-          <button>Prepare black sesame milk</button>
-        </fieldset>
-        <p role="status">{this.state.notice}</p>
-      </form>
+        </label>
+        <label>
+          {m.secondBatch}
+          <input
+            type="number"
+            min={0}
+            max={300}
+            step={1}
+            value={this.state.secondBatchMinutes}
+            onChange={this.arrival.bind(this)}
+          />
+        </label>
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={this.state.roast === "refresh"}
+            onChange={this.roast.bind(this)}
+          />
+          {m.refresh}
+        </label>
+        <RecipeChoice
+          label={m.handling}
+          items={[
+            { value: "manual", label: m.handlings.manual },
+            { value: "fairino-fr10", label: m.handlings.fr10 },
+          ]}
+          value={this.state.coldHandling}
+          choose={this.changeHandling.bind(this)}
+        />
+      </RecipeAuthorForm>
     );
   }
 }

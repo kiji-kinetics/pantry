@@ -10,10 +10,112 @@ import {
   cents,
   microDollars,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/paid-use";
+import {
+  JEV_MESSAGES,
+  type JevMessages,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
 import "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/styles.css";
+import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { Button } from "@kiji-kinetics/ui/index";
-import { billingErrorMessage, openBillingPayment, readBilling } from "./api";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import {
+  BillingUnavailableError,
+  openBillingPayment,
+  readBilling,
+} from "./api";
+import type { Language } from "@kiji-kinetics/std/language";
+import { planName } from "../../pages/account-messages";
 import "./billing.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    ownerOrAdminOnly: "Only the owner or an admin can see billing.",
+    loading: "Loading billing…",
+    changePaidUse: "Change paid use in Jev",
+    notOpen:
+      "Payment setup is not open yet. It opens when Kiji Pantry billing starts.",
+    ownerOnly: "Only the owner can set up or manage payment.",
+    setUpPayment: "Set up payment",
+    managePayment: "Manage payment",
+    stripeTakesCard: "Stripe takes the card. Pantry keeps no card data.",
+    stripeShowsCard: "Stripe shows the card and the invoices.",
+    paymentState: {
+      none: "Not set up.",
+      active: "Active.",
+      past_due:
+        "A payment failed. Paid use is stopped until the payment passes. Free use continues.",
+      canceled: "Canceled. Paid use is stopped. Free use continues.",
+    } satisfies Readonly<Record<BillingView["paymentState"], string>>,
+    plan: "Plan",
+    ownKeyBills: "Your own TypeSafe key. TypeSafe bills you.",
+    payment: "Payment",
+    freeJevUse: "Free Jev use",
+    freeUseOf: (used: string, limit: string) =>
+      `${used} of ${limit} this month`,
+    freeUseStartsAgain: "Free use starts again",
+    paidUseOn: "On. Jev keeps running above the free use.",
+    paidUseOff: "Off. Jev stops at the free use.",
+    paidChargeThisMonth: "Paid charge this month",
+    limitReached: (limit: string) =>
+      `${limit}. Jev reached the limit and stops until the next month.`,
+    error: {
+      unavailable: "Billing is unavailable.",
+      closed: "Payment setup is not open yet.",
+      alreadySetUp: "Payment is set up. Use Manage payment to change it.",
+      accountMissing: "Set up payment first.",
+      providerUnavailable: "Pantry could not reach Stripe. Try again.",
+      pageFailed: "Pantry could not open the payment page. Try again.",
+    },
+  },
+  ja: {
+    ownerOrAdminOnly: "請求を見られるのは、オーナーと管理者だけです。",
+    loading: "請求を読み込んでいます…",
+    changePaidUse: "Jev で有料利用を変更",
+    notOpen:
+      "支払いの設定はまだ始まっていません。Kiji Pantry の請求が始まると設定できます。",
+    ownerOnly: "支払いを設定・管理できるのはオーナーだけです。",
+    setUpPayment: "支払いを設定",
+    managePayment: "支払いを管理",
+    stripeTakesCard:
+      "カードは Stripe が受け付けます。Pantry はカードの情報を保存しません。",
+    stripeShowsCard: "カードと請求書は Stripe に表示されます。",
+    paymentState: {
+      none: "未設定です。",
+      active: "有効です。",
+      past_due:
+        "支払いに失敗しました。支払いが通るまで有料利用は停止します。無料利用は続きます。",
+      canceled: "解約済みです。有料利用は停止しています。無料利用は続きます。",
+    },
+    plan: "プラン",
+    ownKeyBills: "自社の TypeSafe キーです。TypeSafe から請求されます。",
+    payment: "支払い",
+    freeJevUse: "Jev の無料利用",
+    freeUseOf: (used, limit) => `今月 ${used} / ${limit}`,
+    freeUseStartsAgain: "無料利用のリセット日",
+    paidUseOn: "オン。無料利用分を超えても Jev は動き続けます。",
+    paidUseOff: "オフ。無料利用分で Jev は停止します。",
+    paidChargeThisMonth: "今月の有料利用額",
+    limitReached: (limit) =>
+      `${limit}。Jev は上限額に達したため、来月まで停止します。`,
+    error: {
+      unavailable: "請求を表示できません。",
+      closed: "支払いの設定はまだ始まっていません。",
+      alreadySetUp:
+        "支払いは設定済みです。変更するには「支払いを管理」を使ってください。",
+      accountMissing: "先に支払いを設定してください。",
+      providerUnavailable:
+        "Pantry は Stripe に接続できませんでした。もう一度お試しください。",
+      pageFailed:
+        "Pantry は支払いのページを開けませんでした。もう一度お試しください。",
+    },
+  },
+});
+
+type BillingMessages = (typeof MESSAGES)["en"];
 
 /**
  * Settings › Billing (Plan 95 step 6): the plan, the payment state, the free
@@ -36,6 +138,9 @@ export function BillingRoute(props: {
   readonly jevHref: string;
 }): React.ReactNode {
   const { organisationId, canRead } = props;
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const jev = JEV_MESSAGES[language];
   const [load, setLoad] = React.useState<LoadState>({ kind: "loading" });
 
   const reload = React.useCallback(async () => {
@@ -44,9 +149,12 @@ export function BillingRoute(props: {
     try {
       setLoad({ kind: "ready", view: await readBilling(organisationId) });
     } catch (error) {
-      setLoad({ kind: "failed", message: billingErrorMessage(error) });
+      setLoad({
+        kind: "failed",
+        message: billingErrorMessage(messages, error),
+      });
     }
-  }, [organisationId, canRead]);
+  }, [organisationId, canRead, messages]);
 
   React.useEffect(() => {
     void reload();
@@ -55,14 +163,14 @@ export function BillingRoute(props: {
   if (!canRead)
     return (
       <div className="jev-page">
-        <p className="jev-muted">Only the owner or an admin can see billing.</p>
+        <p className="jev-muted">{messages.ownerOrAdminOnly}</p>
       </div>
     );
   if (load.kind === "loading")
     return (
       <div className="jev-page">
         <p className="jev-muted" role="status">
-          Loading billing…
+          {messages.loading}
         </p>
       </div>
     );
@@ -70,7 +178,8 @@ export function BillingRoute(props: {
     return (
       <div className="jev-page">
         <p role="alert">
-          {load.message} <Button onClick={() => void reload()}>Retry</Button>
+          {load.message}{" "}
+          <Button onClick={() => void reload()}>{jev.retry}</Button>
         </p>
       </div>
     );
@@ -78,7 +187,10 @@ export function BillingRoute(props: {
   const { view } = load;
   return (
     <div className="jev-page billing-page">
-      <JevFacts label="Billing" rows={billingRows(view)} />
+      <JevFacts
+        label={workspacePageText("billing", language).title}
+        rows={billingRows(messages, jev, view, language)}
+      />
       {/* An Organisation on its own key pays TypeSafe, and needs no payment here. */}
       {view.freeUse === null && view.paymentState === "none" ? null : (
         <PaymentAction
@@ -90,7 +202,7 @@ export function BillingRoute(props: {
       {view.freeUse === null ? null : (
         <p className="jev-muted">
           <Link to={`${props.jevHref}#${JEV_PAID_USE_ID}`}>
-            Change paid use in Jev
+            {messages.changePaidUse}
           </Link>
         </p>
       )}
@@ -108,6 +220,7 @@ function PaymentAction(props: {
   readonly isOwner: boolean;
 }): React.ReactNode {
   const { view } = props;
+  const messages = useMessages(MESSAGES);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const page =
@@ -115,16 +228,8 @@ function PaymentAction(props: {
       ? "portal"
       : "checkout";
 
-  if (!view.open)
-    return (
-      <p className="jev-muted">
-        Payment setup is not open yet. It opens when Kiji Pantry billing starts.
-      </p>
-    );
-  if (!props.isOwner)
-    return (
-      <p className="jev-muted">Only the owner can set up or manage payment.</p>
-    );
+  if (!view.open) return <p className="jev-muted">{messages.notOpen}</p>;
+  if (!props.isOwner) return <p className="jev-muted">{messages.ownerOnly}</p>;
 
   const open = async (): Promise<void> => {
     setBusy(true);
@@ -138,7 +243,7 @@ function PaymentAction(props: {
         ),
       );
     } catch (caught) {
-      setError(billingErrorMessage(caught));
+      setError(billingErrorMessage(messages, caught));
       setBusy(false);
     }
   };
@@ -150,12 +255,12 @@ function PaymentAction(props: {
         disabled={busy}
         onClick={() => void open()}
       >
-        {page === "checkout" ? "Set up payment" : "Manage payment"}
+        {page === "checkout" ? messages.setUpPayment : messages.managePayment}
       </Button>
       <span className="jev-muted">
         {page === "checkout"
-          ? "Stripe takes the card. Pantry keeps no card data."
-          : "Stripe shows the card and the invoices."}
+          ? messages.stripeTakesCard
+          : messages.stripeShowsCard}
       </span>
       {error === null ? null : (
         <p className="jev-error" role="alert">
@@ -166,58 +271,79 @@ function PaymentAction(props: {
   );
 }
 
-const PAYMENT_STATE_TEXT: Readonly<
-  Record<BillingView["paymentState"], string>
-> = {
-  none: "Not set up.",
-  active: "Active.",
-  past_due:
-    "A payment failed. Paid use is stopped until the payment passes. Free use continues.",
-  canceled: "Canceled. Paid use is stopped. Free use continues.",
-};
-
 /** Each billing fact of the month as one row. */
-function billingRows(view: BillingView): readonly JevFact[] {
+function billingRows(
+  messages: BillingMessages,
+  jev: JevMessages,
+  view: BillingView,
+  language: Language,
+): readonly JevFact[] {
   const { freeUse, paidUse } = view;
-  const plan: JevFact = ["Plan", view.plan.name];
-  if (freeUse === null)
-    return [
-      plan,
-      ["Who pays for Jev", "Your own TypeSafe key. TypeSafe bills you."],
-    ];
+  const plan: JevFact = [messages.plan, planName(view.plan, language)];
+  if (freeUse === null) return [plan, [jev.whoPays, messages.ownKeyBills]];
   return [
     plan,
     [
-      "Payment",
+      messages.payment,
       view.paymentState === "past_due" ? (
-        <span className="jev-warning">{PAYMENT_STATE_TEXT.past_due}</span>
+        <span className="jev-warning">{messages.paymentState.past_due}</span>
       ) : (
-        PAYMENT_STATE_TEXT[view.paymentState]
+        messages.paymentState[view.paymentState]
       ),
     ],
     [
-      "Free Jev use",
-      `${microDollars(freeUse.usedMicrousd)} of ${microDollars(freeUse.limitMicrousd)} this month`,
+      messages.freeJevUse,
+      messages.freeUseOf(
+        microDollars(freeUse.usedMicrousd),
+        microDollars(freeUse.limitMicrousd),
+      ),
     ],
-    ["Free use starts again", resetDay(freeUse.resetsAt)],
+    [messages.freeUseStartsAgain, resetDay(freeUse.resetsAt)],
+    [jev.paidUse, paidUse.enabled ? messages.paidUseOn : messages.paidUseOff],
+    [messages.paidChargeThisMonth, cents(paidUse.spentMinor)],
     [
-      "Paid use",
-      paidUse.enabled
-        ? "On. Jev keeps running above the free use."
-        : "Off. Jev stops at the free use.",
-    ],
-    ["Paid charge this month", cents(paidUse.spentMinor)],
-    [
-      "Monthly spending limit",
+      jev.monthlyLimit,
       paidUse.limitReached
-        ? `${cents(paidUse.spendingLimitMinor)}. Jev reached the limit and stops until the next month.`
+        ? messages.limitReached(cents(paidUse.spendingLimitMinor))
         : cents(paidUse.spendingLimitMinor),
     ],
   ];
 }
 
+/** A short sentence for a refused read or a payment page that did not open. */
+function billingErrorMessage(
+  messages: BillingMessages,
+  error: unknown,
+): string {
+  if (error instanceof BillingUnavailableError)
+    return messages.error.unavailable;
+  const code =
+    error instanceof ControlApiError &&
+    isRecord(error.details) &&
+    typeof error.details.error === "string"
+      ? error.details.error
+      : null;
+  // The control role check hides a route from a member who may not use it.
+  if (error instanceof ControlApiError && error.status === 404)
+    return messages.ownerOnly;
+  switch (code) {
+    case "billing_closed":
+      return messages.error.closed;
+    case "billing_payment_already_set_up":
+      return messages.error.alreadySetUp;
+    case "billing_account_missing":
+      return messages.error.accountMissing;
+    case "billing_provider_refused":
+    case "billing_provider_unavailable":
+    case "billing_unavailable":
+      return messages.error.providerUnavailable;
+    default:
+      return error instanceof Error ? error.message : messages.error.pageFailed;
+  }
+}
+
 function resetDay(resetsAt: number): string {
-  return new Date(resetsAt).toLocaleDateString(undefined, {
+  return new Date(resetsAt).toLocaleDateString(portalLocale(), {
     day: "numeric",
     month: "long",
     timeZone: "UTC",

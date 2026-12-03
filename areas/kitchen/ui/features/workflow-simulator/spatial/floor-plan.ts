@@ -33,6 +33,8 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/plan-view";
 import { PlanNavigation } from "./plan-navigation";
 import { icon } from "./icons";
+import { floorPlanText } from "./floor-plan-messages";
+import { applianceName } from "../station-names";
 import { BAKERY_FLOOR_PLANS, bakeryGrid, bakeryRoom } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   moveApplianceWithCollisions,
@@ -228,20 +230,20 @@ export class FloorPlan<Selection> {
     this.status.className = "spatial-fit-status";
     this.findings.className = "spatial-fit-findings";
     this.toolbar.className = "spatial-plan-toolbar";
+    const text = floorPlanText();
     this.focusButton.type = "button";
-    this.focusButton.textContent = "Focus selection";
+    this.focusButton.textContent = text.focusSelection;
     this.focusButton.addEventListener("click", this.focusSelection.bind(this));
     this.toolbarRotateButton.type = "button";
-    this.toolbarRotateButton.textContent = "Rotate 90° (R)";
-    this.toolbarRotateButton.title =
-      "Rotate selected appliance 90° (R or double-click)";
+    this.toolbarRotateButton.textContent = text.rotate;
+    this.toolbarRotateButton.title = text.rotateTitle;
     this.toolbarRotateButton.addEventListener(
       "click",
       this.rotateActive.bind(this),
     );
     const reset = document.createElement("button");
     reset.type = "button";
-    reset.textContent = "Whole scene";
+    reset.textContent = text.wholeScene;
     reset.addEventListener("click", this.resetScene.bind(this));
     // A host panel sits beside a 3D view with its own camera controls.
     if (options.details === undefined)
@@ -249,10 +251,9 @@ export class FloorPlan<Selection> {
     else this.toolbar.append(this.toolbarRotateButton);
     this.rotateButton.type = "button";
     this.rotateButton.className = "spatial-plan-details-toggle";
-    this.rotateButton.title =
-      "Rotate selected appliance 90° (R or double-click)";
-    this.rotateButton.setAttribute("aria-label", "Rotate 90° (R)");
-    this.rotateButtonLabel.textContent = "Rotate 90° (R)";
+    this.rotateButton.title = text.rotateTitle;
+    this.rotateButton.setAttribute("aria-label", text.rotate);
+    this.rotateButtonLabel.textContent = text.rotate;
     this.rotateButton.append(icon("rotate"), this.rotateButtonLabel);
     this.rotateButton.addEventListener("click", this.rotateActive.bind(this));
     this.navigation.addInfoControl(this.rotateButton);
@@ -300,14 +301,14 @@ export class FloorPlan<Selection> {
     }
     const legend = document.createElement("p");
     legend.className = "spatial-plan-legend";
-    for (const [state, text] of [
-      ["selected", "Selected"],
-      ["blocked", "Blocked"],
-      ["unchecked", "Unchecked"],
-      ["envelope", "Check envelope"],
+    for (const state of [
+      "selected",
+      "blocked",
+      "unchecked",
+      "envelope",
     ] as const) {
       const key = document.createElement("span");
-      key.textContent = text;
+      key.textContent = text.legend[state];
       key.dataset.state = state;
       legend.append(key);
     }
@@ -326,7 +327,7 @@ export class FloorPlan<Selection> {
     if (options.details === undefined) {
       const inspector = document.createElement("section");
       inspector.className = "spatial-selection-inspector";
-      inspector.setAttribute("aria-label", "Selection and fit");
+      inspector.setAttribute("aria-label", text.selectionAndFit);
       inspector.append(inspectorContent);
       this.pane.inspection.append(inspector);
     } else {
@@ -362,13 +363,14 @@ export class FloorPlan<Selection> {
     this.detailsToggle.className = "spatial-plan-details-toggle";
     this.detailsToggle.setAttribute("aria-expanded", "false");
     this.detailsToggle.setAttribute("aria-controls", detailsPanelId);
+    const name = floorPlanText().layoutAndFit;
     const label = document.createElement("span");
-    label.textContent = "Layout and fit";
+    label.textContent = name;
     this.detailsToggle.append(icon("info"), label);
     this.detailsToggle.addEventListener("click", this.toggleDetails.bind(this));
     this.detailsPanel.id = detailsPanelId;
     this.detailsPanel.className = "spatial-plan-details";
-    this.detailsPanel.setAttribute("aria-label", "Layout and fit");
+    this.detailsPanel.setAttribute("aria-label", name);
     this.detailsPanel.hidden = true;
     this.detailsPanel.addEventListener(
       "keydown",
@@ -409,9 +411,10 @@ export class FloorPlan<Selection> {
 
   /** The room drawing: SVG in world metres beneath an HTML control overlay. */
   private buildMap(): void {
+    const text = floorPlanText();
     this.map.className = "spatial-floor-map";
     this.map.setAttribute("role", "group");
-    this.map.setAttribute("aria-label", "Equipment floor plan");
+    this.map.setAttribute("aria-label", text.equipmentPlan);
     this.svg.setAttribute("aria-hidden", "true");
     this.gizmoGroup.setAttribute("hidden", "");
     this.gizmoGroup.append(this.gizmoStem, this.gizmoRing, this.gizmoHitRing);
@@ -452,7 +455,7 @@ export class FloorPlan<Selection> {
     this.roomWidthLabel.className = "spatial-room-width";
     this.roomDepthLabel.className = "spatial-room-depth";
     this.rearWallLabel.className = "spatial-room-wall-label";
-    this.rearWallLabel.textContent = "Rear wall";
+    this.rearWallLabel.textContent = text.rearWall;
     this.room.append(
       this.roomWidthLabel,
       this.roomDepthLabel,
@@ -462,9 +465,8 @@ export class FloorPlan<Selection> {
     this.rotateKnob.type = "button";
     this.rotateKnob.className = "spatial-rotate-gizmo-knob";
     this.rotateKnob.hidden = true;
-    this.rotateKnob.title =
-      "Drag around circle to rotate (or click to rotate 90°)";
-    this.rotateKnob.setAttribute("aria-label", "Rotate handle");
+    this.rotateKnob.title = text.rotateKnobTitle;
+    this.rotateKnob.setAttribute("aria-label", text.rotateHandle);
     this.rotateKnob.append(icon("rotate", 12));
     this.markers.className = "spatial-floor-markers";
     this.overlay.className = "spatial-plan-overlay";
@@ -631,7 +633,7 @@ export class FloorPlan<Selection> {
       const title = svgElement("title");
       title.textContent =
         fix.kind === "sink-counter"
-          ? `${fix.label} · Water & drain hookup`
+          ? floorPlanText().waterHookup(fix.label)
           : fix.label;
       const rect = svgElement("rect", "spatial-room-fixture-base");
       rect.setAttribute("x", String(fix.x0));
@@ -656,7 +658,7 @@ export class FloorPlan<Selection> {
     this.syncOpenings(planId);
     this.room.setAttribute(
       "aria-label",
-      `Assumed room: ${spec.width} by ${spec.depth} metres. Rear wall modeled; remaining wall positions and openings unspecified.`,
+      floorPlanText().assumedRoom(spec.width, spec.depth),
     );
     this.roomWidthLabel.textContent = metres(spec.width);
     this.roomDepthLabel.textContent = metres(spec.depth);
@@ -956,8 +958,7 @@ export class FloorPlan<Selection> {
   showPlacementResult(result: ResolvedApplianceMove): void {
     if (result.kind === "blocked") {
       this.status.dataset.fit = "blocked";
-      this.status.textContent =
-        "There is not enough room. The appliance position stays unchanged.";
+      this.status.textContent = floorPlanText().noRoom;
     }
   }
 
@@ -1120,7 +1121,10 @@ export class FloorPlan<Selection> {
     this.rotateKnob.style.top = `${knobScreen.y}px`;
     this.rotateKnob.dataset.rotateGizmo = targetId;
     const deg = Math.round((pose.rotY * 180) / Math.PI);
-    this.rotateKnob.title = `Drag circular ring to rotate ${fp.label} (${deg}°) · Click for +90°`;
+    this.rotateKnob.title = floorPlanText().rotateKnob(
+      applianceName(cleanId),
+      deg,
+    );
     this.rotateKnob.hidden = false;
   }
 
@@ -1337,7 +1341,7 @@ export class FloorPlan<Selection> {
     name.setAttribute("aria-hidden", "true");
     const sweepLabel = document.createElement("span");
     sweepLabel.className = "spatial-opening-label";
-    sweepLabel.textContent = "Door opening envelope · 0–110°";
+    sweepLabel.textContent = floorPlanText().doorEnvelope;
     this.markers.append(button, name);
     this.overlay.append(sweepLabel);
     for (const target of [shape, button]) {
@@ -1392,6 +1396,7 @@ export class FloorPlan<Selection> {
   }
 
   private updateFindings(): void {
+    const text = floorPlanText();
     const findings: FitFinding[] = [...this.recordedFindings];
     const planId = floorPlanWorkspace.getActivePlan();
     const spec = BAKERY_FLOOR_PLANS[planId];
@@ -1411,7 +1416,7 @@ export class FloorPlan<Selection> {
           kind: "unchecked",
           first: item.id,
           second: "room-boundary",
-          message: `Room limit: ${item.label} extends beyond the ${spec.width} × ${spec.depth} m floor. Verify the room dimensions.`,
+          message: text.roomLimit(item.label, spec.width, spec.depth),
         });
       }
       if (!hasVoids) {
@@ -1431,7 +1436,7 @@ export class FloorPlan<Selection> {
             kind: "unchecked",
             first: item.id,
             second: "room-boundary",
-            message: `Room constraint: ${item.label}'s envelope overlaps the modeled rear wall. Verify wall position and solid geometry.`,
+            message: text.wallOverlap(item.label),
           });
         }
       }
@@ -1448,8 +1453,8 @@ export class FloorPlan<Selection> {
           first: a.id,
           second: b.id,
           message: blocked
-            ? `Blocked: ${a.label} intersects ${b.label} (modeled geometry).`
-            : `Unchecked: ${a.label} and ${b.label} have overlapping check envelopes.`,
+            ? text.blocked(a.label, b.label)
+            : text.unchecked(a.label, b.label),
         });
       }
     }
@@ -1469,7 +1474,7 @@ export class FloorPlan<Selection> {
             kind: "blocked",
             first: item.id,
             second: `door:${door.id}`,
-            message: `Blocked: ${item.label} obstructs the swing arc of ${door.label}.`,
+            message: text.doorSweep(item.label, door.label),
           });
         }
       }
@@ -1500,7 +1505,12 @@ export class FloorPlan<Selection> {
             kind: "unchecked",
             first: item.id,
             second: `fixture:${sinkFixture.id}`,
-            message: `Utility reach: ${item.label} is ${dist.toFixed(1)} m from ${sinkFixture.label} (> ${MAX_WATER_HOOKUP_REACH_M.toFixed(1)} m hose/drain run).`,
+            message: text.utilityReach(
+              item.label,
+              dist.toFixed(1),
+              sinkFixture.label,
+              MAX_WATER_HOOKUP_REACH_M.toFixed(1),
+            ),
           });
         }
       }
@@ -1526,8 +1536,8 @@ export class FloorPlan<Selection> {
       button.title =
         finding.source === "recording" &&
         this.options.inspectEvent !== undefined
-          ? `Inspect recorded failure at ${finding.event.time.toFixed(2)} s`
-          : "Inspect both objects in 3D";
+          ? text.inspectRecorded(finding.event.time.toFixed(2))
+          : text.inspectBoth;
       button.addEventListener("click", this.inspectFinding.bind(this, finding));
       item.append(button);
       messages.push(item);
@@ -1536,9 +1546,7 @@ export class FloorPlan<Selection> {
     this.findings.hidden = messages.length === 0;
     this.status.dataset.fit = blockedCount > 0 ? "blocked" : "unchecked";
     this.status.textContent =
-      blockedCount > 0
-        ? `${blockedCount} fit ${blockedCount === 1 ? "conflict" : "conflicts"} · Select to inspect`
-        : "No confirmed conflicts · Checks limited";
+      blockedCount > 0 ? text.conflicts(blockedCount) : text.noConflicts;
   }
 
   private choose(id: string): void {
@@ -1607,6 +1615,7 @@ export class FloorPlan<Selection> {
   }
 
   private updateSelection(): void {
+    const text = floorPlanText();
     const selectedColor = themeColor(this.svg, "--spatial-selected", 0xb86a1f);
     this.room.dataset.selected = String(
       this.selectedIds().includes("room-boundary"),
@@ -1632,7 +1641,7 @@ export class FloorPlan<Selection> {
       }
       control.button.setAttribute(
         "aria-label",
-        `${control.item.label}${context ? " · Bakery context" : ""}${blocked ? ": blocked" : ""}`,
+        text.marker(control.item.label, context, blocked),
       );
       control.button.setAttribute("aria-pressed", String(selected));
       control.button.setAttribute(
@@ -1658,19 +1667,20 @@ export class FloorPlan<Selection> {
         const size = control.item.bounds.getSize(new THREE.Vector3());
         dimensions.push({
           label: `${control.item.label}:`,
-          value: `${size.x.toFixed(2)} × ${size.z.toFixed(2)} m envelope · ${size.y.toFixed(2)} m high`,
+          value: text.dimension(
+            size.x.toFixed(2),
+            size.z.toFixed(2),
+            size.y.toFixed(2),
+          ),
         });
       }
     }
     const rotateId = this.rotateTargetId();
-    const rotateFootprint =
-      rotateId !== null ? APPLIANCE_FOOTPRINTS[rotateId] : undefined;
     this.rotateButton.disabled = rotateId === null;
     this.toolbarRotateButton.disabled = rotateId === null;
-    const rotateTitle =
-      rotateFootprint !== undefined
-        ? `Rotate ${rotateFootprint.label} 90° (press R or double-click)`
-        : "Rotate selected appliance 90° (press R or double-click)";
+    const rotateTitle = text.rotatePress(
+      rotateId === null ? null : applianceName(rotateId),
+    );
     this.rotateButton.title = rotateTitle;
     this.toolbarRotateButton.title = rotateTitle;
     this.syncRotationGizmo();
@@ -1682,7 +1692,7 @@ export class FloorPlan<Selection> {
       this.arrangeNames();
     }
     if (dimensions.length === 0) {
-      const hint = "Select equipment in either view to see model dimensions.";
+      const hint = text.selectHint;
       if (this.dimensions.textContent !== hint)
         this.dimensions.textContent = hint;
       return;

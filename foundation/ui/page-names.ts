@@ -1,10 +1,12 @@
 import type { PortalPage } from "@kiji-kinetics/control-api";
 import type { Language } from "@kiji-kinetics/std/language";
+import { surfaceAreaTitle } from "@kiji-kinetics/control-api";
 import {
   workspacePageDescriptor,
   type NavigationEntryId,
   type NavigationSectionId,
   type WorkspaceNavigationEntry,
+  type WorkspaceNavigationGroupName,
   type WorkspacePageDescriptor,
 } from "./route";
 
@@ -233,6 +235,15 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   settings: "設定",
 };
 
+const JAPANESE_AREAS: Readonly<Record<WorkspaceNavigationGroupName, string>> = {
+  Workspace: "ワークスペース",
+  commerce: "コマース",
+  cafe: "カフェ",
+  kitchen: "キッチン",
+  Agents: "エージェント",
+  Settings: "設定",
+};
+
 const JAPANESE_SECTIONS: Readonly<Record<NavigationSectionId, string>> = {
   today: "今日",
   pantry: "Pantry",
@@ -300,4 +311,12 @@ export function workspaceSectionLabel(
   language: Language,
 ): string {
   return language === "ja" ? JAPANESE_SECTIONS[section.id] : section.label;
+}
+
+/** The name of a surface area, such as Kitchen: where a chat took place. */
+export function workspaceAreaLabel(
+  area: WorkspaceNavigationGroupName,
+  language: Language,
+): string {
+  return language === "ja" ? JAPANESE_AREAS[area] : surfaceAreaTitle(area);
 }

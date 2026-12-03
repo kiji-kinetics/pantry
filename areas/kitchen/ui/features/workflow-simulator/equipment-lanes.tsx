@@ -25,6 +25,53 @@ import {
   type EquipmentSpan,
 } from "@kiji-kinetics/production-simulation/simulator/equipment-timeline";
 import "./equipment-lanes.css";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "./simulator-words";
+import { stationName } from "./shift-words";
+import { vitrineText } from "./docks/details-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    interval: "Equipment interval",
+    chooseInterval: "Choose an interval…",
+    cafeBar: "Café bar",
+    unresolved: "Reservations still present at shift end remain unresolved.",
+    allocations: (name: string) => `${name} allocations`,
+    cycle: (id: string, text: string) => `Cycle ${id} · ${text}`,
+    unavailable: (text: string) => `Unavailable · ${text}`,
+    beverageAllocations: "Café bar beverage allocations",
+    queueMarkers: "Café bar queue markers",
+    served: "Served",
+    brewing: "Brewing now",
+    queued: "Queued at bar",
+    bar: (rest: string) => `Café bar · ${rest}`,
+    dragHint: (label: string) =>
+      `${label} · Drag left/right to reschedule arrival (Alt-drag to snap to wave)`,
+  },
+  ja: {
+    interval: "設備の時間帯",
+    chooseInterval: "時間帯を選ぶ…",
+    cafeBar: "カフェバー",
+    unresolved: "シフト終了時に残っている予約は、解決されないままです。",
+    allocations: (name) => `${name}の割り当て`,
+    cycle: (id, text) => `サイクル ${id} · ${text}`,
+    unavailable: (text) => `使用不可 · ${text}`,
+    beverageAllocations: "カフェバーのドリンクの割り当て",
+    queueMarkers: "カフェバーの順番のマーカー",
+    served: "提供済み",
+    brewing: "用意中",
+    queued: "バーで順番待ち",
+    bar: (rest) => `カフェバー · ${rest}`,
+    dragHint: (label) =>
+      `${label} · 左右にドラッグして到着時刻を変更 (Alt を押しながらドラッグで補充の波に合わせる)`,
+  },
+});
+
+function laneWords(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 type Props = Readonly<{
   run: Run;
@@ -54,22 +101,23 @@ export function EquipmentLanes(props: Props): React.ReactNode {
   const lanes = React.useMemo(buildLanes.bind(null, props.run), [props.run]);
   const vitrine = vitrineStockAt(props.run, props.time, activeRush);
   const periods = periodItems(lanes, vitrine);
+  const messages = useMessages(MESSAGES);
   return (
     <div className="workflow-equipment-lanes">
       <label className="workflow-worker-picker">
-        Equipment interval
+        {messages.interval}
         <Select.Root
           items={periods}
           value={null}
           onValueChange={selectPeriod.bind(null, props, lanes, vitrine)}
         >
           <Select.Trigger>
-            <Select.Value placeholder="Choose an interval…" />
+            <Select.Value placeholder={messages.chooseInterval} />
           </Select.Trigger>
           <Select.Popup>
             {lanes.map(renderOptions)}
             <Select.Group>
-              <Select.GroupLabel>Café bar</Select.GroupLabel>
+              <Select.GroupLabel>{messages.cafeBar}</Select.GroupLabel>
               {vitrine.orders.map((ord) => (
                 <Select.Item key={ord.id} value={barValue(ord)}>
                   {barLabel(ord)}
@@ -81,9 +129,7 @@ export function EquipmentLanes(props: Props): React.ReactNode {
       </label>
       {lanes.map(renderLane.bind(null, props))}
       <CafeBarLane {...props} vitrine={vitrine} />
-      {props.run.kind !== "complete" && (
-        <p>Reservations still present at shift end remain unresolved.</p>
-      )}
+      {props.run.kind !== "complete" && <p>{messages.unresolved}</p>}
     </div>
   );
 }
@@ -120,7 +166,7 @@ function spanValue(station: Station, span: EquipmentSpan): string {
 }
 
 function spanLabel(station: Station, span: EquipmentSpan): string {
-  return `${station.label} · ${clock(span.start)}–${clock(span.end)} · ${equipmentSummary(span.allocation)}`;
+  return `${stationName(station.id)} · ${clock(span.start)}–${clock(span.end)} · ${equipmentSummary(span.allocation)}`;
 }
 
 function barValue(ord: BarOrder): string {
@@ -128,13 +174,15 @@ function barValue(ord: BarOrder): string {
 }
 
 function barLabel(ord: BarOrder): string {
-  return `Café bar · ${clock(ord.brewStart)}–${clock(ord.brewEnd)} · ${ord.id} ${ord.beverageLabel}`;
+  return laneWords().bar(
+    `${clock(ord.brewStart)}–${clock(ord.brewEnd)} · ${ord.id} ${ord.beverageLabel}`,
+  );
 }
 
 function renderOptions(lane: Lane): React.ReactNode {
   return (
     <Select.Group key={lane.station.id}>
-      <Select.GroupLabel>{lane.station.label}</Select.GroupLabel>
+      <Select.GroupLabel>{stationName(lane.station.id)}</Select.GroupLabel>
       {lane.spans.map(renderOption.bind(null, lane.station))}
     </Select.Group>
   );
@@ -179,7 +227,7 @@ function renderLane(props: Props, lane: Lane): React.ReactNode {
     <div
       key={lane.station.id}
       role="group"
-      aria-label={`${lane.station.label} allocations`}
+      aria-label={laneWords().allocations(stationName(lane.station.id))}
     >
       <div className="workflow-track">
         <button
@@ -187,7 +235,7 @@ function renderLane(props: Props, lane: Lane): React.ReactNode {
           aria-pressed={selected}
           onClick={props.onSeek.bind(null, lane.station.id, props.time)}
         >
-          {lane.station.label}
+          {stationName(lane.station.id)}
         </button>
         <div className="workflow-lane">
           {lane.spans.map(renderSpan.bind(null, props, lane.station, selected))}
@@ -210,11 +258,12 @@ function renderSpan(
   const allocation = span.allocation;
   if (allocation.capacity.used === 0 && !allocation.unavailable) return null;
   const current = props.time >= span.start && props.time < span.end;
-  const label = `${station.label}. ${clock(span.start)}–${clock(span.end)}. ${equipmentSummary(allocation)}.`;
+  const words = laneWords();
+  const label = `${stationName(station.id)}. ${clock(span.start)}–${clock(span.end)}. ${equipmentSummary(allocation)}.`;
   let text = `${allocation.capacity.used}/${allocation.capacity.total}`;
   if (allocation.cycle !== null)
-    text = `Cycle ${allocation.cycle.id} · ${text}`;
-  if (allocation.unavailable) text = `Unavailable · ${text}`;
+    text = words.cycle(String(allocation.cycle.id), text);
+  if (allocation.unavailable) text = words.unavailable(text);
   return (
     <button
       key={span.start}
@@ -259,21 +308,24 @@ function CafeBarLane(
     props.selection.kind === "station" && props.selection.id === "pack";
   const end = Math.max(1, props.run.end);
   const maxMinutes = Math.max(1, Math.round(end / 60));
+  const messages = useMessages(MESSAGES);
+  const words = useMessages(SIMULATOR_WORDS);
+  const bar = vitrineText(vitrine, props.run.end).bar;
   return (
-    <div role="group" aria-label="Café bar beverage allocations">
+    <div role="group" aria-label={messages.beverageAllocations}>
       <div className="workflow-track">
         <button
           type="button"
           className="workflow-resource-name"
           aria-pressed={selected}
-          title={vitrine.barStatusLabel}
+          title={bar}
           onClick={props.onSeek.bind(null, "pack", props.time)}
         >
-          Café bar
+          {messages.cafeBar}
         </button>
         <div
           className="workflow-lane workflow-bar-queue-lane"
-          aria-label="Café bar queue markers"
+          aria-label={messages.queueMarkers}
         >
           {vitrine.orders.map((ord) => {
             const startPct = Math.max(
@@ -282,11 +334,13 @@ function CafeBarLane(
             );
             const statusText =
               ord.beverageStatus === "served"
-                ? "Served"
+                ? messages.served
                 : ord.beverageStatus === "brewing"
-                  ? "Brewing now"
-                  : "Queued at bar";
-            const label = `Café bar · ${ord.id} · ${ord.beverageLabel} · ${clock(ord.brewStart)}–${clock(ord.brewEnd)} · ${statusText}`;
+                  ? messages.brewing
+                  : messages.queued;
+            const label = messages.bar(
+              `${ord.id} · ${ord.beverageLabel} · ${clock(ord.brewStart)}–${clock(ord.brewEnd)} · ${statusText}`,
+            );
             return (
               <button
                 key={ord.id}
@@ -312,7 +366,7 @@ function CafeBarLane(
                     : undefined
                 }
                 aria-label={label}
-                title={`${label} · Drag left/right to reschedule arrival (Alt-drag to snap to wave)`}
+                title={messages.dragHint(label)}
                 aria-current={
                   ord.beverageStatus === "brewing" ? "step" : undefined
                 }
@@ -429,10 +483,10 @@ function CafeBarLane(
                   <span
                     className="workflow-marker-drag-badge"
                     role="status"
-                    aria-label={`Dragging ${ord.id} to ${clock(ord.orderedAt)}`}
+                    aria-label={words.dragging(ord.id, clock(ord.orderedAt))}
                   >
                     {snappedWaveNumber !== null
-                      ? `${clock(ord.orderedAt)} · Wave ${snappedWaveNumber}`
+                      ? words.wave(clock(ord.orderedAt), snappedWaveNumber)
                       : clock(ord.orderedAt)}
                   </span>
                 )}
@@ -443,7 +497,7 @@ function CafeBarLane(
           <PlaybackCursor end={end} />
         </div>
       </div>
-      <p className="workflow-equipment-status">{vitrine.barStatusLabel}</p>
+      <p className="workflow-equipment-status">{bar}</p>
     </div>
   );
 }

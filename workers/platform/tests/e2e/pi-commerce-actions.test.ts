@@ -122,7 +122,7 @@ it("refunds an order only after an owner approves the exact money", async () => 
         })
       ).json(),
     );
-    expect(commerceActionTitle(card.verb)).toBe("Refund order");
+    expect(commerceActionTitle(card.verb, "en")).toBe("Refund order");
     if (card.details.kind !== "refund_order")
       throw new Error(`Unexpected card ${card.details.kind}`);
     expect(card.details.amountMinor).toBe(cookieMoney);

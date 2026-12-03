@@ -1,4 +1,6 @@
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   ApiKeyInferenceSelectionKind,
   OrganisationCodexConnection,
@@ -7,59 +9,116 @@ import type {
 import type { ProviderTileName } from "@kiji-kinetics/ui/page-components";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import type { ClaudeConnectionState } from "./claude-connection";
+import { integrationsMessages } from "./integrations-messages";
 import type { IntegrationRailStatus } from "./integrations-page";
+
+/**
+ * The text of the AI account: the names of the sources, their states, and the
+ * words that the Claude, ChatGPT, TypeSafe and Slack answer setups share.
+ */
+export const AI_ACCOUNT_MESSAGES = defineMessages({
+  en: {
+    aiAccount: "AI account",
+    /** The name of a model key in a list: "OpenAI API key". */
+    apiKeyLabel: (provider: string) => `${provider} API key`,
+    /** A save button that names what it chooses: "Use ChatGPT". */
+    use: (name: string) => `Use ${name}`,
+    useKey: (provider: string) => `Use this ${provider} key`,
+    /** Google can use the content of free-tier requests for its products. */
+    paidProjectNote:
+      "Use a key from a Google Cloud project with billing turned on.",
+    inUse: "In use",
+    finishSignIn: "Finish sign-in",
+    signInAgain: "Sign in again",
+    checking: (name: string) => `Checking ${name}`,
+    providedByKiji: "Provided by Kiji",
+    sourceConnected: (name: string) => `${name} connected`,
+    /** Follows a sentence, so it starts with its own space in English. */
+    agentsWaitForSignIn: " Agents cannot work until you sign in.",
+    agentsStop: "Agents stop until you sign in again.",
+    signInLater: "You can sign in again later.",
+    disconnectQuestion: (name: string) => `Disconnect ${name}?`,
+  },
+  ja: {
+    aiAccount: "AIアカウント",
+    apiKeyLabel: (provider) => `${provider} APIキー`,
+    use: (name) => `${name} を使う`,
+    useKey: (provider) => `この ${provider} キーを使う`,
+    paidProjectNote:
+      "課金を有効にした Google Cloud プロジェクトのキーを使ってください。",
+    inUse: "使用中",
+    finishSignIn: "ログインを完了",
+    signInAgain: "もう一度ログイン",
+    checking: (name) => `${name} を確認しています`,
+    providedByKiji: "Kiji が提供",
+    sourceConnected: (name) => `${name} 接続済み`,
+    agentsWaitForSignIn: "ログインするまで、エージェントは作業できません。",
+    agentsStop: "もう一度ログインするまで、エージェントは止まります。",
+    signInLater: "あとでもう一度ログインできます。",
+    disconnectQuestion: (name) => `${name} の接続を解除しますか？`,
+  },
+});
+
+export type AiAccountMessages = (typeof AI_ACCOUNT_MESSAGES)["en"];
+
+/** The AI account text in the Portal's language, for code outside a component. */
+function aiAccountMessages(): AiAccountMessages {
+  return AI_ACCOUNT_MESSAGES[portalLanguage()];
+}
 
 /** The AI source that runs the agents of the Organisation. */
 export type AiSource = OrganisationInferenceSelection["kind"];
 
 type AiSourcePresentation = Readonly<{
-  label: string;
+  /** The account, or the provider of a model key. */
+  name: string;
   tile: ProviderTileName;
-  /** The save button, which names the change that it makes. */
-  use: string;
 }>;
 
 export const AI_SOURCES: Readonly<Record<AiSource, AiSourcePresentation>> = {
-  codex_subscription: { label: "ChatGPT", tile: "codex", use: "Use ChatGPT" },
-  claude_oauth: { label: "Claude", tile: "claude", use: "Use Claude" },
-  pantry_platform: {
-    label: "Kiji AI",
-    tile: "builtin_commerce",
-    use: "Use Kiji AI",
-  },
-  organisation_openai_api_key: {
-    label: "OpenAI API key",
-    tile: "codex",
-    use: "Use this OpenAI key",
-  },
-  organisation_anthropic_api_key: {
-    label: "Anthropic API key",
-    tile: "claude",
-    use: "Use this Anthropic key",
-  },
-  organisation_google_api_key: {
-    label: "Gemini API key",
-    tile: "gemini",
-    use: "Use this Gemini key",
-  },
+  codex_subscription: { name: "ChatGPT", tile: "codex" },
+  claude_oauth: { name: "Claude", tile: "claude" },
+  pantry_platform: { name: "Kiji AI", tile: "builtin_commerce" },
+  organisation_openai_api_key: { name: "OpenAI", tile: "codex" },
+  organisation_anthropic_api_key: { name: "Anthropic", tile: "claude" },
+  organisation_google_api_key: { name: "Gemini", tile: "gemini" },
 };
+
+/** The name of a source in the list: "ChatGPT", or "OpenAI API key". */
+export function aiSourceLabel(
+  source: AiSource,
+  messages: AiAccountMessages,
+): string {
+  const { name } = AI_SOURCES[source];
+  return aiKeySource(source) === null ? name : messages.apiKeyLabel(name);
+}
+
+/** The save button of a source, which names the change that it makes. */
+export function aiSourceUse(
+  source: AiSource,
+  messages: AiAccountMessages,
+): string {
+  const { name } = AI_SOURCES[source];
+  return aiKeySource(source) === null
+    ? messages.use(name)
+    : messages.useKey(name);
+}
 
 export type AiKeySource = Readonly<{
   kind: ApiKeyInferenceSelectionKind;
   /** The form field that `parseInferenceSelectionCommand` reads. */
   field: "openAiApiKey" | "anthropicApiKey" | "googleApiKey";
-  segment: string;
+  /** The company that bills the key. */
   provider: string;
-  /** What the person must know about this provider's key, if anything. */
-  note: string | null;
+  /** The key must come from a project that pays (`paidProjectNote`). */
+  paidProjectOnly: boolean;
 }>;
 
 export const OPENAI_KEY_SOURCE: AiKeySource = {
   kind: "organisation_openai_api_key",
   field: "openAiApiKey",
-  segment: "OpenAI",
   provider: "OpenAI",
-  note: null,
+  paidProjectOnly: false,
 };
 
 export const AI_KEY_SOURCES: readonly AiKeySource[] = [
@@ -67,18 +126,16 @@ export const AI_KEY_SOURCES: readonly AiKeySource[] = [
   {
     kind: "organisation_anthropic_api_key",
     field: "anthropicApiKey",
-    segment: "Anthropic",
     provider: "Anthropic",
-    note: null,
+    paidProjectOnly: false,
   },
   {
     kind: "organisation_google_api_key",
     field: "googleApiKey",
-    segment: "Gemini",
     provider: "Google",
     // Google can use the content of free-tier requests to improve its
     // products, so the key comes from a project that pays.
-    note: "Use a key from a Google Cloud project with billing turned on.",
+    paidProjectOnly: true,
   },
 ];
 
@@ -163,22 +220,27 @@ export function aiSourceStatus(
   source: AiSource,
   connections: AiConnections,
 ): StatusChipStatus | null {
+  const messages = aiAccountMessages();
   const selected = connections.selected === source;
   const state = aiSourceState(source, connections);
   switch (state) {
     case "ready":
-      if (selected) return { kind: "success", label: "In use" };
+      if (selected) return { kind: "success", label: messages.inUse };
       return source === "pantry_platform"
         ? null
-        : { kind: "neutral", label: "Connected" };
+        : { kind: "neutral", label: integrationsMessages().connected };
     case "not_connected":
-      return selected ? { kind: "warning", label: "Not connected" } : null;
+      return selected
+        ? { kind: "warning", label: integrationsMessages().notConnected }
+        : null;
     case "signing_in":
-      return { kind: "info", label: "Finish sign-in" };
+      return { kind: "info", label: messages.finishSignIn };
     case "sign_in_again":
-      return { kind: "warning", label: "Sign in again" };
+      return { kind: "warning", label: messages.signInAgain };
     case "unavailable":
-      return selected ? { kind: "danger", label: "Unavailable" } : null;
+      return selected
+        ? { kind: "danger", label: integrationsMessages().unavailable }
+        : null;
     case "loading":
       return null;
     default:
@@ -190,21 +252,20 @@ export function aiSourceStatus(
 export function aiAccountRailStatus(
   connections: AiConnections,
 ): IntegrationRailStatus {
+  const messages = aiAccountMessages();
   const source = connections.selected;
+  const label = aiSourceLabel(source, messages);
   if (aiSourceState(source, connections) !== "ready")
     return {
       kind: "attention",
       label:
-        aiSourceStatus(source, connections)?.label ??
-        `Checking ${AI_SOURCES[source].label}`,
+        aiSourceStatus(source, connections)?.label ?? messages.checking(label),
     };
   if (source === "pantry_platform")
-    return { kind: "connected", label: "Provided by Kiji" };
+    return { kind: "connected", label: messages.providedByKiji };
   return {
     kind: "connected",
     label:
-      aiKeySource(source) === null
-        ? `${AI_SOURCES[source].label} connected`
-        : AI_SOURCES[source].label,
+      aiKeySource(source) === null ? messages.sourceConnected(label) : label,
   };
 }

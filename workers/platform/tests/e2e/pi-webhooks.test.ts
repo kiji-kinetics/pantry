@@ -576,7 +576,7 @@ async function readCard(session: IssuedControlSession, nonce: string) {
     { headers: mutationHeaders(session) },
   );
   const card = parseCommerceActionRecordResponse(await response.json());
-  return { title: commerceActionTitle(card.verb), details: card.details };
+  return { title: commerceActionTitle(card.verb, "en"), details: card.details };
 }
 
 async function readAction(nonce: string) {

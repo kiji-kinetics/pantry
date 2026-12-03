@@ -105,7 +105,9 @@
 .workflow-title-picker :is(h1, h2):focus {
   outline: none;
 }
-:is(.workflow-topbar, .production-topbar) .workflow-title-picker .workflow-title-arrow {
+:is(.workflow-topbar, .production-topbar)
+  .workflow-title-picker
+  .workflow-title-arrow {
   min-height: 28px;
   padding: 4px;
   color: var(--ink-2);
@@ -253,10 +255,6 @@
   top: 12px;
   max-height: calc(100% - 24px);
   width: min(360px, calc(100% - 24px));
-}
-#workflow-dock-workflow.workflow-dock-left {
-  width: min(440px, calc(100% - 24px));
-  padding: 10px 14px;
 }
 .workflow-dock-right {
   inset-inline-end: 12px;
@@ -556,11 +554,13 @@
   box-shadow: var(--shadow-card);
   pointer-events: auto;
 }
-.workflow-scene-control-group > button:not(:where(.pantry-select-trigger)):first-child {
+.workflow-scene-control-group
+  > button:not(:where(.pantry-select-trigger)):first-child {
   border-start-start-radius: 12px;
   border-end-start-radius: 12px;
 }
-.workflow-scene-control-group > button:not(:where(.pantry-select-trigger)):last-child {
+.workflow-scene-control-group
+  > button:not(:where(.pantry-select-trigger)):last-child {
   border-start-end-radius: 12px;
   border-end-end-radius: 12px;
 }
@@ -577,16 +577,22 @@
   color: var(--ink);
   box-shadow: none;
 }
-.workflow-scene-controls button:not(:where(.pantry-select-trigger))[data-tooltip],
-.workflow-playback-controls button:not(:where(.pantry-select-trigger))[data-tooltip],
+.workflow-scene-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip],
+.workflow-playback-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip],
 .factory-header button:not(:where(.pantry-select-trigger))[data-tooltip],
-.workflow-history-controls button:not(:where(.pantry-select-trigger))[data-tooltip] {
+.workflow-history-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip] {
   position: relative;
 }
-.workflow-scene-controls button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
-.workflow-playback-controls button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
+.workflow-scene-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
+.workflow-playback-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
 .factory-header button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
-.workflow-history-controls button:not(:where(.pantry-select-trigger))[data-tooltip]::after {
+.workflow-history-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   inset-block-end: calc(100% + 8px);
@@ -611,7 +617,8 @@
     visibility 120ms;
 }
 .factory-header button:not(:where(.pantry-select-trigger))[data-tooltip]::after,
-.workflow-history-controls button:not(:where(.pantry-select-trigger))[data-tooltip]::after {
+.workflow-history-controls
+  button:not(:where(.pantry-select-trigger))[data-tooltip]::after {
   inset-block-end: auto;
   inset-block-start: calc(100% + 8px);
   inset-inline-start: auto;
@@ -619,45 +626,43 @@
   transform: translateY(-3px);
 }
 .workflow-scene-controls
-  button:not(:where(.pantry-select-trigger))[data-tooltip]:not([data-state="open"]):not(:disabled):is(
-    :hover,
-    :focus-visible
-  )::after,
+  button:not(:where(.pantry-select-trigger))[data-tooltip]:not(
+    [data-state="open"]
+  ):not(:disabled):is(:hover, :focus-visible)::after,
 .workflow-playback-controls
-  button:not(:where(.pantry-select-trigger))[data-tooltip]:not([data-state="open"]):not(:disabled):is(
-    :hover,
-    :focus-visible
-  )::after {
+  button:not(:where(.pantry-select-trigger))[data-tooltip]:not(
+    [data-state="open"]
+  ):not(:disabled):is(:hover, :focus-visible)::after {
   opacity: 1;
   visibility: visible;
   transform: translateX(-50%) translateY(0);
 }
 .factory-header
-  button:not(:where(.pantry-select-trigger))[data-tooltip]:not([data-state="open"]):not(:disabled):is(
-    :hover,
-    :focus-visible
-  )::after,
+  button:not(:where(.pantry-select-trigger))[data-tooltip]:not(
+    [data-state="open"]
+  ):not(:disabled):is(:hover, :focus-visible)::after,
 .workflow-history-controls:not([data-feedback-active="true"]):not(
     [data-popover-open="true"]
   )
-  button:not(:where(.pantry-select-trigger))[data-tooltip]:not([data-state="open"]):not(:disabled):is(
-    :hover,
-    :focus-visible
-  )::after {
+  button:not(:where(.pantry-select-trigger))[data-tooltip]:not(
+    [data-state="open"]
+  ):not(:disabled):is(:hover, :focus-visible)::after {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
 }
 .workflow-scene-control-group
-  > button:not(:where(.pantry-select-trigger))[data-tooltip]:nth-last-child(-n + 2)::after {
+  > button:not(:where(.pantry-select-trigger))[data-tooltip]:nth-last-child(
+    -n + 2
+  )::after {
   inset-inline-start: auto;
   inset-inline-end: 0;
   transform: translateY(3px);
 }
 .workflow-scene-control-group
-  > button:not(:where(.pantry-select-trigger))[data-tooltip]:nth-last-child(-n + 2):not([data-state="open"]):not(
-    :disabled
-  ):is(:hover, :focus-visible)::after {
+  > button:not(:where(.pantry-select-trigger))[data-tooltip]:nth-last-child(
+    -n + 2
+  ):not([data-state="open"]):not(:disabled):is(:hover, :focus-visible)::after {
   transform: translateY(0);
 }
 .workflow-scene-controls > button:not(:where(.pantry-select-trigger)) {
@@ -666,11 +671,14 @@
   box-shadow: var(--shadow-card);
   pointer-events: auto;
 }
-.workflow-scene-control-group button:not(:where(.pantry-select-trigger)) + button:not(:where(.pantry-select-trigger)) {
+.workflow-scene-control-group
+  button:not(:where(.pantry-select-trigger))
+  + button:not(:where(.pantry-select-trigger)) {
   border-inline-start: 1px solid var(--border);
 }
 /* The group clips an outer ring, so focus draws inside the button. */
-.workflow-scene-control-group button:not(:where(.pantry-select-trigger)):focus-visible {
+.workflow-scene-control-group
+  button:not(:where(.pantry-select-trigger)):focus-visible {
   outline-offset: -3px;
 }
 .workflow-labels-trigger[data-state="open"] {
@@ -828,8 +836,10 @@
   font-size: 13px;
   white-space: nowrap;
 }
-.workflow-playback-controls button:not(:where(.pantry-select-trigger)):hover:not(:disabled),
-.workflow-scene-controls button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.workflow-playback-controls
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled),
+.workflow-scene-controls
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--surface);
 }
 .workflow-playback-controls .primary-button {
@@ -842,9 +852,18 @@
   box-shadow: var(--pantry-primary-ring);
 }
 .workflow-playback-controls .primary-button:hover:not(:disabled),
-.workflow-playback-controls button:not(:where(.pantry-select-trigger))[aria-expanded="true"]:hover:not(:disabled),
-.workflow-playback-controls button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:hover:not(:disabled),
-.workflow-scene-controls button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:hover:not(:disabled) {
+.workflow-playback-controls
+  button:not(:where(.pantry-select-trigger))[aria-expanded="true"]:hover:not(
+    :disabled
+  ),
+.workflow-playback-controls
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:hover:not(
+    :disabled
+  ),
+.workflow-scene-controls
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:hover:not(
+    :disabled
+  ) {
   background: var(--pantry-primary-hover);
   color: var(--pantry-on-primary);
 }
@@ -929,35 +948,6 @@
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--border);
 }
-.workflow-simulator
-  .workflow-playback-controls
-  button:not(:where(.pantry-select-trigger)).workflow-playback-collapse,
-.workflow-simulator
-  .workflow-playback-controls
-  button:not(:where(.pantry-select-trigger)).workflow-playback-collapse[aria-expanded="true"] {
-  background: transparent;
-  color: var(--ink-2);
-}
-.workflow-simulator
-  .workflow-playback-controls
-  button:not(:where(.pantry-select-trigger)).workflow-playback-collapse:hover:not(:disabled),
-.workflow-simulator
-  .workflow-playback-controls
-  button:not(:where(.pantry-select-trigger)).workflow-playback-collapse[aria-expanded="true"]:hover:not(:disabled) {
-  background: var(--surface);
-  color: var(--ink);
-}
-.workflow-playback[data-collapsed="true"] .workflow-playback-controls {
-  gap: 8px;
-  flex-wrap: nowrap;
-}
-.workflow-playback[data-collapsed="true"] .workflow-playback-clock {
-  flex: 0 0 auto;
-  min-width: 0;
-}
-.workflow-playback[data-collapsed="true"] .workflow-playback-views {
-  padding-inline-start: 8px;
-}
 .workflow-playback label {
   font-size: 13px;
 }
@@ -973,7 +963,8 @@
 .workflow-timeline-drawer[hidden] {
   display: none;
 }
-.workflow-simulator button:not(:where(.pantry-select-trigger))[aria-expanded="true"] {
+.workflow-simulator
+  button:not(:where(.pantry-select-trigger))[aria-expanded="true"] {
   background: var(--pantry-selected);
   color: var(--pantry-on-selected);
 }
@@ -1027,7 +1018,11 @@
   box-shadow: none;
 }
 .workflow-topbar
-  button:not(:where(.pantry-select-trigger)):is(:hover, [aria-expanded="true"], [data-state="open"]) {
+  button:not(:where(.pantry-select-trigger)):is(
+    :hover,
+    [aria-expanded="true"],
+    [data-state="open"]
+  ) {
   background: var(--surface);
 }
 .workflow-history-controls {
@@ -1088,9 +1083,10 @@
   pointer-events: none;
 }
 .workflow-history-controls
-  :is(.workflow-history-button, .workflow-history-trigger:not([data-state="open"])):hover:not(
-    :disabled
-  ) {
+  :is(
+    .workflow-history-button,
+    .workflow-history-trigger:not([data-state="open"])
+  ):hover:not(:disabled) {
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
@@ -1306,11 +1302,15 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear {
     color 100ms ease,
     opacity 100ms ease;
 }
-button:not(:where(.pantry-select-trigger)).workflow-history-reset:hover:not(:disabled) {
+button:not(:where(.pantry-select-trigger)).workflow-history-reset:hover:not(
+    :disabled
+  ) {
   background: var(--surface);
   color: var(--ink);
 }
-button:not(:where(.pantry-select-trigger)).workflow-history-clear:hover:not(:disabled) {
+button:not(:where(.pantry-select-trigger)).workflow-history-clear:hover:not(
+    :disabled
+  ) {
   background: var(--danger-bg);
   color: var(--danger-text);
 }
@@ -1320,11 +1320,16 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:disabled {
   cursor: not-allowed;
 }
 button:not(:where(.pantry-select-trigger)).workflow-history-reset:focus-visible,
-button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible {
+button:not(
+    :where(.pantry-select-trigger)
+  ).workflow-history-clear:focus-visible {
   outline: 2px solid var(--pantry-focus);
   outline-offset: -2px;
 }
-.workflow-simulator button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:not(.workflow-interval) {
+.workflow-simulator
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"]:not(
+    .workflow-interval
+  ) {
   color: var(--pantry-on-selected);
   background: var(--pantry-selected);
 }
@@ -1826,7 +1831,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   color: var(--ink);
   font-weight: 600;
   border-color: var(--hairline);
-  box-shadow: 0 1px 2px color-mix(in oklch, var(--pantry-shadow-color) 8%, transparent);
+  box-shadow: 0 1px 2px
+    color-mix(in oklch, var(--pantry-shadow-color) 8%, transparent);
 }
 .workflow-chip-dot {
   width: 7px;
@@ -2411,7 +2417,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
 .workflow-scenarios-dock textarea {
   resize: vertical;
 }
-.workflow-scenarios-dock button:not(:where(.pantry-select-trigger)):not(.workflow-dock-close) {
+.workflow-scenarios-dock
+  button:not(:where(.pantry-select-trigger)):not(.workflow-dock-close) {
   min-height: 40px;
   padding: 8px 12px;
   border-radius: 8px;
@@ -2428,7 +2435,8 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   color: var(--pantry-on-primary);
   box-shadow: var(--pantry-primary-ring);
 }
-.workflow-scenario-search button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
+.workflow-scenario-search
+  button:not(:where(.pantry-select-trigger)):hover:not(:disabled) {
   background: var(--pantry-primary-hover);
 }
 .workflow-scenario-list {
@@ -2486,7 +2494,13 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
 .workflow-scenario-picker > [role="status"]:not(:empty) {
   margin-block-start: 12px;
 }
-.workflow-scenarios-dock :is(button:not(:where(.pantry-select-trigger)), input, textarea, summary):focus-visible {
+.workflow-scenarios-dock
+  :is(
+    button:not(:where(.pantry-select-trigger)),
+    input,
+    textarea,
+    summary
+  ):focus-visible {
   outline: 2px solid var(--pantry-focus);
   outline-offset: 3px;
 }
@@ -2507,14 +2521,6 @@ button:not(:where(.pantry-select-trigger)).workflow-history-clear:focus-visible 
   }
   .workflow-topbar button:not(:where(.pantry-select-trigger)) {
     padding-inline: 10px;
-  }
-  .workflow-dock {
-    inset-inline: 8px;
-    top: auto;
-    bottom: 8px;
-    width: auto;
-    height: auto;
-    max-height: calc(100% - 8px);
   }
   .workflow-comparison-metrics {
     grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

@@ -63,6 +63,11 @@ const ABSENT = new Map([
   // CI checks the merge of dev with main, so the map must know a folder that
   // only main has. Remove the line when dev has the folder.
   ["scripts/brand/", "on main since 2026-11-20, not on dev yet"],
+  // The local folders of the brand decks (check-doc-links.mjs): .gitignore
+  // keeps their files on the author's computer, so git tracks none.
+  ["docs/brand/kiji/images/", "a local folder of the brand deck"],
+  ["docs/brand/kiji/references/", "a local folder of the brand deck"],
+  ["docs/brand/kiji/appliances-images/", "a local folder of the brand deck"],
 ]);
 
 // scripts/layers.json names each module as "<layer>/<module>", and a layer is

@@ -10,6 +10,8 @@ import type {
 import type { CounterSale } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { Button, EmptyState, useLatestRead } from "@kiji-kinetics/ui/index";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   cancelCounterSaleCollection,
   collectCounterSale,
@@ -31,6 +33,8 @@ import { RegisterModifierDrawer } from "./modifier-drawer";
 import { QuantityStepper } from "./quantity-stepper";
 import { ReceiptPrintControl } from "./receipt-print";
 import { RegisterPageViewSource } from "./register-surface";
+import { REGISTER_MESSAGES, type RegisterMessages } from "./register-messages";
+import { CAFE_MESSAGES } from "../cafe-messages";
 import {
   isSquarePosHandoffSession,
   readSquarePosAnswer,
@@ -67,6 +71,8 @@ export function RegisterRoute(
   const [activeSale, setActiveSale] = React.useState<CounterSale | null>(null);
   const [busyAction, setBusyAction] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const messages = useMessages(REGISTER_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
 
   const snapshotRef = React.useRef<CounterRegisterSnapshot | null>(null);
   snapshotRef.current = snapshot;
@@ -246,22 +252,19 @@ export function RegisterRoute(
   }
 
   if (registerRead.kind === "loading") {
-    return <p>Loading counter register…</p>;
+    return <p>{messages.loading}</p>;
   }
   if (registerRead.kind === "failed" || snapshot === null) {
     return (
       <EmptyState
-        title="Register is unavailable"
-        description="Kiji Pantry could not load the published café menu and counter policy."
+        title={messages.unavailable}
+        description={messages.unavailableDetail}
       />
     );
   }
   if (snapshot.menu === null || snapshot.menu.sections.length === 0) {
     return (
-      <EmptyState
-        title="No published café menu"
-        description="Publish the café menu in Café › Menus before ringing up counter sales."
-      />
+      <EmptyState title={messages.noMenu} description={messages.noMenuDetail} />
     );
   }
 
@@ -316,7 +319,7 @@ export function RegisterRoute(
   async function handleCashSale(): Promise<void> {
     if (snapshot === null || basket.length === 0 || parsedCashMinor === null) return;
     if (parsedCashMinor < basketTotalMinor) {
-      setErrorMessage("Cash received is less than the basket total.");
+      setErrorMessage(messages.lessThanBasket);
       return;
     }
     setBusyAction("cash");
@@ -445,7 +448,7 @@ export function RegisterRoute(
     const targetMinor = activeSale.quote.amount.amountMinor;
     const cashMinor = parseCashMinor(cashInput, targetMinor) ?? targetMinor;
     if (cashMinor < targetMinor) {
-      setErrorMessage("Cash received is less than the sale total.");
+      setErrorMessage(messages.lessThanSale);
       return;
     }
     setBusyAction("cash");
@@ -522,13 +525,20 @@ export function RegisterRoute(
 
   return (
     <div className="register-layout">
-      <section className="register-catalog" aria-label="Café menu">
+      <section className="register-catalog" aria-label={messages.cafeMenu}>
         <p className="register-facts">
-          {canCash ? "Cash ready" : "Cash off"} · {terminalFact(snapshot.terminal)} ·{" "}
-          {snapshot.openQueueCount} in the order queue
+          {messages.facts(
+            canCash,
+            terminalFact(snapshot.terminal, messages),
+            snapshot.openQueueCount,
+          )}
         </p>
 
-        <div className="register-tabs" role="tablist" aria-label="Menu sections">
+        <div
+          className="register-tabs"
+          role="tablist"
+          aria-label={messages.menuSections}
+        >
           {snapshot.menu.sections.map((section) => (
             <button
               key={section.sectionId}
@@ -576,9 +586,11 @@ export function RegisterRoute(
                       )}
                     </span>
                     {!entry.available ? (
-                      <span className="register-sold-out-badge">Sold out</span>
+                      <span className="register-sold-out-badge">
+                        {messages.soldOut}
+                      </span>
                     ) : entry.modifierGroups.length > 0 && count === 0 ? (
-                      <span>Options</span>
+                      <span>{messages.options}</span>
                     ) : null}
                   </span>
                 </button>
@@ -586,7 +598,7 @@ export function RegisterRoute(
                   <button
                     type="button"
                     className="register-tile-less"
-                    aria-label={`Take one ${entry.title} out, ${String(count)} in the basket`}
+                    aria-label={messages.takeOne(entry.title, count)}
                     disabled={activeSale !== null}
                     onClick={() => takeOne(entry.menuEntryId)}
                   >
@@ -602,7 +614,7 @@ export function RegisterRoute(
 
       <aside
         className="register-ticket"
-        aria-label="Counter basket and payment"
+        aria-label={messages.basketAndPayment}
         data-surface-target="register:basket"
       >
         {errorMessage !== null ? (
@@ -628,16 +640,16 @@ export function RegisterRoute(
         ) : (
           <>
             <div className="register-header-bar">
-              <h2>Basket</h2>
+              <h2>{messages.basket}</h2>
               {basket.length > 0 ? (
                 <Button variant="secondary" onClick={() => setBasket([])}>
-                  Clear
+                  {messages.clear}
                 </Button>
               ) : null}
             </div>
 
             {basket.length === 0 ? (
-              <p className="register-ticket-note">No items yet.</p>
+              <p className="register-ticket-note">{messages.noItems}</p>
             ) : (
               <ul className="register-basket-list">
                 {basket.map((line) => (
@@ -659,7 +671,9 @@ export function RegisterRoute(
                       <span className="register-basket-detail">
                         {[
                           ...line.modifierLabels,
-                          `${formatMoney(line.unitPriceMinor, line.currency)} each`,
+                          messages.each(
+                            formatMoney(line.unitPriceMinor, line.currency),
+                          ),
                         ].join(" · ")}
                       </span>
                       <QuantityStepper
@@ -680,30 +694,30 @@ export function RegisterRoute(
             <dl className="register-totals">
               {basket.length === 0 ? null : (
                 <div className="register-total-row">
-                  <dt>
-                    Subtotal · {itemCount} {itemCount === 1 ? "item" : "items"}
-                  </dt>
+                  <dt>{messages.subtotal(itemCount)}</dt>
                   <dd>{formatMoney(subtotalMinor, snapshot.currency)}</dd>
                 </div>
               )}
               {basket.length === 0 || taxRule === null || taxed === undefined ? null : (
                 <div className="register-total-row">
                   <dt>
-                    Tax {taxRateWords(taxRule.basisPoints)}
-                    {taxRule.inclusion === "included" ? ", included" : ""}
+                    {messages.tax(
+                      taxRateWords(taxRule.basisPoints),
+                      taxRule.inclusion === "included",
+                    )}
                   </dt>
                   <dd>{formatMoney(taxed.tax, snapshot.currency)}</dd>
                 </div>
               )}
               <div className="register-total-row register-total-grand">
-                <dt>Total</dt>
+                <dt>{cafe.total}</dt>
                 <dd>{formatMoney(basketTotalMinor, snapshot.currency)}</dd>
               </div>
             </dl>
 
             {canCash ? (
               <div className="register-tender-section">
-                <h3>Cash</h3>
+                <h3>{messages.cash}</h3>
                 <div className="register-quick-row">
                   <button
                     type="button"
@@ -712,7 +726,7 @@ export function RegisterRoute(
                     disabled={basketTotalMinor === 0}
                     onClick={() => setCashInput(String(basketTotalMinor))}
                   >
-                    Exact
+                    {messages.exact}
                   </button>
                   {snapshot.currency.toUpperCase() === "JPY"
                     ? JPY_QUICK_BILLS.map((bill) => (
@@ -733,14 +747,16 @@ export function RegisterRoute(
                   type="number"
                   min={0}
                   className="register-cash-input"
-                  aria-label="Cash received"
-                  placeholder={`Cash received (${formatMoney(basketTotalMinor, snapshot.currency)})`}
+                  aria-label={messages.cashReceived}
+                  placeholder={messages.cashReceivedOf(
+                    formatMoney(basketTotalMinor, snapshot.currency),
+                  )}
                   value={cashInput}
                   onChange={(event) => setCashInput(event.target.value)}
                 />
                 {changeDueMinor !== null && basketTotalMinor > 0 ? (
                   <div className="register-change-preview">
-                    <span>Change due</span>
+                    <span>{messages.changeDue}</span>
                     <strong>{formatMoney(changeDueMinor, snapshot.currency)}</strong>
                   </div>
                 ) : null}
@@ -757,17 +773,21 @@ export function RegisterRoute(
                   onClick={() => void handleCashSale()}
                 >
                   {busyAction === "cash"
-                    ? "Recording cash…"
-                    : `Complete cash sale (${formatMoney(basketTotalMinor, snapshot.currency)})`}
+                    ? messages.recordingCash
+                    : messages.completeCashSale(
+                        formatMoney(basketTotalMinor, snapshot.currency),
+                      )}
                 </Button>
               </div>
             ) : null}
 
             {canTerminal ? (
               <div className="register-tender-section">
-                <h3>{onIpad ? "Square app on this iPad" : "Terminal"}</h3>
+                <h3>
+                  {onIpad ? messages.squareAppOnIpad : messages.terminalTender}
+                </h3>
                 <div className="register-method-row">
-                  {(onIpad ? IPAD_METHODS : TERMINAL_METHODS).map(([method, label]) => (
+                  {(onIpad ? IPAD_METHODS : TERMINAL_METHODS).map((method) => (
                     <button
                       key={method}
                       type="button"
@@ -778,7 +798,7 @@ export function RegisterRoute(
                       }
                       onClick={() => setPaymentMethod(method)}
                     >
-                      {label}
+                      {paymentMethodLabel(messages, method, onIpad)}
                     </button>
                   ))}
                 </div>
@@ -791,24 +811,26 @@ export function RegisterRoute(
                 >
                   {busyAction === "terminal"
                     ? onIpad
-                      ? "Opening Square…"
-                      : "Sending to terminal…"
+                      ? messages.openingSquare
+                      : messages.sendingToTerminal
                     : onIpad
-                      ? `Open Square app · ${paymentMethodLabel(paymentMethod, true)}`
-                      : `Charge terminal · ${paymentMethodLabel(paymentMethod)}`}
+                      ? messages.openSquareApp(
+                          paymentMethodLabel(messages, paymentMethod, true),
+                        )
+                      : messages.chargeTerminal(
+                          paymentMethodLabel(messages, paymentMethod),
+                        )}
                 </Button>
               </div>
             ) : null}
 
             {!canCash && !canTerminal ? (
               <p className="register-ticket-note">
-                This counter has no way to take a payment.{" "}
+                {messages.noTender}{" "}
                 {props.countersHref === undefined ? (
-                  "Turn on cash or add a terminal in Counters & payments."
+                  messages.turnOnInCounters
                 ) : (
-                  <Link to={props.countersHref}>
-                    Turn on cash or add a terminal
-                  </Link>
+                  <Link to={props.countersHref}>{messages.turnOn}</Link>
                 )}
               </p>
             ) : null}
@@ -843,6 +865,8 @@ function ActiveSalePanel(
     onNewSale: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(REGISTER_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
   const { sale } = props;
   const total = sale.quote?.amount;
   const completed = sale.state === "complete";
@@ -853,30 +877,33 @@ function ActiveSalePanel(
 
   return (
     <div className="register-pickup-card">
-      <h2>{completed ? "Sale complete" : "Payment in progress"}</h2>
+      <h2>{completed ? messages.saleComplete : messages.paymentInProgress}</h2>
       {sale.pickupCode ? (
         <div>
-          <div>Pickup code</div>
+          <div>{messages.pickupCode}</div>
           <div className="register-pickup-code">{sale.pickupCode}</div>
         </div>
       ) : null}
       <p>{counterSaleGuidance(sale)}</p>
       <SaleFacts
-        label="Sale"
+        label={cafe.sale}
         rows={[
           total === undefined
             ? null
-            : ["Total", formatMoney(total.amountMinor, total.currency)],
+            : [cafe.total, formatMoney(total.amountMinor, total.currency)],
           cash === null
             ? null
-            : ["Cash received", cashAmount(cash.cashReceivedMinor, cash.currency)],
+            : [
+                messages.cashReceived,
+                cashAmount(cash.cashReceivedMinor, cash.currency),
+              ],
           cash === null
             ? null
-            : ["Change", cashAmount(cash.changeDueMinor, cash.currency)],
+            : [messages.change, cashAmount(cash.changeDueMinor, cash.currency)],
           sale.paymentMethod
             ? [
-                "Payment",
-                `${paymentMethodLabel(sale.paymentMethod)}${sale.tenderBrand ? ` · ${sale.tenderBrand}` : ""}${sale.providerRefundable === false ? " · Cash refund only" : ""}`,
+                cafe.payment,
+                `${paymentMethodLabel(messages, sale.paymentMethod)}${sale.tenderBrand ? ` · ${sale.tenderBrand}` : ""}${sale.providerRefundable === false ? messages.cashRefundOnly : ""}`,
               ]
             : null,
         ]}
@@ -892,17 +919,19 @@ function ActiveSalePanel(
               disabled={props.busyAction !== null}
               onClick={() => void props.onHandOverNow()}
             >
-              {props.busyAction === "handover" ? "Handing over…" : "Hand over now"}
+              {props.busyAction === "handover"
+                ? messages.handingOver
+                : messages.handOverNow}
             </Button>
           ) : (
-            <p>Handed over to customer.</p>
+            <p>{messages.handedOver}</p>
           )}
           <ReceiptPrintControl
             organisationId={props.organisationId}
             checkoutId={sale.checkoutId}
           />
           <Button variant="secondary" onClick={props.onNewSale}>
-            {handedOver ? "New sale" : "Send to queue & new sale"}
+            {handedOver ? messages.newSale : messages.queueAndNewSale}
           </Button>
         </div>
       ) : (
@@ -913,7 +942,9 @@ function ActiveSalePanel(
               disabled={props.busyAction !== null}
               onClick={() => void props.onCheckTerminal()}
             >
-              {props.busyAction === "reconcile" ? "Checking…" : "Check terminal"}
+              {props.busyAction === "reconcile"
+                ? messages.checking
+                : messages.checkTerminal}
             </Button>
             {sale.state === "collecting" ? (
               <Button
@@ -921,7 +952,9 @@ function ActiveSalePanel(
                 disabled={props.busyAction !== null}
                 onClick={() => void props.onCancelTerminal()}
               >
-                {props.busyAction === "cancel" ? "Cancelling…" : "Cancel collection"}
+                {props.busyAction === "cancel"
+                  ? messages.cancelling
+                  : messages.cancelCollection}
               </Button>
             ) : null}
           </div>
@@ -931,8 +964,8 @@ function ActiveSalePanel(
                 type="number"
                 min={0}
                 className="register-cash-input"
-                aria-label="Cash received to settle sale"
-                placeholder="Cash received (leave empty for exact)"
+                aria-label={messages.cashToSettle}
+                placeholder={messages.cashOrExact}
                 value={props.cashInput}
                 onChange={(event) => props.setCashInput(event.target.value)}
               />
@@ -941,7 +974,7 @@ function ActiveSalePanel(
                 disabled={props.busyAction !== null}
                 onClick={() => void props.onSwitchToCash()}
               >
-                Switch to cash
+                {messages.switchToCash}
               </Button>
             </div>
           ) : null}
@@ -988,37 +1021,41 @@ function taxRateWords(basisPoints: number): string {
 }
 
 /** The counter's terminal as one fact: none, not ready, or what takes the card. */
-function terminalFact(terminal: CounterRegisterSnapshot["terminal"]): string {
-  if (!terminal.assigned) return "No terminal";
-  if (!terminal.ready) return "Terminal not ready";
-  if (terminal.targetKind === "square_pos_app") return "Square app ready";
+function terminalFact(
+  terminal: CounterRegisterSnapshot["terminal"],
+  messages: RegisterMessages,
+): string {
+  if (!terminal.assigned) return messages.terminal.none;
+  if (!terminal.ready) return messages.terminal.notReady;
+  if (terminal.targetKind === "square_pos_app")
+    return messages.terminal.squareApp;
   return terminal.provider === "gmo_stera"
-    ? "GMO stera (LAN) ready"
-    : "Square Terminal ready";
+    ? messages.terminal.gmoStera
+    : messages.terminal.squareTerminal;
 }
 
 function paymentMethodLabel(
+  messages: RegisterMessages,
   method: CounterRegisterPaymentMethod,
   onIpad = false,
 ): string {
   // On the iPad, FeliCa is part of the card choice.
-  const choice = onIpad && method === "felica" ? "card" : method;
-  return (
-    (onIpad ? IPAD_METHODS : TERMINAL_METHODS).find(([m]) => m === choice)?.[1] ??
-    "Card"
-  );
+  if (!onIpad) return messages.methods[method];
+  return method === "qr_code"
+    ? messages.ipadMethods.qr_code
+    : messages.ipadMethods.card;
 }
 
-const TERMINAL_METHODS: readonly (readonly [CounterRegisterPaymentMethod, string])[] = [
-  ["card", "Card"],
-  ["felica", "FeliCa"],
-  ["qr_code", "QR"],
+const TERMINAL_METHODS: readonly CounterRegisterPaymentMethod[] = [
+  "card",
+  "felica",
+  "qr_code",
 ];
 // The Square app offers e-money as a card tender in Japan, so the iPad has
 // one choice for both, and PayPay for QR.
-const IPAD_METHODS: readonly (readonly [CounterRegisterPaymentMethod, string])[] = [
-  ["card", "Card or e-money"],
-  ["qr_code", "PayPay"],
+const IPAD_METHODS: readonly CounterRegisterPaymentMethod[] = [
+  "card",
+  "qr_code",
 ];
 
 function dropSquarePosAnswer(): void {
@@ -1037,5 +1074,5 @@ function setPinnedSaleId(checkoutId: string | null): void {
 function errorText(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "The counter register action failed.";
+    : REGISTER_MESSAGES[portalLanguage()].actionFailed;
 }

@@ -7,6 +7,51 @@ import {
   type RackLayoutReview,
 } from "./rack-layout";
 import { TrayLayoutPreview } from "./tray-layout-preview";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const RACK_TEXT = defineMessages({
+  en: {
+    enterOffsets: "Enter both rack offsets in millimetres.",
+    reviewOffsets: "Review rack offsets before applying a placement.",
+    summary: (tray: string) => `Rack placement experiment · ${tray}`,
+    translate:
+      "Translate the rack horizontally. Height, orientation, robot and table remain fixed. Offsets use the original model’s X/Y axes in millimetres.",
+    drag: (tray: string) =>
+      `Drag the rack in the floor plan or set the offsets for ${tray}'s first request, then review them. The dashed outline marks its applied position. Simulation is required after Apply.`,
+    x: "X offset (mm)",
+    y: "Y offset (mm)",
+    checking: "Checking placement…",
+    review: "Review rack placement",
+    discard: "Discard rack placement",
+    reviewSection: "Rack placement review",
+    offsets: (oldX: number, oldY: number, x: number, y: number) =>
+      `Applied: X ${oldX}, Y ${oldY} mm → proposed: X ${x}, Y ${y} mm.`,
+    clears: (tray: string) =>
+      `Applying clears ${tray}'s results. Run it in the browser to simulate the new placement.`,
+    apply: "Apply rack placement",
+  },
+  ja: {
+    enterOffsets: "ラックのずれを両方ともミリメートルで入力してください。",
+    reviewOffsets: "配置を適用する前に、ラックのずれを確認してください。",
+    summary: (tray) => `ラックの配置の実験 · ${tray}`,
+    translate:
+      "ラックを水平に動かします。高さ、向き、ロボット、台は固定です。ずれは元のモデルの X/Y 軸のミリメートルです。",
+    drag: (tray) =>
+      `間取り図でラックをドラッグするか、${tray}の最初のリクエストのずれを設定してから確認します。破線は適用済みの位置です。適用のあとでシミュレーションが必要です。`,
+    x: "X のずれ (mm)",
+    y: "Y のずれ (mm)",
+    checking: "配置を確認中…",
+    review: "ラックの配置を確認",
+    discard: "ラックの配置を破棄",
+    reviewSection: "ラックの配置の確認",
+    offsets: (oldX, oldY, x, y) =>
+      `適用済み: X ${oldX}, Y ${oldY} mm → 提案: X ${x}, Y ${y} mm。`,
+    clears: (tray) =>
+      `適用すると${tray}の結果を消去します。新しい配置をシミュレーションするには、ブラウザーで実行します。`,
+    apply: "ラックの配置を適用",
+  },
+});
 
 type RackLayoutActions = Readonly<{
   previewRackLayout(xMm: number, yMm: number): void;
@@ -109,31 +154,23 @@ export class RackLayoutEditor extends React.Component<Props, State> {
     const incomplete =
       this.state.xMm.trim() === "" || this.state.yMm.trim() === "";
     const invalid = incomplete || review.kind === "invalid";
+    const text = RACK_TEXT[portalLanguage()];
     const message = incomplete
-      ? "Enter both rack offsets in millimetres."
+      ? text.enterOffsets
       : review.kind === "invalid"
         ? review.message
         : review.kind === "draft"
           ? review.fit.message
-          : "Review rack offsets before applying a placement.";
+          : text.reviewOffsets;
     return (
       <details
         className="rack-layout-editor"
         open={proposal !== null ? true : undefined}
         onToggle={this.toggled.bind(this)}
       >
-        <summary>Rack placement experiment · {this.props.tray}</summary>
-        <p>
-          Translate the rack horizontally. Height, orientation, robot and table
-          remain fixed. Offsets use the original model’s X/Y axes in
-          millimetres.
-        </p>
-        <p>
-          Drag the rack in the floor plan or set the offsets for{" "}
-          {this.props.tray}&apos;s first request, then review them. The dashed
-          outline marks its applied position. Simulation is required after
-          Apply.
-        </p>
+        <summary>{text.summary(this.props.tray)}</summary>
+        <p>{text.translate}</p>
+        <p>{text.drag(this.props.tray)}</p>
         {this.state.expanded && (
           <TrayLayoutPreview
             applied={attempt.input.request.layout}
@@ -144,7 +181,7 @@ export class RackLayoutEditor extends React.Component<Props, State> {
         {proposal === null && <p role="status">{message}</p>}
         <form onSubmit={this.prepare.bind(this)}>
           <label>
-            X offset (mm)
+            {text.x}
             <input
               type="number"
               required
@@ -157,7 +194,7 @@ export class RackLayoutEditor extends React.Component<Props, State> {
             />
           </label>
           <label>
-            Y offset (mm)
+            {text.y}
             <input
               type="number"
               required
@@ -170,37 +207,28 @@ export class RackLayoutEditor extends React.Component<Props, State> {
             />
           </label>
           <button type="submit" disabled={this.state.preparing || invalid}>
-            {this.state.preparing
-              ? "Checking placement…"
-              : "Review rack placement"}
+            {this.state.preparing ? text.checking : text.review}
           </button>
         </form>
         {proposal === null &&
           (this.state.xMm !== String(oldX) ||
             this.state.yMm !== String(oldY)) && (
             <button type="button" onClick={this.discard.bind(this)}>
-              Discard rack placement
+              {text.discard}
             </button>
           )}
         {proposal !== null && (
-          <section aria-label="Rack placement review">
-            <p>
-              Applied: X {oldX}, Y {oldY} mm → proposed: X {x}, Y {y} mm.
-            </p>
+          <section aria-label={text.reviewSection}>
+            <p>{text.offsets(oldX, oldY, x, y)}</p>
             <p role="status">{proposal.message}</p>
-            <p>
-              Applying clears {this.props.tray}&apos;s results. Run it in the
-              browser to simulate the new placement.
-            </p>
+            <p>{text.clears(this.props.tray)}</p>
             <button
               disabled={proposal.kind === "blocked"}
               onClick={actions.applyRackLayout.bind(null, proposal)}
             >
-              Apply rack placement
+              {text.apply}
             </button>
-            <button onClick={this.discard.bind(this)}>
-              Discard rack placement
-            </button>
+            <button onClick={this.discard.bind(this)}>{text.discard}</button>
           </section>
         )}
       </details>

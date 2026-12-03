@@ -259,10 +259,12 @@ costs only the next timed read.
 
 ### The order queue and the pickup board
 
-- Café › Order queue is one list for a tablet: "To prepare" and "Ready to collect".
-  Each order shows its pickup code (`F-062` form, from
+- Café › Order queue shows the orders to make as tickets, the oldest first ("To make"),
+  and each ready order as one **Hand over** button with its code ("Ready to collect").
+  A ticket shows its pickup code (`F-062` form, from
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
-  chose ("For 15:00"), "QR order" or "Counter", and its lines with modifiers. An order
+  chose ("For 15:00"), "QR order" or "Counter", "Started", and its lines with modifiers. A
+  late ticket has another fill and the word "late", as on the full screen. An order
   for a chosen time takes its place 15 minutes before that time. A read ends after 10 s
   and a move after 15 s. After 12 s with no answer the page says "No connection since".
 - The page keeps one signal socket on the Organisation Actor
@@ -275,7 +277,7 @@ costs only the next timed read.
 - With the socket up, the page reads at each signal, at most one time in a second, and
   every 60 s. With no socket, or after a read that failed, it reads every 5 s. It pings the
   socket every 4 s. A hidden page keeps no socket and reads nothing, and it reads when it
-  returns. A started kitchen screen stays connected while it is hidden, for its sound. The
+  returns. An open full screen stays connected while it is hidden, for its sound. The
   sweep closes a socket (4403) when its session loses the role `operator`.
 - The main action is **Ready**, then **Hand over**. **Start** is optional. Ready walks the
   preparation ticket through what is left, and makes the station `station_counter`
@@ -284,18 +286,22 @@ costs only the next timed read.
   costs a repeat, at most 10 steps (`STEP_LIMIT`).
 - A move records a commerce mutation receipt under the request's idempotency key. A
   refusal names the step and the Commerce code (`order_queue_refused`, 409).
-- **Kitchen screen** (`?view=kitchen`) shows the same orders as tickets over the whole
-  screen of a tablet, the oldest at the top left. `useOrderQueue` gives the list and the
-  tickets one read and one set of moves. **Start** gives the full screen, the sound and a
-  screen that does not sleep, because a browser gives them only after a touch. A ticket
-  shows the code, the wait, the lines and **Ready**. It shows no price and no buyer.
-- A move on the kitchen screen is held for 5 s, with **Undo**, because the engine has no
+- **Full screen** (`?view=kitchen`) shows the same tickets over the whole screen of a
+  tablet, in a larger size, the oldest at the top left. `useOrderQueue` gives the page and
+  the full screen one read and one set of moves, and `OrderTicket` is the ticket of both.
+  The screen shows the orders at once, with no start page. The tap on **Full screen**
+  gives the full screen, the sound and a screen that does not sleep, because a browser
+  gives them only after a touch; a screen that opened from its address gets them at its
+  first touch. A ticket shows the code, the wait, the lines and **Ready**. It shows no
+  price and no buyer. **Exit** goes back to the page.
+- A move on the full screen is held for 5 s, with **Undo**, because the engine has no
   move back from `ready_for_pickup`. Pantry sends it when the 5 s end, or at once when
-  the person makes the next move or opens **Set up**. A closed page or a lost connection
+  the person makes the next move or taps **Exit**. A closed page or a lost connection
   drops it: nothing was sent, and the order comes back. For 400 ms after the tickets move, a
   tap on one counts for nothing, so that a second tap does not finish the wrong order.
-- An order is late after 8 minutes, or after the 5 or 12 that the tablet chose
-  (`pantry:kitchen-late-after`), and an order for a chosen time after that time. A new
+- An order is late after 8 minutes, or after the 5 or 12 that the device chose
+  (`pantry:kitchen-late-after`, a select on the page and a switch in the header of the
+  full screen), and an order for a chosen time after that time. A new
   order says "New" for one minute, or until a touch, and one read with new orders makes
   one sound. With no connection the orders stay on screen and the moves are off.
 - A pickup board is a release with a `pickup_codes` element. The TV player reads

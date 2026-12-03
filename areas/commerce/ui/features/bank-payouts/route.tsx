@@ -24,17 +24,22 @@ import {
   type TimeLanesStep,
   type TimeLanesTone,
 } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { PAYOUT_PROVIDER_NAMES, localDay, readBankPayouts } from "./requests";
+import { PAYOUT_MESSAGES, type PayoutText } from "../payouts/payout-messages";
 
 // The money from card sales that reaches the shop's bank: a bar from the first
 // sale that a payout pays out to the day that it arrives. Payouts are few, so
 // the page opens on the month.
 
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "problem", name: "Not paid", emphasis: true },
-  { key: "moving", name: "On its way", emphasis: false },
-  { key: "arrived", name: "In the bank", emphasis: false },
-];
+function sections(messages: PayoutText): readonly TimeLanesSection[] {
+  return [
+    { key: "problem", name: messages.notPaid, emphasis: true },
+    { key: "moving", name: messages.onItsWay, emphasis: false },
+    { key: "arrived", name: messages.bank.inTheBank, emphasis: false },
+  ];
+}
 
 type Section = "problem" | "moving" | "arrived";
 
@@ -70,37 +75,44 @@ function arrivalTime(arrivalDate: string): number {
 }
 
 function dayWords(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, {
+  return new Date(at).toLocaleDateString(portalLocale(), {
     month: "short",
     day: "numeric",
   });
 }
 
-function arrivalWords(payout: BankPayout, arrival: number): string {
+function arrivalWords(
+  payout: BankPayout,
+  arrival: number,
+  text: PayoutText["bank"],
+): string {
   switch (payout.status) {
     case "arrived":
-      return `arrived ${dayWords(arrival)}`;
+      return text.arrived(dayWords(arrival));
     case "on_its_way":
-      return `due ${dayWords(arrival)}`;
+      return text.due(dayWords(arrival));
     case "failed":
-      return "failed";
+      return text.failedSuffix;
     case "cancelled":
-      return "cancelled";
+      return text.cancelledSuffix;
   }
 }
 
-function payoutNote(payout: BankPayout): string | null {
-  if (payout.status === "failed") return "The bank did not accept this payout.";
-  if (payout.status === "cancelled")
-    return "This payout was cancelled before it left.";
+function payoutNote(
+  payout: BankPayout,
+  text: PayoutText["bank"],
+): string | null {
+  if (payout.status === "failed") return text.notAccepted;
+  if (payout.status === "cancelled") return text.cancelled;
   if (payout.amount.amountMinor < 0)
-    return `${PROVIDER[payout.provider].name} took this money back from the bank account.`;
+    return text.tookBack(PROVIDER[payout.provider].name);
   return payout.sales === null
-    ? `${PROVIDER[payout.provider].name} does not list the sales of this payout.`
+    ? text.noSales(PROVIDER[payout.provider].name)
     : null;
 }
 
-function payoutItem(payout: BankPayout): TimeLanesItem {
+function payoutItem(payout: BankPayout, messages: PayoutText): TimeLanesItem {
+  const text = messages.bank;
   const section = sectionOf(payout);
   const tone = SECTION_TONE[section];
   const provider = PROVIDER[payout.provider];
@@ -116,25 +128,25 @@ function payoutItem(payout: BankPayout): TimeLanesItem {
       : [
           {
             at: Date.parse(payout.sales.from),
-            text: "First sale",
+            text: text.firstSale,
             tone: "info" as const,
           },
           {
             at: Date.parse(payout.sales.to),
-            text: "Last sale",
+            text: text.lastSale,
             tone: "info" as const,
           },
         ]),
-    { at: sentAt, text: `${provider.name} sent it`, tone: "info" },
+    { at: sentAt, text: text.sentIt(provider.name), tone: "info" },
     {
       at: arrival,
       label: dayWords(arrival),
       text:
         section === "arrived"
-          ? "In the bank"
+          ? text.inTheBank
           : section === "moving"
-            ? "Due at the bank"
-            : "Not paid",
+            ? text.dueAtBank
+            : messages.notPaid,
       tone:
         section === "arrived"
           ? "done"
@@ -150,7 +162,7 @@ function payoutItem(payout: BankPayout): TimeLanesItem {
     end: arrival,
     title: formatMoneyMinor(payout.amount.amountMinor, payout.amount.currency),
     untitled: false,
-    suffix: arrivalWords(payout, arrival),
+    suffix: arrivalWords(payout, arrival, text),
     suffixTone: section === "problem" ? "red" : "grey",
     tone,
     avatar: { tone, letter: provider.letter },
@@ -158,9 +170,9 @@ function payoutItem(payout: BankPayout): TimeLanesItem {
     parent: null,
     muted: section === "arrived",
     card: {
-      meta: `${provider.name} payout · ${payout.payoutId}`,
+      meta: text.meta(provider.name, payout.payoutId),
       steps,
-      note: payoutNote(payout),
+      note: payoutNote(payout, text),
       action: null,
     },
   };
@@ -170,48 +182,23 @@ function SourceNotice(props: {
   readonly source: BankPayoutSource;
   readonly integrationsPath: string;
 }): React.ReactNode {
+  const text = useMessages(PAYOUT_MESSAGES).bank;
   const { name } = PROVIDER[props.source.provider];
+  const connect = <a href={props.integrationsPath}>{text.connect(name)}</a>;
   switch (props.source.state) {
     case "read":
       return null;
     case "unavailable":
-      return (
-        <TimeLanesNote>
-          {name} did not answer. This view shows the payouts that Kiji Pantry
-          read last.
-        </TimeLanesNote>
-      );
+      return <TimeLanesNote>{text.noAnswer(name)}</TimeLanesNote>;
     case "needs_permission":
     case "scope_missing":
       return (
-        <TimeLanesNote>
-          {name} does not let Kiji Pantry read payouts yet.{" "}
-          <a href={props.integrationsPath}>
-            Connect {name} again in Integrations
-          </a>{" "}
-          and accept the new permission.
-        </TimeLanesNote>
+        <TimeLanesNote>{text.needsPermission(name, connect)}</TimeLanesNote>
       );
     case "refresh_failed":
-      return (
-        <TimeLanesNote>
-          {name} did not renew the Kiji Pantry sign-in.{" "}
-          <a href={props.integrationsPath}>
-            Connect {name} again in Integrations
-          </a>{" "}
-          to read payouts.
-        </TimeLanesNote>
-      );
+      return <TimeLanesNote>{text.refreshFailed(name, connect)}</TimeLanesNote>;
     case "revoked":
-      return (
-        <TimeLanesNote>
-          Kiji Pantry was removed from your {name} account.{" "}
-          <a href={props.integrationsPath}>
-            Connect {name} again in Integrations
-          </a>{" "}
-          to read payouts.
-        </TimeLanesNote>
-      );
+      return <TimeLanesNote>{text.revoked(name, connect)}</TimeLanesNote>;
   }
 }
 
@@ -236,6 +223,8 @@ function BankPayoutsLanes(props: {
   readonly read: BankPayoutsWindow;
   readonly status?: TimeLanesStatus;
 }): React.ReactNode {
+  const messages = useMessages(PAYOUT_MESSAGES);
+  const text = messages.bank;
   const { control, read } = props;
   const { period } = control;
   const [range, setRange] = usePeriodRange(period);
@@ -260,19 +249,12 @@ function BankPayoutsLanes(props: {
       summary={
         <>
           {arrivedTotal === null ? null : (
-            <span>
-              <b>{arrivedTotal}</b> in the bank
-            </span>
+            <span>{text.inTheBankTotal(arrivedTotal)}</span>
           )}
           {movingTotal === null ? null : (
-            <span>
-              <b>{movingTotal}</b> on its way
-            </span>
+            <span>{text.onItsWayTotal(movingTotal)}</span>
           )}
-          <span>
-            <b>{read.payouts.length}</b>{" "}
-            {read.payouts.length === 1 ? "payout" : "payouts"}
-          </span>
+          <span>{text.count(read.payouts.length)}</span>
         </>
       }
       notices={read.sources.map((source) => (
@@ -285,36 +267,33 @@ function BankPayoutsLanes(props: {
       notes={
         read.truncated ? (
           <TimeLanesNote>
-            The view shows the most recent payouts {periodWords(period)}. There
-            are more.
+            {messages.truncated(periodWords(period))}
           </TimeLanesNote>
         ) : null
       }
       empty={
         read.sources.length === 0
           ? {
-              title: "No card provider is connected",
-              detail:
-                "Connect Stripe or Square to see when your card sales reach the bank.",
+              title: text.noProvider,
+              detail: text.noProviderDetail,
               action: (
                 <a className="secondary" href={props.integrationsPath}>
-                  Open Integrations
+                  {text.openIntegrations}
                 </a>
               ),
             }
           : read.payouts.length === 0
             ? {
-                title: `No payouts ${periodWords(period)}`,
-                detail:
-                  "A payout shows here from the day that your provider sends it.",
+                title: text.empty(periodWords(period)),
+                detail: text.emptyDetail,
               }
             : null
       }
     >
       <TimeLanes
-        label="Bank payouts from their first sale to their day at the bank"
-        sections={SECTIONS}
-        items={read.payouts.map(payoutItem)}
+        label={text.label}
+        sections={sections(messages)}
+        items={read.payouts.map((payout) => payoutItem(payout, messages))}
         bounds={[period.from, period.to]}
         now={now}
         range={range}
@@ -346,6 +325,7 @@ export function BankPayoutsRoute(props: {
   readonly integrationsPath: string;
 }): React.ReactNode {
   const { organisationId } = props;
+  const messages = useMessages(PAYOUT_MESSAGES);
   const control = usePeriod(Date.now(), "month");
   const reader = React.useCallback(
     (window: PeriodWindow, signal: AbortSignal) =>
@@ -358,11 +338,11 @@ export function BankPayoutsRoute(props: {
   );
   const read = usePeriodRead(control, reader, {
     record: `bank-payouts:${organisationId}`,
-    loading: "Loading the payouts",
-    failed: "The payouts could not be read.",
+    loading: messages.loading,
+    failed: messages.bank.failed,
   });
   return (
-    <section aria-label="Payouts">
+    <section aria-label={messages.bank.page}>
       <BankPayoutsLanes
         control={control}
         clock={Date.now()}

@@ -6,7 +6,32 @@ import { workcellStatusLabel } from "@kiji-kinetics/production-simulation/simula
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { WorkcellResourceId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import { workcellResource } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { PhysicsModel } from "./physics-model";
+
+const MESSAGES = defineMessages({
+  en: {
+    guide: "Selected task spatial guide",
+    callouts: "Task callouts",
+    before: (wait: string | null) =>
+      `Before starting: ${wait ?? "No unresolved prerequisite in the current run."} Physical service clearances require measurements.`,
+    result: (status: string) =>
+      `Result: ${status}. Inspecting this step changes only the view; acceptance uses the recorded evidence controls.`,
+    transfer: (from: string, to: string) =>
+      `Intended transfer: ${from} → ${to}. Illustrative direction only; robot motion comes from the recording.`,
+  },
+  ja: {
+    guide: "選択中の作業の位置ガイド",
+    callouts: "作業の目印",
+    before: (wait) =>
+      `開始前: ${wait ?? "現在の実行に未解決の前提条件はありません。"} 実際の作業スペースは計測が必要です。`,
+    result: (status) =>
+      `結果: ${status}。このステップを確認しても、変わるのは表示だけです。承認には記録された根拠の操作を使います。`,
+    transfer: (from, to) =>
+      `想定の受け渡し: ${from} → ${to}。向きは説明のためだけです。ロボットの動きは記録によります。`,
+  },
+});
 
 /** One task/resource mapping supplies scene pins and their keyboard list. */
 export class TaskSpatialGuide {
@@ -31,7 +56,7 @@ export class TaskSpatialGuide {
     private readonly select: (selection: WorkcellSelection) => void,
   ) {
     this.element.className = "spatial-task-guide";
-    this.element.setAttribute("aria-label", "Selected task spatial guide");
+    this.element.setAttribute("aria-label", MESSAGES[portalLanguage()].guide);
   }
 
   update(view: WorkcellView): void {
@@ -56,10 +81,11 @@ export class TaskSpatialGuide {
     this.element.hidden = task === undefined || handoff === null;
     if (view.kind !== "active" || task === undefined || handoff === null)
       return;
+    const text = MESSAGES[portalLanguage()];
     const title = document.createElement("strong");
     title.textContent = task.name;
     const nav = document.createElement("nav");
-    nav.setAttribute("aria-label", "Task callouts");
+    nav.setAttribute("aria-label", text.callouts);
     const resources: readonly WorkcellResourceId[] = [
       handoff.from,
       view.attempt.input.bindings.arm,
@@ -89,11 +115,14 @@ export class TaskSpatialGuide {
     }
     const wait = taskWait(view, task);
     const before = document.createElement("p");
-    before.textContent = `Before starting: ${wait === null ? "No unresolved prerequisite in the current run." : waitLabel(wait)} Physical service clearances require measurements.`;
+    before.textContent = text.before(wait === null ? null : waitLabel(wait));
     const result = document.createElement("p");
-    result.textContent = `Result: ${workcellStatusLabel(task.status)}. Inspecting this step changes only the view; acceptance uses the recorded evidence controls.`;
+    result.textContent = text.result(workcellStatusLabel(task.status));
     const cue = document.createElement("p");
-    cue.textContent = `Intended transfer: ${workcellResource(handoff.from).name} → ${workcellResource(handoff.to).name}. Illustrative direction only; robot motion comes from the recording.`;
+    cue.textContent = text.transfer(
+      workcellResource(handoff.from).name,
+      workcellResource(handoff.to).name,
+    );
     this.element.append(title, nav, before, result, cue);
     const arrow = new THREE.ArrowHelper(
       new THREE.Vector3(1, 0, 0),

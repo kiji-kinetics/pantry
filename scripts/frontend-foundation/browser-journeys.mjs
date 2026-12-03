@@ -21,6 +21,9 @@ const demoOnly = process.argv.includes("--demo");
 // `--languages` runs only the language journey of Plan 101 on the demo: the
 // account menu's 日本語, a reload, a phone and 320 px, and English again.
 const languagesOnly = process.argv.includes("--languages");
+// `--language-sweep` lists the English that each demo page still shows in
+// Japanese, in output/portal-japanese/sweep.json. It is a measure, not a check.
+const languageSweepOnly = process.argv.includes("--language-sweep");
 const storefrontUrl = (
   process.env.PANTRY_STOREFRONT_URL ?? "http://cafe.localhost:3001"
 ).replace(/\/$/u, "");
@@ -35,7 +38,7 @@ const artifactDir = join(
       ? "output/playwright/portal-pages"
       : demoOnly
         ? "output/playwright/demo"
-        : languagesOnly
+        : languagesOnly || languageSweepOnly
           ? "output/portal-japanese"
           : "output/playwright/frontend-foundation",
 );
@@ -88,6 +91,10 @@ const languageJourney = join(
   root,
   "scripts/frontend-foundation/language-journey.js",
 );
+const languageSweep = join(
+  root,
+  "scripts/frontend-foundation/language-sweep.js",
+);
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
 mkdirSync(daemonDir, { recursive: true });
@@ -102,7 +109,13 @@ const cliEnv = {
 
 async function main() {
   try {
-    if (!accountSetupOnly && !portalOnly && !demoOnly && !languagesOnly)
+    if (
+      !accountSetupOnly &&
+      !portalOnly &&
+      !demoOnly &&
+      !languagesOnly &&
+      !languageSweepOnly
+    )
       await assertTargetAvailable(
         `${storefrontUrl}/store/cafe`,
         "storefront",
@@ -133,6 +146,19 @@ async function main() {
         JSON.stringify({ result: "passed", portalUrl, demo }, null, 2),
       );
       process.stdout.write("Demo browser journey passed.\n");
+      return;
+    }
+    if (languageSweepOnly) {
+      process.stdout.write(`[frontend] language sweep targets ${portalUrl}\n`);
+      runCli("goto", [`${portalUrl}/portal`]);
+      const sweep = runCli("run-code", ["--filename", languageSweep]);
+      writeFileSync(
+        join(artifactDir, "sweep.json"),
+        JSON.stringify(sweep, null, 2),
+      );
+      for (const [name, count] of Object.entries(sweep.counts))
+        process.stdout.write(`  ${count}\t${name}\n`);
+      process.stdout.write(`English texts left: ${sweep.total}.\n`);
       return;
     }
     if (languagesOnly) {

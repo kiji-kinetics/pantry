@@ -47,8 +47,8 @@ describe("Offer price approval surface", () => {
     // A yen price is not 9.50, and a dollar price is not 950. Dividing by a
     // fixed hundred would misprice one of them by a factor of a hundred on the
     // screen where someone approves it.
-    expect(formatOfferPrice(950, "JPY")).toContain("950");
-    expect(formatOfferPrice(950, "USD")).toContain("9.50");
+    expect(formatOfferPrice(950, "JPY", "en")).toContain("950");
+    expect(formatOfferPrice(950, "USD", "en")).toContain("9.50");
   });
 
   it("reads back the approved change from the recorded action path", () => {

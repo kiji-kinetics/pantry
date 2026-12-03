@@ -19,6 +19,8 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { BAKES_MESSAGES } from "./bakes-messages";
 
 /**
  * The Bakes page's calls to the Platform (Plan 24 S1). The read is for
@@ -159,7 +161,7 @@ export function endIsUnknown(error: unknown): boolean {
 /** The Platform's words for a refused write, or a general sentence. */
 export function refusalText(
   error: unknown,
-  general = "The change was not saved. Try again.",
+  general = BAKES_MESSAGES[portalLanguage()].notSavedTryAgain,
 ): string {
   return error instanceof ControlApiError &&
     isRecord(error.details) &&

@@ -30,16 +30,15 @@ import {
 } from "./playback-controller";
 import type { LiveSource } from "./live-value";
 import { RecipeLiveSlot } from "./recipe-station";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { SIMULATOR_WORDS } from "../../workflow-simulator/simulator-words";
+import { RECIPE_MESSAGES } from "../recipe-messages";
 import "./recipe-workspace.css";
 
 /** The tabs of the Details panel: the live readings, the scenario, the results. */
 type RecipePanel = "live" | "scenario" | "results";
 
-const RECIPE_PANELS: readonly Readonly<{ id: RecipePanel; label: string }>[] = [
-  { id: "live", label: "Live" },
-  { id: "scenario", label: "Scenario" },
-  { id: "results", label: "Results" },
-];
+const RECIPE_PANELS: readonly RecipePanel[] = ["live", "scenario", "results"];
 
 /** A workspace this wide gives the Details panel a column beside the scene. */
 const DOCK_MIN_WIDTH = 1000;
@@ -107,6 +106,8 @@ type LayoutProps = Readonly<{
 export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   const { view, change, status } = props;
   const { surface, panel } = view;
+  const words = useMessages(SIMULATOR_WORDS);
+  const messages = useMessages(RECIPE_MESSAGES).workspace;
   const workspace = React.useRef<HTMLElement>(null);
   const docked = useDockedDetails(workspace);
   const details = React.useRef<HTMLElement>(null);
@@ -141,7 +142,7 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
       className="production-workspace persistent-production"
       data-surface={surface}
       data-details={panel === null ? "closed" : docked ? "docked" : "drawer"}
-      aria-label="Persistent production"
+      aria-label={messages.label}
       data-lifecycle={
         status === "running" || status === "loading" ? "running" : "settled"
       }
@@ -157,7 +158,7 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
           <button
             type="button"
             className="factory-stage-caption"
-            title="Open the details"
+            title={messages.openDetails}
             onClick={() => show("live")}
           >
             <RecipeStageNow {...stage} line />
@@ -172,7 +173,7 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         panels={[
           {
             id: "details",
-            label: "Details",
+            label: words.details,
             icon: <PanelRight size={16} aria-hidden="true" />,
             // The agent's label stands on the button while the tab is closed.
             target: panel === null ? props.scenarioTarget : undefined,
@@ -186,24 +187,24 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
       <aside
         ref={details}
         className="production-panel factory-drawer factory-details"
-        aria-label="Factory details"
+        aria-label={messages.detailsLabel}
         hidden={panel === null}
       >
         <div className="factory-details-heading">
           <SegmentedControl
-            ariaLabel="Details"
+            ariaLabel={words.details}
             role="group"
             value={panel ?? "live"}
-            options={RECIPE_PANELS.map(({ id, label }) => ({
+            options={RECIPE_PANELS.map((id) => ({
               value: id,
-              label,
+              label: words[id],
               onSelect: () => show(id),
             }))}
           />
           <button
             type="button"
             className="factory-drawer-close"
-            aria-label="Close details"
+            aria-label={words.closeDetails}
             onClick={() => show(null)}
           >
             <X size={18} aria-hidden="true" />
@@ -349,6 +350,7 @@ export function FactoryToolbar<Panel extends string>(
   }>,
 ): React.ReactNode {
   const { save } = props;
+  const messages = useMessages(RECIPE_MESSAGES).workspace;
   return (
     <header className="factory-toolbar">
       <div className="factory-toolbar-start">
@@ -357,7 +359,7 @@ export function FactoryToolbar<Panel extends string>(
           <h2>{props.title}</h2>
         </div>
       </div>
-      <nav aria-label="Factory workspace">
+      <nav aria-label={messages.toolbar}>
         <RecipeSurfaceSwitch
           value={props.surface}
           allowSplit={props.allowSplit}
@@ -367,7 +369,7 @@ export function FactoryToolbar<Panel extends string>(
       <div
         className="factory-panel-pills"
         role="group"
-        aria-label="Detail panels"
+        aria-label={messages.panels}
       >
         {props.panels.map((panel) => (
           <button
@@ -387,15 +389,11 @@ export function FactoryToolbar<Panel extends string>(
             type="button"
             className="factory-save"
             data-saved={save.verified}
-            title={
-              save.verified
-                ? "Last shared save verified"
-                : "Save before leaving this page"
-            }
+            title={save.verified ? messages.saveVerified : messages.saveBefore}
             aria-expanded={props.open === save.id}
             onClick={() => props.toggle(save.id)}
           >
-            Save
+            {messages.save}
           </button>
         )}
       </div>
@@ -407,13 +405,14 @@ export function FactoryToolbar<Panel extends string>(
 export function FactoryDrawerHeading(
   props: Readonly<{ title: string; close(): void }>,
 ): React.ReactNode {
+  const words = useMessages(SIMULATOR_WORDS);
   return (
     <div className="factory-drawer-heading">
       <h3>{props.title}</h3>
       <button
         type="button"
         className="factory-drawer-close"
-        aria-label="Close details"
+        aria-label={words.closeDetails}
         onClick={props.close}
       >
         <X size={18} aria-hidden="true" />
@@ -432,19 +431,20 @@ export function RecipeRunControl(
     pauseLabel?: string;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES).control;
   switch (props.status) {
     case "running":
       return (
         <button className="factory-primary" onClick={props.pause}>
           <RunIcon action="pause" />
-          {props.pauseLabel ?? "Pause production run"}
+          {props.pauseLabel ?? messages.pause}
         </button>
       );
     case "paused":
       return (
         <button className="factory-primary" onClick={props.start}>
           <RunIcon action="start" />
-          Resume production run
+          {messages.resume}
         </button>
       );
     case "completed":
@@ -452,14 +452,14 @@ export function RecipeRunControl(
       return (
         <button className="factory-primary" onClick={props.restart}>
           <RunIcon action="again" />
-          Run again
+          {messages.again}
         </button>
       );
     default:
       return (
         <button className="factory-primary" onClick={props.start}>
           <RunIcon action="start" />
-          Start production
+          {messages.start}
         </button>
       );
   }

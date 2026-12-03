@@ -8,6 +8,8 @@ import {
 } from "./model";
 import { ProfileState } from "./profile-state";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
 
 type ProfileListAction = Variant<
   CheckoutProfilesAction,
@@ -26,10 +28,12 @@ export function ProfileList(props: {
   readonly onCreate: React.FormEventHandler<HTMLFormElement>;
 }): React.ReactNode {
   const [creating, setCreating] = React.useState(false);
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.versions;
   return (
-    <section className="checkout-profile-list" aria-label="Checkout versions">
+    <section className="checkout-profile-list" aria-label={text.label}>
       <div className="checkout-profile-list-heading">
-        <h2>Versions</h2>
+        <h2>{text.title}</h2>
         {props.canCreate ? (
           <button
             type="button"
@@ -37,7 +41,7 @@ export function ProfileList(props: {
             aria-controls="checkout-create-form"
             onClick={setCreating.bind(null, !creating)}
           >
-            {creating ? "Cancel new draft" : "New draft"}
+            {creating ? text.cancelNew : text.newDraft}
           </button>
         ) : null}
       </div>
@@ -49,8 +53,10 @@ export function ProfileList(props: {
           onSubmit={props.onCreate}
           aria-describedby="checkout-profile-create-help"
         >
-          <h3>New draft from the selected version</h3>
-          <label htmlFor="checkout-profile-create-name">Profile name</label>
+          <h3>{text.fromSelected}</h3>
+          <label htmlFor="checkout-profile-create-name">
+            {all.profileName}
+          </label>
           <input
             id="checkout-profile-create-name"
             value={props.createForm.name}
@@ -58,7 +64,7 @@ export function ProfileList(props: {
             autoComplete="off"
             required
           />
-          <label htmlFor="checkout-profile-create-id">Profile ID</label>
+          <label htmlFor="checkout-profile-create-id">{text.profileId}</label>
           <input
             id="checkout-profile-create-id"
             value={props.createForm.checkoutProfileId}
@@ -68,11 +74,9 @@ export function ProfileList(props: {
             autoComplete="off"
             required
           />
-          <small id="checkout-profile-create-help">
-            Use lowercase letters, numbers, underscores, and hyphens.
-          </small>
+          <small id="checkout-profile-create-help">{text.idHelp}</small>
           <button type="submit" disabled={props.busy}>
-            Create draft
+            {text.create}
           </button>
         </form>
       ) : null}
@@ -80,6 +84,7 @@ export function ProfileList(props: {
         {props.collection.profiles.map(
           renderProfileButton.bind(
             null,
+            all,
             props.selectedProfileId,
             props.collection,
             props.dispatch,
@@ -91,6 +96,7 @@ export function ProfileList(props: {
 }
 
 function renderProfileButton(
+  text: CheckoutText,
   selectedProfileId: string,
   collection: CheckoutProfileCollection,
   dispatch: ProfileListDispatch,
@@ -111,10 +117,12 @@ function renderProfileButton(
       key={summary.profile.checkoutProfileId}
     >
       <strong>{summary.profile.name}</strong>
-      <small>Revision {summary.profile.revision}</small>
+      <small>{text.revision(summary.profile.revision)}</small>
       <span>
         <ProfileState state={summary.profile.lifecycle.state} />
-        {activeCount > 0 ? <small>{activeCount} active</small> : null}
+        {activeCount > 0 ? (
+          <small>{text.versions.active(activeCount)}</small>
+        ) : null}
       </span>
     </button>
   );

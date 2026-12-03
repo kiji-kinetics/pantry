@@ -1,19 +1,20 @@
 {
   "brand": {
-    "company": "Purin",
-    "product": "Purin Pantry",
+    "company": "Kiji",
+    "product": "Kiji Pantry",
     "short_product": "Pantry",
     "agent": "Sous Chef",
-    "checkout": "Purin Checkout",
-    "gantry": "Purin Gantry",
-    "mitten": "Purin Mitten",
-    "host": "purin.io",
+    "checkout": "Kiji Checkout",
+    "gantry": "Kiji Gantry",
+    "mitten": "Kiji Mitten",
+    "host": "kiji.sh",
     "tagline": "モダンなベーカリーとカフェのためのOS。",
-    "wordmark_svg": "../purin-logo/purin-wordmark.svg",
+    "mark_svg": "kiji-mark.svg",
+    "wordmark_svg": "",
     "fonts_dir": "fonts"
   },
   "deck": {
-    "title": "Purin ストーリーボード",
+    "title": "Kiji ストーリーボード",
     "lang": "ja",
     "pitch_badge_label": "6枚ピッチ版",
     "page_label_format": "{num} · {label}",
@@ -27,17 +28,134 @@
       "layout": "cover",
       "pitch_cut_6": true,
       "pitch_label": "ストーリー",
-      "layer": "Purin Pantry · ベーカリーOS",
-      "kicker": "小さなベーカリーとカフェのために",
-      "headline": "Purin Pantry：モダンなベーカリーとカフェのためのOS。",
-      "body": "Sous Chefエージェントが、ショップ、受信箱、生産計画を運営します。重要な変更は、あなたの承認を待ちます。Purin Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化するのを助けます。東京の25 m²の店を2人で回すミカとケンも、18時に店を閉めます。",
+      "layer": "Kiji Pantry · ベーカリーOS",
+      "kicker": "誰もが歩いて行ける場所に、いいパン屋を",
+      "headline": "Kiji Pantry：モダンなベーカリーとカフェのためのOS。",
+      "body": "Sous Chefエージェントが、ショップ、受信箱、生産計画を運営します。重要な変更は、あなたの承認を待ちます。Kiji Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化するのを助けます。東京の25 m²の店を2人で回すミカとケンも、18時に店を閉めます。",
       "image": "images/slide-01-cover.jpg",
       "caption": "焼きたてのフィナンシェ、セイボリーパイ、ギフトボックス、ドリップ珈琲が並ぶ朝の作業台。",
       "pills": [
-        "Purin Pantry · 厨房＆カフェ運営",
+        "Kiji Pantry · 厨房＆カフェ運営",
         "Sous Chef · エージェント＆承認",
-        "Purin Checkout · レジ＆QR",
-        "Purin Gantry · スマートキッチン（今後）"
+        "Kiji Checkout · レジ＆QR",
+        "Kiji Gantry · スマートキッチン（今後）"
+      ]
+    },
+    {
+      "id": "invariants",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "変わらないこと",
+      "layer": "Kiji · 私たちの前提",
+      "kicker": "変わらないこと",
+      "tone": "caramel",
+      "headline": "技術がどう変わっても、この5つは変わらない。",
+      "body": "私たちは技術の流行ではなく、変わらないことの上に事業の前提を置きます。どれも100年前に正しく、100年後も正しいままです。",
+      "modules": [
+        {
+          "group": "01",
+          "name": "人は焼きたてを求める",
+          "detail": "パンや焼き菓子がいちばんおいしいのは、焼いてから数時間。物流がどれだけ進んでも、これは変わらない。"
+        },
+        {
+          "group": "02",
+          "name": "近くて、手の届く価格で",
+          "detail": "歩いて行けるパン屋は、工場のパンに勝る。毎日ぜいたくな価格を払える人は多くない。"
+        },
+        {
+          "group": "03",
+          "name": "仕事はきついまま",
+          "detail": "朝3時から立ち仕事、熱いオーブンのそば。なり手は減り、日本では後継者のいない店も多い。"
+        },
+        {
+          "group": "04",
+          "name": "食べ物は柔らかく、べたつき、ばらつく",
+          "detail": "生地が機械に扱いやすくなることはない。だから生地を扱える技術は、長く価値を持つ。"
+        },
+        {
+          "group": "05",
+          "name": "食べ物の向こうに、人がいてほしい",
+          "detail": "味、レシピ、カウンターの顔。お客さまが大切にするのはそこであり、人の手に残すべき部分でもある。"
+        }
+      ]
+    },
+    {
+      "id": "what-follows",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "そこから導かれること",
+      "layer": "Kiji · 私たちの仮説",
+      "kicker": "そこから導かれること",
+      "tone": "caramel",
+      "headline": "自動化が小さな店に収まれば、このトレードオフは消える。",
+      "body": "今は選ぶしかありません。焼きたてで近くの店は、人手がかかり、高く、少しずつ消えていく。安さを取れば、中央工場とトラック。自動化が工場の規模でしか成り立たないからです。",
+      "modules": [
+        {
+          "group": "今 · 焼きたて＆近く",
+          "name": "人手がかかり、高く、消えていく",
+          "detail": "歩いて行けるパン屋は、なり手の減る早朝の仕事に支えられている。"
+        },
+        {
+          "group": "今 · 安さ",
+          "name": "中央工場とトラック",
+          "detail": "手頃なパンは、遠くで焼かれて運ばれてくる。"
+        },
+        {
+          "group": "理由",
+          "name": "自動化は工場規模でしか成り立たない",
+          "detail": "今の機械やソフトウェアは、大きな生産ラインでしか元が取れない。"
+        },
+        {
+          "group": "Kiji",
+          "name": "小さな店に収まる自動化",
+          "detail": "焼きたて・近く・手頃な価格が、トレードオフでなくなる。ロボティクスは目的ではなく手段。",
+          "variant": "key"
+        }
+      ]
+    },
+    {
+      "id": "vision-mission",
+      "layout": "modules",
+      "pitch_cut_6": true,
+      "pitch_label": "ビジョンとミッション",
+      "layer": "Kiji · ビジョンとミッション",
+      "kicker": "100年ビジョン",
+      "tone": "custard",
+      "headline": "働き手が減る時代にも、街の食のクラフトを守り続ける。",
+      "body": "どの街角にも、無理のない営業時間で続く素晴らしいベーカリーやカフェがある社会へ。1人のシェフと25 m²の厨房に、エージェント運営とスマートキッチンセンサーの「中央ブレイン」を届け、朝4時の出勤と事務負担をなくします。",
+      "modules": [
+        {
+          "group": "ミッション · 今",
+          "name": "25 m²の厨房にひとつの中央ブレインを",
+          "detail": "夜勤、事務負担、手動の監視をパン職人から取り除き、レシピとお客さまを残す。",
+          "variant": "key"
+        },
+        {
+          "group": "今 · エージェント運営",
+          "name": "朝4時の出勤ゼロ",
+          "detail": "追跡管理された午後の仕込みと48〜72時間冷蔵が早朝出勤に代わる（Kiji Pantry）"
+        },
+        {
+          "group": "今 · エージェント運営",
+          "name": "事務負担の解消",
+          "detail": "注文・FIFO原価・仕入れ・メニュー・受信箱をSous Chefが回し、オーナーが承認（Kiji Pantry）"
+        },
+        {
+          "group": "次 · スマートキッチン計測",
+          "name": "ライブセンサー連携",
+          "detail": "まずオーブンカメラ（Artisan Eyes）や温度センサー、協働ロボットはその先（Kiji Gantry）",
+          "variant": "later"
+        },
+        {
+          "group": "職人に残す",
+          "name": "レシピ",
+          "detail": "味と技は人の手に"
+        },
+        {
+          "group": "職人に残す",
+          "name": "お客さま",
+          "detail": "カウンターの温かい顔"
+        }
       ]
     },
     {
@@ -45,7 +163,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "現場のリアル",
-      "layer": "Purin Pantry · 小さなベーカリーとカフェ",
+      "layer": "Kiji Pantry · 小さなベーカリーとカフェ",
       "kicker": "小さなベーカリーとカフェ · 2〜3人体制",
       "tone": "caramel",
       "headline": "現場のボトルネックと分断された注意力が、小さなベーカリーとカフェの成長を止める。",
@@ -76,11 +194,11 @@
       "layout": "modules",
       "pitch_cut_6": true,
       "pitch_label": "ひとつのシステム",
-      "layer": "Purin Pantry · 厨房とカフェの運営",
-      "kicker": "Purin Pantry · ひとつのシステム",
+      "layer": "Kiji Pantry · 厨房とカフェの運営",
+      "kicker": "Kiji Pantry · ひとつのシステム",
       "tone": "custard",
       "headline": "エージェントが動かすひとつのシステムが、バラバラな業務ツールを置き換える。",
-      "body": "Purin Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化しやすくします。厨房の自動化とカフェの運営管理をひとつにまとめ、Sous Chefエージェントがすべてのモジュールをまたいで働きます。仕入れ発注・返金・価格変更はオーナーの承認を待ちます。",
+      "body": "Kiji Pantryは、小さなベーカリーやカフェのオーナーが店を回し、業務を自動化しやすくします。厨房の自動化とカフェの運営管理をひとつにまとめ、Sous Chefエージェントがすべてのモジュールをまたいで働きます。仕入れ発注・返金・価格変更はオーナーの承認を待ちます。",
       "modules": [
         {
           "group": "Pantry",
@@ -90,7 +208,7 @@
         {
           "group": "Pantry",
           "name": "Orders & Register",
-          "detail": "Purin Checkoutで店頭・テーブルQR・オンライン注文。カードはSquare、KOMOJU、GMOと連携"
+          "detail": "Kiji Checkoutで店頭・テーブルQR・オンライン注文。カードはSquare、KOMOJU、GMOと連携"
         },
         {
           "group": "Pantry",
@@ -121,7 +239,7 @@
           "group": "Gantry · 今後",
           "name": "Smart kitchen",
           "detail": "まず厨房センサーと機器のレポート、その後に協働ロボットによる作業の自動化",
-          "later": true
+          "variant": "later"
         }
       ]
     },
@@ -130,7 +248,7 @@
       "layout": "split",
       "pitch_cut_6": true,
       "pitch_label": "朝4時ゼロ",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "課題 01 · 早朝4時の出勤",
       "tone": "custard",
       "headline": "早朝4時の起床を、追跡管理された午後の仕込みへ切り替える。",
@@ -157,7 +275,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "並列仕込み",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "課題 02 · 長時間の仕込み",
       "tone": "custard",
       "headline": "鍋へ直接計量し、IH・ミキサー・冷蔵庫を並列に動かす。",
@@ -184,7 +302,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "25gの再現性",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "課題 03 · バッチごとのブレ",
       "tone": "custard",
       "headline": "焦がし前180 gバターと1型25 g管理で、外カリ中しっとりを固定する。",
@@ -211,7 +329,7 @@
       "layout": "split",
       "pitch_cut_6": false,
       "pitch_label": "洗い物ゼロへ",
-      "layer": "Purin Pantry · Kitchen",
+      "layer": "Kiji Pantry · Kitchen",
       "kicker": "課題 04 · 洗い物の山",
       "tone": "custard",
       "headline": "最小ボウル順と自動洗浄スケジュールで、シンクの山をなくす。",
@@ -236,9 +354,9 @@
     {
       "id": "sous-chef",
       "layout": "split",
-      "pitch_cut_6": true,
+      "pitch_cut_6": false,
       "pitch_label": "Sous Chef",
-      "layer": "Purin Pantry · Sous Chef",
+      "layer": "Kiji Pantry · Sous Chef",
       "kicker": "承認つきエージェント · 属人化の解消",
       "tone": "custard",
       "headline": "ハンズフリーのSous Chefが時計を管理し、職人の基準をチームへ渡す。",
@@ -269,11 +387,11 @@
       "layout": "split",
       "pitch_cut_6": true,
       "pitch_label": "店頭＆ギフト",
-      "layer": "Purin Checkout · PantryのカフェPOS",
+      "layer": "Kiji Checkout · PantryのカフェPOS",
       "kicker": "最重要課題 · 廃棄ゼロと14時完売の解消",
       "tone": "custard",
       "headline": "店頭・QR・ギフト在庫を同期し、売れた分だけ焼きたてを回す。",
-      "body": "Purin Checkoutは、Purin Pantryの中でカフェのPOS会計を担います。レジ、テーブルQR注文、オンラインギフトを単一在庫で統合。棚が減り始めると次の少量焼成を提案し、最後の1個が売れると全チャネルを即座にSOLD OUTへ切り替えます。",
+      "body": "Kiji Checkoutは、Kiji Pantryの中でカフェのPOS会計を担います。レジ、テーブルQR注文、オンラインギフトを単一在庫で統合。棚が減り始めると次の少量焼成を提案し、最後の1個が売れると全チャネルを即座にSOLD OUTへ切り替えます。",
       "image": "images/slide-08-pantry-counter.jpg",
       "caption": "店頭在庫・テーブルQR・リボン掛けギフトボックスがリアルタイム同期。",
       "facts": [
@@ -299,12 +417,12 @@
       "id": "gantry-later",
       "layout": "split",
       "pitch_cut_6": false,
-      "pitch_label": "Purin Gantry（今後）",
-      "layer": "Purin Gantry · スマートキッチン＆ロボット · 今後",
+      "pitch_label": "Kiji Gantry（今後）",
+      "layer": "Kiji Gantry · スマートキッチン＆ロボット · 今後",
       "kicker": "今後の展開 · まずセンサー、次に協働ロボット",
       "tone": "caramel",
-      "headline": "Purin Gantryは次の段階。まずセンサー、その後に協働ロボット。",
-      "body": "現在はPantryが厨房の自動化とカフェの運営管理を担います。Purin Gantryは、その次に来るロボット＆スマートキッチンの層です。店頭在庫や冷蔵ロットを知らない単体ロボットはデモで止まるため、GantryはPantryがすでに持つ情報の上に作ります。",
+      "headline": "Kiji Gantryは次の段階。まずセンサー、次に協働ロボット。",
+      "body": "現在はPantryが厨房の自動化とカフェの運営管理を担います。Kiji Gantryは、その次に来るロボット＆スマートキッチンの層です。店頭在庫や冷蔵ロットを知らない単体ロボットはデモで止まるため、GantryはPantryがすでに持つ情報の上に作ります。",
       "image": "images/slide-09-gantry-and-mitten.jpg",
       "caption": "オーブンカメラと壁のタブレットがまずPantryへ報告。天井の協働ロボットは次の段階。",
       "facts": [
@@ -314,11 +432,15 @@
         },
         {
           "label": "2 · 協働ロボット",
-          "value": "天井設置の協働ロボットとPurin Mittenが、天板とオーブンの作業を担当"
+          "value": "天井設置の協働ロボットとKiji Mittenが、天板とオーブンの作業を担当"
         },
         {
           "label": "シミュレーション先行",
           "value": "各ロボット作業はMuJoCoで検証してから機材を購入"
+        },
+        {
+          "label": "なぜ生地から",
+          "value": "生地はいちばん難しい素材。Gantryが生地を扱えれば、ほとんどの生鮮食品が続く"
         }
       ]
     },
@@ -327,7 +449,7 @@
       "layout": "close",
       "pitch_cut_6": true,
       "pitch_label": "18時定時閉店",
-      "layer": "Purin Pantry · すべてのシフトを美しく終える",
+      "layer": "Kiji Pantry · すべてのシフトを美しく終える",
       "kicker": "日々の成果 · 18:00",
       "headline": "18時にCLOSEDを掲げる。明日の仕込みはもう冷蔵庫の中。",
       "body": "トレイはきれいに売り切れ、食洗機の最終サイクルも終了。日次の粗利精算が終わり、翌日の48時間冷蔵ロットは5 °Cで待機しています。ミカは定時に鍵を閉めて帰路につきます。",
@@ -357,33 +479,33 @@
       "layout": "economics",
       "pitch_cut_6": false,
       "pitch_label": "1号店と収益モデル",
-      "layer": "Purin 1号店 · 収益モデル",
+      "layer": "Kiji 1号店 · 収益モデル",
       "kicker": "2つの収益源 · まずソフトウェア事業",
       "tone": "caramel",
-      "headline": "収益源は2つ。自社ベーカリーカフェと、Purin PantryのSaaS。",
-      "body": "東京の25 m²の自社パティスリー＆カフェ（5.46 × 4.58 m）は、まずPurin Pantryを開発・実証する社内テストキッチンです。食品営業許可の取得後に、カフェとして営業します。その後、Pantryを他の小さなベーカリーやカフェへSaaSとして提供します。Cloudflare上で動くため、コストは利用量に応じて決まり、価格を低く保てます。",
+      "headline": "収益源は2つ。東京1号店と、3段階のKiji Pantry SaaS。",
+      "body": "東京の25 m²の自社ベーカリー＆カフェは、まずKiji Pantryを実証するテストキッチンとして稼働し、2027年7月に2人体制で開店します（24品目・粗利率69.8%）。SaaSは月額3,000円のCoreから、9,800円のSous Chef、29,800円のSmart Kitchenへ段階的に拡張します（国内約9.5万店のカフェ・洋菓子・パン市場）。",
       "image": "images/slide-11-flagship-studio.jpg",
       "caption": "2人で回すカフェカウンター、ギフト、厨房を25 m²に収めた東京1号店。",
       "metrics": [
         {
-          "value": "月額 約3,000円",
-          "label": "Pantry SaaS",
-          "detail": "競争力のある月額料金（約20ドル）＋従量課金。小さなベーカリーとカフェ向け"
+          "value": "¥3,000 / ¥9,800 / ¥29,800",
+          "label": "Pantry SaaS（月額）",
+          "detail": "Core 60%・Sous Chef 30%・Smart Kitchen 10%（平均月額 ¥7,720/店）"
         },
         {
-          "value": "25 m²",
-          "label": "1号店テストキッチン",
-          "detail": "全モジュールをまずここで実証。営業許可の取得後にカフェとして営業"
+          "value": "10 → 50 → 150店",
+          "label": "3年間の有料店舗目標",
+          "detail": "2027年6月課金開始。SaaS売上 23万円（1期）→ 278万円（2期）→ 926万円（3期）"
         },
         {
-          "value": "ギフト粗利",
-          "label": "店舗収益",
-          "detail": "店頭珈琲で集客し、オンライン＆手土産ボックスで利益を確保"
+          "value": "月商 180 → 270万円",
+          "label": "1号店カフェ売上",
+          "detail": "1日60→90人（客単価1,200円・粗利率69.8%）。年商 720万円（4か月）→ 3,240万円"
         },
         {
-          "value": "次の展開",
-          "label": "小さな飲食店",
-          "detail": "同じOSを他の小さな飲食店へ。Gantryのハードは今後"
+          "value": "営業利益 814 → 1,791万円",
+          "label": "2027年7月から単月黒字",
+          "detail": "開店月から資金収支黒字（+48.7万円/月）。2期 +814万円・3期 +1,791万円の営業利益"
         }
       ]
     }

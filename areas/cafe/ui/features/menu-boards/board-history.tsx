@@ -6,6 +6,9 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import "./board-history.css";
 
 /**
@@ -17,6 +20,52 @@ import "./board-history.css";
  */
 
 const VERSION_LABEL_LIMIT = 80;
+
+const MESSAGES = defineMessages({
+  en: {
+    menuHistory: "Menu history",
+    menu: "Menu",
+    versionSaved: "Version saved.",
+    nameVersion: "Name this version",
+    saveVersion: "Save version",
+    notLoaded: "The history could not be loaded. Try again.",
+    restored: (name: string, beforeRestore: string) =>
+      `Restored “${name}”. To undo it, restore “${beforeRestore}” at the top. Screens change when you publish.`,
+    restoring: "Restoring…",
+    published: (label: string) => `Published: ${label}`,
+    /** The names of the versions that Pantry saves itself. */
+    created: "Menu made",
+    beforeRestore: "Before a restore",
+    auto: "Saved automatically",
+    failure: {
+      role: "Only staff, admins and owners can save or restore a version.",
+      missing: "That version is no longer in the history.",
+      failed: "The history could not be changed. Try again.",
+    },
+  },
+  ja: {
+    menuHistory: "メニューの履歴",
+    menu: "メニュー",
+    versionSaved: "版を保存しました。",
+    nameVersion: "この版に名前を付ける",
+    saveVersion: "版を保存",
+    notLoaded: "履歴を読み込めませんでした。もう一度お試しください。",
+    restored: (name, beforeRestore) =>
+      `「${name}」を復元しました。元に戻すには、いちばん上の「${beforeRestore}」を復元してください。画面は公開したときに変わります。`,
+    restoring: "復元中…",
+    published: (label) => `公開: ${label}`,
+    created: "メニューを作成",
+    beforeRestore: "復元する前",
+    auto: "自動保存",
+    failure: {
+      role: "版を保存・復元できるのはスタッフ、管理者、オーナーだけです。",
+      missing: "その版は履歴にもうありません。",
+      failed: "履歴を変更できませんでした。もう一度お試しください。",
+    },
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
 
 type HistoryState =
   | Readonly<{ kind: "loading" }>
@@ -31,6 +80,8 @@ export function BoardHistoryPanel(props: Readonly<{
   documentRevision: number | null;
   onClose: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const path = controlPath(props.organisationId, `menu-boards/${encodeURIComponent(props.boardId)}/versions`);
   const [history, setHistory] = React.useState<HistoryState>({ kind: "loading" });
   const [label, setLabel] = React.useState("");
@@ -54,43 +105,43 @@ export function BoardHistoryPanel(props: Readonly<{
       setMessage({ kind: "done", text: done });
       return true;
     }
-    setMessage({ kind: "failed", text: answered.message });
+    setMessage({ kind: "failed", text: messages.failure[answered.failure] });
     return false;
   };
   const versions = history.kind === "ready" ? history.versions : [];
-  return <aside className="menu-boards-drawer menu-board-history" aria-label="Menu history">
+  return <aside className="menu-boards-drawer menu-board-history" aria-label={messages.menuHistory}>
     <header>
       <div>
-        <span>Menu</span>
-        <h3>History</h3>
+        <span>{messages.menu}</span>
+        <h3>{shared.history}</h3>
       </div>
-      <button type="button" className="secondary" onClick={props.onClose}>Done</button>
+      <button type="button" className="secondary" onClick={props.onClose}>{shared.done}</button>
     </header>
     {props.editable ? <form
       className="menu-board-history-save"
       onSubmit={(event) => {
         event.preventDefault();
-        void run("save", path, { label: label.trim() }, "Version saved.").then((saved) => {
+        void run("save", path, { label: label.trim() }, messages.versionSaved).then((saved) => {
           if (saved) setLabel("");
         });
       }}
     >
       <label>
-        <span>Name this version</span>
-        <input value={label} maxLength={VERSION_LABEL_LIMIT} onChange={(event) => setLabel(event.target.value)} placeholder="Morning menu" />
+        <span>{messages.nameVersion}</span>
+        <input value={label} maxLength={VERSION_LABEL_LIMIT} onChange={(event) => setLabel(event.target.value)} placeholder={shared.exampleMenuName} />
       </label>
-      <button type="submit" className="secondary" disabled={busy !== null || label.trim().length === 0}>Save version</button>
+      <button type="submit" className="secondary" disabled={busy !== null || label.trim().length === 0}>{messages.saveVersion}</button>
     </form> : null}
     {message === null ? null : <p className={message.kind === "failed" ? "description-draft-error" : "content-studio-published"} role={message.kind === "failed" ? "alert" : "status"}>
       {message.text}
     </p>}
-    {history.kind === "failed" ? <p className="description-draft-error" role="alert">The history could not be loaded. Try again.</p> : null}
+    {history.kind === "failed" ? <p className="description-draft-error" role="alert">{messages.notLoaded}</p> : null}
     <ol className="menu-board-history-list">
       {versions.map((version) => <li key={version.versionId} data-version-kind={version.kind}>
         <div>
-          <strong>{versionName(version)}</strong>
+          <strong>{versionName(version, messages)}</strong>
           <span>
-            {formatTime(version.createdAt)}
+            {formatBoardTime(version.createdAt)}
             {version.createdBy === null ? "" : ` · ${version.createdBy}`}
           </span>
         </div>
@@ -98,33 +149,33 @@ export function BoardHistoryPanel(props: Readonly<{
           type="button"
           className="secondary"
           disabled={busy !== null}
-          aria-label={`Restore ${versionName(version)}`}
+          aria-label={shared.restoreNamed(versionName(version, messages))}
           onClick={() => void run(
             version.versionId,
             `${path}/${encodeURIComponent(version.versionId)}/restore`,
             {},
-            `Restored “${versionName(version)}”. To undo it, restore “Before a restore” at the top. Screens change when you publish.`,
+            messages.restored(versionName(version, messages), messages.beforeRestore),
           )}
         >
-          {busy === version.versionId ? "Restoring…" : "Restore"}
+          {busy === version.versionId ? messages.restoring : shared.restore}
         </button> : null}
       </li>)}
     </ol>
   </aside>;
 }
 
-function versionName(version: MenuBoardVersionSummary): string {
+function versionName(version: MenuBoardVersionSummary, messages: Messages): string {
   switch (version.kind) {
     case "named":
       return version.label;
     case "published":
-      return `Published: ${version.label}`;
+      return messages.published(version.label);
     case "created":
-      return "Menu made";
+      return messages.created;
     case "before_restore":
-      return "Before a restore";
+      return messages.beforeRestore;
     case "auto":
-      return "Saved automatically";
+      return messages.auto;
     default:
       return version.kind satisfies never;
   }
@@ -132,7 +183,7 @@ function versionName(version: MenuBoardVersionSummary): string {
 
 type VersionResponse =
   | Readonly<{ ok: true; versions: readonly MenuBoardVersionSummary[] }>
-  | Readonly<{ ok: false; message: string }>;
+  | Readonly<{ ok: false; failure: keyof Messages["failure"] }>;
 
 async function versionRequest(path: string, method: "GET" | "POST", body?: unknown): Promise<VersionResponse> {
   const answer = await controlAnswer(method === "GET" ? controlRead(path) : controlWrite(path, method, body));
@@ -142,14 +193,8 @@ async function versionRequest(path: string, method: "GET" | "POST", body?: unkno
   const code = isRecord(raw) ? raw.error : undefined;
   return {
     ok: false,
-    message: code === "organisation_role_insufficient"
-      ? "Only staff, admins and owners can save or restore a version."
-      : code === "menu_board_version_missing"
-        ? "That version is no longer in the history."
-        : "The history could not be changed. Try again.",
+    failure: code === "organisation_role_insufficient"
+      ? "role"
+      : code === "menu_board_version_missing" ? "missing" : "failed",
   };
-}
-
-function formatTime(at: number): string {
-  return new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }

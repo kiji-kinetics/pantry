@@ -21,6 +21,8 @@ import type {
   ProjectReference,
 } from "@kiji-kinetics/control-api";
 import type { State } from "./route";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { chatText } from "./chat-messages";
 
 export type ThreadPreview = {
   readonly id: ConversationId;
@@ -86,7 +88,12 @@ export function timelineEventHasId(eventId: string, event: ChatTimelineView): bo
 }
 export function formatUsage(usage: ChatTurnUsage | null): string {
   if (usage === null) return "";
-  return `Usage · ${usage.inputTokens.toLocaleString()} input · ${usage.outputTokens.toLocaleString()} output · ${usage.totalTokens.toLocaleString()} total`;
+  const locale = portalLocale();
+  return chatText().composer.usage(
+    usage.inputTokens.toLocaleString(locale),
+    usage.outputTokens.toLocaleString(locale),
+    usage.totalTokens.toLocaleString(locale),
+  );
 }
 export function renderOperation(text: string): React.ReactNode {
   return <li key={text}>{text}</li>;
@@ -263,7 +270,11 @@ export function totalFileBytes(total: number, file: File): number {
   return total + file.size;
 }
 export function chatAttachmentLimits(): string {
-  return `Attach up to ${MESSAGE_ATTACHMENT_POLICY.maxFilesPerMessage} non-empty files, ${MESSAGE_ATTACHMENT_POLICY.maxFileBytes / (1024 * 1024)} MiB each and ${MESSAGE_ATTACHMENT_POLICY.maxBatchBytes / (1024 * 1024)} MiB total.`;
+  return chatText().composer.attachLimits(
+    MESSAGE_ATTACHMENT_POLICY.maxFilesPerMessage,
+    MESSAGE_ATTACHMENT_POLICY.maxFileBytes / (1024 * 1024),
+    MESSAGE_ATTACHMENT_POLICY.maxBatchBytes / (1024 * 1024),
+  );
 }
 
 export function renderChatAttachmentPart(part: ChatAttachmentView): React.ReactNode {

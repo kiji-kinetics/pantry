@@ -5,6 +5,8 @@ import {
   CanvasMenu as SharedCanvasMenu,
 } from "@kiji-kinetics/ui/canvas-chrome";
 import type { CanvasChrome } from "@kiji-kinetics/ui/console-tools";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./canvas-chrome.css";
 
 /**
@@ -24,11 +26,12 @@ export function CanvasMenu(
     onAllBoards: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(MENU_BOARD_MESSAGES);
   return (
     <SharedCanvasMenu
       className="menu-board-float menu-board-canvas-menu"
       chrome={props.chrome}
-      label="Menus"
+      label={messages.menus}
       title={props.title}
       sections={[
         {
@@ -36,13 +39,13 @@ export function CanvasMenu(
           items: [
             {
               id: "new-board",
-              label: "New menu",
+              label: messages.newMenu,
               icon: <Plus size={16} aria-hidden="true" />,
               onSelect: props.onNewBoard,
             },
             {
               id: "all-boards",
-              label: "All menus",
+              label: messages.allMenus,
               icon: <LayoutGrid size={16} aria-hidden="true" />,
               onSelect: props.onAllBoards,
             },

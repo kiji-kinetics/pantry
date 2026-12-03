@@ -26,22 +26,39 @@ import {
   type TimeLanesSection,
 } from "@kiji-kinetics/ui/index";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 // What expires and what arrives: each lot on its expiry date and each open
 // purchase on its delivery date. The rows are the ones the page's search,
 // location and category keep, so the timeline and the list show the same stock.
 
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "expired", name: "Expired", emphasis: true },
-  { key: "late", name: "Late deliveries", emphasis: true },
-  { key: "expires", name: "Expires", emphasis: false },
-  { key: "arrives", name: "Arrives", emphasis: false },
-];
+function sections(
+  names: StockText["timeline"]["sections"],
+): readonly TimeLanesSection[] {
+  return [
+    { key: "expired", name: names.expired, emphasis: true },
+    { key: "late", name: names.late, emphasis: true },
+    { key: "expires", name: names.expires, emphasis: false },
+    { key: "arrives", name: names.arrives, emphasis: false },
+  ];
+}
+
+/** The words of the lanes, and the name of a stock read's unit. */
+type LaneText = Readonly<{
+  timeline: StockText["timeline"];
+  receivedOf: StockText["purchases"]["receivedOf"];
+  end: string;
+  stockQuantity: (text: string) => string;
+}>;
 
 type Dated = Readonly<{ item: TimeLanesItem; at: number; overdue: boolean }>;
 
 /** Lots that still hold stock, on the day that they expire. */
 function lotEvents(
+  text: LaneText,
   rows: readonly StockRow[],
   now: number,
   onOpen: (rowId: string) => void,
@@ -69,10 +86,13 @@ function lotEvents(
             end: at,
             title: `${row.name} · ${lot.code}`,
             untitled: false,
-            suffix: lot.remaining,
+            suffix: text.stockQuantity(lot.remaining),
             suffixTone: overdue ? ("red" as const) : ("grey" as const),
             tone,
-            avatar: { tone, letter: overdue ? "!" : "E" },
+            avatar: {
+              tone,
+              letter: overdue ? "!" : text.timeline.letters.expires,
+            },
             waits: [],
             parent: null,
             muted: false,
@@ -81,12 +101,18 @@ function lotEvents(
               steps: [
                 {
                   at,
-                  text: `${overdue ? "Expired" : "Expires"} · ${lot.remaining} left`,
+                  text: text.timeline.lotLeft(
+                    overdue,
+                    text.stockQuantity(lot.remaining),
+                  ),
                   tone: overdue ? ("failed" as const) : ("wait" as const),
                 },
               ],
               note: null,
-              action: { label: "Open item", run: () => onOpen(row.id) },
+              action: {
+                label: text.timeline.openItem,
+                run: () => onOpen(row.id),
+              },
             },
           },
         },
@@ -97,6 +123,7 @@ function lotEvents(
 
 /** Open purchases that have a delivery date, on that date. */
 function deliveryEvents(
+  text: LaneText,
   rows: readonly StockRow[],
   deliveries: readonly InventoryDelivery[],
   now: number,
@@ -126,10 +153,13 @@ function deliveryEvents(
           end: at,
           title: row.name,
           untitled: false,
-          suffix: delivery.required,
+          suffix: text.stockQuantity(delivery.required),
           suffixTone: overdue ? ("red" as const) : ("grey" as const),
           tone,
-          avatar: { tone, letter: overdue ? "!" : "A" },
+          avatar: {
+            tone,
+            letter: overdue ? "!" : text.timeline.letters.arrives,
+          },
           waits: [],
           parent: null,
           muted: false,
@@ -138,12 +168,20 @@ function deliveryEvents(
             steps: [
               {
                 at,
-                text: overdue ? "Was due" : "Due to arrive",
+                text: overdue
+                  ? text.timeline.wasDue
+                  : text.timeline.dueToArrive,
                 tone: overdue ? ("failed" as const) : ("info" as const),
               },
             ],
-            note: `${delivery.received} received of ${delivery.required} requested.`,
-            action: { label: "Open item", run: () => onOpen(row.id) },
+            note: `${text.receivedOf(
+              text.stockQuantity(delivery.received),
+              text.stockQuantity(delivery.required),
+            )}${text.end}`,
+            action: {
+              label: text.timeline.openItem,
+              run: () => onOpen(row.id),
+            },
           },
         },
       },
@@ -160,12 +198,21 @@ function StockLanes(props: {
   readonly notice?: React.ReactNode;
 }): React.ReactNode {
   const { control, clock, rows, deliveries, onOpen } = props;
+  const language = useLanguage();
+  const stock = STOCK_MESSAGES[language];
+  const words = stock.timeline;
+  const text: LaneText = {
+    timeline: words,
+    receivedOf: stock.purchases.receivedOf,
+    end: stock.purchases.end,
+    stockQuantity: COMMERCE_MESSAGES[language].stockQuantity,
+  };
   const { period } = control;
   const [range, setRange] = usePeriodRange(period);
   const now = nowIn(period, clock);
   const events = [
-    ...lotEvents(rows, clock, onOpen),
-    ...deliveryEvents(rows, deliveries.entries, clock, onOpen),
+    ...lotEvents(text, rows, clock, onOpen),
+    ...deliveryEvents(text, rows, deliveries.entries, clock, onOpen),
   ];
   const shown = events.filter(
     (event) => event.at >= period.from && event.at < period.to,
@@ -199,52 +246,43 @@ function StockLanes(props: {
       onFit={() => setRange(null)}
       summary={
         <>
+          <span>{words.expireCount(<b>{expiring}</b>, expiring)}</span>
           <span>
-            <b>{expiring}</b> {expiring === 1 ? "expires" : "expire"}
-          </span>
-          <span>
-            <b>{count("arrives")}</b>{" "}
-            {count("arrives") === 1 ? "arrives" : "arrive"}
+            {words.arriveCount(<b>{count("arrives")}</b>, count("arrives"))}
           </span>
           {count("late") > 0 ? (
             <span className="time-lanes-summary-failed">
-              <b>{count("late")}</b> late
+              {words.lateCount(<b>{count("late")}</b>)}
             </span>
           ) : null}
           {earlier > 0 ? (
             <span className="time-lanes-summary-failed">
-              <b>{earlier}</b> overdue from earlier
+              {words.earlierCount(<b>{earlier}</b>)}
             </span>
           ) : null}
           {undated > 0 ? (
-            <span>
-              <b>{undated}</b> with no delivery date
-            </span>
+            <span>{words.undatedCount(<b>{undated}</b>)}</span>
           ) : null}
         </>
       }
       notices={props.notice}
       notes={
         deliveries.truncated ? (
-          <TimeLanesNote>
-            There are more open purchases than one view shows, so some
-            deliveries are not on this timeline.
-          </TimeLanesNote>
+          <TimeLanesNote>{words.truncated}</TimeLanesNote>
         ) : null
       }
       empty={
         items.length === 0
           ? {
-              title: `Nothing expires or arrives ${periodWords(period)}`,
-              detail:
-                "A lot with an expiry date and a purchase with a delivery date show here.",
+              title: words.emptyTitle(periodWords(period)),
+              detail: words.emptyDetail,
             }
           : null
       }
     >
       <TimeLanes
-        label="Lots that expire and purchases that arrive"
-        sections={SECTIONS}
+        label={words.label}
+        sections={sections(words.sections)}
         items={items}
         bounds={[period.from, period.to]}
         now={now}
@@ -253,9 +291,17 @@ function StockLanes(props: {
         legend={
           <TimeLanesKey
             owners={[
-              { tone: "coral", letter: "E", name: "Expires" },
-              { tone: "blue", letter: "A", name: "Arrives" },
-              { tone: "red", letter: "!", name: "Needs a person" },
+              {
+                tone: "coral",
+                letter: words.letters.expires,
+                name: words.sections.expires,
+              },
+              {
+                tone: "blue",
+                letter: words.letters.arrives,
+                name: words.sections.arrives,
+              },
+              { tone: "red", letter: "!", name: words.needsPerson },
             ]}
             link={null}
           />
@@ -277,6 +323,8 @@ export function StockTimeline(props: {
   readonly onOpen: (rowId: string) => void;
 }): React.ReactNode {
   const { organisationId } = props;
+  const words = STOCK_MESSAGES[useLanguage()].timeline;
+  const common = useMessages(COMMON_MESSAGES);
   const control = usePeriod(Date.now(), "week");
   const [loaded, setLoaded] = React.useState<Loaded>({ kind: "loading" });
   const request = React.useRef(0);
@@ -296,19 +344,18 @@ export function StockTimeline(props: {
   React.useEffect(() => {
     void load();
   }, [load]);
-  if (loaded.kind === "loading")
-    return <PageSkeleton label="Loading the deliveries" />;
+  if (loaded.kind === "loading") return <PageSkeleton label={words.loading} />;
   if (loaded.kind === "failed")
     return (
       <RecoverableError
-        message="The deliveries could not be read."
+        message={words.failed}
         action={
           <button
             className="secondary"
             type="button"
             onClick={() => void load()}
           >
-            Try again
+            {common.tryAgain}
           </button>
         }
       />
@@ -327,9 +374,7 @@ export function StockTimeline(props: {
       onOpen={props.onOpen}
       notice={
         loaded.deliveries.kind === "unavailable" ? (
-          <TimeLanesNote>
-            Purchasing data is unavailable, so this timeline shows only lots.
-          </TimeLanesNote>
+          <TimeLanesNote>{words.purchasingUnavailable}</TimeLanesNote>
         ) : null
       }
     />

@@ -18,6 +18,37 @@ import type {
   CommerceEntityType,
   CustomCommerceEntityRef,
 } from "@kiji-kinetics/commerce-contracts";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const SCENARIO_READ_TEXT = defineMessages({
+  en: {
+    notFound:
+      "No complete scenario copy was found. Check the entity ID and your workspace access.",
+    noConnection:
+      "This scenario is missing its procedure connection. Retry the original save to finish it.",
+    unsupported: "This scenario has an unsupported procedure connection.",
+    invalidInputs:
+      "The saved scenario inputs are invalid. Your current replay is unchanged.",
+    stale:
+      "This scenario is stale because its procedure or equipment changed. Load the current procedure and save a new copy. The current replay is unchanged.",
+    mismatch:
+      "This scenario's inputs do not match its referenced procedure. Your current replay is unchanged.",
+  },
+  ja: {
+    notFound:
+      "完全なシナリオのコピーが見つかりません。エンティティIDとワークスペースのアクセス権を確認してください。",
+    noConnection:
+      "このシナリオには手順とのつながりがありません。保存を完了するには、元の保存を再試行してください。",
+    unsupported: "このシナリオの手順とのつながりには対応していません。",
+    invalidInputs:
+      "保存したシナリオの条件が無効です。現在の再生は変わりません。",
+    stale:
+      "手順か設備が変わったため、このシナリオは古くなっています。現在の手順を読み込み、新しいコピーを保存してください。現在の再生は変わりません。",
+    mismatch:
+      "このシナリオの条件は参照する手順と一致しません。現在の再生は変わりません。",
+  },
+});
 
 export type ScenarioChoice = Readonly<{
   reference: CustomCommerceEntityRef;
@@ -144,18 +175,14 @@ export async function readScenario(
     scenarioEntity.bind(null, reference.entityId),
   );
   if (!entity || !isCustomCommerceEntity(entity) || graph.nextCursor !== null) {
-    return invalid(
-      "No complete scenario copy was found. Check the entity ID and your workspace access.",
-    );
+    return invalid(SCENARIO_READ_TEXT[portalLanguage()].notFound);
   }
   const links = graph.relationships.filter(
     scenarioLink.bind(null, reference.entityId),
   );
   const link = links[0];
   if (links.length !== 1 || link === undefined) {
-    return invalid(
-      "This scenario is missing its procedure connection. Retry the original save to finish it.",
-    );
+    return invalid(SCENARIO_READ_TEXT[portalLanguage()].noConnection);
   }
   if (
     link.origin !== "custom" ||
@@ -163,13 +190,11 @@ export async function readScenario(
     link.target.origin !== "custom" ||
     link.target.typeId !== "bakery_procedure"
   ) {
-    return invalid("This scenario has an unsupported procedure connection.");
+    return invalid(SCENARIO_READ_TEXT[portalLanguage()].unsupported);
   }
   const copy = scenarioFromEntity(entity, link.target.entityId);
   if (copy === null) {
-    return invalid(
-      "The saved scenario inputs are invalid. Your current replay is unchanged.",
-    );
+    return invalid(SCENARIO_READ_TEXT[portalLanguage()].invalidInputs);
   }
   const result = await readProcedure(
     organisationId,
@@ -182,15 +207,11 @@ export async function readScenario(
   if (
     (await bakeryFingerprint(result.procedure.revisionKey)) !== copy.fingerprint
   ) {
-    return invalid(
-      "This scenario is stale because its procedure or equipment changed. Load the current procedure and save a new copy. The current replay is unchanged.",
-    );
+    return invalid(SCENARIO_READ_TEXT[portalLanguage()].stale);
   }
   for (const field of fields) {
     if (copy.settings[field.key] !== result.procedure.settings[field.key]) {
-      return invalid(
-        "This scenario's inputs do not match its referenced procedure. Your current replay is unchanged.",
-      );
+      return invalid(SCENARIO_READ_TEXT[portalLanguage()].mismatch);
     }
   }
   return { kind: "ready", copy, procedure: result.procedure };

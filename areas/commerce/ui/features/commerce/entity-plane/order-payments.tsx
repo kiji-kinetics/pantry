@@ -1,13 +1,15 @@
 import React from "react";
 import { toast } from "sonner";
 import type { OrderPaymentView } from "@kiji-kinetics/control-api";
-import { paymentMethodLabel } from "@kiji-kinetics/control-api/portal/payment-accounts";
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 import { Button, useLatestRead } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { readOrderPayments } from "../../orders/requests";
 import { ProviderRefundDialog } from "../../orders/order-review-dialogs";
+import { ORDERS_MESSAGES, type OrdersText } from "../../orders/orders-messages";
+import { paymentMethodName } from "../../payment-accounts/method-names";
 
 /**
  * The payments of a Kiji Checkout order (Plan 98): how the buyer paid, what
@@ -25,6 +27,8 @@ export function OrderPaymentsSection(
   }>,
 ): React.ReactNode {
   const { organisationId, orderId } = props;
+  const text = useMessages(ORDERS_MESSAGES);
+  const words = text.payments;
   const reader = React.useCallback(
     (signal: AbortSignal) => readOrderPayments(organisationId, orderId, signal),
     [organisationId, orderId],
@@ -35,11 +39,9 @@ export function OrderPaymentsSection(
   );
   if (read.kind !== "ready")
     return read.kind === "failed" ? (
-      <section className="commerce-dossier-section" aria-label="Payment">
-        <h3>Payment</h3>
-        <p className="empty-state commerce-empty">
-          The payment could not be read.
-        </p>
+      <section className="commerce-dossier-section" aria-label={text.payment}>
+        <h3>{text.payment}</h3>
+        <p className="empty-state commerce-empty">{words.notRead}</p>
       </section>
     ) : null;
   const view = read.value;
@@ -48,27 +50,27 @@ export function OrderPaymentsSection(
   const proposed = (action: CommerceActionRecord): void => {
     setRecording(null);
     props.onActionProposed?.(action);
-    toast.success("Sent for approval. An owner or admin approves it.");
+    toast.success(text.sentForApproval);
   };
   return (
     <section
       className="commerce-dossier-section"
       aria-labelledby="commerce-order-payments-title"
     >
-      <h3 id="commerce-order-payments-title">Payment</h3>
+      <h3 id="commerce-order-payments-title">{text.payment}</h3>
       <dl className="commerce-facts">
         {view.payments.map((payment) => (
           <React.Fragment key={payment.paymentId}>
             <div>
-              <dt>Paid with</dt>
+              <dt>{words.paidWith}</dt>
               <dd>
                 {payment.method === null
-                  ? "In person"
-                  : paymentMethodLabel(payment.method)}
+                  ? words.inPerson
+                  : paymentMethodName(payment.method)}
               </dd>
             </div>
             <div>
-              <dt>Amount</dt>
+              <dt>{words.amount}</dt>
               <dd className="commerce-numeric">
                 {formatMoneyMinor(
                   payment.amount.amountMinor,
@@ -77,12 +79,12 @@ export function OrderPaymentsSection(
               </dd>
             </div>
             <div>
-              <dt>State</dt>
-              <dd>{paymentStateLabel(payment.state)}</dd>
+              <dt>{words.state}</dt>
+              <dd>{paymentStateLabel(text, payment.state)}</dd>
             </div>
             {payment.refundedMinor === 0 ? null : (
               <div>
-                <dt>Refunded</dt>
+                <dt>{words.refunded}</dt>
                 <dd className="commerce-numeric">
                   {formatMoneyMinor(
                     payment.refundedMinor,
@@ -95,7 +97,7 @@ export function OrderPaymentsSection(
         ))}
         {view.providerRefunds.map((refund) => (
           <div key={refund.reference}>
-            <dt>KOMOJU refund</dt>
+            <dt>{words.komojuRefund}</dt>
             <dd>
               <bdi>{refund.reference}</bdi> ·{" "}
               {formatMoneyMinor(
@@ -116,7 +118,7 @@ export function OrderPaymentsSection(
                 key={payment.paymentId}
                 onClick={() => setRecording(payment)}
               >
-                Record a refund made in KOMOJU
+                {text.recordKomojuRefund}
               </Button>
             ))}
         </div>
@@ -140,20 +142,16 @@ export function OrderPaymentsSection(
 }
 
 /** The state of a payment in the words of the order page. */
-function paymentStateLabel(state: string): string {
+function paymentStateLabel(text: OrdersText, state: string): string {
+  const states = text.payments.states;
   switch (state) {
     case "captured":
-      return "Paid";
     case "partially_refunded":
-      return "Partly refunded";
     case "refunded":
-      return "Refunded";
     case "authorized":
-      return "Authorized, not taken yet";
     case "pending":
-      return "Waiting";
     case "failed":
-      return "Failed";
+      return states[state];
     default:
       return state;
   }

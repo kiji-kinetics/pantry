@@ -25,6 +25,7 @@ import {
   PageSkeleton,
   RecoverableError,
   StatusChip,
+  type StatusChipStatus,
 } from "@kiji-kinetics/ui/page-components";
 import {
   evalErrorMessage,
@@ -67,6 +68,161 @@ import { openCandidate } from "./model";
 import { RecordClose } from "./record-close";
 import type { SeenRecords } from "./seen";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { BRAIN_MESSAGES } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    contactsFailed:
+      "Pantry could not read the verified contacts of this mailbox. You can change a scenario and keep its sender.",
+    savedForReview:
+      "Saved for review. Runs keep the reviewed scenarios until someone accepts the change.",
+    runStarted: "The run started. Results appear here when it finishes.",
+    runCancelled:
+      "The run was cancelled. A scenario that had started runs to its end.",
+    memoryAccepted:
+      "Accepted. The agent now uses the proposed memory where it applies.",
+    decided: {
+      accept: "Accepted. Runs now use these scenarios and expected results.",
+      reject: "Declined. Nothing changed for runs.",
+      revoke: "Revoked. This eval is no longer run.",
+    } satisfies Record<EvalDecision, string>,
+    loading: "Loading evals",
+    evals: "Evals",
+    evalDetails: "Eval details",
+    closeEval: "Close this eval",
+    evalUnavailable: "This eval is not available to you.",
+    noEvals: "No evals yet",
+    noEvalsDetail:
+      "When you correct an email reply, the agent may propose an eval with the memory it learned. It appears here for review.",
+    triesReplies:
+      "Tries the replies of one mailbox agent. No email is drafted or sent.",
+    proposedChange: "Proposed change",
+    runsKeepReviewed:
+      "Runs keep the reviewed scenarios until someone accepts this change.",
+    behaviourUnderTest: "Behaviour under test",
+    mustStayTheSame: "Must stay the same",
+    arrives: "Arrives",
+    expected: "Expected",
+    theMessage: "The message",
+    acceptScenarios: "Accept these scenarios",
+    acceptChange: "Accept the change",
+    editScenariosFirst: "Edit scenarios first",
+    revokeEval: "Revoke this eval",
+    editScenarios: "Edit scenarios",
+    runsOf: (title: string) => `Runs of ${title}`,
+    runs: "Runs",
+    loadingRuns: "Loading runs.",
+    noRun: "No run yet.",
+    noCandidate: "None. Run with the memory in use only.",
+    models: "Models to run on",
+    compareWith: "Compare with a proposed memory",
+    runNote:
+      "A run uses the token budget of the mailbox. A model that is not set up shows as “Could not run”. Kiji Pantry never moves a scenario to another model.",
+    run: "Run",
+    started: (time: string, progress: string | null) =>
+      `Started ${time}${progress === null ? "." : `. ${progress}.`}`,
+    cancelRun: "Cancel the run",
+    openExecution: "Open its execution",
+    routeName: (route: string) => `${route}. `,
+    cellLabel: (route: string, configuration: string) =>
+      `${route}, ${configuration.toLowerCase()}`,
+    comparedCaption: "The same request, with and without the proposed memory",
+    currentCaption: "The same request, with the memory in use",
+    scenario: "Scenario",
+    oneObservation:
+      "A model can answer the same request differently. One run is one observation, not a proof.",
+    acceptMemory: "Accept the proposed memory",
+    criteriaMet: (met: number, total: number) => `${met} of ${total}`,
+    withCriteria: (status: string, met: string) => `${status} · ${met}`,
+    runResult: "Run result",
+    taskMeta: (scenario: string, route: string, configuration: string) =>
+      `${scenario} · ${route} · ${configuration.toLowerCase()}`,
+    whatTheAgentDid: "What the agent did",
+    outcome: (outcome: string) => `${outcome}.`,
+    met: "Met",
+    notMet: "Not met",
+  },
+  ja: {
+    contactsFailed:
+      "Pantry はこのメールボックスの確認済みの連絡先を読み込めませんでした。シナリオを変更しても、送信者はそのまま残ります。",
+    savedForReview:
+      "確認用に保存しました。変更が承認されるまで、実行には確認済みのシナリオを使います。",
+    runStarted: "実行を開始しました。終わると、ここに結果が表示されます。",
+    runCancelled:
+      "実行をキャンセルしました。すでに始まったシナリオは最後まで実行されます。",
+    memoryAccepted:
+      "承認しました。エージェントは該当する場面で、提案されたメモリーを使います。",
+    decided: {
+      accept:
+        "承認しました。今後の実行では、このシナリオと期待する結果を使います。",
+      reject: "却下しました。実行には何も変更はありません。",
+      revoke: "取り消しました。このテストは実行されなくなります。",
+    },
+    loading: "テストを読み込んでいます",
+    evals: "テスト",
+    evalDetails: "テストの詳細",
+    closeEval: "このテストを閉じる",
+    evalUnavailable: "このテストは表示できません。",
+    noEvals: "テストはまだありません",
+    noEvalsDetail:
+      "メールの返信を修正すると、エージェントが学んだメモリーとともにテストを提案することがあります。提案はここに表示され、確認を待ちます。",
+    triesReplies:
+      "1つのメールボックスのエージェントの返信を試します。メールの下書きも送信もしません。",
+    proposedChange: "提案された変更",
+    runsKeepReviewed:
+      "この変更が承認されるまで、実行には確認済みのシナリオを使います。",
+    behaviourUnderTest: "テストする動作",
+    mustStayTheSame: "変わってはいけない動作",
+    arrives: "受信日時",
+    expected: "期待する結果",
+    theMessage: "メッセージ",
+    acceptScenarios: "このシナリオを承認",
+    acceptChange: "変更を承認",
+    editScenariosFirst: "先にシナリオを編集",
+    revokeEval: "このテストを取り消す",
+    editScenarios: "シナリオを編集",
+    runsOf: (title) => `${title}の実行`,
+    runs: "実行",
+    loadingRuns: "実行を読み込んでいます。",
+    noRun: "まだ実行はありません。",
+    noCandidate: "なし。使用中のメモリーだけで実行します。",
+    models: "実行するモデル",
+    compareWith: "提案中のメモリーと比べる",
+    runNote:
+      "実行には、メールボックスのトークンの予算を使います。未設定のモデルは「実行できません」と表示されます。Kiji Pantry がシナリオを別のモデルに移すことはありません。",
+    run: "実行",
+    started: (time, progress) =>
+      `開始: ${time}${progress === null ? "" : `。${progress}`}`,
+    cancelRun: "実行をキャンセル",
+    openExecution: "実行の記録を開く",
+    routeName: (route) => `${route}。`,
+    cellLabel: (route, configuration) => `${route}、${configuration}`,
+    comparedCaption: "同じリクエストを、提案中のメモリーあり・なしで比べた結果",
+    currentCaption: "同じリクエストを、使用中のメモリーで実行した結果",
+    scenario: "シナリオ",
+    oneObservation:
+      "モデルは同じリクエストに違う答えを返すことがあります。1回の実行は1つの観察で、証明ではありません。",
+    acceptMemory: "提案されたメモリーを承認",
+    criteriaMet: (met, total) => `${total}件中${met}件`,
+    withCriteria: (status, met) => `${status} · ${met}`,
+    runResult: "実行の結果",
+    taskMeta: (scenario, route, configuration) =>
+      `${scenario} · ${route} · ${configuration}`,
+    whatTheAgentDid: "エージェントの動作",
+    outcome: (outcome) => `${outcome}。`,
+    met: "満たした結果",
+    notMet: "満たさなかった結果",
+  },
+});
+
+type EvalsMessages = (typeof MESSAGES)["en"];
+
+function evalsMessages(): EvalsMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 type EvalsContent =
   | Readonly<{ kind: "loading" }>
@@ -195,7 +351,10 @@ export function EvalsPanel(props: {
       } catch (error) {
         setRuns((earlier) => ({
           ...earlier,
-          [evalId]: { kind: "failed", message: evalErrorMessage(error) },
+          [evalId]: {
+            kind: "failed",
+            message: evalErrorMessage(error, portalLanguage()),
+          },
         }));
       }
     },
@@ -217,7 +376,10 @@ export function EvalsPanel(props: {
       );
     } catch (error) {
       if (request.current === current)
-        setContent({ kind: "failed", message: evalErrorMessage(error) });
+        setContent({
+          kind: "failed",
+          message: evalErrorMessage(error, portalLanguage()),
+        });
     }
   }, [loadRuns, organisationId, transport]);
 
@@ -272,8 +434,7 @@ export function EvalsPanel(props: {
           ...earlier,
           [evalId]: {
             kind: "failed",
-            message:
-              "Pantry could not read the verified contacts of this mailbox. You can change a scenario and keep its sender.",
+            message: evalsMessages().contactsFailed,
           },
         }));
       }
@@ -301,7 +462,10 @@ export function EvalsPanel(props: {
       work: () => Promise<unknown>,
       done: string,
       after: () => Promise<void>,
-      failure: (error: unknown) => string = evalErrorMessage,
+      failure: (
+        error: unknown,
+        language: Language,
+      ) => string = evalErrorMessage,
     ): Promise<void> => {
       if (busy) return;
       setBusy(true);
@@ -311,7 +475,10 @@ export function EvalsPanel(props: {
         setConfirmingRevoke(null);
         setFeedback({ tone: "success", message: done });
       } catch (error) {
-        setFeedback({ tone: "warning", message: failure(error) });
+        setFeedback({
+          tone: "warning",
+          message: failure(error, portalLanguage()),
+        });
       }
       // The page is read again either way: a refused request usually means
       // someone else changed the record.
@@ -368,7 +535,7 @@ export function EvalsPanel(props: {
             });
             setEditing(null);
           },
-          "Saved for review. Runs keep the reviewed scenarios until someone accepts the change.",
+          evalsMessages().savedForReview,
           load,
         );
       }}
@@ -386,7 +553,7 @@ export function EvalsPanel(props: {
         if (command !== null)
           void act(
             () => sendEvalCommand(transport, organisationId, command),
-            DECISION_DONE[decision],
+            evalsMessages().decided[decision],
             load,
           );
       }}
@@ -403,7 +570,7 @@ export function EvalsPanel(props: {
         if (command !== null)
           void act(
             () => sendEvalRunCommand(transport, organisationId, command),
-            "The run started. Results appear here when it finishes.",
+            evalsMessages().runStarted,
             () => loadRuns(target.evalId),
           );
       }}
@@ -416,7 +583,7 @@ export function EvalsPanel(props: {
               evalId: target.evalId,
               runId: run.runId,
             }),
-          "The run was cancelled. A scenario that had started runs to its end.",
+          evalsMessages().runCancelled,
           () => loadRuns(target.evalId),
         )
       }
@@ -435,7 +602,7 @@ export function EvalsPanel(props: {
               memoryId: memory.memoryId,
               revision: candidate.revision,
             }),
-          "Accepted. The agent now uses the proposed memory where it applies.",
+          evalsMessages().memoryAccepted,
           async () => props.onMemoryChanged(),
           memoryErrorMessage,
         );
@@ -443,12 +610,6 @@ export function EvalsPanel(props: {
     />
   );
 }
-
-const DECISION_DONE: Readonly<Record<EvalDecision, string>> = {
-  accept: "Accepted. Runs now use these scenarios and expected results.",
-  reject: "Declined. Nothing changed for runs.",
-  revoke: "Revoked. This eval is no longer run.",
-};
 
 function commandId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`;
@@ -505,19 +666,41 @@ function candidateOf(
   return null;
 }
 
+/**
+ * A Brain read that is not ready: its skeleton while it loads, or its failure
+ * with a retry. The Knowledge page and the Tests view show the same.
+ */
+export function BrainReadState(props: {
+  readonly content:
+    | Readonly<{ kind: "loading" }>
+    | Readonly<{ kind: "failed"; message: string }>;
+  readonly loading: string;
+  readonly onReload: () => void;
+}): React.ReactNode {
+  const shared = useMessages(BRAIN_MESSAGES);
+  if (props.content.kind === "loading")
+    return <PageSkeleton label={props.loading} />;
+  return (
+    <RecoverableError
+      message={props.content.message}
+      action={
+        <button className="secondary" type="button" onClick={props.onReload}>
+          {shared.tryAgain}
+        </button>
+      }
+    />
+  );
+}
+
 /** The panel without its data lifecycle, for previews. */
 function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
-  if (props.content.kind === "loading")
-    return <PageSkeleton label="Loading evals" />;
-  if (props.content.kind === "failed")
+  const messages = useMessages(MESSAGES);
+  if (props.content.kind === "loading" || props.content.kind === "failed")
     return (
-      <RecoverableError
-        message={props.content.message}
-        action={
-          <button className="secondary" type="button" onClick={props.onReload}>
-            Try again
-          </button>
-        }
+      <BrainReadState
+        content={props.content}
+        loading={messages.loading}
+        onReload={props.onReload}
       />
     );
   const evals = props.content.evals;
@@ -531,7 +714,7 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
   return (
     <section className="brain-evals" aria-labelledby="brain-evals">
       <h2 className="visually-hidden" id="brain-evals" tabIndex={-1}>
-        Evals
+        {messages.evals}
       </h2>
       {props.feedback === null ? null : (
         <Notice tone={props.feedback.tone} announcement="polite">
@@ -539,15 +722,15 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
         </Notice>
       )}
       {props.selectedEvalId !== null ? (
-        <section className="brain-record" aria-label="Eval details">
+        <section className="brain-record" aria-label={messages.evalDetails}>
           <RecordClose
             href={props.evalHref(null)}
-            label="Close this eval"
+            label={messages.closeEval}
             onClose={() => props.onSelectEval(null)}
           />
           {selected === null ? (
             <p className="brain-muted" id={EVAL_DETAIL_TITLE_ID} tabIndex={-1}>
-              This eval is not available to you.
+              {messages.evalUnavailable}
             </p>
           ) : (
             <EvalRecord {...props} target={selected} />
@@ -555,13 +738,10 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
         </section>
       ) : // The tab names the list, so it has no heading of its own.
       rows.length === 0 ? (
-        <EmptyState
-          title="No evals yet"
-          detail="When you correct an email reply, the agent may propose an eval with the memory it learned. It appears here for review."
-        />
+        <EmptyState title={messages.noEvals} detail={messages.noEvalsDetail} />
       ) : (
         <KnowledgeRows
-          label="Evals"
+          label={messages.evals}
           rows={rows}
           seen={props.seen}
           showKind={false}
@@ -586,6 +766,8 @@ function EvalsPanelView(props: EvalsPanelViewProps): React.ReactNode {
 function EvalRecord(
   props: EvalsPanelViewProps & { readonly target: EvalView },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { target } = props;
   const editing =
     props.editing?.evalId === target.evalId ? props.editing : null;
@@ -616,9 +798,7 @@ function EvalRecord(
         >
           {lead.title}
         </h3>
-        <p className="brain-muted">
-          Tries the replies of one mailbox agent. No email is drafted or sent.
-        </p>
+        <p className="brain-muted">{messages.triesReplies}</p>
       </header>
       {editing !== null ? (
         <ScenarioEditor
@@ -635,11 +815,8 @@ function EvalRecord(
           <ScenarioList revision={lead} />
           {accepted !== null && candidate !== null ? (
             <section className="brain-replacement">
-              <h4>Proposed change</h4>
-              <p className="brain-muted">
-                Runs keep the reviewed scenarios until someone accepts this
-                change.
-              </p>
+              <h4>{messages.proposedChange}</h4>
+              <p className="brain-muted">{messages.runsKeepReviewed}</p>
               <ScenarioList revision={candidate} />
             </section>
           ) : null}
@@ -658,7 +835,7 @@ function EvalRecord(
           props.onOpenCase(lead.sourceCaseId);
         }}
       >
-        Open the Case
+        {shared.openTheCase}
       </a>
     </div>
   );
@@ -667,6 +844,7 @@ function EvalRecord(
 function ScenarioList(props: {
   readonly revision: EvalRevisionView;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <ol className="brain-scenarios">
       {props.revision.scenarios.map((scenario) => (
@@ -675,19 +853,19 @@ function ScenarioList(props: {
             <StatusChip
               status={
                 scenario.role === "target"
-                  ? { kind: "info", label: "Behaviour under test" }
-                  : { kind: "neutral", label: "Must stay the same" }
+                  ? { kind: "info", label: messages.behaviourUnderTest }
+                  : { kind: "neutral", label: messages.mustStayTheSame }
               }
             />
           </div>
           <p className="brain-scenario-title">{scenario.title}</p>
           <dl className="commerce-facts">
             <div>
-              <dt>Arrives</dt>
+              <dt>{messages.arrives}</dt>
               <dd>{arrivalLabel(scenario.message)}</dd>
             </div>
             <div>
-              <dt>Expected</dt>
+              <dt>{messages.expected}</dt>
               <dd>
                 <ul className="brain-criteria">
                   {scenario.criteria.map((criterion) => (
@@ -701,7 +879,7 @@ function ScenarioList(props: {
           </dl>
           <p className="brain-scenario-subject">{scenario.message.subject}</p>
           <details className="support-details">
-            <summary>The message</summary>
+            <summary>{messages.theMessage}</summary>
             <p className="brain-scenario-body">{scenario.message.body}</p>
           </details>
         </li>
@@ -713,6 +891,8 @@ function ScenarioList(props: {
 function EvalActions(
   props: EvalsPanelViewProps & { readonly target: EvalView },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { target } = props;
   const candidate = openEvalCandidate(target);
   const accepted = acceptedEval(target);
@@ -720,7 +900,7 @@ function EvalActions(
   if (!props.canManage)
     return candidate === null ? null : (
       <p role="status" className="brain-muted">
-        Waiting for an owner or admin to decide.
+        {shared.waitingForDecision}
       </p>
     );
   if (candidate !== null)
@@ -732,7 +912,7 @@ function EvalActions(
           disabled={props.busy}
           onClick={props.onDecide.bind(null, target, "accept")}
         >
-          {accepted === null ? "Accept these scenarios" : "Accept the change"}
+          {accepted === null ? messages.acceptScenarios : messages.acceptChange}
         </button>
         <button
           type="button"
@@ -740,7 +920,7 @@ function EvalActions(
           disabled={props.busy}
           onClick={props.onEdit.bind(null, target)}
         >
-          Edit scenarios first
+          {messages.editScenariosFirst}
         </button>
         <button
           type="button"
@@ -748,7 +928,7 @@ function EvalActions(
           disabled={props.busy}
           onClick={props.onDecide.bind(null, target, "reject")}
         >
-          Decline
+          {shared.decline}
         </button>
       </div>
     );
@@ -760,7 +940,7 @@ function EvalActions(
         disabled={props.busy}
         onClick={props.onDecide.bind(null, target, "revoke")}
       >
-        Revoke this eval
+        {messages.revokeEval}
       </button>
       <button
         type="button"
@@ -768,7 +948,7 @@ function EvalActions(
         disabled={props.busy}
         onClick={props.onConfirmRevoke.bind(null, null)}
       >
-        Keep it
+        {shared.keepIt}
       </button>
     </div>
   ) : (
@@ -779,7 +959,7 @@ function EvalActions(
         disabled={props.busy}
         onClick={props.onEdit.bind(null, target)}
       >
-        Edit scenarios
+        {messages.editScenarios}
       </button>
       <button
         type="button"
@@ -787,7 +967,7 @@ function EvalActions(
         disabled={props.busy}
         onClick={props.onConfirmRevoke.bind(null, target.evalId)}
       >
-        Revoke
+        {shared.revoke}
       </button>
     </div>
   );
@@ -799,25 +979,26 @@ function EvalRuns(
     readonly revision: EvalRevisionView;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { target } = props;
   const state = props.runs[target.evalId] ?? { kind: "loading" };
   return (
     <section
       className="brain-runs"
-      aria-label={`Runs of ${props.revision.title}`}
+      aria-label={messages.runsOf(props.revision.title)}
     >
-      <h4>Runs</h4>
+      <h4>{messages.runs}</h4>
       {props.canManage ? <RunForm {...props} /> : null}
       {state.kind === "loading" ? (
         <p role="status" className="brain-muted">
-          Loading runs.
+          {messages.loadingRuns}
         </p>
       ) : state.kind === "failed" ? (
         <Notice tone="warning" announcement="polite">
           {state.message}
         </Notice>
       ) : state.runs.length === 0 ? (
-        <p className="brain-muted">No run yet.</p>
+        <p className="brain-muted">{messages.noRun}</p>
       ) : (
         <ol className="brain-run-list">
           {state.runs.map((run) => (
@@ -834,13 +1015,14 @@ function EvalRuns(
 function RunForm(
   props: EvalsPanelViewProps & { readonly target: EvalView },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { target } = props;
   const choice = props.choices[target.evalId] ?? DEFAULT_CHOICE;
   const proposals = props.memories.filter(
     (memory) => openCandidate(memory) !== null,
   );
   const candidates = [
-    { value: "", label: "None. Run with the memory in use only." },
+    { value: "", label: messages.noCandidate },
     ...proposals.map((memory) => ({
       value: memory.memoryId,
       label: openCandidate(memory)?.statement.slice(0, 90),
@@ -856,7 +1038,7 @@ function RunForm(
       }}
     >
       <fieldset className="brain-run-routes">
-        <legend>Models to run on</legend>
+        <legend>{messages.models}</legend>
         {EVAL_ROUTES.map((route) => (
           <label key={route} className="brain-check">
             <input
@@ -879,9 +1061,7 @@ function RunForm(
         ))}
       </fieldset>
       <div>
-        <label htmlFor={`${id}-candidate`}>
-          Compare with a proposed memory
-        </label>
+        <label htmlFor={`${id}-candidate`}>{messages.compareWith}</label>
         <Select.Root
           items={candidates}
           value={choice.candidateMemoryId}
@@ -905,18 +1085,14 @@ function RunForm(
           </Select.Popup>
         </Select.Root>
       </div>
-      <p className="brain-muted">
-        A run uses the token budget of the mailbox. A model that is not set up
-        shows as “Could not run”. Kiji Pantry never moves a scenario to another
-        model.
-      </p>
+      <p className="brain-muted">{messages.runNote}</p>
       <div className="proposal-decision">
         <button
           type="submit"
           className="connection-primary-action"
           disabled={props.busy || choice.routes.length === 0}
         >
-          Run
+          {messages.run}
         </button>
       </div>
     </form>
@@ -929,6 +1105,7 @@ function RunCard(
     readonly run: EvalRunView;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { run, target } = props;
   const tried = target.revisions.find(
     (revision) => revision.revision === run.eval.revision,
@@ -938,8 +1115,10 @@ function RunCard(
       <header className="brain-run-head">
         <StatusChip status={runStatus(run)} />
         <span className="brain-muted">
-          Started {formatAbsoluteTime(run.startedAt)}
-          {isRunInProgress(run) ? `. ${progressLabel(run)}.` : "."}
+          {messages.started(
+            formatAbsoluteTime(run.startedAt),
+            isRunInProgress(run) ? progressLabel(run) : null,
+          )}
         </span>
       </header>
       {isRunInProgress(run) ? (
@@ -951,7 +1130,7 @@ function RunCard(
               disabled={props.busy}
               onClick={props.onCancel.bind(null, target, run)}
             >
-              Cancel the run
+              {messages.cancelRun}
             </button>
           </div>
         ) : null
@@ -968,7 +1147,7 @@ function RunCard(
             props.onOpenCase(run.caseId);
           }}
         >
-          Open its execution
+          {messages.openExecution}
         </a>
       </p>
     </article>
@@ -981,6 +1160,7 @@ function RunResult(
     readonly scenarios: readonly EvalScenario[];
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { run } = props;
   const compared = run.configurations.some(
     (configuration) => configuration.kind === "candidate",
@@ -1031,7 +1211,7 @@ function RunResult(
       : null;
   };
   const routeName = (route: EvalRoute): string =>
-    run.routes.length > 1 ? `${routeLabel(route)}. ` : "";
+    run.routes.length > 1 ? messages.routeName(routeLabel(route)) : "";
   // The assessed task whose result the drawer shows, or null.
   const [shown, setShown] = React.useState<EvalTaskResult | null>(null);
   return (
@@ -1056,14 +1236,12 @@ function RunResult(
       </ul>
       <table className="brain-run-table">
         <caption>
-          {compared
-            ? "The same request, with and without the proposed memory"
-            : "The same request, with the memory in use"}
+          {compared ? messages.comparedCaption : messages.currentCaption}
         </caption>
         <thead>
           <tr>
             <th scope="col" rowSpan={2}>
-              Scenario
+              {messages.scenario}
             </th>
             {run.routes.map((route) => (
               <th key={route} scope="colgroup" colSpan={configurations.length}>
@@ -1096,7 +1274,10 @@ function RunResult(
                     className={
                       group > 0 && index === 0 ? "brain-run-group" : undefined
                     }
-                    data-label={`${routeLabel(route)}, ${configurationLabel(configuration).toLowerCase()}`}
+                    data-label={messages.cellLabel(
+                      routeLabel(route),
+                      configurationLabel(configuration),
+                    )}
                   >
                     <TaskCell
                       task={taskOf(scenarioId, route, configuration)}
@@ -1110,10 +1291,7 @@ function RunResult(
           ))}
         </tbody>
       </table>
-      <p className="brain-muted">
-        A model can answer the same request differently. One run is one
-        observation, not a proof.
-      </p>
+      <p className="brain-muted">{messages.oneObservation}</p>
       <TaskDrawer {...props} task={shown} close={setShown.bind(null, null)} />
       {acceptable ? (
         <div className="proposal-decision">
@@ -1123,7 +1301,7 @@ function RunResult(
             disabled={props.busy}
             onClick={props.onAcceptMemory.bind(null, run)}
           >
-            Accept the proposed memory
+            {messages.acceptMemory}
           </button>
         </div>
       ) : null}
@@ -1131,10 +1309,16 @@ function RunResult(
   );
 }
 
-/** How many of the expected results an assessed task met. */
-function criteriaMet(task: EvalTaskResult): string {
+/** The chip of an assessed task, with how many expected results it met. */
+function assessedStatus(task: EvalTaskResult): StatusChipStatus {
+  const words = evalsMessages();
+  const status = taskStatus(task);
   const criteria = task.outcome.criteria ?? [];
-  return `${criteria.filter((result) => result.met).length} of ${criteria.length}`;
+  const met = words.criteriaMet(
+    criteria.filter((result) => result.met).length,
+    criteria.length,
+  );
+  return { ...status, label: words.withCriteria(status.label, met) };
 }
 
 function TaskCell(props: {
@@ -1155,12 +1339,7 @@ function TaskCell(props: {
           aria-haspopup="dialog"
           onClick={props.onOpen.bind(null, task)}
         >
-          <StatusChip
-            status={{
-              ...status,
-              label: `${status.label} · ${criteriaMet(task)}`,
-            }}
-          />
+          <StatusChip status={assessedStatus(task)} />
         </button>
       ) : (
         <StatusChip status={status} />
@@ -1179,6 +1358,7 @@ function TaskDrawer(
     readonly close: () => void;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { task } = props;
   const assessed =
     task !== null && task.outcome.kind === "assessed" ? task : null;
@@ -1206,22 +1386,27 @@ function TaskDrawer(
   const met = criteria(true);
   const notMet = criteria(false);
   return (
-    <SideDrawer open={assessed !== null} title="Run result" close={props.close}>
+    <SideDrawer
+      open={assessed !== null}
+      title={messages.runResult}
+      close={props.close}
+    >
       {assessed === null || assessed.outcome.kind !== "assessed" ? null : (
         <div className="side-drawer-body brain-task-result">
           <p className="brain-muted">
-            {scenario?.title ?? assessed.scenarioId} ·{" "}
-            {routeLabel(assessed.route)} ·{" "}
-            {configurationLabel(assessed.configuration).toLowerCase()}
+            {messages.taskMeta(
+              scenario?.title ?? assessed.scenarioId,
+              routeLabel(assessed.route),
+              configurationLabel(assessed.configuration),
+            )}
           </p>
-          <StatusChip
-            status={{
-              ...taskStatus(assessed),
-              label: `${taskStatus(assessed).label} · ${criteriaMet(assessed)}`,
-            }}
-          />
-          <h3>What the agent did</h3>
-          <p>{outcomeLabel(assessed.outcome.observation.outcome)}.</p>
+          <StatusChip status={assessedStatus(assessed)} />
+          <h3>{messages.whatTheAgentDid}</h3>
+          <p>
+            {messages.outcome(
+              outcomeLabel(assessed.outcome.observation.outcome),
+            )}
+          </p>
           {assessed.outcome.observation.reply === null ? null : (
             <p className="brain-scenario-body">
               {assessed.outcome.observation.reply}
@@ -1229,13 +1414,13 @@ function TaskDrawer(
           )}
           {met.length === 0 ? null : (
             <>
-              <h3>Met</h3>
+              <h3>{messages.met}</h3>
               <ul className="brain-criteria">{met}</ul>
             </>
           )}
           {notMet.length === 0 ? null : (
             <>
-              <h3>Not met</h3>
+              <h3>{messages.notMet}</h3>
               <ul className="brain-criteria">{notMet}</ul>
             </>
           )}
@@ -1250,7 +1435,7 @@ function TaskDrawer(
                 props.onOpenCase(props.run.caseId);
               }}
             >
-              Open its execution
+              {messages.openExecution}
             </a>
           </p>
         </div>

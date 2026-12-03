@@ -21,7 +21,10 @@ import {
   formatSignedMoneyRounded,
 } from "@kiji-kinetics/ui/formatting";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatCostQuantity } from "./api";
+import { COSTS_MESSAGES, COST_UNIT_NAMES } from "./costs-messages";
 import {
   currencyDigits,
   lotDraftFromLot,
@@ -66,6 +69,7 @@ export function buildLotWritesForSheet(
   }
   const itemsById = new Map(overview.items.map((item) => [item.id, item]));
   const lotWrites: LotCostLineWrite[] = [];
+  const words = COSTS_MESSAGES[portalLanguage()].lots;
 
   for (const lot of overview.lots ?? []) {
     if (!dirtyLots.has(lot.id)) continue;
@@ -82,7 +86,7 @@ export function buildLotWritesForSheet(
     if (!Number.isFinite(totalMajor) || totalMajor < 0) {
       return {
         ok: false,
-        error: `Enter a non-negative invoice total for lot ${lot.lotCode}.`,
+        error: words.invoiceTotalError(lot.lotCode),
       };
     }
     const invoiceTotalMinor = Math.round(totalMajor * 10 ** digits);
@@ -93,7 +97,10 @@ export function buildLotWritesForSheet(
     ) {
       return {
         ok: false,
-        error: `Enter the supplier invoice reference for lot ${lot.lotCode}, 1 to ${LOT_INVOICE_LIMITS.invoiceReference} characters.`,
+        error: words.invoiceReferenceError(
+          lot.lotCode,
+          LOT_INVOICE_LIMITS.invoiceReference,
+        ),
       };
     }
     const expectedRevision =
@@ -200,6 +207,7 @@ export function renderSupplyLotCostCell(
         usage?.weightedEquivalentPackPriceMinor ??
         null);
   const variancePct = usage?.lotCostVariancePct ?? null;
+  const words = COSTS_MESSAGES[portalLanguage()].lots;
 
   return (
     <div className="costs-cell-box is-lot-cell">
@@ -210,7 +218,7 @@ export function renderSupplyLotCostCell(
         data-sheet-col={rowIndex !== undefined ? "lot_cost" : undefined}
         onClick={() => onOpenLots(item.id)}
         onKeyDown={onKeyDown}
-        aria-label={`Inspect lots and purchase invoices for ${item.name}`}
+        aria-label={words.inspect(item.name)}
       >
         {eqPackMinor !== null ? (
           <span className="costs-lot-cell-price">
@@ -218,7 +226,7 @@ export function renderSupplyLotCostCell(
           </span>
         ) : activeCount > 0 ? (
           <span className="costs-lot-cell-unpriced">
-            {activeCount} {activeCount === 1 ? "lot" : "lots"}
+            {words.count(activeCount)}
           </span>
         ) : (
           <span className="costs-cell-muted">—</span>
@@ -281,6 +289,9 @@ export function CostsLotsDrawer(
   }>,
 ): React.ReactNode {
   const { item, usage, lots, projected, currency, currencySymbol } = props;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.lots;
+  const unitNames = useMessages(COST_UNIT_NAMES);
   if (item === null) {
     return (
       <SideDrawer
@@ -313,12 +324,8 @@ export function CostsLotsDrawer(
       ? props.focusedCell.raw
       : supplyDraft.bulkPackPriceMajor;
 
-  const basisLabel =
-    projected.assumptions.lotCostBasis === "fifo_lot"
-      ? "FIFO lot invoices active"
-      : projected.assumptions.lotCostBasis === "weighted_lot"
-        ? "Weighted lot average active"
-        : "Standing pack terms active";
+  const basisLabel = words.basis[projected.assumptions.lotCostBasis];
+  const packUnit = unitNames[supplyDraft.packUnit];
 
   const packQuantityBase =
     item.costTerms !== null
@@ -340,8 +347,7 @@ export function CostsLotsDrawer(
           <span className="costs-bom-head-text">
             <span className="costs-bom-title">{item.name}</span>
             <span className="costs-bom-sub">
-              {lots.length} received {lots.length === 1 ? "lot" : "lots"} ·{" "}
-              {basisLabel}
+              {words.received(lots.length, basisLabel)}
             </span>
           </span>
         </span>
@@ -351,33 +357,45 @@ export function CostsLotsDrawer(
         <div className="costs-bom-stack-card">
           <div className="costs-bom-stack-top">
             <span className="costs-bom-price-label">
-              Standing pack{" "}
-              {item.costTerms !== null
-                ? `${formatMoneyMinor(item.costTerms.packPriceMinor, currency)} / ${formatCostQuantity(item.costTerms.packQuantity, item.costTerms.packUnit)}`
-                : "unpriced"}
+              {words.standingPack(
+                item.costTerms !== null
+                  ? `${formatMoneyMinor(item.costTerms.packPriceMinor, currency)} / ${formatCostQuantity(item.costTerms.packQuantity, item.costTerms.packUnit)}`
+                  : words.unpricedTerms,
+              )}
             </span>
             <span className="costs-bom-net-label">
               {usage?.fifoEquivalentPackPriceMinor != null
-                ? `FIFO ${formatMoneyMinor(Math.round(usage.fifoEquivalentPackPriceMinor), currency)}`
-                : "No priced lots"}
+                ? words.fifo(
+                    formatMoneyMinor(
+                      Math.round(usage.fifoEquivalentPackPriceMinor),
+                      currency,
+                    ),
+                  )
+                : words.noPriced}
               {usage?.weightedEquivalentPackPriceMinor != null
-                ? ` · Avg ${formatMoneyMinor(Math.round(usage.weightedEquivalentPackPriceMinor), currency)}`
+                ? words.average(
+                    formatMoneyMinor(
+                      Math.round(usage.weightedEquivalentPackPriceMinor),
+                      currency,
+                    ),
+                  )
                 : ""}
             </span>
           </div>
           {usage !== null ? (
             <div className="costs-supply-drawer-coverage">
               <span>
-                On hand:{" "}
+                {words.onHand}{" "}
                 <strong>
                   {usage.onHandBaseQuantity !== null
                     ? formatCostQuantity(
                         usage.onHandBaseQuantity,
                         item.baseUnit,
                       )
-                    : "Uncounted"}
+                    : text.uncounted}
                 </strong>
-                {" · "}7d need:{" "}
+                {" · "}
+                {words.need}{" "}
                 <strong>
                   {formatCostQuantity(usage.sevenDayBaseUsage, item.baseUnit)}
                 </strong>
@@ -389,8 +407,8 @@ export function CostsLotsDrawer(
                   }`}
                 >
                   {usage.reorderSuggested
-                    ? `${usage.daysOfSupply.toFixed(1)}d left · Reorder`
-                    : `${usage.daysOfSupply >= 99 ? "99d+" : `${usage.daysOfSupply.toFixed(1)}d`} on hand`}
+                    ? text.coverage.daysLeft(usage.daysOfSupply)
+                    : text.coverage.onHand(usage.daysOfSupply)}
                 </span>
               ) : null}
             </div>
@@ -400,13 +418,13 @@ export function CostsLotsDrawer(
         {props.onUpdateSupplyField !== undefined ? (
           <div className="costs-bom-section">
             <div className="costs-bom-list-header">
-              <span>Bulk volume contract tier</span>
+              <span>{words.bulkTier}</span>
               <span>
                 {usage?.bulkUnlocked
-                  ? "Bulk tier unlocked"
+                  ? words.bulkUnlocked
                   : supplyDraft.bulkMin7dQuantity.length > 0
-                    ? "Below 7d threshold"
-                    : "No bulk tier set"}
+                    ? words.belowThreshold
+                    : words.noBulk}
               </span>
             </div>
             <div className="costs-bulk-drawer-grid">
@@ -417,7 +435,7 @@ export function CostsLotsDrawer(
               >
                 <CellPeerOutline peers={bulkMinPeers} />
                 <span className="costs-pop-field-label">
-                  7d min ({supplyDraft.packUnit})
+                  {words.bulkMin(packUnit)}
                 </span>
                 <span className="costs-pop-input-wrap">
                   <input
@@ -426,7 +444,7 @@ export function CostsLotsDrawer(
                     step="any"
                     placeholder="—"
                     disabled={!props.canEdit}
-                    aria-label={`${item.name} 7-day bulk minimum`}
+                    aria-label={words.bulkMinCell(item.name)}
                     value={bulkMinVal}
                     onFocus={(event) =>
                       props.onFocusCell(
@@ -457,7 +475,7 @@ export function CostsLotsDrawer(
               >
                 <CellPeerOutline peers={bulkQtyPeers} />
                 <span className="costs-pop-field-label">
-                  Bulk qty ({supplyDraft.packUnit})
+                  {words.bulkQty(packUnit)}
                 </span>
                 <span className="costs-pop-input-wrap">
                   <input
@@ -466,7 +484,7 @@ export function CostsLotsDrawer(
                     step="any"
                     placeholder="—"
                     disabled={!props.canEdit}
-                    aria-label={`${item.name} bulk pack quantity`}
+                    aria-label={words.bulkQtyCell(item.name)}
                     value={bulkQtyVal}
                     onFocus={(event) =>
                       props.onFocusCell(
@@ -497,7 +515,7 @@ export function CostsLotsDrawer(
               >
                 <CellPeerOutline peers={bulkPricePeers} />
                 <span className="costs-pop-field-label">
-                  Bulk price ({currencySymbol})
+                  {words.bulkPrice(currencySymbol)}
                 </span>
                 <span className="costs-pop-input-wrap">
                   <span className="costs-pop-suffix">{currencySymbol}</span>
@@ -507,7 +525,7 @@ export function CostsLotsDrawer(
                     step={currencyDigits(currency) === 0 ? 10 : "any"}
                     placeholder="—"
                     disabled={!props.canEdit}
-                    aria-label={`${item.name} bulk pack price`}
+                    aria-label={words.bulkPriceCell(item.name)}
                     value={bulkPriceVal}
                     onFocus={(event) =>
                       props.onFocusCell(
@@ -537,17 +555,14 @@ export function CostsLotsDrawer(
         {usage !== null && usage.skuImpacts.length > 0 ? (
           <div className="costs-bom-section">
             <div className="costs-bom-list-header">
+              <span>{words.downstream(usage.usedInProductCount)}</span>
               <span>
-                Downstream SKU impact ({usage.usedInProductCount}{" "}
-                {usage.usedInProductCount === 1 ? "recipe" : "recipes"})
-              </span>
-              <span>
-                +10% price →{" "}
-                {formatSignedMoneyRounded(
-                  Math.round(usage.tenPctHikeWeeklyImpactMinor),
-                  currency,
+                {words.hike(
+                  formatSignedMoneyRounded(
+                    Math.round(usage.tenPctHikeWeeklyImpactMinor),
+                    currency,
+                  ),
                 )}
-                /wk
               </span>
             </div>
 
@@ -558,17 +573,18 @@ export function CostsLotsDrawer(
                   usage.weeklyLotVarianceImpactMinor < 0 ? "is-neg" : "is-pos"
                 }`}
               >
-                Lot invoice variance (
-                {usage.lotCostVariancePct !== null
-                  ? `${usage.lotCostVariancePct > 0 ? "+" : ""}${usage.lotCostVariancePct.toFixed(1)}%`
-                  : "active"}
-                ) shifts 7d profit by{" "}
+                {words.variance(
+                  usage.lotCostVariancePct !== null
+                    ? `${usage.lotCostVariancePct > 0 ? "+" : ""}${usage.lotCostVariancePct.toFixed(1)}%`
+                    : words.varianceActive,
+                )}{" "}
                 <strong>
-                  {formatSignedMoneyRounded(
-                    Math.round(usage.weeklyLotVarianceImpactMinor),
-                    currency,
+                  {text.perWeek(
+                    formatSignedMoneyRounded(
+                      Math.round(usage.weeklyLotVarianceImpactMinor),
+                      currency,
+                    ),
                   )}
-                  /wk
                 </strong>
               </div>
             ) : null}
@@ -598,21 +614,21 @@ export function CostsLotsDrawer(
                         {impact.productTitle}
                       </span>
                       <span className="costs-bom-ing-sub">
-                        {formatCostQuantity(
-                          Math.round(impact.quantityPerUnit * 100) / 100,
-                          impact.unit,
+                        {words.bomShare(
+                          formatCostQuantity(
+                            Math.round(impact.quantityPerUnit * 100) / 100,
+                            impact.unit,
+                          ),
+                          formatMoneyMinor(
+                            Math.round(impact.unitCostMinor),
+                            currency,
+                          ),
                         )}
-                        /pc ·{" "}
-                        {formatMoneyMinor(
-                          Math.round(impact.unitCostMinor),
-                          currency,
-                        )}{" "}
-                        BOM share
                       </span>
                     </div>
                     <div className="costs-supply-sku-right">
                       <span className="costs-supply-sku-margin">
-                        {impact.currentMarginPct.toFixed(1)}% margin
+                        {words.margin(impact.currentMarginPct.toFixed(1))}
                       </span>
                       {hasLotDelta && impact.lotMarginDeltaPct !== null ? (
                         <span
@@ -622,8 +638,9 @@ export function CostsLotsDrawer(
                               : "is-lower"
                           }`}
                         >
-                          Lot {impact.lotMarginDeltaPct > 0 ? "+" : ""}
-                          {impact.lotMarginDeltaPct.toFixed(1)}%
+                          {words.lotDelta(
+                            `${impact.lotMarginDeltaPct > 0 ? "+" : ""}${impact.lotMarginDeltaPct.toFixed(1)}`,
+                          )}
                         </span>
                       ) : (
                         <span className="costs-supply-sku-hike">
@@ -642,7 +659,7 @@ export function CostsLotsDrawer(
             </div>
             {usage.skuImpacts.length > 8 ? (
               <span className="costs-supply-sku-more">
-                + {usage.skuImpacts.length - 8} more menu items use {item.name}
+                {words.more(usage.skuImpacts.length - 8, item.name)}
               </span>
             ) : null}
           </div>
@@ -651,10 +668,10 @@ export function CostsLotsDrawer(
         {lots.length > 0 ? (
           <div className="costs-bom-section">
             <div className="costs-bom-list-header">
-              <span>Received lots &amp; purchase invoices</span>
+              <span>{words.receivedLots}</span>
               <span>
-                <Receipt size={12} aria-hidden="true" /> Invoice total (
-                {currencySymbol})
+                <Receipt size={12} aria-hidden="true" />{" "}
+                {words.invoiceTotal(currencySymbol)}
               </span>
             </div>
 
@@ -707,10 +724,10 @@ export function CostsLotsDrawer(
 
                 const sourceBadge =
                   lot.invoiceCost?.source === "supplier_payable"
-                    ? "Payable"
+                    ? words.source.payable
                     : lot.invoiceCost?.source === "lot_invoice" || isDirty
-                      ? "Invoice"
-                      : "Unpriced";
+                      ? words.source.invoice
+                      : text.unpriced;
 
                 return (
                   <div key={lot.id} className="costs-lot-drawer-card">
@@ -720,23 +737,29 @@ export function CostsLotsDrawer(
                           {lot.lotCode}
                         </span>
                         <span className="costs-bom-ing-sub">
-                          {lot.receivedAt.slice(0, 10)} ·{" "}
-                          {formatCostQuantity(
-                            lot.remainingQuantity,
-                            lot.baseUnit,
-                          )}{" "}
-                          of{" "}
-                          {formatCostQuantity(
-                            lot.receivedQuantity,
-                            lot.baseUnit,
-                          )}{" "}
-                          left ({lot.lifecycle})
+                          {words.left(
+                            lot.receivedAt.slice(0, 10),
+                            formatCostQuantity(
+                              lot.remainingQuantity,
+                              lot.baseUnit,
+                            ),
+                            formatCostQuantity(
+                              lot.receivedQuantity,
+                              lot.baseUnit,
+                            ),
+                            text.lotLifecycle[lot.lifecycle],
+                          )}
                         </span>
                       </div>
                       <span className="costs-bom-qty-pill">
                         {sourceBadge}
                         {eqPackMinor !== null
-                          ? ` · ${formatMoneyMinor(Math.round(eqPackMinor), currency)}/pack`
+                          ? words.perPack(
+                              formatMoneyMinor(
+                                Math.round(eqPackMinor),
+                                currency,
+                              ),
+                            )
                           : ""}
                       </span>
                     </div>
@@ -749,7 +772,7 @@ export function CostsLotsDrawer(
                       >
                         <CellPeerOutline peers={refPeers} />
                         <span className="costs-pop-field-label">
-                          Invoice reference
+                          {words.invoiceReference}
                         </span>
                         <span className="costs-pop-input-wrap">
                           <input
@@ -760,7 +783,7 @@ export function CostsLotsDrawer(
                               "INV-2026-..."
                             }
                             disabled={!props.canEdit}
-                            aria-label={`${lot.lotCode} invoice reference`}
+                            aria-label={words.invoiceReferenceCell(lot.lotCode)}
                             value={refVal}
                             onFocus={(event) =>
                               props.onFocusCell(
@@ -787,12 +810,12 @@ export function CostsLotsDrawer(
                       >
                         <CellPeerOutline peers={totalPeers} />
                         <span className="costs-pop-field-label">
-                          Invoice total (
-                          {formatCostQuantity(
-                            lot.receivedQuantity,
-                            lot.baseUnit,
+                          {words.invoiceTotal(
+                            formatCostQuantity(
+                              lot.receivedQuantity,
+                              lot.baseUnit,
+                            ),
                           )}
-                          )
                         </span>
                         <span className="costs-pop-input-wrap">
                           <span className="costs-pop-suffix">
@@ -804,7 +827,7 @@ export function CostsLotsDrawer(
                             step="any"
                             placeholder="0"
                             disabled={!props.canEdit}
-                            aria-label={`${lot.lotCode} invoice total`}
+                            aria-label={words.invoiceTotalCell(lot.lotCode)}
                             value={totalVal}
                             onFocus={(event) =>
                               props.onFocusCell(
@@ -831,7 +854,7 @@ export function CostsLotsDrawer(
           </div>
         ) : (
           <div className="costs-bom-empty">
-            <p>No inventory lots have been received for this item yet.</p>
+            <p>{words.none}</p>
           </div>
         )}
       </div>

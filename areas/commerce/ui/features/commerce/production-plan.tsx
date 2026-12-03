@@ -26,6 +26,126 @@ import {
   type PlanSharing,
   parseSharing,
 } from "@kiji-kinetics/control-api/portal/production-plan-sharing";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES } from "./stock-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    planLabel: (location: string) => `Production plan for ${location}`,
+    acceptingPlan: "Accepting plan…",
+    acceptPlan: "Accept plan",
+    alsoHere: (names: readonly string[]) => `Also here: ${names.join(", ")}`,
+    retryConnection: "Retry connection",
+    noRequests: "No requests at this location wait for acceptance.",
+    acceptLimit: (limit: number) =>
+      `Accept plan takes the first ${limit} requests. Accept again for the rest.`,
+    acceptResults: "Accept results",
+    requested: (quantity: string, needed: string) =>
+      `${quantity} requested · ${needed}`,
+    planned: "Planned",
+    plannedFor: (name: string) => `Planned quantity for ${name}`,
+    changedFrom: (quantity: string) => `Changed from ${quantity}`,
+    editing: (names: readonly string[]) => `${names.join(", ")} editing`,
+    saved: "Saved",
+    viewOnly: "View only",
+    notConnected: "Not connected",
+    outcomeSeparator: ": ",
+    outcome: {
+      revisedAccepted: (quantity: string) =>
+        `quantity changed to ${quantity} and accepted`,
+      accepted: "accepted",
+      revisedChanged:
+        "quantity changed, but the request changed before it was accepted. Review it again.",
+      changed: "the request changed after this page loaded. Review it again.",
+      missing: "the request no longer exists.",
+      invalid: "the planned quantity is not valid for this unit.",
+      unavailable:
+        "not accepted, because the commerce engine could not be reached. Accept the plan again.",
+    },
+    notAccepted: "The plan could not be accepted.",
+    share: {
+      start: "Share with a conversation",
+      change: "Change sharing",
+      reach:
+        "Every member who reads the plan can then see what that conversation holds.",
+      link: "Slack thread link or Portal chat link",
+      submit: "Share with the plan",
+      stop: "Stop sharing",
+      none: "No conversation can change this plan.",
+      slack: (thread: React.ReactNode): React.ReactNode => (
+        <>An agent can change this plan from the {thread}.</>
+      ),
+      slackThread: "shared Slack thread",
+      portal: "An agent can change this plan from a shared Portal chat.",
+      paste: "Paste the link to a Slack thread or a Portal chat.",
+      chatPrivate:
+        "This chat is private. Share it in a Project first, then share it with the plan.",
+      notSaved:
+        "Could not save. Use a thread of this workspace's connected Slack channel or a chat that you can open, and sign in as an owner or admin.",
+    },
+  },
+  ja: {
+    planLabel: (location) => `${location}の製造計画`,
+    acceptingPlan: "計画を受け付け中…",
+    acceptPlan: "計画を受け付ける",
+    alsoHere: (names) => `ほかに表示中: ${names.join("、")}`,
+    retryConnection: "接続を再試行",
+    noRequests: "この場所に受付待ちの依頼はありません。",
+    acceptLimit: (limit) =>
+      `「計画を受け付ける」は最初の${limit}件の依頼を受け付けます。残りはもう一度受け付けてください。`,
+    acceptResults: "受付の結果",
+    requested: (quantity, needed) => `依頼 ${quantity} · ${needed}`,
+    planned: "計画数",
+    plannedFor: (name) => `${name}の計画数`,
+    changedFrom: (quantity) => `${quantity}から変更`,
+    editing: (names) => `${names.join("、")}が編集中`,
+    saved: "保存済み",
+    viewOnly: "表示のみ",
+    notConnected: "未接続",
+    outcomeSeparator: "：",
+    outcome: {
+      revisedAccepted: (quantity) =>
+        `数量を${quantity}に変更して受け付けました`,
+      accepted: "受け付けました",
+      revisedChanged:
+        "数量を変更しましたが、受け付ける前に依頼が変更されました。もう一度確認してください。",
+      changed:
+        "このページを開いた後に依頼が変更されました。もう一度確認してください。",
+      missing: "依頼はもうありません。",
+      invalid: "計画数がこの単位では無効です。",
+      unavailable:
+        "販売システムに接続できなかったため、受け付けられませんでした。もう一度計画を受け付けてください。",
+    },
+    notAccepted: "計画を受け付けられませんでした。",
+    share: {
+      start: "会話と共有",
+      change: "共有を変更",
+      reach:
+        "計画を読めるメンバー全員が、その会話の内容を見られるようになります。",
+      link: "Slack スレッドのリンクまたは Portal チャットのリンク",
+      submit: "計画と共有",
+      stop: "共有を停止",
+      none: "この計画を変更できる会話はありません。",
+      slack: (thread) => (
+        <>エージェントは、{thread}からこの計画を変更できます。</>
+      ),
+      slackThread: "共有した Slack スレッド",
+      portal:
+        "エージェントは、共有した Portal チャットからこの計画を変更できます。",
+      paste:
+        "Slack スレッドまたは Portal チャットのリンクを貼り付けてください。",
+      chatPrivate:
+        "このチャットは非公開です。先にプロジェクトで共有してから、計画と共有してください。",
+      notSaved:
+        "保存できませんでした。このワークスペースに接続した Slack チャンネルのスレッドか、開けるチャットを使い、オーナーまたは管理者としてサインインしてください。",
+    },
+  },
+});
+
+type PlanText = (typeof MESSAGES)["en"];
 
 /**
  * Plan 40D: the shared plan of one location. Each request that waits for
@@ -187,7 +307,7 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
           message:
             error instanceof Error
               ? error.message
-              : "The plan could not be accepted.",
+              : MESSAGES[portalLanguage()].notAccepted,
         },
       });
     }
@@ -205,14 +325,17 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
       view.access === "edit" &&
       view.kind !== "failed";
     const others = view?.participants.filter(isOtherParticipant) ?? [];
+    const language = portalLanguage();
+    const text = MESSAGES[language];
+    const requestsText = STOCK_MESSAGES[language].requests;
     return (
       <section
         ref={this.#surface}
         className="production-plan"
-        aria-label={`Production plan for ${this.props.locationName}`}
+        aria-label={text.planLabel(this.props.locationName)}
       >
         <header className="production-plan-header">
-          <h2>Plan for {this.props.locationName}</h2>
+          <h2>{requestsText.planFor(this.props.locationName)}</h2>
           <p role="status">{planStatus(view)}</p>
           {this.props.canOperate && (
             <Button
@@ -225,33 +348,30 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
               }
               onClick={this.#accept.bind(this)}
             >
-              {work.kind === "accepting" ? "Accepting plan…" : "Accept plan"}
+              {work.kind === "accepting" ? text.acceptingPlan : text.acceptPlan}
             </Button>
           )}
         </header>
         {others.length > 0 && (
           <p className="production-plan-people">
-            Also here: {others.map(participantName).join(", ")}
+            {text.alsoHere(others.map(participantName))}
           </p>
         )}
         {view?.kind === "failed" && <p role="alert">{view.message}</p>}
         {view?.kind === "failed" && view.recovery === "retry" && (
           <button type="button" onClick={this.#retry.bind(this)}>
-            Retry connection
+            {text.retryConnection}
           </button>
         )}
         {this.props.requests.length === 0 ? (
-          <p>No requests at this location wait for acceptance.</p>
+          <p>{text.noRequests}</p>
         ) : (
           <ul className="production-plan-lines">
             {this.props.requests.map(this.#renderLine.bind(this, editable))}
           </ul>
         )}
         {this.props.requests.length > PRODUCTION_PLAN_ACCEPT_LIMIT && (
-          <p>
-            Accept plan takes the first {PRODUCTION_PLAN_ACCEPT_LIMIT} requests.
-            Accept again for the rest.
-          </p>
+          <p>{text.acceptLimit(PRODUCTION_PLAN_ACCEPT_LIMIT)}</p>
         )}
         {work.kind === "failed" && <p role="alert">{work.message}</p>}
         {this.props.canManage && (
@@ -260,8 +380,11 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
           />
         )}
         {work.kind === "accepted" && (
-          <ul className="production-plan-results" aria-label="Accept results">
-            {work.lines.map(outcomeItem.bind(null, work.names))}
+          <ul
+            className="production-plan-results"
+            aria-label={text.acceptResults}
+          >
+            {work.lines.map(outcomeItem.bind(null, text, work.names))}
           </ul>
         )}
       </section>
@@ -286,21 +409,28 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
     ];
     const invalid =
       editing !== null && !validQuantity(editing.text, request.quantity.unit);
+    const language = portalLanguage();
+    const text = MESSAGES[language];
+    const commerce = COMMERCE_MESSAGES[language];
     return (
       <li key={request.id} data-request={request.id}>
         <span className="production-plan-name">
           <strong>{request.name}</strong>
           <span>
-            {current} {unitLabel(request.quantity.unit)} requested · Needed{" "}
-            {formatNeededBy(request.neededBy)}
+            {text.requested(
+              commerce.quantity(current, request.quantity.unit),
+              STOCK_MESSAGES[language].requests.needed(
+                formatNeededBy(request.neededBy),
+              ),
+            )}
           </span>
         </span>
         <span className="production-plan-planned">
           <label>
-            Planned{" "}
+            {text.planned}{" "}
             <input
               inputMode="decimal"
-              aria-label={`Planned quantity for ${request.name}`}
+              aria-label={text.plannedFor(request.name)}
               aria-invalid={invalid}
               readOnly={!editable}
               value={value}
@@ -308,16 +438,16 @@ export class ProductionPlanPanel extends React.Component<Props, State> {
               onBlur={this.#blur.bind(this)}
               onChange={this.#change.bind(this, request)}
             />{" "}
-            {unitLabel(request.quantity.unit)}
+            {commerce.unit(request.quantity.unit)}
           </label>
           {value !== current && !invalid && (
             <small className="production-plan-changed">
-              Changed from {current}
+              {text.changedFrom(current)}
             </small>
           )}
           {editors.length > 0 && (
             <small className="production-plan-editor">
-              {editors.join(", ")} editing
+              {text.editing(editors)}
             </small>
           )}
         </span>
@@ -332,31 +462,36 @@ function validQuantity(text: string, unit: Quantity["unit"]): boolean {
 }
 
 function planStatus(view: ProductionPlanView | null): string {
-  if (view === null) return "Connecting…";
+  const language = portalLanguage();
+  const common = COMMERCE_MESSAGES[language];
+  const text = MESSAGES[language];
+  if (view === null) return common.connecting;
   switch (view.kind) {
     case "connecting":
-      return "Connecting…";
+      return common.connecting;
     case "reconnecting":
-      return "Reconnecting…";
+      return common.reconnecting;
     case "syncing":
-      return "Saving…";
+      return common.saving;
     case "synced":
-      return view.access === "edit" ? "Saved" : "View only";
+      return view.access === "edit" ? text.saved : text.viewOnly;
     case "failed":
-      return "Not connected";
+      return text.notConnected;
     default:
       return assertNever(view, "Unexpected production plan branch");
   }
 }
 
 function outcomeItem(
+  text: PlanText,
   names: ReadonlyMap<string, string>,
   line: InventoryProductionPlanOutcome,
 ): React.ReactNode {
   return (
     <li key={line.requestId} data-outcome={line.outcome}>
-      <strong>{names.get(line.requestId) ?? line.requestId}</strong>:{" "}
-      {outcomeText(line)}
+      <strong>{names.get(line.requestId) ?? line.requestId}</strong>
+      {text.outcomeSeparator}
+      {outcomeText(text.outcome, line)}
     </li>
   );
 }
@@ -365,27 +500,28 @@ function requestName(request: InventoryProductionRequest): [string, string] {
   return [request.id, request.name];
 }
 
-function outcomeText(line: InventoryProductionPlanOutcome): string {
+function outcomeText(
+  text: PlanText["outcome"],
+  line: InventoryProductionPlanOutcome,
+): string {
   switch (line.outcome) {
     case "accepted":
       return line.revised
-        ? `quantity changed to ${quantityText(line.quantity)} and accepted`
-        : "accepted";
+        ? text.revisedAccepted(quantityText(line.quantity))
+        : text.accepted;
     case "refused":
       switch (line.reason) {
         case "request_changed":
-          return line.revised
-            ? "quantity changed, but the request changed before it was accepted. Review it again."
-            : "the request changed after this page loaded. Review it again.";
+          return line.revised ? text.revisedChanged : text.changed;
         case "request_missing":
-          return "the request no longer exists.";
+          return text.missing;
         case "quantity_invalid":
-          return "the planned quantity is not valid for this unit.";
+          return text.invalid;
         default:
           return assertNever(line.reason, "Unexpected production plan branch");
       }
     case "unavailable":
-      return "not accepted, because the commerce engine could not be reached. Accept the plan again.";
+      return text.unavailable;
     default:
       return assertNever(line, "Unexpected production plan branch");
   }
@@ -442,23 +578,6 @@ function quantityText(quantity: Quantity): string {
   return fraction.length === 0 ? whole : `${whole}.${fraction}`;
 }
 
-function unitLabel(unit: Quantity["unit"]): string {
-  switch (unit) {
-    case "each":
-      return "each";
-    case "gram":
-      return "g";
-    case "kilogram":
-      return "kg";
-    case "milliliter":
-      return "ml";
-    case "liter":
-      return "L";
-    default:
-      return assertNever(unit, "Unexpected quantity unit");
-  }
-}
-
 type PlanShareState =
   | Readonly<{ kind: "loading" }>
   | Readonly<{ kind: "ready" | "saving"; sharing: PlanSharing }>
@@ -474,31 +593,26 @@ function PlanShareControl(props: Readonly<{ path: string }>): React.ReactNode {
     kind: "loading",
   });
   const id = React.useId();
+  const text = useMessages(MESSAGES).share;
   React.useEffect(loadPlanShare.bind(null, props.path, setState), [props.path]);
   if (state.kind === "loading") return null;
   return (
     <div className="production-plan-share">
-      <p>{planSharingStatus(state.sharing)}</p>
+      <p>{planSharingStatus(text, state.sharing)}</p>
       <details>
-        <summary>
-          {state.sharing === null
-            ? "Share with a conversation"
-            : "Change sharing"}
-        </summary>
-        <p>
-          Every member who reads the plan can then see what that conversation
-          holds.
-        </p>
+        <summary>{state.sharing === null ? text.start : text.change}</summary>
+        <p>{text.reach}</p>
         <form
           className="stacked-form"
           onSubmit={savePlanShare.bind(
             null,
             props.path,
+            text,
             state.sharing,
             setState,
           )}
         >
-          <label htmlFor={id}>Slack thread link or Portal chat link</label>
+          <label htmlFor={id}>{text.link}</label>
           <input id={id} name="target" type="text" />
           <div className="stock-operation-actions">
             <button
@@ -507,7 +621,7 @@ function PlanShareControl(props: Readonly<{ path: string }>): React.ReactNode {
               value="share"
               disabled={state.kind === "saving"}
             >
-              Share with the plan
+              {text.submit}
             </button>
             {state.sharing !== null && (
               <button
@@ -517,7 +631,7 @@ function PlanShareControl(props: Readonly<{ path: string }>): React.ReactNode {
                 className="secondary"
                 disabled={state.kind === "saving"}
               >
-                Stop sharing
+                {text.stop}
               </button>
             )}
           </div>
@@ -529,21 +643,20 @@ function PlanShareControl(props: Readonly<{ path: string }>): React.ReactNode {
 }
 
 /** Which conversation, if any, an agent may change this plan from. */
-function planSharingStatus(sharing: PlanSharing): React.ReactNode {
-  if (sharing === null) return "No conversation can change this plan.";
+function planSharingStatus(
+  text: PlanText["share"],
+  sharing: PlanSharing,
+): React.ReactNode {
+  if (sharing === null) return text.none;
   switch (sharing.kind) {
     case "slack_thread":
-      return (
-        <>
-          An agent can change this plan from the{" "}
-          <a href={sharing.threadUrl} target="_blank" rel="noreferrer">
-            shared Slack thread
-          </a>
-          .
-        </>
+      return text.slack(
+        <a href={sharing.threadUrl} target="_blank" rel="noreferrer">
+          {text.slackThread}
+        </a>,
       );
     case "portal_chat":
-      return "An agent can change this plan from a shared Portal chat.";
+      return text.portal;
     default:
       return assertNever(sharing, "Unexpected plan sharing");
   }
@@ -570,6 +683,7 @@ function loadPlanShare(
 
 async function savePlanShare(
   path: string,
+  words: PlanText["share"],
   sharing: PlanSharing,
   setState: React.Dispatch<React.SetStateAction<PlanShareState>>,
   event: React.FormEvent<HTMLFormElement>,
@@ -588,7 +702,7 @@ async function savePlanShare(
     setState({
       kind: "failed",
       sharing,
-      message: "Paste the link to a Slack thread or a Portal chat.",
+      message: words.paste,
     });
     return;
   }
@@ -611,8 +725,8 @@ async function savePlanShare(
       message:
         error instanceof ControlApiError &&
         error.kind === "production_plan_chat_private"
-          ? "This chat is private. Share it in a Project first, then share it with the plan."
-          : "Could not save. Use a thread of this workspace's connected Slack channel or a chat that you can open, and sign in as an owner or admin.",
+          ? words.chatPrivate
+          : words.notSaved,
     });
   }
 }

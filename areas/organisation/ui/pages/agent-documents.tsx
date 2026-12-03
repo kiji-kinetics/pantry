@@ -8,12 +8,52 @@ import type {
 import { Button } from "@kiji-kinetics/ui/index";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import { Notice, RecoverableError } from "@kiji-kinetics/ui/page-components";
-import {
-  MutationFeedback,
-  type AgentOperationMutationState,
-  type AgentOperationSubmitter,
+import type {
+  AgentOperationMutationState,
+  AgentOperationSubmitter,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MutationFeedback } from "./agent-console-parts";
+
+const MESSAGES = defineMessages({
+  en: {
+    noDifferences: "No differences.",
+    conflict: (revision: number) =>
+      `Revision ${revision} was published while you were editing. Your draft is kept above; the differences against the latest published text are shown below. Publishing again applies your draft on top of the latest revision.`,
+    draftComparison: "Draft compared with the latest published text",
+    discardDraft: "Discard my draft and use the latest text",
+    revisionHistory: "Revision history",
+    loadingHistory: "Loading revision history…",
+    historyFailed: "Revision history could not be loaded.",
+    revision: (revision: number) => `Revision ${revision}`,
+    current: " · current",
+    showText: "Show text",
+    loadIntoEditor: "Load into editor",
+    loadRevisionIntoEditor: (revision: number) =>
+      `Load into editor: revision ${revision}`,
+  },
+  ja: {
+    noDifferences: "違いはありません。",
+    conflict: (revision) =>
+      `編集中にバージョン ${revision} が公開されました。下書きは上に残っています。最新の公開済みテキストとの違いを下に示します。もう一度公開すると、最新のバージョンに下書きを適用します。`,
+    draftComparison: "下書きと最新の公開済みテキストの比較",
+    discardDraft: "下書きを破棄して最新のテキストを使う",
+    revisionHistory: "バージョン履歴",
+    loadingHistory: "バージョン履歴を読み込んでいます…",
+    historyFailed: "バージョン履歴を読み込めませんでした。",
+    revision: (revision) => `バージョン ${revision}`,
+    current: " · 現在",
+    showText: "テキストを表示",
+    loadIntoEditor: "エディターに読み込む",
+    loadRevisionIntoEditor: (revision) =>
+      `エディターに読み込む: バージョン ${revision}`,
+  },
+});
+
+type DocumentMessages = (typeof MESSAGES)["en"];
 
 export type AgentRevisionLoader = (
   target: AgentRevisionTarget,
@@ -129,9 +169,10 @@ export function DiffView(props: {
   readonly after: string;
   readonly label: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const lines = diffLines(props.before, props.after);
   if (lines.every((line) => line.kind === "same")) {
-    return <p className="empty-state">No differences.</p>;
+    return <p className="empty-state">{messages.noDifferences}</p>;
   }
   return (
     <pre className="agent-diff" aria-label={props.label}>
@@ -183,6 +224,7 @@ export function DocumentEditor(props: {
   /** Called after a publish succeeds. */
   readonly onPublished?: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [draft, setDraft] = React.useState<string | null>(null);
   const editor = React.useRef<HTMLTextAreaElement>(null);
   const value = draft ?? props.currentBody;
@@ -229,19 +271,14 @@ export function DocumentEditor(props: {
       <MutationFeedback mutation={props.mutation} formKey={props.formKey} />
       {conflicted ? (
         <div className="agent-conflict" role="status">
-          <p>
-            Revision {props.currentRevision} was published while you were
-            editing. Your draft is kept above; the differences against the
-            latest published text are shown below. Publishing again applies your
-            draft on top of the latest revision.
-          </p>
+          <p>{messages.conflict(props.currentRevision)}</p>
           <DiffView
             before={props.currentBody}
             after={draft}
-            label="Draft compared with the latest published text"
+            label={messages.draftComparison}
           />
           <Button onClick={discardDraft.bind(null, setDraft)}>
-            Discard my draft and use the latest text
+            {messages.discardDraft}
           </Button>
         </div>
       ) : null}
@@ -331,6 +368,8 @@ function RevisionHistory(props: {
   readonly currentRevision: number;
   readonly onRestore: ((body: string) => void) | null;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   const [state, setState] = React.useState<RevisionHistoryState>({
     kind: "idle",
   });
@@ -339,8 +378,8 @@ function RevisionHistory(props: {
       className="agent-revision-history"
       onToggle={loadOnOpen.bind(null, props, state, setState)}
     >
-      <summary>Revision history</summary>
-      {renderRevisionHistory(props, state, setState)}
+      <summary>{messages.revisionHistory}</summary>
+      {renderRevisionHistory(props, state, setState, messages, common.tryAgain)}
     </details>
   );
 }
@@ -372,6 +411,8 @@ function renderRevisionHistory(
   props: Parameters<typeof RevisionHistory>[0],
   state: RevisionHistoryState,
   setState: React.Dispatch<React.SetStateAction<RevisionHistoryState>>,
+  messages: DocumentMessages,
+  tryAgain: string,
 ): React.ReactNode {
   switch (state.kind) {
     case "idle":
@@ -379,19 +420,19 @@ function renderRevisionHistory(
     case "loading":
       return (
         <Notice tone="neutral" announcement="polite">
-          Loading revision history…
+          {messages.loadingHistory}
         </Notice>
       );
     case "failed":
       return (
         <RecoverableError
-          message="Revision history could not be loaded."
+          message={messages.historyFailed}
           action={
             <button
               type="button"
               onClick={runAsyncLoad.bind(null, props, setState)}
             >
-              Try again
+              {tryAgain}
             </button>
           }
         />
@@ -399,7 +440,7 @@ function renderRevisionHistory(
     case "ready":
       return (
         <div className="agent-revision-list">
-          {state.revisions.map(renderRevision.bind(null, props))}
+          {state.revisions.map(renderRevision.bind(null, props, messages))}
         </div>
       );
     default:
@@ -416,28 +457,29 @@ function runAsyncLoad(
 
 function renderRevision(
   props: Parameters<typeof RevisionHistory>[0],
+  messages: DocumentMessages,
   revision: AgentDocumentRevision,
 ): React.ReactNode {
   return (
     <article className="agent-revision" key={revision.revision}>
       <div className="agent-revision-heading">
         <h5>
-          Revision {revision.revision}
-          {revision.revision === props.currentRevision ? " · current" : ""}
+          {messages.revision(revision.revision)}
+          {revision.revision === props.currentRevision ? messages.current : ""}
         </h5>
         <span>{formatAbsoluteTime(revision.createdAt)}</span>
       </div>
       <details>
-        <summary>Show text</summary>
+        <summary>{messages.showText}</summary>
         <pre className="agent-document-preview">{revision.body}</pre>
       </details>
       {props.onRestore === null ||
       revision.revision === props.currentRevision ? null : (
         <Button
-          aria-label={`Load into editor: revision ${revision.revision}`}
+          aria-label={messages.loadRevisionIntoEditor(revision.revision)}
           onClick={restoreRevision.bind(null, props.onRestore, revision.body)}
         >
-          Load into editor
+          {messages.loadIntoEditor}
         </Button>
       )}
     </article>

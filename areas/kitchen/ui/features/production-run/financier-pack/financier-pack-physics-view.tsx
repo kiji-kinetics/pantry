@@ -1,4 +1,9 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
+import { namedStages, type StageNames } from "../stage-names";
 import {
   FinancierPackSimulationEngine,
   financierPackTimelineStages,
@@ -34,28 +39,175 @@ import {
 } from "../shared/recipe-workspace";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-const PACK_STEPS: readonly RecipeStep[] = [
-  {
-    id: "demould",
-    label: "1 · 8P Demould",
-    detail: "Invert & Wash",
+const MESSAGES = defineMessages({
+  en: {
+    name: "Financier pack",
+    title: "Financier Pack · Wire-Grid Demoulding & Gift Box",
+    steps: {
+      demould: { label: "1 · 8P Demould", detail: "Invert & Wash" },
+      crumb: { label: "2 · Crumb Check", detail: "23.5 g Sample" },
+      pack: { label: "3 · Gift Box", detail: "Ohaus Net Weigh" },
+      seal: { label: "4 · Gold Ribbon", detail: "Seal & Release" },
+    },
+    cameras: {
+      demould: "Wire grid & 8P demould",
+      crumb: "Ohaus & 23.5 g crumb check",
+      giftbox: "Patisserie gift box & ribbon",
+    },
+    unavailable: "The Financier pack workcell visual is unavailable.",
+    label: "Accepted financier pack station state",
+    canvasLabel:
+      "3D Financier cooling, demoulding and gift-box packing workcell with FAIRINO FR10 Cobot, 16-level cooling rack, wire cooling grid, Matsunaga 8P mould, porcelain crumb-check plate, and Ohaus Ranger 3000 scale",
+    progress: "Financier pack cycle progress",
+    crumbCheck: "10-min crumb check",
+    crumbHalved: (g: string) =>
+      `${g} g halved — honeycombed beurre noisette crumb verified`,
+    crumbWeighed: (g: string) => `${g} g weighed on Ohaus`,
+    crumbPending: "Pending 23.5 g sample",
+    giftBox: "Patisserie gift box",
+    giftBoxText: (
+      packed: number,
+      capacity: number,
+      netG: string,
+      state: string,
+    ) => `${packed} / ${capacity} financiers (${netG} g net) · ${state}`,
+    sealed: "Gold ribbon sealed & released",
+    seating: "Seating lid & ribbon",
+    open: "Open fluted ballotin",
+    scale: "Ohaus scale",
+    scaleText: (g: string, item: string) => `${g} g (${item})`,
+    boxNet: "tared gift box net",
+    pieceCheck: "piece check",
+    tared: "tared · 0.0 g",
+    mould: "Matsunaga 8P mould",
+    mouldText: (state: string, coreC: string) => `${state} · core ${coreC} °C`,
+    washBasin: "Released in manual-care wash basin",
+    inverted: "Inverted (financiers demoulded)",
+    inMould: "In-mould cooling on wire grid",
+    completed:
+      "Financiers demoulded, crumb-checked, and sealed in gold-ribbon patisserie gift box.",
+    summary: (pieces: number, pieceG: string, crumbG: string) =>
+      ` (${pieces} packed @ ${pieceG} g · ${crumbG} g crumb sample)`,
+    ledger: "Financier Demoulding, Crumb Check & Pack Ledger",
+    demoulded: "Demoulded onto wire grid",
+    demouldedText: (count: number) => `${count} financiers @ 23.5 g`,
+    sample: "10-minute crumb check sample",
+    sampleText: (g: string) => `${g} g (1 piece)`,
+    packed: "Packed patisserie gift box",
+    packedText: (count: number, netG: string) =>
+      `${count} pieces (${netG} g net)`,
+    disposition: "Matsunaga 8P mould disposition",
+    washStaged: "Staged in manual-care wash basin",
+    inUse: "In active use",
+    loadLabel: "Accepted baked load",
+    loads: {
+      twoAccepted:
+        "3-load campaign (16 accepted · 376.0 g → 15 packed · 352.5 g)",
+      singleLoad:
+        "Single Matsunaga 8P load (8 accepted · 188.0 g → 7 packed · 164.5 g)",
+    },
+    sampleLabel: "Crumb check sample",
+    samples: {
+      one: "1 × 23.5 g honeycombed crumb sample",
+      none: "0 samples (pack all accepted pieces)",
+    },
+    checks: {
+      none: "Normal demould & gift-box release",
+      warmDemould: "Warm demoulding (> 55 °C tears bosse crown)",
+      underweight: "Ohaus net check-weight shortfall (−23.5 g)",
+    },
   },
-  {
-    id: "crumb",
-    label: "2 · Crumb Check",
-    detail: "23.5 g Sample",
+  ja: {
+    name: "フィナンシェの包装",
+    title: "フィナンシェの包装・網の上での型外しとギフトボックス",
+    steps: {
+      demould: { label: "1 · 8P の型外し", detail: "裏返して洗う" },
+      crumb: { label: "2 · 断面チェック", detail: "23.5 g の試食分" },
+      pack: { label: "3 · ギフトボックス", detail: "Ohaus で正味を計量" },
+      seal: { label: "4 · 金のリボン", detail: "封をして出荷" },
+    },
+    cameras: {
+      demould: "網と 8P の型外し",
+      crumb: "Ohaus と 23.5 g の断面チェック",
+      giftbox: "パティスリーのギフトボックスとリボン",
+    },
+    unavailable: "フィナンシェの包装ワークセルを表示できません。",
+    label: "フィナンシェの包装ステーションの確定状態",
+    canvasLabel:
+      "フィナンシェの冷却、型外し、ギフトボックス包装のワークセルの3D表示: FAIRINO FR10 協働ロボット、16段の冷却ラック、冷却網、Matsunaga 8P 型、断面チェック用の磁器の皿、Ohaus Ranger 3000 はかり",
+    progress: "フィナンシェの包装の進み具合",
+    crumbCheck: "10分後の断面チェック",
+    crumbHalved: (g) =>
+      `${g} g を半分に切り、焦がしバターの気泡のある断面を確認済み`,
+    crumbWeighed: (g) => `Ohaus で ${g} g を計量`,
+    crumbPending: "23.5 g の試食分を待っています",
+    giftBox: "パティスリーのギフトボックス",
+    giftBoxText: (packed, capacity, netG, state) =>
+      `フィナンシェ ${packed} / ${capacity}個（正味 ${netG} g）· ${state}`,
+    sealed: "金のリボンで封をして出荷済み",
+    seating: "ふたとリボンを付けています",
+    open: "ひだ付きのバロタンが開いています",
+    scale: "Ohaus はかり",
+    scaleText: (g, item) => `${g} g（${item}）`,
+    boxNet: "ギフトボックスの風袋引き後の正味",
+    pieceCheck: "1個の確認",
+    tared: "風袋引き済み · 0.0 g",
+    mould: "Matsunaga 8P 型",
+    mouldText: (state, coreC) => `${state} · 中心 ${coreC} °C`,
+    washBasin: "手洗いの洗い桶に置きました",
+    inverted: "裏返しました（フィナンシェを型から外しました）",
+    inMould: "型のまま網の上で冷却中",
+    completed:
+      "フィナンシェを型から外し、断面を確認し、金のリボンのギフトボックスに封をしました。",
+    summary: (pieces, pieceG, crumbG) =>
+      `（${pieces}個を包装 · 1個 ${pieceG} g · 断面チェック ${crumbG} g）`,
+    ledger: "フィナンシェの型外し、断面チェック、包装の記録",
+    demoulded: "網の上に型から外した数",
+    demouldedText: (count) => `フィナンシェ ${count}個 · 1個 23.5 g`,
+    sample: "10分後の断面チェックの試食分",
+    sampleText: (g) => `${g} g（1個）`,
+    packed: "包装したギフトボックス",
+    packedText: (count, netG) => `${count}個（正味 ${netG} g）`,
+    disposition: "Matsunaga 8P 型の扱い",
+    washStaged: "手洗いの洗い桶に置いています",
+    inUse: "使用中",
+    loadLabel: "合格した焼き上がりの量",
+    loads: {
+      twoAccepted: "3回分の焼成（合格 16個 · 376.0 g → 包装 15個 · 352.5 g）",
+      singleLoad:
+        "Matsunaga 8P 1回分（合格 8個 · 188.0 g → 包装 7個 · 164.5 g）",
+    },
+    sampleLabel: "断面チェックの試食分",
+    samples: {
+      one: "1 × 23.5 g の断面チェック用",
+      none: "試食分なし（合格品をすべて包装）",
+    },
+    checks: {
+      none: "通常の型外しとギフトボックスの出荷",
+      warmDemould: "温かいうちの型外し（55 °C 超で中央の膨らみが崩れる）",
+      underweight: "Ohaus の正味重量の不足（−23.5 g）",
+    },
   },
-  {
-    id: "pack",
-    label: "3 · Gift Box",
-    detail: "Ohaus Net Weigh",
-  },
-  {
-    id: "seal",
-    label: "4 · Gold Ribbon",
-    detail: "Seal & Release",
-  },
-];
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** The Japanese names of the stages of the run bar, by stage id. */
+const STAGE_NAMES: StageNames = {
+  "cool-demould": "網で冷まし Matsunaga 8P から型外し",
+  "crumb-check": "10分後の断面チェックと Ohaus での計量",
+  "pack-giftbox": "パティスリーのギフトボックスに並べて正味を計量",
+  "seal-release": "ふた、金のサテンリボン、出荷",
+};
+
+function packSteps(m: Messages): readonly RecipeStep[] {
+  return [
+    { id: "demould", ...m.steps.demould },
+    { id: "crumb", ...m.steps.crumb },
+    { id: "pack", ...m.steps.pack },
+    { id: "seal", ...m.steps.seal },
+  ];
+}
 
 const PHASE_INDEX: Readonly<Record<FinancierPackPhase, number>> = {
   "cool-demould": 0,
@@ -66,35 +218,42 @@ const PHASE_INDEX: Readonly<Record<FinancierPackPhase, number>> = {
   failed: -1,
 };
 
-const CAMERAS: readonly (readonly [FinancierPackCameraPreset, string])[] = [
-  ["station", "Station view"],
-  ["demould", "Wire grid & 8P demould"],
-  ["crumb", "Ohaus & 23.5 g crumb check"],
-  ["giftbox", "Patisserie gift box & ribbon"],
-];
+function cameras(
+  m: Messages,
+  stationView: string,
+): readonly (readonly [FinancierPackCameraPreset, string])[] {
+  return [
+    ["station", stationView],
+    ["demould", m.cameras.demould],
+    ["crumb", m.cameras.crumb],
+    ["giftbox", m.cameras.giftbox],
+  ];
+}
 
 function FinancierPackPhysicsView(
   props: Readonly<{ frames: LiveSource<RecipeFrames<FinancierPackSample>> }>,
 ): React.ReactNode {
   const { frames } = props;
+  const m = useMessages(MESSAGES);
+  const words = useMessages(RECIPE_VIEW_WORDS);
   return (
     <RecipeStation
       frames={frames}
       scene={(element) => new FinancierPackScene(element)}
-      unavailable="The Financier pack workcell visual is unavailable."
+      unavailable={m.unavailable}
       attributes={(sample) => ({
         "data-financier-pack-phase": sample.phase,
         "data-financier-pack-step": String(sample.step),
       })}
-      label="Accepted financier pack station state"
-      canvasLabel="3D Financier cooling, demoulding and gift-box packing workcell with FAIRINO FR10 Cobot, 16-level cooling rack, wire cooling grid, Matsunaga 8P mould, porcelain crumb-check plate, and Ohaus Ranger 3000 scale"
+      label={m.label}
+      canvasLabel={m.canvasLabel}
       camera="station"
-      cameras={CAMERAS}
+      cameras={cameras(m, words.stationView)}
     >
       <RecipeStepPills
         frames={frames}
-        label="Financier pack cycle progress"
-        steps={() => PACK_STEPS}
+        label={m.progress}
+        steps={() => packSteps(m)}
         index={(sample) => PHASE_INDEX[sample.phase]}
       />
       <dl className="pour-over-kpi-strip">
@@ -102,60 +261,63 @@ function FinancierPackPhysicsView(
           frames={frames}
           attribute="data-financier-pack-stage"
         />
-        <dt>10-min crumb check</dt>
+        <dt>{m.crumbCheck}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${
-              sample.crumbCheck.sampleCutOpen
-                ? `${sample.crumbCheck.sampleMassG.toFixed(1)} g halved — honeycombed beurre noisette crumb verified`
-                : sample.crumbCheck.sampled
-                  ? `${sample.crumbCheck.sampleMassG.toFixed(1)} g weighed on Ohaus`
-                  : "Pending 23.5 g sample"
-            }`
+            sample.crumbCheck.sampleCutOpen
+              ? m.crumbHalved(sample.crumbCheck.sampleMassG.toFixed(1))
+              : sample.crumbCheck.sampled
+                ? m.crumbWeighed(sample.crumbCheck.sampleMassG.toFixed(1))
+                : m.crumbPending
           }
         />
-        <dt>Patisserie gift box</dt>
+        <dt>{m.giftBox}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${sample.giftBox.packedCount} / ${sample.giftBox.targetCapacity} financiers (${sample.giftBox.packedNetG.toFixed(1)} g net) · ${
+            m.giftBoxText(
+              sample.giftBox.packedCount,
+              sample.giftBox.targetCapacity,
+              sample.giftBox.packedNetG.toFixed(1),
               sample.giftBox.released
-                ? "Gold ribbon sealed & released"
+                ? m.sealed
                 : sample.giftBox.lidClosedProgress > 0
-                  ? "Seating lid & ribbon"
-                  : "Open fluted ballotin"
-            }`
+                  ? m.seating
+                  : m.open,
+            )
           }
         />
-        <dt>Ohaus scale</dt>
+        <dt>{m.scale}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${sample.scale.displayedG.toFixed(1)} g (${
+            m.scaleText(
+              sample.scale.displayedG.toFixed(1),
               sample.scale.itemOnScale === "gift-box"
-                ? "tared gift box net"
+                ? m.boxNet
                 : sample.scale.itemOnScale === "crumb-sample"
-                  ? "piece check"
-                  : "tared · 0.0 g"
-            })`
+                  ? m.pieceCheck
+                  : m.tared,
+            )
           }
         />
-        <dt>Matsunaga 8P mould</dt>
+        <dt>{m.mould}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${
+            m.mouldText(
               sample.coolingGrid.mouldInWashTray
-                ? "Released in manual-care wash basin"
+                ? m.washBasin
                 : sample.coolingGrid.mouldDemoulded
-                  ? "Inverted (financiers demoulded)"
-                  : "In-mould cooling on wire grid"
-            } · core ${sample.coolingGrid.coreTempC.toFixed(1)} °C`
+                  ? m.inverted
+                  : m.inMould,
+              sample.coolingGrid.coreTempC.toFixed(1),
+            )
           }
         />
       </dl>
@@ -168,13 +330,17 @@ const FINANCIER_PACK_RUN: RecipeRun<
   FinancierPackRecipeConfig
 > = {
   model: (recipe) => new FinancierPackSimulationEngine(recipe),
-  stages: () => financierPackTimelineStages(),
+  stages: () => namedStages(financierPackTimelineStages(), STAGE_NAMES),
   outcomeNotice: (outcome) =>
     outcome.kind === "failed"
       ? outcome.reason
-      : "Financiers demoulded, crumb-checked, and sealed in gold-ribbon patisserie gift box.",
-  resetNotice: "Workcell reset to t = 0.00 s.",
-  notice: "Workcell prepared at t = 0.00 s.",
+      : MESSAGES[portalLanguage()].completed,
+  get resetNotice() {
+    return RECIPE_VIEW_WORDS[portalLanguage()].workcellReset;
+  },
+  get notice() {
+    return RECIPE_VIEW_WORDS[portalLanguage()].workcellPrepared;
+  },
   endS: 56,
 };
 
@@ -202,67 +368,69 @@ function financierPackContent(
   applyToSchedule: ((outcome: CompletedPack) => void) | undefined,
 ): RecipeContent {
   const { recipe, frames, outcome } = run;
+  const m = MESSAGES[portalLanguage()];
+  const words = RECIPE_VIEW_WORDS[portalLanguage()];
   return {
-    title: "Financier Pack · Wire-Grid Demoulding & Gift Box",
+    title: m.title,
     scene: <FinancierPackPhysicsView frames={frames} />,
     summary:
       outcome?.kind === "completed" ? (
         <>
-          <strong>{outcome.packedNetMassG.toFixed(1)} g</strong> (
-          {outcome.packedPieces} packed @ {outcome.pieceMassG.toFixed(1)} g ·{" "}
-          {outcome.crumbSampleG.toFixed(1)} g crumb sample)
+          <strong>{outcome.packedNetMassG.toFixed(1)} g</strong>
+          {m.summary(
+            outcome.packedPieces,
+            outcome.pieceMassG.toFixed(1),
+            outcome.crumbSampleG.toFixed(1),
+          )}
         </>
       ) : null,
     scenario: (
       <FinancierPackScenarioForm
         recipe={recipe}
         notice={run.notice}
-        apply={(next) =>
-          run.apply(next, "Updated Financier pack scenario applied.")
-        }
+        apply={(next) => run.apply(next, words.scenarioApplied(m.name))}
       />
     ),
     results: (
       <>
-        <h4>Financier Demoulding, Crumb Check &amp; Pack Ledger</h4>
+        <h4>{m.ledger}</h4>
         <dl>
-          <dt>Demoulded onto wire grid</dt>
+          <dt>{m.demoulded}</dt>
           <LiveText
             as="dd"
             source={frames}
             text={({ sample }) =>
-              `${
+              m.demouldedText(
                 sample.giftBox.targetCapacity +
-                (sample.crumbCheck.sampled ? 1 : 0)
-              } financiers @ 23.5 g`
+                  (sample.crumbCheck.sampled ? 1 : 0),
+              )
             }
           />
-          <dt>10-minute crumb check sample</dt>
+          <dt>{m.sample}</dt>
           <LiveText
             as="dd"
             source={frames}
             text={({ sample }) =>
-              `${sample.crumbCheck.sampleMassG.toFixed(1)} g (1 piece)`
+              m.sampleText(sample.crumbCheck.sampleMassG.toFixed(1))
             }
           />
-          <dt>Packed patisserie gift box</dt>
+          <dt>{m.packed}</dt>
           <LiveText
             as="dd"
             source={frames}
             text={({ sample }) =>
-              `${sample.giftBox.packedCount} pieces (${sample.giftBox.packedNetG.toFixed(1)} g net)`
+              m.packedText(
+                sample.giftBox.packedCount,
+                sample.giftBox.packedNetG.toFixed(1),
+              )
             }
           />
-          <dt>Matsunaga 8P mould disposition</dt>
+          <dt>{m.disposition}</dt>
           <LiveText
             as="dd"
             source={frames}
             text={({ sample }) =>
-              `${
-                sample.coolingGrid.mouldInWashTray
-                  ? "Staged in manual-care wash basin"
-                  : "In active use"
-              }`
+              sample.coolingGrid.mouldInWashTray ? m.washStaged : m.inUse
             }
           />
         </dl>
@@ -275,46 +443,19 @@ function financierPackContent(
         className="factory-primary"
         onClick={() => applyToSchedule(outcome)}
       >
-        Apply to Tier 3 schedule
+        {words.applyToSchedule}
       </button>
     ),
   };
 }
-
-const LOAD_PRESET_ITEMS = [
-  {
-    value: "two-accepted-16",
-    label: "3-load campaign (16 accepted · 376.0 g → 15 packed · 352.5 g)",
-  },
-  {
-    value: "single-load-8",
-    label:
-      "Single Matsunaga 8P load (8 accepted · 188.0 g → 7 packed · 164.5 g)",
-  },
-];
-
-const CRUMB_SAMPLE_PIECES_ITEMS = [
-  { value: "1", label: "1 × 23.5 g honeycombed crumb sample" },
-  { value: "0", label: "0 samples (pack all accepted pieces)" },
-];
-
-const CHECK_ITEMS = [
-  { value: "none", label: "Normal demould & gift-box release" },
-  {
-    value: "warm-demould",
-    label: "Warm demoulding (> 55 °C tears bosse crown)",
-  },
-  {
-    value: "underweight-box",
-    label: "Ohaus net check-weight shortfall (−23.5 g)",
-  },
-];
 
 function FinancierPackScenarioForm(props: {
   readonly recipe: FinancierPackRecipeConfig;
   readonly notice: string;
   readonly apply: (next: FinancierPackRecipeConfig) => void;
 }): React.ReactNode {
+  const m = useMessages(MESSAGES);
+  const words = useMessages(RECIPE_VIEW_WORDS);
   const [loadPreset, setLoadPreset] = React.useState<FinancierPackLoadPreset>(
     props.recipe.loadPreset,
   );
@@ -341,8 +482,11 @@ function FinancierPackScenarioForm(props: {
       }
     >
       <RecipeChoice
-        label="Accepted baked load"
-        items={LOAD_PRESET_ITEMS}
+        label={m.loadLabel}
+        items={[
+          { value: "two-accepted-16", label: m.loads.twoAccepted },
+          { value: "single-load-8", label: m.loads.singleLoad },
+        ]}
         value={loadPreset}
         choose={(value) => {
           const next =
@@ -354,14 +498,21 @@ function FinancierPackScenarioForm(props: {
         }}
       />
       <RecipeChoice
-        label="Crumb check sample"
-        items={CRUMB_SAMPLE_PIECES_ITEMS}
+        label={m.sampleLabel}
+        items={[
+          { value: "1", label: m.samples.one },
+          { value: "0", label: m.samples.none },
+        ]}
         value={String(crumbSamplePieces)}
         choose={(value) => setCrumbSamplePieces(value === "0" ? 0 : 1)}
       />
       <RecipeChoice
-        label="Process check"
-        items={CHECK_ITEMS}
+        label={words.processCheck}
+        items={[
+          { value: "none", label: m.checks.none },
+          { value: "warm-demould", label: m.checks.warmDemould },
+          { value: "underweight-box", label: m.checks.underweight },
+        ]}
         value={check}
         choose={(value) =>
           setCheck(

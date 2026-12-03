@@ -57,6 +57,27 @@ import {
   getStoreInteriorDesign,
   subscribeStoreInteriorDesign,
 } from "../store-interior-design";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    canvas:
+      "Recorded factory cells. Cell buttons and the logistics overview provide equivalent selection.",
+    barista: (cell: string) => `Barista · ${cell}`,
+    baker: (cell: string) => `Baker · ${cell}`,
+    cell: (number: number) => `Cell ${number}`,
+    fault: (code: string) => `FAULT (${code})`,
+  },
+  ja: {
+    canvas:
+      "記録された工場のセルです。セルのボタンと物流の概要でも同じように選べます。",
+    barista: (cell) => `バリスタ · ${cell}`,
+    baker: (cell) => `ベーカー · ${cell}`,
+    cell: (number) => `セル${number}`,
+    fault: (code) => `故障（${code}）`,
+  },
+});
 
 export type FactorySceneSource = Readonly<{
   selectedCell: string | null;
@@ -179,7 +200,7 @@ export class PhysicsFactoryScene {
       const scene = host.scene;
       renderer.domElement.setAttribute(
         "aria-label",
-        "Recorded factory cells. Cell buttons and the logistics overview provide equivalent selection.",
+        MESSAGES[portalLanguage()].canvas,
       );
       const lighting = setupBakeryLightingAndPost(renderer, scene, camera, {
         shadowFrustumHalfSize: 8.8,
@@ -431,7 +452,7 @@ export class PhysicsFactoryScene {
       label.type = "button";
       label.className = "factory-station-label";
       label.dataset.cell = cellId;
-      label.textContent = `Barista · ${cellId}`;
+      label.textContent = MESSAGES[portalLanguage()].barista(cellId);
       label.title = cellId;
       label.addEventListener("click", this.select.bind(null, cellId));
       this.element.append(label);
@@ -543,7 +564,7 @@ export class PhysicsFactoryScene {
         (t) => t.cellId === cell.id,
       );
       if (transfer !== undefined && this.source.stations !== null) {
-        cell.label.textContent = `Baker · ${cell.id} · ${transfer.label}`;
+        cell.label.textContent = `${MESSAGES[portalLanguage()].baker(cell.id)} · ${transfer.label}`;
         cell.label.dataset.cobotStatus = transfer.status;
         if (transfer.cascadeHold !== null) {
           cell.label.dataset.cascadeStatus = transfer.cascadeHold.restored
@@ -574,7 +595,7 @@ export class PhysicsFactoryScene {
         );
         label.hidden = transfer === undefined;
         if (transfer === undefined) continue;
-        label.textContent = `Barista · ${cellId} · ${transfer.label}`;
+        label.textContent = `${MESSAGES[portalLanguage()].barista(cellId)} · ${transfer.label}`;
         label.dataset.cobotStatus = transfer.status;
         if (transfer.cascadeHold !== null) {
           label.dataset.cascadeStatus = transfer.cascadeHold.restored
@@ -721,8 +742,8 @@ export class PhysicsFactoryScene {
         label.dataset.cell = cell.id;
         label.textContent =
           this.source.stations !== null
-            ? `Baker · ${cell.id}`
-            : `Cell ${index + 1}`;
+            ? MESSAGES[portalLanguage()].baker(cell.id)
+            : MESSAGES[portalLanguage()].cell(index + 1);
         label.title = cell.id;
         label.addEventListener("click", this.select.bind(null, cell.id));
         this.element.append(label);
@@ -1182,13 +1203,14 @@ function stationText(
     (a) => a.stationId === station.id && a.status === "fault",
   );
   if (faulted !== undefined) {
-    return `${base} · FAULT (${faulted.fault?.code ?? "PAUSED"})`;
+    return `${base} · ${MESSAGES[portalLanguage()].fault(faulted.fault?.code ?? "PAUSED")}`;
   }
   const active = (appliances ?? []).find(
     (a) => a.stationId === station.id && a.status === "active",
   );
   if (active !== undefined) {
-    if (active.rpm > 0) return `${base} · ${active.rpm.toLocaleString()} RPM`;
+    if (active.rpm > 0)
+      return `${base} · ${active.rpm.toLocaleString(portalLocale())} RPM`;
     if (active.category === "weigh" && active.massG > 0)
       return `${base} · ${active.massG} g`;
     return `${base} · ${active.temperatureC.toFixed(0)} °C`;

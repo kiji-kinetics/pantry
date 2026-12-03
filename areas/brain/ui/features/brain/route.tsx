@@ -15,8 +15,11 @@ import type {
   AgentDefinition,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { refreshBrainSummary, useBrainSummary } from "../../brain-summary";
-import { Notice, PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
+import { Notice } from "@kiji-kinetics/ui/page-components";
 import {
   chatRouteState,
   isPrimaryNavigationClick,
@@ -40,7 +43,7 @@ import {
   type BrainTransport,
 } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import { ContextView, type ContextLinks } from "./context";
-import { EvalsPanel } from "./evals";
+import { BrainReadState, EvalsPanel } from "./evals";
 import { ActivityPanel } from "./execution";
 import {
   KnowledgeView,
@@ -62,6 +65,47 @@ import { acceptedRevision, openCandidate, revisionContent } from "./model";
 import { BrainOverview } from "./overview";
 import { useSeenRecords, type SeenRecords } from "./seen";
 import "./styles.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    savedForReview:
+      "Saved for review. It is not in use until someone accepts it.",
+    decided: {
+      accept: "Accepted. The agent uses this memory where it applies.",
+      reject: "Declined. The agent will not use it.",
+      revoke: "Revoked. The agent stops using it in new work.",
+    } satisfies Record<MemoryDecisionKind, string>,
+    loading: "Loading what the agents have learned",
+    views: "Knowledge views",
+    tabs: {
+      overview: "Overview",
+      knowledge: "Knowledge",
+      skills: "Skills",
+      learning: "Learning",
+      evals: "Tests",
+      context: "Context",
+    },
+  },
+  ja: {
+    savedForReview: "確認用に保存しました。誰かが承認するまで使われません。",
+    decided: {
+      accept:
+        "承認しました。エージェントは該当する場面でこのメモリーを使います。",
+      reject: "却下しました。エージェントは使いません。",
+      revoke: "取り消しました。新しい作業では使われません。",
+    },
+    loading: "エージェントが学んだことを読み込んでいます",
+    views: "ナレッジの表示",
+    tabs: {
+      overview: "概要",
+      knowledge: "ナレッジ",
+      skills: "スキル",
+      learning: "学習",
+      evals: "テスト",
+      context: "コンテキスト",
+    },
+  },
+});
 
 type BrainContent =
   | Readonly<{ kind: "loading" }>
@@ -196,7 +240,10 @@ export function BrainRoute(props: {
       void refreshBrainSummary(props.organisationId, props.transport.read);
     } catch (error) {
       if (request.current === current)
-        setContent({ kind: "failed", message: memoryErrorMessage(error) });
+        setContent({
+          kind: "failed",
+          message: memoryErrorMessage(error, portalLanguage()),
+        });
     }
   }, [props.organisationId, props.transport]);
 
@@ -228,7 +275,7 @@ export function BrainRoute(props: {
         setFeedback({
           memoryId: memory.memoryId,
           tone: "warning",
-          message: memoryErrorMessage(error),
+          message: memoryErrorMessage(error, portalLanguage()),
         });
       }
       // The list is read again either way: a refused command usually means
@@ -314,7 +361,7 @@ export function BrainRoute(props: {
         void send(
           memory,
           decisionCommand(memory, decision),
-          DECISION_DONE[decision],
+          MESSAGES[portalLanguage()].decided[decision],
         )
       }
       onEdit={(memory) => setDraft(startDraft(memory))}
@@ -324,19 +371,13 @@ export function BrainRoute(props: {
         void send(
           memory,
           draft === null ? null : editCommand(memory, draft),
-          "Saved for review. It is not in use until someone accepts it.",
+          MESSAGES[portalLanguage()].savedForReview,
         )
       }
       onConfirmRevoke={setConfirmingRevoke}
     />
   );
 }
-
-const DECISION_DONE: Readonly<Record<MemoryDecisionKind, string>> = {
-  accept: "Accepted. The agent uses this memory where it applies.",
-  reject: "Declined. The agent will not use it.",
-  revoke: "Revoked. The agent stops using it in new work.",
-};
 
 function commandId(): string {
   return `memory_${crypto.randomUUID()}`;
@@ -405,6 +446,7 @@ function editCommand(
 
 /** The page without its data lifecycle, for previews and tests. */
 function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   // What the last selection opened. The keyboard moves to it in the render
   // that shows it, so a person who does not use a pointer keeps their place.
   const focusNext = React.useRef<string | null>(null);
@@ -426,17 +468,12 @@ function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
       </div>
     );
   }
-  if (props.content.kind === "loading")
-    return <PageSkeleton label="Loading what the agents have learned" />;
-  if (props.content.kind === "failed")
+  if (props.content.kind === "loading" || props.content.kind === "failed")
     return (
-      <RecoverableError
-        message={props.content.message}
-        action={
-          <button className="secondary" type="button" onClick={props.onReload}>
-            Try again
-          </button>
-        }
+      <BrainReadState
+        content={props.content}
+        loading={messages.loading}
+        onReload={props.onReload}
       />
     );
   const { memories, evals, playbooks, agents, runs } = props.content;
@@ -555,15 +592,17 @@ function BrainRouteView(props: BrainRouteViewProps): React.ReactNode {
 
 /** The views of the Knowledge page. The other pages have one view each. */
 function KnowledgeTabs(props: BrainRouteViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   if (props.section !== "knowledge") return null;
+  const tabs = messages.tabs;
   return (
-    <nav className="brain-tabs" aria-label="Knowledge views">
-      <BrainTab {...props} target="overview" label="Overview" />
-      <BrainTab {...props} target="knowledge" label="Knowledge" />
-      <BrainTab {...props} target="skills" label="Skills" />
-      <BrainTab {...props} target="learning" label="Learning" />
-      <BrainTab {...props} target="evals" label="Tests" />
-      <BrainTab {...props} target="context" label="Context" />
+    <nav className="brain-tabs" aria-label={messages.views}>
+      <BrainTab {...props} target="overview" label={tabs.overview} />
+      <BrainTab {...props} target="knowledge" label={tabs.knowledge} />
+      <BrainTab {...props} target="skills" label={tabs.skills} />
+      <BrainTab {...props} target="learning" label={tabs.learning} />
+      <BrainTab {...props} target="evals" label={tabs.evals} />
+      <BrainTab {...props} target="context" label={tabs.context} />
     </nav>
   );
 }

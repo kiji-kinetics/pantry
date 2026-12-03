@@ -9,6 +9,7 @@ import type {
 } from "@kiji-kinetics/production-simulation";
 import { assertNever } from "@kiji-kinetics/std";
 import {
+  carrierKind,
   carrierNoun,
   clock,
   instanceLabel,
@@ -16,6 +17,77 @@ import {
   taskLabel,
 } from "./factory-places";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/** The sentences of a wait chain. Names of tasks and places are filled in. */
+const WAIT_WORDS = defineMessages({
+  en: {
+    tray: (number: string) => `tray ${number}`,
+    running: (task: string) => `${task} is running.`,
+    runsUntil: (task: string, end: string) => `${task} runs until ${end}.`,
+    needsMore: (task: string, amount: string, product: string) =>
+      `${task} needs ${amount} more ${product}.`,
+    released: (task: string, at: string) => `${task} is released at ${at}.`,
+    review: (task: string, reviewed: string) =>
+      `${task} waits for the operator review of ${reviewed}.`,
+    cell: (task: string, cell: string) => `${task} waits for cell ${cell}.`,
+    full: (task: string, place: string) => `${task} waits: ${place} is full.`,
+    fullCount: (
+      task: string,
+      place: string,
+      used: number,
+      capacity: number,
+      noun: string,
+    ) =>
+      `${task} waits: ${place} is full, ${used} of ${capacity} ${noun} used.`,
+    holds: (place: string) => `${place} holds`,
+    noGrid: (task: string, used: number, capacity: number, noun: string) =>
+      `${task} waits for an empty cooling grid: ${used} of ${capacity} ${noun} are in use.`,
+    noCarrier: (
+      task: string,
+      one: string,
+      place: string,
+      used: number,
+      capacity: number,
+      noun: string,
+    ) =>
+      `${task} waits for a free ${one} (${place}): ${used} of ${capacity} ${noun} are in use.`,
+    inUseBy: "In use by",
+    at: (holder: string, place: string) => `${holder} at ${place}`,
+    holderLine: (lead: string, names: string) => `${lead} ${names}.`,
+    aBaker: "a baker",
+    waitsFor: (task: string, names: string) => `${task} waits for ${names}.`,
+    waitsInUse: (task: string, names: string, users: string) =>
+      `${task} waits for ${names}: in use by ${users}.`,
+  },
+  ja: {
+    tray: (number) => `天板${number}`,
+    running: (task) => `${task}は実行中です。`,
+    runsUntil: (task, end) => `${task}は${end}まで続きます。`,
+    needsMore: (task, amount, product) =>
+      `${task}には${product}があと${amount}必要です。`,
+    released: (task, at) => `${task}は${at}に開始できます。`,
+    review: (task, reviewed) =>
+      `${task}は${reviewed}の担当者の確認を待っています。`,
+    cell: (task, cell) => `${task}はセル${cell}を待っています。`,
+    full: (task, place) => `${task}は待っています: ${place}がいっぱいです。`,
+    fullCount: (task, place, used, capacity, noun) =>
+      `${task}は待っています: ${place}がいっぱいです(${noun}${capacity}個中${used}個を使用)。`,
+    holds: (place) => `${place}にあるもの:`,
+    noGrid: (task, used, capacity, noun) =>
+      `${task}は空の冷却網を待っています: ${noun}${capacity}個中${used}個が使用中です。`,
+    noCarrier: (task, one, place, used, capacity, noun) =>
+      `${task}は空いている${one}(${place})を待っています: ${noun}${capacity}個中${used}個が使用中です。`,
+    inUseBy: "使用中:",
+    at: (holder, place) => `${holder}(${place})`,
+    holderLine: (lead, names) => `${lead} ${names}。`,
+    aBaker: "ベーカー",
+    waitsFor: (task, names) => `${task}は${names}を待っています。`,
+    waitsInUse: (task, names, users) =>
+      `${task}は${names}を待っています: ${users}が使用中です。`,
+  },
+});
 
 type Logistics = Variant<LogisticsView, "available">;
 
@@ -71,7 +143,12 @@ export function storeHolders(
 }
 
 function holderLabel(entry: Custody): string {
-  return `${instanceLabel(entry.instance)} · ${entry.role.replace(/^tray-(\d+)\..*$/u, "tray $1")}`;
+  const tray = /^tray-(\d+)\..*$/u.exec(entry.role);
+  const role =
+    tray === null
+      ? entry.role
+      : WAIT_WORDS[portalLanguage()].tray(tray[1] ?? "");
+  return `${instanceLabel(entry.instance)} · ${role}`;
 }
 
 const PRIMARY: readonly Blocker["kind"][] = [
@@ -111,11 +188,12 @@ class Explanation {
     if (task === undefined) return;
     if (task.kind === "executing") {
       const end = this.endOf(task);
+      const words = WAIT_WORDS[portalLanguage()];
       this.add(
         "constraint",
         end === null
-          ? `${taskLabel(id)} is running.`
-          : `${taskLabel(id)} runs until ${clock(end)}.`,
+          ? words.running(taskLabel(id))
+          : words.runsUntil(taskLabel(id), clock(end)),
         id,
       );
       return;
@@ -137,6 +215,7 @@ class Explanation {
 
   private blocked(id: string, blocker: Blocker, role: WaitLink["role"]) {
     const subject = taskLabel(id);
+    const words = WAIT_WORDS[portalLanguage()];
     switch (blocker.kind) {
       case "prerequisite":
         // Order inside a recipe is not a constraint; follow the earlier step.
@@ -154,7 +233,11 @@ class Explanation {
       case "material": {
         this.add(
           role,
-          `${subject} needs ${quantity(blocker.missing.amount, blocker.missing.unit)} more ${placeLabel(blocker.product)}.`,
+          words.needsMore(
+            subject,
+            quantity(blocker.missing.amount, blocker.missing.unit),
+            placeLabel(blocker.product),
+          ),
           id,
         );
         const producer = this.nextProducer(blocker.product);
@@ -164,22 +247,18 @@ class Explanation {
       case "release":
         return this.add(
           "constraint",
-          `${subject} is released at ${clock(blocker.at)}.`,
+          words.released(subject, clock(blocker.at)),
           id,
         );
       case "inspection":
         return this.add(
           "constraint",
-          `${subject} waits for the operator review of ${taskLabel(blocker.task)}.`,
+          words.review(subject, taskLabel(blocker.task)),
           id,
         );
       case "cell-slot":
       case "cell-state":
-        return this.add(
-          "constraint",
-          `${subject} waits for cell ${blocker.cell}.`,
-          id,
-        );
+        return this.add("constraint", words.cell(subject, blocker.cell), id);
       default:
         return assertNever(blocker);
     }
@@ -187,11 +266,12 @@ class Explanation {
 
   private fullStore(id: string, storage: string, role: WaitLink["role"]) {
     const store = this.store(storage);
+    const words = WAIT_WORDS[portalLanguage()];
     if (store === null) {
       // A material store, such as the batter container: follow its consumer.
       this.add(
         role,
-        `${taskLabel(id)} waits: ${placeLabel(storage)} is full.`,
+        words.full(taskLabel(id), placeLabel(storage)),
         id,
         storage,
       );
@@ -201,14 +281,20 @@ class Explanation {
     }
     this.add(
       role,
-      `${taskLabel(id)} waits: ${placeLabel(storage)} is full, ${store.occupants.length + store.reservations.length} of ${store.capacity} ${carrierNoun(storage, store.capacity)} used.`,
+      words.fullCount(
+        taskLabel(id),
+        placeLabel(storage),
+        store.occupants.length + store.reservations.length,
+        store.capacity,
+        carrierNoun(storage, store.capacity),
+      ),
       id,
       storage,
     );
     const inside: Custody[] = [];
     for (const entry of this.custodies())
       if (entry.store === storage) inside.push(entry);
-    this.holders(inside, `${placeLabel(storage)} holds`, false);
+    this.holders(inside, words.holds(placeLabel(storage)), false);
   }
 
   private noCarrier(id: string, storage: string, role: WaitLink["role"]) {
@@ -216,24 +302,37 @@ class Explanation {
     for (const entry of this.custodies())
       if (this.acquiredFrom(entry) === storage) out.push(entry);
     const capacity = this.store(storage)?.capacity ?? out.length;
-    const noun = carrierNoun(storage, 1);
+    const words = WAIT_WORDS[portalLanguage()];
+    const nouns = carrierNoun(storage, capacity);
     this.add(
       role,
-      `${taskLabel(id)} waits for ${noun === "grid" ? "an empty cooling grid" : `a free ${noun} (${placeLabel(storage)})`}: ${out.length} of ${capacity} ${carrierNoun(storage, capacity)} are in use.`,
+      carrierKind(storage) === "grid"
+        ? words.noGrid(taskLabel(id), out.length, capacity, nouns)
+        : words.noCarrier(
+            taskLabel(id),
+            carrierNoun(storage, 1),
+            placeLabel(storage),
+            out.length,
+            capacity,
+            nouns,
+          ),
       id,
       storage,
     );
-    this.holders(out, "In use by", true);
+    this.holders(out, words.inUseBy, true);
   }
 
   private holders(custody: readonly Custody[], lead: string, located: boolean) {
     if (custody.length === 0) return;
+    const words = WAIT_WORDS[portalLanguage()];
     const names: string[] = [];
     for (const entry of custody)
       names.push(
-        `${holderLabel(entry)}${located && entry.store !== null ? ` at ${placeLabel(entry.store)}` : ""}`,
+        located && entry.store !== null
+          ? words.at(holderLabel(entry), placeLabel(entry.store))
+          : holderLabel(entry),
       );
-    this.add("holder", `${lead} ${names.join("; ")}.`, null);
+    this.add("holder", words.holderLine(lead, names.join("; ")), null);
     // Follow the carrier that has gone furthest: the oldest instance.
     let first: Custody | undefined;
     for (const entry of custody)
@@ -251,13 +350,18 @@ class Explanation {
     for (const view of this.view.resources)
       if (resources.includes(view.id))
         for (const allocation of view.allocations) users.push(allocation.task);
+    const words = WAIT_WORDS[portalLanguage()];
     const names =
-      resources.length === 1 ? placeLabel(resources[0] ?? "") : "a baker";
+      resources.length === 1 ? placeLabel(resources[0] ?? "") : words.aBaker;
     this.add(
       role,
       users.length === 0
-        ? `${taskLabel(id)} waits for ${names}.`
-        : `${taskLabel(id)} waits for ${names}: in use by ${users.map(taskLabel).join("; ")}.`,
+        ? words.waitsFor(taskLabel(id), names)
+        : words.waitsInUse(
+            taskLabel(id),
+            names,
+            users.map(taskLabel).join("; "),
+          ),
       id,
       resources.length === 1 ? (resources[0] ?? null) : "bakers",
     );

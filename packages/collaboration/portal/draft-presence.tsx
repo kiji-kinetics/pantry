@@ -4,7 +4,14 @@ import {
   COLLABORATION_POINTER_IDLE_MS as POINTER_IDLE_MS,
   type CollaborationPointer as DraftPointer,
 } from "@kiji-kinetics/collaboration";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import "./draft-presence.css";
+
+const MESSAGES = defineMessages({
+  en: { states: { editing: "editing", viewing: "viewing" } },
+  ja: { states: { editing: "編集中", viewing: "閲覧中" } },
+});
 
 export type DraftPresenceView = Readonly<{
   sessionId: string;
@@ -71,10 +78,11 @@ export function DraftPresenceOverlay(props: OverlayProps): React.ReactNode {
 }
 
 export function DraftParticipants(props: Readonly<{ participants: readonly DraftPresenceView[] }>): React.ReactNode {
+  const states = useMessages(MESSAGES).states;
   if (props.participants.length === 0) return null;
   return (
     <div className="description-draft-participants">
-      {props.participants.map(renderParticipant.bind(null, props.participants.length))}
+      {props.participants.map(renderParticipant.bind(null, states, props.participants.length))}
     </div>
   );
 }
@@ -99,14 +107,18 @@ function renderMousePointer(participant: DraftPresenceView): React.ReactNode {
   </span>;
 }
 
-function renderParticipant(total: number, participant: DraftPresenceView): React.ReactNode {
+function renderParticipant(
+  states: Readonly<Record<DraftPresenceView["state"], string>>,
+  total: number,
+  participant: DraftPresenceView,
+): React.ReactNode {
   return (
     <span key={participant.sessionId} className="description-draft-participant" style={colorStyle(participant)}>
       <span className="description-draft-participant-dot" />
       <span>{participant.displayName}</span>
       {total < 4 && (
         <span className="description-draft-participant-state">
-          {participant.state === "editing" ? "editing" : "viewing"}
+          {states[participant.state]}
         </span>
       )}
     </span>

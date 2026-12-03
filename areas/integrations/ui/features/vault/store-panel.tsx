@@ -8,9 +8,16 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 
 import type { VaultTransport } from "./api";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { INTEGRATIONS_MESSAGES } from "../integrations/integrations-messages";
+import {
+  formatVaultDate,
+  VAULT_MESSAGES,
+  type VaultMessages,
+} from "./vault-messages";
 
 /** The vaults that a token reaches, when the person must choose one. */
 export type OnePasswordVaultChoice = Readonly<{
@@ -26,18 +33,20 @@ export function StoreLine(props: {
   readonly openStore: () => void;
 }): React.ReactNode {
   const { store } = props;
+  const messages = useMessages(VAULT_MESSAGES);
   return (
     <div className="vault-store-line">
       <p>
         {store.kind === "pantry" ? (
-          <>Stored in Kiji Vault</>
+          messages.storedInKijiVault
         ) : (
           <>
-            Stored in 1Password · <strong>{store.vaultTitle}</strong>
+            {messages.storedInOnePassword}
+            <strong>{store.vaultTitle}</strong>
             {store.reachable ? null : (
               <span className="vault-store-warning">
                 {" "}
-                1Password did not answer, so only Kiji Vault items show.
+                {messages.onePasswordSilent}
               </span>
             )}
           </>
@@ -45,7 +54,7 @@ export function StoreLine(props: {
       </p>
       {props.canManage ? (
         <Button variant="link" onClick={props.openStore}>
-          Manage storage
+          {messages.manageStorage}
         </Button>
       ) : null}
     </div>
@@ -65,6 +74,8 @@ export function ConnectForm(props: {
   readonly submit: () => void;
   readonly cancel: () => void;
 }): React.ReactNode {
+  const messages = useMessages(VAULT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const [revealed, setRevealed] = React.useState(false);
   return (
     <form
@@ -76,14 +87,11 @@ export function ConnectForm(props: {
       }}
     >
       <ol className="vault-steps">
-        <li>
-          In 1Password, create a service account with read and write access to
-          one shared vault, for example “Kiji”.
-        </li>
-        <li>Paste its token here.</li>
+        <li>{messages.createServiceAccount}</li>
+        <li>{messages.pasteToken}</li>
       </ol>
       <div className="vault-field">
-        <label htmlFor="vault-onepassword-token">Service account token</label>
+        <label htmlFor="vault-onepassword-token">{messages.tokenLabel}</label>
         <div className="vault-password">
           <input
             id="vault-onepassword-token"
@@ -99,7 +107,7 @@ export function ConnectForm(props: {
           <button
             type="button"
             className="icon-button"
-            aria-label={revealed ? "Hide token" : "Show token"}
+            aria-label={revealed ? messages.hideToken : messages.showToken}
             aria-pressed={revealed}
             onClick={() => setRevealed(!revealed)}
           >
@@ -113,7 +121,7 @@ export function ConnectForm(props: {
       </div>
       {props.vaults === null ? null : (
         <fieldset className="vault-field-group">
-          <legend>This token reaches more than one vault. Choose one.</legend>
+          <legend>{messages.chooseVault}</legend>
           {props.vaults.map((vault) => (
             <label key={vault.vaultId} className="vault-choice">
               <input
@@ -126,19 +134,14 @@ export function ConnectForm(props: {
               <span>
                 <span className="vault-row-title">{vault.title}</span>
                 <span className="vault-row-detail">
-                  {vault.itemCount === 1
-                    ? "1 item"
-                    : `${vault.itemCount} items`}
+                  {messages.itemCount(vault.itemCount)}
                 </span>
               </span>
             </label>
           ))}
         </fieldset>
       )}
-      <p className="vault-secret-note">
-        Kiji keeps the token encrypted and never shows it. New items then go to
-        1Password, and you can move your Kiji Vault items there.
-      </p>
+      <p className="vault-secret-note">{messages.tokenNote}</p>
       {props.failure === null ? null : (
         <p className="vault-failure" role="alert">
           {props.failure}
@@ -154,10 +157,10 @@ export function ConnectForm(props: {
             (props.vaults !== null && props.vaultId === null)
           }
         >
-          {props.busy ? "Connecting…" : "Connect"}
+          {props.busy ? shared.connecting : shared.connect}
         </Button>
         <Button variant="secondary" onClick={props.cancel}>
-          Cancel
+          {shared.cancel}
         </Button>
       </div>
     </form>
@@ -179,22 +182,22 @@ export function StoreDetails(props: {
     (item) => item.store === "pantry",
   ).length;
   const onePasswordCount = props.items.length - pantryCount;
+  const messages = useMessages(VAULT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <div className="side-drawer-body">
       <dl className="vault-details">
         <div>
-          <dt>1Password vault</dt>
+          <dt>{messages.onePasswordVault}</dt>
           <dd>{props.store.vaultTitle}</dd>
         </div>
         <div>
-          <dt>Connected</dt>
-          <dd>{formatDate(props.store.connectedAt)}</dd>
+          <dt>{messages.connectedOn}</dt>
+          <dd>{formatVaultDate(props.store.connectedAt)}</dd>
         </div>
         <div>
-          <dt>Items</dt>
-          <dd>
-            {onePasswordCount} in 1Password · {pantryCount} in Kiji Vault
-          </dd>
+          <dt>{messages.items}</dt>
+          <dd>{messages.itemSplit(onePasswordCount, pantryCount)}</dd>
         </div>
       </dl>
       {props.failure === null ? null : (
@@ -210,8 +213,8 @@ export function StoreDetails(props: {
             onClick={() => props.move("onepassword")}
           >
             {props.busy
-              ? "Moving…"
-              : `Move ${pantryCount === 1 ? "1 item" : `${pantryCount} items`} to 1Password`}
+              ? messages.moving
+              : messages.moveToOnePassword(pantryCount)}
           </Button>
         ) : null}
         {onePasswordCount > 0 ? (
@@ -220,14 +223,14 @@ export function StoreDetails(props: {
             disabled={props.busy}
             onClick={() => props.move("pantry")}
           >
-            Move items to Kiji Vault
+            {messages.moveToKijiVault}
           </Button>
         ) : null}
         <ConfirmInPlace
-          label="Disconnect 1Password…"
-          question="Disconnect 1Password?"
-          consequence="Its items stay in 1Password, and agents can no longer use them. New items go to Kiji Vault again."
-          confirmLabel={props.busy ? "Disconnecting…" : "Disconnect"}
+          label={messages.disconnectOnePassword}
+          question={messages.disconnectOnePasswordQuestion}
+          consequence={messages.disconnectOnePasswordConsequence}
+          confirmLabel={props.busy ? shared.disconnecting : shared.disconnect}
           busy={props.busy}
           onConfirm={props.disconnect}
         />
@@ -247,6 +250,7 @@ export function History(props: {
   readonly transport: VaultTransport;
   readonly itemId: string | null;
 }): React.ReactNode {
+  const messages = useMessages(VAULT_MESSAGES);
   const [events, setEvents] = React.useState<
     readonly VaultEvent[] | "loading" | "failed"
   >("loading");
@@ -266,21 +270,21 @@ export function History(props: {
     };
   }, [props.organisationId, props.transport, props.itemId]);
   return (
-    <section className="vault-history" aria-label="History">
-      <h3>History</h3>
+    <section className="vault-history" aria-label={messages.history}>
+      <h3>{messages.history}</h3>
       {events === "loading" ? (
-        <p className="vault-field-hint">Loading…</p>
+        <p className="vault-field-hint">{messages.loading}</p>
       ) : events === "failed" ? (
-        <p className="vault-field-hint">The history is not available now.</p>
+        <p className="vault-field-hint">{messages.historyUnavailable}</p>
       ) : events.length === 0 ? (
-        <p className="vault-field-hint">No changes recorded yet.</p>
+        <p className="vault-field-hint">{messages.noHistory}</p>
       ) : (
         <ol>
           {events.map((event) => (
             <li key={event.eventId}>
-              <span>{eventLabel(event, props.itemId === null)}</span>
+              <span>{eventLabel(event, props.itemId === null, messages)}</span>
               <time dateTime={new Date(event.at).toISOString()}>
-                {formatDate(event.at)}
+                {formatVaultDate(event.at)}
               </time>
             </li>
           ))}
@@ -290,40 +294,41 @@ export function History(props: {
   );
 }
 
-function eventLabel(event: VaultEvent, withItem: boolean): string {
-  const text = eventText(event.kind, event.store);
+function eventLabel(
+  event: VaultEvent,
+  withItem: boolean,
+  messages: VaultMessages,
+): string {
+  const text = eventText(event.kind, event.store, messages.events);
   return withItem && event.itemLabel !== null
     ? `${text}: ${event.itemLabel}`
     : text;
 }
 
-function eventText(kind: VaultEventKind, store: VaultEvent["store"]): string {
+function eventText(
+  kind: VaultEventKind,
+  store: VaultEvent["store"],
+  words: VaultMessages["events"],
+): string {
   switch (kind) {
     case "item_added":
-      return store === "onepassword" ? "Added in 1Password" : "Added";
-    case "item_edited":
-      return "Edited";
-    case "sign_in_replaced":
-      return "Sign-in replaced";
+      return store === "onepassword"
+        ? words.item_added_onepassword
+        : words.item_added;
     case "item_removed":
-      return store === "onepassword" ? "Archived in 1Password" : "Removed";
+      return store === "onepassword"
+        ? words.item_removed_onepassword
+        : words.item_removed;
     case "item_moved":
       return store === "onepassword"
-        ? "Moved to 1Password"
-        : "Moved to Kiji Vault";
+        ? words.item_moved_onepassword
+        : words.item_moved;
+    case "item_edited":
+    case "sign_in_replaced":
     case "store_connected":
-      return "1Password connected";
     case "store_disconnected":
-      return "1Password disconnected";
+      return words[kind];
     default:
       return assertNever(kind);
   }
-}
-
-function formatDate(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }

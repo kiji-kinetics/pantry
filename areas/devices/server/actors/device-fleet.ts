@@ -101,6 +101,7 @@ import type {
   DeviceCommandKind,
   DeviceFleetRpc,
   DeviceSample,
+  DeviceSourceSample,
   GatewayPresence,
   StartTerminalCollectionInput,
   StartTerminalCollectionResult,
@@ -131,6 +132,23 @@ const GATEWAY_INVALID_CODE = 1008;
 const SUMMARY_INTERVAL_MS = 5 * 60_000;
 const SAMPLE_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const SAMPLE_BUCKET_MS = 60_000;
+
+type SampleRow = Readonly<{
+  source_key: string;
+  name: string;
+  bucket: number;
+  value: number;
+  unit: string;
+}>;
+
+function sampleFromRow(row: SampleRow): DeviceSample {
+  return {
+    name: row.name,
+    value: row.value,
+    unit: row.unit,
+    at: row.bucket * SAMPLE_BUCKET_MS,
+  };
+}
 const DELIVERY_RETRY_MS = 60_000;
 const OUTSIDE_HOURS_CHECK_MS = 5 * 60_000;
 const DAILY_MS = 24 * 60 * 60_000;
@@ -668,8 +686,8 @@ export class DeviceFleetActor
     limit: number,
   ): readonly DeviceSample[] {
     return this.#sql
-      .exec<{ name: string; bucket: number; value: number; unit: string }>(
-        `SELECT name, bucket, value, unit FROM device_sample
+      .exec<SampleRow>(
+        `SELECT source_key, name, bucket, value, unit FROM device_sample
           WHERE gateway_id = ? AND source_key = ?
           ORDER BY bucket DESC, name LIMIT ?`,
         gatewayId,
@@ -677,12 +695,26 @@ export class DeviceFleetActor
         limit,
       )
       .toArray()
-      .map((row) => ({
-        name: row.name,
-        value: row.value,
-        unit: row.unit,
-        at: row.bucket * SAMPLE_BUCKET_MS,
-      }));
+      .map(sampleFromRow);
+  }
+
+  /** The samples of every device of one gateway since a time, oldest first. */
+  samplesSince(
+    gatewayId: string,
+    since: number,
+    limit: number,
+  ): readonly DeviceSourceSample[] {
+    return this.#sql
+      .exec<SampleRow>(
+        `SELECT source_key, name, bucket, value, unit FROM device_sample
+          WHERE gateway_id = ? AND bucket >= ?
+          ORDER BY bucket, source_key, name LIMIT ?`,
+        gatewayId,
+        Math.floor(since / SAMPLE_BUCKET_MS),
+        limit,
+      )
+      .toArray()
+      .map((row) => ({ ...sampleFromRow(row), sourceKey: row.source_key }));
   }
 
   async eraseUnregisteredState() {

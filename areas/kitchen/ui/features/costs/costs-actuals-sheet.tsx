@@ -26,11 +26,11 @@ import {
   type PresenceIndex,
 } from "./costs-sheet-presence";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { sectionName } from "./api";
+import { COSTS_MESSAGES } from "./costs-messages";
 
-const ACTUALS_WINDOW_ITEMS = [
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-] as const;
+const ACTUALS_WINDOWS = ["7", "30"] as const;
 
 export function CostsActualsKpiStrip(
   props: Readonly<{
@@ -39,6 +39,8 @@ export function CostsActualsKpiStrip(
 ): React.ReactNode {
   const { summary } = props.actuals;
   const { currency, windowDays } = summary;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.actuals;
   const fmtMoney = (minor: number) =>
     formatMoneyMinor(Math.round(minor), currency);
   const fmtSigned = (minor: number) =>
@@ -84,12 +86,10 @@ export function CostsActualsKpiStrip(
     <div
       className="costs-kpi-strip costs-actuals-kpi-strip"
       role="region"
-      aria-label={`${windowDays}-day plan vs actuals summary`}
+      aria-label={words.summary(windowDays)}
     >
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">
-          Actual net sales ({windowDays}d)
-        </span>
+        <span className="costs-kpi-label">{words.netSales(windowDays)}</span>
         <span className="costs-kpi-value">
           {hasOrders ? fmtMoney(summary.actualNetSalesMinor) : "—"}
         </span>
@@ -97,76 +97,95 @@ export function CostsActualsKpiStrip(
           <span className={`costs-actuals-pill ${salesPillClass}`}>
             {hasOrders && summary.salesDeltaPct !== null
               ? `${summary.salesDeltaPct >= 0 ? "+" : "−"}${Math.abs(summary.salesDeltaPct).toFixed(1)}%`
-              : `${summary.orderCount} orders`}
+              : words.orders(summary.orderCount)}
           </span>
           <span>
             {hasOrders
-              ? `vs plan ${fmtMoney(summary.plannedGrossSalesMinor)} · ${summary.posOrderCount} POS, ${summary.onlineOrderCount} online`
-              : `Plan ${fmtMoney(summary.plannedGrossSalesMinor)}`}
+              ? words.vsPlanOrders(
+                  fmtMoney(summary.plannedGrossSalesMinor),
+                  summary.posOrderCount,
+                  summary.onlineOrderCount,
+                )
+              : text.plan(fmtMoney(summary.plannedGrossSalesMinor))}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">Realized COGS (invoices)</span>
+        <span className="costs-kpi-label">{words.realizedCogs}</span>
         <span className="costs-kpi-value">
           {fmtMoney(summary.actualCogsMinor)}
         </span>
         <span className="costs-kpi-sub">
           <span className={`costs-actuals-pill ${cogsPillClass}`}>
-            {Math.abs(cogsExcess) < 50 ? "On plan" : fmtSigned(-cogsExcess)}
+            {Math.abs(cogsExcess) < 50 ? words.onPlan : fmtSigned(-cogsExcess)}
           </span>
           <span>
             {summary.actualCogsPctOfSales !== null
-              ? `${summary.actualCogsPctOfSales.toFixed(1)}% vs ${summary.plannedCogsPctOfSales.toFixed(1)}%`
-              : `Plan ${fmtMoney(summary.plannedCogsMinor)}`}
+              ? words.pctVs(
+                  summary.actualCogsPctOfSales.toFixed(1),
+                  summary.plannedCogsPctOfSales.toFixed(1),
+                )
+              : text.plan(fmtMoney(summary.plannedCogsMinor))}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">Realized bake &amp; shelf waste</span>
+        <span className="costs-kpi-label">{words.realizedWaste}</span>
         <span className="costs-kpi-value">
           {fmtMoney(summary.actualWasteMinor)}
         </span>
         <span className="costs-kpi-sub">
           <span className={`costs-actuals-pill ${wastePillClass}`}>
-            {Math.abs(wasteExcess) < 50 ? "On plan" : fmtSigned(-wasteExcess)}
+            {Math.abs(wasteExcess) < 50
+              ? words.onPlan
+              : fmtSigned(-wasteExcess)}
           </span>
           <span>
             {summary.actualWastePctOfSales !== null
-              ? `${summary.actualWastePctOfSales.toFixed(1)}% vs ${summary.plannedWastePctOfSales.toFixed(1)}%`
-              : `Plan ${fmtMoney(summary.plannedWasteMinor)}`}
+              ? words.pctVs(
+                  summary.actualWastePctOfSales.toFixed(1),
+                  summary.plannedWastePctOfSales.toFixed(1),
+                )
+              : text.plan(fmtMoney(summary.plannedWasteMinor))}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">
-          Fixed labor &amp; rent ({windowDays}d)
-        </span>
+        <span className="costs-kpi-label">{words.fixedCosts(windowDays)}</span>
         <span className="costs-kpi-value">
           {fmtMoney(summary.actualFixedCostMinor)}
         </span>
         <span className="costs-kpi-sub">
           <span className="costs-actuals-pill is-neutral">
             {summary.payableCount > 0
-              ? `${summary.payableCount} bill${summary.payableCount === 1 ? "" : "s"}`
-              : "On plan"}
+              ? words.bills(summary.payableCount)
+              : words.onPlan}
           </span>
           <span>
             {summary.payableCount > 0
-              ? `Payables: ${fmtMoney(summary.settledPayablesMinor)} paid · ${fmtMoney(summary.openPayablesMinor)} open`
+              ? words.payables(
+                  fmtMoney(summary.settledPayablesMinor),
+                  fmtMoney(summary.openPayablesMinor),
+                )
               : hasOrders && summary.actualNetSalesMinor > 0
-                ? `${((summary.actualFixedCostMinor / summary.actualNetSalesMinor) * 100).toFixed(1)}% of sales`
-                : `Daily × ${windowDays}d`}
+                ? words.ofSales(
+                    (
+                      (summary.actualFixedCostMinor /
+                        summary.actualNetSalesMinor) *
+                      100
+                    ).toFixed(1),
+                  )
+                : words.dailyTimes(windowDays)}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
         <span className="costs-kpi-label">
-          Realized {windowDays}d operating profit
+          {words.realizedProfit(windowDays)}
         </span>
         <span
           className={`costs-kpi-value ${
@@ -177,12 +196,15 @@ export function CostsActualsKpiStrip(
         </span>
         <span className="costs-kpi-sub">
           <span className={`costs-actuals-pill ${profitPillClass}`}>
-            {Math.abs(profitDelta) < 50 ? "On plan" : fmtSigned(profitDelta)}
+            {Math.abs(profitDelta) < 50 ? words.onPlan : fmtSigned(profitDelta)}
           </span>
           <span>
             {summary.actualOperatingMarginPct !== null
-              ? `${summary.actualOperatingMarginPct.toFixed(1)}% vs ${summary.plannedOperatingMarginPct.toFixed(1)}%`
-              : `vs plan ${fmtMoney(summary.plannedOperatingProfitMinor)}`}
+              ? words.pctVs(
+                  summary.actualOperatingMarginPct.toFixed(1),
+                  summary.plannedOperatingMarginPct.toFixed(1),
+                )
+              : words.vsPlan(fmtMoney(summary.plannedOperatingProfitMinor))}
           </span>
         </span>
       </div>
@@ -200,6 +222,11 @@ export function CostsMarginBridgeBar(
 ): React.ReactNode {
   const { actuals, windowDays } = props;
   const { summary, drivers } = actuals;
+  const words = useMessages(COSTS_MESSAGES).actuals;
+  const windowItems = ACTUALS_WINDOWS.map((value) => ({
+    value,
+    label: words.window[value],
+  }));
   const fmtSigned = (minor: number) => {
     const rounded = Math.round(minor);
     if (rounded < 0) {
@@ -218,7 +245,7 @@ export function CostsMarginBridgeBar(
     <div
       className={`costs-margin-bridge-bar${hasLeaks ? " has-leaks" : ""}`}
       role="region"
-      aria-label="Margin variance bridge"
+      aria-label={words.bridge}
     >
       <div className="costs-margin-bridge-main">
         <span className="costs-margin-bridge-title">
@@ -227,7 +254,7 @@ export function CostsMarginBridgeBar(
           ) : (
             <TrendingUp size={14} aria-hidden="true" />
           )}
-          <strong>Margin bridge ({windowDays}d):</strong>
+          <strong>{words.bridgeTitle(windowDays)}</strong>
         </span>
 
         {topChips.length > 0 ? (
@@ -239,7 +266,7 @@ export function CostsMarginBridgeBar(
                   key={driver.id}
                   type="button"
                   className={`costs-leak-chip ${isNegative ? "is-neg" : "is-pos"}`}
-                  title={`${driver.detail} — click to inspect`}
+                  title={words.inspectDriver(driver.detail)}
                   onClick={() => props.onSelectDriver(driver)}
                 >
                   <span>
@@ -253,9 +280,7 @@ export function CostsMarginBridgeBar(
           </div>
         ) : (
           <span className="costs-margin-bridge-empty">
-            {summary.orderCount === 0
-              ? "No invoice hikes, bake rejects, or stock losses recorded in this window yet."
-              : "Realized volume, lot invoices, and waste are tracking plan."}
+            {summary.orderCount === 0 ? words.noLeaks : words.onTrack}
           </span>
         )}
       </div>
@@ -264,14 +289,14 @@ export function CostsMarginBridgeBar(
         {summary.comparisonMode === "costs_and_waste_only" && (
           <span
             className="costs-margin-bridge-mode-note"
-            title="No customer orders recorded in this window yet; variance reflects received lot invoices, batch rejects, and stock waste."
+            title={words.modeTitle}
           >
-            Invoices &amp; waste mode (0 orders)
+            {words.modeNote}
           </span>
         )}
         <Select.Root
           name="actualsWindow"
-          items={ACTUALS_WINDOW_ITEMS}
+          items={windowItems}
           value={String(windowDays)}
           onValueChange={(next) => {
             if (next === "7") props.onChangeWindowDays(7);
@@ -281,7 +306,7 @@ export function CostsMarginBridgeBar(
           <Select.Trigger
             size="sm"
             className="costs-scenario-select"
-            aria-label="Actuals lookback window"
+            aria-label={words.windowCell}
           >
             <Clock
               size={13.5}
@@ -291,7 +316,7 @@ export function CostsMarginBridgeBar(
             <Select.Value />
           </Select.Trigger>
           <Select.Popup align="end" alignItemWithTrigger={false}>
-            {ACTUALS_WINDOW_ITEMS.map((opt) => (
+            {windowItems.map((opt) => (
               <Select.Item key={opt.value} value={opt.value}>
                 {opt.label}
               </Select.Item>
@@ -320,6 +345,9 @@ export function CostsActualsSheet(
   const { actuals, rows, presence } = props;
   const { summary, windowDays } = actuals;
   const { currency } = summary;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.actuals;
+  const cell = words.cell;
   const hasOrders = summary.comparisonMode === "orders_and_costs";
   const fmtMoney = (minor: number) =>
     formatMoneyMinor(Math.round(minor), currency);
@@ -361,7 +389,7 @@ export function CostsActualsSheet(
   const columns: readonly CrmColumn<ProductPlanVsActualRow>[] = [
     {
       id: "product",
-      label: `Menu item (${windowDays}d POS + online)`,
+      label: words.column.product(windowDays),
       kind: "text",
       width: 248,
       minWidth: 196,
@@ -372,7 +400,7 @@ export function CostsActualsSheet(
           <div className="costs-product-meta">
             <span className="costs-product-title">{row.productTitle}</span>
             <span className="costs-product-sub">
-              {formatCategoryName(row.productType)} · {row.primaryNote}
+              {sectionName(row.productType, text)} · {row.primaryNote}
             </span>
           </div>
         </div>
@@ -380,7 +408,7 @@ export function CostsActualsSheet(
     },
     {
       id: "plannedUnits",
-      label: "Plan u",
+      label: words.column.plannedUnits,
       kind: "number",
       width: 82,
       minWidth: 68,
@@ -393,14 +421,14 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "plan_u",
-          ariaLabel: `${row.productTitle} planned ${windowDays}-day units`,
+          ariaLabel: cell.plannedUnits(row.productTitle, windowDays),
           seed: String(row.plannedUnits),
           children: <span>{row.plannedUnits}</span>,
         }),
     },
     {
       id: "actualUnits",
-      label: "Actual u",
+      label: words.column.actualUnits,
       kind: "number",
       width: 86,
       minWidth: 72,
@@ -413,11 +441,11 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "actual_u",
-          ariaLabel: `${row.productTitle} actual ${windowDays}-day units sold`,
+          ariaLabel: cell.actualUnits(row.productTitle, windowDays),
           seed: hasOrders ? String(row.actualUnitsSold) : "0",
           children: hasOrders ? (
             <span
-              title={`${row.posUnitsSold} POS · ${row.onlineUnitsSold} online`}
+              title={words.posOnline(row.posUnitsSold, row.onlineUnitsSold)}
             >
               {row.actualUnitsSold}
             </span>
@@ -428,7 +456,7 @@ export function CostsActualsSheet(
     },
     {
       id: "volumeDelta",
-      label: "Volume Δ",
+      label: words.column.volumeDelta,
       kind: "number",
       width: 92,
       minWidth: 78,
@@ -444,26 +472,26 @@ export function CostsActualsSheet(
             : delta > 0
               ? "costs-val-pos"
               : "costs-val-neg";
-        const text = !hasOrders
+        const value = !hasOrders
           ? "—"
           : delta > 0
-            ? `+${delta} u`
+            ? words.units(`+${delta}`)
             : delta < 0
-              ? `−${Math.abs(delta)} u`
-              : "0 u";
+              ? words.units(`−${Math.abs(delta)}`)
+              : words.units("0");
         return renderNavigableCell({
           row,
           rowIndex,
           col: "vol_delta",
-          ariaLabel: `${row.productTitle} volume variance`,
-          seed: text,
-          children: <span className={tone}>{text}</span>,
+          ariaLabel: cell.volume(row.productTitle),
+          seed: value,
+          children: <span className={tone}>{value}</span>,
         });
       },
     },
     {
       id: "theoCogs",
-      label: "Theo COGS",
+      label: words.column.theoCogs,
       kind: "number",
       width: 96,
       minWidth: 82,
@@ -477,7 +505,7 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "theo_cogs",
-          ariaLabel: `${row.productTitle} theoretical standing unit COGS`,
+          ariaLabel: cell.theoCogs(row.productTitle),
           seed: fmtMoney(row.theoreticalUnitCogsMinor),
           children: (
             <span className="costs-cell-muted">
@@ -488,7 +516,7 @@ export function CostsActualsSheet(
     },
     {
       id: "actualCogs",
-      label: "Actual COGS",
+      label: words.column.actualCogs,
       kind: "number",
       width: 112,
       minWidth: 96,
@@ -511,7 +539,7 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "actual_cogs",
-          ariaLabel: `${row.productTitle} realized invoice unit COGS`,
+          ariaLabel: cell.actualCogs(row.productTitle),
           seed: fmtMoney(row.actualUnitCogsMinor),
           children: (
             <span className="costs-actuals-cogs-cell">
@@ -520,8 +548,8 @@ export function CostsActualsSheet(
                   type="button"
                   className={`costs-bom-expand-btn${isBomOpenForRow ? " is-expanded" : ""}`}
                   aria-expanded={isBomOpenForRow}
-                  aria-label={`Inspect realized recipe BOM for ${row.productTitle}`}
-                  title={`Inspect ${row.bomLines.length} realized invoice & recipe inputs`}
+                  aria-label={words.inspectRealizedBom(row.productTitle)}
+                  title={words.inspectRealizedInputs(row.bomLines.length)}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -541,7 +569,7 @@ export function CostsActualsSheet(
     },
     {
       id: "wasteBridge",
-      label: "Waste (Plan → Act)",
+      label: words.column.waste,
       kind: "number",
       width: 136,
       minWidth: 116,
@@ -556,7 +584,7 @@ export function CostsActualsSheet(
             row,
             rowIndex,
             col: "waste",
-            ariaLabel: `${row.productTitle} waste comparison`,
+            ariaLabel: cell.waste(row.productTitle),
             seed: `${planText} -> -`,
             children: <span className="costs-cell-muted">{planText} → —</span>,
           });
@@ -573,12 +601,15 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "waste",
-          ariaLabel: `${row.productTitle} planned vs actual waste`,
+          ariaLabel: cell.wasteVs(row.productTitle),
           seed: `${planText} -> ${actText}`,
           children: (
             <span
               className={tone}
-              title={`Planned waste ${fmtMoney(row.plannedWasteMinor)} · Actual waste ${fmtMoney(row.actualWasteMinor)}`}
+              title={words.wasteTip(
+                fmtMoney(row.plannedWasteMinor),
+                fmtMoney(row.actualWasteMinor),
+              )}
             >
               {planText} → {actText}
             </span>
@@ -588,7 +619,7 @@ export function CostsActualsSheet(
     },
     {
       id: "actualMargin",
-      label: "Actual margin",
+      label: words.column.margin,
       kind: "number",
       width: 138,
       minWidth: 118,
@@ -602,7 +633,7 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "margin",
-          ariaLabel: `${row.productTitle} actual vs planned margin`,
+          ariaLabel: cell.margin(row.productTitle),
           seed:
             row.actualMarginPct !== null
               ? `${row.actualMarginPct.toFixed(1)}%`
@@ -612,19 +643,19 @@ export function CostsActualsSheet(
               <span>
                 <strong>{row.actualMarginPct.toFixed(1)}%</strong>{" "}
                 <span className="costs-cell-muted">
-                  (plan {Math.round(row.plannedMarginPct)}%)
+                  {words.planShort(Math.round(row.plannedMarginPct))}
                 </span>
               </span>
             ) : (
               <span className="costs-cell-muted">
-                Plan {row.plannedMarginPct.toFixed(1)}%
+                {text.plan(`${row.plannedMarginPct.toFixed(1)}%`)}
               </span>
             ),
         }),
     },
     {
       id: "profitDelta",
-      label: `${windowDays}d Profit Δ`,
+      label: words.column.profitDelta(windowDays),
       kind: "number",
       width: 118,
       minWidth: 98,
@@ -646,7 +677,7 @@ export function CostsActualsSheet(
             : rounded > 0
               ? "costs-val-pos"
               : "costs-val-neg";
-        const text =
+        const value =
           rounded > 0
             ? `+${fmtMoney(rounded)}`
             : rounded < 0
@@ -656,9 +687,9 @@ export function CostsActualsSheet(
           row,
           rowIndex,
           col: "profit_delta",
-          ariaLabel: `${row.productTitle} ${windowDays}-day profit variance`,
-          seed: text,
-          children: <span className={tone}>{text}</span>,
+          ariaLabel: cell.profit(row.productTitle, windowDays),
+          seed: value,
+          children: <span className={tone}>{value}</span>,
         });
       },
     },
@@ -667,12 +698,12 @@ export function CostsActualsSheet(
   const actions: readonly CrmRowAction<ProductPlanVsActualRow>[] = [
     {
       id: "bom_drawer",
-      label: "Inspect recipe BOM",
+      label: text.inspectBom,
       onSelect: (row) => props.onOpenBomDrawer(row.productId, true),
     },
     {
       id: "edit_margins",
-      label: "Re-price on Menu",
+      label: words.reprice,
       onSelect: (row) => props.onEditOnMarginsTab(row.productId),
     },
   ];
@@ -681,7 +712,7 @@ export function CostsActualsSheet(
     <CrmTable
       key={`actuals-${windowDays}`}
       className="costs-crm-sheet"
-      label={`${windowDays}-day plan vs actuals spreadsheet`}
+      label={words.sheet(windowDays)}
       rows={rows}
       columns={columns}
       rowId={(row) => row.productId}
@@ -703,8 +734,8 @@ export function CostsActualsSheet(
         actualMargin: "average",
         profitDelta: "sum",
       }}
-      emptyTitle="No matching menu items"
-      emptyDescription="Clear the search box or select another category."
+      emptyTitle={words.noItems}
+      emptyDescription={text.noMatchHint}
     />
   );
 }
@@ -747,10 +778,4 @@ function ActualsStatusOrb(
     );
   }
   return <ProductThumb title={row.productTitle} imageUrl={row.imageUrl} />;
-}
-
-function formatCategoryName(section: string): string {
-  if (section.length === 0) return "General";
-  const spaced = section.replace(/_/gu, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

@@ -4,9 +4,12 @@ import type {
   MailInboxThreadMessage,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, NOT_SAVED, ok, refused, type DemoArea } from "./answers";
+import { supplierName } from "./catalogue";
 import { DAY, HOUR, MINUTE } from "./clock";
+import { demoText } from "./language";
 
 /*
  * The Inbox of the demo shop: one mailbox and one WhatsApp number. Each
@@ -29,74 +32,163 @@ type Thread = Readonly<{
   answered: string | null;
 }>;
 
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      noMail: "There is no such mail.",
+      noReply: "There is no such reply.",
+      model: "Workspace model",
+    },
+    ja: {
+      noMail: "このメールはありません。",
+      noReply: "この返信はありません。",
+      model: "ワークスペースのモデル",
+    },
+  }),
+);
+
+/** The mail of each thread, by the thread's ID. */
+const MAIL = demoText(
+  defineMessages({
+    en: {
+      thread_cups: {
+        subject: "Cup delivery delayed to Friday",
+        body: "Hello,\n\nThe 12 oz cups and lids will arrive on Friday morning and not on Thursday. Can you confirm that Friday works for you?\n\nOrizuru Packaging order desk",
+        draft:
+          "Hello,\n\nThank you for telling us. Friday morning works if the cups arrive before 10:00, because we have about two days of cups left. Please confirm the time and the quantity of 12 oz cups.\n\nDemo Pâtisserie",
+      },
+      thread_catering: {
+        sender: "Office catering",
+        subject: "60 financiers for Saturday",
+        body: "Good morning,\n\nWe would like 60 financiers for a meeting on Saturday at 11:00: 30 houjicha and 30 matcha. Can you do it, and what is the price?\n\nOffice catering team",
+        draft:
+          "Good morning,\n\nYes, we can have 30 houjicha and 30 matcha financiers ready on Saturday at 10:30. The price is ¥18,600 with tax. We put them in six gift boxes and add a handwritten card.\n\nDemo Pâtisserie",
+      },
+      thread_matcha: {
+        subject: "New price list for matcha from January",
+        body: "Dear customer,\n\nFrom January the 500 g tin of ceremonial matcha costs ¥12,900 (now ¥12,200). Orders before 20 December keep the current price.\n\nAsagiri Tea",
+      },
+      thread_milk: {
+        subject: "Order confirmation: milk and butter",
+        body: "Your order is confirmed: 36 L whole milk and 10 kg cultured butter. Delivery tomorrow between 06:00 and 07:00.",
+        answered:
+          "Thank you. Please leave the delivery at the kitchen door.\n\nDemo Pâtisserie",
+      },
+      thread_gift: {
+        sender: "Online customer",
+        subject: "Gift box with a card",
+        body: "Hi, can you add a birthday card to my order for Sunday?",
+        answered:
+          "Of course. We write the card by hand and put it in the box.\n\nDemo Pâtisserie",
+      },
+      thread_flour: {
+        subject: "Invoice for November",
+        body: "Please find the invoice for November: French T55 flour, almond flour and beet sugar. Payment is due in 30 days.",
+      },
+    },
+    ja: {
+      thread_cups: {
+        subject: "カップの納品が金曜日に遅れます",
+        body: "お世話になっております。\n\n12 oz のカップとふたは、木曜日ではなく金曜日の午前のお届けになります。金曜日で問題ないか、ご確認いただけますか。\n\n折鶴パッケージ 受注担当",
+        draft:
+          "お世話になっております。\n\nご連絡ありがとうございます。カップの残りが2日分ほどのため、10:00までに届くのであれば金曜日の午前で問題ありません。お届けの時間と、12 oz カップの数量をご確認ください。\n\nDemo Pâtisserie",
+      },
+      thread_catering: {
+        sender: "オフィスケータリング",
+        subject: "土曜日にフィナンシェ60個",
+        body: "おはようございます。\n\n土曜日11:00の会議用に、フィナンシェを60個（ほうじ茶30個、抹茶30個）お願いしたいです。ご対応いただけますか。また、お値段はいくらでしょうか。\n\nオフィスケータリング担当",
+        draft:
+          "おはようございます。\n\nはい、ほうじ茶フィナンシェ30個と抹茶フィナンシェ30個を、土曜日の10:30までにご用意できます。お値段は税込¥18,600です。6つのギフト箱に詰めて、手書きのカードを添えます。\n\nDemo Pâtisserie",
+      },
+      thread_matcha: {
+        subject: "1月からの抹茶の新しい価格表",
+        body: "いつもご利用ありがとうございます。\n\n1月より、抹茶500 g缶の価格は¥12,900（現在¥12,200）になります。12月20日までのご注文は現在の価格のままです。\n\n朝霧製茶",
+      },
+      thread_milk: {
+        subject: "ご注文の確認：牛乳とバター",
+        body: "ご注文を承りました。牛乳36 Lと発酵バター10 kgです。明日の06:00から07:00の間にお届けします。",
+        answered:
+          "ありがとうございます。厨房の扉の前に置いてください。\n\nDemo Pâtisserie",
+      },
+      thread_gift: {
+        sender: "オンラインのお客様",
+        subject: "カード付きのギフト箱",
+        body: "こんにちは。日曜日の注文に、誕生日のカードを付けていただけますか。",
+        answered:
+          "もちろんです。カードを手書きして、箱に入れてお渡しします。\n\nDemo Pâtisserie",
+      },
+      thread_flour: {
+        subject: "11月分の請求書",
+        body: "11月分の請求書をお送りします。フランス産T55小麦粉、アーモンドプードル、てんさい糖です。お支払い期限は30日後です。",
+      },
+    },
+  }),
+);
+
 const THREADS: readonly Thread[] = [
   {
     id: "thread_cups",
-    sender: "Orizuru Packaging",
+    sender: supplierName("orizuru_packaging"),
     address: "orders@orizuru-packaging.example",
-    subject: "Cup delivery delayed to Friday",
+    subject: MAIL.thread_cups.subject,
     minutesAgo: 22,
     unread: true,
-    body: "Hello,\n\nThe 12 oz cups and lids will arrive on Friday morning and not on Thursday. Can you confirm that Friday works for you?\n\nOrizuru Packaging order desk",
-    draft:
-      "Hello,\n\nThank you for telling us. Friday morning works if the cups arrive before 10:00, because we have about two days of cups left. Please confirm the time and the quantity of 12 oz cups.\n\nDemo Pâtisserie",
+    body: MAIL.thread_cups.body,
+    draft: MAIL.thread_cups.draft,
     answered: null,
   },
   {
     id: "thread_catering",
-    sender: "Office catering",
+    sender: MAIL.thread_catering.sender,
     address: "events@office.example",
-    subject: "60 financiers for Saturday",
+    subject: MAIL.thread_catering.subject,
     minutesAgo: 74,
     unread: true,
-    body: "Good morning,\n\nWe would like 60 financiers for a meeting on Saturday at 11:00: 30 houjicha and 30 matcha. Can you do it, and what is the price?\n\nOffice catering team",
-    draft:
-      "Good morning,\n\nYes, we can have 30 houjicha and 30 matcha financiers ready on Saturday at 10:30. The price is ¥18,600 with tax. We put them in six gift boxes and add a handwritten card.\n\nDemo Pâtisserie",
+    body: MAIL.thread_catering.body,
+    draft: MAIL.thread_catering.draft,
     answered: null,
   },
   {
     id: "thread_matcha",
-    sender: "Asagiri Tea",
+    sender: supplierName("asagiri_tea"),
     address: "sales@asagiri-tea.example",
-    subject: "New price list for matcha from January",
+    subject: MAIL.thread_matcha.subject,
     minutesAgo: 190,
     unread: true,
-    body: "Dear customer,\n\nFrom January the 500 g tin of ceremonial matcha costs ¥12,900 (now ¥12,200). Orders before 20 December keep the current price.\n\nAsagiri Tea",
+    body: MAIL.thread_matcha.body,
     draft: null,
     answered: null,
   },
   {
     id: "thread_milk",
-    sender: "Hinata Dairy",
+    sender: supplierName("hinata_dairy"),
     address: "orders@hinata-dairy.example",
-    subject: "Order confirmation: milk and butter",
+    subject: MAIL.thread_milk.subject,
     minutesAgo: 320,
     unread: false,
-    body: "Your order is confirmed: 36 L whole milk and 10 kg cultured butter. Delivery tomorrow between 06:00 and 07:00.",
+    body: MAIL.thread_milk.body,
     draft: null,
-    answered:
-      "Thank you. Please leave the delivery at the kitchen door.\n\nDemo Pâtisserie",
+    answered: MAIL.thread_milk.answered,
   },
   {
     id: "thread_gift",
-    sender: "Online customer",
+    sender: MAIL.thread_gift.sender,
     address: "customer@mail.example",
-    subject: "Gift box with a card",
+    subject: MAIL.thread_gift.subject,
     minutesAgo: 1_510,
     unread: false,
-    body: "Hi, can you add a birthday card to my order for Sunday?",
+    body: MAIL.thread_gift.body,
     draft: null,
-    answered:
-      "Of course. We write the card by hand and put it in the box.\n\nDemo Pâtisserie",
+    answered: MAIL.thread_gift.answered,
   },
   {
     id: "thread_flour",
-    sender: "Komorebi Mills",
+    sender: supplierName("komorebi_mills"),
     address: "invoices@komorebi-mills.example",
-    subject: "Invoice for November",
+    subject: MAIL.thread_flour.subject,
     minutesAgo: 2_980,
     unread: false,
-    body: "Please find the invoice for November: French T55 flour, almond flour and beet sugar. Payment is due in 30 days.",
+    body: MAIL.thread_flour.body,
     draft: null,
     answered: null,
   },
@@ -271,6 +363,31 @@ type Chat = Readonly<{
   messages: readonly (readonly ["inbound" | "outbound", string])[];
 }>;
 
+const CHAT = demoText(
+  defineMessages({
+    en: {
+      pickup: {
+        asked: "Hi! Is the hotcake financier still available today?",
+        answer:
+          "Yes, six are on the counter now. Shall we keep one for you until 18:00?",
+        time: "Yes please, for 17:30.",
+        done: "Done. Your pickup code is H-208. See you at 17:30.",
+      },
+      allergy: "Do the matcha financiers contain hazelnut?",
+    },
+    ja: {
+      pickup: {
+        asked: "こんにちは！ホットケーキフィナンシェは今日まだありますか？",
+        answer:
+          "はい、いま店頭に6個あります。18:00までお取り置きしましょうか？",
+        time: "はい、17:30にお願いします。",
+        done: "承りました。受け取り番号はH-208です。17:30にお待ちしています。",
+      },
+      allergy: "抹茶フィナンシェにヘーゼルナッツは入っていますか？",
+    },
+  }),
+);
+
 const CHATS: readonly Chat[] = [
   {
     caseId: "case_wa_pickup",
@@ -278,13 +395,10 @@ const CHATS: readonly Chat[] = [
     state: "agent_handled",
     minutesAgo: 12,
     messages: [
-      ["inbound", "Hi! Is the hotcake financier still available today?"],
-      [
-        "outbound",
-        "Yes, six are on the counter now. Shall we keep one for you until 18:00?",
-      ],
-      ["inbound", "Yes please, for 17:30."],
-      ["outbound", "Done. Your pickup code is H-208. See you at 17:30."],
+      ["inbound", CHAT.pickup.asked],
+      ["outbound", CHAT.pickup.answer],
+      ["inbound", CHAT.pickup.time],
+      ["outbound", CHAT.pickup.done],
     ],
   },
   {
@@ -292,7 +406,7 @@ const CHATS: readonly Chat[] = [
     customer: "810000000002",
     state: "no_reply_yet",
     minutesAgo: 31,
-    messages: [["inbound", "Do the matcha financiers contain hazelnut?"]],
+    messages: [["inbound", CHAT.allergy]],
   },
 ];
 
@@ -388,7 +502,7 @@ export const inboxArea: DemoArea = (request) => {
       };
     const result = command(body);
     return result === null
-      ? refused("mail_inbox_not_found", "There is no such mail.", 404)
+      ? refused("mail_inbox_not_found", TEXT.noMail, 404)
       : { status: 200, body: result };
   }
   const replyOf = /^\/email-replies\/([^/]+)(?:\/([a-z-]+))?$/u.exec(path);
@@ -397,7 +511,7 @@ export const inboxArea: DemoArea = (request) => {
       (found) => proposalOf(found) === decodeURIComponent(replyOf[1] ?? ""),
     );
     if (thread === undefined)
-      return refused("email_reply_not_found", "There is no such reply.", 404);
+      return refused("email_reply_not_found", TEXT.noReply, 404);
     if (isRead(request)) return ok(reply(thread));
     if (replyOf[2] !== "approve" && replyOf[2] !== "reject") return NOT_SAVED;
     decided.set(thread.id, replyOf[2] === "approve" ? "sent" : "rejected");
@@ -436,7 +550,7 @@ export const inboxArea: DemoArea = (request) => {
       status: 200,
       body: {
         kind: "ready",
-        model: "Workspace model",
+        model: TEXT.model,
         recipient: "openrouter",
         modelRouteDigest: "0".repeat(64),
       },

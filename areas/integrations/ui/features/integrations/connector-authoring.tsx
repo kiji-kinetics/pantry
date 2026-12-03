@@ -2,32 +2,35 @@ import React from "react";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { useNavigate } from "react-router";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CUSTOM_CONNECTOR_MESSAGES } from "./custom-connector-messages";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 
 export function ConnectorAuthoringAssistant(props: {
   readonly basePath: string;
 }): React.ReactNode {
   const [request, setRequest] = React.useState("");
   const navigate = useNavigate();
+  const messages = useMessages(CUSTOM_CONNECTOR_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <form
       className="connector-chat-start"
       onSubmit={continueInChat.bind(null, props.basePath, request, navigate)}
     >
-      <label htmlFor="connector-request">What would you like to connect?</label>
+      <label htmlFor="connector-request">{messages.whatToConnect}</label>
       <textarea
         id="connector-request"
         value={request}
         onChange={changeRequest.bind(null, setRequest)}
         rows={4}
-        placeholder="Connect our delivery service so I can check shipment status and create shipping labels."
+        placeholder={messages.requestPlaceholder}
       />
-      <p className="field-hint">
-        Add the app name and what you want it to do. An API docs link helps.
-      </p>
+      <p className="field-hint">{messages.requestHint}</p>
       <div className="connector-method-footer">
-        <a href={props.basePath}>Cancel</a>
+        <a href={props.basePath}>{shared.cancel}</a>
         <Button type="submit" variant="primary">
-          Continue in chat <ArrowRight size={16} aria-hidden="true" />
+          {messages.continueInChat} <ArrowRight size={16} aria-hidden="true" />
         </Button>
       </div>
     </form>

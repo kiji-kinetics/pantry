@@ -1,3 +1,5 @@
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   compileCafeShift,
   parseCafeShiftRecipe,
@@ -47,20 +49,73 @@ import {
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
+/*
+ * The names of the prepared runs, which the workspace shows as its title,
+ * and the reasons that a person reads when a recipe cannot run (Plan 101).
+ */
+const MESSAGES = defineMessages({
+  en: {
+    tooLarge: "This run file exceeds the import size limit.",
+    unreadable: "The run file cannot be read.",
+    cannotPrepare: (code: string) => `Cannot prepare this recipe: ${code}.`,
+    invalidEspresso: "Invalid espresso recipe.",
+    invalidPourOver: "Invalid pour-over recipe.",
+    financierCold:
+      "Hazelnut financiers: preparation to packing · FR10 cold cell",
+    sesameCold: "Black sesame milk: concentrate to service · FR10 cold cell",
+    espresso: "Espresso service",
+    cafeShift: "Café shift: hazelnut financiers and espresso",
+    pourOver: (water: number, reduced: boolean, gripFault: boolean) =>
+      `Pour-over · ${water} g kettle${reduced ? " · reduced drainage" : ""}${gripFault ? " · grip fault" : ""}`,
+    sixHourShift:
+      "6-hour shift: multi-wave financiers, pies, tea waves, coffee and relief breaks",
+    morningShift:
+      "Morning shift: financiers, sesame milk, tea, espresso and pour-over",
+    bakeryShift: "Bakery shift: financiers and milk tea",
+    mixedTea: "Black tea and milk tea: shared station",
+    gingerBlackTea: "Ginger black tea: pan staging to service",
+    gingerMilkTea: "Ginger milk tea: pan staging to service",
+  },
+  ja: {
+    tooLarge: "この実行ファイルは、取り込めるサイズを超えています。",
+    unreadable: "実行ファイルを読み込めません。",
+    cannotPrepare: (code) => `このレシピを準備できません: ${code}。`,
+    invalidEspresso: "エスプレッソのレシピが正しくありません。",
+    invalidPourOver: "ハンドドリップのレシピが正しくありません。",
+    financierCold:
+      "ヘーゼルナッツのフィナンシェ: 準備から包装まで · FR10 冷蔵セル",
+    sesameCold: "黒ごまミルク: ペーストから提供まで · FR10 冷蔵セル",
+    espresso: "エスプレッソの提供",
+    cafeShift: "カフェのシフト: ヘーゼルナッツのフィナンシェとエスプレッソ",
+    pourOver: (water, reduced, gripFault) =>
+      `ハンドドリップ · ケトル ${water} g${reduced ? " · 排水を絞る" : ""}${gripFault ? " · つかみの不具合" : ""}`,
+    sixHourShift:
+      "6時間のシフト: フィナンシェを複数回、パイ、紅茶を数回、コーヒー、交代休憩",
+    morningShift:
+      "朝のシフト: フィナンシェ、ごまミルク、紅茶、エスプレッソ、ハンドドリップ",
+    bakeryShift: "ベーカリーのシフト: フィナンシェとミルクティー",
+    mixedTea: "紅茶とミルクティー: 共有のステーション",
+    gingerBlackTea: "ジンジャー紅茶: 鍋の用意から提供まで",
+    gingerMilkTea: "ジンジャーミルクティー: 鍋の用意から提供まで",
+  },
+});
+
+function text(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
+
 /** A file contains either the shared definition or the host's saved reply. */
 export async function readOvenRunFile(
   file: File,
 ): Promise<Result<OvenRunSource, string>> {
   if (file.size > MAX_DOCUMENT_BYTES + MAX_REFERENCED_BYTES * 2)
-    return err("This run file exceeds the import size limit.");
+    return err(text().tooLarge);
   if (file.size > MAX_DOCUMENT_BYTES) {
     try {
       const saved = await readSavedRunFile(file);
       return readOvenSave(saved.raw, saved.artifacts);
     } catch (error) {
-      return err(
-        error instanceof Error ? error.message : "The run file cannot be read.",
-      );
+      return err(error instanceof Error ? error.message : text().unreadable);
     }
   }
   const raw = parseJsonOrNull(await file.text());
@@ -109,8 +164,7 @@ export async function prepareNativeRecipe(
   recipe: NativeRecipeInput,
 ): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {
   const opened = await openExecutionWorker();
-  if (!opened.ok)
-    return err(`Cannot prepare this recipe: ${opened.error.code}.`);
+  if (!opened.ok) return err(text().cannotPrepare(opened.error.code));
   const worker = opened.value;
   try {
     if (recipe.kind === "financier" || recipe.kind === "black-sesame") {
@@ -133,14 +187,13 @@ export async function prepareNativeRecipe(
         recipe.kind === "financier"
           ? await compileFinancierRecipe(recipe.input, cell)
           : await compileBlackSesameRecipe(recipe.input, cell);
-      if (!compiled.ok)
-        return err(`Cannot prepare this recipe: ${compiled.error.code}.`);
+      if (!compiled.ok) return err(text().cannotPrepare(compiled.error.code));
       return ok({
         kind: "native-recipe",
         name:
           recipe.kind === "financier"
-            ? "Hazelnut financiers: preparation to packing · FR10 cold cell"
-            : "Black sesame milk: concentrate to service · FR10 cold cell",
+            ? text().financierCold
+            : text().sesameCold,
         scenario: compiled.value,
         cell,
       });
@@ -175,7 +228,7 @@ export async function prepareNativeRecipe(
       try {
         return ok({
           kind: "native-recipe",
-          name: `${cafe === null ? "Espresso service" : "Café shift: hazelnut financiers and espresso"} · ${cell.appliance === "linea" ? "Linea Classic S" : "Eagle One"}`,
+          name: `${cafe === null ? text().espresso : text().cafeShift} · ${cell.appliance === "linea" ? "Linea Classic S" : "Eagle One"}`,
           scenario:
             cafe === null
               ? await compileEspresso(espresso, native.value)
@@ -184,7 +237,7 @@ export async function prepareNativeRecipe(
         });
       } catch (error) {
         return err(
-          error instanceof Error ? error.message : "Invalid espresso recipe.",
+          error instanceof Error ? error.message : text().invalidEspresso,
         );
       }
     }
@@ -211,13 +264,10 @@ export async function preparePourOverRecipe(
   try {
     recipe = parsePourOverRecipe(input);
   } catch (error) {
-    return err(
-      error instanceof Error ? error.message : "Invalid pour-over recipe.",
-    );
+    return err(error instanceof Error ? error.message : text().invalidPourOver);
   }
   const opened = await openExecutionWorker();
-  if (!opened.ok)
-    return err(`Cannot prepare this recipe: ${opened.error.code}.`);
+  if (!opened.ok) return err(text().cannotPrepare(opened.error.code));
   const worker = opened.value;
   try {
     const reply = await worker.request({
@@ -240,14 +290,16 @@ export async function preparePourOverRecipe(
     if (!native.ok) return err(native.error);
     return ok({
       kind: "native-recipe",
-      name: `Pour-over · ${recipe.kettleWaterG} g kettle${recipe.drainage === "reduced" ? " · reduced drainage" : ""}${recipe.fault === "lost-grip" ? " · grip fault" : ""}`,
+      name: text().pourOver(
+        recipe.kettleWaterG,
+        recipe.drainage === "reduced",
+        recipe.fault === "lost-grip",
+      ),
       scenario: await compilePourOver(recipe, native.value),
       cell,
     });
   } catch (error) {
-    return err(
-      error instanceof Error ? error.message : "Invalid pour-over recipe.",
-    );
+    return err(error instanceof Error ? error.message : text().invalidPourOver);
   } finally {
     worker.terminate();
   }
@@ -336,28 +388,27 @@ async function compileNativeRecipe(
     case "bakery-shift":
       name =
         isRecord(recipe.input) && recipe.input.kind === "six-hour-shift"
-          ? "6-hour shift: multi-wave financiers, pies, tea waves, coffee and relief breaks"
+          ? text().sixHourShift
           : isRecord(recipe.input) && "sesameBatches" in recipe.input
-            ? "Morning shift: financiers, sesame milk, tea, espresso and pour-over"
-            : "Bakery shift: financiers and milk tea";
+            ? text().morningShift
+            : text().bakeryShift;
       compiled = await compileBakeryShift(recipe.input, cell);
       break;
     case "mixed-tea":
-      name = "Black tea and milk tea: shared station";
+      name = text().mixedTea;
       compiled = await compileMixedTeaRecipe(recipe.input, cell);
       break;
     case "ginger-black-tea":
-      name = "Ginger black tea: pan staging to service";
+      name = text().gingerBlackTea;
       compiled = await compileGingerBlackTeaRecipe(recipe.input, cell);
       break;
     case "ginger-milk-tea":
-      name = "Ginger milk tea: pan staging to service";
+      name = text().gingerMilkTea;
       compiled = await compileGingerMilkTeaRecipe(recipe.input, cell);
       break;
     default:
       return assertNever(recipe.kind);
   }
-  if (!compiled.ok)
-    return err(`Cannot prepare this recipe: ${compiled.error.code}.`);
+  if (!compiled.ok) return err(text().cannotPrepare(compiled.error.code));
   return ok({ name, scenario: compiled.value });
 }

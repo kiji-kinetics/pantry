@@ -9,6 +9,19 @@ import {
 } from "lucide-react";
 import "./agent-components.css";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
+
+const MESSAGES = defineMessages({
+  en: {
+    uploadProgress: "Upload progress",
+    uploading: (percent: number) => `Uploading · ${percent}%`,
+  },
+  ja: {
+    uploadProgress: "アップロードの進み具合",
+    uploading: (percent) => `アップロード中 · ${percent}%`,
+  },
+});
 
 export type AttachmentState =
   | {
@@ -104,6 +117,7 @@ export function Attachment(props: AttachmentProps): React.ReactNode {
 function AttachmentStatus(props: {
   readonly state: AttachmentState;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   switch (props.state.kind) {
     case "ready":
       return null;
@@ -113,9 +127,9 @@ function AttachmentStatus(props: {
           <progress
             max={100}
             value={props.state.progress}
-            aria-label="Upload progress"
+            aria-label={messages.uploadProgress}
           />
-          <span>Uploading · {props.state.progress}%</span>
+          <span>{messages.uploading(props.state.progress)}</span>
         </span>
       );
     case "unavailable":

@@ -33,7 +33,8 @@ import {
 } from "@kiji-kinetics/ui/index";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import type {
@@ -49,7 +50,6 @@ const MESSAGES = defineMessages({
     unavailable: "Today is unavailable",
     roleCannotView: "Your role cannot view this workspace.",
     readFailed: "Today could not be read.",
-    tryAgain: "Try again",
     dataDelayed: "Some connected data is delayed.",
     /** The sentence after `dataDelayed`, with its gap. */
     lastObserved: (time: string) => ` Last observed ${time}.`,
@@ -97,7 +97,6 @@ const MESSAGES = defineMessages({
     unavailable: "今日のページを表示できません",
     roleCannotView: "あなたの役割では、このワークスペースを表示できません。",
     readFailed: "今日のページを読み込めませんでした。",
-    tryAgain: "再試行",
     dataDelayed: "接続先のデータの一部が遅れています。",
     lastObserved: (time) => `最終確認: ${time}。`,
     preparing: "今日の概要を準備しています",
@@ -357,7 +356,7 @@ async function loadHomePage(
   } catch (error) {
     if (requestRevision.current !== revision) return;
     const kind = error instanceof ControlApiError ? error.kind : null;
-    setContent(homeFailureContent(kind, MESSAGES[portalLanguage()]));
+    setContent(homeFailureContent(kind, portalLanguage()));
   }
 }
 
@@ -400,15 +399,16 @@ function refreshingPageContent(content: HomePageContent): HomePageContent {
 
 function homeFailureContent(
   errorKind: ControlErrorKind | null,
-  messages: HomeMessages,
+  language: Language,
 ): Variant<PageContent<HomeSnapshot>, "failed" | "unauthorized"> {
+  const messages = MESSAGES[language];
   if (errorKind === "forbidden") {
     return { kind: "unauthorized", reason: messages.roleCannotView };
   }
   return {
     kind: "failed",
     problem: messages.readFailed,
-    recovery: { label: messages.tryAgain },
+    recovery: { label: COMMON_MESSAGES[language].tryAgain },
   };
 }
 

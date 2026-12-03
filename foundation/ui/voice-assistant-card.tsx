@@ -1,7 +1,30 @@
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { VoiceBeam, type VoiceBeamLevel } from "voice-glow";
+import { useMessages } from "./language";
 import "./voice-assistant-card.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    state: {
+      idle: "Tap to speak",
+      listening: "Listening…",
+      processing: "One moment",
+    },
+    stop: "Stop speaking",
+    start: "Start speaking",
+  },
+  ja: {
+    state: {
+      idle: "タップして話す",
+      listening: "聞いています…",
+      processing: "少々お待ちください",
+    },
+    stop: "話すのをやめる",
+    start: "話し始める",
+  },
+});
 
 export type VoiceAssistantInput =
   | {
@@ -39,6 +62,7 @@ export function VoiceAssistantCard(
   props: VoiceAssistantCardProps,
 ): React.ReactNode {
   const titleId = React.useId();
+  const messages = useMessages(MESSAGES);
   const drive = beamDrive(props.state);
   const listening = props.state.kind === "listening";
   return (
@@ -78,20 +102,20 @@ export function VoiceAssistantCard(
           <footer className="voice-assistant-footer">
             <div className="voice-assistant-caption" aria-hidden="true">
               <span data-visible={props.state.kind === "idle"}>
-                Tap to speak
+                {messages.state.idle}
               </span>
-              <span data-visible={listening}>Listening…</span>
+              <span data-visible={listening}>{messages.state.listening}</span>
               <span data-visible={props.state.kind === "processing"}>
-                One moment
+                {messages.state.processing}
               </span>
             </div>
             <span className="voice-assistant-status" role="status">
-              {stateCaption(props.state)}
+              {messages.state[props.state.kind]}
             </span>
             <button
               type="button"
               className="voice-assistant-mic"
-              aria-label={listening ? "Stop speaking" : "Start speaking"}
+              aria-label={listening ? messages.stop : messages.start}
               aria-pressed={listening}
               onClick={props.onToggle}
             >
@@ -108,19 +132,6 @@ export function VoiceAssistantCard(
       </VoiceBeam>
     </section>
   );
-}
-
-function stateCaption(state: VoiceAssistantState): string {
-  switch (state.kind) {
-    case "idle":
-      return "Tap to speak";
-    case "listening":
-      return "Listening…";
-    case "processing":
-      return "One moment";
-    default:
-      return assertNever(state);
-  }
 }
 
 // Adapt the strict state to the dependency's permissive input API once.

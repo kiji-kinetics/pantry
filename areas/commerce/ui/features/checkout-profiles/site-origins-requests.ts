@@ -4,10 +4,11 @@ import {
   type CommerceStorefrontSiteOriginsV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import {
-  ControlApiError,
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
+import { shopErrorText, shopRefusalCode } from "../shop-errors";
+import { checkoutText } from "./checkout-messages";
 
 function siteOriginsPath(organisationId: string, storefrontId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/storefronts/${encodeURIComponent(storefrontId)}/site-origins`;
@@ -51,32 +52,23 @@ function siteOrigins(raw: unknown): CommerceStorefrontSiteOriginsV1 {
   return parsed.value;
 }
 
-function errorCode(error: unknown): string | null {
-  return error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-    ? error.details.error
-    : null;
-}
-
 /** Whether another person changed the list after this page read it. */
 export function isStaleSiteOrigins(error: unknown): boolean {
-  return errorCode(error) === "site_origins_stale";
+  return shopRefusalCode(error) === "site_origins_stale";
 }
 
 export function siteOriginsErrorMessage(error: unknown): string {
-  switch (errorCode(error)) {
+  const messages = checkoutText().sites.errors;
+  const code = shopRefusalCode(error);
+  switch (code) {
     case "site_origins_stale":
-      return "Another person changed the list. Read it again.";
     case "site_origins_invalid":
-      return "The shop refused this list. Check the form of each site.";
     case "storefront_not_found":
-      return "This storefront is no longer listed.";
     case "organisation_role_insufficient":
-      return "Only an owner or an admin can change the sites.";
+      return messages[code];
     case "commerce_binding_missing":
-      return "This workspace has no shop yet.";
+      return shopErrorText().noShop;
     default:
-      return "Pantry could not reach the shop. Try again.";
+      return shopErrorText().unreachable;
   }
 }

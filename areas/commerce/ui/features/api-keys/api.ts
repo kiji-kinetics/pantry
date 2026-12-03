@@ -1,45 +1,18 @@
 import { isRecord } from "@kiji-kinetics/std";
-import type { CommerceApiScope } from "@kiji-kinetics/commerce-client";
 import {
-  ControlApiError,
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { type CommerceApiKey, parseKey, unexpected } from "@kiji-kinetics/control-api/portal/api-keys";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { shopErrorText, shopRefusalCode } from "../shop-errors";
+import { API_KEY_MESSAGES, type GrantableScope } from "./api-key-messages";
 
-/** Scopes that no API key may hold; Commerce refuses them for a key. */
-type KeyForbiddenScope = "payments:record" | "credentials:write";
+export type { GrantableScope } from "./api-key-messages";
 
-export type GrantableScope = Exclude<CommerceApiScope, KeyForbiddenScope>;
-
-/**
- * Every scope that an owner can give a key, in the order the form shows them.
- * A new Commerce scope fails the type check here until it has a label.
- */
-export const GRANTABLE_SCOPE_LABELS: Readonly<Record<GrantableScope, string>> =
-  {
-    "catalog:read": "Read products",
-    "catalog:write": "Change products",
-    "inventory:read": "Read stock",
-    "inventory:write": "Change stock",
-    "orders:read": "Read orders",
-    "orders:write": "Change orders",
-    "customers:read": "Read customers",
-    "customers:write": "Change customers",
-    "discounts:read": "Read discounts",
-    "discounts:write": "Change discounts",
-    "stored_value:read": "Read gift cards and store credit",
-    "stored_value:write": "Change gift cards and store credit",
-    "settings:read": "Read shop settings",
-    "settings:write": "Change shop settings",
-    "events:read": "Read the event feed",
-    "webhooks:write": "Manage webhooks",
-    "entity_plane:read": "Read shared records",
-    "entity_plane:write": "Change shared records",
-  };
-
+/** Every scope that an owner can give a key, in the order the form shows them. */
 export const GRANTABLE_SCOPES = Object.keys(
-  GRANTABLE_SCOPE_LABELS,
+  API_KEY_MESSAGES.en.scopes,
 ) as readonly GrantableScope[];
 
 /** A new key and its secret. The Platform answers the secret one time only. */
@@ -96,26 +69,21 @@ export async function revokeCommerceApiKey(
 }
 
 export function apiKeyErrorMessage(error: unknown): string {
-  const code =
-    error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-      ? error.details.error
-      : null;
-  switch (code) {
+  const text = API_KEY_MESSAGES[portalLanguage()];
+  switch (shopRefusalCode(error)) {
     case "api_key_rejected":
-      return "Pantry cannot give a key one of these scopes. Choose fewer scopes.";
+      return text.scopesRefused;
     case "api_key_not_found":
-      return "This key is no longer listed.";
+      return text.notListed;
     case "api_key_request_invalid":
-      return "Give the key a name and at least one scope.";
+      return text.needNameAndScope;
     case "commerce_binding_missing":
-      return "This workspace has no shop yet.";
+      return shopErrorText().noShop;
     case "commerce_unavailable":
-      return "Pantry could not reach the shop. Try again.";
+      return shopErrorText().unreachable;
     default:
       return error instanceof Error
         ? error.message
-        : "Pantry could not reach the shop. Try again.";
+        : shopErrorText().unreachable;
   }
 }

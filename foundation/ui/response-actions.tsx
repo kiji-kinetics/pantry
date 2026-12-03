@@ -14,6 +14,70 @@ import "./agent-components.css";
 import "./action-menu.css";
 import { GlideHighlight } from "./glide-highlight";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
+
+const MESSAGES = defineMessages({
+  en: {
+    actions: { message: "Message actions", response: "Response actions" },
+    copy: { message: "Copy message", response: "Copy response" },
+    copiedSubject: { message: "Copied message", response: "Copied response" },
+    rate: "Rate response",
+    rated: { good: "Rated good response", bad: "Rated bad response" },
+    good: "Good response",
+    bad: "Bad response",
+    regenerating: "Regenerating…",
+    regenerate: "Regenerate response",
+    preparingFork: "Preparing fork…",
+    noHistory: "Accepted history is unavailable for this response",
+    fork: "Branch in new chat",
+    copiedNotice: { message: "Message copied.", response: "Response copied." },
+    ratingRemoved: "Rating removed.",
+    markedHelpful: "Response marked helpful.",
+    markedUnhelpful: "Response marked unhelpful.",
+    regenerationRequested: "Regeneration requested.",
+    copyFailed: {
+      message: "Could not copy this message. Try again.",
+      response: "Could not copy this response. Try again.",
+    },
+    rateFailed: "Could not save your rating. Try again.",
+    regenerateFailed: "Could not regenerate this response. Try again.",
+  },
+  ja: {
+    actions: { message: "メッセージの操作", response: "回答の操作" },
+    copy: { message: "メッセージをコピー", response: "回答をコピー" },
+    copiedSubject: {
+      message: "メッセージをコピーしました",
+      response: "回答をコピーしました",
+    },
+    rate: "回答を評価",
+    rated: { good: "良い回答と評価済み", bad: "良くない回答と評価済み" },
+    good: "良い回答",
+    bad: "良くない回答",
+    regenerating: "再生成しています…",
+    regenerate: "回答を再生成",
+    preparingFork: "分岐を準備しています…",
+    noHistory: "この回答には確定した履歴がありません",
+    fork: "新しいチャットに分岐",
+    copiedNotice: {
+      message: "メッセージをコピーしました。",
+      response: "回答をコピーしました。",
+    },
+    ratingRemoved: "評価を取り消しました。",
+    markedHelpful: "回答を「役に立った」と評価しました。",
+    markedUnhelpful: "回答を「役に立たなかった」と評価しました。",
+    regenerationRequested: "再生成を依頼しました。",
+    copyFailed: {
+      message: "メッセージをコピーできませんでした。もう一度お試しください。",
+      response: "回答をコピーできませんでした。もう一度お試しください。",
+    },
+    rateFailed: "評価を保存できませんでした。もう一度お試しください。",
+    regenerateFailed: "回答を再生成できませんでした。もう一度お試しください。",
+  },
+});
+
+type ResponseActionsMessages = (typeof MESSAGES)["en"];
 
 export type ResponseRating = "good" | "bad" | null;
 export type ResponseActionResult =
@@ -52,8 +116,21 @@ type State = {
 };
 
 /** Remount with the response identity when replacing a response. */
-export class ResponseActions extends React.Component<
-  ResponseActionsProps,
+export function ResponseActions(props: ResponseActionsProps): React.ReactNode {
+  return (
+    <ResponseActionsView
+      {...props}
+      messages={useMessages(MESSAGES)}
+      common={useMessages(COMMON_MESSAGES)}
+    />
+  );
+}
+
+class ResponseActionsView extends React.Component<
+  ResponseActionsProps & {
+    readonly messages: ResponseActionsMessages;
+    readonly common: (typeof COMMON_MESSAGES)["en"];
+  },
   State
 > {
   state: State = { rating: null, operation: { kind: "idle" } };
@@ -106,6 +183,7 @@ export class ResponseActions extends React.Component<
               kind: "accepted",
               action,
               message: actionConfirmation(
+                this.props.messages,
                 action,
                 rating,
                 this.props.subject ?? "response",
@@ -127,7 +205,11 @@ export class ResponseActions extends React.Component<
           operation: {
             kind: "failed",
             action,
-            message: actionFailure(action, this.props.subject ?? "response"),
+            message: actionFailure(
+              this.props.messages,
+              action,
+              this.props.subject ?? "response",
+            ),
           },
         });
     } finally {
@@ -159,21 +241,26 @@ export class ResponseActions extends React.Component<
     const copied = operation.kind === "accepted" && operation.action === "copy";
     const regenerating = busy && operation.action === "regenerate";
     const subject = this.props.subject ?? "response";
+    const messages = this.props.messages;
     return (
       <div className="response-actions">
         <Tooltip.Provider delay={350}>
           <div
             className="response-actions-row"
             role="group"
-            aria-label={
-              subject === "message" ? "Message actions" : "Response actions"
-            }
+            aria-label={messages.actions[subject]}
             aria-busy={busy}
           >
-            <ActionTip label={copied ? "Copied" : `Copy ${subject}`}>
+            <ActionTip
+              label={copied ? this.props.common.copied : messages.copy[subject]}
+            >
               <button
                 type="button"
-                aria-label={copied ? `Copied ${subject}` : `Copy ${subject}`}
+                aria-label={
+                  copied
+                    ? messages.copiedSubject[subject]
+                    : messages.copy[subject]
+                }
                 aria-disabled={busy}
                 onClick={this.copy.bind(this)}
               >
@@ -194,11 +281,9 @@ export class ResponseActions extends React.Component<
                       render={
                         <button
                           type="button"
-                          aria-label="Rate response"
+                          aria-label={messages.rate}
                           aria-description={
-                            rating === null
-                              ? undefined
-                              : `Rated ${rating} response`
+                            rating === null ? undefined : messages.rated[rating]
                           }
                           data-rated={rating !== null}
                           disabled={busy || this.props.ratingDisabled}
@@ -214,12 +299,12 @@ export class ResponseActions extends React.Component<
                       }
                     />
                   </Menu.Trigger>
-                  <ActionTipPopup label="Rate response" />
+                  <ActionTipPopup label={messages.rate} />
                 </Tooltip.Root>
                 <Menu.Portal>
                   <Menu.Content
                     className="action-menu response-rating-menu"
-                    aria-label="Rate response"
+                    aria-label={messages.rate}
                     side="top"
                     align="start"
                     sideOffset={6}
@@ -233,7 +318,7 @@ export class ResponseActions extends React.Component<
                       onSelect={this.rate.bind(this, "good")}
                     >
                       <ThumbsUp size={18} aria-hidden="true" />
-                      <span className="action-menu-copy">Good response</span>
+                      <span className="action-menu-copy">{messages.good}</span>
                       <Menu.ItemIndicator>
                         <Check size={16} aria-hidden="true" />
                       </Menu.ItemIndicator>
@@ -245,7 +330,7 @@ export class ResponseActions extends React.Component<
                       onSelect={this.rate.bind(this, "bad")}
                     >
                       <ThumbsDown size={18} aria-hidden="true" />
-                      <span className="action-menu-copy">Bad response</span>
+                      <span className="action-menu-copy">{messages.bad}</span>
                       <Menu.ItemIndicator>
                         <Check size={16} aria-hidden="true" />
                       </Menu.ItemIndicator>
@@ -256,11 +341,13 @@ export class ResponseActions extends React.Component<
             )}
             {this.props.onRegenerate && (
               <ActionTip
-                label={regenerating ? "Regenerating…" : "Regenerate response"}
+                label={
+                  regenerating ? messages.regenerating : messages.regenerate
+                }
               >
                 <button
                   type="button"
-                  aria-label="Regenerate response"
+                  aria-label={messages.regenerate}
                   aria-disabled={busy || this.props.regenerateDisabled}
                   aria-busy={regenerating}
                   onClick={this.regenerate.bind(this)}
@@ -277,15 +364,15 @@ export class ResponseActions extends React.Component<
               <ActionTip
                 label={
                   this.props.forking
-                    ? "Preparing fork…"
+                    ? messages.preparingFork
                     : this.props.forkDisabled
-                      ? "Accepted history is unavailable for this response"
-                      : "Branch in new chat"
+                      ? messages.noHistory
+                      : messages.fork
                 }
               >
                 <button
                   type="button"
-                  aria-label="Branch in new chat"
+                  aria-label={messages.fork}
                   aria-haspopup="dialog"
                   aria-disabled={
                     busy || this.props.forkDisabled || this.props.forking
@@ -354,36 +441,38 @@ function ActionTipPopup(props: { readonly label: string }): React.ReactNode {
 }
 
 function actionConfirmation(
+  messages: ResponseActionsMessages,
   action: Action,
   rating: ResponseRating,
   subject: "message" | "response",
 ): string {
   switch (action) {
     case "copy":
-      return subject === "message" ? "Message copied." : "Response copied.";
+      return messages.copiedNotice[subject];
     case "rate":
       return rating === null
-        ? "Rating removed."
+        ? messages.ratingRemoved
         : rating === "good"
-          ? "Response marked helpful."
-          : "Response marked unhelpful.";
+          ? messages.markedHelpful
+          : messages.markedUnhelpful;
     case "regenerate":
-      return "Regeneration requested.";
+      return messages.regenerationRequested;
     default:
       return assertNever(action, "Unknown response action");
   }
 }
 function actionFailure(
+  messages: ResponseActionsMessages,
   action: Action,
   subject: "message" | "response",
 ): string {
   switch (action) {
     case "copy":
-      return `Could not copy this ${subject}. Try again.`;
+      return messages.copyFailed[subject];
     case "rate":
-      return "Could not save your rating. Try again.";
+      return messages.rateFailed;
     case "regenerate":
-      return "Could not regenerate this response. Try again.";
+      return messages.regenerateFailed;
     default:
       return assertNever(action, "Unknown response action");
   }

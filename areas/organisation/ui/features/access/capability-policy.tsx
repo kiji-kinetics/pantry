@@ -4,6 +4,7 @@ import { CircleAlert } from "lucide-react";
 import { Link } from "react-router";
 
 import type { AccessControlCapabilityView, AccessControlView } from "@kiji-kinetics/control-api/portal/access-models";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   availabilityLabel,
   categoryLabel,
@@ -12,6 +13,11 @@ import {
   providerDependencyLabel,
   riskLabel,
 } from "./presentation";
+import {
+  ACCESS_MESSAGES,
+  accessMessages,
+  type AccessMessages,
+} from "./access-messages";
 
 export function CapabilityListView(
   props: Readonly<{
@@ -27,6 +33,7 @@ export function CapabilityListView(
     applyDefaults: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
   const canManage = props.view.organisation.actions.kind === "manage";
   const [search, setSearch] = React.useState(props.initialSearch);
   const [modeFilter, setModeFilter] = React.useState<ModeFilter>("all");
@@ -35,13 +42,14 @@ export function CapabilityListView(
     matchesCapability.bind(null, terms, modeFilter),
   );
   const narrowed = terms.length > 0 || modeFilter !== "all";
+  const modeFilters = modeFilterOptions(messages);
   return (
     <section
       className="access35-section"
       aria-labelledby="access35-capabilities-title"
     >
       <div className="access35-section-heading">
-        <h2 id="access35-capabilities-title">Actions</h2>
+        <h2 id="access35-capabilities-title">{messages.actions.title}</h2>
         {canManage ? (
           <button
             type="button"
@@ -49,42 +57,43 @@ export function CapabilityListView(
             disabled={props.busy}
             onClick={props.applyDefaults}
           >
-            Apply recommended access
+            {messages.applyRecommended}
           </button>
         ) : null}
       </div>
       {props.view.capabilities.length === 0 ? (
         <div className="access35-empty">
-          <h3>No actions yet</h3>
+          <h3>{messages.actions.none}</h3>
         </div>
       ) : (
         <div className="access35-system-filters">
           <input
             type="search"
-            aria-label="Find an action"
+            aria-label={messages.actions.find}
             value={search}
             onChange={changeSearch.bind(null, setSearch)}
-            placeholder="Email, refund, Shopify"
+            placeholder={messages.actions.placeholder}
           />
           <Select.Root
-            items={MODE_FILTER_OPTIONS}
+            items={modeFilters}
             value={modeFilter}
             onValueChange={changeModeFilter.bind(null, setModeFilter)}
           >
-            <Select.Trigger aria-label="Show actions">
+            <Select.Trigger aria-label={messages.actions.show}>
               <Select.Value />
             </Select.Trigger>
-            <Select.Popup>
-              {MODE_FILTER_OPTIONS.map(renderModeOption)}
-            </Select.Popup>
+            <Select.Popup>{modeFilters.map(renderModeOption)}</Select.Popup>
           </Select.Root>
         </div>
       )}
       {narrowed ? (
         <p className="access35-result-count" role="status">
           {matching.length === 0
-            ? "No action matches. Clear the search or the mode."
-            : `${matching.length} of ${props.view.capabilities.length} actions`}
+            ? messages.actions.noMatch
+            : messages.actions.count(
+                matching.length,
+                props.view.capabilities.length,
+              )}
         </p>
       ) : null}
       <div className="access35-capability-groups">
@@ -103,15 +112,16 @@ export function CapabilityListView(
 
 type ModeFilter = "all" | AccessControlCapabilityView["mode"];
 
-const MODE_FILTER_OPTIONS: readonly Readonly<{
-  value: ModeFilter;
-  label: string;
-}>[] = [
-  { value: "all", label: "All actions" },
-  { value: "enabled", label: modeLabel("enabled") },
-  { value: "approval_required", label: modeLabel("approval_required") },
-  { value: "disabled", label: modeLabel("disabled") },
-];
+function modeFilterOptions(
+  messages: AccessMessages,
+): readonly Readonly<{ value: ModeFilter; label: string }>[] {
+  return [
+    { value: "all", label: messages.actions.all },
+    { value: "enabled", label: modeLabel("enabled") },
+    { value: "approval_required", label: modeLabel("approval_required") },
+    { value: "disabled", label: modeLabel("disabled") },
+  ];
+}
 
 function searchTerms(search: string): readonly string[] {
   return search.toLowerCase().split(/\s+/u).filter(isNotEmpty);
@@ -207,7 +217,9 @@ function renderCapability(
           )}
         >
           <Select.Trigger
-            aria-label={`Mode for ${capability.definition.label}`}
+            aria-label={accessMessages().actions.modeFor(
+              capability.definition.label,
+            )}
             aria-describedby={descriptionId(capability)}
           >
             <Select.Value />
@@ -223,11 +235,16 @@ function renderCapability(
 
 /** What the action does, what it needs and who has it, in one quiet line. */
 function capabilityMeta(capability: AccessControlCapabilityView): string {
+  const messages = accessMessages();
   const { definition, activeGrantCount, availability } = capability;
   const parts = [riskLabel(definition.risk)];
   if (definition.providerDependency.kind !== "none")
-    parts.push(`Uses ${providerDependencyLabel(definition.providerDependency)}`);
-  if (activeGrantCount > 0) parts.push(`Shared with ${activeGrantCount}`);
+    parts.push(
+      messages.actions.uses(
+        providerDependencyLabel(definition.providerDependency),
+      ),
+    );
+  if (activeGrantCount > 0) parts.push(messages.sharedWith(activeGrantCount));
   if (availability !== "available") parts.push(availabilityLabel(availability));
   return parts.join(" · ");
 }
@@ -236,11 +253,12 @@ function renderCapabilityNote(
   integrationsPath: string | null,
   capability: AccessControlCapabilityView,
 ): React.ReactNode {
+  const messages = accessMessages();
   if (capability.mode === "disabled" && capability.activeGrantCount > 0) {
     return (
       <p className="access35-note">
-        <CircleAlert aria-hidden="true" size={17} /> Off for everyone it is
-        shared with. The shares stay and work again when you turn it on.
+        <CircleAlert aria-hidden="true" size={17} />{" "}
+        {messages.actions.offForShares}
       </p>
     );
   }
@@ -256,17 +274,17 @@ function renderCapabilityNote(
     <p className="access35-note">
       <CircleAlert aria-hidden="true" size={17} />
       {integrationsPath === null ? (
-        `Needs ${dependency} connected.`
+        messages.actions.needsConnected(dependency)
       ) : (
         <>
-          Needs {dependency} connected.{" "}
+          {messages.actions.needsConnected(dependency)}{" "}
           <Link
             to={connectIntegrationHref(
               integrationsPath,
               capability.definition.providerDependency,
             )}
           >
-            Connect it in Integrations
+            {messages.connectInIntegrations}
           </Link>
         </>
       )}

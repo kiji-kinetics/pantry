@@ -9,9 +9,72 @@ import {
   Pin,
   PinOff,
 } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { ActionMenu, type ActionMenuItem } from "./action-menu";
 import { EmptyState } from "./empty-state";
+import { useMessages } from "./language";
+import { portalLocale } from "./language-state";
 import "./crm-table.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    pin: (column: string) => `Pin ${column}`,
+    unpin: (column: string) => `Unpin ${column}`,
+    resize: (column: string) => `Resize ${column}`,
+    select: (row: string) => `Select ${row}`,
+    selectAll: "Select all visible rows",
+    actionsFor: (row: string) => `Actions for ${row}`,
+    actions: "Actions",
+    table: (label: string) => `${label} table`,
+    calculate: (column: string) => `Calculate ${column}`,
+    addCalculation: "+ Calculate",
+    calculation: {
+      none: "None",
+      count: "Count values",
+      unique: "Count unique",
+      sum: "Sum",
+      average: "Average",
+    },
+    count: (count: number) => `Count ${count}`,
+    unique: (count: number) => `Unique ${count}`,
+    sum: (value: string) => `Sum ${value}`,
+    average: (value: string) => `Avg ${value}`,
+    noRecords: "No records found",
+    changeFilters: "Try changing your filters.",
+    inView: (count: number) =>
+      `${count} ${count === 1 ? "record" : "records"} in view`,
+    selectedInView: (count: number) => ` · ${count} selected in view`,
+  },
+  ja: {
+    pin: (column) => `${column}を固定`,
+    unpin: (column) => `${column}の固定を解除`,
+    resize: (column) => `${column}の幅を変更`,
+    select: (row) => `${row}を選択`,
+    selectAll: "表示中の行をすべて選択",
+    actionsFor: (row) => `${row}の操作`,
+    actions: "操作",
+    table: (label) => `${label}の表`,
+    calculate: (column) => `${column}を集計`,
+    addCalculation: "+ 集計",
+    calculation: {
+      none: "なし",
+      count: "値の件数",
+      unique: "一意の値の件数",
+      sum: "合計",
+      average: "平均",
+    },
+    count: (count) => `件数 ${count}`,
+    unique: (count) => `一意 ${count}`,
+    sum: (value) => `合計 ${value}`,
+    average: (value) => `平均 ${value}`,
+    noRecords: "記録が見つかりません",
+    changeFilters: "絞り込みの条件を変えてください。",
+    inView: (count) => `${count}件を表示中`,
+    selectedInView: (count) => ` · ${count}件を選択中`,
+  },
+});
+
+type CrmTableMessages = (typeof MESSAGES)["en"];
 
 type CrmCalculation = "none" | "count" | "unique" | "sum" | "average";
 type CrmCellProps = {
@@ -98,8 +161,17 @@ type State = {
 };
 const selectionColumnWidth = 32;
 
-export class CrmTable<Row> extends React.Component<
-  CrmTableProps<Row>,
+/** A table of records that a person can sort, pin, resize and total. */
+export function CrmTable<Row>(props: CrmTableProps<Row>): React.ReactNode {
+  return <CrmTableView<Row> {...props} messages={useMessages(MESSAGES)} />;
+}
+
+type CrmTableViewProps<Row> = CrmTableProps<Row> & {
+  readonly messages: CrmTableMessages;
+};
+
+class CrmTableView<Row> extends React.Component<
+  CrmTableViewProps<Row>,
   State,
   ReadonlyMap<string, number> | null
 > {
@@ -130,7 +202,7 @@ export class CrmTable<Row> extends React.Component<
     this.viewportObserver?.disconnect();
   }
   getSnapshotBeforeUpdate(
-    previous: CrmTableProps<Row>,
+    previous: CrmTableViewProps<Row>,
     state: State,
   ): ReadonlyMap<string, number> | null {
     if (previous.rows === this.props.rows && state.sort === this.state.sort)
@@ -151,7 +223,7 @@ export class CrmTable<Row> extends React.Component<
     return positions;
   }
   componentDidUpdate(
-    _previous: CrmTableProps<Row>,
+    _previous: CrmTableViewProps<Row>,
     _state: State,
     positions: ReadonlyMap<string, number> | null,
   ): void {
@@ -420,7 +492,11 @@ export class CrmTable<Row> extends React.Component<
           <button
             className="crm-pin"
             type="button"
-            aria-label={`${pinned ? "Unpin" : "Pin"} ${column.label}`}
+            aria-label={
+              pinned
+                ? this.props.messages.unpin(column.label)
+                : this.props.messages.pin(column.label)
+            }
             aria-pressed={pinned}
             onClick={this.pin.bind(this, column)}
           >
@@ -435,7 +511,7 @@ export class CrmTable<Row> extends React.Component<
           role="separator"
           tabIndex={0}
           aria-orientation="vertical"
-          aria-label={`Resize ${column.label}`}
+          aria-label={this.props.messages.resize(column.label)}
           aria-valuemin={min}
           aria-valuemax={600}
           aria-valuenow={this.width(column)}
@@ -485,17 +561,17 @@ export class CrmTable<Row> extends React.Component<
   private calculationItem(
     column: CrmColumn<Row>,
     kind: Calculation,
-    label: string,
   ): ActionMenuItem {
     return {
       id: kind,
-      label,
+      label: this.props.messages.calculation[kind],
       onSelect: this.calculate.bind(this, column, kind),
     };
   }
   private renderRow(row: Row, index: number): React.ReactNode {
     const id = this.props.rowId(row);
     const label = this.props.rowLabel(row);
+    const messages = this.props.messages;
     const columns = this.columns();
     const hasActions = Boolean(
       this.props.actions && this.props.actions.length > 0,
@@ -527,7 +603,7 @@ export class CrmTable<Row> extends React.Component<
             data-pinned-edge={this.lastPinnedId() === null}
           >
             <SelectionCheckbox
-              label={`Select ${label}`}
+              label={messages.select(label)}
               mixed={false}
               disabled={false}
               checked={this.props.selection.selectedIds.has(id)}
@@ -540,10 +616,10 @@ export class CrmTable<Row> extends React.Component<
           <td className="crm-actions">
             {rowActions.length === 0 ? null : (
               <ActionMenu
-                label={`Actions for ${label}`}
+                label={messages.actionsFor(label)}
                 align="end"
                 trigger={
-                  <button type="button" aria-label={`Actions for ${label}`}>
+                  <button type="button" aria-label={messages.actionsFor(label)}>
                     <MoreHorizontal size={18} />
                   </button>
                 }
@@ -584,6 +660,7 @@ export class CrmTable<Row> extends React.Component<
         />
       );
     const calculation = this.state.calculations.get(column.id) ?? "none";
+    const messages = this.props.messages;
     return (
       <td
         key={column.id}
@@ -593,28 +670,28 @@ export class CrmTable<Row> extends React.Component<
         style={this.cellStyle(column)}
       >
         <ActionMenu
-          label={`Calculate ${column.label}`}
+          label={messages.calculate(column.label)}
           trigger={
             <button
               type="button"
               className="crm-calculation"
               data-active={calculation !== "none"}
-              aria-label={`Calculate ${column.label}`}
+              aria-label={messages.calculate(column.label)}
             >
-              {calculateValue(this.props.rows, column, calculation)}
+              {calculateValue(messages, this.props.rows, column, calculation)}
             </button>
           }
           sections={[
             {
               id: "calculations",
               items: [
-                this.calculationItem(column, "none", "None"),
-                this.calculationItem(column, "count", "Count values"),
-                this.calculationItem(column, "unique", "Count unique"),
+                this.calculationItem(column, "none"),
+                this.calculationItem(column, "count"),
+                this.calculationItem(column, "unique"),
                 ...(column.kind === "number"
                   ? [
-                      this.calculationItem(column, "sum", "Sum"),
-                      this.calculationItem(column, "average", "Average"),
+                      this.calculationItem(column, "sum"),
+                      this.calculationItem(column, "average"),
                     ]
                   : []),
               ],
@@ -634,6 +711,7 @@ export class CrmTable<Row> extends React.Component<
       (this.props.selection ? selectionColumnWidth : 0) + (actions ? 48 : 0);
     for (const column of columns) width += this.width(column);
     const count = this.selectedCount();
+    const messages = this.props.messages;
     return (
       <section
         className={
@@ -649,7 +727,7 @@ export class CrmTable<Row> extends React.Component<
               onScroll={this.updateScrollLayers.bind(this)}
               tabIndex={0}
               role="region"
-              aria-label={`${this.props.label} table`}
+              aria-label={messages.table(this.props.label)}
             >
               <ScrollArea.Content>
                 <table style={{ width }}>
@@ -676,14 +754,16 @@ export class CrmTable<Row> extends React.Component<
                             mixed={count > 0 && count < this.props.rows.length}
                             disabled={this.props.rows.length === 0}
                             onChange={this.selectAll.bind(this)}
-                            label="Select all visible rows"
+                            label={messages.selectAll}
                           />
                         </th>
                       )}
                       {columns.map(this.renderHeader.bind(this))}
                       {actions && (
                         <th scope="col" className="crm-actions">
-                          <span className="crm-sr-only">Actions</span>
+                          <span className="crm-sr-only">
+                            {messages.actions}
+                          </span>
                         </th>
                       )}
                     </tr>
@@ -726,10 +806,8 @@ export class CrmTable<Row> extends React.Component<
         </DirectionProvider>
         {this.props.rows.length === 0 && (
           <EmptyState
-            title={this.props.emptyTitle ?? "No records found"}
-            description={
-              this.props.emptyDescription ?? "Try changing your filters."
-            }
+            title={this.props.emptyTitle ?? messages.noRecords}
+            description={this.props.emptyDescription ?? messages.changeFilters}
           />
         )}
         <div
@@ -741,9 +819,8 @@ export class CrmTable<Row> extends React.Component<
           }
           role="status"
         >
-          {this.props.rows.length}{" "}
-          {this.props.rows.length === 1 ? "record" : "records"} in view
-          {count > 0 ? ` · ${count} selected in view` : ""}
+          {messages.inView(this.props.rows.length)}
+          {count > 0 ? messages.selectedInView(count) : ""}
         </div>
       </section>
     );
@@ -786,11 +863,12 @@ function compareRows<Row>(
   return direction === "ascending" ? result : -result;
 }
 function calculateValue<Row>(
+  messages: CrmTableMessages,
   rows: readonly Row[],
   column: Exclude<CrmColumn<Row>, { kind: "display" }>,
   calculation: Calculation,
 ): string {
-  if (calculation === "none") return "+ Calculate";
+  if (calculation === "none") return messages.addCalculation;
   const unique = new Set<string | number>();
   let sum = 0;
   let count = 0;
@@ -807,9 +885,9 @@ function calculateValue<Row>(
   }
   switch (calculation) {
     case "count":
-      return `Count ${count}`;
+      return messages.count(count);
     case "unique":
-      return `Unique ${unique.size}`;
+      return messages.unique(unique.size);
     case "sum":
     case "average": {
       if (count === 0) return "—";
@@ -817,8 +895,10 @@ function calculateValue<Row>(
       const formatted =
         column.kind === "number" && column.format
           ? column.format(value)
-          : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
-      return `${calculation === "sum" ? "Sum" : "Avg"} ${formatted}`;
+          : value.toLocaleString(portalLocale(), { maximumFractionDigits: 2 });
+      return calculation === "sum"
+        ? messages.sum(formatted)
+        : messages.average(formatted);
     }
   }
 }

@@ -8,8 +8,59 @@ import {
   type ProjectCaseEntry,
   type ProjectId,
 } from "@kiji-kinetics/control-api";
-import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { errorMessage } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { moveCaseToProject, readProjectCases } from "./api";
+import { chatText } from "./chat-messages";
+
+const CASE_MESSAGES = defineMessages({
+  en: {
+    moveFailed: "Could not move this work.",
+    filed: (date: string) => `Filed ${date}`,
+    moveTo: "Move to…",
+    moveNamed: (origin: string) => `Move ${origin} to another project`,
+    otherSources: "Work from other sources",
+    heading: "Slack, email and other work",
+    empty:
+      "No work from Slack, email or other sources is filed here. New work from those sources goes to the default project.",
+    origin: {
+      slack: "Slack thread",
+      email: "Email thread",
+      whatsapp: "WhatsApp conversation",
+      inbox_assistant: "Inbox assistant task",
+      commerce_approval: "Commerce approval",
+      direct: "Automation or API task",
+      portal_chat: "Chat",
+      canvas_chat: "Canvas chat",
+    } satisfies Record<CaseOriginKind, string>,
+  },
+  ja: {
+    moveFailed: "この作業を移動できませんでした。",
+    filed: (date) => `${date}に登録`,
+    moveTo: "移動先…",
+    moveNamed: (origin) => `${origin}を別のプロジェクトに移動`,
+    otherSources: "ほかの経路からの作業",
+    heading: "Slack、メール、その他の作業",
+    empty:
+      "Slack、メール、その他の経路からの作業は、ここにはありません。これらの経路からの新しい作業は、既定のプロジェクトに入ります。",
+    origin: {
+      slack: "Slack のスレッド",
+      email: "メールのスレッド",
+      whatsapp: "WhatsApp の会話",
+      inbox_assistant: "受信トレイのアシスタントの作業",
+      commerce_approval: "販売の承認",
+      direct: "自動化またはAPIの作業",
+      portal_chat: "チャット",
+      canvas_chat: "キャンバスのチャット",
+    },
+  },
+});
+
+/** The work text in the Portal's language. */
+function caseText(): (typeof CASE_MESSAGES)["en"] {
+  return CASE_MESSAGES[portalLanguage()];
+}
 
 type Props = Readonly<{
   organisationId: string;
@@ -76,7 +127,7 @@ export class ProjectCases extends React.Component<Props, State> {
       this.setState({
         list: {
           kind: "failed",
-          message: errorMessage(error, "Could not read this project's work."),
+          message: errorMessage(error, chatText().request.readProjectWork),
         },
       });
     }
@@ -97,7 +148,7 @@ export class ProjectCases extends React.Component<Props, State> {
       // the refused entry does not stay on screen.
       await this.load("observe");
       this.setState({
-        error: errorMessage(error, "Could not move this work."),
+        error: errorMessage(error, caseText().moveFailed),
       });
     } finally {
       this.setState({ movingCaseId: null });
@@ -117,25 +168,28 @@ export class ProjectCases extends React.Component<Props, State> {
     )
       destinations.push({
         id: this.props.defaultProjectId,
-        name: "Default project",
+        name: chatText().defaultProject,
       });
     return destinations;
   }
   private renderCase(entry: ProjectCaseEntry): React.ReactNode {
     const destinations = this.destinations();
+    const text = caseText();
     return (
       <li key={entry.caseId}>
         <span className="project-case-source">
           <Inbox size={16} aria-hidden="true" />
-          <span>{caseOriginLabel(entry.origin)}</span>
+          <span>{text.origin[entry.origin]}</span>
         </span>
         <time dateTime={new Date(entry.filedAt).toISOString()}>
-          Filed {new Date(entry.filedAt).toLocaleDateString()}
+          {text.filed(
+            new Date(entry.filedAt).toLocaleDateString(portalLocale()),
+          )}
         </time>
         {destinations.length === 0 ? null : (
           <Select.Root
             items={[
-              { value: "", label: "Move to…" },
+              { value: "", label: text.moveTo },
               ...destinations.map(destinationItem),
             ]}
             value=""
@@ -143,12 +197,12 @@ export class ProjectCases extends React.Component<Props, State> {
             onValueChange={this.move.bind(this, entry)}
           >
             <Select.Trigger
-              aria-label={`Move ${caseOriginLabel(entry.origin)} to another project`}
+              aria-label={text.moveNamed(text.origin[entry.origin])}
             >
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              <Select.Item value="">Move to…</Select.Item>
+              <Select.Item value="">{text.moveTo}</Select.Item>
               {destinations.map(renderDestination)}
             </Select.Popup>
           </Select.Root>
@@ -158,26 +212,24 @@ export class ProjectCases extends React.Component<Props, State> {
   }
   render(): React.ReactNode {
     const list = this.state.list;
+    const text = caseText();
     return (
       <section
         className="project-overview-section"
-        aria-label="Work from other sources"
+        aria-label={text.otherSources}
       >
-        <h3>Slack, email and other work</h3>
+        <h3>{text.heading}</h3>
         {this.state.error === null ? null : (
           <p role="alert">{this.state.error}</p>
         )}
         {list.kind === "loading" ? (
           <p className="project-overview-empty" role="status">
-            Loading…
+            {chatText().loading}
           </p>
         ) : list.kind === "failed" ? (
           <p role="alert">{list.message}</p>
         ) : list.cases.length === 0 ? (
-          <p className="project-overview-empty">
-            No work from Slack, email or other sources is filed here. New work
-            from those sources goes to the default project.
-          </p>
+          <p className="project-overview-empty">{text.empty}</p>
         ) : (
           <ul className="project-overview-cases">
             {list.cases.map(this.renderCase.bind(this))}
@@ -207,26 +259,4 @@ function renderDestination(
       {destination.name}
     </Select.Item>
   );
-}
-function caseOriginLabel(origin: CaseOriginKind): string {
-  switch (origin) {
-    case "slack":
-      return "Slack thread";
-    case "email":
-      return "Email thread";
-    case "whatsapp":
-      return "WhatsApp conversation";
-    case "inbox_assistant":
-      return "Inbox assistant task";
-    case "commerce_approval":
-      return "Commerce approval";
-    case "direct":
-      return "Automation or API task";
-    case "portal_chat":
-      return "Chat";
-    case "canvas_chat":
-      return "Canvas chat";
-    default:
-      return assertNever(origin);
-  }
 }

@@ -13,7 +13,115 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 import { syncDialog, cancelDialog } from "@kiji-kinetics/ui/dialog";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { chatText } from "./chat-messages";
 import "./goal.css";
+
+type GoalStateKind = "active" | "paused" | "budget_limited" | "completed";
+
+const GOAL_MESSAGES = defineMessages({
+  en: {
+    busy: "Wait for the current turn to finish before setting a goal.",
+    cannotEdit: "You cannot set a goal in this chat.",
+    noInference:
+      "Inference is unavailable. Restore the connection before setting a goal.",
+    readFailed: "Could not read the goal. Refresh and try again.",
+    savedUnreadable:
+      "Could not read the saved goal. Refresh to check its state.",
+    changedElsewhere:
+      "The saved goal changed. Your edits are preserved. Close and reopen this panel to discard your edits and review the latest goal.",
+    goal: "Goal",
+    clearGoal: "Clear goal",
+    resumeGoal: "Resume goal",
+    pauseGoal: "Pause goal",
+    editGoal: "Edit goal",
+    loadingGoal: "Loading goal…",
+    viewOnly: "You can view this goal. You need edit access to change it.",
+    noInferenceToStart:
+      "Inference is unavailable. Restore the connection before starting or resuming a goal.",
+    busyToStart:
+      "Wait for the current turn to finish before setting or resuming a goal.",
+    progress: "Goal progress",
+    tokensOf: (used: string, budget: string) => `${used} of ${budget} tokens`,
+    modelTime: (seconds: number) => `${seconds} s of model time`,
+    unknownUsage: (count: number) =>
+      ` · usage is unknown for ${count} operation${count === 1 ? "" : "s"}, so resume is blocked`,
+    objective: "Objective",
+    objectivePlaceholder: "Describe what you want done",
+    tokenBudget: "Token budget",
+    budgetHint:
+      "The goal pauses when it reaches the budget. A higher budget keeps a paused goal paused.",
+    resume: "Resume",
+    pause: "Pause",
+    completeGoal: "Complete goal",
+    completionEvidence: "Completion evidence",
+    evidencePlaceholder: "What shows that the goal is done?",
+    confirmCompletion: "Confirm completion",
+    setGoal: "Set goal",
+    closeEditor: "Close edit goal",
+    state: {
+      active: "Pursuing goal",
+      paused: "Goal paused",
+      budget_limited: "Goal budget reached",
+      completed: "Goal completed",
+    } satisfies Record<GoalStateKind, string>,
+  },
+  ja: {
+    busy: "目標を設定する前に、現在のターンが終わるまでお待ちください。",
+    cannotEdit: "このチャットでは目標を設定できません。",
+    noInference:
+      "推論を利用できません。目標を設定する前に、接続を元に戻してください。",
+    readFailed:
+      "目標を読み込めませんでした。更新して、もう一度お試しください。",
+    savedUnreadable:
+      "保存した目標を読み込めませんでした。更新して、状態を確認してください。",
+    changedElsewhere:
+      "保存された目標が変わりました。編集内容は残っています。編集を破棄して最新の目標を確認するには、このパネルを閉じて開き直してください。",
+    goal: "目標",
+    clearGoal: "目標を削除",
+    resumeGoal: "目標を再開",
+    pauseGoal: "目標を一時停止",
+    editGoal: "目標を編集",
+    loadingGoal: "目標を読み込み中…",
+    viewOnly: "この目標は閲覧できます。変更するには編集の権限が必要です。",
+    noInferenceToStart:
+      "推論を利用できません。目標を開始または再開する前に、接続を元に戻してください。",
+    busyToStart:
+      "目標を設定または再開する前に、現在のターンが終わるまでお待ちください。",
+    progress: "目標の進捗",
+    tokensOf: (used, budget) => `${budget}トークン中 ${used}`,
+    modelTime: (seconds) => `モデルの処理時間 ${seconds}秒`,
+    unknownUsage: (count) =>
+      ` · ${count}件の操作の使用量が不明なため、再開できません`,
+    objective: "目標の内容",
+    objectivePlaceholder: "やってほしいことを説明してください",
+    tokenBudget: "トークンの上限",
+    budgetHint:
+      "上限に達すると、目標は一時停止します。上限を上げても、一時停止中の目標は一時停止のままです。",
+    resume: "再開",
+    pause: "一時停止",
+    completeGoal: "目標を完了",
+    completionEvidence: "完了の根拠",
+    evidencePlaceholder: "目標が達成されたことを示すものは何ですか？",
+    confirmCompletion: "完了を確定",
+    setGoal: "目標を設定",
+    closeEditor: "目標の編集を閉じる",
+    state: {
+      active: "目標に取り組み中",
+      paused: "目標を一時停止中",
+      budget_limited: "目標の上限に到達",
+      completed: "目標を達成",
+    },
+  },
+});
+
+type GoalText = (typeof GOAL_MESSAGES)["en"];
+
+/** The goal text in the Portal's language. */
+function goalText(): GoalText {
+  return GOAL_MESSAGES[portalLanguage()];
+}
 
 /** Token budget that `/goal <objective>` uses when the chat has no goal yet. */
 export const DEFAULT_GOAL_TOKEN_BUDGET = 1_000_000;
@@ -34,8 +142,6 @@ type State = {
 };
 
 const GOAL_READ_RETRY_MS = 5_000;
-const GOAL_BUSY_MESSAGE =
-  "Wait for the current turn to finish before setting a goal.";
 
 export class ChatGoalControl extends React.Component<Props, State> {
   state: State = {
@@ -101,11 +207,10 @@ export class ChatGoalControl extends React.Component<Props, State> {
     });
   }
   private startBlocker(view: ChatGoalView): string | null {
-    if (!view.canEdit) return "You cannot set a goal in this chat.";
-    if (view.support.kind !== "supported")
-      return "Inference is unavailable. Restore the connection before setting a goal.";
-    if (view.execution === "busy")
-      return "Wait for the current turn to finish before setting a goal.";
+    const text = goalText();
+    if (!view.canEdit) return text.cannotEdit;
+    if (view.support.kind !== "supported") return text.noInference;
+    if (view.execution === "busy") return text.busy;
     return null;
   }
   private path(): string {
@@ -113,8 +218,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
   }
   private async read(): Promise<ChatGoalView> {
     const view = parseChatGoalView(await controlRead(this.path()));
-    if (view === null)
-      throw new Error("Could not read the goal. Refresh and try again.");
+    if (view === null) throw new Error(goalText().readFailed);
     return view;
   }
   /**
@@ -139,7 +243,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
       if (!this.props.busy) this.setState({ error: errorMessage(error) });
       else {
         this.retryRead();
-        if (source === "person") this.setState({ error: GOAL_BUSY_MESSAGE });
+        if (source === "person") this.setState({ error: goalText().busy });
       }
       return null;
     } finally {
@@ -195,17 +299,14 @@ export class ChatGoalControl extends React.Component<Props, State> {
     this.setState({ saving: true, error: null });
     try {
       const csrf = readCookie("pantry_csrf");
-      if (csrf === null) throw new Error("Sign in again to change the goal.");
+      if (csrf === null) throw new Error(chatText().signInAgain.changeGoal);
       const raw = await controlWrite(this.path(), "POST", {
         commandId: crypto.randomUUID(),
         expectedRevision,
         command,
       });
       const saved = parseChatGoalView(raw);
-      if (saved === null)
-        throw new Error(
-          "Could not read the saved goal. Refresh to check its state.",
-        );
+      if (saved === null) throw new Error(goalText().savedUnreadable);
       if (version === this.version) {
         this.editingRevision = null;
         this.setState({ view: saved, saving: false });
@@ -224,7 +325,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
           saving: false,
           error:
             latest.goal.revision !== view.goal.revision
-              ? "The saved goal changed. Your edits are preserved. Close and reopen this panel to discard your edits and review the latest goal."
+              ? goalText().changedElsewhere
               : errorMessage(error),
         });
       return false;
@@ -272,8 +373,13 @@ export class ChatGoalControl extends React.Component<Props, State> {
     const { saving } = this.state;
     const kind = goal.state.kind;
     const canResume = this.canResume(view, goal);
+    const text = goalText();
     return (
-      <section className="chat-goal-bar" aria-label="Goal" data-state={kind}>
+      <section
+        className="chat-goal-bar"
+        aria-label={text.goal}
+        data-state={kind}
+      >
         <Target size={16} aria-hidden="true" />
         <p className="chat-goal-bar-text" title={goal.objective}>
           <strong>{stateLabel(kind)}</strong> <span>{goal.objective}</span>
@@ -283,8 +389,8 @@ export class ChatGoalControl extends React.Component<Props, State> {
         </span>
         <button
           type="button"
-          aria-label="Clear goal"
-          title="Clear goal"
+          aria-label={text.clearGoal}
+          title={text.clearGoal}
           disabled={saving || !view.canEdit}
           onClick={this.clear.bind(this)}
         >
@@ -293,8 +399,8 @@ export class ChatGoalControl extends React.Component<Props, State> {
         {kind === "paused" || kind === "budget_limited" ? (
           <button
             type="button"
-            aria-label="Resume goal"
-            title="Resume goal"
+            aria-label={text.resumeGoal}
+            title={text.resumeGoal}
             disabled={saving || !canResume}
             onClick={this.resume.bind(this)}
           >
@@ -303,8 +409,8 @@ export class ChatGoalControl extends React.Component<Props, State> {
         ) : (
           <button
             type="button"
-            aria-label="Pause goal"
-            title="Pause goal"
+            aria-label={text.pauseGoal}
+            title={text.pauseGoal}
             disabled={saving || !view.canEdit || kind !== "active"}
             onClick={this.pause.bind(this)}
           >
@@ -313,8 +419,8 @@ export class ChatGoalControl extends React.Component<Props, State> {
         )}
         <button
           type="button"
-          aria-label="Edit goal"
-          title="Edit goal"
+          aria-label={text.editGoal}
+          title={text.editGoal}
           aria-haspopup="dialog"
           onClick={this.openEditor.bind(this)}
         >
@@ -334,6 +440,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
     );
   }
   private renderDrawer(view: ChatGoalView | null): React.ReactNode {
+    const text = goalText();
     if (view === null)
       return this.state.error !== null ? (
         <div className="chat-goal-panel">
@@ -351,12 +458,12 @@ export class ChatGoalControl extends React.Component<Props, State> {
             className="secondary"
             onClick={this.load.bind(this, "person")}
           >
-            Try again
+            {chatText().tryAgain}
           </button>
         </div>
       ) : (
         <p className="chat-goal-loading" role="status">
-          Loading goal…
+          {text.loadingGoal}
         </p>
       );
     const { saving, error } = this.state;
@@ -377,31 +484,25 @@ export class ChatGoalControl extends React.Component<Props, State> {
           </p>
         ) : null}
         {!view.canEdit ? (
-          <p className="chat-goal-notice">
-            You can view this goal. You need edit access to change it.
-          </p>
+          <p className="chat-goal-notice">{text.viewOnly}</p>
         ) : null}
         {view.support.kind !== "supported" ? (
-          <p className="chat-goal-notice">
-            Inference is unavailable. Restore the connection before starting or
-            resuming a goal.
-          </p>
+          <p className="chat-goal-notice">{text.noInferenceToStart}</p>
         ) : null}
         {view.execution === "busy" ? (
-          <p className="chat-goal-notice">
-            Wait for the current turn to finish before setting or resuming a
-            goal.
-          </p>
+          <p className="chat-goal-notice">{text.busyToStart}</p>
         ) : null}
         {goal !== null ? (
-          <section className="chat-goal-summary" aria-label="Goal progress">
+          <section className="chat-goal-summary" aria-label={text.progress}>
             <div className="chat-goal-summary-row">
               <span className="chat-goal-state" data-state={goal.state.kind}>
                 {stateLabel(goal.state.kind)}
               </span>
               <span role="status">
-                {goal.tokensUsed.toLocaleString()} of{" "}
-                {goal.tokenBudget.toLocaleString()} tokens
+                {text.tokensOf(
+                  goal.tokensUsed.toLocaleString(portalLocale()),
+                  goal.tokenBudget.toLocaleString(portalLocale()),
+                )}
               </span>
             </div>
             <div
@@ -412,9 +513,9 @@ export class ChatGoalControl extends React.Component<Props, State> {
               <span style={meterStyle(goal.tokensUsed, goal.tokenBudget)} />
             </div>
             <p className="chat-goal-hint">
-              {Math.round(goal.activeTimeMs / 1000)} s of model time
+              {text.modelTime(Math.round(goal.activeTimeMs / 1000))}
               {goal.unknownOperations > 0
-                ? ` · usage is unknown for ${goal.unknownOperations} operation${goal.unknownOperations === 1 ? "" : "s"}, so resume is blocked`
+                ? text.unknownUsage(goal.unknownOperations)
                 : ""}
             </p>
           </section>
@@ -427,18 +528,18 @@ export class ChatGoalControl extends React.Component<Props, State> {
         >
           <fieldset disabled={saving || !canStart}>
             <label>
-              <span id={`${this.heading}-objective`}>Objective</span>
+              <span id={`${this.heading}-objective`}>{text.objective}</span>
               <textarea
                 aria-labelledby={`${this.heading}-objective`}
                 name="objective"
                 required
                 maxLength={4000}
-                placeholder="Describe what you want done"
+                placeholder={text.objectivePlaceholder}
                 defaultValue={goal?.objective ?? ""}
               />
             </label>
             <label>
-              <span>Token budget</span>
+              <span>{text.tokenBudget}</span>
               <input
                 name="budget"
                 type="number"
@@ -450,7 +551,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
                 defaultValue={goal?.tokenBudget ?? DEFAULT_GOAL_TOKEN_BUDGET}
               />
             </label>
-            <p className="chat-goal-hint">{GOAL_BUDGET_HINT}</p>
+            <p className="chat-goal-hint">{text.budgetHint}</p>
             <div className="chat-goal-actions">
               {kind === "paused" || kind === "budget_limited" ? (
                 <button
@@ -459,7 +560,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
                   disabled={goal === null || !this.canResume(view, goal)}
                   onClick={this.resume.bind(this)}
                 >
-                  Resume
+                  {text.resume}
                 </button>
               ) : kind === "active" ? (
                 <button
@@ -467,11 +568,11 @@ export class ChatGoalControl extends React.Component<Props, State> {
                   className="secondary"
                   onClick={this.pause.bind(this)}
                 >
-                  Pause
+                  {text.pause}
                 </button>
               ) : null}
               <button type="submit" className="chat-goal-primary">
-                Save
+                {chatText().save}
               </button>
             </div>
           </fieldset>
@@ -489,7 +590,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
                 }
                 onClick={this.toggleCompleting.bind(this)}
               >
-                Complete goal
+                {text.completeGoal}
               </button>
               <button
                 type="button"
@@ -497,7 +598,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
                 disabled={saving || !view.canEdit}
                 onClick={this.clear.bind(this)}
               >
-                Clear goal
+                {text.clearGoal}
               </button>
             </div>
             {this.state.completing && goal.state.kind !== "completed" ? (
@@ -509,19 +610,19 @@ export class ChatGoalControl extends React.Component<Props, State> {
                 <fieldset disabled={saving || !view.canEdit}>
                   <label>
                     <span id={`${this.heading}-evidence`}>
-                      Completion evidence
+                      {text.completionEvidence}
                     </span>
                     <textarea
                       aria-labelledby={`${this.heading}-evidence`}
                       name="evidence"
                       required
                       maxLength={4000}
-                      placeholder="What shows that the goal is done?"
+                      placeholder={text.evidencePlaceholder}
                     />
                   </label>
                   <div className="chat-goal-actions">
                     <button type="submit" className="chat-goal-primary">
-                      Confirm completion
+                      {text.confirmCompletion}
                     </button>
                   </div>
                 </fieldset>
@@ -538,6 +639,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
   render(): React.ReactNode {
     const { view, error, open } = this.state;
     const goal = view === null ? null : presentGoal(view);
+    const text = goalText();
     return (
       <>
         {view !== null && goal !== null ? this.renderBar(view, goal) : null}
@@ -546,7 +648,7 @@ export class ChatGoalControl extends React.Component<Props, State> {
             {error}
             {view === null ? (
               <button type="button" onClick={this.load.bind(this, "person")}>
-                Try again
+                {chatText().tryAgain}
               </button>
             ) : null}
           </p>
@@ -560,12 +662,12 @@ export class ChatGoalControl extends React.Component<Props, State> {
         >
           <header className="chat-goal-drawer-header">
             <h2 id={this.heading}>
-              {goal === null ? "Set goal" : "Edit goal"}
+              {goal === null ? text.setGoal : text.editGoal}
             </h2>
             <button
               type="button"
               className="icon-button"
-              aria-label="Close edit goal"
+              aria-label={text.closeEditor}
               onClick={this.close.bind(this)}
             >
               <X size={18} aria-hidden="true" />
@@ -583,29 +685,26 @@ function meterStyle(used: number, budget: number): React.CSSProperties {
   return { inlineSize: `${Math.max(share * 100, used > 0 ? 2 : 0)}%` };
 }
 
-const GOAL_BUDGET_HINT =
-  "The goal pauses when it reaches the budget. A higher budget keeps a paused goal paused.";
-
 function presentGoal(view: ChatGoalView) {
   if (view.goal.kind !== "present") return null;
   return view.goal.goal.state.kind === "cleared" ? null : view.goal.goal;
 }
 
 function stateLabel(kind: string): string {
+  const text = goalText();
   switch (kind) {
     case "active":
-      return "Pursuing goal";
     case "paused":
-      return "Goal paused";
     case "budget_limited":
-      return "Goal budget reached";
     case "completed":
-      return "Goal completed";
+      return text.state[kind];
     default:
-      return "Goal";
+      return text.goal;
   }
 }
 
 function compactTokens(tokens: number): string {
-  return new Intl.NumberFormat("en", { notation: "compact" }).format(tokens);
+  return new Intl.NumberFormat(portalLocale(), {
+    notation: "compact",
+  }).format(tokens);
 }

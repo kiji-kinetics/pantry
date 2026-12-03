@@ -1,4 +1,6 @@
 import React from "react";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { REGISTER_MESSAGES } from "./register-messages";
 
 /**
  * A count with a minus key and a plus key, for a finger on the counter tablet.
@@ -16,16 +18,19 @@ export function QuantityStepper(
   }>,
 ): React.ReactNode {
   const { of, quantity, least, most, onChange } = props;
+  const messages = useMessages(REGISTER_MESSAGES).stepper;
   return (
     <div
       className="register-stepper"
       role="group"
-      aria-label={`Count of ${of}`}
+      aria-label={messages.count(of)}
     >
       <button
         type="button"
         className="register-stepper-key"
-        aria-label={quantity - 1 === 0 ? `Remove ${of}` : `Decrease ${of}`}
+        aria-label={
+          quantity - 1 === 0 ? messages.remove(of) : messages.decrease(of)
+        }
         disabled={quantity <= least}
         onClick={() => onChange(quantity - 1)}
       >
@@ -35,7 +40,7 @@ export function QuantityStepper(
       <button
         type="button"
         className="register-stepper-key"
-        aria-label={`Increase ${of}`}
+        aria-label={messages.increase(of)}
         disabled={quantity >= most}
         onClick={() => onChange(quantity + 1)}
       >

@@ -3,6 +3,9 @@ import { Link } from "react-router";
 import { readReceiptContext } from "./requests";
 import type { InventoryReceiptContext } from "@kiji-kinetics/kitchen-control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES } from "./stock-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -39,18 +42,19 @@ export class InventoryPurchases extends React.Component<Props, State> {
     }
   }
   render(): React.ReactNode {
+    const text = STOCK_MESSAGES[portalLanguage()].purchases;
     return (
       <>
-        <h3>Incoming purchases</h3>
+        <h3>{text.title}</h3>
         {this.state.kind === "loading" ? (
-          <p role="status">Loading purchasing…</p>
+          <p role="status">{text.loading}</p>
         ) : this.state.purchases.kind === "unavailable" ? (
           <p>
-            Purchasing data is unavailable.{" "}
-            <Link to={this.props.purchasingHref}>Open purchasing setup</Link>
+            {text.unavailable}{" "}
+            <Link to={this.props.purchasingHref}>{text.openSetup}</Link>
           </p>
         ) : this.state.purchases.entries.length === 0 ? (
-          <p>No open purchase requests for this item and location.</p>
+          <p>{text.none}</p>
         ) : (
           <ul className="stock-linked-records">
             {this.state.purchases.entries.map(renderPurchase)}
@@ -67,11 +71,16 @@ function renderPurchase(
     "ready"
   >["entries"][number],
 ) {
+  const language = portalLanguage();
+  const { stockQuantity } = COMMERCE_MESSAGES[language];
   return (
     <li key={purchase.id}>
       <strong>{purchase.supplier}</strong>
       <span>
-        {purchase.received} received of {purchase.required} requested
+        {STOCK_MESSAGES[language].purchases.receivedOf(
+          stockQuantity(purchase.received),
+          stockQuantity(purchase.required),
+        )}
       </span>
       <small>{purchase.id}</small>
     </li>

@@ -6,13 +6,20 @@ import {
   type TypeSafeConnectionState,
 } from "./typesafe-connection";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
-import { PROVIDER_PRESENTATION } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import {
+  PROVIDER_PRESENTATION,
+  providerDescription,
+  type Provider,
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   onePasswordStatusLabel,
   type OnePasswordStatus,
 } from "../vault/onepassword-status";
 import { renderIntegrationAccounts } from "./accounts";
 import {
+  AI_ACCOUNT_MESSAGES,
   AI_SOURCES,
   aiAccountRailStatus,
   aiSourceState,
@@ -63,6 +70,63 @@ import {
   renderSlackFirstConnection,
 } from "./slack";
 import { InstalledAgentsWhatsAppPanel } from "./whatsapp";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    typesafeDescription: "Helps agents find records that belong together.",
+    aiAccountDescription: "Choose the AI that runs your agents.",
+    onePasswordDescription: "Keep agent logins in your own 1Password vault.",
+    loadingOnePassword: "Loading 1Password…",
+    checkoutDescription: "Your built-in products, stock and orders.",
+    exportTools: "Export tools (optional)",
+    exportToolsDetail:
+      "Add these only if you ship goods to other countries. They add an export agent, a shipment list and views for export documents.",
+    addExportTools: "Add export tools",
+    chooseCommerceSystem: "Choose a commerce system",
+    checkoutStartsWithDemo:
+      "Kiji Checkout starts with a demo café and patisserie catalogue. You can edit or replace its sample products and orders.",
+    setUpCheckout: "Set up Kiji Checkout",
+    connectAnotherShopifyStore: "Connect another Shopify store",
+    shopifyAddress: "Your Shopify address",
+    connectAnotherNotionWorkspace: "Connect another Notion workspace",
+    komojuDescription: "Take konbini, bank transfer and Japanese app payments.",
+    komojuNeedsCheckout:
+      "KOMOJU takes payments for Kiji Checkout. Set up Kiji Checkout first.",
+    komojuOwnerConnects:
+      "An owner or an admin connects the shop's KOMOJU account.",
+    unableToCheck: "Unable to check",
+  },
+  ja: {
+    typesafeDescription:
+      "関連するレコードをエージェントが見つけられるようにします。",
+    aiAccountDescription: "エージェントを動かす AI を選びます。",
+    onePasswordDescription:
+      "エージェントのログイン情報を、ご自身の 1Password の保管庫に保存します。",
+    loadingOnePassword: "1Password を読み込んでいます…",
+    checkoutDescription: "内蔵の商品、在庫、注文です。",
+    exportTools: "輸出ツール（任意）",
+    exportToolsDetail:
+      "海外に商品を発送する場合だけ追加してください。輸出エージェント、出荷リスト、輸出書類のビューを追加します。",
+    addExportTools: "輸出ツールを追加",
+    chooseCommerceSystem: "販売システムを選ぶ",
+    checkoutStartsWithDemo:
+      "Kiji Checkout には、カフェとパティスリーのデモ用カタログが入っています。サンプルの商品と注文は編集や置き換えができます。",
+    setUpCheckout: "Kiji Checkout を設定する",
+    connectAnotherShopifyStore: "別の Shopify ストアを接続",
+    shopifyAddress: "Shopify のアドレス",
+    connectAnotherNotionWorkspace: "別の Notion ワークスペースを接続",
+    komojuDescription:
+      "コンビニ払い、銀行振込、国内のアプリ決済を受け付けます。",
+    komojuNeedsCheckout:
+      "KOMOJU は Kiji Checkout の決済を受け付けます。先に Kiji Checkout を設定してください。",
+    komojuOwnerConnects:
+      "お店の KOMOJU アカウントは、オーナーまたは管理者が接続します。",
+    unableToCheck: "確認できません",
+  },
+});
+
+type EntryMessages = (typeof MESSAGES)["en"];
 
 export function buildIntegrationEntries(
   props: IntegrationsPageProps,
@@ -101,6 +165,10 @@ function integrationEntries(
   >,
   onePassword: OnePasswordStatus,
 ): readonly IntegrationEntry[] {
+  const language = portalLanguage();
+  const messages = MESSAGES[language];
+  const shared = INTEGRATIONS_MESSAGES[language];
+  const app = providerEntryText.bind(null, language);
   const shopify = props.accounts.filter(isShopifyAccount);
   const stripe = props.accounts.filter(isStripeAccount);
   const square = props.accounts.filter(isSquareAccount);
@@ -150,7 +218,7 @@ function integrationEntries(
     {
       id: "typesafe",
       label: "TypeSafe AI",
-      description: "Helps agents find records that belong together.",
+      description: messages.typesafeDescription,
       optional: true,
       tile: "typesafe",
       accounts: [],
@@ -170,8 +238,8 @@ function integrationEntries(
     },
     {
       id: "codex",
-      label: "AI account",
-      description: "Choose the AI that runs your agents.",
+      label: AI_ACCOUNT_MESSAGES[language].aiAccount,
+      description: messages.aiAccountDescription,
       tile: AI_SOURCES[props.inferenceSelection.kind].tile,
       panelShowsMarks: true,
       accounts: [],
@@ -200,7 +268,7 @@ function integrationEntries(
     {
       id: "onepassword",
       label: "1Password",
-      description: "Keep agent logins in your own 1Password vault.",
+      description: messages.onePasswordDescription,
       tile: "onepassword",
       accounts: [],
       connected:
@@ -208,11 +276,11 @@ function integrationEntries(
         onePassword.state.store.kind === "onepassword",
       status: props.canManage
         ? onePasswordStatusLabel(onePassword.state)
-        : { kind: "idle", label: "Admins only" },
+        : { kind: "idle", label: shared.adminsOnly },
       // The panel lists items through 1Password, so it loads only when the
       // card opens.
       panel: (
-        <React.Suspense fallback={<p>Loading 1Password…</p>}>
+        <React.Suspense fallback={<p>{messages.loadingOnePassword}</p>}>
           <OnePasswordIntegrationPanel
             key={props.organisationId}
             organisationId={props.organisationId}
@@ -230,7 +298,7 @@ function integrationEntries(
     {
       id: "commerce",
       label: "Kiji Checkout",
-      description: "Your built-in products, stock and orders.",
+      description: messages.checkoutDescription,
       tile: "builtin_commerce",
       accounts: [],
       connected: props.commerceSystem !== null,
@@ -245,11 +313,8 @@ function integrationEntries(
           )}
           {props.canManage &&
           props.commerceSystem?.kind === "builtin_commerce" ? (
-            <IntegrationSetup title="Export tools (optional)">
-              <p className="notice-text">
-                Add these only if you ship goods to other countries. They add an
-                export agent, a shipment list and views for export documents.
-              </p>
+            <IntegrationSetup title={messages.exportTools}>
+              <p className="notice-text">{messages.exportToolsDetail}</p>
               <div className="connection-actions">
                 <Button
                   onClick={props.actions.publishExportCoordination}
@@ -257,7 +322,7 @@ function integrationEntries(
                     kind: "provision_commerce",
                   })}
                 >
-                  Add export tools
+                  {messages.addExportTools}
                 </Button>
               </div>
               {renderCommerceConfigurationFeedback(props.feedback)}
@@ -266,11 +331,8 @@ function integrationEntries(
           {/* A chosen system offers no change here, so the choice shows only
               while no system is chosen. */}
           {props.canManage && props.commerceSystem === null ? (
-            <IntegrationSetup title="Choose a commerce system">
-              <p className="notice-text">
-                Kiji Checkout starts with a demo café and patisserie catalogue.
-                You can edit or replace its sample products and orders.
-              </p>
+            <IntegrationSetup title={messages.chooseCommerceSystem}>
+              <p className="notice-text">{messages.checkoutStartsWithDemo}</p>
               <div className="connection-actions">
                 <Button
                   variant="primary"
@@ -279,7 +341,7 @@ function integrationEntries(
                     kind: "provision_commerce",
                   })}
                 >
-                  Set up Kiji Checkout
+                  {messages.setUpCheckout}
                 </Button>
                 {activeShopify.map(
                   renderShopifyCommerceChoice.bind(
@@ -297,9 +359,7 @@ function integrationEntries(
     },
     {
       id: "shopify",
-      label: PROVIDER_PRESENTATION.shopify.label,
-      description: PROVIDER_PRESENTATION.shopify.description,
-      tile: PROVIDER_PRESENTATION.shopify.tile,
+      ...app("shopify"),
       accounts: shopify,
       connected: shopify.some(integrationAccountIsConnected),
       panel: (
@@ -308,7 +368,9 @@ function integrationEntries(
           {props.canManage ? (
             <IntegrationSetup
               title={
-                shopify.length === 0 ? null : "Connect another Shopify store"
+                shopify.length === 0
+                  ? null
+                  : messages.connectAnotherShopifyStore
               }
             >
               <form
@@ -317,7 +379,7 @@ function integrationEntries(
                 noValidate
               >
                 <label>
-                  <span>Your Shopify address</span>
+                  <span>{messages.shopifyAddress}</span>
                   <input
                     name="shopDomain"
                     placeholder="your-store.myshopify.com"
@@ -331,14 +393,14 @@ function integrationEntries(
                 <Button
                   type="submit"
                   variant="primary"
-                  aria-label="Connect Shopify in a popup"
+                  aria-label={shared.connectAppInPopup("Shopify")}
                   disabled={providerConnectionBusy(
                     props.mutations,
                     props.pendingAuthorization,
                     "shopify",
                   )}
                 >
-                  Connect Shopify
+                  {shared.connectApp("Shopify")}
                 </Button>
                 {shopifyError === null ? null : (
                   <p
@@ -357,9 +419,7 @@ function integrationEntries(
     },
     {
       id: "stripe",
-      label: PROVIDER_PRESENTATION.stripe.label,
-      description: PROVIDER_PRESENTATION.stripe.description,
-      tile: PROVIDER_PRESENTATION.stripe.tile,
+      ...app("stripe"),
       accounts: stripe,
       connected: stripe.some(integrationAccountIsConnected),
       panel: (
@@ -393,7 +453,7 @@ function integrationEntries(
               <div className="connection-actions">
                 <Button
                   variant="primary"
-                  aria-label="Connect Stripe in a popup"
+                  aria-label={shared.connectAppInPopup("Stripe")}
                   onClick={props.actions.connectStripe}
                   disabled={providerConnectionBusy(
                     props.mutations,
@@ -401,7 +461,7 @@ function integrationEntries(
                     "stripe",
                   )}
                 >
-                  Connect Stripe
+                  {shared.connectApp("Stripe")}
                 </Button>
                 {renderMutationFeedback(props.feedback, {
                   kind: "connect_provider",
@@ -418,31 +478,25 @@ function integrationEntries(
       // integration account: Kiji Checkout keeps its keys.
       id: "komoju",
       label: "KOMOJU",
-      description: "Take konbini, bank transfer and Japanese app payments.",
+      description: messages.komojuDescription,
       optional: true,
       tile: "generic",
       accounts: [],
       connected: false,
       panel:
         props.commerceSystem?.kind !== "builtin_commerce" ? (
-          <p className="field-hint">
-            KOMOJU takes payments for Kiji Checkout. Set up Kiji Checkout first.
-          </p>
+          <p className="field-hint">{messages.komojuNeedsCheckout}</p>
         ) : props.canManage ? (
           <IntegrationSetup title={null}>
             <props.komojuSetup organisationId={props.organisationId} />
           </IntegrationSetup>
         ) : (
-          <p className="field-hint">
-            An owner or an admin connects the shop's KOMOJU account.
-          </p>
+          <p className="field-hint">{messages.komojuOwnerConnects}</p>
         ),
     },
     {
       id: "square",
-      label: PROVIDER_PRESENTATION.square.label,
-      description: PROVIDER_PRESENTATION.square.description,
-      tile: PROVIDER_PRESENTATION.square.tile,
+      ...app("square"),
       accounts: square,
       connected: square.some(integrationAccountIsConnected),
       panel: (
@@ -451,13 +505,15 @@ function integrationEntries(
           {props.canManage ? (
             <IntegrationSetup
               title={
-                square.length === 0 ? null : "Connect another Square account"
+                square.length === 0
+                  ? null
+                  : shared.connectAnotherAccount("Square")
               }
             >
               <div className="connection-actions">
                 <Button
                   variant="primary"
-                  aria-label="Connect Square in a popup"
+                  aria-label={shared.connectAppInPopup("Square")}
                   onClick={props.actions.connectSquare}
                   disabled={providerConnectionBusy(
                     props.mutations,
@@ -465,7 +521,7 @@ function integrationEntries(
                     "square",
                   )}
                 >
-                  Connect Square
+                  {shared.connectApp("Square")}
                 </Button>
                 {renderMutationFeedback(props.feedback, {
                   kind: "connect_provider",
@@ -479,9 +535,7 @@ function integrationEntries(
     },
     {
       id: "slack",
-      label: PROVIDER_PRESENTATION.slack.label,
-      description: PROVIDER_PRESENTATION.slack.description,
-      tile: PROVIDER_PRESENTATION.slack.tile,
+      ...app("slack"),
       accounts: slack,
       connected: slack.some(integrationAccountIsConnected),
       // Before a workspace is connected the panel offers the connection. After
@@ -522,9 +576,7 @@ function integrationEntries(
     },
     {
       id: "airtable",
-      label: PROVIDER_PRESENTATION.airtable.label,
-      description: PROVIDER_PRESENTATION.airtable.description,
-      tile: PROVIDER_PRESENTATION.airtable.tile,
+      ...app("airtable"),
       accounts: airtable,
       connected: airtable.some(integrationAccountIsConnected),
       panel: (
@@ -535,12 +587,11 @@ function integrationEntries(
               title={
                 airtable.length === 0
                   ? null
-                  : "Connect another Airtable account"
+                  : shared.connectAnotherAccount("Airtable")
               }
             >
               <ProviderConnectButton
                 provider="airtable"
-                label="Connect Airtable"
                 onClick={props.actions.connectAirtable}
                 busy={providerConnectionBusy(
                   props.mutations,
@@ -556,9 +607,7 @@ function integrationEntries(
     },
     {
       id: "gmail",
-      label: "Gmail",
-      description: PROVIDER_PRESENTATION.gmail.description,
-      tile: PROVIDER_PRESENTATION.gmail.tile,
+      ...app("gmail"),
       accounts: gmail,
       connected: gmail.some(integrationAccountIsConnected),
       panel: (
@@ -584,9 +633,7 @@ function integrationEntries(
     },
     {
       id: "dropbox",
-      label: PROVIDER_PRESENTATION.dropbox.label,
-      description: PROVIDER_PRESENTATION.dropbox.description,
-      tile: PROVIDER_PRESENTATION.dropbox.tile,
+      ...app("dropbox"),
       accounts: dropbox,
       connected: dropbox.some(integrationAccountIsConnected),
       panel: (
@@ -607,9 +654,7 @@ function integrationEntries(
     },
     {
       id: "google_drive",
-      label: PROVIDER_PRESENTATION.google_drive.label,
-      description: PROVIDER_PRESENTATION.google_drive.description,
-      tile: PROVIDER_PRESENTATION.google_drive.tile,
+      ...app("google_drive"),
       accounts: googleDrive,
       connected: googleDrive.some(integrationAccountIsConnected),
       panel: (
@@ -630,12 +675,11 @@ function integrationEntries(
     },
     {
       id: "whatsapp",
-      label: PROVIDER_PRESENTATION.whatsapp.label,
-      description: PROVIDER_PRESENTATION.whatsapp.description,
-      tile: PROVIDER_PRESENTATION.whatsapp.tile,
+      ...app("whatsapp"),
       accounts: whatsapp,
       connected: whatsapp.some(integrationAccountIsConnected),
       status: whatsappIntegrationStatus(
+        messages,
         props.whatsappConfigurationKnown,
         whatsapp,
       ),
@@ -657,9 +701,7 @@ function integrationEntries(
     },
     {
       id: "notion",
-      label: PROVIDER_PRESENTATION.notion.label,
-      description: PROVIDER_PRESENTATION.notion.description,
-      tile: PROVIDER_PRESENTATION.notion.tile,
+      ...app("notion"),
       accounts: notion,
       connected: notion.some(integrationAccountIsConnected),
       panel: (
@@ -668,12 +710,13 @@ function integrationEntries(
           {props.canManage ? (
             <IntegrationSetup
               title={
-                notion.length === 0 ? null : "Connect another Notion workspace"
+                notion.length === 0
+                  ? null
+                  : messages.connectAnotherNotionWorkspace
               }
             >
               <ProviderConnectButton
                 provider="notion"
-                label="Connect Notion"
                 onClick={props.actions.connectNotion}
                 busy={providerConnectionBusy(
                   props.mutations,
@@ -691,10 +734,24 @@ function integrationEntries(
 }
 
 function whatsappIntegrationStatus(
+  messages: EntryMessages,
   configurationKnown: boolean | undefined,
   accounts: readonly IntegrationAccount[],
 ): IntegrationRailStatus | undefined {
   return configurationKnown === false && accounts.length === 0
-    ? { kind: "attention", label: "Unable to check" }
+    ? { kind: "attention", label: messages.unableToCheck }
     : undefined;
+}
+
+/** The name, the card text and the mark of a provider's entry. */
+function providerEntryText(
+  language: Language,
+  provider: Provider,
+): Pick<IntegrationEntry, "label" | "description" | "tile"> {
+  const presentation = PROVIDER_PRESENTATION[provider];
+  return {
+    label: presentation.label,
+    description: providerDescription(provider, language),
+    tile: presentation.tile,
+  };
 }

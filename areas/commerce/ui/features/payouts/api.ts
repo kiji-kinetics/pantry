@@ -1,4 +1,6 @@
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import {
   type DatedSupplierPayout,
@@ -102,39 +104,53 @@ export function supplierPayoutAuditPath(
   return `${payoutsPath(organisationId)}/${encodeURIComponent(payoutId)}/audit`;
 }
 
+/** What an operator should understand about a payout in each state. */
+const GUIDANCE = defineMessages<
+  Readonly<Record<SupplierPayout["state"], string>>
+>({
+  en: {
+    approval_pending:
+      "Waiting for someone other than the proposer to approve it.",
+    approved: "Approved and waiting to be sent.",
+    submitting: "Being sent. Do not propose another payout for this payable.",
+    provider_action_required:
+      "The bank needs an action taken on their side before this can proceed.",
+    provider_pending: "The provider has it and has not finished.",
+    settled: "Sent and confirmed by the provider.",
+    return_pending: "The provider is returning this payment.",
+    returned: "Returned. The payable is owed again.",
+    reversal_pending: "The provider is reversing this payment.",
+    reversed: "Reversed. The payable is owed again.",
+    failed: "The provider refused it. The held money has been freed.",
+    indeterminate:
+      "Kiji Pantry does not know whether this was sent. It is being reconciled — do not send it again.",
+    cancelled: "Cancelled before anything was sent.",
+  },
+  ja: {
+    approval_pending: "提案した人とは別の人の承認を待っています。",
+    approved: "承認済みで、送金を待っています。",
+    submitting:
+      "送金中です。この支払い対象に別の支払いを提案しないでください。",
+    provider_action_required: "先に進むには、銀行側での対応が必要です。",
+    provider_pending: "サービスが受け付け、処理しています。",
+    settled: "送金し、サービスが確認しました。",
+    return_pending: "サービスがこの支払いを返却しています。",
+    returned: "返却されました。支払い対象は再び未払いです。",
+    reversal_pending: "サービスがこの支払いを取り消しています。",
+    reversed: "取り消されました。支払い対象は再び未払いです。",
+    failed: "サービスが拒否しました。確保していたお金は解放しました。",
+    indeterminate:
+      "Kiji Pantry はこの支払いが送金されたかどうかを確認できていません。照合中のため、もう一度送金しないでください。",
+    cancelled: "送金する前にキャンセルしました。",
+  },
+});
+
 /** What an operator should understand about a payout in this state. */
-export function payoutGuidance(payout: SupplierPayout): string {
-  switch (payout.state) {
-    case "approval_pending":
-      return "Waiting for someone other than the proposer to approve it.";
-    case "approved":
-      return "Approved and waiting to be sent.";
-    case "submitting":
-      return "Being sent. Do not propose another payout for this payable.";
-    case "provider_action_required":
-      return "The bank needs an action taken on their side before this can proceed.";
-    case "provider_pending":
-      return "The provider has it and has not finished.";
-    case "settled":
-      return "Sent and confirmed by the provider.";
-    case "return_pending":
-      return "The provider is returning this payment.";
-    case "returned":
-      return "Returned. The payable is owed again.";
-    case "reversal_pending":
-      return "The provider is reversing this payment.";
-    case "reversed":
-      return "Reversed. The payable is owed again.";
-    case "failed":
-      return "The provider refused it. The held money has been freed.";
-    case "indeterminate":
-      return (
-        "Kiji Pantry does not know whether this was sent. It is being reconciled — " +
-        "do not send it again."
-      );
-    case "cancelled":
-      return "Cancelled before anything was sent.";
-  }
+export function payoutGuidance(
+  payout: SupplierPayout,
+  language: Language = portalLanguage(),
+): string {
+  return GUIDANCE[language][payout.state];
 }
 
 /** Whether this payout is waiting on a person rather than on a provider. */

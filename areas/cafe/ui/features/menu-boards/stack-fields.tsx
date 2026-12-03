@@ -10,6 +10,9 @@ import type { MenuBoardClient } from "./board-client";
 import { unstackPlacements } from "./canvas-editor";
 import { normalizeRect } from "./canvas-geometry";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 
 /**
  * The drawer fields of an auto-layout stack and of an element in one
@@ -20,10 +23,36 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 type StackElement = Variant<MenuBoardElement, "stack">;
 
-const DIRECTIONS = [
-  { value: "vertical", label: "Down" },
-  { value: "horizontal", label: "Across" },
-];
+const MESSAGES = defineMessages({
+  en: {
+    inStack: (count: number) =>
+      `${count === 1 ? "1 element" : `${count} elements`} in this stack. Each keeps its size along the stack; the stack places them.`,
+    direction: "Direction",
+    gap: "Gap",
+    padding: "Padding",
+    across: "Across the stack",
+    down: "Down the stack",
+    fill: "Fill the stack",
+    unstack: "Unstack",
+    earlier: "Earlier in the stack",
+    later: "Later in the stack",
+    takeOut: "Take out of the stack",
+  },
+  ja: {
+    inStack: (count) =>
+      `このスタックには要素が${count}件あります。各要素はスタックの方向のサイズを保ち、スタックが位置を決めます。`,
+    direction: "方向",
+    gap: "間隔",
+    padding: "余白",
+    across: "スタックの横方向",
+    down: "スタックの縦方向",
+    fill: "スタックいっぱいに広げる",
+    unstack: "スタックを解除",
+    earlier: "スタックの前へ",
+    later: "スタックの後ろへ",
+    takeOut: "スタックから出す",
+  },
+});
 
 type Choice = Readonly<{ value: string; label: string }>;
 
@@ -38,7 +67,13 @@ export function StackFields(props: Readonly<{
   client: React.RefObject<MenuBoardClient | null>;
   onUnstacked: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const { element } = props;
+  const directions: readonly Choice[] = [
+    { value: "vertical", label: shared.direction.vertical },
+    { value: "horizontal", label: shared.direction.horizontal },
+  ];
   const set = (key: string, value: string): void => {
     props.client.current?.updateElement(element.id, { [key]: value });
   };
@@ -58,30 +93,30 @@ export function StackFields(props: Readonly<{
     />
   </label>;
   const alignments: readonly Choice[] = [
-    { value: "start", label: element.direction === "vertical" ? "Left" : "Top" },
-    { value: "center", label: "Centre" },
-    { value: "end", label: element.direction === "vertical" ? "Right" : "Bottom" },
-    { value: "stretch", label: "Fill the stack" },
+    { value: "start", label: element.direction === "vertical" ? shared.align.left : shared.align.top },
+    { value: "center", label: shared.align.center },
+    { value: "end", label: element.direction === "vertical" ? shared.align.right : shared.align.bottom },
+    { value: "stretch", label: messages.fill },
   ];
   const count = props.elements.filter((candidate) =>
     candidate.placement.frameId === "stack" && candidate.placement.stackId === element.id).length;
   return <>
     <p className="menu-boards-drawer-note">
-      {count === 1 ? "1 element" : `${count} elements`} in this stack. Each keeps its size along the stack; the stack places them.
+      {messages.inStack(count)}
     </p>
     <label>
-      <span>Direction</span>
-      <Select.Root items={DIRECTIONS} value={element.direction} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set("direction", value); }}>
+      <span>{messages.direction}</span>
+      <Select.Root items={directions} value={element.direction} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set("direction", value); }}>
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{DIRECTIONS.map(renderChoice)}</Select.Popup>
+        <Select.Popup>{directions.map(renderChoice)}</Select.Popup>
       </Select.Root>
     </label>
     <div className="menu-canvas-fields-grid">
-      {spacing("gap", "Gap")}
-      {spacing("padding", "Padding")}
+      {spacing("gap", messages.gap)}
+      {spacing("padding", messages.padding)}
     </div>
     <label>
-      <span>{element.direction === "vertical" ? "Across the stack" : "Down the stack"}</span>
+      <span>{element.direction === "vertical" ? messages.across : messages.down}</span>
       <Select.Root items={alignments} value={element.align} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set("align", value); }}>
         <Select.Trigger><Select.Value /></Select.Trigger>
         <Select.Popup>{alignments.map(renderChoice)}</Select.Popup>
@@ -96,7 +131,7 @@ export function StackFields(props: Readonly<{
         props.onUnstacked();
       }}
     >
-      Unstack
+      {messages.unstack}
     </button>
   </>;
 }
@@ -108,6 +143,8 @@ export function StackChildFields(props: Readonly<{
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const { element, placement } = props;
   const siblings = props.elements
     .filter((candidate) => candidate.placement.frameId === "stack" && candidate.placement.stackId === placement.stackId)
@@ -138,12 +175,12 @@ export function StackChildFields(props: Readonly<{
   </label>;
   return <div className="menu-canvas-fields">
     <div className="menu-canvas-fields-grid">
-      {size("width", "Width")}
-      {size("height", "Height")}
+      {size("width", shared.width)}
+      {size("height", shared.height)}
     </div>
     <div className="menu-boards-drawer-actions">
-      <button type="button" className="secondary" disabled={!props.editable || index <= 0} onClick={() => move(-1)}>Earlier in the stack</button>
-      <button type="button" className="secondary" disabled={!props.editable || index < 0 || index >= siblings.length - 1} onClick={() => move(1)}>Later in the stack</button>
+      <button type="button" className="secondary" disabled={!props.editable || index <= 0} onClick={() => move(-1)}>{messages.earlier}</button>
+      <button type="button" className="secondary" disabled={!props.editable || index < 0 || index >= siblings.length - 1} onClick={() => move(1)}>{messages.later}</button>
       <button
         type="button"
         className="secondary"
@@ -160,7 +197,7 @@ export function StackChildFields(props: Readonly<{
           });
         }}
       >
-        Take out of the stack
+        {messages.takeOut}
       </button>
     </div>
   </div>;

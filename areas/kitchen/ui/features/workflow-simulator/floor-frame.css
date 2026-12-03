@@ -1,0 +1,479 @@
+/* The frame of the Simulator floor, as in a recipe workspace: a fixed header
+   that reads as a path, one docked panel at a time beside the scene, and a
+   run bar. The scene takes the room that the panels leave, so the floor
+   stays in the centre of what a person sees. */
+
+.workflow-simulator {
+  --frame-header: 52px;
+  /* The width that an open panel takes at the start or at the end. */
+  --frame-start: 0px;
+  --frame-end: 0px;
+  grid-template-rows: var(--frame-header) minmax(0, 1fr) auto;
+  padding: 0;
+}
+.workflow-simulator:has(.workflow-stage > .workflow-dock-left:not([hidden])) {
+  --frame-start: min(400px, 42%);
+}
+.workflow-simulator:has(.workflow-stage > .workflow-dock-right:not([hidden])) {
+  --frame-end: min(360px, 42%);
+}
+.workflow-simulator > .workflow-layer > .workflow-topbar {
+  grid-area: 1 / 1;
+}
+.workflow-simulator > .workflow-layer > :is(.workflow-scene, .workflow-stage) {
+  grid-area: 2 / 1;
+}
+.workflow-simulator > .workflow-layer > .workflow-bottom-bar {
+  grid-area: 3 / 1;
+}
+.workflow-simulator > .workflow-layer > .workflow-scene {
+  position: relative;
+  inset: auto;
+  margin-inline: var(--frame-start) var(--frame-end);
+}
+/* "Hide interface" gives the scene the header and the panels' room too. */
+.workflow-simulator[data-chrome="hidden"] > .workflow-layer > .workflow-scene {
+  grid-row: 1 / 3;
+  margin-inline: 0;
+}
+
+/* ---- The header ---- */
+/* The Simulator menu and the console's tools are part of the header. */
+.workflow-simulator:is(
+    :has(> .physics-replay[hidden]),
+    :has(> .production-workspace)
+  )
+  > :is(.workflow-canvas-menu, .workflow-canvas-console) {
+  inset-block-start: 0;
+  min-height: var(--frame-header);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.workflow-simulator:is(
+    :has(> .physics-replay[hidden]),
+    :has(> .production-workspace)
+  )
+  > .workflow-canvas-menu {
+  inset-inline-start: 4px;
+}
+.workflow-simulator:is(
+    :has(> .physics-replay[hidden]),
+    :has(> .production-workspace)
+  )
+  > .workflow-canvas-console {
+  inset-inline-end: 4px;
+}
+.workflow-simulator :is(.workflow-topbar, .production-topbar) {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+}
+.workflow-simulator:has(> .workflow-canvas-menu)
+  :is(.workflow-topbar, .production-topbar) {
+  margin-inline-start: 0;
+  /* The end clears the console's tools: search, appearance, Ask, account. */
+  padding-inline: var(--workflow-canvas-start) 264px;
+}
+.portal-shell-workspace[data-sidebar-mode="drawer"]
+  .workflow-simulator
+  :is(.workflow-topbar, .production-topbar) {
+  margin-inline-start: 0;
+  max-width: none;
+  padding-inline: 56px var(--workflow-header-clearance);
+}
+:is(.workflow-topbar-row, .production-topbar-row) {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+  min-width: 0;
+}
+/* Simulator / Recipes / the name of the shift. */
+:is(.workflow-topbar, .production-topbar) .workflow-title-picker {
+  flex: 0 1 auto;
+  gap: 8px;
+}
+:is(.workflow-topbar, .production-topbar)
+  .workflow-title-picker
+  > :is(.workflow-crumb, h1, h2)::before {
+  content: "/";
+  margin-inline-end: 8px;
+  color: var(--ink-3);
+  font-weight: 400;
+}
+:is(.workflow-topbar, .production-topbar)
+  button:not(:where(.pantry-select-trigger)).workflow-crumb {
+  position: relative;
+  flex: none;
+  min-height: 32px;
+  margin-inline-start: 14px;
+  padding: 0 8px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+/* The slash is outside the button, so the highlight covers the word only. */
+:is(.workflow-topbar, .production-topbar) .workflow-crumb::before {
+  position: absolute;
+  inset-inline-end: calc(100% + 8px);
+  margin: 0;
+}
+:is(.workflow-topbar h1, .production-topbar h2) {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.workflow-topbar .workflow-delay-summary {
+  flex: none;
+  margin-inline-start: 4px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+:is(.workflow-topbar, .production-topbar) .workflow-history-controls {
+  flex: none;
+  margin-inline-start: auto;
+}
+:is(.workflow-topbar, .production-topbar) nav {
+  flex-wrap: nowrap;
+  gap: 2px;
+}
+.workflow-topbar .workflow-history-controls + nav {
+  margin-inline-start: 4px;
+}
+.workflow-topbar-row > nav:not(.workflow-history-controls + nav) {
+  margin-inline-start: auto;
+}
+:is(.workflow-topbar, .production-topbar)
+  nav
+  button:not(:where(.pantry-select-trigger)) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 6px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+/* An open panel takes the accent on its button. */
+.workflow-topbar
+  button:not(:where(.pantry-select-trigger)):is(
+    .workflow-crumb,
+    #workflow-toggle-inspector,
+    #workflow-toggle-floorPlan
+  )[aria-expanded="true"] {
+  background: var(--pantry-category-accent-surface);
+  color: var(--pantry-category-accent-text);
+}
+
+/* A hidden alias stays in its group, clear of the console's tools. */
+:is(.workflow-topbar, .production-topbar) :is(nav, .workflow-title-picker) {
+  position: relative;
+}
+/* A pressed view of the production workspace takes the accent too. */
+.production-topbar
+  nav
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+  background: var(--pantry-category-accent-surface);
+  color: var(--pantry-category-accent-text);
+}
+/* The production workspace shows its views first, then the history. */
+.production-topbar nav {
+  margin-inline-start: auto;
+}
+.production-topbar .workflow-history-controls {
+  margin-inline-start: 4px;
+}
+
+/* ---- The panels ---- */
+/* A panel is a column of the frame, from the header to the run bar. */
+.workflow-stage > .workflow-dock {
+  top: 0;
+  bottom: 0;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.workflow-stage > .workflow-dock-left {
+  inset-inline-start: 0;
+  width: var(--frame-start);
+  border-inline-end: 1px solid var(--border);
+}
+.workflow-stage > .workflow-dock-right {
+  inset-inline-end: 0;
+  width: var(--frame-end);
+  border-inline-start: 1px solid var(--border);
+}
+
+/* The Recipes panel starts with the search of its list. Its name is for a
+   screen reader, and its close button sits at the end of the first row. */
+#workflow-dock-workflow.workflow-dock {
+  padding: 0 12px 16px;
+}
+#workflow-dock-workflow > .workflow-dock-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 0;
+  margin: 0;
+}
+#workflow-dock-workflow > .workflow-dock-header h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#workflow-dock-workflow > .workflow-dock-header .workflow-dock-close {
+  position: absolute;
+  inset: 12px 0 auto auto;
+}
+/* A clip keeps the pages of the menu in the panel and lets the tools of the
+   list stay at the top of the panel. */
+#workflow-dock-workflow > .production-menu-viewport {
+  overflow-x: clip;
+}
+#workflow-dock-workflow .workflow-catalog-tools {
+  padding-block-start: 12px;
+}
+#workflow-dock-workflow .workflow-catalog-search {
+  margin-inline-end: 44px;
+}
+#workflow-dock-workflow .production-section-header {
+  min-height: 36px;
+  margin-block-start: 12px;
+  padding-inline-end: 44px;
+}
+
+/* ---- The run bar ---- */
+.workflow-simulator .workflow-bottom-bar {
+  position: relative;
+  z-index: 3;
+  display: block;
+  border-top: 1px solid var(--border);
+  background: var(--paper);
+  pointer-events: auto;
+}
+.workflow-simulator .workflow-playback {
+  width: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.workflow-simulator .workflow-playback-controls {
+  flex-wrap: nowrap;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.workflow-playback-controls .workflow-playback-transport,
+.workflow-playback-controls .workflow-playback-views {
+  flex: none;
+  flex-wrap: nowrap;
+}
+/* The run control is the one filled button of the bar. */
+.workflow-simulator .workflow-playback-controls .primary-button {
+  min-height: 40px;
+  padding-inline: 16px 18px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+/* The clock, with one line on the state of the shift under it. */
+.workflow-simulator .workflow-playback-clock {
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 96px;
+}
+.workflow-simulator .workflow-playback-clock output {
+  font-size: 1rem;
+}
+.workflow-simulator .workflow-playback-views {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+/* The timeline opens over the run controls. */
+.workflow-simulator .workflow-timeline-drawer {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---- The camera control ---- */
+/* One bar at the foot of the scene, in the centre of the free room. Its
+   look is in camera-bar.css, with the camera bars of the recipe stations. */
+.workflow-simulator .workflow-camera-bar {
+  position: absolute;
+  inset: auto var(--frame-end) calc(100% + 14px) var(--frame-start);
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - var(--frame-start) - var(--frame-end) - 24px);
+  margin: 0 auto;
+  gap: 2px;
+  pointer-events: auto;
+}
+.workflow-simulator
+  .workflow-camera-bar
+  button:not(:where(.pantry-select-trigger)) {
+  width: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: var(--pantry-radius-control, 8px);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.workflow-simulator
+  .workflow-camera-bar
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--ink);
+}
+/* The tools of the room are icons at the end of the bar. */
+.workflow-camera-bar .workflow-scene-control-group {
+  background: transparent;
+  box-shadow: none;
+}
+.workflow-simulator
+  .workflow-camera-bar
+  .workflow-scene-control-group
+  button:not(:where(.pantry-select-trigger)) {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  padding: 0;
+  border: 0;
+}
+.workflow-simulator[data-chrome="hidden"] .workflow-bottom-bar {
+  border-top: 0;
+}
+
+/* ---- The change of page ---- */
+/* A recipe view or a production takes the place of the floor with a short
+   fade. The setup of a recipe is in the Recipes panel, so this is the one
+   change of page between the list and a prepared recipe. */
+@media (prefers-reduced-motion: no-preference) {
+  .workflow-simulator > :is(.production-workspace, .persistent-production) {
+    animation: workflow-page-enter 180ms ease-out;
+  }
+}
+@keyframes workflow-page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- The Recipes panel: a setup and the file field ---- */
+#workflow-dock-workflow .production-menu-subview {
+  padding-block-end: 8px;
+}
+.workflow-catalog-file-notice {
+  margin: 6px 2px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.workflow-catalog-file-notice:empty {
+  display: none;
+}
+
+/* ---- A phone ---- */
+/* A panel is a sheet from the foot of the page, over the run bar. The scene
+   keeps the whole width, and the bars leave while a panel is open. */
+@media (max-width: 760px) {
+  .workflow-simulator:has(.workflow-stage > .workflow-dock:not([hidden])) {
+    --frame-start: 0px;
+    --frame-end: 0px;
+  }
+  .workflow-simulator > .workflow-layer > .workflow-stage {
+    grid-row: 2 / 4;
+    z-index: 4;
+  }
+  .workflow-stage
+    > .workflow-dock:is(.workflow-dock-left, .workflow-dock-right) {
+    inset: auto 0 0;
+    width: auto;
+    height: min(64%, 560px);
+    max-height: none;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: var(--shadow-card);
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .workflow-simulator:has(.workflow-stage > .workflow-dock:not([hidden]))
+    .workflow-bottom-bar {
+    visibility: hidden;
+  }
+  /* The header keeps the path and the two panel buttons. */
+  .workflow-simulator :is(.workflow-topbar, .production-topbar) {
+    padding-inline: 8px;
+  }
+  .portal-shell-workspace[data-sidebar-mode="drawer"]
+    .workflow-simulator
+    :is(.workflow-topbar, .production-topbar) {
+    padding-inline: 52px 52px;
+  }
+  :is(.workflow-topbar, .production-topbar) .workflow-title-picker {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  :is(.workflow-topbar h1, .production-topbar h2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :is(.workflow-topbar, .production-topbar)
+    :is(.workflow-history-controls, .workflow-delay-summary),
+  .workflow-topbar #workflow-toggle-floorPlan {
+    display: none;
+  }
+  :is(.workflow-topbar, .production-topbar)
+    button:not(:where(.pantry-select-trigger)) {
+    min-height: 44px;
+  }
+  /* The camera control keeps the two views and the tools of the room. */
+  .workflow-simulator .workflow-camera-bar {
+    flex-wrap: nowrap;
+  }
+  .workflow-camera-bar
+    :is(
+      .workflow-camera-station,
+      .workflow-camera-station + .station-camera-rule
+    ) {
+    display: none;
+  }
+  .workflow-simulator
+    .workflow-camera-bar
+    button:not(:where(.pantry-select-trigger)) {
+    min-height: 44px;
+  }
+  /* The run bar has two rows: the controls, then the stages. */
+  .workflow-simulator .workflow-playback-controls {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+  }
+  .workflow-playback-controls .workflow-playback-views {
+    margin-inline-start: auto;
+  }
+  .workflow-playback-controls .factory-rail {
+    order: 5;
+    flex: 1 1 100%;
+  }
+  .workflow-simulator .workflow-playback-controls .primary-button {
+    min-height: 44px;
+  }
+}

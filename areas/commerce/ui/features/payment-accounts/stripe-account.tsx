@@ -7,33 +7,23 @@ import {
   startStripeOnboarding,
 } from "./api";
 import type { StripePaymentAccount } from "@kiji-kinetics/control-api/portal/payment-accounts";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { PAYMENT_ACCOUNT_MESSAGES } from "./payment-account-messages";
+import { AccountFailure } from "./account-failure";
 
 /** Countries where Stripe accepts a new business, nearest market first. */
-const ONBOARDING_COUNTRIES: readonly Readonly<{
-  code: string;
-  name: string;
-}>[] = [
-  { code: "JP", name: "Japan" },
-  { code: "SG", name: "Singapore" },
-  { code: "HK", name: "Hong Kong" },
-  { code: "AU", name: "Australia" },
-  { code: "NZ", name: "New Zealand" },
-  { code: "MY", name: "Malaysia" },
-  { code: "TH", name: "Thailand" },
-  { code: "US", name: "United States" },
-  { code: "GB", name: "United Kingdom" },
-  { code: "FR", name: "France" },
-];
-const COUNTRY_ITEMS = ONBOARDING_COUNTRIES.map((option) => ({
-  value: option.code,
-  label: option.name,
-}));
-
-const STATE_LABELS: Readonly<Record<StripePaymentAccount["state"], string>> = {
-  onboarding: "Stripe needs more details",
-  active: "Takes payments",
-  restricted: "Stripe has paused payments",
-};
+const ONBOARDING_COUNTRIES = [
+  "JP",
+  "SG",
+  "HK",
+  "AU",
+  "NZ",
+  "MY",
+  "TH",
+  "US",
+  "GB",
+  "FR",
+] as const;
 
 /**
  * The shop's Stripe account (Plan 80 step 5). Commerce holds the account
@@ -49,6 +39,11 @@ export function StripePaymentAccountSetup(props: {
   readonly connectFeedback: React.ReactNode;
 }): React.ReactNode {
   const { organisationId } = props;
+  const text = useMessages(PAYMENT_ACCOUNT_MESSAGES).stripe;
+  const countryItems = ONBOARDING_COUNTRIES.map((code) => ({
+    value: code,
+    label: text.countries[code],
+  }));
   const [accounts, setAccounts] = React.useState<
     readonly StripePaymentAccount[] | null
   >(null);
@@ -88,14 +83,9 @@ export function StripePaymentAccountSetup(props: {
   };
 
   if (accounts === null && failure === null)
-    return <p className="field-hint">Reading the shop's Stripe account…</p>;
+    return <p className="field-hint">{text.reading}</p>;
   const account = accounts?.[0] ?? null;
-  const failureText =
-    failure === null ? null : (
-      <p className="error-text" role="alert">
-        {failure}
-      </p>
-    );
+  const failureText = <AccountFailure failure={failure} />;
   if (account !== null)
     return (
       <form
@@ -107,7 +97,7 @@ export function StripePaymentAccountSetup(props: {
         noValidate
       >
         <p>
-          <strong>{STATE_LABELS[account.state]}</strong>
+          <strong>{text.states[account.state]}</strong>
           <span>
             {account.providerAccountId} · {account.country}
           </span>
@@ -118,7 +108,7 @@ export function StripePaymentAccountSetup(props: {
             className="connection-primary-action"
             disabled={busy}
           >
-            Finish Stripe setup
+            {text.finish}
           </button>
         )}
         {failureText}
@@ -126,10 +116,7 @@ export function StripePaymentAccountSetup(props: {
     );
   return (
     <>
-      <p className="field-hint">
-        Stripe takes card payments for the shop's online orders and pays them
-        out to your bank.
-      </p>
+      <p className="field-hint">{text.intro}</p>
       {accounts === null ? null : (
         <form
           className="provider-connect"
@@ -140,10 +127,10 @@ export function StripePaymentAccountSetup(props: {
           noValidate
         >
           <label>
-            <span>Country of the business</span>
+            <span>{text.country}</span>
             <Select.Root
               name="country"
-              items={COUNTRY_ITEMS}
+              items={countryItems}
               value={country}
               onValueChange={(value) => {
                 if (value !== null) setCountry(value);
@@ -154,9 +141,9 @@ export function StripePaymentAccountSetup(props: {
                 <Select.Value />
               </Select.Trigger>
               <Select.Popup>
-                {ONBOARDING_COUNTRIES.map((option) => (
-                  <Select.Item key={option.code} value={option.code}>
-                    {option.name}
+                {countryItems.map((option) => (
+                  <Select.Item key={option.value} value={option.value}>
+                    {option.label}
                   </Select.Item>
                 ))}
               </Select.Popup>
@@ -167,21 +154,21 @@ export function StripePaymentAccountSetup(props: {
             className="connection-primary-action"
             disabled={busy}
           >
-            Create a Stripe account
+            {text.create}
           </button>
         </form>
       )}
       {failureText}
       {props.connectExisting === null ? null : (
         <div className="stripe-account-existing">
-          <span>Already use Stripe?</span>
+          <span>{text.already}</span>
           <button
             type="button"
-            aria-label="Connect your Stripe account in a popup"
+            aria-label={text.connectInPopup}
             onClick={props.connectExisting}
             disabled={props.connectBusy}
           >
-            Connect your Stripe account
+            {text.connect}
           </button>
         </div>
       )}

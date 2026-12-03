@@ -16,6 +16,9 @@ import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import { ProviderConnectAction } from "../../provider-onboarding";
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   mutationBlocked,
   providerConnectionBusy,
@@ -28,6 +31,109 @@ import {
 } from "./settings-support";
 import type { IntegrationAccount, ProviderResource, SlackRoutingConnection } from "@kiji-kinetics/control-api/portal/settings";
 import type { IntegrationsPageActions, IntegrationsPageProps, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults, SlackWorkspaceCatalog } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+
+const MESSAGES = defineMessages({
+  en: {
+    thenChooseChannel: "Then choose the channel where Pantry posts.",
+    channels: "Channels",
+    slackWorkspace: "Slack workspace",
+    addChannel: "Add a channel",
+    searchChannels: "Search channels…",
+    noChannelsYet: (app: string) =>
+      `No channels yet. Invite the ${app} app to a channel in Slack, then refresh the list.`,
+    noChannelMatches: "No channel matches this search.",
+    add: "Add",
+    notInList: (app: string) =>
+      `Not in the list? Invite the ${app} app to the channel in Slack.`,
+    refreshList: "Refresh list",
+    ownerAddsChannel: "An owner or admin can add a Slack channel.",
+    noChannel: "No channel yet. Add one below.",
+    channelsInUse: "Channels in use",
+    threadsGoTo: (organisation: string) =>
+      `New threads in these channels go to ${organisation}.`,
+    yourDms: "Your Slack DMs",
+    sharedWorkspace: (organisation: string) =>
+      `Another organisation uses this Slack workspace too. Choose ${organisation} to start your new DMs with the agent here. Open DM threads keep their organisation.`,
+    startDms: (organisation: string) => `Start my DMs in ${organisation}`,
+    posting: "Posting",
+    connectSlack: "Connect Slack",
+    waitForSlack:
+      "Finish in the Slack window. The channel step opens here when Slack approves.",
+    connectAnother: "Connect another Slack workspace",
+    connectAnotherInPopup: "Connect another Slack workspace in a popup",
+    connectInPopup: "Connect Slack in a popup",
+    activationRunning: (phase: string) => `Activation in progress: ${phase}…`,
+    activationAttention: (reason: string) =>
+      `Activation needs attention: ${reason}.`,
+    activationStopped: (reason: string) => `Activation stopped: ${reason}.`,
+    /** The text around the support reference, which shows as code. */
+    supportReference: { before: " Support reference: ", after: "." },
+    firstTask: "Your first operational task",
+    firstTaskDetail: "Review recent activity from your commerce system.",
+    openTask: "Open task",
+    approvalSignIn: "Approval sign-in method",
+    seamsPayMissing:
+      "Your approval policy asks for Seams Pay on high-value changes, but no approver has linked Seams Pay yet. Those approvals stay unavailable until an approver links it; everything else keeps working.",
+    passkeyMissing:
+      "Your approval policy asks for a passkey on high-value changes, but no passkey is registered yet. Those approvals stay unavailable until a passkey is added; everything else keeps working.",
+    approvalSignInNotReady:
+      "A selected approval sign-in method is not ready yet.",
+    connectSlackFirst: "Connect Slack first",
+  },
+  ja: {
+    thenChooseChannel: "次に、Pantry が投稿するチャンネルを選びます。",
+    channels: "チャンネル",
+    slackWorkspace: "Slack ワークスペース",
+    addChannel: "チャンネルを追加",
+    searchChannels: "チャンネルを検索…",
+    noChannelsYet: (app) =>
+      `チャンネルがまだありません。Slack で ${app} アプリをチャンネルに招待してから、一覧を更新してください。`,
+    noChannelMatches: "この検索に一致するチャンネルはありません。",
+    add: "追加",
+    notInList: (app) =>
+      `一覧にない場合は、Slack で ${app} アプリをそのチャンネルに招待してください。`,
+    refreshList: "一覧を更新",
+    ownerAddsChannel:
+      "Slack チャンネルを追加できるのは、オーナーか管理者です。",
+    noChannel: "チャンネルはまだありません。下で追加してください。",
+    channelsInUse: "使用中のチャンネル",
+    threadsGoTo: (organisation) =>
+      `これらのチャンネルの新しいスレッドは ${organisation} に届きます。`,
+    yourDms: "あなたの Slack DM",
+    sharedWorkspace: (organisation) =>
+      `この Slack ワークスペースは、ほかの組織も使っています。エージェントとの新しい DM をここで始めるには、${organisation} を選んでください。進行中の DM スレッドは、元の組織のままです。`,
+    startDms: (organisation) => `${organisation} で DM を始める`,
+    posting: "投稿中",
+    connectSlack: "Slack を接続",
+    waitForSlack:
+      "Slack のウィンドウで操作を完了してください。Slack が承認すると、ここでチャンネルの設定が開きます。",
+    connectAnother: "別の Slack ワークスペースを接続",
+    connectAnotherInPopup: "別の Slack ワークスペースをポップアップで接続",
+    connectInPopup: "Slack をポップアップで接続",
+    activationRunning: (phase) => `有効化しています: ${phase}…`,
+    activationAttention: (reason) => `有効化に確認が必要です: ${reason}。`,
+    activationStopped: (reason) => `有効化が停止しました: ${reason}。`,
+    supportReference: { before: "サポート用の参照番号: ", after: "。" },
+    firstTask: "最初の業務タスク",
+    firstTaskDetail: "販売システムの最近の動きを確認します。",
+    openTask: "タスクを開く",
+    approvalSignIn: "承認のログイン方法",
+    seamsPayMissing:
+      "承認ポリシーでは、高額の変更に Seams Pay が必要です。しかし、Seams Pay をリンクした承認者はまだいません。承認者がリンクするまで、その承認はできません。ほかの機能はそのまま使えます。",
+    passkeyMissing:
+      "承認ポリシーでは、高額の変更にパスキーが必要です。しかし、パスキーはまだ登録されていません。パスキーを追加するまで、その承認はできません。ほかの機能はそのまま使えます。",
+    approvalSignInNotReady:
+      "選んだ承認のログイン方法は、まだ準備ができていません。",
+    connectSlackFirst: "先に Slack を接続してください",
+  },
+});
+
+type SlackMessages = (typeof MESSAGES)["en"];
+
+/** The Slack text in the Portal's language, for code outside a component. */
+function slackMessages(): SlackMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 /**
  * When Slack connects while this panel shows, the Connect button that had
@@ -61,6 +167,7 @@ export function SlackSetup(props: {
   const [workspaceId, setWorkspaceId] = React.useState(
     props.defaults.workspaceId,
   );
+  const messages = useMessages(MESSAGES);
   const connected = props.accounts.length > 0;
   const heading = React.useRef<HTMLHeadingElement>(null);
   const wasConnected = React.useRef(connected);
@@ -74,9 +181,7 @@ export function SlackSetup(props: {
     return (
       <>
         {props.connecting ? null : (
-          <p className="notice-text">
-            Then choose the channel where Pantry posts.
-          </p>
+          <p className="notice-text">{messages.thenChooseChannel}</p>
         )}
         {renderSetupFeedback(props.setupFeedback)}
         {renderMutationFeedback(props.mutationFeedback, { kind: "readiness" })}
@@ -100,7 +205,7 @@ export function SlackSetup(props: {
     <div className="slack-setup">
       <div className="slack-setup-heading">
         <h4 ref={heading} tabIndex={-1}>
-          Channels
+          {messages.channels}
         </h4>
       </div>
       <SlackChannelList
@@ -134,10 +239,10 @@ export function SlackSetup(props: {
             />
           ) : (
             <label className="slack-add-field">
-              <span>Slack workspace</span>
+              <span>{messages.slackWorkspace}</span>
               <Select.Root
                 name="workspaceId"
-                items={slackWorkspaceItems(props.accounts)}
+                items={slackWorkspaceItems(messages, props.accounts)}
                 value={selectedWorkspaceId}
                 onValueChange={updateSlackWorkspace.bind(null, setWorkspaceId)}
               >
@@ -155,7 +260,7 @@ export function SlackSetup(props: {
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {renderSlackWorkspaceOptions(props.accounts)}
+                  {renderSlackWorkspaceOptions(messages, props.accounts)}
                 </Select.Popup>
               </Select.Root>
               {renderSetupFieldError(
@@ -166,7 +271,7 @@ export function SlackSetup(props: {
             </label>
           )}
           <label className="slack-add-label" htmlFor="setup-channel">
-            Add a channel
+            {messages.addChannel}
           </label>
           <div className="slack-add-row">
             <Combobox
@@ -179,11 +284,11 @@ export function SlackSetup(props: {
                   ? props.defaults.channelId
                   : ""
               }
-              placeholder="Search channels…"
+              placeholder={messages.searchChannels}
               emptyLabel={
                 channels.length === 0
-                  ? `No channels yet. Invite the ${SLACK_APP_NAME} app to a channel in Slack, then refresh the list.`
-                  : "No channel matches this search."
+                  ? messages.noChannelsYet(SLACK_APP_NAME)
+                  : messages.noChannelMatches
               }
               invalid={
                 setupFieldHasError(props.setupFeedback, "channel") === true
@@ -209,7 +314,7 @@ export function SlackSetup(props: {
                 mutationBlocked(props.mutations, { kind: "setup" })
               }
             >
-              Add
+              {messages.add}
             </Button>
           </div>
           {renderSetupFieldError(
@@ -218,7 +323,7 @@ export function SlackSetup(props: {
             "setup-channel-error",
           )}
           <p id="slack-add-hint" className="slack-add-hint">
-            <span>Not in the list? Invite the {SLACK_APP_NAME} app to the channel in Slack.</span>
+            <span>{messages.notInList(SLACK_APP_NAME)}</span>
             <Button
               variant="link"
               data-account-id={selectedAccount?.integrationAccountId}
@@ -232,14 +337,12 @@ export function SlackSetup(props: {
                 })
               }
             >
-              Refresh list
+              {messages.refreshList}
             </Button>
           </p>
         </form>
       ) : (
-        <p className="slack-add-hint">
-          An owner or admin can add a Slack channel.
-        </p>
+        <p className="slack-add-hint">{messages.ownerAddsChannel}</p>
       )}
       <SlackDirectMessages
         connections={props.routing}
@@ -262,29 +365,27 @@ function SlackChannelList(props: {
   readonly destinations: readonly SlackWorkspaceCatalog[];
   readonly organisationName: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const defaults = props.connections.flatMap(slackRoutingDefaults);
   if (defaults.length === 0)
-    return (
-      <p className="slack-channel-empty">
-        No channel yet. Add one below.
-      </p>
-    );
+    return <p className="slack-channel-empty">{messages.noChannel}</p>;
   return (
     <section
       className="slack-channel-section"
-      aria-label="Channels in use"
+      aria-label={messages.channelsInUse}
     >
       <ul className="slack-channel-list">
         {defaults.map(
           renderSlackRoutingDefault.bind(
             null,
+            messages,
             props.accounts,
             props.destinations,
           ),
         )}
       </ul>
       <p className="slack-channel-note">
-        New threads in these channels go to {props.organisationName}.
+        {messages.threadsGoTo(props.organisationName)}
       </p>
     </section>
   );
@@ -300,20 +401,20 @@ function SlackDirectMessages(props: {
   readonly mutations: MutationLedger;
   readonly actions: IntegrationsPageActions;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const shared = props.connections.filter(isSharedActiveSlackConnection);
   if (shared.length === 0) return null;
   return (
     <section className="slack-dm-section" aria-labelledby="slack-dm-title">
-      <h3 id="slack-dm-title">Your Slack DMs</h3>
+      <h3 id="slack-dm-title">{messages.yourDms}</h3>
       <p className="slack-channel-note">
-        Another organisation uses this Slack workspace too. Choose{" "}
-        {props.organisationName} to start your new DMs with the agent here.
-        Open DM threads keep their organisation.
+        {messages.sharedWorkspace(props.organisationName)}
       </p>
       <div className="slack-dm-actions">
         {shared.map(
           renderSlackDmSelection.bind(
             null,
+            messages,
             props.accounts,
             props.organisationName,
             shared.length > 1,
@@ -333,6 +434,7 @@ function isSharedActiveSlackConnection(
 }
 
 function renderSlackDmSelection(
+  messages: SlackMessages,
   accounts: readonly IntegrationAccount[],
   organisationName: string,
   nameWorkspace: boolean,
@@ -354,7 +456,7 @@ function renderSlackDmSelection(
         integrationAccountId: connection.integrationAccountId,
       })}
     >
-      Start my DMs in {organisationName}
+      {messages.startDms(organisationName)}
       {nameWorkspace
         ? ` (${account?.displayName ?? connection.workspaceId})`
         : ""}
@@ -391,6 +493,7 @@ function buildSlackRoutingDefault(
 
 /** A channel by its Slack name; the workspace shows only when there are several. */
 function renderSlackRoutingDefault(
+  messages: SlackMessages,
   accounts: readonly IntegrationAccount[],
   destinations: readonly SlackWorkspaceCatalog[],
   route: SlackRoutingDefaultView,
@@ -415,7 +518,7 @@ function renderSlackRoutingDefault(
       </span>
       <span className="slack-channel-status">
         <span className="slack-channel-dot" aria-hidden="true" />
-        Posting
+        {messages.posting}
       </span>
     </li>
   );
@@ -465,11 +568,12 @@ export function renderSlackFirstConnection(
   props: IntegrationsPageProps,
 ): React.ReactNode {
   if (!props.canManage) return null;
+  const messages = slackMessages();
   return (
     <ProviderConnectAction
       id="slack-connect"
       service="Slack"
-      label="Connect Slack"
+      label={messages.connectSlack}
       state={providerConnectionState(
         props.mutations,
         props.pendingAuthorization,
@@ -480,7 +584,8 @@ export function renderSlackFirstConnection(
       connect={props.actions.connectSlack}
       cancel={props.actions.cancelProviderAuthorization}
       help={null}
-      waitingHint="Finish in the Slack window. The channel step opens here when Slack approves."
+      waitingHint={messages.waitForSlack}
+      language={portalLanguage()}
     />
   );
 }
@@ -492,10 +597,11 @@ export function renderSlackConnectAction(
   const hasSlack = props.accounts.some(
     (account) => account.provider === "slack",
   );
-  const label = hasSlack ? "Connect another Slack workspace" : "Connect Slack";
+  const messages = slackMessages();
+  const label = hasSlack ? messages.connectAnother : messages.connectSlack;
   const popupLabel = hasSlack
-    ? "Connect another Slack workspace in a popup"
-    : "Connect Slack in a popup";
+    ? messages.connectAnotherInPopup
+    : messages.connectInPopup;
   return (
     <div className="connection-actions">
       <Button
@@ -518,14 +624,21 @@ export function renderSlackConnectAction(
   );
 }
 
-function SlackSetupActivationLabel(activation: OnboardingActivation): string {
+function SlackSetupActivationLabel(
+  messages: SlackMessages,
+  activation: OnboardingActivation,
+): string {
   switch (activation.kind) {
     case "running":
-      return `Activation in progress: ${formatLifecycle(activation.phase)}…`;
+      return messages.activationRunning(formatLifecycle(activation.phase));
     case "failed_retryable":
-      return `Activation needs attention: ${formatLifecycle(activation.reason_code)}.`;
+      return messages.activationAttention(
+        formatLifecycle(activation.reason_code),
+      );
     case "failed_terminal":
-      return `Activation stopped: ${formatLifecycle(activation.reason_code)}.`;
+      return messages.activationStopped(
+        formatLifecycle(activation.reason_code),
+      );
     default:
       return "";
   }
@@ -538,24 +651,26 @@ export function renderActivationProjection(
   organisationHandle: string,
   workspaceHandle: string,
 ): React.ReactNode {
+  const messages = slackMessages();
   switch (activation.kind) {
     case "idle":
       return null;
     case "running":
       return (
         <p className="readiness-evaluating" role="status">
-          {SlackSetupActivationLabel(activation)}
+          {SlackSetupActivationLabel(messages, activation)}
         </p>
       );
     case "failed_retryable":
     case "failed_terminal":
       return (
         <p className="error-text" role="alert">
-          {SlackSetupActivationLabel(activation)}
+          {SlackSetupActivationLabel(messages, activation)}
           {supportReference === null ? null : (
             <>
-              {" "}
-              Support reference: <code>{supportReference}</code>.
+              {messages.supportReference.before}
+              <code>{supportReference}</code>
+              {messages.supportReference.after}
             </>
           )}
         </p>
@@ -563,8 +678,8 @@ export function renderActivationProjection(
     case "succeeded":
       return firstTask === null ? null : (
         <section className="first-task" aria-labelledby="first-task-title">
-          <h3 id="first-task-title">Your first operational task</h3>
-          <p role="status">Review recent activity from your commerce system.</p>
+          <h3 id="first-task-title">{messages.firstTask}</h3>
+          <p role="status">{messages.firstTaskDetail}</p>
           <Link
             className="task-link"
             to={workspacePagePath(
@@ -573,7 +688,7 @@ export function renderActivationProjection(
               "orders",
             )}
           >
-            Open task
+            {messages.openTask}
           </Link>
         </section>
       );
@@ -591,13 +706,14 @@ export function renderApprovalAuthenticationReports(
 ): React.ReactNode {
   const unready = reports.filter((report) => !report.ready);
   if (unready.length === 0) return null;
+  const messages = slackMessages();
   return (
     <div className="blocker-list" role="status">
-      <strong>Approval sign-in method</strong>
+      <strong>{messages.approvalSignIn}</strong>
       <ul>
         {unready.map((report) => (
           <li key={`${report.branch}:${report.reason ?? "unready"}`}>
-            {approvalAuthenticationMessage(report.branch, report.reason)}
+            {approvalAuthenticationMessage(messages, report.branch)}
           </li>
         ))}
       </ul>
@@ -606,23 +722,20 @@ export function renderApprovalAuthenticationReports(
 }
 
 function approvalAuthenticationMessage(
+  messages: SlackMessages,
   branch: string,
-  reason: string | null,
 ): string {
-  if (branch === "seams_nep413") {
-    return "Your approval policy asks for Seams Pay on high-value changes, but no approver has linked Seams Pay yet. Those approvals stay unavailable until an approver links it; everything else keeps working.";
-  }
-  if (branch === "webauthn_step_up") {
-    return "Your approval policy asks for a passkey on high-value changes, but no passkey is registered yet. Those approvals stay unavailable until a passkey is added; everything else keeps working.";
-  }
-  return "A selected approval sign-in method is not ready yet.";
+  if (branch === "seams_nep413") return messages.seamsPayMissing;
+  if (branch === "webauthn_step_up") return messages.passkeyMissing;
+  return messages.approvalSignInNotReady;
 }
 
 function slackWorkspaceItems(
+  messages: SlackMessages,
   accounts: readonly IntegrationAccount[],
 ): readonly { value: string; label: string }[] {
   if (accounts.length === 0)
-    return [{ value: "", label: "Connect Slack first" }];
+    return [{ value: "", label: messages.connectSlackFirst }];
   return accounts.map((account) => ({
     value: account.providerAccountId,
     label: account.displayName,
@@ -630,10 +743,11 @@ function slackWorkspaceItems(
 }
 
 function renderSlackWorkspaceOptions(
+  messages: SlackMessages,
   accounts: readonly IntegrationAccount[],
 ): React.ReactNode {
   if (accounts.length === 0)
-    return <Select.Item value="">Connect Slack first</Select.Item>;
+    return <Select.Item value="">{messages.connectSlackFirst}</Select.Item>;
   return accounts.map(renderSlackWorkspaceOption);
 }
 

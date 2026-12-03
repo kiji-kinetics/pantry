@@ -1,9 +1,10 @@
 import React from "react";
-import {
-  counterPrinterJobMessage,
-  type CounterSaleReceipt,
-} from "@kiji-kinetics/control-api";
+import type { CounterSaleReceipt } from "@kiji-kinetics/control-api";
 import { Button } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { CAFE_MESSAGES } from "../cafe-messages";
+import { REGISTER_MESSAGES } from "./register-messages";
 
 import { printOnPrinter, readSaleReceipt } from "./receipt-requests";
 
@@ -23,6 +24,8 @@ export function ReceiptPrintControl(
     fallback: boolean;
     error: boolean;
   }> | null>(null);
+  const messages = useMessages(REGISTER_MESSAGES).receipt;
+  const cafe = useMessages(CAFE_MESSAGES);
 
   React.useEffect(() => {
     let current = true;
@@ -36,7 +39,7 @@ export function ReceiptPrintControl(
           .at(-1);
         if (drawer !== undefined && drawer.state !== "done")
           setNotice({
-            text: counterPrinterJobMessage(drawer),
+            text: REGISTER_MESSAGES[portalLanguage()].receipt.job(drawer),
             fallback: false,
             error: true,
           });
@@ -57,7 +60,7 @@ export function ReceiptPrintControl(
     }
     if (!printer.connected) {
       setNotice({
-        text: "The receipt printer is offline. The browser prints the receipt.",
+        text: messages.printerOffline,
         fallback: false,
         error: true,
       });
@@ -79,21 +82,21 @@ export function ReceiptPrintControl(
       );
       if (job.state === "offline" || job.state === "gateway_offline") {
         setNotice({
-          text: counterPrinterJobMessage(job),
+          text: messages.job(job),
           fallback: false,
           error: true,
         });
         window.print();
       } else {
         setNotice({
-          text: counterPrinterJobMessage(job),
+          text: messages.job(job),
           fallback: job.state !== "done",
           error: job.state !== "done",
         });
       }
     } catch {
       setNotice({
-        text: "Kiji Pantry could not reach the printer. You can print in the browser.",
+        text: messages.unreachable,
         fallback: true,
         error: true,
       });
@@ -105,7 +108,7 @@ export function ReceiptPrintControl(
   return (
     <>
       <Button variant="secondary" disabled={busy} onClick={() => void print()}>
-        {busy ? "Printing…" : "Print receipt"}
+        {busy ? messages.printing : cafe.printReceipt}
       </Button>
       {notice !== null ? (
         <div
@@ -119,7 +122,7 @@ export function ReceiptPrintControl(
           <span>{notice.text}</span>
           {notice.fallback ? (
             <Button variant="secondary" onClick={() => window.print()}>
-              Print in the browser
+              {messages.printInBrowser}
             </Button>
           ) : null}
         </div>
