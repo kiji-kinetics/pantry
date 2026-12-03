@@ -4,6 +4,7 @@ import {
   COLLABORATION_AGENT_COLORS,
   COLLABORATION_POINTER_IDLE_MS,
   type CollaborationAgentActivity,
+  type CollaborationAgentColor,
 } from "@kiji-kinetics/collaboration";
 import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -21,16 +22,20 @@ const FIGMA_PRESENCE_PALETTE = [
   "#0284c7",
 ] as const;
 
-/** Each agent in its own colour, apart from the colours of people. */
-function agentColor(activity: CollaborationAgentActivity): string {
+/** Each agent in its own colours, apart from the colours of people. */
+function agentColor(
+  activity: CollaborationAgentActivity,
+): CollaborationAgentColor {
   return COLLABORATION_AGENT_COLORS[activity.agent.colorKey ?? "violet"];
 }
 
 export type CellPeerBadge = Readonly<{
   id: string;
   label: string;
+  /** The line around the cell and the dot on the tab. */
   color: string;
-  isAgent: boolean;
+  /** An agent's pastel tag: its fill and the ink on it. A person has none. */
+  agent: CollaborationAgentColor | null;
 }>;
 
 export type PresenceIndex = Readonly<{
@@ -61,7 +66,7 @@ export function buildPresenceIndex(
       id: participant.sessionId,
       label: participant.displayName,
       color,
-      isAgent: false,
+      agent: null,
     };
     const selection = participant.selection;
     if (selection !== null) {
@@ -78,8 +83,8 @@ export function buildPresenceIndex(
     const badge: CellPeerBadge = {
       id: `agent:${activity.operationId}`,
       label: activity.agent.displayName,
-      color: agentColor(activity),
-      isAgent: true,
+      color: agentColor(activity).line,
+      agent: agentColor(activity),
     };
     const target = activity.target;
     if (target.length > 0) {
@@ -132,7 +137,10 @@ export function CostsPresenceBar(
               <span
                 key={activity.operationId}
                 className="costs-peer-avatar is-agent"
-                style={{ backgroundColor: agentColor(activity) }}
+                style={{
+                  backgroundColor: agentColor(activity).fill,
+                  color: agentColor(activity).ink,
+                }}
                 title={words.editing(activity.agent.displayName)}
               >
                 <Sparkles size={11} aria-hidden="true" />
@@ -263,7 +271,7 @@ export function CostsMousePointerLayer(
             key={participant.sessionId}
             className={`costs-mouse-pointer${flipLeft}${flipAbove}`}
             style={{
-              ...peerColorStyle(color),
+              ...peerColorStyle(color, null),
               left: `${x * 100}%`,
               top: `${y * 100}%`,
             }}
@@ -299,19 +307,19 @@ export function CellPeerOutline(
   return (
     <span
       className={`costs-cell-peer-tag${props.below === true ? " is-below" : ""}`}
-      style={peerColorStyle(primary.color)}
+      style={peerColorStyle(primary.color, primary.agent)}
       aria-hidden="true"
     >
-      {primary.isAgent && <Sparkles size={9.5} />}
+      {primary.agent !== null && <Sparkles size={9.5} />}
       <span>{text}</span>
       {/* An agent also shows its cursor at the corner of the cell that it
           edits, as on the menu board canvas. */}
-      {primary.isAgent && (
+      {primary.agent !== null && (
         <span className="costs-cell-agent-cursor">
           <MousePointer2
             size={16}
             fill="currentColor"
-            stroke="#ffffff"
+            stroke={primary.agent.ink}
             strokeWidth={1.7}
           />
         </span>
@@ -325,13 +333,24 @@ export function peerCellStyle(
 ): React.CSSProperties | undefined {
   const primary = peers?.[0];
   if (primary === undefined) return undefined;
-  return peerColorStyle(primary.color);
+  return peerColorStyle(primary.color, primary.agent);
 }
 
-function peerColorStyle(color: string): React.CSSProperties {
+function peerColorStyle(
+  color: string,
+  agent: CollaborationAgentColor | null,
+): React.CSSProperties {
+  if (agent === null) {
+    return {
+      ["--peer-color" as string]: color,
+      ["--peer-tint" as string]: `${color}12`,
+    };
+  }
   return {
     ["--peer-color" as string]: color,
-    ["--peer-tint" as string]: `${color}12`,
+    ["--peer-tint" as string]: `${agent.fill}66`,
+    ["--peer-fill" as string]: agent.fill,
+    ["--peer-ink" as string]: agent.ink,
   };
 }
 

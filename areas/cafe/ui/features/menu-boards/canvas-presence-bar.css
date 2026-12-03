@@ -44,8 +44,8 @@
   height: 24px;
   padding: 0 8px 0 6px;
   border-radius: 999px;
-  background: var(--agent);
-  color: #fff;
+  background: var(--agent-fill);
+  color: var(--agent-ink);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -81,7 +81,7 @@
 
 .menu-presence-words svg {
   flex: none;
-  color: var(--agent);
+  color: var(--agent-ink);
 }
 
 .menu-presence-words span {

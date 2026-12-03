@@ -15,12 +15,26 @@ export type CollaborationAgentColorKey =
   (typeof COLLABORATION_AGENT_COLOR_KEYS)[number];
 
 /**
- * The colour of each key. The board canvas draws the same values in
- * areas/cafe/ui/features/menu-boards/canvas-agents.css.
+ * One agent colour is a pastel set: the fill of a tag, the line around what
+ * the agent edits, and the dark ink of the same hue for text on the fill.
+ */
+export type CollaborationAgentColor = Readonly<{
+  fill: string;
+  line: string;
+  ink: string;
+}>;
+
+/**
+ * The colours of each key: lavender, mint and butter. The board canvas draws
+ * the same values in areas/cafe/ui/features/menu-boards/canvas-agents.css.
  */
 export const COLLABORATION_AGENT_COLORS: Readonly<
-  Record<CollaborationAgentColorKey, string>
-> = { violet: "#6d3fe0", teal: "#00796b", gold: "#8f6300" };
+  Record<CollaborationAgentColorKey, CollaborationAgentColor>
+> = {
+  violet: { fill: "#dcd6fa", line: "#b9aef2", ink: "#3d2c8f" },
+  teal: { fill: "#cdebdd", line: "#93d2b7", ink: "#0b5a45" },
+  gold: { fill: "#f8e3b4", line: "#ecca7e", ink: "#6b4a00" },
+};
 
 export type CollaborationAgent = Readonly<{
   sessionId: string;
