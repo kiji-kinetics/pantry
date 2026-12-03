@@ -260,11 +260,12 @@ costs only the next timed read.
 ### The order queue and the pickup board
 
 - Café › Order queue shows the orders to make as tickets, the oldest first ("To make"),
-  and each ready order as one **Hand over** button with its code ("Ready to collect").
+  and the ready orders as tickets with their items and **Hand over** ("Ready to collect").
   A ticket shows its pickup code (`F-062` form, from
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
   chose ("For 15:00"), "QR order" or "Counter", "Started", and its lines with modifiers. A
-  late ticket has another fill and the word "late", as on the full screen. An order
+  late ticket has a pastel edge and a pastel label with the word "late"
+  (`--pantry-state-warn`), as on the full screen, and it keeps the paper of the others. An order
   for a chosen time takes its place 15 minutes before that time. A read ends after 10 s
   and a move after 15 s. After 12 s with no answer the page says "No connection since".
 - The page keeps one signal socket on the Organisation Actor

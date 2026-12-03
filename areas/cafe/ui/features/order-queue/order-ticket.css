@@ -63,19 +63,24 @@
   font-weight: 500;
 }
 
-/* Colour is never the only sign: a late ticket also says "late". */
+/* A late ticket keeps the paper of the others. Its edge and the label "late"
+   take the theme's pastel warning colour: colour is never the only sign. */
 .order-ticket[data-late] {
-  border-color: color-mix(
-    in oklch,
-    var(--pantry-warning-text) 60%,
-    var(--pantry-warning-surface)
-  );
-  background: var(--pantry-warning-surface);
+  border-color: var(--pantry-state-warn-line);
 }
 
 .order-ticket[data-late] .order-ticket-head span {
-  color: var(--pantry-warning-text);
+  padding: 0.1em 0.6em;
+  border-radius: var(--pantry-radius-pill);
+  /* oklab: a mix in oklch turns butter on a grey paper to blue. */
+  background: color-mix(
+    in oklab,
+    var(--pantry-state-warn) 40%,
+    var(--pantry-paper)
+  );
+  color: var(--pantry-state-warn-text);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .order-ticket ul.order-ticket-lines {

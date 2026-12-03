@@ -47,8 +47,9 @@ export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): Re
 }
 
 /**
- * The orders to make as tickets, and the ready orders as one button each. A
- * late ticket has the same mark as on the full screen, from the same choice.
+ * The orders to make and the ready orders as tickets, so that the person who
+ * hands an order over sees its items. A late ticket has the same mark as on
+ * the full screen, from the same choice.
  */
 function OpenOrders(props: Readonly<{
   queue: OrderQueue;
@@ -57,7 +58,6 @@ function OpenOrders(props: Readonly<{
   const { read, advance, now, lostSince } = props.queue;
   const late = useLateAfter();
   const messages = useMessages(ORDER_QUEUE_MESSAGES);
-  const cafe = useMessages(CAFE_MESSAGES);
   const entries = read.kind === "ready" ? read.value : [];
   const preparing = entries.filter((entry) => entry.stage === "preparing");
   const ready = entries.filter((entry) => entry.stage === "ready");
@@ -111,23 +111,15 @@ function OpenOrders(props: Readonly<{
       </div>
       {ready.length === 0
         ? <p className="order-queue-note">{messages.noOrderReady}</p>
-        : <ul className="order-queue-ready">
-            {ready.map((entry) => <li key={entry.fulfillmentId} data-code={entry.code}>
-              <Button
-                disabled={advance.state(entry.fulfillmentId).kind === "running"}
-                aria-label={messages.kitchen.handOverCode(entry.code)}
-                onClick={() => move(entry, "hand_over")}
-              >
-                <strong>{entry.code}</strong> {cafe.handOver}
-              </Button>
-            </li>)}
+        : <ul className="order-queue-tickets" data-stage="ready">
+            {ready.map((entry) => <PageTicket
+              key={entry.fulfillmentId}
+              entry={entry}
+              time={orderTime(entry, now, late.ms)}
+              state={advance.state(entry.fulfillmentId)}
+              move={move}
+            />)}
           </ul>}
-      {ready.map((entry) => {
-        const state = advance.state(entry.fulfillmentId);
-        return state.kind !== "failed" ? null : <p key={entry.fulfillmentId} className="order-queue-refusal" role="alert">
-          {messages.handOverRefused(entry.code, moveRefusal(state.error))}
-        </p>;
-      })}
     </section>}
   </>;
 }
@@ -174,7 +166,10 @@ function SoldOutToday(props: Readonly<{
   </section>;
 }
 
-/** One order to make: where it came from, if it is started, and its moves. */
+/**
+ * One order: where it came from, if it is started, and its moves. An order to
+ * make has Ready, and a ready order has Hand over.
+ */
 function PageTicket(props: Readonly<{
   entry: OrderQueueEntry;
   time: OrderTime;
@@ -186,7 +181,8 @@ function PageTicket(props: Readonly<{
   const cafe = useMessages(CAFE_MESSAGES);
   const busy = state.kind === "running";
   const started = entry.preparation === "preparing" || entry.preparation === "completed";
-  const canStart = !started && entry.preparation !== "not_needed";
+  const making = entry.stage === "preparing";
+  const canStart = making && !started && entry.preparation !== "not_needed";
   return <OrderTicket
     entry={entry}
     time={props.time}
@@ -194,15 +190,19 @@ function PageTicket(props: Readonly<{
     thumb="cell"
     meta={<>
       {entry.channel === "online" ? messages.qrOrder : messages.counter}
-      {started ? <span className="order-queue-started">{messages.started}</span> : null}
+      {making && started ? <span className="order-queue-started">{messages.started}</span> : null}
     </>}
   >
     {state.kind === "failed" ? <p className="order-queue-refusal" role="alert">{moveRefusal(state.error)}</p> : null}
     <div className="order-queue-actions">
       {canStart ? <Button disabled={busy} onClick={() => props.move(entry, "start")}>{messages.start}</Button> : null}
-      <Button variant="primary" disabled={busy} aria-label={messages.kitchen.readyCode(entry.code)} onClick={() => props.move(entry, "ready")}>
-        {busy ? cafe.saving : cafe.ready}
-      </Button>
+      {making
+        ? <Button variant="primary" disabled={busy} aria-label={messages.kitchen.readyCode(entry.code)} onClick={() => props.move(entry, "ready")}>
+            {busy ? cafe.saving : cafe.ready}
+          </Button>
+        : <Button disabled={busy} aria-label={messages.kitchen.handOverCode(entry.code)} onClick={() => props.move(entry, "hand_over")}>
+            {busy ? cafe.saving : cafe.handOver}
+          </Button>}
     </div>
   </OrderTicket>;
 }

@@ -187,10 +187,18 @@ async (page) => {
   await page.goto(URL);
   await page.getByText("To make").waitFor();
   check(
-    (await codes()).join(" ") === "K-204 F-062 B-718 T-390 M-551 D-127 R-866" &&
+    (await codes()).slice(0, 7).join(" ") ===
+      "K-204 F-062 B-718 T-390 M-551 D-127 R-866" &&
       (await ticket("K-204").innerText()).includes("9 min, late") &&
       (await ticket("F-062").getAttribute("data-late")) === null,
     "the page shows the orders as tickets, the oldest first, with the late mark",
+  );
+  check(
+    (await ticket("A-315").innerText()).includes("Latte") &&
+      (await ticket("A-315")
+        .getByRole("button", { name: "Hand over A-315" })
+        .count()) === 1,
+    "a ready order shows its items beside Hand over",
   );
   await shot("list");
   await page.getByRole("link", { name: "Full screen" }).click();

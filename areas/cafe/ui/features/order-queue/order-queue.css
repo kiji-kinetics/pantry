@@ -1,5 +1,4 @@
-/* The staff order queue: the orders to make as tickets, and the ready orders
-   as one button each. Colors come from the portal theme tokens. */
+/* The staff order queue: the orders to make and the ready orders as tickets. Colors come from the portal theme tokens. */
 .order-queue {
   display: grid;
   gap: 28px;
@@ -82,32 +81,10 @@
   font-weight: 500;
 }
 
-.order-queue ul.order-queue-ready {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.order-queue-ready button.pantry-button {
-  min-block-size: 44px;
-  gap: 8px;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.order-queue-ready strong {
-  font-size: 17px;
-  font-weight: 500;
-}
-
 .order-queue-refusal {
   margin: 0;
   color: var(--danger-text);
   font-size: 14px;
-}
-
-.order-queue-ready + .order-queue-refusal {
-  margin-block-start: 8px;
 }
 
 /* The items to mark keep the width of a list that a person reads. */

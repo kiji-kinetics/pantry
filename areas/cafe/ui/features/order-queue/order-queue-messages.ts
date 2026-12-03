@@ -10,7 +10,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     kitchenScreen: "Kitchen screen",
     fullScreen: "Full screen",
     lateAfter: "Late after",
-    handOverRefused: (code: string, reason: string) => `${code}: ${reason}`,
     readingOrders: "Reading the open orders…",
     ordersUnreadPage:
       "The open orders could not be read. This page tries again.",
@@ -72,7 +71,6 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     kitchenScreen: "キッチン画面",
     fullScreen: "全画面",
     lateAfter: "遅れの基準",
-    handOverRefused: (code, reason) => `${code}：${reason}`,
     readingOrders: "未完了の注文を読み込み中…",
     ordersUnreadPage:
       "未完了の注文を読み込めませんでした。このページで自動的に再試行します。",
