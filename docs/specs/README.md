@@ -206,3 +206,4 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Refactor 15 | The archive | —                                                                                                                         |      163 |
 | Refactor 16 | A plan      | [refactor-16.md](../refactor-16.md)                                                                                       |       92 |
 | Refactor 17 | A plan      | [refactor-17.md](../refactor-17.md)                                                                                       |        0 |
+| Refactor 18 | A plan      | [refactor-18.md](../refactor-18.md)                                                                                       |        0 |
