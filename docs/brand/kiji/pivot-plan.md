@@ -97,7 +97,7 @@ The infrastructure from the filed startup plan (Seams secrets/permissions layer 
 | ----- | ----- | ----- |
 | December 2026 – February 2027 | Company registration complete in December. Finalize Kiji Pantry core (Kitchen orchestration, Sous Chef agents, Kiji Checkout, live FIFO margins) and supplier workflows. | Sign the store lease by February. The store is also the company office. 保健所 (health centre) floor-plan consultation before the work starts. |
 | March – May 2027 | Deploy Kiji Pantry in our own test kitchen (Register, QR, voice, afternoon prep holds), with design pilots from Tokyo pâtisseries and cafés. | Rent starts in March. Fit-out design and contractor. Food hygiene supervisor course. |
-| June – August 2027 | The first shops pay from June. Business Manager application in July. | Equipment and fit-out complete. The first full-time shop assistant starts in July. 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by August. |
+| June – August 2027 | The first shops pay from June. Business Manager application in July. | Equipment and fit-out complete. The first full-time shop assistant starts in June. 菓子製造業許可, 飲食店営業許可, and the HACCP hygiene plan by August. |
 | September – November 2027 | All three tiers are open. 5 paying shops in the testing phase by 31 October, the end of the first fiscal year.  | The café opens in September with 40 customers a day, or ¥1.75M in sales a month. Gift boxes of financiers in the shop and online. |
 
 ## Food permits (summary)
