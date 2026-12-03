@@ -3,12 +3,9 @@ import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearanc
 import React from "react";
 import {
   Building2,
-  LocateFixed,
-  Map,
   PictureInPicture2,
   RotateCcw,
   RotateCw,
-  Tags,
 } from "lucide-react";
 import { ActionMenu } from "@kiji-kinetics/ui/index";
 import type { SceneLabelMode } from "../simulator-state";
@@ -23,6 +20,9 @@ import { StoreInteriorDesignControl } from "./store-interior-control";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { floorPlanText } from "../spatial/floor-plan-messages";
+import { stationName } from "../shift-words";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import "../../production-run/shared/camera-bar.css";
 
 const MESSAGES = defineMessages({
   en: {
@@ -38,14 +38,15 @@ const MESSAGES = defineMessages({
       Readonly<{ name: string; detail: string }>
     >,
     view: "3D view",
-    recenter: "Recenter camera",
+    wholeFloor: "Whole floor",
+    stations: { stage: "Batter", bake: "Oven", pack: "Packing" },
+    labelsWord: "Labels",
     roomModel: "Floor plan room model",
     room: (name: string) => `Floor plan room: ${name}`,
     roomTooltip: (name: string) => `Floor plan: ${name}`,
     rotate: "Rotate selected 90° (R)",
     rotateHint: "Press R or double-click any station to rotate",
     resetHint: "Drag any station in 3D or Floor plan to move",
-    rotateTooltip: "Rotate 90° (R)",
     labelDetail: "Label detail",
     labelsNow: (name: string) => `Labels: ${name}`,
     labelsTooltip: (name: string) => `Labels: ${name} (L)`,
@@ -62,14 +63,15 @@ const MESSAGES = defineMessages({
       off: { name: "オフ", detail: "ポインターを置くか選んだものだけ" },
     },
     view: "3D表示",
-    recenter: "カメラを中央に戻す",
+    wholeFloor: "フロア全体",
+    stations: { stage: "生地", bake: "オーブン", pack: "包装" },
+    labelsWord: "ラベル",
     roomModel: "間取り図の部屋",
     room: (name) => `間取り図の部屋: ${name}`,
     roomTooltip: (name) => `間取り図: ${name}`,
     rotate: "選んだものを90°回す (R)",
     rotateHint: "R を押すか、ステーションをダブルクリックして回します",
     resetHint: "3D表示か間取り図でステーションをドラッグして動かします",
-    rotateTooltip: "90°回す (R)",
     labelDetail: "ラベルの詳細",
     labelsNow: (name) => `ラベル: ${name}`,
     labelsTooltip: (name) => `ラベル: ${name} (L)`,
@@ -82,9 +84,20 @@ type Props = Readonly<{
   view: SceneControlsView;
   actions: Pick<
     WorkflowSimulatorActions,
-    "toggleCamera" | "resetCamera" | "setLabels" | "toggleMinimap"
+    | "toggleCamera"
+    | "resetCamera"
+    | "focusStation"
+    | "setLabels"
+    | "toggleMinimap"
   >;
 }>;
+
+/** The stations with a camera of their own, in the order of the shift. */
+const CAMERA_STATIONS = [
+  "stage",
+  "bake",
+  "pack",
+] as const satisfies readonly StationId[];
 
 type LabelChoice = Readonly<{ mode: SceneLabelMode }>;
 
@@ -98,14 +111,14 @@ const labelChoices: readonly [LabelChoice, ...LabelChoice[]] = [
 ];
 
 /**
- * Camera and label controls for the 3D view, kept apart from time controls.
- * Like the floor plan's they are icons on one surface, and Recenter joins
- * them only once the camera has left its home view.
+ * The camera control of the 3D view, apart from the time controls: one bar
+ * of text buttons at the foot of the scene. "Whole floor" is the home view
+ * and "Top view" looks straight down; a station button moves the camera to
+ * that station. The labels and the tools of the room follow a rule.
  */
 export function SceneViewControls(props: Props): React.ReactNode {
   const ready = props.view.scene === "ready";
   const messages = useMessages(MESSAGES);
-  const topView = React.useRef<HTMLButtonElement>(null);
   const floorPlanId = React.useSyncExternalStore(
     floorPlanWorkspace.subscribePlan,
     floorPlanWorkspace.getActivePlan,
@@ -119,23 +132,77 @@ export function SceneViewControls(props: Props): React.ReactNode {
         labelChoices[0]
       ).mode
     ];
+  const home = !props.view.top && !props.view.cameraMoved;
   return (
     <div
-      className="workflow-scene-controls"
+      className="workflow-scene-controls workflow-camera-bar"
       role="group"
       aria-label={messages.view}
     >
-      {props.view.cameraMoved ? (
+      <button
+        type="button"
+        aria-pressed={home}
+        disabled={!ready}
+        onClick={props.actions.resetCamera}
+      >
+        {messages.wholeFloor}
+      </button>
+      <button
+        type="button"
+        aria-label={floorPlanText().cameras.top}
+        aria-pressed={props.view.top}
+        disabled={!ready}
+        onClick={props.actions.toggleCamera}
+      >
+        {floorPlanText().cameras.top}
+      </button>
+      {CAMERA_STATIONS.map((station) => (
         <button
+          key={station}
           type="button"
-          aria-label={messages.recenter}
-          data-tooltip={messages.recenter}
+          className="workflow-camera-station"
+          title={stationName(station)}
           disabled={!ready}
-          onClick={recenter.bind(null, props.actions, topView)}
+          onClick={props.actions.focusStation.bind(null, station)}
         >
-          <LocateFixed aria-hidden="true" />
+          {messages.stations[station]}
         </button>
-      ) : null}
+      ))}
+      <span className="station-camera-rule" aria-hidden="true" />
+      <ActionMenu
+        label={messages.labelDetail}
+        side="top"
+        align="end"
+        trigger={
+          <button
+            type="button"
+            className="workflow-labels-trigger"
+            disabled={!ready}
+            aria-label={messages.labelsNow(current.name)}
+            title={messages.labelsTooltip(current.name)}
+          >
+            {messages.labelsWord}
+          </button>
+        }
+        sections={[
+          {
+            id: "labels",
+            choice: props.view.labels,
+            items: labelChoices.map((choice) => ({
+              id: choice.mode,
+              label: messages.labels[choice.mode].name,
+              description: messages.labels[choice.mode].detail,
+              onSelect: props.actions.setLabels.bind(null, choice.mode),
+            })),
+            note: (
+              <>
+                <kbd>L</kbd> {messages.cycles} · <kbd>H</kbd> {messages.hides}
+              </>
+            ),
+          },
+        ]}
+      />
+      <span className="station-camera-rule" aria-hidden="true" />
       <div className="workflow-scene-control-group">
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />
@@ -191,61 +258,6 @@ export function SceneViewControls(props: Props): React.ReactNode {
             },
           ]}
         />
-        <button
-          type="button"
-          aria-label={messages.rotate}
-          data-tooltip={messages.rotateTooltip}
-          disabled={!ready}
-          onClick={() => {
-            window.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
-          }}
-        >
-          <RotateCw aria-hidden="true" />
-        </button>
-        <button
-          ref={topView}
-          type="button"
-          aria-label={floorPlanText().cameras.top}
-          data-tooltip={floorPlanText().cameras.top}
-          aria-pressed={props.view.top}
-          disabled={!ready}
-          onClick={props.actions.toggleCamera}
-        >
-          <Map aria-hidden="true" />
-        </button>
-        <ActionMenu
-          label={messages.labelDetail}
-          side="top"
-          align="end"
-          trigger={
-            <button
-              type="button"
-              className="workflow-labels-trigger"
-              disabled={!ready}
-              aria-label={messages.labelsNow(current.name)}
-              data-tooltip={messages.labelsTooltip(current.name)}
-            >
-              <Tags aria-hidden="true" />
-            </button>
-          }
-          sections={[
-            {
-              id: "labels",
-              choice: props.view.labels,
-              items: labelChoices.map((choice) => ({
-                id: choice.mode,
-                label: messages.labels[choice.mode].name,
-                description: messages.labels[choice.mode].detail,
-                onSelect: props.actions.setLabels.bind(null, choice.mode),
-              })),
-              note: (
-                <>
-                  <kbd>L</kbd> {messages.cycles} · <kbd>H</kbd> {messages.hides}
-                </>
-              ),
-            },
-          ]}
-        />
         {props.view.overviewAvailable ? (
           <button
             id={overviewToggleId}
@@ -262,17 +274,6 @@ export function SceneViewControls(props: Props): React.ReactNode {
       </div>
     </div>
   );
-}
-
-/** Recenter hides once the camera is home, so focus moves on to Top view. */
-function recenter(
-  actions: Props["actions"],
-  topView: React.RefObject<HTMLButtonElement | null>,
-  event: React.MouseEvent<HTMLButtonElement>,
-): void {
-  const focused = document.activeElement === event.currentTarget;
-  actions.resetCamera();
-  if (focused) topView.current?.focus();
 }
 
 /** The L shortcut steps through the same order as the menu. */

@@ -72,6 +72,7 @@ export type WorkflowSimulatorActions = Readonly<{
   seek(event: React.ChangeEvent<HTMLInputElement>): void;
   toggleCamera(): void;
   resetCamera(): void;
+  focusStation(station: StationId): void;
   setLabels(labels: SceneLabelMode): void;
   toggleMinimap(): void;
   toggleChrome(): void;
@@ -93,7 +94,11 @@ export type WorkflowSimulatorActionGroups = Readonly<{
   >;
   sceneView: Pick<
     WorkflowSimulatorActions,
-    "toggleCamera" | "resetCamera" | "setLabels" | "toggleMinimap"
+    | "toggleCamera"
+    | "resetCamera"
+    | "focusStation"
+    | "setLabels"
+    | "toggleMinimap"
   >;
   workflowInput: Pick<
     WorkflowSimulatorActions,

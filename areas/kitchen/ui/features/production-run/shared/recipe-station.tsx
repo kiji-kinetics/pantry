@@ -8,6 +8,7 @@ import { RECIPE_MESSAGES } from "../recipe-messages";
 import type { RecipeFrames } from "./playback-controller";
 import { Live, LiveText, useLive, useLiveEffect } from "./live";
 import type { LiveSource } from "./live-value";
+import "./camera-bar.css";
 import "./recipe-station.css";
 
 /** The Three.js scene of a recipe station. */

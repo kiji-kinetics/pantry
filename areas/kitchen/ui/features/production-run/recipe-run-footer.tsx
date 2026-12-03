@@ -1,7 +1,8 @@
 import React from "react";
 import { formatSeconds, stageName, type RecipeClock } from "./recipe-workflow";
-import { LiveText, useLive, useLiveEffect } from "./shared/live";
-import { sameItems, type LiveSource } from "./shared/live-value";
+import { LiveText, useLiveEffect } from "./shared/live";
+import type { LiveSource } from "./shared/live-value";
+import { StageRail, type RailStage } from "./shared/stage-rail";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { RECIPE_MESSAGES } from "./recipe-messages";
 
@@ -34,18 +35,13 @@ type Props = Readonly<{
 
 /**
  * The run bar of a recipe workspace: the run control, the simulation clock
- * and the stage rail. The clock text, the fill of each stage and the playhead
- * follow the playback clock by DOM writes; a stage renders again only when
- * its phase changes.
+ * and the stage rail. The clock text follows the playback clock by DOM
+ * writes.
  */
 export function RecipeRunFooter(props: Props): React.ReactNode {
   const { clock, stages } = props;
   const messages = useMessages(RECIPE_MESSAGES).bar;
-  const phases = useLive(
-    clock,
-    (value) => stages.map(stagePhase.bind(null, props.completed, value.timeS)),
-    sameItems,
-  );
+  const rail = React.useMemo(() => stages.map(railStage), [stages]);
   return (
     <footer className="factory-bottom">
       <div className="factory-playback">
@@ -71,11 +67,12 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
           }
           summary={props.summary}
         />
-        <RunRail
-          clock={clock}
-          stages={stages}
-          phases={phases}
+        <StageRail
+          source={clock}
+          seconds={clockSeconds}
+          stages={rail}
           completed={props.completed}
+          label={messages.stages}
           seek={props.seek}
         />
         {props.actions !== undefined &&
@@ -127,99 +124,25 @@ export function RunStatus(
   );
 }
 
-/**
- * The stage rail: one track for the whole run. A stage takes its share of
- * the run, fills as the clock moves through it, and a press seeks to its
- * start. The playhead stands at the clock.
- */
-function RunRail(
-  props: Readonly<{
-    clock: LiveSource<RecipeClock>;
-    stages: readonly Stage[];
-    phases: readonly string[];
-    completed: boolean;
-    seek(timeS: number): void;
-  }>,
-): React.ReactNode {
-  const rail = React.useRef<HTMLDivElement>(null);
-  const head = React.useRef<HTMLSpanElement>(null);
-  const messages = useMessages(RECIPE_MESSAGES).bar;
-  useLiveEffect(props.clock, (clock) => {
-    const node = rail.current;
-    if (node === null || node.offsetWidth === 0) return;
-    const cells = node.querySelectorAll<HTMLElement>(":scope > button");
-    // Read each box first, then write, so a frame measures the layout once.
-    const boxes = Array.from(cells, (cell) => ({
-      left: cell.offsetLeft,
-      width: cell.offsetWidth,
-    }));
-    let headPx = 0;
-    props.stages.forEach((stage, index) => {
-      const cell = cells[index];
-      const box = boxes[index];
-      if (cell === undefined || box === undefined) return;
-      const share = props.completed ? 1 : stageShare(stage, clock.timeS);
-      cell.style.setProperty("--stage-fill", `${(share * 100).toFixed(2)}%`);
-      if (share > 0) headPx = box.left + share * box.width;
-    });
-    if (head.current !== null)
-      head.current.style.left = `${((headPx / node.offsetWidth) * 100).toFixed(3)}%`;
-  });
-  if (props.stages.length === 0) return <span className="factory-rail" />;
-  return (
-    <div
-      ref={rail}
-      className="factory-rail"
-      role="group"
-      aria-label={messages.stages}
-    >
-      {props.stages.map((stage, index) => {
-        const [phase, active] = (props.phases[index] ?? "reserved:").split(":");
-        const { number, name } = stageName(stage.label, index);
-        return (
-          <button
-            key={stage.id}
-            type="button"
-            data-phase={phase}
-            aria-current={active === "active" ? "step" : undefined}
-            aria-label={`${number} · ${name}`}
-            title={`${name} · ${formatSeconds(stage.startS)}–${formatSeconds(stage.endS)} s`}
-            style={{ flexGrow: Math.max(0.01, stage.endS - stage.startS) }}
-            onClick={props.seek.bind(null, stage.startS)}
-          >
-            <span className="factory-rail-label">
-              <b>{number}</b>
-              <span>{name}</span>
-            </span>
-          </button>
-        );
-      })}
-      <span ref={head} className="factory-rail-head" aria-hidden="true" />
-    </div>
-  );
+function clockSeconds(clock: RecipeClock): number {
+  return clock.timeS;
 }
 
-/** The share of a stage that the clock has passed, from 0 to 1. */
-function stageShare(stage: Stage, timeS: number): number {
-  const lengthS = stage.endS - stage.startS;
-  if (lengthS <= 0) return timeS >= stage.endS ? 1 : 0;
-  return Math.max(0, Math.min(1, (timeS - stage.startS) / lengthS));
+/** A stage of the recipe on the rail, with its time span under the pointer. */
+function railStage(stage: Stage, index: number): RailStage {
+  const { number, name } = stageName(stage.label, index);
+  return {
+    id: stage.id,
+    number,
+    name,
+    startS: stage.startS,
+    endS: stage.endS,
+    title: `${name} · ${formatSeconds(stage.startS)}–${formatSeconds(stage.endS)} s`,
+  };
 }
 
 function committedText(clock: RecipeClock): string {
   return clock.timeS.toFixed(2);
-}
-
-/** The span phase and the pressed state of a stage, as one comparable key. */
-function stagePhase(completed: boolean, timeS: number, stage: Stage): string {
-  const active = timeS >= stage.startS && timeS < stage.endS;
-  const phase =
-    completed || timeS >= stage.endS
-      ? "completed"
-      : active
-        ? "active"
-        : "reserved";
-  return `${phase}:${active ? "active" : ""}`;
 }
 
 /**

@@ -21,44 +21,8 @@
   width: max-content;
   max-width: calc(var(--camera-room) - 24px);
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  background: var(--paper);
-  border: 1px solid var(--hairline);
-  border-radius: var(--pantry-radius-card, 12px);
-  box-shadow: var(--shadow-card);
 }
-:is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar)
-  button:not(:where(.pantry-select-trigger)) {
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--pantry-radius-control, 8px);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-:is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar)
-  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--ink);
-}
-/* A rule between the camera presets and the appearance control. */
-.station-camera-rule {
-  align-self: center;
-  width: 1px;
-  height: 16px;
-  margin-inline: 4px;
-  background: var(--border);
-}
+/* The look of the control is in camera-bar.css. */
 .station-card {
   position: absolute;
   inset: 12px auto auto 12px;

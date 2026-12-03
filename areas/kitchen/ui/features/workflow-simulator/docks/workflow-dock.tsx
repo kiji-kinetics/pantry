@@ -218,6 +218,7 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
         <div className="production-menu-track" data-depth={depth}>
           <div className="production-menu-page" data-active={depth === 0}>
             <WorkflowCatalog
+              current="financier-morning"
               rows={[
                 {
                   id: "rehearsal-production",

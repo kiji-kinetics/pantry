@@ -165,6 +165,7 @@ import { useLanguage } from "@kiji-kinetics/ui/language";
 import type { Language } from "@kiji-kinetics/std/language";
 
 import "./styles.css";
+import "./floor-frame.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type Props = {
@@ -2774,6 +2775,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       sceneView: {
         toggleCamera: this.toggleCamera,
         resetCamera: this.resetCamera.bind(this),
+        focusStation: this.sceneController.focusStation.bind(
+          this.sceneController,
+        ),
         setLabels: this.setLabels.bind(this),
         toggleMinimap: this.toggleMinimap,
       },

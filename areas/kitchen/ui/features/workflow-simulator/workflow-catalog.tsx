@@ -2,7 +2,6 @@ import React from "react";
 import {
   Blend,
   Bot,
-  ChevronRight,
   Coffee,
   CookingPot,
   Croissant,
@@ -15,6 +14,7 @@ import {
   Leaf,
   Milk,
   Repeat,
+  Search,
   Store,
   Sunrise,
   Wrench,
@@ -70,7 +70,7 @@ type EntryText = Readonly<{
   name: string;
   /** One line under the name: what the workflow does. */
   does: string;
-  /** A short note at the end of the row: the main equipment. */
+  /** The main equipment. The search reads it; the row does not show it. */
   kit?: string;
   /** The tag of a shift row, which tells a loop, a shift and the saved runs apart. */
   tag?: string;
@@ -87,6 +87,9 @@ const MESSAGES = defineMessages({
       shift: "Shifts",
     } satisfies Record<CatalogKind, string>,
     all: "All",
+    search: "Search recipes",
+    noMatch: "No recipe matches this search.",
+    showing: "Showing",
     workflowKinds: "Workflow kinds",
     workflows: (count: number) =>
       count === 1 ? "1 workflow" : `${count} workflows`,
@@ -186,6 +189,9 @@ const MESSAGES = defineMessages({
       shift: "シフト",
     },
     all: "すべて",
+    search: "レシピを検索",
+    noMatch: "この検索に合うレシピはありません。",
+    showing: "表示中",
     workflowKinds: "ワークフローの種類",
     workflows: (count) => `${count}件のワークフロー`,
     entries: {
@@ -412,48 +418,72 @@ export type CatalogRow = Readonly<{
 }>;
 
 /**
- * The Workflow catalog: a filter for each kind of workflow with its count, on
- * one row, then a group for each kind shown: its name, then a framed list of
- * rows. A row has a picture, the name, what the workflow does, and at its end
- * the main equipment or, for a shift, a tag. All shows every group. The
- * Workflow panel of the floor plan and the production workspace share it.
+ * The Workflow catalog: a search field and a filter for each kind of workflow
+ * with its count, which stay in view, then a group for each kind shown: its
+ * name, then its rows. A row has a picture, the name and what the workflow
+ * does, and a shift row has a tag. The row of the workflow on screen has the
+ * "Showing" mark. The search reads the name, what the workflow does and its
+ * main equipment. The Workflow panel of the floor plan and the production
+ * workspace share it.
  */
 export function WorkflowCatalog(
-  props: Readonly<{ rows: readonly CatalogRow[] }>,
+  props: Readonly<{
+    rows: readonly CatalogRow[];
+    /** The workflow that the page shows now. */
+    current?: CatalogEntryId;
+  }>,
 ): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const [kind, setKind] = React.useState<CatalogKind | "all">("all");
+  const [query, setQuery] = React.useState("");
   const headingPrefix = React.useId();
+  const found = matchingRows(props.rows, query, messages.entries);
+  const groups = KINDS.filter((group) => kind === "all" || group === kind)
+    .map((group) => ({ group, rows: rowsOfKind(found, group) }))
+    .filter((entry) => entry.rows.length > 0);
   return (
     <div className="workflow-catalog">
-      <div
-        className="workflow-catalog-filters"
-        role="group"
-        aria-label={messages.workflowKinds}
-      >
-        <CatalogFilter
-          label={messages.all}
-          count={props.rows.length}
-          pressed={kind === "all"}
-          select={() => setKind("all")}
-        />
-        {KINDS.map((group) => {
-          const count = rowsOfKind(props.rows, group).length;
-          return count === 0 ? null : (
-            <CatalogFilter
-              key={group}
-              label={messages.kinds[group]}
-              count={count}
-              pressed={kind === group}
-              select={() => setKind(group)}
-            />
-          );
-        })}
+      <div className="workflow-catalog-tools">
+        <label className="workflow-catalog-search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            placeholder={messages.search}
+            aria-label={messages.search}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+          />
+        </label>
+        <div
+          className="workflow-catalog-filters"
+          role="group"
+          aria-label={messages.workflowKinds}
+        >
+          <CatalogFilter
+            label={messages.all}
+            count={found.length}
+            pressed={kind === "all"}
+            select={() => setKind("all")}
+          />
+          {KINDS.map((group) =>
+            rowsOfKind(props.rows, group).length === 0 ? null : (
+              <CatalogFilter
+                key={group}
+                label={messages.kinds[group]}
+                count={rowsOfKind(found, group).length}
+                pressed={kind === group}
+                select={() => setKind(group)}
+              />
+            ),
+          )}
+        </div>
       </div>
-      {KINDS.filter((group) => kind === "all" || group === kind).map(
-        (group) => {
-          const rows = rowsOfKind(props.rows, group);
-          if (rows.length === 0) return null;
+      {groups.length === 0 ? (
+        <p className="workflow-catalog-empty" role="status">
+          {messages.noMatch}
+        </p>
+      ) : (
+        groups.map(({ group, rows }) => {
           const headingId = `${headingPrefix}-${group}`;
           return (
             <section
@@ -462,10 +492,10 @@ export function WorkflowCatalog(
               aria-labelledby={headingId}
             >
               <h4 id={headingId}>{messages.kinds[group]}</h4>
-              <CatalogRows rows={rows} />
+              <CatalogRows rows={rows} current={props.current} />
             </section>
           );
-        },
+        })
       )}
     </div>
   );
@@ -476,6 +506,23 @@ function rowsOfKind(
   kind: CatalogKind,
 ): readonly CatalogRow[] {
   return rows.filter((row) => CATALOG[row.id].kind === kind);
+}
+
+/** The rows whose name, purpose or equipment holds each word of the search. */
+function matchingRows(
+  rows: readonly CatalogRow[],
+  query: string,
+  entries: Readonly<Record<CatalogEntryId, EntryText>>,
+): readonly CatalogRow[] {
+  const words = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
+  if (words.length === 0) return rows;
+  return rows.filter((row) => {
+    const text = entries[row.id];
+    const haystack = [text.name, row.fact ?? text.does, text.kit, text.tag]
+      .join(" ")
+      .toLocaleLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
 }
 
 function CatalogFilter(
@@ -500,9 +547,10 @@ function CatalogFilter(
 }
 
 function CatalogRows(
-  props: Readonly<{ rows: readonly CatalogRow[] }>,
+  props: Readonly<{ rows: readonly CatalogRow[]; current?: CatalogEntryId }>,
 ): React.ReactNode {
-  const entries = useMessages(MESSAGES).entries;
+  const messages = useMessages(MESSAGES);
+  const entries: Readonly<Record<CatalogEntryId, EntryText>> = messages.entries;
   return (
     <ul className="workflow-catalog-rows">
       {props.rows.map((row) => {
@@ -513,6 +561,7 @@ function CatalogRows(
             <button
               type="button"
               className="workflow-catalog-row"
+              aria-current={row.id === props.current ? "true" : undefined}
               onClick={row.open}
             >
               {/* The name comes first for a screen reader and for a journey
@@ -522,12 +571,13 @@ function CatalogRows(
                 <span>{row.fact ?? text.does}</span>
               </span>
               <CatalogPicture entry={entry} />
-              {text.tag !== undefined ? (
+              {row.id === props.current ? (
+                <span className="workflow-catalog-showing">
+                  {messages.showing}
+                </span>
+              ) : text.tag !== undefined ? (
                 <span className="workflow-catalog-tag">{text.tag}</span>
-              ) : text.kit !== undefined ? (
-                <span className="workflow-catalog-kit">{text.kit}</span>
               ) : null}
-              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </li>
         );
@@ -561,7 +611,7 @@ function CatalogPicture(
       aria-hidden="true"
     >
       {shown === null ? (
-        <Icon size={18} />
+        <Icon size={20} />
       ) : (
         <img
           src={shown}

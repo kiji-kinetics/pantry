@@ -10,7 +10,7 @@ import {
   ChevronDown,
   Eye,
   SlidersHorizontal,
-  ScanSearch,
+  PanelRight,
   SquareDashed,
 } from "lucide-react";
 import { SimulatorCanvasChrome } from "./canvas-chrome";
@@ -49,6 +49,7 @@ const MESSAGES = defineMessages({
     late: (late: number) => `${late} late ↗`,
     panels: "Simulator panels",
     recipes: "Recipes",
+    allRecipes: "All recipes",
     inputs: "Inputs",
     floorPlan: "Floor plan",
     moreTools: "More simulator tools",
@@ -81,6 +82,7 @@ const MESSAGES = defineMessages({
     late: (late) => `遅れ${late}件 ↗`,
     panels: "シミュレーターのパネル",
     recipes: "レシピ",
+    allRecipes: "すべてのレシピ",
     inputs: "条件",
     floorPlan: "間取り図",
     moreTools: "シミュレーターのその他の操作",
@@ -378,16 +380,29 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     return (
       <header className="workflow-topbar" data-compact={compact}>
         <div className="workflow-topbar-row">
-          {/* The name and its arrow are the workflow picker. The arrow is the
-              button, with the name "Workflow" for a screen reader; a press
-              on the name does the same. */}
+          {/* The header reads as a path: Simulator / Recipes / the shift.
+              "Recipes" opens the list of recipes, robots and shifts, and a
+              press on the name does the same. The arrow, with the name
+              "Workflow", stays for a journey that opens the list by it. */}
           <div className="workflow-title-picker">
+            <button
+              type="button"
+              className="workflow-crumb"
+              aria-label={messages.allRecipes}
+              aria-expanded={dock === "workflow"}
+              aria-controls="workflow-dock-workflow"
+              onClick={this.toggleWorkflowDock.bind(this)}
+            >
+              {messages.recipes}
+            </button>
             <h1 title={title} onClick={this.toggleWorkflowDock.bind(this)}>
               {title}
             </h1>
             <button
               id="workflow-toggle-workflow"
-              className="workflow-title-arrow"
+              className="workflow-title-arrow production-sr-alias"
+              style={{ right: "12px" }}
+              tabIndex={-1}
               aria-label={messages.workflow}
               title={messages.chooseWorkflow}
               aria-expanded={dock === "workflow"}
@@ -410,6 +425,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               {messages.late(result.late)}
             </button>
           )}
+          {!this.props.view.recording.open && <SimulatorHistoryControls />}
           <nav aria-label={messages.panels}>
             <button
               type="button"
@@ -426,11 +442,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               <SlidersHorizontal size={15} aria-hidden="true" />,
               false,
               true,
-            )}
-            {this.renderDockToggle(
-              "inspector",
-              words.details,
-              <ScanSearch size={15} aria-hidden="true" />,
             )}
             {this.renderDockToggle(
               "floorPlan",
@@ -505,8 +516,12 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                 },
               ]}
             />
+            {this.renderDockToggle(
+              "inspector",
+              words.details,
+              <PanelRight size={15} aria-hidden="true" />,
+            )}
           </nav>
-          {!this.props.view.recording.open && <SimulatorHistoryControls />}
         </div>
       </header>
     );

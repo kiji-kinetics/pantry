@@ -13,9 +13,8 @@ import {
   ChartGantt,
   ChevronUp,
   ChevronDown,
-  Minimize2,
-  Maximize2,
 } from "lucide-react";
+import { financierOperations } from "@kiji-kinetics/bakery-model/bakery";
 
 import {
   batchAt,
@@ -35,7 +34,15 @@ import {
   type HumanResource,
   type Run,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
+import {
+  operationTask,
+  selectionContext,
+} from "@kiji-kinetics/production-simulation/simulator/selection";
+import {
+  StageRail,
+  type RailStage,
+} from "../../production-run/shared/stage-rail";
+import { PlaybackTimeContext } from "../simulator-playback";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { PlaybackView } from "../simulator-state";
 import { TimelineTrack, WorkerTimelineTrack } from "../timeline";
@@ -72,10 +79,7 @@ const MESSAGES = defineMessages({
     playbackSpeed: "Playback speed",
     timeline: "Timeline",
     productionTimeline: "Production timeline",
-    expandPlayback: "Expand playback",
-    collapsePlayback: "Collapse playback",
-    expand: "Expand",
-    collapse: "Collapse",
+    batchStages: (batch: string) => `Stages of ${batch}`,
     timelineView: "Timeline view",
     batches: "Batches",
     workers: "Workers",
@@ -133,10 +137,7 @@ const MESSAGES = defineMessages({
     playbackSpeed: "再生速度",
     timeline: "タイムライン",
     productionTimeline: "製造タイムライン",
-    expandPlayback: "再生バーを広げる",
-    collapsePlayback: "再生バーをたたむ",
-    expand: "広げる",
-    collapse: "たたむ",
+    batchStages: (batch) => `${batch}の工程`,
     timelineView: "タイムラインの表示",
     batches: "バッチ",
     workers: "作業者",
@@ -214,6 +215,11 @@ type Props = Readonly<{
   actions: PlaybackActions;
 }>;
 
+/**
+ * The run bar of the floor: the run control, the clock, the stage rail of the
+ * batch that the person follows, and the step and timeline controls. The
+ * timeline opens over the bar.
+ */
 export function PlaybackDock(props: Props): React.ReactNode {
   const state = props.state;
   const messages = useMessages(MESSAGES);
@@ -221,152 +227,13 @@ export function PlaybackDock(props: Props): React.ReactNode {
   const [timelineTab, setTimelineTab] = React.useState<
     "batches" | "workers" | "equipment"
   >("batches");
-  const [collapsed, setCollapsed] = React.useState(false);
-  React.useEffect(() => {
-    if (props.timelineOpen) {
-      setCollapsed(false);
-    }
-  }, [props.timelineOpen]);
-  const timelineVisible = !collapsed && props.timelineOpen;
+  const timelineVisible = props.timelineOpen;
   const workerTasks = React.useMemo(
     () => workerTaskItems(props.run, messages),
     [props.run, messages],
   );
   return (
-    <footer className="workflow-playback" data-collapsed={collapsed}>
-      <div className="workflow-playback-controls">
-        <div className="workflow-playback-clock">
-          <PlaybackTimeText
-            as="output"
-            aria-label={messages.simulatedTime}
-            aria-live="off"
-            text={clock}
-          />
-          {!collapsed && (
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                delay={200}
-                render={
-                  <p className="workflow-caption" role="status" tabIndex={0} />
-                }
-              >
-                {sceneCaption(state)}
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Positioner
-                  side="top"
-                  align="start"
-                  sideOffset={8}
-                  collisionPadding={12}
-                  className="console-sidebar-tooltip-positioner"
-                >
-                  <Tooltip.Popup className="console-sidebar-tooltip workflow-caption-popover">
-                    {sceneCaption(state)}
-                  </Tooltip.Popup>
-                </Tooltip.Positioner>
-              </Tooltip.Portal>
-            </Tooltip.Root>
-          )}
-        </div>
-        <div
-          className="workflow-playback-transport"
-          role="group"
-          aria-label={messages.playbackControls}
-        >
-          <PlaybackToggle
-            playing={state.playback === "playing"}
-            playLabel={messages.playShift}
-            pauseLabel={words.pause}
-            onToggle={props.actions.togglePlay}
-          />
-          {!collapsed && (
-            <>
-              <button onClick={props.actions.nextEvent}>
-                <StepForward aria-hidden="true" />
-                {messages.nextEvent}
-              </button>
-              <button
-                className="workflow-playback-restart"
-                aria-label={words.restart}
-                data-tooltip={messages.restartShift}
-                onClick={props.actions.restart}
-              >
-                <RotateCcw aria-hidden="true" />
-              </button>
-              <ActionMenu
-                label={messages.playbackSpeed}
-                side="top"
-                align="end"
-                trigger={
-                  <button type="button" className="workflow-playback-speed">
-                    <span>{words.speed}</span>
-                    <span>{state.speed}×</span>
-                    <ChevronDown aria-hidden="true" />
-                  </button>
-                }
-                sections={[
-                  {
-                    id: "speed",
-                    choice: String(state.speed),
-                    items: [30, 120].map((speed) => ({
-                      id: String(speed),
-                      label: `${speed}×`,
-                      onSelect: props.actions.changeSpeed.bind(null, speed),
-                    })),
-                  },
-                ]}
-              />
-            </>
-          )}
-        </div>
-        <div
-          className="workflow-playback-views"
-          role="group"
-          aria-label={messages.timeline}
-        >
-          {!collapsed && (
-            <button
-              id="workflow-toggle-timeline"
-              aria-expanded={props.timelineOpen}
-              aria-controls="workflow-dock-timeline"
-              onClick={props.actions.toggleDock.bind(null, "timeline")}
-            >
-              <ChartGantt aria-hidden="true" />
-              {messages.productionTimeline}{" "}
-              {props.timelineOpen ? (
-                <ChevronDown aria-hidden="true" />
-              ) : (
-                <ChevronUp aria-hidden="true" />
-              )}
-            </button>
-          )}
-          <button
-            id="workflow-toggle-playback-collapse"
-            type="button"
-            className="workflow-playback-collapse"
-            aria-expanded={!collapsed}
-            aria-label={
-              collapsed ? messages.expandPlayback : messages.collapsePlayback
-            }
-            data-tooltip={
-              collapsed ? messages.expandPlayback : messages.collapsePlayback
-            }
-            onClick={() => setCollapsed((prev) => !prev)}
-          >
-            {collapsed ? (
-              <>
-                <Maximize2 aria-hidden="true" />
-                <span>{messages.expand}</span>
-              </>
-            ) : (
-              <>
-                <Minimize2 aria-hidden="true" />
-                <span>{messages.collapse}</span>
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+    <footer className="workflow-playback">
       <section
         id="workflow-dock-timeline"
         className="workflow-timeline-drawer"
@@ -479,8 +346,172 @@ export function PlaybackDock(props: Props): React.ReactNode {
           />
         )}
       </section>
+      <div className="workflow-playback-controls">
+        <div
+          className="workflow-playback-transport"
+          role="group"
+          aria-label={messages.playbackControls}
+        >
+          <PlaybackToggle
+            playing={state.playback === "playing"}
+            playLabel={messages.playShift}
+            pauseLabel={words.pause}
+            onToggle={props.actions.togglePlay}
+          />
+          <button
+            className="workflow-playback-restart"
+            aria-label={words.restart}
+            data-tooltip={messages.restartShift}
+            onClick={props.actions.restart}
+          >
+            <RotateCcw aria-hidden="true" />
+          </button>
+        </div>
+        <div className="workflow-playback-clock">
+          <PlaybackTimeText
+            as="output"
+            aria-label={messages.simulatedTime}
+            aria-live="off"
+            text={clock}
+          />
+          <Tooltip.Root>
+            <Tooltip.Trigger
+              delay={200}
+              render={
+                <p className="workflow-caption" role="status" tabIndex={0} />
+              }
+            >
+              {sceneCaption(state)}
+            </Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner
+                side="top"
+                align="start"
+                sideOffset={8}
+                collisionPadding={12}
+                className="console-sidebar-tooltip-positioner"
+              >
+                <Tooltip.Popup className="console-sidebar-tooltip workflow-caption-popover">
+                  {sceneCaption(state)}
+                </Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        </div>
+        <ShiftRail {...props} />
+        <div className="workflow-playback-views">
+          <ActionMenu
+            label={messages.playbackSpeed}
+            side="top"
+            align="end"
+            trigger={
+              <button type="button" className="workflow-playback-speed">
+                <span>{words.speed}</span>
+                <span>{state.speed}×</span>
+                <ChevronDown aria-hidden="true" />
+              </button>
+            }
+            sections={[
+              {
+                id: "speed",
+                choice: String(state.speed),
+                items: [30, 120].map((speed) => ({
+                  id: String(speed),
+                  label: `${speed}×`,
+                  onSelect: props.actions.changeSpeed.bind(null, speed),
+                })),
+              },
+            ]}
+          />
+          <button onClick={props.actions.nextEvent}>
+            <StepForward aria-hidden="true" />
+            {messages.nextEvent}
+          </button>
+          <button
+            id="workflow-toggle-timeline"
+            aria-expanded={props.timelineOpen}
+            aria-controls="workflow-dock-timeline"
+            onClick={props.actions.toggleDock.bind(null, "timeline")}
+          >
+            <ChartGantt aria-hidden="true" />
+            {messages.timeline}{" "}
+            {props.timelineOpen ? (
+              <ChevronDown aria-hidden="true" />
+            ) : (
+              <ChevronUp aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
     </footer>
   );
+}
+
+/**
+ * The stages of the batch that the person follows, on the clock of the
+ * shift: one stage for each station, from the first step there to the last.
+ * A press goes to the start of the stage.
+ */
+function ShiftRail(props: Props): React.ReactNode {
+  const { run, state } = props;
+  const messages = useMessages(MESSAGES);
+  const time = React.useContext(PlaybackTimeContext);
+  const batch =
+    selectionContext(run, state.selection, state.time).batch ?? run.batches[0];
+  // The steps and their times change with the followed batch.
+  const steps = financierOperations.flatMap((item) => {
+    const task = operationTask(
+      run,
+      state.selection,
+      state.time,
+      item.operation,
+    );
+    return task === null ? [] : [{ station: item.station, task }];
+  });
+  const stages: RailStage[] = [];
+  for (const step of steps) {
+    const last = stages[stages.length - 1];
+    if (last !== undefined && last.id === step.station) {
+      stages[stages.length - 1] = {
+        ...last,
+        endS: step.task.end,
+        title: stageTitle(last.name, last.startS, step.task.end),
+      };
+      continue;
+    }
+    const name = stationName(step.station);
+    stages.push({
+      id: step.station,
+      number: String(stages.length + 1),
+      name,
+      startS: step.task.start,
+      endS: step.task.end,
+      title: stageTitle(name, step.task.start, step.task.end),
+    });
+  }
+  if (batch === undefined) return null;
+  return (
+    <StageRail
+      source={time}
+      seconds={sameSeconds}
+      stages={stages}
+      completed={false}
+      even
+      label={messages.batchStages(batchName(run, batch.id))}
+      seek={(timeS) => {
+        const step = steps.find((item) => item.task.start === timeS);
+        if (step !== undefined) props.actions.seekInterval(step.task);
+      }}
+    />
+  );
+}
+
+function sameSeconds(seconds: number): number {
+  return seconds;
+}
+
+function stageTitle(name: string, startS: number, endS: number): string {
+  return `${name} · ${clock(startS).slice(0, 5)}–${clock(endS).slice(0, 5)}`;
 }
 
 function selectWorkerTask(props: Props, value: string | null): void {

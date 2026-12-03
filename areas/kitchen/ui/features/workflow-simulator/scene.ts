@@ -186,6 +186,22 @@ function paletteColor(index: number): string {
   return colors[index % colors.length] ?? colors[0];
 }
 
+/** The floor fills the width of a viewport of this aspect. */
+const FLOOR_ASPECT = 1.6;
+
+/**
+ * The vertical field of view for a viewport. A panel beside the scene, or a
+ * phone, makes the viewport narrow: the view then keeps its width, so the
+ * whole floor stays in it.
+ */
+function fittedFov(aspect: number): number {
+  if (aspect >= FLOOR_ASPECT) return CAMERA_FOV;
+  const half =
+    Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2)) *
+    (FLOOR_ASPECT / aspect);
+  return THREE.MathUtils.radToDeg(Math.atan(half) * 2);
+}
+
 export class BakeryScene {
   private readonly scene = new THREE.Scene();
   private readonly renderer: THREE.WebGLRenderer;
@@ -1259,6 +1275,12 @@ export class BakeryScene {
     }
     return false;
   }
+  /** Moves the camera to a station; the view direction stays as it is. */
+  focusStation(id: StationId): void {
+    const model = this.stationModels.get(id);
+    if (model !== undefined)
+      this.focusBounds(new THREE.Box3().setFromObject(model));
+  }
   resetView(): void {
     this.camera.zoom = 1;
     this.camera.position.copy(angledCamera);
@@ -1744,6 +1766,7 @@ export class BakeryScene {
     // Hidden and settled: allocate the final buffer before the fade-in.
     if (layoutMotionResizing()) this.canvasResize.flush();
     this.camera.aspect = aspect;
+    this.camera.fov = fittedFov(aspect);
     this.camera.updateProjectionMatrix();
     this.render();
     // Hidden and settled: finish the GPU work now, not during the fade-in.

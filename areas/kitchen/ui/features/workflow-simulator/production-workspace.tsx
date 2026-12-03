@@ -147,6 +147,8 @@ const WORKSPACE_TEXT = defineMessages({
     production: "Multi-batch production",
     workflow: "Workflow",
     chooseWorkflow: "Choose a workflow",
+    recipes: "Recipes",
+    allRecipes: "All recipes",
     views: "Production workcell views",
     editTrays: "Edit trays",
     editScenario: "Edit scenario",
@@ -155,9 +157,6 @@ const WORKSPACE_TEXT = defineMessages({
       "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
     resizeWidth: "Resize panel width",
     resizeWidthHint: "Drag to resize width (double-click to reset)",
-    resizeHeight: "Resize panel height",
-    resizeHeightHint: "Drag to resize height (double-click to reset)",
-    resizeHint: "Drag to resize panel (double-click to reset)",
     playProduction: "Play production",
     unfinished: (count: number) => `${count} unfinished`,
     productionTime: "Production time",
@@ -184,6 +183,8 @@ const WORKSPACE_TEXT = defineMessages({
     production: "複数バッチの製造",
     workflow: "ワークフロー",
     chooseWorkflow: "ワークフローを選ぶ",
+    recipes: "レシピ",
+    allRecipes: "すべてのレシピ",
     views: "製造ワークセルの表示",
     editTrays: "天板を編集",
     editScenario: "シナリオを編集",
@@ -192,9 +193,6 @@ const WORKSPACE_TEXT = defineMessages({
       "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
     resizeWidth: "パネルの幅を変更",
     resizeWidthHint: "ドラッグで幅を変更 (ダブルクリックで元に戻す)",
-    resizeHeight: "パネルの高さを変更",
-    resizeHeightHint: "ドラッグで高さを変更 (ダブルクリックで元に戻す)",
-    resizeHint: "ドラッグでパネルの大きさを変更 (ダブルクリックで元に戻す)",
     playProduction: "製造を再生",
     unfinished: (count) => `未完了${count}件`,
     productionTime: "製造の時刻",
@@ -299,7 +297,6 @@ type RehearsalAuthoring = Readonly<{
   activeBatchId: string | null;
   panelHidden: boolean;
   panelWidth: number | null;
-  panelHeight: number | null;
   menuHistory: readonly MenuSnapshot[];
   transitionDirection: "forward" | "back";
 }>;
@@ -333,7 +330,6 @@ export class ProductionWorkspace extends React.Component<
     activeBatchId: null,
     panelHidden: false,
     panelWidth: null,
-    panelHeight: null,
     menuHistory: [],
     transitionDirection: "forward",
   };
@@ -527,49 +523,32 @@ export class ProductionWorkspace extends React.Component<
       transitionDirection: "forward",
     });
   }
-  private startPanelResize(
-    axis: "x" | "y" | "xy",
-    event: React.PointerEvent<HTMLDivElement>,
-  ): void {
+  /** The panel is a column of the frame; a person changes its width. */
+  private startPanelResize(event: React.PointerEvent<HTMLDivElement>): void {
     if (event.button !== 0) return;
     const panelEl = this.panelBox.current;
     if (panelEl === null) return;
     event.preventDefault();
     event.stopPropagation();
-    const rect = panelEl.getBoundingClientRect();
     const startX = event.clientX;
-    const startY = event.clientY;
-    const startWidth = rect.width;
-    const startHeight = rect.height;
-    const target = event.currentTarget;
-    const pointerId = event.pointerId;
+    const startWidth = panelEl.getBoundingClientRect().width;
+    // The panel of the details is at the end: a pull to the start widens it.
+    const direction = panelEl.matches('[data-side="end"]') ? -1 : 1;
     try {
-      target.setPointerCapture(pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic pointer events may not support capture.
     }
     const onMove = (moveEvent: PointerEvent): void => {
-      const nextWidth =
-        axis === "x" || axis === "xy"
-          ? Math.max(
-              340,
-              Math.min(
-                window.innerWidth - 24,
-                Math.round(startWidth + (moveEvent.clientX - startX)),
-              ),
-            )
-          : this.state.panelWidth;
-      const nextHeight =
-        axis === "y" || axis === "xy"
-          ? Math.max(
-              220,
-              Math.min(
-                window.innerHeight - 130,
-                Math.round(startHeight + (moveEvent.clientY - startY)),
-              ),
-            )
-          : this.state.panelHeight;
-      this.setState({ panelWidth: nextWidth, panelHeight: nextHeight });
+      this.setState({
+        panelWidth: Math.max(
+          340,
+          Math.min(
+            window.innerWidth * 0.6,
+            Math.round(startWidth + direction * (moveEvent.clientX - startX)),
+          ),
+        ),
+      });
     };
     const onEnd = (): void => {
       window.removeEventListener("pointermove", onMove);
@@ -581,7 +560,7 @@ export class ProductionWorkspace extends React.Component<
     window.addEventListener("pointercancel", onEnd);
   }
   private resetPanelSize(): void {
-    this.setState({ panelWidth: null, panelHeight: null });
+    this.setState({ panelWidth: null });
   }
   private toggleCamera(): void {
     this.props.controlView({
@@ -1602,6 +1581,14 @@ export class ProductionWorkspace extends React.Component<
             {/* The name and its arrow are the workflow picker, as in the bar
                 of the shift. The arrow is the button named "Workflow". */}
             <div className="workflow-title-picker">
+              <button
+                type="button"
+                className="workflow-crumb"
+                aria-label={text.allRecipes}
+                onClick={this.selectPanel.bind(this, "workflow")}
+              >
+                {text.recipes}
+              </button>
               <h2
                 ref={this.heading}
                 tabIndex={-1}
@@ -1683,20 +1670,16 @@ export class ProductionWorkspace extends React.Component<
           className="production-panel"
           data-panel={activePanel}
           hidden={this.state.panelHidden}
-          style={{
-            ...(this.state.panelWidth !== null
-              ? {
-                  width: `${this.state.panelWidth}px`,
-                  maxWidth: "calc(100vw - 24px)",
-                }
-              : null),
-            ...(this.state.panelHeight !== null
-              ? {
-                  height: `${this.state.panelHeight}px`,
-                  maxHeight: "calc(100vh - 130px)",
-                }
-              : null),
-          }}
+          data-side={
+            activePanel === "author" || activePanel === "details"
+              ? "end"
+              : "start"
+          }
+          style={
+            this.state.panelWidth !== null
+              ? { width: `${this.state.panelWidth}px` }
+              : undefined
+          }
         >
           <div className="production-panel-scroll">
             <p
@@ -1727,23 +1710,7 @@ export class ProductionWorkspace extends React.Component<
             aria-orientation="vertical"
             aria-label={text.resizeWidth}
             title={text.resizeWidthHint}
-            onPointerDown={this.startPanelResize.bind(this, "x")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-y"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label={text.resizeHeight}
-            title={text.resizeHeightHint}
-            onPointerDown={this.startPanelResize.bind(this, "y")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-corner"
-            aria-hidden="true"
-            title={text.resizeHint}
-            onPointerDown={this.startPanelResize.bind(this, "xy")}
+            onPointerDown={this.startPanelResize.bind(this)}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
         </div>
