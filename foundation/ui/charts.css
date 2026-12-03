@@ -8,6 +8,17 @@
   --pantry-chart-ok: oklch(0.7 0.13 138);
   /* The amber of a mark that waits for a person. */
   --pantry-chart-warn: oklch(0.78 0.14 80);
+  /* The states of a device: a pastel for a filled segment, and a stronger
+     step of the same hue for a thin line. Mint, sky, butter and coral, the
+     same family as the agent colours. */
+  --pantry-state-ok: #93d2b7;
+  --pantry-state-busy: #a6c8ec;
+  --pantry-state-warn: #ecca7e;
+  --pantry-state-bad: #efa9a3;
+  --pantry-state-ok-line: #4fae8a;
+  --pantry-state-busy-line: #6a9fd6;
+  --pantry-state-warn-line: #cfa23f;
+  --pantry-state-bad-line: #dd7a72;
 }
 
 [data-portal-theme="dark"] {
@@ -260,33 +271,45 @@
 }
 
 .pantry-share-bar [data-tone="ok"],
-.pantry-state-strip [data-tone="ok"],
-.pantry-sparkline[data-tone="ok"] {
-  --pantry-state-color: var(--pantry-chart-ok);
+.pantry-state-strip [data-tone="ok"] {
+  --pantry-state-color: var(--pantry-state-ok);
 }
 
 .pantry-share-bar [data-tone="busy"],
-.pantry-state-strip [data-tone="busy"],
-.pantry-sparkline[data-tone="busy"] {
-  --pantry-state-color: var(--pantry-info-text);
+.pantry-state-strip [data-tone="busy"] {
+  --pantry-state-color: var(--pantry-state-busy);
 }
 
 .pantry-share-bar [data-tone="warn"],
-.pantry-state-strip [data-tone="warn"],
-.pantry-sparkline[data-tone="warn"] {
-  --pantry-state-color: var(--pantry-chart-warn);
+.pantry-state-strip [data-tone="warn"] {
+  --pantry-state-color: var(--pantry-state-warn);
 }
 
 .pantry-share-bar [data-tone="bad"],
-.pantry-state-strip [data-tone="bad"],
-.pantry-sparkline[data-tone="bad"] {
-  --pantry-state-color: var(--danger-text);
+.pantry-state-strip [data-tone="bad"] {
+  --pantry-state-color: var(--pantry-state-bad);
 }
 
 .pantry-share-bar [data-tone="muted"],
 .pantry-state-strip [data-tone="muted"],
 .pantry-sparkline[data-tone="muted"] {
   --pantry-state-color: color-mix(in oklab, var(--ink) 22%, var(--paper));
+}
+
+.pantry-sparkline[data-tone="ok"] {
+  --pantry-state-color: var(--pantry-state-ok-line);
+}
+
+.pantry-sparkline[data-tone="busy"] {
+  --pantry-state-color: var(--pantry-state-busy-line);
+}
+
+.pantry-sparkline[data-tone="warn"] {
+  --pantry-state-color: var(--pantry-state-warn-line);
+}
+
+.pantry-sparkline[data-tone="bad"] {
+  --pantry-state-color: var(--pantry-state-bad-line);
 }
 
 /* ----- state strip ----- */
@@ -324,7 +347,7 @@
 }
 
 .pantry-chart-mark[data-tone="bad"] {
-  fill: var(--danger-text);
+  fill: var(--pantry-state-bad-line);
   font-size: 11px;
 }
 
