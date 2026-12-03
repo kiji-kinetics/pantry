@@ -21,8 +21,10 @@ import {
   layoutMotionActive,
   layoutMotionResizing,
 } from "@kiji-kinetics/ui/layout-motion";
-import { machineAttention } from "@kiji-kinetics/production-simulation/simulator/demo";
-import { selectionContext, type Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import {
+  selectionContext,
+  type Selection,
+} from "@kiji-kinetics/production-simulation/simulator/selection";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
@@ -88,11 +90,9 @@ import {
 import {
   batchAt,
   clock,
-  describe,
   doorAt,
   machineAt,
   plan61ASubstepAt,
-  stationLabel,
   stations,
   subscribeVitrineRushPreset,
   type Batch,
@@ -101,9 +101,21 @@ import {
   type Run,
   type VitrineCustomerOrder,
   vitrineStockAt,
-  workName,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import {
+  batchName,
+  batchSize,
+  customerWords,
+  describeStep,
+  freeWord,
+  stationAttention,
+  stationLines,
+  stationName,
+  substepAt,
+} from "./shift-words";
+import { applianceName } from "./station-names";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 export type SceneGesture = StrictUnion<
   | { kind: "idle" }
   | {
@@ -139,6 +151,8 @@ export type SceneFrame = {
   readonly labels?: SceneLabelMode;
   /** Present when the host shell, not the pane, opens the floor plan. */
   readonly floorPlan?: Readonly<{ open: boolean; minimap: boolean }>;
+  /** The Portal's language: a new one writes the labels again. */
+  readonly language: Language;
 };
 
 /** View changes that start inside the scene but belong to the host shell. */
@@ -261,10 +275,7 @@ export class BakeryScene {
       frame.selection.kind === "station" ? frame.selection.id : null;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.domElement.classList.add("workflow-scene-canvas");
-    this.renderer.domElement.setAttribute(
-      "aria-label",
-      "3D bakery. Equivalent batch, task, worker and station controls follow this view.",
-    );
+    this.renderer.domElement.setAttribute("aria-label", customerWords().canvas);
     this.camera.position.copy(angledCamera);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
@@ -408,7 +419,7 @@ export class BakeryScene {
       this.camera,
     );
     for (const item of stations) {
-      const label = sceneLabel(item.label);
+      const label = sceneLabel(stationName(item.id));
       label.position.set(item.position[0], 2.1, item.position[2]);
       this.scene.add(label);
       this.stationLabels.set(item.id, label);
@@ -624,6 +635,11 @@ export class BakeryScene {
   update(frame: SceneFrame): void {
     if (this.life === "disposed") return;
     const turned = this.frame.top !== frame.top;
+    if (this.frame.language !== frame.language)
+      this.renderer.domElement.setAttribute(
+        "aria-label",
+        customerWords().canvas,
+      );
     if (turned) {
       this.camera.position.copy(frame.top ? topCamera : angledCamera);
       this.controls.target.copy(cameraTarget);
@@ -933,7 +949,7 @@ export class BakeryScene {
       const hover = hovered?.kind === "station" && hovered.id === item.id;
       const full = mode === "all" || exact;
       const attention =
-        mode === "auto" ? machineAttention(run, item.id, time) : null;
+        mode === "auto" ? stationAttention(run, item.id, time) : null;
       label.visible = full || related || mode === "auto";
       let lines: readonly string[] = [];
       if (full) lines = stationLines(run, item.id, time);
@@ -942,7 +958,7 @@ export class BakeryScene {
       setLabelContent(label, {
         kind: "station",
         badge: String(index + 1),
-        title: item.label,
+        title: stationName(item.id),
         swatches: [],
         status: machineAt(run, item.id, time).state,
         lines,
@@ -975,7 +991,9 @@ export class BakeryScene {
           kind: "batch",
           badge: null,
           title: "",
-          swatches: [{ color: paletteColor(i), text: workName(run, batch.id) }],
+          swatches: [
+            { color: paletteColor(i), text: batchName(run, batch.id) },
+          ],
           status: null,
           lines: full ? batchLines(run, batch, snapshot, time) : [],
           selected: exact,
@@ -1132,7 +1150,7 @@ export class BakeryScene {
       const footprintModel = stationFootprintModel(model);
       items.push({
         id,
-        label: stationLabel(id),
+        label: stationName(id),
         bounds: new THREE.Box3().setFromObject(footprintModel),
         footprint: planFootprint([footprintModel]),
         selection: { kind: "station", id },
@@ -1145,7 +1163,6 @@ export class BakeryScene {
     if (getStoreInteriorDesign().showFurnishings) {
       for (const [decorIndex, decorId] of STORE_DECOR_IDS.entries()) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
-        const fp = APPLIANCE_FOOTPRINTS[decorId];
         const box = getApplianceBox(decorId, pose.x, pose.z, pose.rotY);
         const bounds = new THREE.Box3(
           new THREE.Vector3(box.x0, 0, box.z0),
@@ -1153,7 +1170,7 @@ export class BakeryScene {
         );
         items.push({
           id: decorId,
-          label: fp.label,
+          label: applianceName(decorId),
           bounds,
           footprint: [
             [
@@ -2088,7 +2105,7 @@ function customerRoomStatesAt(
             : pts.vitrineStand.facingTarget,
         orderId: ord.id,
         channelLabel: ord.channelLabel,
-        statusText: `Arriving · ${ord.channelLabel}`,
+        statusText: customerWords().arriving(ord.channelLabel),
       });
       continue;
     }
@@ -2109,7 +2126,7 @@ function customerRoomStatesAt(
             facingTarget: pts.vitrineStand.facingTarget,
             orderId: ord.id,
             channelLabel: ord.channelLabel,
-            statusText: "Placing order at vitrine",
+            statusText: customerWords().placing,
           });
           continue;
         }
@@ -2132,7 +2149,7 @@ function customerRoomStatesAt(
             facingTarget: pts.benchStand.point,
             orderId: ord.id,
             channelLabel: ord.channelLabel,
-            statusText: "Walking to café bench",
+            statusText: customerWords().walking,
           });
           continue;
         }
@@ -2146,7 +2163,7 @@ function customerRoomStatesAt(
           facingTarget: pts.benchStand.facingTarget,
           orderId: ord.id,
           channelLabel: ord.channelLabel,
-          statusText: "Waiting at café bench for fresh batch",
+          statusText: customerWords().waiting,
         });
         continue;
       }
@@ -2169,7 +2186,7 @@ function customerRoomStatesAt(
           facingTarget: pts.vitrineStand.point,
           orderId: ord.id,
           channelLabel: ord.channelLabel,
-          statusText: "Returning to vitrine for pickup",
+          statusText: customerWords().returning,
         });
         continue;
       }
@@ -2184,7 +2201,7 @@ function customerRoomStatesAt(
           facingTarget: pts.vitrineStand.facingTarget,
           orderId: ord.id,
           channelLabel: ord.channelLabel,
-          statusText: "Receiving ballotin box",
+          statusText: customerWords().receiving,
         });
         continue;
       }
@@ -2214,7 +2231,7 @@ function customerRoomStatesAt(
             facingTarget: pts.benchStand.point,
             orderId: ord.id,
             channelLabel: ord.channelLabel,
-            statusText: "Seated at café bench",
+            statusText: customerWords().seated,
           });
           continue;
         }
@@ -2230,8 +2247,8 @@ function customerRoomStatesAt(
           channelLabel: ord.channelLabel,
           statusText:
             time < ord.brewEnd
-              ? `Brewing ${ord.beverageLabel}`
-              : `Enjoying ${ord.beverageLabel}`,
+              ? customerWords().brewing(ord.beverageLabel)
+              : customerWords().enjoying(ord.beverageLabel),
         });
         continue;
       }
@@ -2247,8 +2264,8 @@ function customerRoomStatesAt(
         channelLabel: ord.channelLabel,
         statusText:
           time < ord.brewEnd
-            ? `Brewing ${ord.beverageLabel}`
-            : "Receiving ballotin box",
+            ? customerWords().brewing(ord.beverageLabel)
+            : customerWords().receiving,
       });
       continue;
     }
@@ -2287,7 +2304,7 @@ function customerRoomStatesAt(
           : pts.doorFacing,
       orderId: ord.id,
       channelLabel: ord.channelLabel,
-      statusText: "Departing with ballotin",
+      statusText: customerWords().departing,
     });
   }
 
@@ -2900,18 +2917,6 @@ function disposeObjects(root: THREE.Object3D): void {
   for (const item of [...geometries, ...materials, ...textures]) item.dispose();
 }
 
-/** A station label's detail: what it holds, and a queue only when one waits. */
-function stationLines(run: Run, id: StationId, time: number): string[] {
-  const status = machineAt(run, id, time);
-  const lines: string[] = [];
-  if (status.occupants.length > 0)
-    lines.push(`Batch ${status.occupants.join(", ")}`);
-  if (status.queue.length > 0) lines.push(`${status.queue.length} waiting`);
-  if (lines.length === 0)
-    lines.push(status.state === "fault" ? "Fault" : "Free");
-  return lines;
-}
-
 /** An open batch label: its step, its size and when it finishes. */
 function batchLines(
   run: Run,
@@ -2919,10 +2924,10 @@ function batchLines(
   snapshot: BatchSnapshot,
   time: number,
 ): string[] {
-  const lines = [describe(snapshot)];
+  const lines = [describeStep(snapshot)];
   if (snapshot.kind === "process")
-    lines.push(plan61ASubstepAt(snapshot, time).shortLabel);
-  lines.push(`${batch.quantity} pieces · due ${clock(batch.deadline)}`);
+    lines.push(substepAt(snapshot, time).shortLabel);
+  lines.push(batchSize(batch.quantity, clock(batch.deadline)));
   return lines;
 }
 
@@ -2936,6 +2941,6 @@ function workerLines(run: Run, resource: string, time: number): string[] {
       time >= (iv.start === 0 ? 0 : iv.arrival) &&
       time < iv.end,
   );
-  if (task === undefined) return ["Free"];
-  return [describe(task), plan61ASubstepAt(task, time).shortLabel];
+  if (task === undefined) return [freeWord()];
+  return [describeStep(task), substepAt(task, time).shortLabel];
 }

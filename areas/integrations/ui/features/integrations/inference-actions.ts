@@ -1,5 +1,7 @@
 import React from "react";
-import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { AI_SOURCES, aiKeySource } from "./ai-account";
 import { runIntegrationsCommand } from "./page-actions";
 import type {
   IntegrationsRouteMutationContext,
@@ -7,6 +9,19 @@ import type {
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 import { parseInferenceSelectionCommand } from "@kiji-kinetics/control-api/portal/inference";
+
+const MESSAGES = defineMessages({
+  en: {
+    useAccount: (name: string) => `New agent conversations will use ${name}.`,
+    useKey: (provider: string) =>
+      `New agent conversations will use your ${provider} API key.`,
+  },
+  ja: {
+    useAccount: (name) => `新しいエージェントの会話では ${name} を使います。`,
+    useKey: (provider) =>
+      `新しいエージェントの会話では、お使いの ${provider} APIキーを使います。`,
+  },
+});
 
 export async function saveInferenceSelection(
   context: IntegrationsRouteMutationContext,
@@ -58,20 +73,9 @@ function clearSubmittedInferenceSecret(form: HTMLFormElement): void {
 function inferenceSelectionSuccessMessage(
   selection: OrganisationInferenceSelection,
 ): string {
-  switch (selection.kind) {
-    case "claude_oauth":
-      return "New agent conversations will use Claude.";
-    case "codex_subscription":
-      return "New agent conversations will use ChatGPT.";
-    case "pantry_platform":
-      return "New agent conversations will use Kiji AI.";
-    case "organisation_openai_api_key":
-      return "New agent conversations will use your OpenAI API key.";
-    case "organisation_anthropic_api_key":
-      return "New agent conversations will use your Anthropic API key.";
-    case "organisation_google_api_key":
-      return "New agent conversations will use your Gemini API key.";
-    default:
-      return assertNever(selection, "Unexpected settings state");
-  }
+  const messages = MESSAGES[portalLanguage()];
+  const { name } = AI_SOURCES[selection.kind];
+  return aiKeySource(selection.kind) === null
+    ? messages.useAccount(name)
+    : messages.useKey(name);
 }

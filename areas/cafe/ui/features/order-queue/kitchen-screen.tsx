@@ -2,9 +2,16 @@ import React from "react";
 import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Button, ProductThumb, ViewSwitch } from "@kiji-kinetics/ui/index";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CAFE_MESSAGES } from "../cafe-messages";
 import { useArrivals, useTapGuard } from "./kitchen-arrivals";
 import { useKitchenDevice } from "./kitchen-device";
 import { useKitchenMoves } from "./kitchen-moves";
+import {
+  ORDER_QUEUE_MESSAGES,
+  type OrderQueueMessages,
+} from "./order-queue-messages";
 import { clockTime, orderTime } from "./order-times";
 import type { OrderQueue } from "./use-order-queue";
 import "./kitchen-screen.css";
@@ -27,6 +34,7 @@ export function KitchenScreen(
   const moves = useKitchenMoves(queue);
   const entries = queue.read.kind === "ready" ? queue.read.value : null;
   const arrivals = useArrivals(entries, device.chime);
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
 
   React.useEffect(() => {
     syncDialog(dialog, true);
@@ -48,7 +56,7 @@ export function KitchenScreen(
     <dialog
       ref={dialog}
       className="kitchen-dialog"
-      aria-label="Kitchen screen"
+      aria-label={messages.kitchenScreen}
       onCancel={cancelDialog.bind(null, leave)}
       onPointerDown={device.touched}
     >
@@ -115,23 +123,28 @@ function Start(
     leave: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
+  const words = messages.kitchen;
   return (
-    <section className="kitchen-start" aria-label="Start this screen">
-      <h1>Orders</h1>
+    <section className="kitchen-start" aria-label={words.startThisScreen}>
+      <h1>{words.orders}</h1>
       <div className="kitchen-choice">
-        <span>An order is late after</span>
+        <span>{words.lateAfter}</span>
         <ViewSwitch
-          label="An order is late after"
+          label={words.lateAfter}
           value={props.lateAfter}
-          views={LATE_AFTER.map((view) => ({ view, name: `${view} minutes` }))}
+          views={LATE_AFTER.map((view) => ({
+            view,
+            name: words.minutes(view),
+          }))}
           onChange={props.chooseLate}
         />
       </div>
       <Button variant="primary" onClick={props.start}>
-        Start
+        {messages.start}
       </Button>
       <Button variant="link" onClick={props.leave}>
-        Back to the order queue
+        {words.backToQueue}
       </Button>
     </section>
   );
@@ -155,28 +168,29 @@ function Orders(
   const canHandOver = useTapGuard(useStableIds(ready));
   const lost = queue.lostSince !== null;
   const { held } = moves;
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
+  const words = messages.kitchen;
+  const common = useMessages(COMMON_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
   return (
     <>
       <header className="kitchen-header">
-        <h1>Orders</h1>
+        <h1>{words.orders}</h1>
         <HeaderStatus queue={queue} count={making.length} />
-        <Button onClick={props.setUp}>Set up</Button>
+        <Button onClick={props.setUp}>{words.setUp}</Button>
       </header>
       {moves.refusal === null ? null : (
         <p className="kitchen-alert" role="alert">
           <span>
             <strong>{moves.refusal.code}</strong> {moves.refusal.message}
           </span>
-          <Button onClick={moves.dismiss}>Close</Button>
+          <Button onClick={moves.dismiss}>{common.close}</Button>
         </p>
       )}
       {making.length === 0 ? (
-        <p className="kitchen-empty">{emptyText(queue)}</p>
+        <p className="kitchen-empty">{emptyText(queue, messages)}</p>
       ) : (
-        <ul
-          className="kitchen-tickets"
-          aria-label="Orders to make, the oldest first"
-        >
+        <ul className="kitchen-tickets" aria-label={words.toMakeList}>
           {making.map((entry) => (
             <Ticket
               key={entry.fulfillmentId}
@@ -194,14 +208,17 @@ function Orders(
       )}
       <footer className="kitchen-footer">
         {ready.length === 0 ? null : (
-          <section className="kitchen-ready" aria-label="Ready to collect">
-            <span>Hand over</span>
+          <section
+            className="kitchen-ready"
+            aria-label={messages.readyToCollect}
+          >
+            <span>{cafe.handOver}</span>
             <div>
               {ready.map((entry) => (
                 <Button
                   key={entry.fulfillmentId}
                   disabled={lost}
-                  aria-label={`Hand over ${entry.code}`}
+                  aria-label={words.handOverCode(entry.code)}
                   onClick={() => {
                     if (canHandOver())
                       moves.hold({ entry, action: "hand_over" });
@@ -217,10 +234,11 @@ function Orders(
           {held === null ? null : (
             <div className="kitchen-toast">
               <span>
-                {held.entry.code}{" "}
-                {held.action === "ready" ? "is ready" : "handed over"}
+                {held.action === "ready"
+                  ? words.isReady(held.entry.code)
+                  : words.handedOver(held.entry.code)}
               </span>
-              <Button onClick={moves.undo}>Undo</Button>
+              <Button onClick={moves.undo}>{words.undo}</Button>
             </div>
           )}
         </div>
@@ -233,27 +251,28 @@ function HeaderStatus(
   props: Readonly<{ queue: OrderQueue; count: number }>,
 ): React.ReactNode {
   const { lostSince } = props.queue;
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
   if (lostSince !== null)
     return (
       <p className="kitchen-lost" role="alert">
-        No connection since {clockTime(lostSince)}. New orders do not show here.
+        {messages.noConnectionSince(clockTime(lostSince))}
       </p>
     );
   return (
     <span className="kitchen-count">
-      {props.count === 0 ? "" : `${props.count} to make`}
+      {props.count === 0 ? "" : messages.kitchen.toMake(props.count)}
     </span>
   );
 }
 
-function emptyText(queue: OrderQueue): string {
+function emptyText(queue: OrderQueue, messages: OrderQueueMessages): string {
   switch (queue.read.kind) {
     case "loading":
-      return "Reading the open orders…";
+      return messages.readingOrders;
     case "failed":
-      return "The open orders could not be read. This screen tries again.";
+      return messages.ordersUnreadScreen;
     case "ready":
-      return "No open orders";
+      return messages.kitchen.noOpenOrders;
     default:
       return queue.read satisfies never;
   }
@@ -291,7 +310,9 @@ function Ticket(
     watch.observe(element);
     return () => watch.disconnect();
   }, [entry.lines]);
-  const label = ticketLabel(time, props.isNew, entry.pickupChosen);
+  const words = useMessages(ORDER_QUEUE_MESSAGES).kitchen;
+  const cafe = useMessages(CAFE_MESSAGES);
+  const label = ticketLabel(words, time, props.isNew, entry.pickupChosen);
   return (
     <li
       ref={ticket}
@@ -329,10 +350,10 @@ function Ticket(
       <Button
         variant="primary"
         disabled={props.disabled}
-        aria-label={`Ready, ${entry.code}`}
+        aria-label={words.readyCode(entry.code)}
         onClick={props.ready}
       >
-        Ready
+        {cafe.ready}
       </Button>
     </li>
   );
@@ -340,13 +361,14 @@ function Ticket(
 
 /** "9 min, late", "New", "4 min". A time that the buyer chose always shows. */
 function ticketLabel(
+  words: OrderQueueMessages["kitchen"],
   time: Readonly<{ label: string; late: boolean }>,
   isNew: boolean,
   chosen: boolean,
 ): string {
-  if (time.late) return `${time.label}, late`;
+  if (time.late) return words.late(time.label);
   if (!isNew) return time.label;
-  return chosen ? `New. ${time.label}` : "New";
+  return chosen ? words.newWithTime(time.label) : words.new;
 }
 
 /** The rows that a ticket needs, measured while it takes `rows` rows. */

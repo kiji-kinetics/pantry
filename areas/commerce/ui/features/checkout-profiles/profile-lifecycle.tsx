@@ -15,6 +15,8 @@ import {
   type Readiness,
 } from "./model";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
 
 type ProfileLifecycleAction = Variant<
   CheckoutProfilesAction,
@@ -33,6 +35,8 @@ export function ProfileLifecycle(props: {
   readonly busy: boolean;
   readonly dispatch: ProfileLifecycleDispatch;
 }): React.ReactNode {
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.readiness;
   const activeStorefronts = activeStorefrontIds(
     props.collection,
     props.profile,
@@ -53,14 +57,11 @@ export function ProfileLifecycle(props: {
     props.readiness.items.length +
     (props.profile.profile.lifecycle.state === "draft" ? 1 : 0);
   return (
-    <footer
-      className="checkout-profile-checks"
-      aria-label="Checks before publishing"
-    >
+    <footer className="checkout-profile-checks" aria-label={text.checksLabel}>
       <ul>
         {props.readiness.items.map(renderReadinessItem)}
         {props.profile.profile.lifecycle.state === "draft"
-          ? renderSavedRevisionReadiness(unsaved)
+          ? renderSavedRevisionReadiness(text, unsaved)
           : null}
       </ul>
       <span
@@ -69,12 +70,13 @@ export function ProfileLifecycle(props: {
         }
       >
         {publicationBlockerCount === 0
-          ? `${checkCount} of ${checkCount} checks passed`
-          : `${publicationBlockerCount} to resolve`}
+          ? text.passed(checkCount)
+          : text.toResolve(publicationBlockerCount)}
       </span>
 
       {props.canManage ? (
         <LifecycleActions
+          text={all}
           profile={props.profile}
           activeStorefronts={activeStorefronts}
           availableStorefronts={availableStorefronts}
@@ -90,6 +92,7 @@ export function ProfileLifecycle(props: {
 }
 
 function LifecycleActions(props: {
+  readonly text: CheckoutText;
   readonly profile: CheckoutProfileSummary;
   readonly activeStorefronts: readonly string[];
   readonly availableStorefronts: readonly string[];
@@ -99,6 +102,7 @@ function LifecycleActions(props: {
   readonly busy: boolean;
   readonly dispatch: ProfileLifecycleDispatch;
 }): React.ReactNode {
+  const text = props.text.readiness;
   return (
     <div className="checkout-profile-lifecycle-actions">
       {props.profile.profile.lifecycle.state === "draft" ? (
@@ -107,13 +111,15 @@ function LifecycleActions(props: {
           disabled={props.busy || props.publicationBlockerCount > 0}
           onClick={openPublishReview.bind(null, props.profile, props.dispatch)}
         >
-          Review publication
+          {text.reviewPublication}
         </button>
       ) : null}
       {props.profile.profile.lifecycle.state === "published" &&
       props.availableStorefronts.length > 0 ? (
         <>
-          <label htmlFor="checkout-profile-storefront">Storefront</label>
+          <label htmlFor="checkout-profile-storefront">
+            {props.text.storefront}
+          </label>
           <Select.Root
             items={props.availableStorefronts.map(storefrontItem)}
             value={props.selectedStorefrontId}
@@ -131,7 +137,7 @@ function LifecycleActions(props: {
           </Select.Root>
           {props.activeOnSelectedStorefront ? (
             <p className="checkout-profile-active-status">
-              <span aria-hidden="true">✓</span> Active on this storefront
+              <span aria-hidden="true">✓</span> {text.activeHere}
             </p>
           ) : (
             <button
@@ -144,7 +150,7 @@ function LifecycleActions(props: {
                 props.dispatch,
               )}
             >
-              Review activation
+              {text.reviewActivation}
             </button>
           )}
         </>
@@ -161,7 +167,7 @@ function LifecycleActions(props: {
             props.dispatch,
           )}
         >
-          Review retirement
+          {text.reviewRetirement}
         </button>
       ) : null}
     </div>
@@ -225,13 +231,14 @@ function renderReadinessItem(
   );
 }
 
-function renderSavedRevisionReadiness(unsaved: boolean): React.ReactNode {
+function renderSavedRevisionReadiness(
+  text: CheckoutText["readiness"],
+  unsaved: boolean,
+): React.ReactNode {
   return renderReadinessItem({
-    label: "Saved revision",
+    label: text.savedRevision,
     ready: !unsaved,
-    detail: unsaved
-      ? "Save these changes before reviewing publication."
-      : "These settings match the saved draft.",
+    detail: unsaved ? text.saveFirst : text.matchesSaved,
   });
 }
 

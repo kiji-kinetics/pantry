@@ -9,6 +9,7 @@ import {
   SUPPLIER_DIRECTORY_LIST_ID,
 } from "@kiji-kinetics/commerce-client";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import { renderCommerceFact, type CommerceBoardListFact } from "./board-list";
 import { commerceBoardFactText, listAttributeDefinition } from "./board-rows";
@@ -30,9 +31,15 @@ import { purchaseRequestRowSummary } from "./purchasing-controls";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
+  commerceQuantityText,
   commerceStatusChip,
   formatCommerceAttributeValue,
 } from "./presentation";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+  type EntityPlaneText,
+} from "./entity-plane-messages";
 import "./supplier-directory.css";
 
 /**
@@ -153,7 +160,7 @@ function supplierRequestsOf(
         ? null
         : commerceStatusChip(status, statusKind)) ?? {
         kind: "neutral",
-        label: "Open",
+        label: entityPlaneText().supplier.open,
       },
     };
     const own = requests.get(supplierId);
@@ -207,13 +214,14 @@ function publishedAttributeLabel(
 
 /** The terms of the directory entry: lead time, minimum order and notes. */
 function supplierOrderingFacts(
+  text: EntityPlaneText,
   entry: SupplierEntryText,
 ): readonly CommerceBoardListFact[] {
   return [
     {
       id: "lead_time_days",
-      label: "Lead time",
-      value: leadTimeText(entry.text("lead_time_days")),
+      label: text.supplier.leadTime,
+      value: leadTimeText(text, entry.text("lead_time_days")),
       numeric: true,
     },
     {
@@ -231,6 +239,7 @@ function supplierOrderingFacts(
  * record facts (legal name, country). Without an entry, only the record facts.
  */
 function supplierCompanyFacts(
+  text: EntityPlaneText,
   entity: CommerceEntity,
   entry: SupplierEntryText | null,
 ): readonly CommerceBoardListFact[] {
@@ -248,7 +257,7 @@ function supplierCompanyFacts(
       // the Add supplier dialog does.
       label:
         id === "country_code"
-          ? "Country"
+          ? text.country
           : commerceAttributeLabel(id, undefined),
       value:
         formatCommerceAttributeValue(attribute.value, undefined) ||
@@ -291,29 +300,30 @@ function supplierTextFact(
 }
 
 /** "3 days", or a dash when the entry has no lead time. */
-function leadTimeText(days: string): string {
+function leadTimeText(text: EntityPlaneText, days: string): string {
   if (days.length === 0) return COMMERCE_VALUE_ABSENT;
-  return days === "1" ? "1 day" : `${days} days`;
+  return text.supplier.days(days);
 }
 
 /** "10 case", or null when the supplier sets no minimum. */
 function minimumOrderText(entry: SupplierEntryText): string | null {
   const quantity = entry.text("minimum_order_quantity");
   if (quantity.length === 0) return null;
-  return `${quantity} ${entry.text("minimum_order_unit")}`.trim();
+  return commerceQuantityText(quantity, entry.text("minimum_order_unit"));
 }
 
 /** A supplier's open requests: the item, its amount and due day, its lane. */
 function SupplierOpenRequests(
   props: Readonly<{ requests: readonly SupplierOpenRequest[] }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES);
   if (props.requests.length === 0) return null;
   return (
     <section
       className="commerce-dossier-section"
       aria-labelledby="supplier-requests-title"
     >
-      <h3 id="supplier-requests-title">Open requests</h3>
+      <h3 id="supplier-requests-title">{text.supplier.openRequests}</h3>
       <ul className="supplier-request-rows">
         {props.requests.map(renderSupplierRequest)}
       </ul>
@@ -358,6 +368,7 @@ export function SupplierRecordDetails(
     history: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES);
   const supplierId = String(props.entity.reference.entityId);
   const [record, setRecord] = React.useState<SupplierRecordRead>({
     kind: "loading",
@@ -378,8 +389,8 @@ export function SupplierRecordDetails(
       {entry === null ? null : (
         <SupplierFactGroup
           id="supplier-ordering-title"
-          title="Ordering"
-          facts={supplierOrderingFacts(entry)}
+          title={text.supplier.ordering}
+          facts={supplierOrderingFacts(text, entry)}
         />
       )}
       <SupplierOpenRequests
@@ -390,8 +401,8 @@ export function SupplierRecordDetails(
       {props.items}
       <SupplierFactGroup
         id="supplier-company-title"
-        title="Company"
-        facts={supplierCompanyFacts(props.entity, entry)}
+        title={text.supplier.company}
+        facts={supplierCompanyFacts(text, props.entity, entry)}
       />
       {props.history}
     </div>

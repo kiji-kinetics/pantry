@@ -18,6 +18,8 @@ import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-con
 import { readProcedure } from "./procedure-api.ts";
 import { scenarioSaveRejection } from "./workspace-commands.ts";
 import { isRecord, sameJson } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 export type ProductionScenarioRead =
   | Readonly<{
@@ -48,7 +50,7 @@ export async function readProductionScenario(
   );
   const tasks = membership.entities.filter(isProductionTask);
   if (membership.nextCursor !== null || tasks.length > 16)
-    return invalid("The saved production definition is incomplete.");
+    return invalid(definitionText().incomplete);
   const parent = await readCommerceGraph(
     organisationId,
     parseCommerceGraphQuery({
@@ -59,11 +61,8 @@ export async function readProductionScenario(
     }),
   );
   if (parent.merchantRevision !== membership.merchantRevision)
-    return invalid(
-      "The workspace changed while reading this production scenario. Reload and try again.",
-    );
-  if (parent.nextCursor !== null)
-    return invalid("The saved production definition is incomplete.");
+    return invalid(definitionText().changed);
+  if (parent.nextCursor !== null) return invalid(definitionText().incomplete);
   // The parent read holds the scenario's links, and the membership read holds
   // its tasks. Task dependencies are in the task_dependencies attribute.
   const graph = {
@@ -71,8 +70,7 @@ export async function readProductionScenario(
     entities: [...parent.entities, ...membership.entities],
   };
   const definition = productionScenarioFromGraph(graph, scenarioId);
-  if (definition === null)
-    return invalid("The saved production definition is invalid or incomplete.");
+  if (definition === null) return invalid(definitionText().invalid);
   const source = await readProcedure(
     organisationId,
     definition.procedureId,
@@ -83,9 +81,7 @@ export async function readProductionScenario(
     (await bakeryFingerprint(source.procedure.revisionKey)) !==
     definition.sourceFingerprint
   )
-    return invalid(
-      "The saved production definition is stale because its procedure changed.",
-    );
+    return invalid(definitionText().stale);
   if (
     (await productionDefinitionFingerprint(
       definition.sourceFingerprint,
@@ -96,9 +92,9 @@ export async function readProductionScenario(
       definition,
     )) !== definition.definitionFingerprint
   )
-    return invalid("The saved production definition fingerprint is invalid.");
+    return invalid(definitionText().fingerprint);
   if (!productionSettingsMatchProcedure(definition, source.procedure.settings))
-    return invalid("The saved production inputs differ from the procedure.");
+    return invalid(definitionText().inputs);
   return { kind: "ready", definition, procedure: source.procedure };
 }
 
@@ -166,7 +162,7 @@ export async function savePreparedProductionScenario(
   if (parseProductionScenario(definition) === null)
     return {
       kind: "failed-before-save",
-      message: "Review the production assignments before saving.",
+      message: definitionText().review,
     };
   let result: unknown;
   try {
@@ -205,14 +201,14 @@ export async function savePreparedProductionScenario(
       return {
         kind: "saved-readback-failed",
         id: definition.id,
-        message: `Saved ${definition.id}, but readback could not be verified. Retry opening that ID.`,
+        message: definitionText().unverified(definition.id),
       };
     return { kind: "verified", definition: opened.definition };
   } catch {
     return {
       kind: "saved-readback-failed",
       id: definition.id,
-      message: `Saved ${definition.id}, but readback failed. Retry opening that ID.`,
+      message: definitionText().readbackFailed(definition.id),
     };
   }
 }
@@ -243,8 +239,48 @@ function unknownProductionScenarioOutcome(id: string): ProductionScenarioSave {
   return {
     kind: "outcome-unknown",
     id,
-    message: `The save outcome for ${id} is uncertain. Open that scenario ID to check it before another save.`,
+    message: definitionText().uncertain(id),
   };
+}
+
+const DEFINITION_TEXT = defineMessages({
+  en: {
+    incomplete: "The saved production definition is incomplete.",
+    changed:
+      "The workspace changed while reading this production scenario. Reload and try again.",
+    invalid: "The saved production definition is invalid or incomplete.",
+    stale:
+      "The saved production definition is stale because its procedure changed.",
+    fingerprint: "The saved production definition fingerprint is invalid.",
+    inputs: "The saved production inputs differ from the procedure.",
+    review: "Review the production assignments before saving.",
+    unverified: (id: string) =>
+      `Saved ${id}, but readback could not be verified. Retry opening that ID.`,
+    readbackFailed: (id: string) =>
+      `Saved ${id}, but readback failed. Retry opening that ID.`,
+    uncertain: (id: string) =>
+      `The save outcome for ${id} is uncertain. Open that scenario ID to check it before another save.`,
+  },
+  ja: {
+    incomplete: "保存した製造の定義が不完全です。",
+    changed:
+      "この製造のシナリオを読み込む間にワークスペースが変わりました。読み込み直して再試行してください。",
+    invalid: "保存した製造の定義が無効か不完全です。",
+    stale: "手順が変わったため、保存した製造の定義は古くなっています。",
+    fingerprint: "保存した製造の定義のフィンガープリントが無効です。",
+    inputs: "保存した製造の条件が手順と違います。",
+    review: "保存の前に製造の割り当てを確認してください。",
+    unverified: (id) =>
+      `${id} を保存しましたが、読み戻しで確認できませんでした。その ID を開き直してください。`,
+    readbackFailed: (id) =>
+      `${id} を保存しましたが、読み戻しに失敗しました。その ID を開き直してください。`,
+    uncertain: (id) =>
+      `${id} の保存の結果が不明です。次の保存の前に、そのシナリオ ID を開いて確認してください。`,
+  },
+});
+
+function definitionText(): (typeof DEFINITION_TEXT)["en"] {
+  return DEFINITION_TEXT[portalLanguage()];
 }
 
 function invalid(message: string): ProductionScenarioRead {

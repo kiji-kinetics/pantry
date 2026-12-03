@@ -4,6 +4,8 @@ import type { ReviewAction } from "./model";
 import { assertNever } from "@kiji-kinetics/std";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { PaymentRoutesSummary } from "./payment-routes";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
 
 export function ReviewPanel(props: {
   readonly review: ReviewAction;
@@ -12,6 +14,7 @@ export function ReviewPanel(props: {
   readonly onClose: React.MouseEventHandler<HTMLButtonElement>;
   readonly onConfirm: React.MouseEventHandler<HTMLButtonElement>;
 }): React.ReactNode {
+  const text = useMessages(CHECKOUT_MESSAGES);
   const heading = React.useRef<HTMLHeadingElement>(null);
   React.useLayoutEffect(focusReview.bind(null, heading), [
     props.review.kind,
@@ -26,28 +29,28 @@ export function ReviewPanel(props: {
     >
       <div>
         <h3 id="checkout-profile-review-title" ref={heading} tabIndex={-1}>
-          {reviewTitle(props.review)}
+          {reviewTitle(text.review, props.review)}
         </h3>
-        <p>{reviewDescription(props.review)}</p>
+        <p>{reviewDescription(text.review, props.review)}</p>
       </div>
       <dl>
         <div>
-          <dt>Profile</dt>
+          <dt>{text.profile}</dt>
           <dd>{props.review.profile.profile.name}</dd>
         </div>
         <div>
-          <dt>Revision</dt>
+          <dt>{text.revisionLabel}</dt>
           <dd>{props.review.profile.profile.revision}</dd>
         </div>
         {props.review.kind === "activate" ? (
           <div>
-            <dt>Storefront</dt>
+            <dt>{text.storefront}</dt>
             <dd>{props.review.storefrontId}</dd>
           </div>
         ) : null}
         {props.review.kind === "retire" ? null : (
           <div>
-            <dt>Payment methods</dt>
+            <dt>{text.paymentMethods}</dt>
             <dd>
               <PaymentRoutesSummary
                 configuration={props.review.profile.profile.configuration}
@@ -59,7 +62,7 @@ export function ReviewPanel(props: {
       </dl>
       <div className="checkout-profile-review-actions">
         <button type="button" onClick={props.onClose} disabled={props.busy}>
-          Cancel
+          {text.cancel}
         </button>
         <button
           type="button"
@@ -71,7 +74,7 @@ export function ReviewPanel(props: {
           onClick={props.onConfirm}
           disabled={props.busy}
         >
-          {reviewButtonLabel(props.review)}
+          {reviewButtonLabel(text.review, props.review)}
         </button>
       </div>
     </section>
@@ -93,40 +96,49 @@ function restoreReviewFocus(trigger: Element | null): void {
   if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
 }
 
-function reviewTitle(review: ReviewAction): string {
+function reviewTitle(
+  text: CheckoutText["review"],
+  review: ReviewAction,
+): string {
   switch (review.kind) {
     case "publish":
-      return "Publish this profile?";
+      return text.publishTitle;
     case "activate":
-      return "Activate this revision?";
+      return text.activateTitle;
     case "retire":
-      return "Retire this profile?";
+      return text.retireTitle;
     default:
       return assertNever(review, "Unexpected checkout profile review");
   }
 }
 
-function reviewDescription(review: ReviewAction): string {
+function reviewDescription(
+  text: CheckoutText["review"],
+  review: ReviewAction,
+): string {
   switch (review.kind) {
     case "publish":
-      return "Publishing locks this revision. Then a storefront can use it.";
+      return text.publishDescription;
     case "activate":
-      return "New checkouts use this revision. Open carts and checkouts keep their revision.";
+      return text.activateDescription;
     case "retire":
-      return "A retired profile cannot be activated again. Open checkouts stay valid.";
+      return text.retireDescription;
     default:
       return assertNever(review, "Unexpected checkout profile review");
   }
 }
 
-function reviewButtonLabel(review: ReviewAction): string {
+function reviewButtonLabel(
+  text: CheckoutText["review"],
+  review: ReviewAction,
+): string {
   switch (review.kind) {
     case "publish":
-      return "Publish revision";
+      return text.publish;
     case "activate":
-      return "Activate revision";
+      return text.activate;
     case "retire":
-      return "Retire profile";
+      return text.retire;
     default:
       return assertNever(review, "Unexpected checkout profile review");
   }

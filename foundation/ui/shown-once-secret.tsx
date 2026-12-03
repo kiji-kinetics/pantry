@@ -1,7 +1,18 @@
 import React from "react";
 import { Copy } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button } from "./button";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 import "./shown-once-secret.css";
+
+const MESSAGES = defineMessages({
+  en: { copyFailed: "Copy failed. Select the text and copy it." },
+  ja: {
+    copyFailed:
+      "コピーできませんでした。テキストを選択してコピーしてください。",
+  },
+});
 
 type ShownOnceSecretProps = Readonly<{
   /** The secret, or null when it was shown before. */
@@ -25,6 +36,8 @@ type ShownOnceSecretProps = Readonly<{
 export function ShownOnceSecret(props: ShownOnceSecretProps): React.ReactNode {
   const { secret, onLeave } = props;
   const [copy, setCopy] = React.useState<"idle" | "copied" | "failed">("idle");
+  const common = useMessages(COMMON_MESSAGES);
+  const messages = useMessages(MESSAGES);
   const leave = React.useRef(onLeave);
   leave.current = onLeave;
   React.useEffect(() => {
@@ -45,12 +58,12 @@ export function ShownOnceSecret(props: ShownOnceSecretProps): React.ReactNode {
           onClick={() => void copyText(secret).then(setCopy)}
         >
           <Copy size={16} aria-hidden="true" />
-          {copy === "copied" ? "Copied" : "Copy"}
+          {copy === "copied" ? common.copied : common.copy}
         </Button>
       </div>
       {copy === "failed" ? (
         <p className="pantry-shown-once-failed" role="alert">
-          Copy failed. Select the text and copy it.
+          {messages.copyFailed}
         </p>
       ) : null}
     </>

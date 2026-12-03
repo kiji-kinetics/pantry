@@ -1,15 +1,34 @@
 import React from "react";
 import type { PieType } from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
 import {
-  CRIMP_FORCE_ITEMS,
   DEFAULT_PASTRY_BENCH_RECIPE,
-  FAULT_CHECK_ITEMS,
-  PIE_TYPE_ITEMS,
-  THICKNESS_ITEMS,
   type PastryBenchFaultCheck,
   type PastryBenchRecipeConfig,
 } from "./pastry-bench-model";
 import { RecipeChoice } from "../shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
+import { PASTRY_BENCH_WORDS, pastryBenchItems } from "./pastry-bench-words";
+
+const MESSAGES = defineMessages({
+  en: {
+    form: "Pie pastry bench deformable recipe",
+    intro: (thicknessMm: string) =>
+      `Rolls shortcrust to ${thicknessMm} mm, lines 12 cm pie tins and crimps a puff lid.`,
+    thickness: "Target shortcrust sheet thickness",
+    crimpForce: "Fluted rim crimp force",
+    prepare: "Prepare pastry bench",
+  },
+  ja: {
+    form: "パイの作業台の変形レシピ",
+    intro: (thicknessMm) =>
+      `ショートクラストを ${thicknessMm} mm にのばし、12 cm のパイ型に敷き、パイ生地のふたを圧着します。`,
+    thickness: "ショートクラストの目標の厚さ",
+    crimpForce: "菊型の縁を圧着する力",
+    prepare: "パイの作業台を準備",
+  },
+});
 
 type Props = Readonly<{
   prepared(recipe: PastryBenchRecipeConfig): void;
@@ -41,18 +60,15 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
   }
 
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
+    const pastry = PASTRY_BENCH_WORDS[portalLanguage()];
+    const items = pastryBenchItems(pastry);
     return (
-      <form
-        onSubmit={this.submit.bind(this)}
-        aria-label="Pie pastry bench deformable recipe"
-      >
-        <p>
-          Rolls shortcrust to {this.state.targetThicknessMm.toFixed(1)} mm,
-          lines 12 cm pie tins and crimps a puff lid.
-        </p>
+      <form onSubmit={this.submit.bind(this)} aria-label={m.form}>
+        <p>{m.intro(this.state.targetThicknessMm.toFixed(1))}</p>
         <RecipeChoice
-          label="Savoury pie variety"
-          items={PIE_TYPE_ITEMS}
+          label={pastry.pieType}
+          items={items.pieTypes}
           value={this.state.pieType}
           choose={(v) => {
             if (v === "steak-and-pepper" || v === "beef-bourguignon") {
@@ -61,8 +77,8 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
           }}
         />
         <RecipeChoice
-          label="Target shortcrust sheet thickness"
-          items={THICKNESS_ITEMS}
+          label={m.thickness}
+          items={items.thicknesses}
           value={this.state.targetThicknessMm.toFixed(1)}
           choose={(v) => {
             if (v === "2.5") this.setState({ targetThicknessMm: 2.5 });
@@ -71,8 +87,8 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
           }}
         />
         <RecipeChoice
-          label="Fluted rim crimp force"
-          items={CRIMP_FORCE_ITEMS}
+          label={m.crimpForce}
+          items={items.crimpForces}
           value={String(this.state.crimpForceN)}
           choose={(v) => {
             if (v === "36") this.setState({ crimpForceN: 36 });
@@ -81,8 +97,8 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
           }}
         />
         <RecipeChoice
-          label="Process check"
-          items={FAULT_CHECK_ITEMS}
+          label={RECIPE_VIEW_WORDS[portalLanguage()].processCheck}
+          items={items.faultChecks}
           value={this.state.faultCheck}
           choose={(v) => {
             if (v === "none" || v === "unfloured-bench") {
@@ -90,7 +106,7 @@ export class PastryBenchRecipeAuthor extends React.Component<Props, State> {
             }
           }}
         />
-        <button type="submit">Prepare pastry bench</button>
+        <button type="submit">{m.prepare}</button>
       </form>
     );
   }

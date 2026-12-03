@@ -183,7 +183,7 @@ export const chatThreadSidebar = {
     } catch (error) {
       if (this.mounted && navigationVersion === this.navigationVersion)
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
           openingConversationId: null,
         });
     }
@@ -414,6 +414,7 @@ export const chatThreadSidebar = {
   },
 
   renderProjectOverview(this: ChatPage): React.ReactNode {
+    const text = this.text;
     if (this.state.page.kind !== "ready" || this.state.selectedProject === null)
       return null;
     const project = this.state.page.data.projectDirectory.projects.find(
@@ -431,7 +432,7 @@ export const chatThreadSidebar = {
           <div>
             <span className="project-overview-label">
               <Folder size={16} aria-hidden="true" />
-              {isDefault ? "Default project" : "Project"}
+              {isDefault ? text.defaultProject : text.project}
             </span>
             <h2>{project.name}</h2>
           </div>
@@ -440,19 +441,19 @@ export const chatThreadSidebar = {
           project.access.role === "owner" ? (
             <button
               type="button"
-              title="New work that names no project will be filed here. Work already filed stays where it is."
+              title={text.page.makeDefaultHint}
               onClick={this.makeDefault.bind(this, project.id)}
             >
-              Make default
+              {text.page.makeDefault}
             </button>
           ) : null}
           <button
             className="primary-button"
             type="button"
-            aria-label={`New chat in ${project.name}`}
+            aria-label={text.page.newChatIn(project.name)}
             onClick={this.startProjectChat.bind(this, project.id)}
           >
-            <Plus size={16} aria-hidden="true" /> New chat
+            <Plus size={16} aria-hidden="true" /> {text.newChat}
           </button>
         </header>
         {this.state.error === null ? null : (
@@ -460,25 +461,20 @@ export const chatThreadSidebar = {
         )}
         <section
           className="project-overview-section"
-          aria-label="Project brief"
+          aria-label={text.page.projectBrief}
         >
-          <h3>Brief</h3>
+          <h3>{text.brief}</h3>
           <p>
-            {project.brief.length === 0
-              ? "Add a brief to give these chats shared working context."
-              : project.brief}
+            {project.brief.length === 0 ? text.page.addBrief : project.brief}
           </p>
         </section>
         <section
           className="project-overview-section"
-          aria-label="Project references"
+          aria-label={text.page.projectReferences}
         >
-          <h3>References</h3>
+          <h3>{text.references}</h3>
           {project.references.length === 0 ? (
-            <p className="project-overview-empty">
-              No references added. Use Edit project in the sidebar to link saved
-              runs or workspace records.
-            </p>
+            <p className="project-overview-empty">{text.page.noReferences}</p>
           ) : (
             <ul className="project-overview-references">
               {project.references.map(renderProjectReference)}
@@ -487,12 +483,12 @@ export const chatThreadSidebar = {
         </section>
         <section
           className="project-overview-section"
-          aria-label="Project chats"
+          aria-label={text.page.projectChats}
         >
-          <h3>Chats</h3>
+          <h3>{text.chats}</h3>
           {conversations.length === 0 ? (
             <p className="project-overview-empty">
-              Start a chat to work with this project’s brief and references.
+              {text.page.startProjectChat}
             </p>
           ) : (
             <ul className="project-overview-list">
@@ -518,7 +514,7 @@ export const chatThreadSidebar = {
       await this.refresh();
     } catch (error) {
       this.setState({
-        error: errorMessage(error, "Could not change the default project."),
+        error: errorMessage(error, this.text.page.defaultProjectFailed),
       });
     }
   },
@@ -554,19 +550,20 @@ export const chatThreadSidebar = {
       await this.organizerSelect(conversationId);
     } catch (error) {
       this.setState({
-        error: errorMessage(error, "Could not start this project chat."),
+        error: errorMessage(error, this.text.page.projectChatFailed),
       });
     }
   },
 
   renderThreadSidebar(this: ChatPage, history: boolean): React.ReactNode {
+    const text = this.text;
     const expanded = history || this.state.threadsExpanded;
     const inactive = !expanded || (!history && this.state.history !== "closed");
     return (
       <aside
         id={history ? "chat-history-threads" : "chat-threads"}
         className="chat-thread-sidebar"
-        aria-label="Threads"
+        aria-label={text.page.threads}
         data-expanded={expanded}
         aria-hidden={inactive}
         inert={inactive}
@@ -586,7 +583,7 @@ export const chatThreadSidebar = {
             className="chat-threads-resize"
             data-resize-handle
             role="separator"
-            aria-label="Resize threads sidebar"
+            aria-label={text.page.resizeThreads}
             aria-orientation="vertical"
             aria-valuemin={200}
             aria-valuemax={500}
@@ -603,24 +600,24 @@ export const chatThreadSidebar = {
           <div className="chat-library-search-actions">
             <label className="chat-thread-search">
               <Search size={16} aria-hidden="true" />
-              <span className="sr-only">Search chats</span>
+              <span className="sr-only">{text.page.searchChats}</span>
               <input
                 type="search"
                 value={this.state.threadQuery}
                 onChange={this.changeThreadQuery.bind(this)}
-                placeholder="Search chats"
+                placeholder={text.page.searchChats}
                 maxLength={120}
               />
             </label>
             <a
               className="chat-new"
-              aria-label="New chat"
-              title="New chat"
+              aria-label={text.newChat}
+              title={text.newChat}
               href={this.props.basePath}
               onClick={this.openNewChat.bind(this)}
             >
               <Plus size={17} aria-hidden="true" />
-              <span>New chat</span>
+              <span>{text.newChat}</span>
             </a>
           </div>
           {this.state.page.kind === "ready" ? (

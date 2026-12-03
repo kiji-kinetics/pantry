@@ -16,6 +16,61 @@ import {
   type TimeLanesStep,
   type TimeLanesTone,
 } from "@kiji-kinetics/ui/index";
+import { TIMELINE_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/timeline-messages";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: {
+    runs: (count: number) => `${String(count)} runs`,
+    oneOfRuns: (count: number, note: string) =>
+      `One of ${String(count)} runs on this day. ${note}`.trim(),
+    /** The words around each bold number of the summary. */
+    summary: {
+      runs: { before: "", after: " runs" },
+      waiting: (count: number) => ({
+        before: "",
+        after: ` ${count === 1 ? "waits" : "wait"} for a person`,
+      }),
+      failed: { before: "", after: " failed" },
+      next: { before: "Next at ", after: "" },
+    },
+    noRuns: (period: string) => `No scheduled runs ${period}`,
+    noRunsDetail: "A run shows here when its schedule starts it.",
+    label: "Scheduled runs on a timeline",
+    planned: "Planned",
+    plannedToStart: "Planned to start",
+    startedOnSchedule: "Started on its schedule",
+    startedByRun: "Started by a run",
+    ran: "Ran",
+    notShown: "What the agent did in this run is not shown to you.",
+  },
+  ja: {
+    runs: (count) => `${String(count)}回`,
+    oneOfRuns: (count, note) =>
+      `この日の${String(count)}回の実行のうちの1回です。${note}`.trim(),
+    summary: {
+      runs: { before: "実行 ", after: "件" },
+      waiting: () => ({ before: "スタッフの対応待ち ", after: "件" }),
+      failed: { before: "失敗 ", after: "件" },
+      next: { before: "次回 ", after: "" },
+    },
+    noRuns: (period) => `${period}の予定された実行はありません`,
+    noRunsDetail: "スケジュールが実行を開始すると、ここに表示されます。",
+    label: "タイムライン上の予定された実行",
+    planned: "予定",
+    plannedToStart: "開始予定",
+    startedOnSchedule: "スケジュールで開始",
+    startedByRun: "実行から開始",
+    ran: "実行済み",
+    notShown: "この実行でエージェントが行ったことは、表示されません。",
+  },
+});
+
+type LaneMessages = Readonly<{
+  own: (typeof MESSAGES)["en"];
+  timeline: (typeof TIMELINE_MESSAGES)["en"];
+}>;
 
 // The day of each agent's scheduled runs: the runs that already went, the
 // one that runs now, and the ones still planned for the day. A run that
@@ -69,6 +124,12 @@ const ROLE_LETTER: Record<ScheduledAgent["role"], string> = {
 };
 
 export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
+  const language = useLanguage();
+  const words: LaneMessages = {
+    own: MESSAGES[language],
+    timeline: TIMELINE_MESSAGES[language],
+  };
+  const messages = words.own;
   const { period } = props.control;
   const [range, setRange] = usePeriodRange(period);
   const bounds = [period.from, period.to] as const;
@@ -89,7 +150,7 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
     const series = `${run.agentId}:${run.schedule}:${run.title}`;
     const repeat = seen.has(series);
     seen.add(series);
-    const item = runItem(run, agent, now, props.onOpenCase);
+    const item = runItem(words, run, agent, now, props.onOpenCase);
     const joined = runs.length > 1;
     // A planned repeat is a mark alone: the key says what grey means.
     return [
@@ -98,13 +159,13 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
         start: runs[0]?.at ?? run.at,
         end: Math.max(
           ...runs.map(
-            (other) => runItem(other, agent, now, props.onOpenCase).end,
+            (other) => runItem(words, other, agent, now, props.onOpenCase).end,
           ),
         ),
         quiet: repeat,
         suffix:
           joined && !repeat
-            ? `${String(runs.length)} runs`
+            ? messages.runs(runs.length)
             : (repeat && period.span !== "day" && run.state !== "failed") ||
                 (repeat && run.state === "planned")
               ? null
@@ -112,7 +173,7 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
         card: joined
           ? {
               ...item.card,
-              note: `One of ${String(runs.length)} runs on this day. ${item.card.note ?? ""}`.trim(),
+              note: messages.oneOfRuns(runs.length, item.card.note ?? ""),
             }
           : item.card,
       },
@@ -133,22 +194,29 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
       summary={
         <>
           <span>
-            <b>{props.runs.filter((run) => run.state !== "planned").length}</b>{" "}
-            runs
+            {messages.summary.runs.before}
+            <b>{props.runs.filter((run) => run.state !== "planned").length}</b>
+            {messages.summary.runs.after}
           </span>
           {waiting > 0 ? (
             <span className="time-lanes-summary-wait">
-              <b>{waiting}</b> {waiting === 1 ? "waits" : "wait"} for a person
+              {messages.summary.waiting(waiting).before}
+              <b>{waiting}</b>
+              {messages.summary.waiting(waiting).after}
             </span>
           ) : null}
           {failed > 0 ? (
             <span className="time-lanes-summary-failed">
-              <b>{failed}</b> failed
+              {messages.summary.failed.before}
+              <b>{failed}</b>
+              {messages.summary.failed.after}
             </span>
           ) : null}
           {next === undefined ? null : (
             <span>
-              Next at <b>{timeIn(bounds, next.at)}</b>
+              {messages.summary.next.before}
+              <b>{timeIn(bounds, next.at)}</b>
+              {messages.summary.next.after}
             </span>
           )}
         </>
@@ -157,14 +225,14 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
       empty={
         props.runs.length === 0
           ? {
-              title: `No scheduled runs ${periodWords(period)}`,
-              detail: "A run shows here when its schedule starts it.",
+              title: messages.noRuns(periodWords(period)),
+              detail: messages.noRunsDetail,
             }
           : null
       }
     >
       <TimeLanes
-        label="Scheduled runs on a timeline"
+        label={messages.label}
         sections={props.agents.map((agent) => ({
           key: agent.agentId,
           name: agent.name,
@@ -180,13 +248,16 @@ export function ScheduleLanes(props: ScheduleLanesProps): React.ReactNode {
         legend={
           <TimeLanesKey
             owners={[
-              { tone: "coral", letter: null, name: "A person" },
-              { tone: "grey", letter: "·", name: "Planned" },
+              { tone: "coral", letter: null, name: words.timeline.aPerson },
+              { tone: "grey", letter: "·", name: messages.planned },
             ]}
-            link="Side Case of"
+            link={words.timeline.sideCaseOf}
           />
         }
-        linkWords={{ parent: "Side Case of", child: "Started" }}
+        linkWords={{
+          parent: words.timeline.sideCaseOf,
+          child: words.timeline.started,
+        }}
       />
     </TimeLanesFrame>
   );
@@ -225,6 +296,7 @@ function runsByDay(runs: readonly ScheduleRun[]): readonly ScheduleRun[][] {
 }
 
 function runItem(
+  words: LaneMessages,
   run: ScheduleRun,
   agent: ScheduledAgent,
   now: number | null,
@@ -237,16 +309,15 @@ function runItem(
       ? run.at
       : Math.max(now ?? run.at, run.at));
   const tone = run.state === "planned" ? "grey" : ROLE_TONE[agent.role];
+  const { own, timeline } = words;
   const steps: TimeLanesStep[] =
     run.state === "planned"
-      ? [{ at: run.at, text: "Planned to start", tone: "info" }]
+      ? [{ at: run.at, text: own.plannedToStart, tone: "info" }]
       : [
           {
             at: run.at,
             text:
-              run.startedBy === null
-                ? "Started on its schedule"
-                : "Started by a run",
+              run.startedBy === null ? own.startedOnSchedule : own.startedByRun,
             tone: "info",
           },
           ...(run.waitsSince === null
@@ -256,17 +327,25 @@ function runItem(
                   at: null,
                   text:
                     now === null
-                      ? "Waits for a person"
-                      : `Waits for a person · ${duration(now - run.waitsSince)}`,
+                      ? timeline.waitsForPerson
+                      : timeline.waitsForPersonFor(
+                          duration(now - run.waitsSince),
+                        ),
                   tone: "wait" as const,
                 },
               ]),
           ...(run.state === "done" && run.endedAt !== null
-            ? [{ at: run.endedAt, text: "Done", tone: "done" as const }]
+            ? [{ at: run.endedAt, text: timeline.done, tone: "done" as const }]
             : run.state === "failed" && run.endedAt !== null
-              ? [{ at: run.endedAt, text: "Failed", tone: "failed" as const }]
+              ? [
+                  {
+                    at: run.endedAt,
+                    text: timeline.failed,
+                    tone: "failed" as const,
+                  },
+                ]
               : run.state === "running"
-                ? [{ at: null, text: "Running", tone: "info" as const }]
+                ? [{ at: null, text: timeline.running, tone: "info" as const }]
                 : []),
         ];
   return {
@@ -278,18 +357,18 @@ function runItem(
     untitled: false,
     suffix:
       run.state === "planned"
-        ? "Planned"
+        ? own.planned
         : run.state === "ran"
-          ? "Ran"
+          ? own.ran
           : run.state === "failed"
-            ? "Failed"
+            ? timeline.failed
             : run.state === "waiting"
               ? now === null || run.waitsSince === null
-                ? "Waits"
+                ? timeline.waits
                 : duration(now - run.waitsSince)
               : run.state === "running"
                 ? now === null
-                  ? "Running"
+                  ? timeline.running
                   : duration(now - run.at)
                 : run.endedAt === null
                   ? null
@@ -319,14 +398,11 @@ function runItem(
     card: {
       meta: `${run.schedule} · ${agent.name}`,
       steps,
-      note:
-        run.state === "ran"
-          ? "What the agent did in this run is not shown to you."
-          : null,
+      note: run.state === "ran" ? own.notShown : null,
       action:
         caseId === null
           ? null
-          : { label: "Open Case trace", run: () => open(caseId) },
+          : { label: timeline.openCaseTrace, run: () => open(caseId) },
     },
   };
 }

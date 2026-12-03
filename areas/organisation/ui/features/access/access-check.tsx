@@ -2,6 +2,8 @@ import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { Link } from "react-router";
 
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES } from "./access-messages";
 import { findOption, optionItem, renderOption } from "./dialog-elements";
 import type {
   AccessControlOption,
@@ -28,6 +30,8 @@ export function AccessCheckPanel(
     ) => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.check;
   const [sourceRef, setSourceRef] = React.useState("");
   const [authorityRef, setAuthorityRef] = React.useState("");
   const [destinationRef, setDestinationRef] = React.useState("");
@@ -35,7 +39,7 @@ export function AccessCheckPanel(
     <form
       id="access35-check-panel"
       className="access35-check-panel"
-      aria-label="Check access"
+      aria-label={messages.checkAccess}
       onSubmit={submitCheck.bind(
         null,
         props,
@@ -45,12 +49,12 @@ export function AccessCheckPanel(
       )}
     >
       {props.sources.length === 0 ? (
-        <p>No shared data to check yet. Share a system first.</p>
+        <p>{words.noData}</p>
       ) : (
         <>
           <div className="access35-check-fields">
             <label>
-              <span>Data from</span>
+              <span>{words.dataFrom}</span>
               <Select.Root
                 required
                 items={props.sources.map(sourceItem)}
@@ -58,7 +62,7 @@ export function AccessCheckPanel(
                 onValueChange={(value) => setSourceRef(value ?? "")}
               >
                 <Select.Trigger>
-                  <Select.Value placeholder="Select shared data" />
+                  <Select.Value placeholder={words.selectData} />
                 </Select.Trigger>
                 <Select.Popup>
                   {props.sources.map(renderSourceOption)}
@@ -66,7 +70,7 @@ export function AccessCheckPanel(
               </Select.Root>
             </label>
             <label>
-              <span>Used by</span>
+              <span>{words.usedBy}</span>
               <Select.Root
                 required
                 items={props.authorities.map(optionItem)}
@@ -74,7 +78,7 @@ export function AccessCheckPanel(
                 onValueChange={(value) => setAuthorityRef(value ?? "")}
               >
                 <Select.Trigger>
-                  <Select.Value placeholder="Select who uses it" />
+                  <Select.Value placeholder={words.selectUser} />
                 </Select.Trigger>
                 <Select.Popup>
                   {props.authorities.map(renderOption)}
@@ -82,7 +86,7 @@ export function AccessCheckPanel(
               </Select.Root>
             </label>
             <label>
-              <span>Sent to</span>
+              <span>{words.sentTo}</span>
               <Select.Root
                 required
                 items={props.destinations.map(optionItem)}
@@ -90,7 +94,7 @@ export function AccessCheckPanel(
                 onValueChange={(value) => setDestinationRef(value ?? "")}
               >
                 <Select.Trigger>
-                  <Select.Value placeholder="Select a conversation or automation" />
+                  <Select.Value placeholder={words.selectDestination} />
                 </Select.Trigger>
                 <Select.Popup>
                   {props.destinations.map(renderOption)}
@@ -98,13 +102,13 @@ export function AccessCheckPanel(
               </Select.Root>
             </label>
             <button type="submit" disabled={props.busy}>
-              {props.busy ? "Checking…" : "Check"}
+              {props.busy ? words.checking : words.check}
             </button>
           </div>
         </>
       )}
       <Link to={props.moreChecksPath} onClick={props.leave}>
-        Check a tool action or a Case
+        {words.moreChecks}
       </Link>
     </form>
   );

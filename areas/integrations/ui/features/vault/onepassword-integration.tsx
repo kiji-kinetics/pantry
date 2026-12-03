@@ -2,12 +2,15 @@ import React from "react";
 import type { VaultItemList } from "@kiji-kinetics/control-api";
 
 import { Button } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { VAULT_TRANSPORT, vaultErrorMessage, type VaultTransport } from "./api";
 import {
   ConnectForm,
   StoreDetails,
   type OnePasswordVaultChoice,
 } from "./store-panel";
+import { VAULT_MESSAGES } from "./vault-messages";
 import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
 /**
@@ -38,6 +41,8 @@ export function OnePasswordIntegrationPanel(props: {
 }): React.ReactNode {
   const transport = props.transport ?? VAULT_TRANSPORT;
   const { onChanged, organisationId } = props;
+  const messages = useMessages(VAULT_MESSAGES);
+  const { tryAgain } = useMessages(COMMON_MESSAGES);
   const [state, setState] = React.useState<ListState>({ kind: "loading" });
   const reload = React.useCallback(async (): Promise<void> => {
     try {
@@ -89,7 +94,7 @@ export function OnePasswordIntegrationPanel(props: {
       }
       setDraft({ token: "", vaults: null, vaultId: null });
       await changed();
-      return "1Password connected. New Vault items now go to 1Password.";
+      return messages.onePasswordConnectedForVault;
     });
 
   const move = (to: "onepassword" | "pantry"): void =>
@@ -100,11 +105,7 @@ export function OnePasswordIntegrationPanel(props: {
       });
       await changed();
       return result.kind === "moved"
-        ? `${result.moved === 1 ? "1 item" : `${result.moved} items`} moved.${
-            result.remaining > 0
-              ? ` ${result.remaining} left; move again to continue.`
-              : ""
-          }`
+        ? messages.itemsMoved(result.moved, result.remaining)
         : null;
     });
 
@@ -114,32 +115,32 @@ export function OnePasswordIntegrationPanel(props: {
         kind: "disconnect_onepassword",
       });
       await changed();
-      return "1Password disconnected. Its items stay in 1Password.";
+      return messages.onePasswordDisconnected;
     });
 
   return (
     <section className="vault-integration" aria-label="1Password">
       <p className="vault-integration-lead">
-        Agents use the items through Kiji Pantry and never see a password.
+        {messages.agentsNeverSeePassword}
       </p>
       <p className="vault-notice" role="status">
         {notice}
       </p>
       {state.kind === "loading" ? (
-        <p className="vault-loading">Loading…</p>
+        <p className="vault-loading">{messages.loading}</p>
       ) : state.kind === "failed" ? (
         <div className="vault-load-failed" role="alert">
           <p>{state.message}</p>
           <Button variant="secondary" onClick={() => void reload()}>
-            Try again
+            {tryAgain}
           </Button>
         </div>
       ) : !props.canManage ? (
         <p className="vault-field-hint">
           {state.list.store.kind === "onepassword"
-            ? `The Vault keeps its items in the 1Password vault ${state.list.store.vaultTitle}.`
-            : "1Password is not connected."}{" "}
-          An owner or admin manages this connection.
+            ? messages.vaultKeepsItemsIn(state.list.store.vaultTitle)
+            : messages.onePasswordNotConnected}{" "}
+          {messages.ownerManagesConnection}
         </p>
       ) : state.list.store.kind === "pantry" ? (
         <ConnectForm
@@ -165,7 +166,7 @@ export function OnePasswordIntegrationPanel(props: {
         />
       )}
       <p className="vault-integration-link">
-        <a href={props.vaultHref}>Open the Vault</a>
+        <a href={props.vaultHref}>{messages.openVault}</a>
       </p>
     </section>
   );

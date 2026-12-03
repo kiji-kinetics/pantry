@@ -27,6 +27,8 @@ import {
   Underline,
 } from "lucide-react";
 import { encodeBase64 } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import {
   MAIL_REPLY_ATTACHMENT_BYTES,
   MAIL_REPLY_ATTACHMENT_COUNT,
@@ -42,6 +44,7 @@ import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
 import { HoverLabel } from "@kiji-kinetics/ui/hover-label";
 import "@kiji-kinetics/ui/action-menu.css";
 import { readReplyDocument } from "./reply-document";
+import { INBOX_TEXT } from "./inbox-messages";
 
 type Props = Readonly<{
   recipient: Readonly<{ name: string; address: string }>;
@@ -81,40 +84,139 @@ const NOTHING_ACTIVE: Active = {
   bulleted: false,
 };
 
+const COMPOSER_TEXT = defineMessages({
+  en: {
+    font: { sans: "Sans Serif", serif: "Serif", mono: "Fixed width" },
+    size: { small: "Small", normal: "Normal", large: "Large", huge: "Huge" },
+    style: { text: "Normal text", h1: "Heading 1", h2: "Heading 2" },
+    color: {
+      black: "Black",
+      grey: "Grey",
+      red: "Red",
+      orange: "Orange",
+      green: "Green",
+      blue: "Blue",
+      purple: "Purple",
+    } satisfies Record<MailReplyColor, string>,
+    replyTo: "Reply to ",
+    subject: (subject: string) => `. Subject: ${subject}`,
+    showConversation: "Show the conversation",
+    wholePane: "Use the whole pane",
+    closeReply: "Close the reply",
+    attachments: "Attachments",
+    remove: (name: string) => `Remove ${name}`,
+    linkAddress: "Link address",
+    addLink: "Add link",
+    formatting: "Formatting",
+    fontLabel: "Font",
+    textStyle: "Text style",
+    sizeLabel: "Size",
+    bold: "Bold",
+    italic: "Italic",
+    underline: "Underline",
+    textColour: "Text colour",
+    align: "Align",
+    left: "Left",
+    centre: "Centre",
+    right: "Right",
+    numbered: "Numbered list",
+    bulleted: "Bulleted list",
+    indentLess: "Indent less",
+    indentMore: "Indent more",
+    quote: "Quote",
+    strikethrough: "Strikethrough",
+    removeFormatting: "Remove formatting",
+    sending: "Sending…",
+    formattingOptions: "Formatting options",
+    attachFiles: "Attach files",
+    insertLink: "Insert link",
+    discard: "Discard the reply",
+    blocked: (name: string) =>
+      `Gmail does not send this type of file: ${name}.`,
+    empty: (name: string) => `${name} is empty.`,
+    tooMany: (count: number) => `A reply holds at most ${count} files.`,
+    tooLarge: (size: string) =>
+      `The files of a reply can be ${size} together at most.`,
+  },
+  ja: {
+    font: { sans: "サンセリフ", serif: "セリフ", mono: "等幅" },
+    size: { small: "小", normal: "標準", large: "大", huge: "特大" },
+    style: { text: "標準のテキスト", h1: "見出し1", h2: "見出し2" },
+    color: {
+      black: "黒",
+      grey: "グレー",
+      red: "赤",
+      orange: "オレンジ",
+      green: "緑",
+      blue: "青",
+      purple: "紫",
+    },
+    replyTo: "返信先: ",
+    subject: (subject) => `。件名: ${subject}`,
+    showConversation: "会話を表示",
+    wholePane: "ペイン全体を使う",
+    closeReply: "返信を閉じる",
+    attachments: "添付ファイル",
+    remove: (name) => `${name} を削除`,
+    linkAddress: "リンクのアドレス",
+    addLink: "リンクを追加",
+    formatting: "書式",
+    fontLabel: "フォント",
+    textStyle: "テキストのスタイル",
+    sizeLabel: "サイズ",
+    bold: "太字",
+    italic: "斜体",
+    underline: "下線",
+    textColour: "文字の色",
+    align: "配置",
+    left: "左",
+    centre: "中央",
+    right: "右",
+    numbered: "番号付きリスト",
+    bulleted: "箇条書き",
+    indentLess: "インデントを減らす",
+    indentMore: "インデントを増やす",
+    quote: "引用",
+    strikethrough: "取り消し線",
+    removeFormatting: "書式をクリア",
+    sending: "送信中…",
+    formattingOptions: "書式のオプション",
+    attachFiles: "ファイルを添付",
+    insertLink: "リンクを挿入",
+    discard: "返信を破棄",
+    blocked: (name) => `Gmail はこの種類のファイルを送信できません: ${name}。`,
+    empty: (name) => `${name} は空です。`,
+    tooMany: (count) => `1件の返信に添付できるファイルは${count}個までです。`,
+    tooLarge: (size) => `1件の返信のファイルは、合計${size}までです。`,
+  },
+});
+
+type ComposerText = (typeof COMPOSER_TEXT)["en"];
+
 const FONT_CHOICES = [
-  { label: "Sans Serif", value: MAIL_REPLY_FONTS.sans },
-  { label: "Serif", value: MAIL_REPLY_FONTS.serif },
-  { label: "Fixed width", value: MAIL_REPLY_FONTS.mono },
+  { key: "sans", value: MAIL_REPLY_FONTS.sans },
+  { key: "serif", value: MAIL_REPLY_FONTS.serif },
+  { key: "mono", value: MAIL_REPLY_FONTS.mono },
 ] as const;
 
 /** The editor's font sizes, as `fontSize` takes them. */
 const SIZE_CHOICES = [
-  { label: "Small", value: "2" },
-  { label: "Normal", value: "3" },
-  { label: "Large", value: "5" },
-  { label: "Huge", value: "6" },
+  { key: "small", value: "2" },
+  { key: "normal", value: "3" },
+  { key: "large", value: "5" },
+  { key: "huge", value: "6" },
 ] as const;
 
 const STYLE_CHOICES = [
-  { label: "Normal text", value: "div" },
-  { label: "Heading 1", value: "h1" },
-  { label: "Heading 2", value: "h2" },
+  { key: "text", value: "div" },
+  { key: "h1", value: "h1" },
+  { key: "h2", value: "h2" },
 ] as const;
 
 const SHORTCUTS: Readonly<Record<string, string>> = {
   b: "bold",
   i: "italic",
   u: "underline",
-};
-
-const COLOR_LABELS: Readonly<Record<MailReplyColor, string>> = {
-  black: "Black",
-  grey: "Grey",
-  red: "Red",
-  orange: "Orange",
-  green: "Green",
-  blue: "Blue",
-  purple: "Purple",
 };
 
 /**
@@ -124,6 +226,9 @@ const COLOR_LABELS: Readonly<Record<MailReplyColor, string>> = {
  * the text that the person chose.
  */
 export function MailReplyComposer(props: Props): React.ReactNode {
+  const language = useLanguage();
+  const text = COMPOSER_TEXT[language];
+  const words = INBOX_TEXT[language];
   const editor = React.useRef<HTMLDivElement>(null);
   const range = React.useRef<Range | null>(null);
   const [active, setActive] = React.useState<Active>(NOTHING_ACTIVE);
@@ -183,7 +288,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
     }
   };
   const addFiles = (added: readonly File[]): void => {
-    const result = acceptFiles(files, added);
+    const result = acceptFiles(text, files, added);
     setFiles(result.files);
     setFileProblem(result.problem);
   };
@@ -347,7 +452,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
       <header className="mail-reply-head">
         <Reply size={18} aria-hidden="true" />
         <p id="mail-reply-to" className="mail-reply-to">
-          <span className="visually-hidden">Reply to </span>
+          <span className="visually-hidden">{text.replyTo}</span>
           {props.recipient.name === props.recipient.address ? (
             props.recipient.address
           ) : (
@@ -358,19 +463,15 @@ export function MailReplyComposer(props: Props): React.ReactNode {
               </span>
             </>
           )}
-          <span className="visually-hidden">. Subject: {props.subject}</span>
+          <span className="visually-hidden">{text.subject(props.subject)}</span>
         </p>
         <HoverLabel
-          label={
-            props.expanded ? "Show the conversation" : "Use the whole pane"
-          }
+          label={props.expanded ? text.showConversation : text.wholePane}
         >
           <button
             type="button"
             className="mail-icon-button"
-            aria-label={
-              props.expanded ? "Show the conversation" : "Use the whole pane"
-            }
+            aria-label={props.expanded ? text.showConversation : text.wholePane}
             onClick={props.onToggleExpanded}
           >
             {props.expanded ? (
@@ -380,11 +481,11 @@ export function MailReplyComposer(props: Props): React.ReactNode {
             )}
           </button>
         </HoverLabel>
-        <HoverLabel label="Close the reply">
+        <HoverLabel label={text.closeReply}>
           <button
             type="button"
             className="mail-icon-button"
-            aria-label="Close the reply"
+            aria-label={text.closeReply}
             onClick={props.onClose}
           >
             <ChevronDown size={18} aria-hidden="true" />
@@ -398,15 +499,15 @@ export function MailReplyComposer(props: Props): React.ReactNode {
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        aria-label="Your reply"
-        data-placeholder="Write your reply"
+        aria-label={words.yourReply}
+        data-placeholder={words.writeYourReply}
         data-empty={empty ? "" : undefined}
         onInput={changed}
         onKeyDown={keyDown}
         onPaste={paste}
       />
       {files.length === 0 ? null : (
-        <ul className="mail-reply-files" aria-label="Attachments">
+        <ul className="mail-reply-files" aria-label={text.attachments}>
           {files.map((file, index) => (
             <li key={`${file.name}:${String(index)}`}>
               <Paperclip size={14} aria-hidden="true" />
@@ -417,7 +518,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
               <button
                 type="button"
                 className="mail-icon-button"
-                aria-label={`Remove ${file.name}`}
+                aria-label={text.remove(file.name)}
                 onClick={() => removeFile(file)}
                 disabled={props.sending}
               >
@@ -436,7 +537,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
       {link === null ? null : (
         <form className="mail-reply-link" onSubmit={applyLink}>
           <label>
-            Link address
+            {text.linkAddress}
             <input
               ref={linkInput}
               type="text"
@@ -447,10 +548,10 @@ export function MailReplyComposer(props: Props): React.ReactNode {
             />
           </label>
           <button type="submit" disabled={linkHref(link) === null}>
-            Add link
+            {text.addLink}
           </button>
           <button type="button" onClick={() => setLink(null)}>
-            Cancel
+            {words.cancel}
           </button>
         </form>
       )}
@@ -458,52 +559,56 @@ export function MailReplyComposer(props: Props): React.ReactNode {
         <div
           className="mail-reply-toolbar"
           role="toolbar"
-          aria-label="Formatting"
+          aria-label={text.formatting}
         >
           {menu(
-            "Font",
-            <span className="mail-reply-tool-text">Sans Serif</span>,
+            text.fontLabel,
+            <span className="mail-reply-tool-text">{text.font.sans}</span>,
             FONT_CHOICES.map((font) =>
               choice(
-                font.label,
-                <span style={{ fontFamily: font.value }}>{font.label}</span>,
+                font.key,
+                <span style={{ fontFamily: font.value }}>
+                  {text.font[font.key]}
+                </span>,
                 () => run("fontName", font.value),
               ),
             ),
             true,
           )}
           {menu(
-            "Text style",
+            text.textStyle,
             <Heading size={18} aria-hidden="true" />,
             STYLE_CHOICES.map((style) =>
-              choice(style.label, style.label, () =>
+              choice(style.key, text.style[style.key], () =>
                 run("formatBlock", style.value),
               ),
             ),
           )}
           {menu(
-            "Size",
+            text.sizeLabel,
             <ALargeSmall size={18} aria-hidden="true" />,
             SIZE_CHOICES.map((size) =>
-              choice(size.label, size.label, () => run("fontSize", size.value)),
+              choice(size.key, text.size[size.key], () =>
+                run("fontSize", size.value),
+              ),
             ),
           )}
           <span className="mail-reply-rule" aria-hidden="true" />
-          {tool("Bold", <Bold size={18} />, () => run("bold"), active.bold)}
+          {tool(text.bold, <Bold size={18} />, () => run("bold"), active.bold)}
           {tool(
-            "Italic",
+            text.italic,
             <Italic size={18} />,
             () => run("italic"),
             active.italic,
           )}
           {tool(
-            "Underline",
+            text.underline,
             <Underline size={18} />,
             () => run("underline"),
             active.underline,
           )}
           {menu(
-            "Text colour",
+            text.textColour,
             <Baseline size={18} aria-hidden="true" />,
             (Object.keys(MAIL_REPLY_COLORS) as MailReplyColor[]).map((key) =>
               choice(
@@ -514,54 +619,54 @@ export function MailReplyComposer(props: Props): React.ReactNode {
                     style={{ background: MAIL_REPLY_COLORS[key] }}
                     aria-hidden="true"
                   />
-                  {COLOR_LABELS[key]}
+                  {text.color[key]}
                 </>,
                 () => run("foreColor", MAIL_REPLY_COLORS[key]),
               ),
             ),
           )}
           <span className="mail-reply-rule" aria-hidden="true" />
-          {menu("Align", <AlignLeft size={18} aria-hidden="true" />, [
-            choice("left", alignLabel(AlignLeft, "Left"), () =>
+          {menu(text.align, <AlignLeft size={18} aria-hidden="true" />, [
+            choice("left", alignLabel(AlignLeft, text.left), () =>
               run("justifyLeft"),
             ),
-            choice("center", alignLabel(AlignCenter, "Centre"), () =>
+            choice("center", alignLabel(AlignCenter, text.centre), () =>
               run("justifyCenter"),
             ),
-            choice("right", alignLabel(AlignRight, "Right"), () =>
+            choice("right", alignLabel(AlignRight, text.right), () =>
               run("justifyRight"),
             ),
           ])}
           {tool(
-            "Numbered list",
+            text.numbered,
             <ListOrdered size={18} />,
             () => run("insertOrderedList"),
             active.ordered,
           )}
           {tool(
-            "Bulleted list",
+            text.bulleted,
             <List size={18} />,
             () => run("insertUnorderedList"),
             active.bulleted,
           )}
-          {tool("Indent less", <IndentDecrease size={18} />, () =>
+          {tool(text.indentLess, <IndentDecrease size={18} />, () =>
             run("outdent"),
           )}
-          {tool("Indent more", <IndentIncrease size={18} />, () =>
+          {tool(text.indentMore, <IndentIncrease size={18} />, () =>
             run("indent"),
           )}
-          {tool("Quote", <TextQuote size={18} />, () =>
+          {tool(text.quote, <TextQuote size={18} />, () =>
             run("formatBlock", "blockquote"),
           )}
           <span className="mail-reply-rule" aria-hidden="true" />
           {tool(
-            "Strikethrough",
+            text.strikethrough,
             <Strikethrough size={18} />,
             () => run("strikeThrough"),
             active.strike,
           )}
           <span className="mail-reply-rule" aria-hidden="true" />
-          {tool("Remove formatting", <RemoveFormatting size={18} />, () =>
+          {tool(text.removeFormatting, <RemoveFormatting size={18} />, () =>
             run("removeFormat"),
           )}
         </div>
@@ -573,13 +678,13 @@ export function MailReplyComposer(props: Props): React.ReactNode {
           disabled={props.sending || empty}
           onClick={() => void send()}
         >
-          {props.sending ? "Sending…" : "Send"}
+          {props.sending ? text.sending : words.send}
         </button>
-        <HoverLabel label="Formatting options">
+        <HoverLabel label={text.formattingOptions}>
           <button
             type="button"
             className="mail-reply-tool"
-            aria-label="Formatting options"
+            aria-label={text.formattingOptions}
             aria-pressed={toolbar}
             onMouseDown={keepSelection}
             onClick={() => setToolbar((shown) => !shown)}
@@ -589,7 +694,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
             </span>
           </button>
         </HoverLabel>
-        {tool("Attach files", <Paperclip size={18} />, () =>
+        {tool(text.attachFiles, <Paperclip size={18} />, () =>
           fileInput.current?.click(),
         )}
         <input
@@ -598,20 +703,20 @@ export function MailReplyComposer(props: Props): React.ReactNode {
           multiple
           hidden
           onChange={chooseFiles}
-          aria-label="Attach files"
+          aria-label={text.attachFiles}
           tabIndex={-1}
         />
-        {tool("Insert link", <Link size={18} />, () => {
+        {tool(text.insertLink, <Link size={18} />, () => {
           const element = editor.current;
           if (element !== null) saveSelection(element, range);
           setLink("");
         })}
         <span className="mail-reply-spacer" />
-        <HoverLabel label="Discard the reply">
+        <HoverLabel label={text.discard}>
           <button
             type="button"
             className="mail-icon-button"
-            aria-label="Discard the reply"
+            aria-label={text.discard}
             onClick={discard}
             disabled={props.sending}
           >
@@ -628,6 +733,7 @@ export function MailReplyComposer(props: Props): React.ReactNode {
  * fit stays out, and the problem says why.
  */
 function acceptFiles(
+  text: ComposerText,
   current: readonly File[],
   added: readonly File[],
 ): Readonly<{ files: readonly File[]; problem: string | null }> {
@@ -636,19 +742,19 @@ function acceptFiles(
   let problem: string | null = null;
   for (const file of added) {
     if (mailReplyAttachmentBlocked(file.name)) {
-      problem = `Gmail does not send this type of file: ${file.name}.`;
+      problem = text.blocked(file.name);
       continue;
     }
     if (file.size === 0) {
-      problem = `${file.name} is empty.`;
+      problem = text.empty(file.name);
       continue;
     }
     if (files.length >= MAIL_REPLY_ATTACHMENT_COUNT) {
-      problem = `A reply holds at most ${String(MAIL_REPLY_ATTACHMENT_COUNT)} files.`;
+      problem = text.tooMany(MAIL_REPLY_ATTACHMENT_COUNT);
       continue;
     }
     if (total + file.size > MAIL_REPLY_ATTACHMENT_BYTES) {
-      problem = `The files of a reply can be ${formatBytes(MAIL_REPLY_ATTACHMENT_BYTES)} together at most.`;
+      problem = text.tooLarge(formatBytes(MAIL_REPLY_ATTACHMENT_BYTES));
       continue;
     }
     files.push(file);

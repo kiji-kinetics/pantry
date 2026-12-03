@@ -8,6 +8,48 @@ import type { ChatTimelineView, ChatWork } from "@kiji-kinetics/control-api/port
 import type { ChatStreamState } from "./delivery";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const ACTIVITY_MESSAGES = defineMessages({
+  en: {
+    elapsedHint: "Elapsed time in this view",
+    workingFor: (duration: string) => `Working for ${duration}`,
+    seconds: (seconds: number) => `${seconds}s`,
+    minutes: (minutes: number, seconds: number) => `${minutes}m ${seconds}s`,
+    sending: "Sending message…",
+    waitingPermission: "Waiting for permission",
+    waitingStop: "Waiting for stop confirmation",
+    stopping: "Stopping response…",
+    reconnecting: "Reconnecting…",
+    paused: "Response paused",
+    responding: "Responding…",
+    working: "Working…",
+    activity: "Activity",
+    trail: (trail: string) => `Activity · ${trail}`,
+  },
+  ja: {
+    elapsedHint: "この画面での経過時間",
+    workingFor: (duration) => `作業時間 ${duration}`,
+    seconds: (seconds) => `${seconds}秒`,
+    minutes: (minutes, seconds) => `${minutes}分${seconds}秒`,
+    sending: "メッセージを送信しています…",
+    waitingPermission: "権限の承認を待っています",
+    waitingStop: "停止の確認を待っています",
+    stopping: "回答を停止しています…",
+    reconnecting: "再接続しています…",
+    paused: "回答を一時停止しました",
+    responding: "回答しています…",
+    working: "作業しています…",
+    activity: "アクティビティ",
+    trail: (trail) => `アクティビティ · ${trail}`,
+  },
+});
+
+/** The activity text in the Portal's language. */
+function activityText(): (typeof ACTIVITY_MESSAGES)["en"] {
+  return ACTIVITY_MESSAGES[portalLanguage()];
+}
 
 type ToolEvent = Variant<ChatTimelineView, "tool_started" | "tool_settled">;
 
@@ -43,6 +85,7 @@ export class ChatResponseIndicator extends React.Component<
   render(): React.ReactNode {
     const indicator = renderResponseIndicator(this.props);
     if (indicator === null) return null;
+    const text = activityText();
     return (
       <div className="chat-response-progress">
         {indicator}
@@ -50,9 +93,9 @@ export class ChatResponseIndicator extends React.Component<
           <span
             className="chat-working-time"
             aria-live="off"
-            title="Elapsed time in this view"
+            title={text.elapsedHint}
           >
-            Working for {formatWorkingDuration(this.state.elapsed)}
+            {text.workingFor(formatWorkingDuration(this.state.elapsed))}
           </span>
         ) : null}
       </div>
@@ -61,33 +104,32 @@ export class ChatResponseIndicator extends React.Component<
 }
 
 function formatWorkingDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  const text = activityText();
+  if (seconds < 60) return text.seconds(seconds);
+  return text.minutes(Math.floor(seconds / 60), seconds % 60);
 }
 
 function renderResponseIndicator(
   props: ChatResponseIndicatorProps,
 ): React.ReactNode {
   const { work, stream, sending } = props;
+  const text = activityText();
   if (work === null || work.kind === "ready" || work.kind === "failed") {
     return sending ? (
-      <ResponseIndicator state="running" label="Sending message…" />
+      <ResponseIndicator state="running" label={text.sending} />
     ) : null;
   }
   switch (work.kind) {
     case "awaiting_permission":
       return (
-        <ResponseIndicator state="waiting" label="Waiting for permission" />
+        <ResponseIndicator state="waiting" label={text.waitingPermission} />
       );
     case "cancelling":
       if (work.expiresAt <= Date.now())
         return (
-          <ResponseIndicator
-            state="waiting"
-            label="Waiting for stop confirmation"
-          />
+          <ResponseIndicator state="waiting" label={text.waitingStop} />
         );
-      return <ResponseIndicator state="running" label="Stopping response…" />;
+      return <ResponseIndicator state="running" label={text.stopping} />;
     case "running":
       if (work.expiresAt <= Date.now()) return null;
       if (stream.kind !== "idle" && stream.requestId === work.requestId) {
@@ -95,14 +137,18 @@ function renderResponseIndicator(
           case "failed":
             return null;
           case "reconnecting":
-            return <ResponseIndicator state="running" label="Reconnecting…" />;
+            return (
+              <ResponseIndicator state="running" label={text.reconnecting} />
+            );
           case "paused":
             return (
-              <ResponseIndicator state="waiting" label="Response paused" />
+              <ResponseIndicator state="waiting" label={text.paused} />
             );
           case "active":
             if (stream.text.length > 0)
-              return <ResponseIndicator state="running" label="Responding…" />;
+              return (
+                <ResponseIndicator state="running" label={text.responding} />
+              );
             if (stream.progress !== null)
               return <ResponseIndicator state="running" label={stream.progress} />;
             break;
@@ -110,7 +156,7 @@ function renderResponseIndicator(
             return assertNever(stream, "Unknown response stream state");
         }
       }
-      return <ResponseIndicator state="running" label="Working…" />;
+      return <ResponseIndicator state="running" label={text.working} />;
     default:
       return assertNever(work, "Unknown chat work state");
   }
@@ -231,8 +277,9 @@ function toolContextTrail(events: readonly ToolEvent[]): string {
     if (destination && destinations[destinations.length - 1] !== destination)
       destinations.push(destination);
   }
-  if (destinations.length === 0) return "Activity";
-  return `Activity · ${destinations.join(" → ")}`;
+  const text = activityText();
+  if (destinations.length === 0) return text.activity;
+  return text.trail(destinations.join(" → "));
 }
 
 function toolStepState(

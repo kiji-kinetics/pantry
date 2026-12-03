@@ -22,7 +22,26 @@ organisation gets that handle. `/demo/exit` leaves it.
   where the board editor reads an image of the shop.
 - `workflows.ts` keeps the recipe workflows of the Simulator: the applied
   revisions and one draft room for each, so the Workflow shows its graph.
+- `preferences.ts` keeps the demo person's preferences in the tab's storage.
+  `language.ts` reads the language when the demo starts.
 - The other files give the answers of one area each.
+
+## Languages
+
+The demo builds its shop in the demo person's language, English or Japanese:
+the products, the menu, the ingredients, the suppliers, the mail, the chat
+answers and the work of the agents.
+
+- A language change in the account menu starts the demo shop again: the tab
+  loads again after the save answer, so each record of a tab has one language.
+  A sale or a bake of the old tab is gone.
+- IDs, amounts, times and the seeds of the generators are the same in both
+  languages, so the same day gives the same orders.
+- A file keeps its Japanese beside its English: a `defineMessages` catalogue
+  for its own texts, and a list keyed by the record's ID for the records of
+  `catalogue.ts` (`localText`). `PATISSERIE_ITEMS` stays English, because
+  `configure:patisserie-menu` writes it to real shops.
+- Brand names stay as they are: Demo Pâtisserie, Sous Chef, Kiji Checkout.
 
 Rules:
 

@@ -22,6 +22,145 @@ import {
 } from "./account-onboarding-jev";
 import "./account-onboarding.css";
 import type { AccountSetupListing } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { ACCOUNT_MESSAGES } from "./account-messages";
+
+type CommonMessages = (typeof COMMON_MESSAGES)["en"];
+
+const MESSAGES = defineMessages({
+  en: {
+    setupUnavailable: "Pantry could not make the organisation. Try again.",
+    steps: {
+      organisation: "Organisation",
+      prepare: "Prepare",
+      jev: "Jev",
+      done: "Done",
+    },
+    errorCode: (code: string) => `Error code: ${code}`,
+    sessionEnded: "Your session has ended",
+    signInToContinue: "Sign in again to continue the setup.",
+    keepsSetup: "Pantry keeps this setup and continues it after you sign in.",
+    cannotKeep: "Pantry cannot keep this setup",
+    browserRefuses:
+      "This browser does not let Pantry keep the setup in this tab.",
+    allowSiteData: "Allow site data for this page, then try again.",
+    needsVerifiedEmail: "Pantry needs a verified email",
+    limitReached: "You cannot own more organisations",
+    setupChanged: "This setup changed",
+    differentName: "Pantry used this setup for a different name.",
+    startAgainDetail: "Start again to make a new setup.",
+    startAgain: "Start again",
+    setupStopped: "The setup stopped",
+    noSecondOrganisation: "Pantry does not make a second organisation.",
+    notInList: "Your organisation is not in your list",
+    madeButNotListed:
+      "Pantry made the organisation, but your organisation list does not show it.",
+    checkSoon: "Check again in a moment.",
+    organisationId: (id: string) => `Organisation ID: ${id}`,
+    checkAgain: "Check again",
+    cannotReadList: "Pantry cannot read your organisation list",
+    sessionOutOfDate:
+      "Your session can be out of date. Sign in again, then open this page.",
+    nameLength: (min: number, max: number) =>
+      `Enter a name of ${min} to ${max} characters for the organisation.`,
+    stepState: {
+      done: ", done",
+      current: ", current step",
+      next: "",
+      failed: ", failed",
+    } satisfies Readonly<Record<StepState, string>>,
+    setupSteps: "Setup steps",
+    setUpPantry: "Set up Kiji Pantry",
+    ready: "Kiji Pantry is ready",
+    inYourList: (name: string) => `${name} is in your organisation list.`,
+    nameYourOrganisation: "Name your organisation",
+    youBecomeOwner: "You become its owner.",
+    prepares: (name: string) => `Pantry prepares ${name}`,
+    setupProgress: "Setup progress",
+    addsToList: "Pantry adds the organisation to your list.",
+    makes: "Pantry makes the organisation.",
+    closeWindow:
+      "You can close this window. The setup goes on when you open this page again.",
+    createOrganisation: "Create organisation",
+    continue: "Continue",
+    skip: "Skip",
+    turningOnJev: "Turning on Jev…",
+    turnOnJev: "Turn on Jev",
+    openOrganisation: "Open organisation",
+  },
+  ja: {
+    setupUnavailable:
+      "Pantry は組織を作成できませんでした。もう一度お試しください。",
+    steps: {
+      organisation: "組織",
+      prepare: "準備",
+      jev: "Jev",
+      done: "完了",
+    },
+    errorCode: (code) => `エラーコード: ${code}`,
+    sessionEnded: "セッションが終了しました",
+    signInToContinue: "設定を続けるには、もう一度ログインしてください。",
+    keepsSetup: "Pantry はこの設定を保存し、ログイン後に続けます。",
+    cannotKeep: "Pantry はこの設定を保存できません",
+    browserRefuses:
+      "このブラウザーでは、Pantry がこのタブに設定を保存できません。",
+    allowSiteData:
+      "このページのサイトデータを許可してから、もう一度お試しください。",
+    needsVerifiedEmail: "確認済みのメールアドレスが必要です",
+    limitReached: "これ以上の組織は所有できません",
+    setupChanged: "この設定は変更されました",
+    differentName: "Pantry はこの設定を別の名前で使いました。",
+    startAgainDetail: "新しい設定を作るには、最初からやり直してください。",
+    startAgain: "最初からやり直す",
+    setupStopped: "設定が止まりました",
+    noSecondOrganisation: "Pantry が組織を二重に作成することはありません。",
+    notInList: "組織が一覧にありません",
+    madeButNotListed:
+      "Pantry は組織を作成しましたが、組織の一覧に表示されていません。",
+    checkSoon: "少し待ってから、もう一度確認してください。",
+    organisationId: (id) => `組織 ID: ${id}`,
+    checkAgain: "もう一度確認",
+    cannotReadList: "Pantry は組織の一覧を読み込めません",
+    sessionOutOfDate:
+      "セッションが古い可能性があります。もう一度ログインしてから、このページを開いてください。",
+    nameLength: (min, max) =>
+      `組織の名前は${min}〜${max}文字で入力してください。`,
+    stepState: {
+      done: "、完了",
+      current: "、現在の手順",
+      next: "",
+      failed: "、失敗",
+    },
+    setupSteps: "設定の手順",
+    setUpPantry: "Kiji Pantry を設定",
+    ready: "Kiji Pantry の準備ができました",
+    inYourList: (name) => `${name} が組織の一覧に追加されました。`,
+    nameYourOrganisation: "組織の名前を付けてください",
+    youBecomeOwner: "あなたがオーナーになります。",
+    prepares: (name) => `Pantry が ${name} を準備しています`,
+    setupProgress: "設定の進み具合",
+    addsToList: "Pantry が組織を一覧に追加しています。",
+    makes: "Pantry が組織を作成しています。",
+    closeWindow:
+      "このウィンドウは閉じてもかまいません。このページをもう一度開くと、設定が続きます。",
+    createOrganisation: "組織を作成",
+    continue: "続ける",
+    skip: "スキップ",
+    turningOnJev: "Jev をオンにしています…",
+    turnOnJev: "Jev をオンにする",
+    openOrganisation: "組織を開く",
+  },
+});
+
+type SetupMessages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component, such as a failure view. */
+function currentMessages(): SetupMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 /** What the Organisations page found after Pantry made the organisation. */
 type AccountSetupStep = "organisation" | "prepare" | "jev" | "done";
@@ -96,12 +235,11 @@ type StepState = "done" | "current" | "next" | "failed";
 const FORM_ID = "pantry-account-setup";
 const PROBLEM_ID = "pantry-account-setup-problem";
 const SIGN_IN_PATH = signInPath("/portal");
-const SETUP_UNAVAILABLE = "Pantry could not make the organisation. Try again.";
-const STEPS: readonly Readonly<{ step: AccountSetupStep; label: string }>[] = [
-  { step: "organisation", label: "Organisation" },
-  { step: "prepare", label: "Prepare" },
-  { step: "jev", label: "Jev" },
-  { step: "done", label: "Done" },
+const STEPS: readonly AccountSetupStep[] = [
+  "organisation",
+  "prepare",
+  "jev",
+  "done",
 ];
 
 /** The server's own code, so that a person can report the exact failure. */
@@ -110,7 +248,7 @@ function errorCode(error: unknown): string | null {
     return null;
   }
   const code = error.details.error ?? error.details.reason_code;
-  return typeof code === "string" ? `Error code: ${code}` : null;
+  return typeof code === "string" ? currentMessages().errorCode(code) : null;
 }
 
 /** The setup that this tab started, or null. A damaged value is removed. */
@@ -156,26 +294,28 @@ function endsSetup(error: unknown): boolean {
 }
 
 function sessionFailure(step: AccountSetupStep): AccountSetupFailure {
+  const messages = currentMessages();
   return {
     step,
-    title: "Your session has ended",
-    reason: "Sign in again to continue the setup.",
-    next: "Pantry keeps this setup and continues it after you sign in.",
+    title: messages.sessionEnded,
+    reason: messages.signInToContinue,
+    next: messages.keepsSetup,
     detail: null,
-    action: "Sign in again",
+    action: ACCOUNT_MESSAGES[portalLanguage()].signInAgain,
     signIn: true,
     recovery: { kind: "sign_in" },
   };
 }
 
 function storageFailure(name: string): AccountSetupFailure {
+  const messages = currentMessages();
   return {
     step: "organisation",
-    title: "Pantry cannot keep this setup",
-    reason: "This browser does not let Pantry keep the setup in this tab.",
-    next: "Allow site data for this page, then try again.",
+    title: messages.cannotKeep,
+    reason: messages.browserRefuses,
+    next: messages.allowSiteData,
     detail: null,
-    action: "Try again",
+    action: COMMON_MESSAGES[portalLanguage()].tryAgain,
     signIn: false,
     recovery: { kind: "name", name },
   };
@@ -186,7 +326,9 @@ function createFailure(
   error: unknown,
   request: OrganisationCreationRequest,
 ): AccountSetupFailure {
-  const reason = errorMessage(error, SETUP_UNAVAILABLE);
+  const messages = currentMessages();
+  const common = COMMON_MESSAGES[portalLanguage()];
+  const reason = errorMessage(error, messages.setupUnavailable);
   const detail = errorCode(error);
   switch (error instanceof ControlApiError ? error.kind : "unknown") {
     case "session_ended":
@@ -194,44 +336,44 @@ function createFailure(
     case "organisation_owner_unverified":
       return {
         step: "organisation",
-        title: "Pantry needs a verified email",
+        title: messages.needsVerifiedEmail,
         reason,
         next: null,
         detail,
-        action: "Sign in with another account",
+        action: ACCOUNT_MESSAGES[portalLanguage()].signInWithAnother,
         signIn: true,
         recovery: { kind: "sign_in" },
       };
     case "organisation_limit_reached":
       return {
         step: "organisation",
-        title: "You cannot own more organisations",
+        title: messages.limitReached,
         reason,
         next: null,
         detail,
-        action: "Close",
+        action: common.close,
         signIn: false,
         recovery: { kind: "close" },
       };
     case "idempotency_key_conflict":
       return {
         step: "prepare",
-        title: "This setup changed",
-        reason: "Pantry used this setup for a different name.",
-        next: "Start again to make a new setup.",
+        title: messages.setupChanged,
+        reason: messages.differentName,
+        next: messages.startAgainDetail,
         detail,
-        action: "Start again",
+        action: messages.startAgain,
         signIn: false,
         recovery: { kind: "name", name: request.name },
       };
     default:
       return {
         step: "prepare",
-        title: "The setup stopped",
+        title: messages.setupStopped,
         reason,
-        next: "Pantry does not make a second organisation.",
+        next: messages.noSecondOrganisation,
         detail,
-        action: "Try again",
+        action: common.tryAgain,
         signIn: true,
         recovery: { kind: "request", request },
       };
@@ -247,25 +389,25 @@ function listingFailure(
     return sessionFailure("prepare");
   }
   const listing = { kind: "listing", organisationId, request } as const;
+  const messages = currentMessages();
   return error === null
     ? {
         step: "prepare",
-        title: "Your organisation is not in your list",
-        reason:
-          "Pantry made the organisation, but your organisation list does not show it.",
-        next: "Check again in a moment.",
-        detail: `Organisation ID: ${organisationId}`,
-        action: "Check again",
+        title: messages.notInList,
+        reason: messages.madeButNotListed,
+        next: messages.checkSoon,
+        detail: messages.organisationId(organisationId),
+        action: messages.checkAgain,
         signIn: false,
         recovery: listing,
       }
     : {
         step: "prepare",
-        title: "Pantry cannot read your organisation list",
-        reason: errorMessage(error, SETUP_UNAVAILABLE),
-        next: "Your session can be out of date. Sign in again, then open this page.",
-        detail: `Organisation ID: ${organisationId}`,
-        action: "Check again",
+        title: messages.cannotReadList,
+        reason: errorMessage(error, messages.setupUnavailable),
+        next: messages.sessionOutOfDate,
+        detail: messages.organisationId(organisationId),
+        action: messages.checkAgain,
         signIn: true,
         recovery: listing,
       };
@@ -426,7 +568,10 @@ export class AccountSetup extends React.Component<
     if (request === null) {
       this.showName(
         name,
-        `Enter a name of ${ORGANISATION_NAME_MIN} to ${ORGANISATION_NAME_MAX} characters for the organisation.`,
+        currentMessages().nameLength(
+          ORGANISATION_NAME_MIN,
+          ORGANISATION_NAME_MAX,
+        ),
       );
       return;
     }
@@ -588,53 +733,48 @@ function stepState(
   return view.kind === "done" ? "done" : "current";
 }
 
-const STEP_STATE_TEXT: Record<StepState, string> = {
-  done: ", done",
-  current: ", current step",
-  next: "",
-  failed: ", failed",
-};
-
 function stepIndex(step: AccountSetupStep): number {
   return STEPS.findIndex(matchesStep.bind(null, step));
 }
 
 function matchesStep(
   step: AccountSetupStep,
-  candidate: (typeof STEPS)[number],
+  candidate: AccountSetupStep,
 ): boolean {
-  return candidate.step === step;
+  return candidate === step;
 }
 
 function AccountSetupSteps(props: {
   readonly view: OpenAccountSetupView;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const current = stepIndex(viewStep(props.view));
   return (
-    <ol className="account-setup-steps" aria-label="Setup steps">
-      {STEPS.map(renderSetupStep.bind(null, props.view, current))}
+    <ol className="account-setup-steps" aria-label={messages.setupSteps}>
+      {STEPS.map(renderSetupStep.bind(null, messages, props.view, current))}
     </ol>
   );
 }
 
 function renderSetupStep(
+  messages: SetupMessages,
   view: OpenAccountSetupView,
   current: number,
-  step: (typeof STEPS)[number],
+  step: AccountSetupStep,
   index: number,
 ): React.ReactNode {
   const state = stepState(view, current, index);
   return (
     <li
-      key={step.step}
+      key={step}
       className="account-setup-step"
       data-state={state}
       aria-current={index === current ? "step" : undefined}
     >
       <span className="account-setup-step-bar" aria-hidden="true" />
       <span className="visually-hidden">
-        {step.label}
-        {STEP_STATE_TEXT[state]}
+        {messages.steps[step]}
+        {messages.stepState[state]}
       </span>
     </li>
   );
@@ -668,19 +808,26 @@ export function AccountSetupDialog(props: {
   readonly view: OpenAccountSetupView;
   readonly actions: AccountSetupActions;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const heading = React.useRef<HTMLHeadingElement>(null);
   useStepFocus(heading, focusKey(props.view));
   return (
     <AgentModal
       className="account-setup-modal"
-      title="Set up Kiji Pantry"
+      title={messages.setUpPantry}
       description={null}
       close={props.actions.close}
-      footer={setupFooter(props.view, props.actions)}
+      footer={setupFooter(
+        messages,
+        COMMON_MESSAGES[language],
+        props.view,
+        props.actions,
+      )}
     >
       <AccountSetupSteps view={props.view} />
       <div className="account-setup-body">
-        {setupBody(props.view, props.actions, heading)}
+        {setupBody(messages, props.view, props.actions, heading)}
       </div>
     </AgentModal>
   );
@@ -704,6 +851,7 @@ function SetupIntro(props: {
 }
 
 function setupBody(
+  messages: SetupMessages,
   view: OpenAccountSetupView,
   actions: AccountSetupActions,
   heading: React.RefObject<HTMLHeadingElement | null>,
@@ -743,8 +891,8 @@ function setupBody(
         <div className="account-setup-result">
           <SetupIntro
             heading={heading}
-            title="Kiji Pantry is ready"
-            lead={`${view.name} is in your organisation list.`}
+            title={messages.ready}
+            lead={messages.inYourList(view.name)}
           />
         </div>
       );
@@ -786,6 +934,8 @@ function OrganisationName(props: {
   readonly actions: AccountSetupActions;
   readonly heading: React.RefObject<HTMLHeadingElement | null>;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const input = React.useRef<HTMLInputElement>(null);
   React.useEffect(focusInvalidName.bind(null, input, props.problem), [
     props.problem,
@@ -799,12 +949,14 @@ function OrganisationName(props: {
     >
       <SetupIntro
         heading={props.heading}
-        title="Name your organisation"
-        lead="You become its owner."
+        title={messages.nameYourOrganisation}
+        lead={messages.youBecomeOwner}
       />
       <div className="account-setup-name">
         <label>
-          <span className="visually-hidden">Organisation name</span>
+          <span className="visually-hidden">
+            {ACCOUNT_MESSAGES[language].organisationName}
+          </span>
           <input
             ref={input}
             name="organisationName"
@@ -834,33 +986,29 @@ function SetupProgress(props: {
   readonly finishing: boolean;
   readonly heading: React.RefObject<HTMLHeadingElement | null>;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <>
       <SetupIntro
         heading={props.heading}
-        title={`Pantry prepares ${props.name}`}
+        title={messages.prepares(props.name)}
         lead={null}
       />
       <div className="account-setup-progress-block">
         <div
           className="account-setup-progress"
           role="progressbar"
-          aria-label="Setup progress"
+          aria-label={messages.setupProgress}
         >
           <span />
         </div>
         <div className="account-setup-status">
           <span role="status">
-            {props.finishing
-              ? "Pantry adds the organisation to your list."
-              : "Pantry makes the organisation."}
+            {props.finishing ? messages.addsToList : messages.makes}
           </span>
         </div>
       </div>
-      <p className="account-setup-note">
-        You can close this window. The setup goes on when you open this page
-        again.
-      </p>
+      <p className="account-setup-note">{messages.closeWindow}</p>
     </>
   );
 }
@@ -937,6 +1085,8 @@ function SignInLink(props: {
 }
 
 function setupFooter(
+  messages: SetupMessages,
+  common: CommonMessages,
   view: OpenAccountSetupView,
   actions: AccountSetupActions,
 ): React.ReactNode {
@@ -944,27 +1094,31 @@ function setupFooter(
     case "organisation":
       return (
         <>
-          <SecondaryButton label="Cancel" onClick={actions.close} />
+          <SecondaryButton label={common.cancel} onClick={actions.close} />
           <button type="submit" form={FORM_ID} className="modal-primary-button">
-            Create organisation
+            {messages.createOrganisation}
           </button>
         </>
       );
     case "preparing":
     case "finishing":
-      return <SecondaryButton label="Close" onClick={actions.close} />;
+      return <SecondaryButton label={common.close} onClick={actions.close} />;
     case "jev":
       return view.jev.kind === "result" ? (
-        <PrimaryButton label="Continue" onClick={actions.next} />
+        <PrimaryButton label={messages.continue} onClick={actions.next} />
       ) : (
         <>
           <SecondaryButton
-            label="Skip"
+            label={messages.skip}
             onClick={actions.next}
             disabled={view.jev.kind === "busy"}
           />
           <PrimaryButton
-            label={view.jev.kind === "busy" ? "Turning on Jev…" : "Turn on Jev"}
+            label={
+              view.jev.kind === "busy"
+                ? messages.turningOnJev
+                : messages.turnOnJev
+            }
             onClick={actions.turnOnJev}
             disabled={view.jev.kind === "busy"}
           />
@@ -973,23 +1127,25 @@ function setupFooter(
     case "done":
       return (
         <>
-          <SecondaryButton label="Close" onClick={actions.close} />
+          <SecondaryButton label={common.close} onClick={actions.close} />
           <Link
             className="modal-primary-button account-setup-link"
             to={organisationPath(view.organisationHandle)}
           >
-            Open organisation
+            {messages.openOrganisation}
           </Link>
         </>
       );
     case "failed":
-      return failureFooter(view.failure, actions);
+      return failureFooter(messages, common, view.failure, actions);
     default:
       return assertNever(view, "Unknown account setup view");
   }
 }
 
 function failureFooter(
+  messages: SetupMessages,
+  common: CommonMessages,
   failure: AccountSetupFailure,
   actions: AccountSetupActions,
 ): React.ReactNode {
@@ -997,7 +1153,7 @@ function failureFooter(
     case "sign_in":
       return (
         <>
-          <SecondaryButton label="Close" onClick={actions.close} />
+          <SecondaryButton label={common.close} onClick={actions.close} />
           <SignInLink label={failure.action} primary />
         </>
       );
@@ -1007,9 +1163,12 @@ function failureFooter(
       return (
         <>
           {failure.signIn ? (
-            <SignInLink label="Sign in again" primary={false} />
+            <SignInLink
+              label={ACCOUNT_MESSAGES[portalLanguage()].signInAgain}
+              primary={false}
+            />
           ) : (
-            <SecondaryButton label="Close" onClick={actions.close} />
+            <SecondaryButton label={common.close} onClick={actions.close} />
           )}
           <PrimaryButton label={failure.action} onClick={actions.recover} />
         </>

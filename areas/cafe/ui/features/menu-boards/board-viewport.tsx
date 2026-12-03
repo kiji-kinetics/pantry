@@ -1,5 +1,7 @@
 import React from "react";
 import { Maximize, Minus, Plus } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import type { BoardSize } from "./board-view";
 
 /**
@@ -13,6 +15,24 @@ import type { BoardSize } from "./board-view";
  */
 
 type View = Readonly<{ zoom: number; x: number; y: number; fit: boolean }>;
+
+/** The zoom buttons; each title adds its keys, as "Zoom in (Ctrl +)". */
+const MESSAGES = defineMessages({
+  en: {
+    zoom: "Zoom",
+    zoomOut: "Zoom out",
+    zoomTo100: "Zoom to 100%",
+    zoomIn: "Zoom in",
+    zoomToFit: "Zoom to fit",
+  },
+  ja: {
+    zoom: "ズーム",
+    zoomOut: "縮小",
+    zoomTo100: "100%で表示",
+    zoomIn: "拡大",
+    zoomToFit: "全体を表示",
+  },
+});
 
 const ZOOM_MIN = 0.05;
 const ZOOM_MAX = 4;
@@ -51,6 +71,7 @@ export function BoardViewport(props: Readonly<{
     onDrop: (event: React.DragEvent) => void;
   }>;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [dropping, setDropping] = React.useState(false);
   const root = React.useRef<HTMLDivElement>(null);
   const [view, setView] = React.useState<View>({ zoom: 0, x: 0, y: 0, fit: true });
@@ -236,17 +257,17 @@ export function BoardViewport(props: Readonly<{
       onPointerUp={(event) => endPan(event, false)}
       onPointerCancel={(event) => endPan(event, false)}
     /> : null}
-    <div className="menu-board-float menu-board-zoom" role="group" aria-label="Zoom">
-      <button type="button" className="menu-board-icon-button" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={() => zoomAt(1 / ZOOM_STEP, null)}>
+    <div className="menu-board-float menu-board-zoom" role="group" aria-label={messages.zoom}>
+      <button type="button" className="menu-board-icon-button" aria-label={messages.zoomOut} title={`${messages.zoomOut} (Ctrl −)`} onClick={() => zoomAt(1 / ZOOM_STEP, null)}>
         <Minus size={16} aria-hidden="true" />
       </button>
-      <button type="button" className="menu-board-zoom-level" aria-label="Zoom to 100%" title="Zoom to 100% (Shift 0)" onClick={() => zoomTo(1)}>
+      <button type="button" className="menu-board-zoom-level" aria-label={messages.zoomTo100} title={`${messages.zoomTo100} (Shift 0)`} onClick={() => zoomTo(1)}>
         {Math.round(view.zoom * 100)}%
       </button>
-      <button type="button" className="menu-board-icon-button" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={() => zoomAt(ZOOM_STEP, null)}>
+      <button type="button" className="menu-board-icon-button" aria-label={messages.zoomIn} title={`${messages.zoomIn} (Ctrl +)`} onClick={() => zoomAt(ZOOM_STEP, null)}>
         <Plus size={16} aria-hidden="true" />
       </button>
-      <button type="button" className="menu-board-icon-button" aria-label="Zoom to fit" aria-pressed={view.fit} title="Zoom to fit (Shift 1)" onClick={fit}>
+      <button type="button" className="menu-board-icon-button" aria-label={messages.zoomToFit} aria-pressed={view.fit} title={`${messages.zoomToFit} (Shift 1)`} onClick={fit}>
         <Maximize size={15} aria-hidden="true" />
       </button>
     </div>

@@ -7,6 +7,7 @@ import {
 } from "@kiji-kinetics/control-api";
 
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import {
   Notice,
   PageSkeleton,
@@ -19,8 +20,15 @@ import {
   useLatestRead,
   useMutation,
 } from "@kiji-kinetics/ui/index";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { roleName } from "@kiji-kinetics/ui/role-names";
 import { Select } from "@kiji-kinetics/ui/select";
 import { AddGatewayDialog } from "./add-gateway";
+import {
+  DEVICES_MESSAGES,
+  type DevicesWords,
+  type RoleAction,
+} from "./devices-messages";
 import { DeviceDrawer, StatusLine } from "./drawer";
 import { readAlertSetting, readDevices, writeAlertSetting } from "./requests";
 import {
@@ -29,6 +37,7 @@ import {
   hardwareLabel,
   kindLabel,
   lastHeard,
+  stationLabel,
 } from "./status";
 import "./devices.css";
 
@@ -49,24 +58,32 @@ export type DevicePagePaths = Readonly<{
 export type MemberRole = "owner" | "admin" | "operator" | "viewer";
 
 type Filter = "all" | "attention";
-type RoleRequest = Readonly<{ action: string; need: "operator" | "admin" }>;
+type RoleRequest = Readonly<{
+  action: RoleAction;
+  need: "operator" | "admin";
+}>;
 
 const REFRESH_MS = 15_000;
 const WAITING_REFRESH_MS = 3_000;
-const OTHER_GROUPS: readonly Readonly<{ kind: DeviceKind; title: string }>[] = [
-  { kind: "gateway", title: "Gateways" },
-  { kind: "menu_screen", title: "Menu screens" },
-  { kind: "shop_mac", title: "Shop Macs" },
-  { kind: "payment_terminal", title: "Payment terminals" },
-];
-const KIND_ITEMS: readonly Readonly<{ value: string; label: string }>[] = [
-  { value: "all", label: "All kinds" },
-  { value: "kitchen_device", label: kindLabel("kitchen_device") },
-  ...OTHER_GROUPS.map((item) => ({
-    value: item.kind,
-    label: kindLabel(item.kind),
-  })),
-];
+/** The kinds that the page groups by kind, after the stations. */
+const OTHER_KINDS = [
+  "gateway",
+  "menu_screen",
+  "shop_mac",
+  "payment_terminal",
+] as const;
+
+function kindItems(
+  words: DevicesWords,
+): readonly Readonly<{ value: string; label: string }>[] {
+  return [
+    { value: "all", label: words.page.allKinds },
+    ...["kitchen_device" as const, ...OTHER_KINDS].map((kind) => ({
+      value: kind,
+      label: kindLabel(kind),
+    })),
+  ];
+}
 
 export function DevicesRoute(
   props: Readonly<{
@@ -76,6 +93,8 @@ export function DevicesRoute(
   }>,
 ): React.ReactNode {
   const { organisationId, role, pagePaths } = props;
+  const language = useLanguage();
+  const words = DEVICES_MESSAGES[language];
   const [filter, setFilter] = React.useState<Filter>("all");
   const [query, setQuery] = React.useState("");
   const [kind, setKind] = React.useState<DeviceKind | "all">("all");
@@ -106,12 +125,12 @@ export function DevicesRoute(
   }, [reload]);
 
   if (loaded.kind === "loading")
-    return <PageSkeleton label="Loading devices" />;
+    return <PageSkeleton label={words.page.loading} />;
   if (loaded.kind === "failed")
     return (
       <RecoverableError
-        message="The devices could not be read."
-        action={<Button onClick={() => void retry()}>Try again</Button>}
+        message={words.page.readFailed}
+        action={<Button onClick={() => void retry()}>{words.tryAgain}</Button>}
       />
     );
 
@@ -136,15 +155,16 @@ export function DevicesRoute(
   const selected =
     devices.find((device) => device.deviceId === selectedId) ?? null;
   const mayAdd = role === "owner" || role === "admin";
+  const kinds = kindItems(words);
   const addButton = (
     <Button
       variant="primary"
       onClick={() => {
         if (mayAdd) setAdding(true);
-        else setRoleRequest({ action: "add a gateway", need: "admin" });
+        else setRoleRequest({ action: "addGateway", need: "admin" });
       }}
     >
-      Add gateway
+      {words.addGateway}
     </Button>
   );
   const dialogs = (
@@ -176,7 +196,7 @@ export function DevicesRoute(
         close={() => setSettings(false)}
         saved={() => {
           setSettings(false);
-          setMessage("Alert times saved.");
+          setMessage(words.page.alertTimesSaved);
         }}
       />
       <RoleDialog
@@ -190,15 +210,12 @@ export function DevicesRoute(
     <>
       {unavailableKinds.length === 0 ? null : (
         <Notice tone="warning" announcement="polite">
-          Pantry could not read{" "}
-          {[...new Set(unavailableKinds.map(kindPlural))].join(" and ")}. This
-          list can be incomplete.
+          {words.page.unreadable(unavailableKinds)}
         </Notice>
       )}
       {loaded.stale ? (
         <Notice tone="warning" announcement="polite">
-          This list could not refresh. It shows the read from{" "}
-          {clockTime(loaded.readAt)}.
+          {words.page.stale(clockTime(loaded.readAt))}
         </Notice>
       ) : null}
       {message === null ? null : (
@@ -213,14 +230,20 @@ export function DevicesRoute(
       <div className="devices">
         {notices}
         <EmptyState
-          title="No devices yet"
-          description="Add a gateway for kitchen devices. A menu screen or a payment terminal shows here after you pair it."
+          title={words.page.emptyTitle}
+          description={words.page.emptyDescription}
           actions={
             <>
               {addButton}
-              <ButtonLink to={pagePaths.menus}>Open Menus</ButtonLink>
+              <ButtonLink to={pagePaths.menus}>
+                {words.page.openPage(
+                  workspacePageText("menus", language).title,
+                )}
+              </ButtonLink>
               <ButtonLink to={pagePaths.terminals}>
-                Open Counters &amp; payments
+                {words.page.openPage(
+                  workspacePageText("terminals", language).title,
+                )}
               </ButtonLink>
             </>
           }
@@ -232,11 +255,13 @@ export function DevicesRoute(
     <div className="devices">
       <div className="devices-head">
         <p className="devices-summary">
-          {summary(devices.length, ready, busy)}
+          {words.page.summary(devices.length, ready, busy)}
         </p>
         <div className="devices-head-actions">
           {role === "owner" || role === "admin" ? (
-            <Button onClick={() => setSettings(true)}>Alert times</Button>
+            <Button onClick={() => setSettings(true)}>
+              {words.alertTimes}
+            </Button>
           ) : null}
           {addButton}
         </div>
@@ -246,39 +271,39 @@ export function DevicesRoute(
         <div
           className="devices-segment"
           role="group"
-          aria-label="Filter by attention"
+          aria-label={words.page.filterByAttention}
         >
           <button
             type="button"
             aria-pressed={filter === "all"}
             onClick={() => setFilter("all")}
           >
-            All
+            {words.page.all}
           </button>
           <button
             type="button"
             aria-pressed={filter === "attention"}
             onClick={() => setFilter("attention")}
           >
-            Needs attention{" "}
+            {words.page.needsAttention}{" "}
             <span className="devices-segment-count">{attention}</span>
           </button>
         </div>
         <label className="devices-field devices-search">
-          <span className="visually-hidden">Search</span>
+          <span className="visually-hidden">{words.page.search}</span>
           <input
             type="search"
             value={query}
-            placeholder="Search name, kind or model"
+            placeholder={words.page.searchPlaceholder}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
         {loaded.value.locations.length > 1 ? (
           <label className="devices-field devices-kind">
-            <span className="visually-hidden">Location</span>
+            <span className="visually-hidden">{words.location}</span>
             <Select.Root
               items={[
-                { value: "all", label: "All locations" },
+                { value: "all", label: words.page.allLocations },
                 ...loaded.value.locations.map((item) => ({
                   value: item,
                   label: item,
@@ -293,7 +318,7 @@ export function DevicesRoute(
                 <Select.Value />
               </Select.Trigger>
               <Select.Popup>
-                <Select.Item value="all">All locations</Select.Item>
+                <Select.Item value="all">{words.page.allLocations}</Select.Item>
                 {loaded.value.locations.map((item) => (
                   <Select.Item key={item} value={item}>
                     {item}
@@ -304,9 +329,9 @@ export function DevicesRoute(
           </label>
         ) : null}
         <label className="devices-field devices-kind">
-          <span className="visually-hidden">Kind</span>
+          <span className="visually-hidden">{words.page.kind}</span>
           <Select.Root
-            items={KIND_ITEMS}
+            items={kinds}
             value={kind}
             onValueChange={(value) => {
               if (value !== null) setKind(parseKind(value));
@@ -316,7 +341,7 @@ export function DevicesRoute(
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              {KIND_ITEMS.map((item) => (
+              {kinds.map((item) => (
                 <Select.Item key={item.value} value={item.value}>
                   {item.label}
                 </Select.Item>
@@ -327,8 +352,8 @@ export function DevicesRoute(
       </div>
       {shown.length === 0 ? (
         <EmptyState
-          title="No device matches"
-          description="Change the search or the filters."
+          title={words.page.noMatchTitle}
+          description={words.page.noMatchDescription}
           actions={
             <Button
               onClick={() => {
@@ -338,13 +363,13 @@ export function DevicesRoute(
                 setLocation("all");
               }}
             >
-              Clear filters
+              {words.page.clearFilters}
             </Button>
           }
         />
       ) : (
-        groupsOf(shown).map((group) => (
-          <section key={group.title} className="devices-group">
+        groupsOf(shown, words).map((group) => (
+          <section key={group.key} className="devices-group">
             <h2>{group.title}</h2>
             <ul className="devices-list">
               {group.rows.map((device) => (
@@ -383,27 +408,26 @@ export function DevicesRoute(
 
 function groupsOf(
   devices: readonly DeviceView[],
-): readonly Readonly<{ title: string; rows: readonly DeviceView[] }>[] {
-  const stations = [
-    ...DEVICE_STATIONS.map((station) => ({
-      title: station.label,
+  words: DevicesWords,
+): readonly Readonly<{
+  key: string;
+  title: string;
+  rows: readonly DeviceView[];
+}>[] {
+  const stations = [...DEVICE_STATIONS.map((item) => item.stationId), null].map(
+    (stationId) => ({
+      key: stationId ?? "no-station",
+      title: stationLabel(stationId),
       rows: devices.filter(
         (device) =>
-          device.kind === "kitchen_device" &&
-          device.stationId === station.stationId,
+          device.kind === "kitchen_device" && device.stationId === stationId,
       ),
-    })),
-    {
-      title: "No station yet",
-      rows: devices.filter(
-        (device) =>
-          device.kind === "kitchen_device" && device.stationId === null,
-      ),
-    },
-  ];
-  const others = OTHER_GROUPS.map((group) => ({
-    title: group.title,
-    rows: devices.filter((device) => device.kind === group.kind),
+    }),
+  );
+  const others = OTHER_KINDS.map((kind) => ({
+    key: kind,
+    title: words.groups[kind],
+    rows: devices.filter((device) => device.kind === kind),
   }));
   return [...stations, ...others].filter((group) => group.rows.length > 0);
 }
@@ -437,19 +461,6 @@ function searchText(device: DeviceView): string {
   return `${device.name} ${kindLabel(device.kind)} ${detail}`.toLowerCase();
 }
 
-/** The count of devices, then the ready and busy kitchen devices. The
- * attention count is on its filter. */
-function summary(total: number, ready: number, busy: number): string {
-  const devices = `${total} ${total === 1 ? "device" : "devices"}`;
-  return ready + busy > 0
-    ? `${devices} · ${ready} ready · ${busy} busy`
-    : devices;
-}
-
-function kindPlural(kind: DeviceKind): string {
-  return `${kindLabel(kind).toLowerCase()}s`;
-}
-
 function parseKind(value: string): DeviceKind | "all" {
   return value === "menu_screen" ||
     value === "shop_mac" ||
@@ -469,6 +480,8 @@ function RoleDialog(
   }>,
 ): React.ReactNode {
   const { request, close } = props;
+  const language = useLanguage();
+  const words = DEVICES_MESSAGES[language];
   const dialog = React.useRef<HTMLDialogElement>(null);
   const open = request !== null;
   React.useEffect(() => syncDialog(dialog, open), [open]);
@@ -481,25 +494,25 @@ function RoleDialog(
     >
       {request === null ? null : (
         <div className="devices-add-body">
-          <h2 id="device-role-title">You cannot {request.action} yet</h2>
+          <h2 id="device-role-title">
+            {words.role.cannot(words.roleActions[request.action])}
+          </h2>
           <p className="devices-add-lead">
-            This action needs the {titled(request.need)} role. You have the{" "}
-            {titled(props.role)} role. Ask an owner of this workspace to change
-            your role in Workspace settings.
+            {words.role.needs(
+              roleName(request.need, language),
+              roleName(props.role, language),
+              workspacePageText("settings", language).title,
+            )}
           </p>
           <div className="devices-add-foot">
             <Button variant="primary" size="lg" onClick={close}>
-              Close
+              {words.close}
             </Button>
           </div>
         </div>
       )}
     </dialog>
   );
-}
-
-function titled(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 /** Shop hours decide when an offline gateway with no task reaches Slack. */
@@ -543,6 +556,7 @@ function AlertSettingsForm(
   }>,
 ): React.ReactNode {
   const { organisationId } = props;
+  const words = DEVICES_MESSAGES[useLanguage()];
   const readSetting = React.useCallback(
     (signal: AbortSignal) => readAlertSetting(organisationId, signal),
     [organisationId],
@@ -572,13 +586,10 @@ function AlertSettingsForm(
         });
       }}
     >
-      <h2 id="device-alert-title">Alert times</h2>
-      <p className="devices-add-lead">
-        A gateway with no task reaches Slack only during shop hours, after the
-        delay. A lost connection or a fault during a task reaches Slack at once.
-      </p>
+      <h2 id="device-alert-title">{words.alertTimes}</h2>
+      <p className="devices-add-lead">{words.alerts.lead}</p>
       <label className="devices-field">
-        Time zone
+        {words.alerts.timeZone}
         <input
           required
           value={setting.timeZone}
@@ -589,7 +600,7 @@ function AlertSettingsForm(
       </label>
       <div className="devices-add-pair">
         <label className="devices-field">
-          Shop opens
+          {words.alerts.shopOpens}
           <input
             type="time"
             required
@@ -603,7 +614,7 @@ function AlertSettingsForm(
           />
         </label>
         <label className="devices-field">
-          Shop closes
+          {words.alerts.shopCloses}
           <input
             type="time"
             required
@@ -618,7 +629,7 @@ function AlertSettingsForm(
         </label>
       </div>
       <label className="devices-field">
-        Delay in minutes
+        {words.alerts.delay}
         <input
           type="number"
           required
@@ -635,12 +646,12 @@ function AlertSettingsForm(
       </label>
       {saving.kind === "failed" ? (
         <p className="error-text" role="alert">
-          The times did not save. Check the time zone name.
+          {words.alerts.saveFailed}
         </p>
       ) : null}
       <div className="devices-add-foot">
         <Button variant="link" onClick={props.close}>
-          Cancel
+          {words.cancel}
         </Button>
         <Button
           variant="primary"
@@ -648,7 +659,7 @@ function AlertSettingsForm(
           type="submit"
           disabled={saving.kind === "running"}
         >
-          Save
+          {words.save}
         </Button>
       </div>
     </form>

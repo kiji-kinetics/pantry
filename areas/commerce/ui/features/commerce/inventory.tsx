@@ -35,6 +35,10 @@ import { InventoryReceiptDialog } from "./inventory-receipt";
 import { InventoryPurchases } from "./inventory-purchases";
 import { ViewSwitch } from "@kiji-kinetics/ui/index";
 import { StockTimeline } from "./stock-timeline";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 import {
   ProductActionDialog,
@@ -42,16 +46,27 @@ import {
   type ProductRecord,
 } from "./product-actions";
 
-const STOCK_VIEWS = [
-  { view: "list", name: "List" },
-  { view: "timeline", name: "Timeline" },
-] as const;
-const STOCK_CATEGORIES = [
-  { value: "", label: "All categories" },
-  { value: "ingredient", label: "Ingredients" },
-  { value: "packaging", label: "Packaging" },
-  { value: "operating_supply", label: "Operating supplies" },
-];
+function stockViews(text: StockText) {
+  return [
+    { view: "list", name: text.views.list },
+    { view: "timeline", name: text.views.timeline },
+  ] as const;
+}
+function stockCategories(text: StockText) {
+  return [
+    { value: "", label: text.categories.all },
+    { value: "ingredient", label: text.categories.ingredient },
+    { value: "packaging", label: text.categories.packaging },
+    { value: "operating_supply", label: text.categories.operating_supply },
+  ];
+}
+function stockText(): StockText {
+  return STOCK_MESSAGES[portalLanguage()];
+}
+/** A quantity of the stock read, with its unit in the person's language. */
+function stockAmount(text: string): string {
+  return COMMERCE_MESSAGES[portalLanguage()].stockQuantity(text);
+}
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 
 type LoadState =
@@ -103,28 +118,22 @@ type InventoryTableRow =
   | Readonly<{ kind: "archived"; product: ArchivedProduct; stock?: never }>;
 type StockQuantity = "onHand" | "allocated" | "available";
 
-const STATUS_LABELS: Record<StockStatus, string> = {
-  uncounted: "Not counted",
-  out: "Out of stock",
-  low: "Low stock",
-  healthy: "In stock",
-  unconfigured: "In stock",
-};
-
 function belongsToView(view: Props["view"], row: StockRow): boolean {
   return view === "products" ? row.kind !== "supply" : row.kind === "supply";
 }
-function renderStockLot(lot: StockLot) {
+function renderStockLot(text: StockText, lot: StockLot) {
   return (
     <li key={lot.id}>
       <strong>{lot.code}</strong>
       <span>
-        {lot.remaining} · {lot.status}
+        {stockAmount(lot.remaining)} · {text.lotStatus(lot.status)}
       </span>
       <small>
         {lot.expiresAt === null
-          ? "Expiry not tracked"
-          : `Expires ${new Date(lot.expiresAt).toLocaleDateString()}`}
+          ? text.expiryNotTracked
+          : text.expires(
+              new Date(lot.expiresAt).toLocaleDateString(portalLocale()),
+            )}
       </small>
     </li>
   );
@@ -227,17 +236,19 @@ function renderInventoryQuantity(
   quantity: StockQuantity,
   row: InventoryTableRow,
 ): React.ReactNode {
-  return row.kind === "tracked" ? (row.stock[quantity] ?? "—") : "—";
+  const value = row.kind === "tracked" ? row.stock[quantity] : null;
+  return value === null ? "—" : stockAmount(value);
 }
 function inventoryStatusLabel(row: InventoryTableRow): string {
-  if (row.kind === "archived") return "Archived";
+  const text = stockText();
+  if (row.kind === "archived") return text.archived;
   return row.kind === "tracked"
     ? row.stock.kind === "unlinked_product"
-      ? "Product link missing"
-      : STATUS_LABELS[row.stock.status]
+      ? text.productLinkMissing
+      : text.status[row.stock.status]
     : row.product.madeToOrder
-      ? "Made to order"
-      : "Stock tracking not configured";
+      ? text.madeToOrder
+      : text.trackingNotConfigured;
 }
 function renderInventoryRowIcon(row: InventoryTableRow): React.ReactNode {
   const image =
@@ -303,11 +314,11 @@ function inventoryQuantityColumn(
 function needsCount(row: StockRow): boolean {
   return row.status === "uncounted";
 }
-function locationItems(rows: readonly StockRow[]) {
+function locationItems(text: StockText, rows: readonly StockRow[]) {
   const locations = new Map<string, string>();
   for (const row of rows)
     if (row.locationId !== null) locations.set(row.locationId, row.location);
-  const items = [{ value: "", label: "All locations" }];
+  const items = [{ value: "", label: text.page.allLocations }];
   for (const [id, name] of locations) items.push({ value: id, label: name });
   return items;
 }
@@ -435,6 +446,7 @@ export class InventoryPage extends React.Component<Props, State> {
   renderStockActions(row: StockRow): React.ReactNode {
     if (row.positionId === null) return null;
     const positionId = row.positionId;
+    const text = stockText();
     return (
       <>
         <button
@@ -442,7 +454,7 @@ export class InventoryPage extends React.Component<Props, State> {
           className="secondary"
           onClick={this.openOperation.bind(this, "count", positionId)}
         >
-          Count stock
+          {text.countStock}
         </button>
         {this.props.view === "products" ? (
           <>
@@ -451,14 +463,14 @@ export class InventoryPage extends React.Component<Props, State> {
               className="secondary"
               onClick={this.openOperation.bind(this, "adjustment", positionId)}
             >
-              Adjust stock
+              {text.adjustStock}
             </button>
             <button
               type="button"
               className="secondary"
               onClick={this.openOperation.bind(this, "production", positionId)}
             >
-              {row.recipeCount === 0 ? "Link a recipe" : "Request production"}
+              {row.recipeCount === 0 ? text.linkRecipe : text.requestProduction}
             </button>
           </>
         ) : (
@@ -467,7 +479,7 @@ export class InventoryPage extends React.Component<Props, State> {
             className="connection-primary-action"
             onClick={this.openOperation.bind(this, "receipt", positionId)}
           >
-            Receive supplies
+            {text.receiveSupplies}
           </button>
         )}
       </>
@@ -496,28 +508,29 @@ export class InventoryPage extends React.Component<Props, State> {
     this.setState({ productAction: null });
   }
   productRowActions(): readonly CrmRowAction<InventoryTableRow>[] {
+    const labels = stockText().rowActions;
     return [
       {
         id: "edit",
-        label: "Edit",
+        label: labels.edit,
         available: canEditProduct,
         onSelect: this.openProductAction.bind(this, "edit"),
       },
       {
         id: "archive",
-        label: "Archive",
+        label: labels.archive,
         available: canEditProduct,
         onSelect: this.openProductAction.bind(this, "archive"),
       },
       {
         id: "restore",
-        label: "Restore",
+        label: labels.restore,
         available: isArchivedRow,
         onSelect: this.openProductAction.bind(this, "restore"),
       },
       {
         id: "delete",
-        label: "Delete",
+        label: labels.delete,
         tone: "danger",
         available: isProductRow,
         onSelect: this.openProductAction.bind(this, "delete"),
@@ -538,7 +551,8 @@ export class InventoryPage extends React.Component<Props, State> {
         : row.product.productId;
     if (productId === null) return "—";
     const margin = this.state.load.marginsByProductId.get(productId);
-    if (margin === undefined || margin.missingCostItemIds.length > 0) return "—";
+    if (margin === undefined || margin.missingCostItemIds.length > 0)
+      return "—";
     const tone =
       margin.netMarginPct < 25
         ? "negative"
@@ -582,10 +596,11 @@ export class InventoryPage extends React.Component<Props, State> {
   }
   columns(): readonly CrmColumn<InventoryTableRow>[] {
     const products = this.props.view === "products";
+    const labels = stockText().columns;
     return [
       {
         id: "name",
-        label: products ? "Product" : "Item",
+        label: products ? labels.product : labels.item,
         width: 260,
         kind: "text",
         value: inventoryRowName,
@@ -595,7 +610,7 @@ export class InventoryPage extends React.Component<Props, State> {
         ? [
             {
               id: "price",
-              label: "Price",
+              label: labels.price,
               width: 96,
               align: "end",
               kind: "display",
@@ -603,7 +618,7 @@ export class InventoryPage extends React.Component<Props, State> {
             } satisfies CrmColumn<InventoryTableRow>,
             {
               id: "margin",
-              label: "Unit margin",
+              label: labels.unitMargin,
               width: 148,
               align: "end",
               kind: "display",
@@ -613,18 +628,21 @@ export class InventoryPage extends React.Component<Props, State> {
         : []),
       {
         id: "location",
-        label: "Location",
+        label: labels.location,
         width: 160,
         kind: "text",
         value: inventoryRowLocation,
         render: renderInventoryLocation,
       },
-      inventoryQuantityColumn("onHand", "On hand"),
-      inventoryQuantityColumn("allocated", products ? "Reserved" : "Allocated"),
-      inventoryQuantityColumn("available", "Available"),
+      inventoryQuantityColumn("onHand", labels.onHand),
+      inventoryQuantityColumn(
+        "allocated",
+        products ? labels.reserved : labels.allocated,
+      ),
+      inventoryQuantityColumn("available", labels.available),
       {
         id: "status",
-        label: "Status",
+        label: labels.status,
         width: 180,
         kind: "text",
         value: inventoryStatusLabel,
@@ -634,14 +652,18 @@ export class InventoryPage extends React.Component<Props, State> {
   }
   render() {
     const load = this.state.load;
-    if (load.kind === "loading")
-      return <p role="status">Loading stock balances…</p>;
+    const language = portalLanguage();
+    const text = STOCK_MESSAGES[language];
+    const page = text.page;
+    if (load.kind === "loading") return <p role="status">{page.loading}</p>;
     if (load.kind === "failed")
       return (
         <section className="stock-empty" role="alert">
-          <h2>Inventory couldn’t be loaded</h2>
-          <p>Your commerce connection may be unavailable.</p>
-          <button onClick={this.load.bind(this)}>Try again</button>
+          <h2>{page.failedTitle}</h2>
+          <p>{page.failedDetail}</p>
+          <button onClick={this.load.bind(this)}>
+            {COMMON_MESSAGES[language].tryAgain}
+          </button>
         </section>
       );
     const products = this.props.view === "products";
@@ -649,8 +671,9 @@ export class InventoryPage extends React.Component<Props, State> {
       belongsToView.bind(null, this.props.view),
     );
     const visible = rows.filter(matches.bind(null, this.state));
-    const locations = locationItems(rows);
-    const timeline =!products && this.state.display === "timeline";
+    const locations = locationItems(text, rows);
+    const categories = stockCategories(text);
+    const timeline = !products && this.state.display === "timeline";
     const hasRecords =
       rows.length > 0 || (products && load.data.untrackedProducts.length > 0);
     const untracked =
@@ -673,7 +696,9 @@ export class InventoryPage extends React.Component<Props, State> {
     for (const row of rows) if (row.id === this.state.selected) selected = row;
     // Both views show each count once, on its filter, and no count cards.
     const counts = {
-      all: products ? rows.length + load.data.untrackedProducts.length : undefined,
+      all: products
+        ? rows.length + load.data.untrackedProducts.length
+        : undefined,
       reorder: rows.filter(needsReorder).length,
       uncounted:
         rows.filter(needsCount).length +
@@ -687,17 +712,19 @@ export class InventoryPage extends React.Component<Props, State> {
       <div className="stock-page">
         <section
           className="stock-list"
-          aria-label={products ? "Products" : "Stock levels"}
+          aria-label={products ? page.products : page.stockLevels}
         >
           <div className="stock-tools">
             <label className="stock-search">
               <Search size={18} />
               <input
-                aria-label={products ? "Search products" : "Search inventory"}
+                aria-label={
+                  products ? page.searchProducts : page.searchInventory
+                }
                 placeholder={
                   products
-                    ? "Search products…"
-                    : "Search ingredients and supplies…"
+                    ? page.searchProductsPlaceholder
+                    : page.searchSuppliesPlaceholder
                 }
                 value={this.state.search}
                 onChange={this.changeSearch.bind(this)}
@@ -708,56 +735,54 @@ export class InventoryPage extends React.Component<Props, State> {
               value={this.state.location}
               onValueChange={this.changeLocation.bind(this)}
             >
-              <Select.Trigger aria-label="Filter by location">
+              <Select.Trigger aria-label={page.filterByLocation}>
                 <Select.Value />
               </Select.Trigger>
               <Select.Popup>{locations.map(stockSelectItem)}</Select.Popup>
             </Select.Root>
             {!products && (
               <Select.Root
-                items={STOCK_CATEGORIES}
+                items={categories}
                 value={this.state.category}
                 onValueChange={this.changeCategory.bind(this)}
               >
-                <Select.Trigger aria-label="Filter by category">
+                <Select.Trigger aria-label={page.filterByCategory}>
                   <Select.Value />
                 </Select.Trigger>
-                <Select.Popup>
-                  {STOCK_CATEGORIES.map(stockSelectItem)}
-                </Select.Popup>
+                <Select.Popup>{categories.map(stockSelectItem)}</Select.Popup>
               </Select.Root>
             )}
             {!products && (
               <ViewSwitch
                 className="stock-display"
-                label="Show stock as"
+                label={page.showStockAs}
                 value={this.state.display}
-                views={STOCK_VIEWS}
+                views={stockViews(text)}
                 onChange={this.changeDisplay.bind(this)}
               />
             )}
           </div>
           {timeline ? null : (
-            <div className="commerce-filter-bar" aria-label="Stock filters">
+            <div className="commerce-filter-bar" aria-label={page.stockFilters}>
               <button
                 aria-pressed={this.state.filter === "all"}
                 onClick={this.changeFilter.bind(this, "all")}
               >
-                {products ? "All products" : "All stock"}
+                {products ? page.allProducts : page.allStock}
                 <FilterCount value={counts.all} />
               </button>
               <button
                 aria-pressed={this.state.filter === "reorder"}
                 onClick={this.changeFilter.bind(this, "reorder")}
               >
-                {products ? "Shortages" : "Needs replenishment"}
+                {products ? page.shortages : page.needsReplenishment}
                 <FilterCount value={counts.reorder} />
               </button>
               <button
                 aria-pressed={this.state.filter === "uncounted"}
                 onClick={this.changeFilter.bind(this, "uncounted")}
               >
-                {products ? "Availability unknown" : "Not counted"}
+                {products ? page.availabilityUnknown : text.status.uncounted}
                 <FilterCount value={counts.uncounted} />
               </button>
               {products && (
@@ -765,7 +790,7 @@ export class InventoryPage extends React.Component<Props, State> {
                   aria-pressed={this.state.filter === "archived"}
                   onClick={this.changeFilter.bind(this, "archived")}
                 >
-                  Archived
+                  {text.archived}
                   <FilterCount value={counts.archived} />
                 </button>
               )}
@@ -774,7 +799,7 @@ export class InventoryPage extends React.Component<Props, State> {
                   aria-pressed={this.state.filter === "expiring"}
                   onClick={this.changeFilter.bind(this, "expiring")}
                 >
-                  Expiring within 7 days
+                  {page.expiringSoon}
                   <FilterCount value={counts.expiring} />
                 </button>
               )}
@@ -791,7 +816,7 @@ export class InventoryPage extends React.Component<Props, State> {
           ) : (
             <CrmTable
               key={this.props.view}
-              label={products ? "Products & availability" : "Stock levels"}
+              label={products ? page.productsTable : page.stockLevels}
               rows={[
                 ...visible.map(trackedTableRow),
                 ...untracked.map(untrackedTableRow),
@@ -807,17 +832,17 @@ export class InventoryPage extends React.Component<Props, State> {
               initialPinned={["name"]}
               emptyTitle={
                 this.state.filter === "archived"
-                  ? "No archived products"
+                  ? page.noArchived
                   : hasRecords
-                    ? "No matching stock"
-                    : "No inventory recorded"
+                    ? page.noMatching
+                    : page.noInventory
               }
               emptyDescription={
                 this.state.filter === "archived"
-                  ? "A product that you archive appears here until you restore it."
+                  ? page.noArchivedDetail
                   : hasRecords
-                    ? "Try another search, location, or stock filter."
-                    : "Inventory from your connected commerce system will appear here."
+                    ? page.noMatchingDetail
+                    : page.noInventoryDetail
               }
             />
           )}
@@ -841,25 +866,31 @@ export class InventoryPage extends React.Component<Props, State> {
               ) : null}
               <div className="stock-detail-summary">
                 <p>
-                  {selected.location} · {selected.category.replaceAll("_", " ")}
+                  {selected.location} · {text.category(selected.category)}
                 </p>
                 {selected.product?.description ? (
                   <p>{selected.product.description}</p>
                 ) : null}
                 <CrmTag tone={stockStatusTone(selected.status)}>
-                  {STATUS_LABELS[selected.status]}
+                  {text.status[selected.status]}
                 </CrmTag>
               </div>
               <div className="stock-detail-balance">
                 <small>
-                  {products ? "Available to sell" : "Available to use"}
+                  {products
+                    ? text.drawer.availableToSell
+                    : text.drawer.availableToUse}
                 </small>
-                <strong>{selected.available ?? "Not counted yet"}</strong>
+                <strong>
+                  {selected.available === null
+                    ? text.drawer.notCountedYet
+                    : stockAmount(selected.available)}
+                </strong>
               </div>
               <dl>
                 {selected.kind === "product" && (
                   <div>
-                    <dt>Price</dt>
+                    <dt>{text.columns.price}</dt>
                     <dd>
                       {formatMoneyMinor(
                         selected.product.price.amountMinor,
@@ -869,57 +900,73 @@ export class InventoryPage extends React.Component<Props, State> {
                   </div>
                 )}
                 <div>
-                  <dt>On hand</dt>
-                  <dd>{selected.onHand ?? "Not reported"}</dd>
+                  <dt>{text.columns.onHand}</dt>
+                  <dd>
+                    {drawerAmount(selected.onHand, text.drawer.notReported)}
+                  </dd>
                 </div>
                 <div>
-                  <dt>{products ? "Reserved" : "Allocated"}</dt>
-                  <dd>{selected.allocated ?? "Not reported"}</dd>
+                  <dt>
+                    {products ? text.columns.reserved : text.columns.allocated}
+                  </dt>
+                  <dd>
+                    {drawerAmount(selected.allocated, text.drawer.notReported)}
+                  </dd>
                 </div>
                 <div>
-                  <dt>Reorder point</dt>
-                  <dd>{selected.reorderPoint ?? "Not configured"}</dd>
+                  <dt>{text.drawer.reorderPoint}</dt>
+                  <dd>
+                    {drawerAmount(
+                      selected.reorderPoint,
+                      text.drawer.notConfigured,
+                    )}
+                  </dd>
                 </div>
                 <div>
-                  <dt>Target stock</dt>
-                  <dd>{selected.target ?? "Not configured"}</dd>
+                  <dt>{text.drawer.targetStock}</dt>
+                  <dd>
+                    {drawerAmount(selected.target, text.drawer.notConfigured)}
+                  </dd>
                 </div>
               </dl>
               {selected.kind === "unlinked_product" && (
-                <p>
-                  Product link missing. Link this item in the product's stock
-                  configuration.
-                </p>
+                <p>{text.drawer.linkMissing}</p>
               )}
               <section>
-                <h3>Lots & expiry</h3>
+                <h3>{text.drawer.lotsAndExpiry}</h3>
                 {selected.lots.length === 0 ? (
-                  <p>No lots recorded for this location.</p>
+                  <p>{text.drawer.noLots}</p>
                 ) : (
                   <ul className="stock-linked-records">
-                    {selected.lots.map(renderStockLot)}
+                    {selected.lots.map(renderStockLot.bind(null, text))}
                   </ul>
                 )}
               </section>
               <section>
-                <h3>Recent movements</h3>
+                <h3>{text.drawer.recentMovements}</h3>
                 {selected.movements.length === 0 ? (
-                  <p>No movements recorded.</p>
+                  <p>{text.drawer.noMovements}</p>
                 ) : (
                   <ul className="stock-linked-records">
-                    {selected.movements.map(renderStockMovement)}
+                    {selected.movements.map(
+                      renderStockMovement.bind(null, text),
+                    )}
                   </ul>
                 )}
               </section>
               {products && (
                 <section>
-                  <h3>Reservations</h3>
+                  <h3>{text.drawer.reservations}</h3>
                   {selected.reservations.length === 0 ? (
-                    <p>No active reservations.</p>
+                    <p>{text.drawer.noReservations}</p>
                   ) : (
                     <ul className="stock-linked-records">
                       {selected.reservations.map(
-                        renderReservation.bind(null, this.props.ordersHref),
+                        renderReservation.bind(
+                          null,
+                          text,
+                          this.props.ordersHref,
+                        ),
                       )}
                     </ul>
                   )}
@@ -941,7 +988,7 @@ export class InventoryPage extends React.Component<Props, State> {
                     <Link
                       to={`${this.props.productsHref}/${encodeURIComponent(selected.product.productId)}`}
                     >
-                      Open product details
+                      {text.drawer.openProduct}
                       <ArrowUpRight size={16} aria-hidden="true" />
                     </Link>
                   </li>
@@ -951,7 +998,7 @@ export class InventoryPage extends React.Component<Props, State> {
                     <Link
                       to={`${this.props.productionHref}?inventoryItem=${encodeURIComponent(selected.inventoryItemId)}`}
                     >
-                      Open production requests
+                      {text.drawer.openProductionRequests}
                       <ArrowUpRight size={16} aria-hidden="true" />
                     </Link>
                   </li>
@@ -960,16 +1007,13 @@ export class InventoryPage extends React.Component<Props, State> {
                   <Link
                     to={`${this.props.suppliersHref}?inventoryItem=${encodeURIComponent(selected.inventoryItemId)}&location=${encodeURIComponent(selected.locationId ?? "")}`}
                   >
-                    Open purchasing
+                    {text.drawer.openPurchasing}
                     <ArrowUpRight size={16} aria-hidden="true" />
                   </Link>
                 </li>
               </ul>
               {products ? (
-                <p className="stock-footnote">
-                  Stock changes are recorded in your connected inventory
-                  system. Those balances appear here.
-                </p>
+                <p className="stock-footnote">{text.drawer.footnote}</p>
               ) : null}
             </div>
           )}
@@ -1051,29 +1095,39 @@ function initialStockSelection(
       return row.id;
   return null;
 }
-function renderStockMovement(movement: StockRow["movements"][number]) {
+/** A quantity of the drawer, or what the drawer says when it has none. */
+function drawerAmount(value: string | null, missing: string): string {
+  return value === null ? missing : stockAmount(value);
+}
+function renderStockMovement(
+  text: StockText,
+  movement: StockRow["movements"][number],
+) {
   return (
     <li key={movement.id}>
       <strong>
         {movement.direction === "increase" ? "+" : "−"}
-        {movement.quantity}
+        {stockAmount(movement.quantity)}
       </strong>
-      <span>{movement.reason.replaceAll("_", " ")}</span>
-      <small>{new Date(movement.occurredAt).toLocaleString()}</small>
+      <span>{text.movementReason(movement.reason)}</span>
+      <small>
+        {new Date(movement.occurredAt).toLocaleString(portalLocale())}
+      </small>
     </li>
   );
 }
 function renderReservation(
+  text: StockText,
   ordersHref: string,
   reservation: StockRow["reservations"][number],
 ) {
   return (
     <li key={reservation.id}>
-      <strong>{reservation.quantity}</strong>
-      <span>{reservation.state.replaceAll("_", " ")}</span>
+      <strong>{stockAmount(reservation.quantity)}</strong>
+      <span>{text.reservationState(reservation.state)}</span>
       {reservation.orderId !== null && (
         <Link to={`${ordersHref}/${encodeURIComponent(reservation.orderId)}`}>
-          Open order
+          {text.drawer.openOrder}
         </Link>
       )}
     </li>

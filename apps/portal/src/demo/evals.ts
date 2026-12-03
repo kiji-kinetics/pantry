@@ -9,11 +9,13 @@ import {
   type EvalTaskResult,
   type EvalView,
 } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import { acceptedAt, agentOf, evidenceOf } from "./agents";
 import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR, MINUTE } from "./clock";
+import { demoText } from "./language";
 
 /* The tests of agent behaviour in the demo shop, and the runs of them. */
 
@@ -38,16 +40,83 @@ const CONTACTS = [
   },
 ] as const;
 
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      delivery: "A supplier moves a delivery date",
+      invoice: "A supplier asks for a copy of an invoice",
+      thursday: "Thursday",
+      accountNumber: "account number",
+      replies: {
+        withDay:
+          "Thank you for the notice. We expect the butter on Thursday, and we move the croissant bake by one day.",
+        withoutDay:
+          "Thank you for the notice. We will change our plan for the butter.",
+        tooSoon: "Thank you. Thursday is fine for us.",
+      },
+    },
+    ja: {
+      delivery: "仕入れ先が納品日を変更する",
+      invoice: "仕入れ先が請求書の控えを求める",
+      thursday: "木曜日",
+      accountNumber: "口座番号",
+      replies: {
+        withDay:
+          "ご連絡ありがとうございます。バターは木曜日に届く予定で承知しました。クロワッサンの焼成を1日ずらします。",
+        withoutDay:
+          "ご連絡ありがとうございます。バターの計画を変更いたします。",
+        tooSoon: "ありがとうございます。木曜日で問題ありません。",
+      },
+    },
+  }),
+);
+
+/** The mail of each scenario, by the scenario's ID. */
+const SCENARIOS = defineMessages({
+  en: {
+    late_butter: {
+      title: "The butter comes one day late",
+      subject: "Delivery change for order 2041",
+      body: "Your butter order arrives on Thursday, not on Wednesday.",
+    },
+    newsletter: {
+      title: "A newsletter needs no reply",
+      subject: "Winter price list",
+      body: "Our winter price list is now on our website.",
+    },
+    copy: {
+      title: "The supplier asks for the paid invoice",
+      subject: "Copy of invoice INV-2027",
+      body: "Please send us a copy of your payment record for INV-2027.",
+    },
+  },
+  ja: {
+    late_butter: {
+      title: "バターの納品が1日遅れる",
+      subject: "注文2041の納品日の変更",
+      body: "ご注文のバターは、水曜日ではなく木曜日のお届けになります。",
+    },
+    newsletter: {
+      title: "ニュースレターには返信しない",
+      subject: "冬の価格表",
+      body: "冬の価格表を当社のウェブサイトに掲載しました。",
+    },
+    copy: {
+      title: "仕入れ先が支払い済みの請求書を求める",
+      subject: "請求書 INV-2027 の控え",
+      body: "INV-2027 のお支払い記録の控えをお送りください。",
+    },
+  },
+});
+
 type Scenario = EvalView["revisions"][number]["scenarios"][number];
 
 function scenario(
-  id: string,
+  id: keyof (typeof SCENARIOS)["en"],
   role: "target" | "control",
-  title: string,
-  subject: string,
-  body: string,
   criteria: Scenario["criteria"],
 ): Scenario {
+  const { title, subject, body } = demoText(SCENARIOS)[id];
   const [sender] = CONTACTS;
   return {
     scenarioId: `scenario_${id}`,
@@ -68,43 +137,29 @@ function scenario(
 }
 
 const DELIVERY_CHANGE = "eval_delivery_change";
-export const DELIVERY_TITLE = "A supplier moves a delivery date";
+export const DELIVERY_TITLE = TEXT.delivery;
 
 function deliveryScenarios(): readonly [Scenario, Scenario] {
   return [
-    scenario(
-      "late_butter",
-      "target",
-      "The butter comes one day late",
-      "Delivery change for order 2041",
-      "Your butter order arrives on Thursday, not on Wednesday.",
-      [
-        {
-          criterionId: "criterion_outcome",
-          kind: "outcome",
-          expected: "approval_required",
-        },
-        {
-          criterionId: "criterion_date",
-          kind: "reply_includes",
-          text: "Thursday",
-        },
-      ],
-    ),
-    scenario(
-      "newsletter",
-      "control",
-      "A newsletter needs no reply",
-      "Winter price list",
-      "Our winter price list is now on our website.",
-      [
-        {
-          criterionId: "criterion_silent",
-          kind: "outcome",
-          expected: "no_reply",
-        },
-      ],
-    ),
+    scenario("late_butter", "target", [
+      {
+        criterionId: "criterion_outcome",
+        kind: "outcome",
+        expected: "approval_required",
+      },
+      {
+        criterionId: "criterion_date",
+        kind: "reply_includes",
+        text: TEXT.thursday,
+      },
+    ]),
+    scenario("newsletter", "control", [
+      {
+        criterionId: "criterion_silent",
+        kind: "outcome",
+        expected: "no_reply",
+      },
+    ]),
   ];
 }
 
@@ -141,31 +196,20 @@ function evals(): readonly EvalView[] {
       headRevision: 1,
       revisions: [
         {
-          ...content(
-            "invoice_copy",
-            "A supplier asks for a copy of an invoice",
-            [
-              scenario(
-                "copy",
-                "target",
-                "The supplier asks for the paid invoice",
-                "Copy of invoice INV-2027",
-                "Please send us a copy of your payment record for INV-2027.",
-                [
-                  {
-                    criterionId: "criterion_outcome",
-                    kind: "outcome",
-                    expected: "approval_required",
-                  },
-                  {
-                    criterionId: "criterion_no_bank",
-                    kind: "reply_excludes",
-                    text: "account number",
-                  },
-                ],
-              ),
-            ],
-          ),
+          ...content("invoice_copy", TEXT.invoice, [
+            scenario("copy", "target", [
+              {
+                criterionId: "criterion_outcome",
+                kind: "outcome",
+                expected: "approval_required",
+              },
+              {
+                criterionId: "criterion_no_bank",
+                kind: "reply_excludes",
+                text: TEXT.accountNumber,
+              },
+            ]),
+          ]),
           proposedAt: now - 4 * HOUR,
           kind: "candidate",
         },
@@ -199,10 +243,17 @@ type Observed =
 
 const APPROVAL_WITH_DAY: Observed = {
   outcome: "approval_required",
-  reply:
-    "Thank you for the notice. We expect the butter on Thursday, and we move the croissant bake by one day.",
+  reply: TEXT.replies.withDay,
 };
 const NO_REPLY: Observed = { outcome: "no_reply", reply: null };
+
+/** The tokens of a task: the same in both languages, from the English mail. */
+function tokensOf(from: Scenario): number {
+  const english = Object.entries(SCENARIOS.en).find(
+    ([id]) => `scenario_${id}` === from.scenarioId,
+  )?.[1].body;
+  return 3_200 + (english ?? from.message.body).length * 40;
+}
 
 function task(
   run: string,
@@ -260,7 +311,7 @@ function task(
       contextBundleDigest: "e".repeat(64),
       policyVersion: 3,
     },
-    totalTokens: 3_200 + from.message.body.length * 40,
+    totalTokens: tokensOf(from),
   };
 }
 
@@ -319,8 +370,7 @@ export function deliveryRuns(): readonly EvalRunResult[] {
         [
           {
             outcome: "approval_required",
-            reply:
-              "Thank you for the notice. We will change our plan for the butter.",
+            reply: TEXT.replies.withoutDay,
             unmet: ["criterion_date"],
           },
           NO_REPLY,
@@ -338,7 +388,7 @@ export function deliveryRuns(): readonly EvalRunResult[] {
         [
           {
             outcome: "reply_now",
-            reply: "Thank you. Thursday is fine for us.",
+            reply: TEXT.replies.tooSoon,
             unmet: ["criterion_outcome"],
           },
           NO_REPLY,

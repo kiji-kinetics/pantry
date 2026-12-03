@@ -3,6 +3,11 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { CredentialAccountRecord } from "@kiji-kinetics/control-api/portal/credential-inventory";
 import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/route-id";
+import type { IntegrationsMessages } from "../integrations/integrations-messages";
+import { VAULT_MESSAGES, type VaultMessages } from "./vault-messages";
+
+/** The English words of a key: the values that the list carries. */
+const KEY_WORDS = VAULT_MESSAGES.en.keys;
 
 /**
  * The API keys tab: a read-only list of the credentials that Integrations
@@ -11,6 +16,10 @@ import type { IntegrationRouteId } from "@kiji-kinetics/area-integrations-contra
  */
 export type VaultKeyStatus = "stored" | "attention" | "revoked" | "missing";
 
+/**
+ * A key as the list carries it. `name`, `service` and `kindLabel` are English;
+ * `vaultKeyText` gives them in the person's language.
+ */
 export type VaultKeyView = Readonly<{
   keyId: string;
   name: string;
@@ -64,7 +73,7 @@ function keyOfAccount(record: CredentialAccountRecord): VaultKeyView {
     name: record.displayName,
     service:
       record.provider === "custom_api"
-        ? "Custom connector"
+        ? KEY_WORDS.services.custom_api
         : providerLabel(record.provider),
     kindLabel: authModeLabel(record.connection.authMode),
     status,
@@ -78,13 +87,11 @@ function keyOfAccount(record: CredentialAccountRecord): VaultKeyView {
 function authModeLabel(authMode: string): string {
   switch (authMode) {
     case "api_key":
-      return "API key";
     case "shared_pantry_app":
-      return "App authorization";
     case "webhook_secret":
-      return "Webhook secret";
+      return KEY_WORDS.kinds[authMode];
     default:
-      return "Provider sign-in";
+      return KEY_WORDS.kinds.provider_sign_in;
   }
 }
 
@@ -95,21 +102,19 @@ export function keysOfInferenceSelection(
   const kind =
     isRecord(raw) && isRecord(raw.selection) ? raw.selection.kind : null;
   const name =
-    kind === "organisation_openai_api_key"
-      ? "OpenAI API key"
-      : kind === "organisation_anthropic_api_key"
-        ? "Anthropic API key"
-        : kind === "organisation_google_api_key"
-          ? "Gemini API key"
-          : null;
+    kind === "organisation_openai_api_key" ||
+    kind === "organisation_anthropic_api_key" ||
+    kind === "organisation_google_api_key"
+      ? KEY_WORDS.modelKeys[kind]
+      : null;
   return name === null
     ? []
     : [
         {
           keyId: `inference:${String(kind)}`,
           name,
-          service: "AI account",
-          kindLabel: "API key",
+          service: KEY_WORDS.services.ai_account,
+          kindLabel: KEY_WORDS.kinds.api_key,
           status: "stored",
           changedAt: null,
           integrationId: "codex",
@@ -118,15 +123,42 @@ export function keysOfInferenceSelection(
       ];
 }
 
-export function keyStatusLabel(status: VaultKeyStatus): string {
-  switch (status) {
-    case "stored":
-      return "Stored";
-    case "attention":
-      return "Needs attention";
-    case "revoked":
-      return "Revoked";
-    case "missing":
-      return "Not stored";
-  }
+export function keyStatusLabel(
+  status: VaultKeyStatus,
+  messages: VaultMessages,
+  shared: IntegrationsMessages,
+): string {
+  return status === "attention"
+    ? shared.needsAttention
+    : messages.keys.statuses[status];
+}
+
+/** True when the key is a plain API key, which the list names by its service alone. */
+export function isPlainApiKey(key: VaultKeyView): boolean {
+  return key.kindLabel === KEY_WORDS.kinds.api_key;
+}
+
+/**
+ * The name, service and kind of a key in the person's language. A provider's
+ * name and an account's own name are data and stay as they are.
+ */
+export function vaultKeyText(
+  key: VaultKeyView,
+  messages: VaultMessages,
+): Readonly<{ name: string; service: string; kind: string }> {
+  return {
+    name: wordIn(key.name, KEY_WORDS.modelKeys, messages.keys.modelKeys),
+    service: wordIn(key.service, KEY_WORDS.services, messages.keys.services),
+    kind: wordIn(key.kindLabel, KEY_WORDS.kinds, messages.keys.kinds),
+  };
+}
+
+/** The word in `target` for an English word of `english`, else the value itself. */
+function wordIn(
+  value: string,
+  english: Readonly<Record<string, string>>,
+  target: Readonly<Record<string, string>>,
+): string {
+  const key = Object.keys(english).find((word) => english[word] === value);
+  return key === undefined ? value : (target[key] ?? value);
 }

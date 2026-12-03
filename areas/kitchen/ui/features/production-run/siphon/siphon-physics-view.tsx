@@ -35,6 +35,11 @@ import {
   RecipeWorkspaceLayout,
   type RecipeWorkspaceView,
 } from "../shared/recipe-workspace";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_MESSAGES } from "../recipe-messages";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type ViewProps = Readonly<{
   setup: SiphonSetup;
@@ -45,34 +50,157 @@ type ViewState = Readonly<{
   camera: SiphonCameraPreset;
 }>;
 
+const MESSAGES = defineMessages({
+  en: {
+    pills: {
+      upflow: "Upflow",
+      "fold-in": "Fold-in",
+      steep: "Steep",
+      whirlpool: "Whirlpool",
+      drawdown: "Vacuum",
+    },
+    stirs: "3 stirs",
+    cameras: {
+      chambers: "Chambers close-up",
+      overhead: "Overhead stir",
+    },
+    label: "Accepted siphon coffee station state",
+    note: "Hario ECA-3-B Electric Coffee Syphon (360 mL), F-103S cloth filter and BA-15 bamboo paddle on the MuJoCo FR10 cell.",
+    failed: (reason: string) =>
+      `The brew failed: ${reason}. The station holds its material where it is.`,
+    gasketLeak: "the upper bowl silicone gasket did not seal, so steam escaped",
+    lostPaddle: "the gripper lost the BA-15 bamboo paddle collar",
+    progress: "Five-stage siphon progress",
+    complete: "Brew complete · vacuum drawdown finished",
+    steepRemaining: (seconds: number) => ` · ${seconds} s steep remaining`,
+    pressure: "Bulb pressure",
+    vacuum: (kPa: string) => ` · -${kPa} kPa vacuum`,
+    steam: (kPa: string) => ` · +${kPa} kPa steam`,
+    atmospheric: " · atmospheric",
+    extraction: "Extraction",
+    extractionText: (tds: string, ey: string) => `${tds}% TDS · ${ey}% yield`,
+    beverage: "Beverage in bulb",
+    clarified: (g: string) => ` · ${g} g clarified coffee`,
+    prepared: (waterG: number, coffeeG: number, steepS: number) =>
+      `Prepared Hario ECA-3-B electric siphon station with ${waterG} g hot water, ${coffeeG} g medium-fine coffee and a ${steepS} s steep.`,
+    running: "Running Hario ECA-3-B thermo-siphon and FR10 kinematics…",
+    brewComplete: (g: string) =>
+      `Brew complete: ${g} g clarified siphon coffee in the lower bulb.`,
+    brewStopped: (reason: string) => `Brew stopped: ${reason}.`,
+    paused: (seconds: string) => `Paused at ${seconds} s.`,
+    stages: {
+      preheat: "Preheat & seat gasket",
+      upflow: "Vapor upflow",
+      foldIn: "Fold-in bamboo stir (3×)",
+      steep: (seconds: number) => `Immersion steep (${seconds} s)`,
+      whirlpool: "Whirlpool stir (3×)",
+      drawdown: "Darcy vacuum drawdown",
+    },
+    title: "Hario ECA-3-B Electric Coffee Syphon · 3-cup vacuum brew",
+    summary: (g: string) => ` siphon brew completed · ${g} g beverage yield`,
+    scenario: (waterG: number, coffeeG: number, steepS: number) =>
+      `Hario ECA-3-B Electric Coffee Syphon (360 mL) with its conical BL-ECA-3 lower server, cylindrical BU-ECA-3 upper bowl, F-103S flannel cloth filter and BA-15 bamboo stirring paddle. Configured with ${waterG} g water, ${coffeeG} g medium-fine coffee and ${steepS} s immersion steep.`,
+    balance: "Measured siphon mass balance",
+    clarifiedBeverage: "Clarified siphon beverage",
+    beverageDone: (mg: string, g: string) => `${mg} mg (${g} g)`,
+    inProgress: (g: string) => `${g} g (in progress)`,
+    spentDome: "Spent coffee dome (grounds + absorbed water)",
+    evaporated: "Evaporated steam",
+    extractionLabel: "Coffee extraction (TDS / EY)",
+    extractionDone: (tds: string, ey: string) =>
+      `${tds}% TDS · ${ey}% extraction yield`,
+    peak: "Peak bulb pressure / Darcy vacuum",
+    peakText: "104.8 kPa upflow / 96.1 kPa drawdown (-5.2 kPa vacuum)",
+    simulationTime: "Simulation time",
+  },
+  ja: {
+    pills: {
+      upflow: "上昇",
+      "fold-in": "なじませる",
+      steep: "浸漬",
+      whirlpool: "渦",
+      drawdown: "吸引",
+    },
+    stirs: "3回混ぜる",
+    cameras: {
+      chambers: "ロートとフラスコを近くで",
+      overhead: "混ぜるところを真上から",
+    },
+    label: "サイフォンコーヒーのステーションの確定状態",
+    note: "Hario ECA-3-B 電気サイフォン（360 mL）、F-103S 布フィルター、BA-15 竹べらを MuJoCo の FR10 セルで使います。",
+    failed: (reason) =>
+      `抽出に失敗しました: ${reason}。ステーションは材料をそのままの位置に保ちます。`,
+    gasketLeak: "ロートのシリコンパッキンが密閉せず、蒸気が漏れました",
+    lostPaddle: "グリッパーが BA-15 竹べらの持ち手を落としました",
+    progress: "サイフォンの5工程の進み具合",
+    complete: "抽出完了 · フラスコへの吸引が終わりました",
+    steepRemaining: (seconds) => ` · 浸漬の残り ${seconds} 秒`,
+    pressure: "フラスコの圧力",
+    vacuum: (kPa) => ` · -${kPa} kPa の負圧`,
+    steam: (kPa) => ` · +${kPa} kPa の蒸気`,
+    atmospheric: " · 大気圧",
+    extraction: "抽出",
+    extractionText: (tds, ey) => `${tds}% TDS · 収率 ${ey}%`,
+    beverage: "フラスコのコーヒー",
+    clarified: (g) => ` · 澄んだコーヒー ${g} g`,
+    prepared: (waterG, coffeeG, steepS) =>
+      `Hario ECA-3-B 電気サイフォンのステーションを準備しました。お湯 ${waterG} g、中細挽きのコーヒー ${coffeeG} g、浸漬 ${steepS} 秒です。`,
+    running: "Hario ECA-3-B の熱サイフォンと FR10 の動きを実行しています…",
+    brewComplete: (g) =>
+      `抽出完了: フラスコに澄んだサイフォンコーヒーが ${g} g あります。`,
+    brewStopped: (reason) => `抽出を停止しました: ${reason}。`,
+    paused: (seconds) => `${seconds} 秒で一時停止しました。`,
+    stages: {
+      preheat: "予熱してパッキンをはめる",
+      upflow: "蒸気でお湯が上がる",
+      foldIn: "竹べらでなじませる（3回）",
+      steep: (seconds) => `浸漬（${seconds} 秒）`,
+      whirlpool: "渦を作るように混ぜる（3回）",
+      drawdown: "吸引でフラスコに落とす",
+    },
+    title: "Hario ECA-3-B 電気サイフォン · 3杯用の真空抽出",
+    summary: (g) => `杯のサイフォン抽出が完了 · 抽出量 ${g} g`,
+    scenario: (waterG, coffeeG, steepS) =>
+      `Hario ECA-3-B 電気サイフォン（360 mL）。円すい形の BL-ECA-3 フラスコ、円筒形の BU-ECA-3 ロート、F-103S ネルフィルター、BA-15 竹べらを使います。設定はお湯 ${waterG} g、中細挽きのコーヒー ${coffeeG} g、浸漬 ${steepS} 秒です。`,
+    balance: "サイフォンの重さの記録",
+    clarifiedBeverage: "澄んだサイフォンコーヒー",
+    beverageDone: (mg, g) => `${mg} mg（${g} g）`,
+    inProgress: (g) => `${g} g（抽出中）`,
+    spentDome: "使用済みのコーヒー（粉 + 吸ったお湯）",
+    evaporated: "蒸発した蒸気",
+    extractionLabel: "コーヒーの抽出（TDS / 収率）",
+    extractionDone: (tds, ey) => `${tds}% TDS · 抽出収率 ${ey}%`,
+    peak: "フラスコの最大圧力 / 吸引",
+    peakText: "上昇時 104.8 kPa / 吸引時 96.1 kPa（-5.2 kPa の負圧）",
+    simulationTime: "シミュレーションの時刻",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
 const SIPHON_STAGES = [
   {
     id: "upflow",
-    label: "Upflow",
     target: "350 W",
     phases: ["preheat-seal", "upflow"] as readonly SiphonPhase[],
   },
   {
     id: "fold-in",
-    label: "Fold-in",
-    target: "3 stirs",
+    target: null,
     phases: ["fold-in"] as readonly SiphonPhase[],
   },
   {
     id: "steep",
-    label: "Steep",
     target: "110 W",
     phases: ["steep"] as readonly SiphonPhase[],
   },
   {
     id: "whirlpool",
-    label: "Whirlpool",
-    target: "3 stirs",
+    target: null,
     phases: ["whirlpool"] as readonly SiphonPhase[],
   },
   {
     id: "drawdown",
-    label: "Vacuum",
     target: "0 W",
     phases: ["drawdown"] as readonly SiphonPhase[],
   },
@@ -89,11 +217,16 @@ const PHASE_ORDER: Readonly<Record<SiphonPhase, number>> = {
   failed: -1,
 };
 
-const CAMERAS: readonly (readonly [SiphonCameraPreset, string])[] = [
-  ["bench", "Bench view"],
-  ["chambers", "Chambers close-up"],
-  ["overhead", "Overhead stir"],
-];
+function cameras(
+  m: Messages,
+  benchView: string,
+): readonly (readonly [SiphonCameraPreset, string])[] {
+  return [
+    ["bench", benchView],
+    ["chambers", m.cameras.chambers],
+    ["overhead", m.cameras.overhead],
+  ];
+}
 
 /** Interactive 3D Hario ECA-3-B Electric Coffee Syphon + FAIRINO FR10 view. */
 class SiphonPhysicsView extends React.Component<ViewProps, ViewState> {
@@ -116,7 +249,10 @@ class SiphonPhysicsView extends React.Component<ViewProps, ViewState> {
     } catch (error) {
       if (this.visual === visual)
         this.setState({
-          error: errorMessage(error, "The robot visual is unavailable."),
+          error: errorMessage(
+            error,
+            RECIPE_VIEW_WORDS[portalLanguage()].robotUnavailable,
+          ),
         });
     }
   }
@@ -148,27 +284,26 @@ class SiphonPhysicsView extends React.Component<ViewProps, ViewState> {
     this.visual = null;
   }
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
+    const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
       <section
         ref={this.station}
-        aria-label="Accepted siphon coffee station state"
+        aria-label={m.label}
         className="siphon-station"
       >
         <div className="siphon-canvas" ref={this.element} />
         <RecipeCameraBar
           className="siphon-camera-bar"
-          label="Camera view"
+          label={RECIPE_MESSAGES[portalLanguage()].station.cameraView}
           camera={this.state.camera}
-          cameras={CAMERAS}
+          cameras={cameras(m, words.benchView)}
           select={this.selectCamera.bind(this)}
         />
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
         <StationCard>
           <SiphonStatus frames={this.props.frames} />
-          <p className="siphon-note">
-            Hario ECA-3-B Electric Coffee Syphon (360 mL), F-103S cloth filter
-            and BA-15 bamboo paddle on the MuJoCo FR10 cell.
-          </p>
+          <p className="siphon-note">{m.note}</p>
         </StationCard>
       </section>
     );
@@ -179,6 +314,9 @@ function SiphonStatus(
   props: Readonly<{ frames: LiveSource<RecipeFrames<SiphonSample>> }>,
 ) {
   const { frames } = props;
+  const m = useMessages(MESSAGES);
+  const words = useMessages(RECIPE_VIEW_WORDS);
+  const stageLabel = useMessages(RECIPE_MESSAGES).station.stage;
   // Coarse values: they change at a phase, an outcome or a new deviation.
   const outcome = useLive(frames, (f) => f.sample.outcome);
   const phase = useLive(frames, (f) => f.sample.control.phase);
@@ -192,14 +330,14 @@ function SiphonStatus(
     <div className="siphon-status">
       {outcome?.kind === "failed" && (
         <p role="alert" data-siphon-failure={outcome.reason}>
-          The brew failed:{" "}
-          {outcome.reason === "unsealed-gasket-leak"
-            ? "the upper bowl silicone gasket did not seal, so steam escaped"
-            : "the gripper lost the BA-15 bamboo paddle collar"}
-          . The station holds its material where it is.
+          {m.failed(
+            outcome.reason === "unsealed-gasket-leak"
+              ? m.gasketLeak
+              : m.lostPaddle,
+          )}
         </p>
       )}
-      <div className="siphon-steps" aria-label="Five-stage siphon progress">
+      <div className="siphon-steps" aria-label={m.progress}>
         {SIPHON_STAGES.map((stage, index) => {
           const active = stage.phases.includes(phase);
           const done = outcome?.kind === "completed" || currentIdx > index;
@@ -210,36 +348,34 @@ function SiphonStatus(
               className="siphon-step-pill"
               data-step-state={state}
             >
-              <span>{stage.label}</span>
-              <strong>{stage.target}</strong>
+              <span>{m.pills[stage.id]}</span>
+              <strong>{stage.target ?? m.stirs}</strong>
             </div>
           );
         })}
       </div>
       <dl className="siphon-kpi-strip">
-        <dt>Stage</dt>
+        <dt>{stageLabel}</dt>
         <LiveText
           as="dd"
           data-siphon-stage
           source={frames}
           text={({ sample: { control, outcome } }) =>
-            `${
-              outcome?.kind === "completed"
-                ? "Brew complete · vacuum drawdown finished"
-                : outcome?.kind === "failed"
-                  ? "Stopped after a failure"
-                  : control.stage
-            }`
+            outcome?.kind === "completed"
+              ? m.complete
+              : outcome?.kind === "failed"
+                ? words.stoppedAfterFailure
+                : control.stage
           }
         />
-        <dt>Brew time</dt>
+        <dt>{words.brewTime}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample: { control } }) =>
             `${clock(control.brewS)}${
               (control.steepRemainingS !== null &&
-                ` · ${control.steepRemainingS} s steep remaining`) ||
+                m.steepRemaining(control.steepRemainingS)) ||
               ""
             }`
           }
@@ -247,42 +383,45 @@ function SiphonStatus(
             "data-siphon-brew-seconds": String(Math.floor(control.brewS)),
           })}
         />
-        <dt>Bulb pressure</dt>
+        <dt>{m.pressure}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample: { thermo } }) =>
             `${thermo.pressureKPa.toFixed(1)} kPa${
               thermo.vacuumKPa > 0.2
-                ? ` · -${thermo.vacuumKPa.toFixed(1)} kPa vacuum`
+                ? m.vacuum(thermo.vacuumKPa.toFixed(1))
                 : thermo.pressureKPa > 101.6
-                  ? ` · +${(thermo.pressureKPa - 101.325).toFixed(1)} kPa steam`
-                  : " · atmospheric"
+                  ? m.steam((thermo.pressureKPa - 101.325).toFixed(1))
+                  : m.atmospheric
             }`
           }
           attributes={({ sample: { thermo } }) => ({
             "data-siphon-pressure": String(thermo.pressureKPa.toFixed(1)),
           })}
         />
-        <dt>Extraction</dt>
+        <dt>{m.extraction}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample: { extraction } }) =>
-            `${extraction.tdsPct.toFixed(2)}% TDS · ${extraction.extractionYieldPct.toFixed(1)}% yield`
+            m.extractionText(
+              extraction.tdsPct.toFixed(2),
+              extraction.extractionYieldPct.toFixed(1),
+            )
           }
           attributes={({ sample: { extraction } }) => ({
             "data-siphon-tds": String(extraction.tdsPct.toFixed(2)),
           })}
         />
-        <dt>Beverage in bulb</dt>
+        <dt>{m.beverage}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample: { water, outcome } }) =>
             `${water.beverageG.toFixed(1)} g${
               (outcome?.kind === "completed" &&
-                ` · ${(outcome.beverageMg / 1000).toFixed(1)} g clarified coffee`) ||
+                m.clarified((outcome.beverageMg / 1000).toFixed(1))) ||
               ""
             }`
           }
@@ -292,8 +431,8 @@ function SiphonStatus(
         />
       </dl>
       {deviations.length > 0 && (
-        <section aria-label="Brew deviations">
-          <h4>Deviations</h4>
+        <section aria-label={words.brewDeviations}>
+          <h4>{words.deviations}</h4>
           <ul>
             {deviations.map((deviation, index) => (
               <li key={index} data-siphon-deviation={deviation.kind}>
@@ -482,25 +621,26 @@ function siphonTimelineStages(
   const steepEndS = 48 + recipe.steepSeconds;
   const whirlpoolEndS = steepEndS + 16;
   const drawdownEndS = whirlpoolEndS + 51;
+  const names = MESSAGES[portalLanguage()].stages;
   return [
-    { id: "preheat-seal", label: "Preheat & seat gasket", startS: 0, endS: 10 },
-    { id: "upflow", label: "Vapor upflow", startS: 10, endS: 28 },
-    { id: "fold-in", label: "Fold-in bamboo stir (3×)", startS: 28, endS: 48 },
+    { id: "preheat-seal", label: names.preheat, startS: 0, endS: 10 },
+    { id: "upflow", label: names.upflow, startS: 10, endS: 28 },
+    { id: "fold-in", label: names.foldIn, startS: 28, endS: 48 },
     {
       id: "steep",
-      label: `Immersion steep (${recipe.steepSeconds} s)`,
+      label: names.steep(recipe.steepSeconds),
       startS: 48,
       endS: steepEndS,
     },
     {
       id: "whirlpool",
-      label: "Whirlpool stir (3×)",
+      label: names.whirlpool,
       startS: steepEndS,
       endS: whirlpoolEndS,
     },
     {
       id: "drawdown",
-      label: "Darcy vacuum drawdown",
+      label: names.drawdown,
       startS: whirlpoolEndS,
       endS: drawdownEndS,
     },
@@ -533,7 +673,11 @@ export class SiphonWorkspace extends React.Component<
     this.state = {
       ...recipeWorkspaceView(),
       status: "ready",
-      notice: `Prepared Hario ECA-3-B electric siphon station with ${props.recipe.waterG} g hot water, ${props.recipe.coffeeG} g medium-fine coffee and a ${props.recipe.steepSeconds} s steep.`,
+      notice: MESSAGES[portalLanguage()].prepared(
+        props.recipe.waterG,
+        props.recipe.coffeeG,
+        props.recipe.steepSeconds,
+      ),
     };
   }
 
@@ -557,7 +701,7 @@ export class SiphonWorkspace extends React.Component<
     if (this.state.status === "running") return;
     this.setState({
       status: "running",
-      notice: "Running Hario ECA-3-B thermo-siphon and FR10 kinematics…",
+      notice: MESSAGES[portalLanguage()].running,
     });
     this.stopTimer();
     this.timer = window.setInterval(() => {
@@ -574,12 +718,13 @@ export class SiphonWorkspace extends React.Component<
         this.stopTimer();
         const doneStatus: WorkspaceStatus =
           latest.outcome.kind === "completed" ? "completed" : "blocked";
+        const m = MESSAGES[portalLanguage()];
         this.setState({
           status: doneStatus,
           notice:
             latest.outcome.kind === "completed"
-              ? `Brew complete: ${(latest.outcome.beverageMg / 1000).toFixed(1)} g clarified siphon coffee in the lower bulb.`
-              : `Brew stopped: ${latest.outcome.reason}.`,
+              ? m.brewComplete((latest.outcome.beverageMg / 1000).toFixed(1))
+              : m.brewStopped(latest.outcome.reason),
         });
       }
     }, 55);
@@ -590,7 +735,9 @@ export class SiphonWorkspace extends React.Component<
     if (this.state.status === "running") {
       this.setState({
         status: "paused",
-        notice: `Paused at ${this.frames.get().sample.timeS.toFixed(2)} s.`,
+        notice: MESSAGES[portalLanguage()].paused(
+          this.frames.get().sample.timeS.toFixed(2),
+        ),
       });
     }
   }
@@ -646,6 +793,8 @@ export class SiphonWorkspace extends React.Component<
   render(): React.ReactNode {
     const { status, notice } = this.state;
     const { recipe } = this.props;
+    const m = MESSAGES[portalLanguage()];
+    const locale = portalLocale();
     const { frames, clock } = this;
     // The outcome arrives with a status change, so this render reads it.
     const outcome = frames.get().sample.outcome;
@@ -664,81 +813,78 @@ export class SiphonWorkspace extends React.Component<
         scene={
           <SiphonPhysicsView setup={SIPHON_STATION_SETUP} frames={frames} />
         }
-        title="Hario ECA-3-B Electric Coffee Syphon · 3-cup vacuum brew"
+        title={m.title}
         summary={
           outcome?.kind === "completed" ? (
             <>
-              <strong>1</strong> siphon brew completed ·{" "}
-              {(outcome.beverageMg / 1000).toFixed(1)} g beverage yield
+              <strong>1</strong>
+              {m.summary((outcome.beverageMg / 1000).toFixed(1))}
             </>
           ) : null
         }
         scenario={
           <>
             <p>
-              Hario ECA-3-B Electric Coffee Syphon (360 mL) with its conical
-              BL-ECA-3 lower server, cylindrical BU-ECA-3 upper bowl, F-103S
-              flannel cloth filter and BA-15 bamboo stirring paddle. Configured
-              with {recipe.waterG} g water, {recipe.coffeeG} g medium-fine
-              coffee and {recipe.steepSeconds} s immersion steep.
+              {m.scenario(recipe.waterG, recipe.coffeeG, recipe.steepSeconds)}
             </p>
             <p role="status">{notice}</p>
           </>
         }
         results={
           <>
-            <h4>Measured siphon mass balance</h4>
+            <h4>{m.balance}</h4>
             <dl>
-              <dt>Clarified siphon beverage</dt>
+              <dt>{m.clarifiedBeverage}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${
-                    outcome?.kind === "completed"
-                      ? `${outcome.beverageMg.toLocaleString()} mg (${(outcome.beverageMg / 1000).toFixed(2)} g)`
-                      : `${sample.water.beverageG.toFixed(1)} g (in progress)`
-                  }`
+                  outcome?.kind === "completed"
+                    ? m.beverageDone(
+                        outcome.beverageMg.toLocaleString(locale),
+                        (outcome.beverageMg / 1000).toFixed(2),
+                      )
+                    : m.inProgress(sample.water.beverageG.toFixed(1))
                 }
               />
-              <dt>Spent coffee dome (grounds + absorbed water)</dt>
+              <dt>{m.spentDome}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${
-                    outcome?.kind === "completed"
-                      ? `${outcome.spentBedMg.toLocaleString()} mg`
-                      : `${(recipe.coffeeG + sample.water.absorbedG).toFixed(1)} g`
-                  }`
+                  outcome?.kind === "completed"
+                    ? `${outcome.spentBedMg.toLocaleString(locale)} mg`
+                    : `${(recipe.coffeeG + sample.water.absorbedG).toFixed(1)} g`
                 }
               />
-              <dt>Evaporated steam</dt>
+              <dt>{m.evaporated}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${
-                    outcome?.kind === "completed"
-                      ? `${outcome.evaporatedMg.toLocaleString()} mg`
-                      : `${(sample.water.evaporatedG * 1000).toFixed(0)} mg`
-                  }`
+                  outcome?.kind === "completed"
+                    ? `${outcome.evaporatedMg.toLocaleString(locale)} mg`
+                    : `${(sample.water.evaporatedG * 1000).toFixed(0)} mg`
                 }
               />
-              <dt>Coffee extraction (TDS / EY)</dt>
+              <dt>{m.extractionLabel}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${
-                    outcome?.kind === "completed"
-                      ? `${outcome.tdsPct.toFixed(2)}% TDS · ${outcome.extractionYieldPct.toFixed(1)}% extraction yield`
-                      : `${sample.extraction.tdsPct.toFixed(2)}% TDS · ${sample.extraction.extractionYieldPct.toFixed(1)}% yield`
-                  }`
+                  outcome?.kind === "completed"
+                    ? m.extractionDone(
+                        outcome.tdsPct.toFixed(2),
+                        outcome.extractionYieldPct.toFixed(1),
+                      )
+                    : m.extractionText(
+                        sample.extraction.tdsPct.toFixed(2),
+                        sample.extraction.extractionYieldPct.toFixed(1),
+                      )
                 }
               />
-              <dt>Peak bulb pressure / Darcy vacuum</dt>
-              <dd>104.8 kPa upflow / 96.1 kPa drawdown (-5.2 kPa vacuum)</dd>
+              <dt>{m.peak}</dt>
+              <dd>{m.peakText}</dd>
             </dl>
           </>
         }
@@ -774,11 +920,11 @@ export class SiphonWorkspace extends React.Component<
                       />
                       <label>
                         <span className="production-sr-only">
-                          Simulation time
+                          {m.simulationTime}
                         </span>
                         <RecipeScrubber
                           source={frames}
-                          label="Simulation time"
+                          label={m.simulationTime}
                           step="0.1"
                           value={(f) => f.sample.timeS}
                           max={(f) => f.history.at(-1)?.timeS ?? horizon}

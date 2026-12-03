@@ -3,11 +3,134 @@ import { formatRelativeTime } from "@kiji-kinetics/ui/page-components";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button, ConfirmInPlace } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { CodexAllowance } from "@kiji-kinetics/control-api";
+import { AI_ACCOUNT_MESSAGES, AI_SOURCES } from "./ai-account";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import { emptySettingsCleanup } from "./provider-authorization";
 import type { IntegrationsPageActions } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { OrganisationCodexConnection } from "@kiji-kinetics/control-api/portal/settings";
+
+const CHATGPT = AI_SOURCES.codex_subscription.name;
+
+const MESSAGES = defineMessages({
+  en: {
+    /** The sign-in step; with `approve`, the step also approves the access. */
+    signInWithPlan: (approve: boolean) =>
+      `Sign in with the ChatGPT account that pays for Kiji Pantry${approve ? ", then approve the access." : "."}`,
+    connectChatGpt: "Connect ChatGPT",
+    ownerConnects: "A workspace owner can connect ChatGPT.",
+    plan: "ChatGPT plan",
+    lastVerified: "Last verified",
+    oldSignIn:
+      "OpenAI no longer accepts the old sign-in of this connection. Select Reconnect to sign in with ChatGPT again.",
+    ownerChanges: "A workspace owner can change this connection.",
+    reconnectChatGpt: "Reconnect ChatGPT",
+    copyThisCode: "Copy this code",
+    oneTimeCode: (code: string) => `One-time code ${code}`,
+    openOpenAi: "Open OpenAI",
+    openOpenAiAndEnter: "Open OpenAI and enter the code",
+    comeBack: "Come back to this page",
+    comeBackDetail: (time: string) =>
+      `It updates by itself after the sign-in. The code expires at ${time}.`,
+    copyAndOpen: "Copy code and open OpenAI",
+    cancelSignIn: "Cancel sign-in",
+    allowInChatGpt: "Allow Kiji Pantry in ChatGPT",
+    usePayingAccount: "Use the ChatGPT account that pays for Kiji Pantry.",
+    copyAddress: "Copy the address of the next page",
+    copyAddressDetail:
+      "A page at 127.0.0.1 that does not load is expected. Copy its full address from the address bar.",
+    pasteHere: "Paste it here",
+    pageAddress: "Address of the page",
+    signInExpires: (time: string) => `The sign-in expires at ${time}.`,
+    ownerFinishes: "A workspace owner can finish this sign-in.",
+    openChatGpt: "Open ChatGPT",
+    codeCopied: "One-time code copied.",
+    copyManually: "Select and copy the one-time code manually.",
+    allowanceNotReported: {
+      before: "OpenAI does not report the remaining allowance to apps. ",
+      link: "See your usage in ChatGPT",
+      after: ".",
+    },
+    includedAllowance: "Included allowance",
+    remaining: (percent: number) => `${percent}% remaining`,
+    remainingLabel: (percent: number) =>
+      `${percent} percent of the included OpenAI allowance remains`,
+    resets: (time: string) => `Resets ${time}`,
+    credits: "Credits are available for usage beyond the included allowance.",
+    actionRequired: {
+      authorization_expired:
+        "The ChatGPT authorization expired. Reconnect to resume agent turns.",
+      workspace_access_revoked:
+        "This account no longer has access to its OpenAI workspace. Reconnect an eligible account.",
+      device_authorization_unavailable:
+        "OpenAI device authorization is unavailable for this account or workspace.",
+      account_unavailable:
+        "OpenAI could not verify this account. Reconnect to resume agent turns.",
+    },
+  },
+  ja: {
+    signInWithPlan: (approve) =>
+      approve
+        ? "Kiji Pantry の料金を支払う ChatGPT アカウントでログインし、アクセスを承認してください。"
+        : "Kiji Pantry の料金を支払う ChatGPT アカウントでログインしてください。",
+    connectChatGpt: "ChatGPT を接続",
+    ownerConnects: "ChatGPT の接続はワークスペースのオーナーが行います。",
+    plan: "ChatGPT のプラン",
+    lastVerified: "最終確認",
+    oldSignIn:
+      "OpenAI は、この接続の古いログイン方法を受け付けなくなりました。「再接続」を選んで、ChatGPT でもう一度ログインしてください。",
+    ownerChanges: "この接続の変更はワークスペースのオーナーが行います。",
+    reconnectChatGpt: "ChatGPT を再接続",
+    copyThisCode: "このコードをコピー",
+    oneTimeCode: (code) => `ワンタイムコード ${code}`,
+    openOpenAi: "OpenAI を開く",
+    openOpenAiAndEnter: "OpenAI を開いてコードを入力",
+    comeBack: "このページに戻る",
+    comeBackDetail: (time) =>
+      `ログインのあと、このページは自動で更新されます。コードの有効期限は ${time} です。`,
+    copyAndOpen: "コードをコピーして OpenAI を開く",
+    cancelSignIn: "ログインをキャンセル",
+    allowInChatGpt: "ChatGPT で Kiji Pantry を許可",
+    usePayingAccount:
+      "Kiji Pantry の料金を支払う ChatGPT アカウントを使ってください。",
+    copyAddress: "次のページのアドレスをコピー",
+    copyAddressDetail:
+      "127.0.0.1 のページが読み込まれないのは正常です。アドレスバーからアドレス全体をコピーしてください。",
+    pasteHere: "ここに貼り付け",
+    pageAddress: "ページのアドレス",
+    signInExpires: (time) => `ログインの有効期限は ${time} です。`,
+    ownerFinishes: "このログインはワークスペースのオーナーが完了します。",
+    openChatGpt: "ChatGPT を開く",
+    codeCopied: "ワンタイムコードをコピーしました。",
+    copyManually: "ワンタイムコードを選択して、手動でコピーしてください。",
+    allowanceNotReported: {
+      before: "OpenAI は残りの利用枠をアプリに知らせません。",
+      link: "ChatGPT で使用量を確認",
+      after: "してください。",
+    },
+    includedAllowance: "プランの利用枠",
+    remaining: (percent) => `残り ${percent}%`,
+    remainingLabel: (percent) => `OpenAI の利用枠の残りは ${percent}% です`,
+    resets: (time) => `${time} にリセット`,
+    credits: "利用枠を超えた分には、クレジットを使えます。",
+    actionRequired: {
+      authorization_expired:
+        "ChatGPT の認証の期限が切れました。再接続すると、エージェントが作業を再開します。",
+      workspace_access_revoked:
+        "このアカウントは OpenAI のワークスペースにアクセスできなくなりました。条件を満たすアカウントで再接続してください。",
+      device_authorization_unavailable:
+        "このアカウントまたはワークスペースでは、OpenAI のデバイス認証を使えません。",
+      account_unavailable:
+        "OpenAI がこのアカウントを確認できませんでした。再接続すると、エージェントが作業を再開します。",
+    },
+  },
+});
+
+type CodexMessages = (typeof MESSAGES)["en"];
 
 type CodexConnectionProps = Readonly<{
   connection: OrganisationCodexConnection;
@@ -22,13 +145,15 @@ type CodexConnectionProps = Readonly<{
 export function CodexConnectionPanel(
   props: CodexConnectionProps,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const account = useMessages(AI_ACCOUNT_MESSAGES);
   switch (props.connection.kind) {
     case "disconnected":
       return (
         <div className="ai-account-state">
           <p>
-            Sign in with the ChatGPT account that pays for Kiji Pantry.
-            {props.inUse ? " Agents cannot work until you sign in." : ""}
+            {messages.signInWithPlan(false)}
+            {props.inUse ? account.agentsWaitForSignIn : ""}
           </p>
           {props.canConnect ? (
             <div className="connection-actions">
@@ -37,11 +162,11 @@ export function CodexConnectionPanel(
                 onClick={props.actions.connectCodex}
                 disabled={props.busy}
               >
-                Connect ChatGPT
+                {messages.connectChatGpt}
               </Button>
             </div>
           ) : (
-            <p className="field-hint">A workspace owner can connect ChatGPT.</p>
+            <p className="field-hint">{messages.ownerConnects}</p>
           )}
         </div>
       );
@@ -56,35 +181,30 @@ export function CodexConnectionPanel(
         <div className="ai-account-state">
           <dl className="codex-connection-details">
             <div>
-              <dt>ChatGPT plan</dt>
+              <dt>{messages.plan}</dt>
               <dd>{formatCodexPlan(props.connection.planType)}</dd>
             </div>
             <div>
-              <dt>Last verified</dt>
+              <dt>{messages.lastVerified}</dt>
               <dd>{formatRelativeTime(props.connection.verifiedAt)}</dd>
             </div>
           </dl>
-          {renderCodexAllowance(props.connection.allowance)}
+          {renderCodexAllowance(messages, props.connection.allowance)}
           {props.connection.signIn === "codex_device" ? (
-            <p className="field-hint">
-              OpenAI no longer accepts the old sign-in of this connection.
-              Select Reconnect to sign in with ChatGPT again.
-            </p>
+            <p className="field-hint">{messages.oldSignIn}</p>
           ) : null}
           {props.canConnect ? (
-            renderCodexConnectedActions(props)
+            <CodexConnectedActions {...props} />
           ) : (
-            <p className="field-hint">
-              A workspace owner can change this connection.
-            </p>
+            <p className="field-hint">{messages.ownerChanges}</p>
           )}
         </div>
       );
     case "action_required":
       return (
         <div className="ai-account-state">
-          <p>{codexActionRequiredMessage(props.connection)}</p>
-          {renderCodexAllowance(props.connection.allowance)}
+          <p>{messages.actionRequired[props.connection.reason]}</p>
+          {renderCodexAllowance(messages, props.connection.allowance)}
           {props.canConnect ? (
             <div className="connection-actions">
               <Button
@@ -92,7 +212,7 @@ export function CodexConnectionPanel(
                 onClick={props.actions.reconnectCodex}
                 disabled={props.busy}
               >
-                Reconnect ChatGPT
+                {messages.reconnectChatGpt}
               </Button>
             </div>
           ) : null}
@@ -118,9 +238,11 @@ function CodexSignIn(props: {
   readonly busy: boolean;
   readonly actions: IntegrationsPageActions;
 }): React.ReactNode {
-  const [copyStatus, setCopyStatus] = React.useState("");
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const [copyStatus, setCopyStatus] = React.useState<CopyStatus>(null);
   const code = props.attempt.userCode;
-  const copied = copyStatus === CODEX_CODE_COPIED;
+  const copied = copyStatus === "copied";
   const ref = React.useRef<HTMLDivElement>(null);
   // The sign-in is taller than the button it replaces; it is the task now.
   React.useEffect(revealCodexSignIn.bind(null, ref), []);
@@ -133,36 +255,32 @@ function CodexSignIn(props: {
       <ol className="codex-sign-in-steps">
         {code === null ? null : (
           <li>
-            <span className="codex-sign-in-step-title">Copy this code</span>
+            <span className="codex-sign-in-step-title">
+              {messages.copyThisCode}
+            </span>
             <div
               className="codex-device-code"
-              aria-label={`One-time code ${code}`}
+              aria-label={messages.oneTimeCode(code)}
             >
               <code>{code}</code>
               <Button
                 onClick={copyCodexCode.bind(null, code, setCopyStatus)}
               >
-                {copied ? "Copied" : "Copy"}
+                {copied ? shared.copied : shared.copy}
               </Button>
             </div>
           </li>
         )}
         <li>
           <span className="codex-sign-in-step-title">
-            {code === null ? "Open OpenAI" : "Open OpenAI and enter the code"}
+            {code === null ? messages.openOpenAi : messages.openOpenAiAndEnter}
           </span>
-          <small>
-            Sign in with the ChatGPT account that pays for Kiji Pantry
-            {code === null ? ", then approve the access." : "."}
-          </small>
+          <small>{messages.signInWithPlan(code === null)}</small>
         </li>
         <li>
-          <span className="codex-sign-in-step-title">
-            Come back to this page
-          </span>
+          <span className="codex-sign-in-step-title">{messages.comeBack}</span>
           <small>
-            It updates by itself after the sign-in. The code expires at{" "}
-            {formatClockTime(props.attempt.expiresAt)}.
+            {messages.comeBackDetail(formatClockTime(props.attempt.expiresAt))}
           </small>
         </li>
       </ol>
@@ -178,7 +296,7 @@ function CodexSignIn(props: {
               : copyCodexCodeOnOpen.bind(null, code, setCopyStatus)
           }
         >
-          {code === null ? "Open OpenAI" : "Copy code and open OpenAI"}
+          {code === null ? messages.openOpenAi : messages.copyAndOpen}
         </a>
         {props.canConnect ? (
           <Button
@@ -189,12 +307,16 @@ function CodexSignIn(props: {
             )}
             disabled={props.busy}
           >
-            Cancel sign-in
+            {messages.cancelSignIn}
           </Button>
         ) : null}
       </div>
       <p className="visually-hidden" aria-live="polite">
-        {copyStatus}
+        {copyStatus === null
+          ? ""
+          : copyStatus === "copied"
+            ? messages.codeCopied
+            : messages.copyManually}
       </p>
     </div>
   );
@@ -212,6 +334,8 @@ function ChatGptPastedSignIn(props: {
   readonly busy: boolean;
   readonly actions: IntegrationsPageActions;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const ref = React.useRef<HTMLDivElement>(null);
   React.useEffect(revealCodexSignIn.bind(null, ref), []);
   return (
@@ -219,23 +343,18 @@ function ChatGptPastedSignIn(props: {
       <ol className="codex-sign-in-steps">
         <li>
           <span className="codex-sign-in-step-title">
-            Allow Kiji Pantry in ChatGPT
+            {messages.allowInChatGpt}
           </span>
-          <small>
-            Use the ChatGPT account that pays for Kiji Pantry.
-          </small>
+          <small>{messages.usePayingAccount}</small>
         </li>
         <li>
           <span className="codex-sign-in-step-title">
-            Copy the address of the next page
+            {messages.copyAddress}
           </span>
-          <small>
-            A page at 127.0.0.1 that does not load is expected. Copy its full
-            address from the address bar.
-          </small>
+          <small>{messages.copyAddressDetail}</small>
         </li>
         <li>
-          <span className="codex-sign-in-step-title">Paste it here</span>
+          <span className="codex-sign-in-step-title">{messages.pasteHere}</span>
           {props.canConnect ? (
             <form
               className="codex-callback-form"
@@ -246,7 +365,7 @@ function ChatGptPastedSignIn(props: {
               )}
             >
               <label>
-                <span className="visually-hidden">Address of the page</span>
+                <span className="visually-hidden">{messages.pageAddress}</span>
                 <input
                   name="chatgptCallback"
                   type="text"
@@ -260,8 +379,9 @@ function ChatGptPastedSignIn(props: {
                 />
               </label>
               <small>
-                The sign-in expires at{" "}
-                {formatClockTime(props.attempt.expiresAt)}.
+                {messages.signInExpires(
+                  formatClockTime(props.attempt.expiresAt),
+                )}
               </small>
               <div className="connection-actions">
                 <Button
@@ -269,12 +389,12 @@ function ChatGptPastedSignIn(props: {
                   variant="primary"
                   disabled={props.busy}
                 >
-                  {props.busy ? "Connecting…" : "Connect ChatGPT"}
+                  {props.busy ? shared.connecting : messages.connectChatGpt}
                 </Button>
               </div>
             </form>
           ) : (
-            <small>A workspace owner can finish this sign-in.</small>
+            <small>{messages.ownerFinishes}</small>
           )}
         </li>
       </ol>
@@ -285,7 +405,7 @@ function ChatGptPastedSignIn(props: {
           target="_blank"
           rel="noreferrer"
         >
-          Open ChatGPT
+          {messages.openChatGpt}
         </a>
         {props.canConnect ? (
           <Button
@@ -296,7 +416,7 @@ function ChatGptPastedSignIn(props: {
             )}
             disabled={props.busy}
           >
-            Cancel sign-in
+            {messages.cancelSignIn}
           </Button>
         ) : null}
       </div>
@@ -316,7 +436,8 @@ async function submitChatGptCallback(
   await actions.completeCodexAuthorization(attemptId, address.trim());
 }
 
-const CODEX_CODE_COPIED = "One-time code copied.";
+/** The result of the last copy of the one-time code, for a screen reader. */
+type CopyStatus = "copied" | "failed" | null;
 
 function revealCodexSignIn(ref: React.RefObject<HTMLDivElement | null>): void {
   ref.current?.scrollIntoView({ block: "nearest" });
@@ -325,42 +446,40 @@ function revealCodexSignIn(ref: React.RefObject<HTMLDivElement | null>): void {
 /** "Copied" goes back to "Copy" after a moment, so a second copy reads true. */
 function clearCodexCopyStatus(
   copied: boolean,
-  setCopyStatus: React.Dispatch<React.SetStateAction<string>>,
+  setCopyStatus: React.Dispatch<React.SetStateAction<CopyStatus>>,
 ): () => void {
   if (!copied) return emptySettingsCleanup;
-  const timer = window.setTimeout(setCopyStatus.bind(null, ""), 2_000);
+  const timer = window.setTimeout(setCopyStatus.bind(null, null), 2_000);
   return window.clearTimeout.bind(window, timer);
 }
 
 /** The link opens OpenAI by itself; the copy runs beside it. */
 function copyCodexCodeOnOpen(
   code: string,
-  setCopyStatus: React.Dispatch<React.SetStateAction<string>>,
+  setCopyStatus: React.Dispatch<React.SetStateAction<CopyStatus>>,
 ): void {
   void copyCodexCode(code, setCopyStatus);
 }
 
 function formatClockTime(value: number): string {
-  return new Date(value).toLocaleTimeString(undefined, { timeStyle: "short" });
+  return new Date(value).toLocaleTimeString(portalLocale(), {
+    timeStyle: "short",
+  });
 }
 
-function renderCodexConnectedActions(
-  props: CodexConnectionProps,
-): React.ReactNode {
+function CodexConnectedActions(props: CodexConnectionProps): React.ReactNode {
+  const account = useMessages(AI_ACCOUNT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <div className="connection-actions">
       <Button onClick={props.actions.reconnectCodex} disabled={props.busy}>
-        Reconnect
+        {shared.reconnect}
       </Button>
       <ConfirmInPlace
-        label="Disconnect"
-        question="Disconnect ChatGPT?"
-        consequence={
-          props.inUse
-            ? "Agents stop until you sign in again."
-            : "You can sign in again later."
-        }
-        confirmLabel="Disconnect"
+        label={shared.disconnect}
+        question={account.disconnectQuestion(CHATGPT)}
+        consequence={props.inUse ? account.agentsStop : account.signInLater}
+        confirmLabel={shared.disconnect}
         labelVariant="secondary"
         busy={props.busy}
         onConfirm={props.actions.disconnectCodex}
@@ -369,19 +488,23 @@ function renderCodexConnectedActions(
   );
 }
 
-function renderCodexAllowance(allowance: CodexAllowance): React.ReactNode {
+function renderCodexAllowance(
+  messages: CodexMessages,
+  allowance: CodexAllowance,
+): React.ReactNode {
   if (allowance.kind === "not_reported") {
+    const text = messages.allowanceNotReported;
     return (
       <p className="field-hint">
-        OpenAI does not report the remaining allowance to apps.{" "}
+        {text.before}
         <a
           href="https://chatgpt.com/settings/usage"
           target="_blank"
           rel="noreferrer"
         >
-          See your usage in ChatGPT
+          {text.link}
         </a>
-        .
+        {text.after}
       </p>
     );
   }
@@ -390,23 +513,22 @@ function renderCodexAllowance(allowance: CodexAllowance): React.ReactNode {
   return (
     <div className={`codex-allowance ${codexAllowanceLevel(percent)}`}>
       <div>
-        <span>Included allowance</span>
-        <strong>{percent}% remaining</strong>
+        <span>{messages.includedAllowance}</span>
+        <strong>{messages.remaining(percent)}</strong>
       </div>
       <progress
         max={100}
         value={remaining}
-        aria-label={`${percent} percent of the included OpenAI allowance remains`}
+        aria-label={messages.remainingLabel(percent)}
       />
       {allowance.resetsAt === null ? null : (
         <p>
-          Resets{" "}
-          {formatAbsoluteTime(normalizeProviderTimestamp(allowance.resetsAt))}
+          {messages.resets(
+            formatAbsoluteTime(normalizeProviderTimestamp(allowance.resetsAt)),
+          )}
         </p>
       )}
-      {allowance.credits === "available" ? (
-        <p>Credits are available for usage beyond the included allowance.</p>
-      ) : null}
+      {allowance.credits === "available" ? <p>{messages.credits}</p> : null}
     </div>
   );
 }
@@ -418,32 +540,15 @@ function codexAllowanceLevel(percent: number): string {
   return "is-healthy";
 }
 
-function codexActionRequiredMessage(
-  connection: Variant<OrganisationCodexConnection, "action_required">,
-): string {
-  switch (connection.reason) {
-    case "authorization_expired":
-      return "The ChatGPT authorization expired. Reconnect to resume agent turns.";
-    case "workspace_access_revoked":
-      return "This account no longer has access to its OpenAI workspace. Reconnect an eligible account.";
-    case "device_authorization_unavailable":
-      return "OpenAI device authorization is unavailable for this account or workspace.";
-    case "account_unavailable":
-      return "OpenAI could not verify this account. Reconnect to resume agent turns.";
-    default:
-      return assertNever(connection.reason, "Unexpected settings state");
-  }
-}
-
 async function copyCodexCode(
   code: string,
-  setCopyStatus: React.Dispatch<React.SetStateAction<string>>,
+  setCopyStatus: React.Dispatch<React.SetStateAction<CopyStatus>>,
 ): Promise<void> {
   try {
     await navigator.clipboard.writeText(code);
-    setCopyStatus(CODEX_CODE_COPIED);
+    setCopyStatus("copied");
   } catch {
-    setCopyStatus("Select and copy the one-time code manually.");
+    setCopyStatus("failed");
   }
 }
 

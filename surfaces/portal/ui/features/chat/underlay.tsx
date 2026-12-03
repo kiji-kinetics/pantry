@@ -4,9 +4,26 @@ import type { UserPreferenceOwner } from "@kiji-kinetics/ui/preferences/owner";
 import React from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { runLayoutMotion } from "@kiji-kinetics/ui/layout-motion";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import "./underlay.css";
 
-
+const UNDERLAY_MESSAGES = defineMessages({
+  en: {
+    exitFullscreen: "Exit fullscreen",
+    enterFullscreen: "Expand to fullscreen",
+    chat: "Chat",
+    resizeChat: "Resize chat",
+    width: (pixels: number) => `${pixels} pixels wide`,
+  },
+  ja: {
+    exitFullscreen: "全画面表示を終了",
+    enterFullscreen: "全画面表示にする",
+    chat: "チャット",
+    resizeChat: "チャットの幅を変更",
+    width: (pixels) => `幅 ${pixels} ピクセル`,
+  },
+});
 
 type ChatDisplay = {
   readonly fullscreen: boolean;
@@ -19,8 +36,9 @@ export function ChatFullscreenButton(props: {
   readonly onEnter?: () => void;
 }): React.ReactNode {
   const display = React.useContext(ChatDisplayContext);
+  const text = useMessages(UNDERLAY_MESSAGES);
   if (display === null) return null;
-  const label = display.fullscreen ? "Exit fullscreen" : "Expand to fullscreen";
+  const label = display.fullscreen ? text.exitFullscreen : text.enterFullscreen;
   return (
     <button
       type="button"
@@ -108,6 +126,7 @@ export function ChatUnderlay(props: ChatUnderlayProps): React.ReactNode {
       runLayoutMotion();
   }, [open, fullscreen]);
   const preferences = useUserPreferences("chat");
+  const text = useMessages(UNDERLAY_MESSAGES);
   const document = preferences?.document("chat");
   const [unsignedWidth, setUnsignedWidth] = React.useState(DEFAULT_CHAT_PREFERENCES.dockedPanelWidthPx);
   const preferredWidth = document?.area === "chat" ? document.values.dockedPanelWidthPx : unsignedWidth;
@@ -164,7 +183,7 @@ export function ChatUnderlay(props: ChatUnderlayProps): React.ReactNode {
       <aside
         id="workspace-chat"
         className="chat-underlay"
-        aria-label="Chat"
+        aria-label={text.chat}
         aria-hidden={!open}
         inert={!open}
         tabIndex={-1}
@@ -187,13 +206,13 @@ export function ChatUnderlay(props: ChatUnderlayProps): React.ReactNode {
         aria-hidden={!open}
         inert={!open}
         role="separator"
-        aria-label="Resize chat"
+        aria-label={text.resizeChat}
         aria-controls="workspace-chat"
         aria-orientation="vertical"
         aria-valuemin={minimumChatWidth()}
         aria-valuemax={maximum}
         aria-valuenow={width}
-        aria-valuetext={`${Math.round(width)} pixels wide`}
+        aria-valuetext={text.width(Math.round(width))}
         tabIndex={0}
         onPointerDown={beginChatResize.bind(
           null,

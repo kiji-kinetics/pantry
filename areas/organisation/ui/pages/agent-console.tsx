@@ -33,15 +33,8 @@ import {
   agentCueBindings,
   agentScheduleBindings,
   attachedSkillRefs,
-  AGENT_CAPABILITIES,
-  CapabilityChoices,
-  capabilityLabel,
-  cueEventLabel,
   definitionById,
-  humanizeIdentifier,
   installationsForDefinition,
-  lifecycleChip,
-  MutationFeedback,
   openProposalsForDefinition,
   readFormList,
   readFormText,
@@ -54,12 +47,180 @@ import { DocumentEditor, type AgentRevisionLoader } from "./agent-documents";
 import { AgentModal } from "./agent-modal";
 import "./agent-rows.css";
 import {
-  AGENT_STARTER_TEMPLATES,
+  agentStarterTemplates,
   starterTemplateById,
   type AgentStarterTemplate,
 } from "./agent-templates";
+import {
+  AGENT_MESSAGES,
+  agentCapabilities,
+  agentMessages,
+  CapabilityChoices,
+  capabilityLabel,
+  cueTriggerLabel,
+  lifecycleChip,
+  MutationFeedback,
+  renderChoiceItem,
+  scheduleTriggerLabel,
+} from "./agent-console-parts";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type { AgentSkillRef } from "@kiji-kinetics/control-api";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { humanizeIdentifier } from "@kiji-kinetics/ui/formatting";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+
+const MESSAGES = defineMessages({
+  en: {
+    createAgent: "Create agent",
+    roleReviewsOnly:
+      "Your role can review agent activity. An owner or admin can change the agent setup.",
+    pageDescription: "Choose when agents run and what needs your approval.",
+    agentViews: "Agent views",
+    yourAgents: "Your agents",
+    work: { recent: "Recent work", history: "Work history" },
+    viewAllWork: "View all work",
+    noAgentsYet: "No agents yet",
+    ownerCreatesFirst: "An owner or admin can create the first agent.",
+    createFirstAgent: "Create your first agent",
+    createFirstAgentDetail:
+      "Agents watch your workspace and prepare work for review. Start from a template, or write one from scratch.",
+    useTemplate: (name: string) => `Use ${name} template`,
+    noAutomaticTriggers: "No automatic triggers",
+    noCommerceTools: "No commerce tools",
+    activate: "Activate",
+    configure: "Configure",
+    viewAgent: "View agent",
+    notActiveYet: "Not active yet.",
+    activeIn: (areas: string) => `Active in ${areas}`,
+    manualOnly: "Manual only",
+    triggersEnabled: "Triggers enabled",
+    hasSuggestedChanges: (name: string) => `${name} has suggested changes`,
+    updatesReady: (count: number) =>
+      `${count} ${count === 1 ? "instruction or skill update is" : "instruction or skill updates are"} ready for review.`,
+    reviewChanges: "Review changes",
+    isNotActiveYet: (name: string) => `${name} is not active yet`,
+    activateToWork:
+      "Activate it to let it work. You can change what it reads and does later.",
+    chooseWhenRuns: (name: string) => `Choose when ${name} runs automatically`,
+    runManuallyNow:
+      "You can run it manually now. Add an event or schedule to automate its work.",
+    chooseTriggers: "Choose triggers",
+    noAgentWork: "No agent work yet.",
+    agentRequest: "Agent request",
+    caseOpen: "Open",
+    resultsAwaiting: (count: number) =>
+      `${count} ${count === 1 ? "result" : "results"} awaiting delivery`,
+    resultsDelivered: (count: number) =>
+      `${count} ${count === 1 ? "result" : "results"} delivered`,
+    noResultsYet: "No results delivered yet",
+    createAgentDescription:
+      "The agent starts at once, with the access that you choose.",
+    startFromTemplate: "Start from a template",
+    startFrom: "Start from",
+    blank: "Blank",
+    sensitivity: {
+      ordinary: "Ordinary",
+      sensitive: "Sensitive",
+    } as Readonly<Record<string, string>>,
+    createSkill: "Create skill",
+    title: "Title",
+    sensitivityLabel: "Sensitivity",
+    name: "Name",
+    role: "Role",
+    purpose: "Purpose",
+    starterSkill: "Starter skill",
+    alsoCreateSkill: "Also create this skill and attach it",
+    skillTitle: "Skill title",
+    skillInstructions: "Skill instructions",
+    agentCreated: "Agent created.",
+    skills: "Skills",
+    noSkillsYet: "No skills yet",
+    skillsDescription: "Skills are reusable instructions any agent can follow.",
+    editSkill: (title: string) => `Edit ${title}`,
+    publishSkillUpdate: "Publish skill update",
+    notAttached: " · not attached to any agent",
+    usedBy: (names: string) => ` · used by ${names}`,
+    version: (revision: number) => ` · version ${revision}`,
+  },
+  ja: {
+    createAgent: "エージェントを作成",
+    roleReviewsOnly:
+      "あなたの役割では、エージェントのアクティビティを確認できます。エージェントの設定を変更できるのは、オーナーまたは管理者です。",
+    pageDescription: "エージェントが動く時間と、承認が必要な操作を選びます。",
+    agentViews: "エージェントの表示",
+    yourAgents: "あなたのエージェント",
+    work: { recent: "最近の作業", history: "作業の履歴" },
+    viewAllWork: "すべての作業を見る",
+    noAgentsYet: "エージェントはまだありません",
+    ownerCreatesFirst:
+      "最初のエージェントは、オーナーまたは管理者が作成できます。",
+    createFirstAgent: "最初のエージェントを作成",
+    createFirstAgentDetail:
+      "エージェントはワークスペースを見守り、確認用の作業を準備します。テンプレートから始めるか、一から書いてください。",
+    useTemplate: (name) => `テンプレート「${name}」を使う`,
+    noAutomaticTriggers: "自動のトリガーなし",
+    noCommerceTools: "販売のツールなし",
+    activate: "有効にする",
+    configure: "設定",
+    viewAgent: "エージェントを見る",
+    notActiveYet: "まだ有効ではありません。",
+    activeIn: (areas) => `${areas} で有効`,
+    manualOnly: "手動のみ",
+    triggersEnabled: "トリガー有効",
+    hasSuggestedChanges: (name) => `${name} から変更の提案があります`,
+    updatesReady: (count) => `指示またはスキルの更新${count}件が確認待ちです。`,
+    reviewChanges: "変更を確認",
+    isNotActiveYet: (name) => `${name} はまだ有効ではありません`,
+    activateToWork:
+      "有効にすると作業を始めます。読み取る内容と行う操作は、あとで変更できます。",
+    chooseWhenRuns: (name) => `${name} が自動で動くタイミングを選んでください`,
+    runManuallyNow:
+      "今は手動で実行できます。作業を自動にするには、イベントかスケジュールを追加してください。",
+    chooseTriggers: "トリガーを選ぶ",
+    noAgentWork: "エージェントの作業はまだありません。",
+    agentRequest: "エージェントへの依頼",
+    caseOpen: "進行中",
+    resultsAwaiting: (count) => `結果${count}件が送信待ち`,
+    resultsDelivered: (count) => `結果${count}件を送信済み`,
+    noResultsYet: "まだ結果は送信されていません",
+    createAgentDescription:
+      "エージェントは、選んだアクセス権ですぐに動き始めます。",
+    startFromTemplate: "テンプレートから始める",
+    startFrom: "テンプレート",
+    blank: "空白",
+    sensitivity: { ordinary: "通常", sensitive: "機密" },
+    createSkill: "スキルを作成",
+    title: "タイトル",
+    sensitivityLabel: "機密性",
+    name: "名前",
+    role: "役割",
+    purpose: "目的",
+    starterSkill: "最初のスキル",
+    alsoCreateSkill: "このスキルも作成して追加する",
+    skillTitle: "スキルのタイトル",
+    skillInstructions: "スキルの指示",
+    agentCreated: "エージェントを作成しました。",
+    skills: "スキル",
+    noSkillsYet: "スキルはまだありません",
+    skillsDescription:
+      "スキルは、どのエージェントも使える再利用できる指示です。",
+    editSkill: (title) => `${title} を編集`,
+    publishSkillUpdate: "スキルの更新を公開",
+    notAttached: " · どのエージェントにも未追加",
+    usedBy: (names) => ` · 使用: ${names}`,
+    version: (revision) => ` · バージョン ${revision}`,
+  },
+});
+
+type ConsoleMessages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component, such as a row of the list. */
+function currentMessages(): ConsoleMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 type AgentsPageProps = {
   readonly organisationId: string;
@@ -89,6 +250,7 @@ const LIST_VIEW: ConsoleView = { kind: "list" };
 const NO_DRAFT: ConsoleDraft = { kind: "none" };
 
 export function AgentsPage(props: AgentsPageProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [view, setView] = React.useState<ConsoleView>(LIST_VIEW);
   const [draft, setDraft] = React.useState<ConsoleDraft>(NO_DRAFT);
   const resolved = resolveConsoleView(view, props.snapshot);
@@ -110,15 +272,14 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
             })}
           >
             <PlusIcon />
-            Create agent
+            {messages.createAgent}
           </Button>
         ) : null}
       </AgentsPageHeading>
       {props.tabs}
       {props.canConfigure ? null : (
         <Notice tone="neutral" announcement="none">
-          Your role can review agent activity. An owner or admin can change the
-          agent setup.
+          {messages.roleReviewsOnly}
         </Notice>
       )}
       <div ref={viewContent}>
@@ -133,13 +294,15 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
 export function AgentsPageHeading(props: {
   readonly children?: React.ReactNode;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   return (
     <header className="agents-page-heading">
       <div>
         <h1 id="portal-page-title" tabIndex={-1}>
-          Agents
+          {workspacePageText("agents", language).title}
         </h1>
-        <p>Choose when agents run and what needs your approval.</p>
+        <p>{messages.pageDescription}</p>
       </div>
       {props.children}
     </header>
@@ -156,13 +319,16 @@ export function AgentsTabs(props: {
   readonly activityHref: string;
   readonly schedulesHref: string;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const agent = AGENT_MESSAGES[language];
   // With the chat open, a tab changes the page beside the chat.
   const location = useLocation();
   const agents = pageLink(location, props.agentsHref);
   const activity = pageLink(location, props.activityHref);
   const schedules = pageLink(location, props.schedulesHref);
   return (
-    <nav className="agent-console-nav" aria-label="Agent views">
+    <nav className="agent-console-nav" aria-label={messages.agentViews}>
       <Link
         className={
           props.active === "agents"
@@ -173,7 +339,7 @@ export function AgentsTabs(props: {
         state={agents.state}
         aria-current={props.active === "agents" ? "page" : undefined}
       >
-        Agents
+        {workspacePageText("agents", language).title}
       </Link>
       <Link
         className={
@@ -185,7 +351,7 @@ export function AgentsTabs(props: {
         state={activity.state}
         aria-current={props.active === "activity" ? "page" : undefined}
       >
-        Activity
+        {agent.activity}
       </Link>
       <Link
         className={
@@ -197,7 +363,7 @@ export function AgentsTabs(props: {
         state={schedules.state}
         aria-current={props.active === "schedules" ? "page" : undefined}
       >
-        Schedules
+        {agent.schedules}
       </Link>
     </nav>
   );
@@ -322,6 +488,7 @@ function PlusIcon(): React.ReactNode {
 }
 
 function AgentListView(props: ConsoleViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <div className="agent-console">
       <AgentAttention {...props} />
@@ -329,7 +496,7 @@ function AgentListView(props: ConsoleViewProps): React.ReactNode {
         <AgentBlankState {...props} />
       ) : (
         <section className="agent-roster" aria-labelledby="agent-roster-title">
-          <h2 id="agent-roster-title">Your agents</h2>
+          <h2 id="agent-roster-title">{messages.yourAgents}</h2>
           <ul className="agent-rows">
             {props.snapshot.definitions.map(renderAgentRow.bind(null, props))}
           </ul>
@@ -338,13 +505,13 @@ function AgentListView(props: ConsoleViewProps): React.ReactNode {
       <div className="agent-recent-work">
         <AgentActivity
           cases={props.snapshot.activeCases.slice(0, 3)}
-          title="Recent work"
+          title="recent"
           activityHref={props.activityHref}
         />
         {props.snapshot.activeCases.length > 0 &&
         props.activityHref !== undefined ? (
           <Link className="agent-text-action" to={props.activityHref}>
-            View all work <ArrowRight size={16} aria-hidden="true" />
+            {messages.viewAllWork} <ArrowRight size={16} aria-hidden="true" />
           </Link>
         ) : null}
       </div>
@@ -353,11 +520,13 @@ function AgentListView(props: ConsoleViewProps): React.ReactNode {
 }
 
 function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   if (!props.canConfigure) {
     return (
       <EmptyState
-        title="No agents yet"
-        description="An owner or admin can create the first agent."
+        title={messages.noAgentsYet}
+        description={messages.ownerCreatesFirst}
         icon={<AgentBlankIcon />}
       />
     );
@@ -365,8 +534,8 @@ function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
   return (
     <div className="agent-blank-state">
       <EmptyState
-        title="Create your first agent"
-        description="Agents watch your workspace and prepare work for review. Start from a template, or write one from scratch."
+        title={messages.createFirstAgent}
+        description={messages.createFirstAgentDetail}
         icon={<AgentBlankIcon />}
         actions={
           <Button
@@ -377,12 +546,14 @@ function AgentBlankState(props: ConsoleViewProps): React.ReactNode {
             })}
           >
             <PlusIcon />
-            Create agent
+            {messages.createAgent}
           </Button>
         }
       />
       <div className="template-row">
-        {AGENT_STARTER_TEMPLATES.map(renderTemplateCard.bind(null, props))}
+        {agentStarterTemplates(language).map(
+          renderTemplateCard.bind(null, props, messages),
+        )}
       </div>
     </div>
   );
@@ -408,13 +579,14 @@ function AgentBlankIcon(): React.ReactNode {
 
 function renderTemplateCard(
   props: ConsoleViewProps,
+  messages: ConsoleMessages,
   template: AgentStarterTemplate,
 ): React.ReactNode {
   return (
     <button
       type="button"
       className="template-card"
-      aria-label={`Use ${template.name} template`}
+      aria-label={messages.useTemplate(template.name)}
       key={template.templateId}
       onClick={showDraft.bind(null, props.setDraft, {
         kind: "agent",
@@ -457,6 +629,7 @@ function renderAgentRow(
     installations,
     cues.length + schedules.length,
   );
+  const messages = currentMessages();
   return (
     <li className="agent-row" key={definition.agentDefinitionId}>
       <div className="agent-row-main">
@@ -470,47 +643,47 @@ function renderAgentRow(
           <span title={agentAssignmentSummary(props.snapshot, installations)}>
             <Zap size={15} aria-hidden="true" />
             {triggers.length === 0
-              ? "No automatic triggers"
+              ? messages.noAutomaticTriggers
               : triggers.join(" · ")}
           </span>
           <span>
             <ShieldCheck size={15} aria-hidden="true" />
             {capabilities.length === 0
-              ? "No commerce tools"
+              ? messages.noCommerceTools
               : capabilities.map(capabilityLabel).join(" · ")}
           </span>
         </p>
       </div>
       <span className="agent-card-actions">
-          {props.canConfigure &&
-          definition.lifecycle === "active" &&
-          !installations.some(hasActiveArea.bind(null, props.snapshot)) &&
-          !installationsForDefinition(
-            props.snapshot,
-            definition.agentDefinitionId,
-          ).some(installationIsSuspended) ? (
-            <button
-              type="button"
-              className="agent-text-action"
-              disabled={props.mutation.kind === "submitting"}
-              onClick={activateAgent.bind(null, props, definition)}
-            >
-              Activate
-              <span className="visually-hidden"> {definition.displayName}</span>
-            </button>
-          ) : null}
+        {props.canConfigure &&
+        definition.lifecycle === "active" &&
+        !installations.some(hasActiveArea.bind(null, props.snapshot)) &&
+        !installationsForDefinition(
+          props.snapshot,
+          definition.agentDefinitionId,
+        ).some(installationIsSuspended) ? (
           <button
             type="button"
             className="agent-text-action"
-            onClick={showView.bind(null, props.setView, {
-              kind: "agent",
-              agentDefinitionId: definition.agentDefinitionId,
-            })}
+            disabled={props.mutation.kind === "submitting"}
+            onClick={activateAgent.bind(null, props, definition)}
           >
-            {props.canConfigure ? "Configure" : "View agent"}
+            {messages.activate}
             <span className="visually-hidden"> {definition.displayName}</span>
-            <ArrowRight size={16} aria-hidden="true" />
           </button>
+        ) : null}
+        <button
+          type="button"
+          className="agent-text-action"
+          onClick={showView.bind(null, props.setView, {
+            kind: "agent",
+            agentDefinitionId: definition.agentDefinitionId,
+          })}
+        >
+          {props.canConfigure ? messages.configure : messages.viewAgent}
+          <span className="visually-hidden"> {definition.displayName}</span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
       </span>
     </li>
   );
@@ -560,23 +733,6 @@ function installationIsSuspended(installation: AgentInstallation): boolean {
   return installation.lifecycle === "suspended";
 }
 
-function cueTriggerLabel(binding: CueBinding): string {
-  return `On ${cueEventLabel(binding.cueEventType).toLowerCase()}`;
-}
-
-export function scheduleTriggerLabel(binding: ScheduleBinding): string {
-  switch (binding.spec.cadence) {
-    case "hourly":
-      return `Hourly at :${String(binding.spec.minuteOfHour).padStart(2, "0")}`;
-    case "daily":
-      return `Daily at ${binding.spec.timeOfDay} (${binding.spec.timezone})`;
-    case "weekly":
-      return `${humanizeIdentifier(binding.spec.weekday)} at ${binding.spec.timeOfDay} (${binding.spec.timezone})`;
-    default:
-      return assertNever(binding.spec, "Unhandled agent console view");
-  }
-}
-
 function agentAssignmentSummary(
   snapshot: AgentOperationsSnapshot,
   installations: readonly AgentInstallation[],
@@ -588,9 +744,10 @@ function agentAssignmentSummary(
       if (area?.lifecycle === "active") names.add(area.name);
     }
   }
+  const messages = currentMessages();
   return names.size === 0
-    ? "Not active yet."
-    : `Active in ${Array.from(names).join(", ")}`;
+    ? messages.notActiveYet
+    : messages.activeIn(Array.from(names).join(", "));
 }
 
 function hasActiveArea(
@@ -610,6 +767,7 @@ function agentCardStatus(
   installations: readonly AgentInstallation[],
   triggerCount: number,
 ): StatusChipStatus {
+  const messages = currentMessages();
   if (definition.lifecycle === "archived")
     return lifecycleChip(definition.lifecycle);
   if (
@@ -618,15 +776,18 @@ function agentCardStatus(
       installationIsSuspended,
     )
   ) {
-    return { kind: "warning", label: "Suspended" };
+    return lifecycleChip("suspended");
   }
   if (!installations.some(hasActiveArea.bind(null, snapshot)))
-    return { kind: "warning", label: "Not active" };
-  if (triggerCount === 0) return { kind: "neutral", label: "Manual only" };
-  return { kind: "success", label: "Triggers enabled" };
+    return { kind: "warning", label: agentMessages().notActive };
+  if (triggerCount === 0)
+    return { kind: "neutral", label: messages.manualOnly };
+  return { kind: "success", label: messages.triggersEnabled };
 }
 
 function AgentAttention(props: ConsoleViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   for (const definition of props.snapshot.definitions) {
     const proposals = openProposalsForDefinition(props.snapshot, definition);
     if (proposals.length > 0) {
@@ -634,14 +795,8 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
         <div className="agent-attention">
           <CircleAlert size={20} aria-hidden="true" />
           <div>
-            <h2>{definition.displayName} has suggested changes</h2>
-            <p>
-              {proposals.length}{" "}
-              {proposals.length === 1
-                ? "instruction or skill update is"
-                : "instruction or skill updates are"}{" "}
-              ready for review.
-            </p>
+            <h2>{messages.hasSuggestedChanges(definition.displayName)}</h2>
+            <p>{messages.updatesReady(proposals.length)}</p>
           </div>
           <button
             type="button"
@@ -651,7 +806,7 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
               agentDefinitionId: definition.agentDefinitionId,
             })}
           >
-            Review changes
+            {messages.reviewChanges}
             <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
@@ -690,11 +845,8 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
           <div className="agent-attention">
             <CircleAlert size={20} aria-hidden="true" />
             <div>
-              <h2>{definition.displayName} is not active yet</h2>
-              <p>
-                Activate it to let it work. You can change what it reads and
-                does later.
-              </p>
+              <h2>{messages.isNotActiveYet(definition.displayName)}</h2>
+              <p>{messages.activateToWork}</p>
             </div>
             <button
               type="button"
@@ -702,7 +854,7 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
               disabled={props.mutation.kind === "submitting"}
               onClick={activateAgent.bind(null, props, definition)}
             >
-              Activate {definition.displayName}
+              {agent.activate(definition.displayName)}
             </button>
           </div>
           <MutationFeedback mutation={props.mutation} formKey={formKey} />
@@ -713,11 +865,8 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
       <div className="agent-attention">
         <CircleAlert size={20} aria-hidden="true" />
         <div>
-          <h2>Choose when {definition.displayName} runs automatically</h2>
-          <p>
-            You can run it manually now. Add an event or schedule to automate
-            its work.
-          </p>
+          <h2>{messages.chooseWhenRuns(definition.displayName)}</h2>
+          <p>{messages.runManuallyNow}</p>
         </div>
         <button
           type="button"
@@ -727,7 +876,7 @@ function AgentAttention(props: ConsoleViewProps): React.ReactNode {
             agentDefinitionId: definition.agentDefinitionId,
           })}
         >
-          Choose triggers
+          {messages.chooseTriggers}
           <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>
@@ -746,7 +895,7 @@ function activateAgent(
 ): void {
   void props.run(
     activateFormKey(definition.agentDefinitionId),
-    `${definition.displayName} is active.`,
+    agentMessages().isActive(definition.displayName),
     props.snapshot,
     activateAgentSteps(() => definition),
     null,
@@ -755,18 +904,21 @@ function activateAgent(
 
 function AgentActivity(props: {
   readonly cases: readonly AgentOperationsSnapshot["activeCases"][number][];
-  readonly title: "Recent work" | "Work history";
+  readonly title: keyof ConsoleMessages["work"];
   /** The Activity tab. Each row opens its Case there. */
   readonly activityHref?: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <section className="agent-work" aria-labelledby="agent-activity-title">
-      <h2 id="agent-activity-title">{props.title}</h2>
+      <h2 id="agent-activity-title">{messages.work[props.title]}</h2>
       {props.cases.length === 0 ? (
-        <p className="agent-work-empty">No agent work yet.</p>
+        <p className="agent-work-empty">{messages.noAgentWork}</p>
       ) : (
         <div className="agent-work-list">
-          {props.cases.map(renderAgentCase.bind(null, props.activityHref))}
+          {props.cases.map(
+            renderAgentCase.bind(null, messages, props.activityHref),
+          )}
         </div>
       )}
     </section>
@@ -774,6 +926,7 @@ function AgentActivity(props: {
 }
 
 function renderAgentCase(
+  messages: ConsoleMessages,
   activityHref: string | undefined,
   agentCase: AgentOperationsSnapshot["activeCases"][number],
 ): React.ReactNode {
@@ -782,11 +935,13 @@ function renderAgentCase(
       <span className="agent-work-copy">
         <span className="agent-work-title">
           {agentCase.purpose.replace(/<@[A-Z0-9]+>/g, "").trim() ||
-            "Agent request"}
+            messages.agentRequest}
         </span>
-        <span className="agent-work-result">{caseResultLabel(agentCase)}</span>
+        <span className="agent-work-result">
+          {caseResultLabel(messages, agentCase)}
+        </span>
       </span>
-      <StatusChip status={caseStatus(agentCase.lifecycle)} />
+      <StatusChip status={caseStatus(messages, agentCase.lifecycle)} />
     </>
   );
   if (activityHref === undefined) {
@@ -829,26 +984,31 @@ export function agentCaseHref(activityHref: string, caseId: string): string {
 }
 
 function caseStatus(
+  messages: ConsoleMessages,
   lifecycle: AgentOperationsSnapshot["activeCases"][number]["lifecycle"],
 ): StatusChipStatus {
   switch (lifecycle) {
     case "open":
-      return { kind: "neutral", label: "Open" };
+      return { kind: "neutral", label: messages.caseOpen };
     case "waiting":
-      return { kind: "warning", label: "Waiting" };
+      return {
+        kind: "warning",
+        label: COMMON_MESSAGES[portalLanguage()].workState.waiting,
+      };
     default:
       return assertNever(lifecycle, "Unhandled agent console view");
   }
 }
 
 function caseResultLabel(
+  messages: ConsoleMessages,
   agentCase: AgentOperationsSnapshot["activeCases"][number],
 ): string {
   if (agentCase.outputs.pending > 0)
-    return `${agentCase.outputs.pending} ${agentCase.outputs.pending === 1 ? "result" : "results"} awaiting delivery`;
+    return messages.resultsAwaiting(agentCase.outputs.pending);
   if (agentCase.outputs.settled > 0)
-    return `${agentCase.outputs.settled} ${agentCase.outputs.settled === 1 ? "result" : "results"} delivered`;
-  return "No results delivered yet";
+    return messages.resultsDelivered(agentCase.outputs.settled);
+  return messages.noResultsYet;
 }
 
 function NewAgentModal(
@@ -857,13 +1017,16 @@ function NewAgentModal(
     readonly setDraft: React.Dispatch<React.SetStateAction<ConsoleDraft>>;
   },
 ): React.ReactNode {
-  const template = starterTemplateById(props.templateId);
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const common = COMMON_MESSAGES[language];
+  const template = starterTemplateById(props.templateId, language);
   const busy = props.mutation.kind === "submitting";
   const close = showDraft.bind(null, props.setDraft, NO_DRAFT);
   return (
     <AgentModal
-      title="Create agent"
-      description="The agent starts at once, with the access that you choose."
+      title={messages.createAgent}
+      description={messages.createAgentDescription}
       close={close}
       footer={
         <>
@@ -876,7 +1039,7 @@ function NewAgentModal(
             className="modal-secondary-button"
             onClick={close}
           >
-            Cancel
+            {common.cancel}
           </button>
           <button
             type="submit"
@@ -884,7 +1047,7 @@ function NewAgentModal(
             className="modal-primary-button"
             disabled={busy}
           >
-            Create agent
+            {messages.createAgent}
           </button>
         </>
       }
@@ -892,10 +1055,12 @@ function NewAgentModal(
       <div
         className="template-chip-row"
         role="group"
-        aria-label="Start from a template"
+        aria-label={messages.startFromTemplate}
       >
-        <span>Start from</span>
-        {AGENT_STARTER_TEMPLATES.map(renderTemplateChip.bind(null, props))}
+        <span>{messages.startFrom}</span>
+        {agentStarterTemplates(language).map(
+          renderTemplateChip.bind(null, props),
+        )}
         <button
           type="button"
           className={
@@ -906,7 +1071,7 @@ function NewAgentModal(
             templateId: null,
           })}
         >
-          Blank
+          {messages.blank}
         </button>
       </div>
       <NewAgentForm
@@ -949,32 +1114,29 @@ function renderTemplateChip(
 }
 
 const NEW_SKILL_FORM_KEY = "skill-create";
-const SENSITIVITIES = [
-  { value: "ordinary", label: "Ordinary" },
-  { value: "sensitive", label: "Sensitive" },
-];
+const SENSITIVITY_VALUES = ["ordinary", "sensitive"] as const;
 
-/** One choice of a `Select`. */
-export type ChoiceItem = Readonly<{ value: string; label: string }>;
-
-export function renderChoiceItem(item: ChoiceItem): React.ReactNode {
-  return (
-    <Select.Item key={item.value} value={item.value}>
-      {item.label}
-    </Select.Item>
-  );
+function sensitivityLabel(messages: ConsoleMessages, value: string): string {
+  return messages.sensitivity[value] ?? humanizeIdentifier(value);
 }
+
 
 function NewSkillModal(
   props: AgentsPageProps & {
     readonly setDraft: React.Dispatch<React.SetStateAction<ConsoleDraft>>;
   },
 ): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const sensitivities = SENSITIVITY_VALUES.map((value) => ({
+    value,
+    label: sensitivityLabel(messages, value),
+  }));
   const busy = props.mutation.kind === "submitting";
   const close = showDraft.bind(null, props.setDraft, NO_DRAFT);
   return (
     <AgentModal
-      title="Create skill"
+      title={messages.createSkill}
       description={null}
       close={close}
       footer={
@@ -988,7 +1150,7 @@ function NewSkillModal(
             className="modal-secondary-button"
             onClick={close}
           >
-            Cancel
+            {COMMON_MESSAGES[language].cancel}
           </button>
           <button
             type="submit"
@@ -996,7 +1158,7 @@ function NewSkillModal(
             className="modal-primary-button"
             disabled={busy}
           >
-            Create skill
+            {messages.createSkill}
           </button>
         </>
       }
@@ -1008,27 +1170,25 @@ function NewSkillModal(
       >
         <div className="form-grid">
           <label>
-            <span>Title</span>
+            <span>{messages.title}</span>
             <input name="title" required minLength={2} />
           </label>
           <label>
-            <span>Sensitivity</span>
+            <span>{messages.sensitivityLabel}</span>
             <Select.Root
               name="sensitivity"
-              items={SENSITIVITIES}
+              items={sensitivities}
               defaultValue="ordinary"
             >
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>
-                {SENSITIVITIES.map(renderChoiceItem)}
-              </Select.Popup>
+              <Select.Popup>{sensitivities.map(renderChoiceItem)}</Select.Popup>
             </Select.Root>
           </label>
         </div>
         <label>
-          <span>Instructions</span>
+          <span>{AGENT_MESSAGES[language].instructions}</span>
           <textarea name="markdownBody" required minLength={1} rows={8} />
         </label>
       </form>
@@ -1061,6 +1221,8 @@ function NewAgentForm(props: {
   readonly mutation: AgentOperationMutationState;
   readonly onCreated: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   return (
     <form
       id={NEW_AGENT_FORM_KEY}
@@ -1069,7 +1231,7 @@ function NewAgentForm(props: {
     >
       <div className="form-grid">
         <label>
-          <span>Name</span>
+          <span>{messages.name}</span>
           <input
             name="displayName"
             required
@@ -1078,7 +1240,7 @@ function NewAgentForm(props: {
           />
         </label>
         <label>
-          <span>Role</span>
+          <span>{messages.role}</span>
           <input
             name="role"
             required
@@ -1088,7 +1250,7 @@ function NewAgentForm(props: {
         </label>
       </div>
       <label>
-        <span>Purpose</span>
+        <span>{messages.purpose}</span>
         <input
           name="purpose"
           required
@@ -1097,7 +1259,7 @@ function NewAgentForm(props: {
         />
       </label>
       <label>
-        <span>Instructions</span>
+        <span>{agent.instructions}</span>
         <textarea
           name="instructions"
           required
@@ -1107,14 +1269,14 @@ function NewAgentForm(props: {
       </label>
       <CapabilityChoices
         name="requestedCapabilities"
-        capabilities={AGENT_CAPABILITIES}
+        capabilities={agentCapabilities()}
         selected={props.template?.requestedCapabilities ?? []}
         disabled={props.busy}
       />
       {props.template?.skill === undefined ||
       props.template.skill === null ? null : (
         <fieldset className="agent-starter-skill">
-          <legend>Starter skill</legend>
+          <legend>{messages.starterSkill}</legend>
           <label className="agent-starter-skill-toggle">
             <input
               type="checkbox"
@@ -1122,17 +1284,17 @@ function NewAgentForm(props: {
               defaultChecked
               disabled={props.busy}
             />
-            <span>Also create this skill and attach it</span>
+            <span>{messages.alsoCreateSkill}</span>
           </label>
           <label>
-            <span>Skill title</span>
+            <span>{messages.skillTitle}</span>
             <input
               name="skillTitle"
               defaultValue={props.template.skill.title}
             />
           </label>
           <label>
-            <span>Skill instructions</span>
+            <span>{messages.skillInstructions}</span>
             <textarea
               name="skillBody"
               rows={6}
@@ -1202,7 +1364,7 @@ function submitNewAgent(
   void props
     .run(
       NEW_AGENT_FORM_KEY,
-      "Agent created.",
+      currentMessages().agentCreated,
       props.snapshot,
       steps,
       event.currentTarget,
@@ -1261,6 +1423,8 @@ function SkillsLibraryView(
     readonly setDraft: React.Dispatch<React.SetStateAction<ConsoleDraft>>;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   const busy = props.mutation.kind === "submitting";
   // The skill whose editor is open in the drawer.
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -1272,32 +1436,32 @@ function SkillsLibraryView(
   return (
     <div className="agent-console">
       {/* The Skills tab names the view: the heading is for a screen reader. */}
-      <h2 className="visually-hidden">Skills</h2>
+      <h2 className="visually-hidden">{messages.skills}</h2>
       <div className="agent-library-heading">
         {props.canConfigure ? (
           <Button
             onClick={showDraft.bind(null, props.setDraft, { kind: "skill" })}
           >
             <PlusIcon />
-            Create skill
+            {messages.createSkill}
           </Button>
         ) : null}
       </div>
       {props.snapshot.skills.length === 0 ? (
         <EmptyState
-          title="No skills yet"
-          description="Skills are reusable instructions any agent can follow."
+          title={messages.noSkillsYet}
+          description={messages.skillsDescription}
         />
       ) : (
         <ul className="agent-rows">
           {props.snapshot.skills.map(
-            renderSkill.bind(null, props, editing, setEditingId),
+            renderSkill.bind(null, props, messages, editing, setEditingId),
           )}
         </ul>
       )}
       <SideDrawer
         open={editing !== null}
-        title={editing === null ? "" : `Edit ${editing.title}`}
+        title={editing === null ? "" : messages.editSkill(editing.title)}
         close={closeEditor}
         footer={
           editing === null ? undefined : (
@@ -1307,7 +1471,7 @@ function SkillsLibraryView(
               form={skillFormId(editing)}
               disabled={busy}
             >
-              Publish skill update
+              {messages.publishSkillUpdate}
             </Button>
           )
         }
@@ -1327,8 +1491,8 @@ function SkillsLibraryView(
                 },
               ]}
               fieldName="markdownBody"
-              label="Instructions"
-              submitLabel="Publish skill update"
+              label={agent.instructions}
+              submitLabel={messages.publishSkillUpdate}
               currentBody={editing.currentRevision.markdownBody}
               currentRevision={editing.currentRevision.revision}
               rows={14}
@@ -1358,6 +1522,7 @@ function skillFormId(skill: Skill): string {
 
 function renderSkill(
   props: AgentsPageProps,
+  messages: ConsoleMessages,
   editing: Skill | null,
   setEditingId: React.Dispatch<React.SetStateAction<string | null>>,
   skill: Skill,
@@ -1380,14 +1545,14 @@ function renderSkill(
           )}
         </h3>
         <p>
-          {humanizeIdentifier(skill.sensitivity)}
+          {sensitivityLabel(messages, skill.sensitivity)}
           {usedBy.length === 0
-            ? " · not attached to any agent"
-            : ` · used by ${usedBy.join(", ")}`}
-          {` · version ${skill.currentRevision.revision}`}
+            ? messages.notAttached
+            : messages.usedBy(usedBy.join(", "))}
+          {messages.version(skill.currentRevision.revision)}
         </p>
         {props.canConfigure ? null : (
-          <TechnicalDetails summary="Show contents">
+          <TechnicalDetails summary={agentMessages().showContents}>
             <pre className="agent-document-preview">
               {skill.currentRevision.markdownBody}
             </pre>
@@ -1397,7 +1562,7 @@ function renderSkill(
       {props.canConfigure ? (
         <span className="agent-card-actions">
           <Button onClick={() => setEditingId(skill.skillId)}>
-            Edit
+            {agentMessages().edit}
             <span className="visually-hidden"> {skill.title}</span>
           </Button>
           {editing?.skillId === skill.skillId ? null : (

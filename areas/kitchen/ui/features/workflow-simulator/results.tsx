@@ -1,8 +1,11 @@
 import React from "react";
-import { batchTimeline, duration, finishDifference, largestWait } from "@kiji-kinetics/production-simulation/simulator/demo";
+import {
+  batchTimeline,
+  finishDifference,
+  largestWait,
+} from "@kiji-kinetics/production-simulation/simulator/demo";
 import {
   clock,
-  describe,
   exportVitrineShiftServiceCsv,
   exportVitrineShiftServiceJson,
   metrics,
@@ -12,8 +15,114 @@ import {
   type Run,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { downloadBakeryFile } from "./file-download";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { batchName, describeStep, durationText } from "./shift-words";
+
+const MESSAGES = defineMessages({
+  en: {
+    experiment: "Experiment comparison",
+    beforeAfter: "Before and after",
+    finishTime: "Finish time",
+    unfinished: "Unfinished",
+    before: (value: string) => `Before: ${value}`,
+    lateBatches: "Late batches",
+    ofTotal: (total: number) => `of ${total} total`,
+    allComplete: "All complete",
+    stoppedEarly: "Stopped early",
+    fulfillment: "Order fulfillment",
+    orders: (fulfilled: number, total: number) =>
+      `${fulfilled}/${total} orders`,
+    peakWait: "Café bar peak wait",
+    cups: (served: number, total: number) => `${served}/${total} cups`,
+    exportReport: "Export shift service report",
+    exportJson: "Export shift JSON",
+    exportCsv: "Export shift CSV",
+    applyHint: "Apply your input changes to update this comparison.",
+    delays: "Delays by batch",
+    bottleneck: (wait: string) => `Bottleneck: ${wait}`,
+    baseline: (description: string) => `Baseline: ${description}`,
+    useAsBaseline: "Use current run as baseline",
+    batchComparison: "Batch comparison",
+    current: "Current",
+    batch: "Batch",
+    baselineColumn: "Baseline",
+    change: "Change",
+    added: "Added batch",
+    removed: "Removed batch",
+    absent: "Absent",
+    late: (time: string) => `${time} late`,
+    onTime: "On time",
+    due: (finish: string, due: string) => `${finish} · due ${due}`,
+    noWaiting: "No recorded waiting.",
+    wait: (time: string, at: string) => `${time} wait · ${at}`,
+    run: (workers: number, bake: number, batches: number, normal: boolean) =>
+      `${workers} ${workers === 1 ? "worker" : "workers"}, ${bake} min bake, ${batches} batches, ${normal ? "normal shift" : "oven outage"}`,
+    difference: null as
+      ((baseline: number | null, current: number | null) => string) | null,
+  },
+  ja: {
+    experiment: "試行の比較",
+    beforeAfter: "変更の前と後",
+    finishTime: "終了時刻",
+    unfinished: "未完了",
+    before: (value) => `変更前: ${value}`,
+    lateBatches: "遅れたバッチ",
+    ofTotal: (total) => `全${total}件中`,
+    allComplete: "すべて完了",
+    stoppedEarly: "途中で停止",
+    fulfillment: "注文のお渡し率",
+    orders: (fulfilled, total) => `${total}件中${fulfilled}件`,
+    peakWait: "カフェバーの最大待ち時間",
+    cups: (served, total) => `${total}杯中${served}杯`,
+    exportReport: "シフトの接客レポートを書き出す",
+    exportJson: "シフトを JSON で書き出す",
+    exportCsv: "シフトを CSV で書き出す",
+    applyHint: "条件の変更を適用すると、この比較が更新されます。",
+    delays: "バッチごとの遅延",
+    bottleneck: (wait) => `ボトルネック: ${wait}`,
+    baseline: (description) => `基準: ${description}`,
+    useAsBaseline: "今の実行を基準にする",
+    batchComparison: "バッチの比較",
+    current: "現在",
+    batch: "バッチ",
+    baselineColumn: "基準",
+    change: "差",
+    added: "追加したバッチ",
+    removed: "削除したバッチ",
+    absent: "なし",
+    late: (time) => `${time}遅れ`,
+    onTime: "予定どおり",
+    due: (finish, due) => `${finish} · 期限 ${due}`,
+    noWaiting: "記録された待ちはありません。",
+    wait: (time, at) => `${time}待ち · ${at}`,
+    run: (workers, bake, batches, normal) =>
+      `作業者${workers}人、焼成${bake}分、${batches}バッチ、${normal ? "通常のシフト" : "オーブン停止"}`,
+    difference: (baseline, current) => {
+      if (baseline === null || current === null) return "終了時刻なし";
+      if (current === baseline) return "同じ終了時刻";
+      return `${durationText(current - baseline)}${current < baseline ? "早い" : "遅い"}`;
+    },
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** The change of a finish, from the model's words or the catalogue's. */
+function finishChange(
+  messages: Messages,
+  baseline: number | null,
+  current: number | null,
+): string {
+  return (
+    messages.difference?.(baseline, current) ??
+    finishDifference(baseline, current)
+  );
+}
 
 type ComparisonProps = {
+  /** A new language renders the comparison again. */
+  readonly language: Language;
   readonly run: Run;
   readonly baseline: Run;
   readonly hasDraft: boolean;
@@ -24,9 +133,13 @@ type ComparisonProps = {
 export class RunComparison extends React.PureComponent<ComparisonProps> {
   render(): React.ReactNode {
     const { run, baseline, hasDraft, onPinBaseline } = this.props;
+    const messages = MESSAGES[this.props.language];
     const baselineMetrics = metrics(baseline);
     const currentMetrics = metrics(run);
-    const baselineService = summarizeVitrineShiftService(baseline, baseline.end);
+    const baselineService = summarizeVitrineShiftService(
+      baseline,
+      baseline.end,
+    );
     const currentService = summarizeVitrineShiftService(run, run.end);
     const hasBaselineDiff =
       baseline.end !== run.end ||
@@ -42,78 +155,87 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
     ]);
     return (
       <>
-        <section aria-label="Experiment comparison">
+        <section aria-label={messages.experiment}>
           <p
             className="workflow-comparison-result"
             role="status"
             data-changed={hasBaselineDiff}
           >
-            {finishDifference(
+            {finishChange(
+              messages,
               baseline.kind === "complete" ? baseline.end : null,
               run.kind === "complete" ? run.end : null,
             )}
           </p>
           <div
             className="workflow-comparison-metrics"
-            aria-label="Before and after"
+            aria-label={messages.beforeAfter}
           >
             <div>
-              <span>Finish time</span>
+              <span>{messages.finishTime}</span>
               <strong>
-                {run.kind === "complete" ? clock(run.end) : "Unfinished"}
+                {run.kind === "complete" ? clock(run.end) : messages.unfinished}
               </strong>
               {hasBaselineDiff && (
                 <small>
-                  Before:{" "}
-                  {baseline.kind === "complete"
-                    ? clock(baseline.end)
-                    : "Unfinished"}
+                  {messages.before(
+                    baseline.kind === "complete"
+                      ? clock(baseline.end)
+                      : messages.unfinished,
+                  )}
                 </small>
               )}
             </div>
             <div>
-              <span>Late batches</span>
+              <span>{messages.lateBatches}</span>
               <strong>{currentMetrics.late}</strong>
               <small>
                 {hasBaselineDiff
-                  ? `Before: ${baselineMetrics.late}`
-                  : `of ${run.batches.length} total`}
+                  ? messages.before(String(baselineMetrics.late))
+                  : messages.ofTotal(run.batches.length)}
               </small>
             </div>
             <div>
-              <span>Unfinished</span>
+              <span>{messages.unfinished}</span>
               <strong>{currentMetrics.unfinished}</strong>
               <small>
                 {hasBaselineDiff
-                  ? `Before: ${baselineMetrics.unfinished}`
+                  ? messages.before(String(baselineMetrics.unfinished))
                   : currentMetrics.unfinished === 0
-                    ? "All complete"
-                    : "Stopped early"}
+                    ? messages.allComplete
+                    : messages.stoppedEarly}
               </small>
             </div>
             <div>
-              <span>Order fulfillment</span>
+              <span>{messages.fulfillment}</span>
               <strong>{currentService.fulfillmentRatePercent}%</strong>
               <small>
                 {hasBaselineDiff
-                  ? `Before: ${baselineService.fulfillmentRatePercent}%`
-                  : `${currentService.fulfilledOrders}/${currentService.totalOrders} orders`}
+                  ? messages.before(
+                      `${baselineService.fulfillmentRatePercent}%`,
+                    )
+                  : messages.orders(
+                      currentService.fulfilledOrders,
+                      currentService.totalOrders,
+                    )}
               </small>
             </div>
             <div>
-              <span>Café bar peak wait</span>
+              <span>{messages.peakWait}</span>
               <strong>{currentService.maxBeverageWaitSeconds}s</strong>
               <small>
                 {hasBaselineDiff
-                  ? `Before: ${baselineService.maxBeverageWaitSeconds}s`
-                  : `${currentService.servedBeverageCups}/${currentService.totalBeverageCups} cups`}
+                  ? messages.before(
+                      `${baselineService.maxBeverageWaitSeconds}s`,
+                    )
+                  : messages.cups(
+                      currentService.servedBeverageCups,
+                      currentService.totalBeverageCups,
+                    )}
               </small>
             </div>
           </div>
-          <div
-            className="workflow-presets"
-            aria-label="Export shift service report"
-          >
+          <div className="workflow-presets" aria-label={messages.exportReport}>
             <button
               type="button"
               onClick={() =>
@@ -123,7 +245,7 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
                 )
               }
             >
-              Export shift JSON
+              {messages.exportJson}
             </button>
             <button
               type="button"
@@ -135,23 +257,21 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
                 )
               }
             >
-              Export shift CSV
+              {messages.exportCsv}
             </button>
           </div>
           {hasDraft && (
-            <p className="workflow-panel-intro">
-              Apply your input changes to update this comparison.
-            </p>
+            <p className="workflow-panel-intro">{messages.applyHint}</p>
           )}
         </section>
         <section
           className="workflow-delays-section"
-          aria-label="Delays by batch"
+          aria-label={messages.delays}
         >
           <div className="workflow-delays-header">
-            <h3>Delays by batch</h3>
+            <h3>{messages.delays}</h3>
             <span className="workflow-delays-bottleneck">
-              Bottleneck: {largestWait(run)}
+              {messages.bottleneck(largestWait(run))}
             </span>
           </div>
           <div className="workflow-delay-list">
@@ -159,30 +279,30 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
           </div>
         </section>
         <div className="workflow-baseline">
-          <p>Baseline: {runDescription(baseline)}</p>
+          <p>{messages.baseline(runDescription(messages, baseline))}</p>
           <button
             type="button"
             className="workflow-pin-baseline"
             onClick={onPinBaseline}
             disabled={hasDraft}
           >
-            Use current run as baseline
+            {messages.useAsBaseline}
           </button>
         </div>
         <details className="workflow-baseline-drawer">
-          <summary>Batch comparison</summary>
+          <summary>{messages.batchComparison}</summary>
           <dl className="workflow-comparison-inputs">
-            <dt>Current</dt>
-            <dd>{runDescription(run)}</dd>
+            <dt>{messages.current}</dt>
+            <dd>{runDescription(messages, run)}</dd>
           </dl>
           <div className="workflow-table">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Batch</th>
-                  <th scope="col">Baseline</th>
-                  <th scope="col">Current</th>
-                  <th scope="col">Change</th>
+                  <th scope="col">{messages.batch}</th>
+                  <th scope="col">{messages.baselineColumn}</th>
+                  <th scope="col">{messages.current}</th>
+                  <th scope="col">{messages.change}</th>
                 </tr>
               </thead>
               <tbody>
@@ -197,24 +317,26 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
 
   private renderBatch(id: string): React.ReactNode {
     const { run, baseline } = this.props;
+    const messages = MESSAGES[this.props.language];
     const existed = baseline.batches.some(hasBatchId.bind(null, id));
     const exists = run.batches.some(hasBatchId.bind(null, id));
     let difference: string;
     if (!existed) {
-      difference = "Added batch";
+      difference = messages.added;
     } else if (!exists) {
-      difference = "Removed batch";
+      difference = messages.removed;
     } else {
-      difference = finishDifference(
+      difference = finishChange(
+        messages,
         finishTime(baseline, id),
         finishTime(run, id),
       );
     }
     return (
       <tr key={id}>
-        <th scope="row">Batch {id}</th>
-        <td>{existed ? finishLabel(baseline, id) : "Absent"}</td>
-        <td>{exists ? finishLabel(run, id) : "Absent"}</td>
+        <th scope="row">{batchName({ unit: "batch" }, id)}</th>
+        <td>{existed ? finishLabel(baseline, id) : messages.absent}</td>
+        <td>{exists ? finishLabel(run, id) : messages.absent}</td>
         <td>{difference}</td>
       </tr>
     );
@@ -224,6 +346,7 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
     return (
       <BatchDeadline
         key={batch.id}
+        language={this.props.language}
         run={this.props.run}
         batch={batch}
         onInspect={this.props.onInspect}
@@ -233,6 +356,7 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
 }
 
 type DeadlineProps = {
+  readonly language: Language;
   readonly run: Run;
   readonly batch: Batch;
   readonly onInspect: (interval: Interval) => void;
@@ -241,15 +365,16 @@ type DeadlineProps = {
 class BatchDeadline extends React.PureComponent<DeadlineProps> {
   render(): React.ReactNode {
     const { run, batch } = this.props;
+    const messages = MESSAGES[this.props.language];
     const finish = finishTime(run, batch.id);
-    let status = "Unfinished";
+    let status = messages.unfinished;
     let tone = "failed";
     if (finish !== null) {
       if (finish > batch.deadline) {
-        status = `${duration(finish - batch.deadline)} late`;
+        status = messages.late(durationText(finish - batch.deadline));
         tone = "late";
       } else {
-        status = "On time";
+        status = messages.onTime;
         tone = "completed";
       }
     }
@@ -258,9 +383,9 @@ class BatchDeadline extends React.PureComponent<DeadlineProps> {
       <details className="workflow-batch-delay">
         <summary>
           <span className="workflow-batch-delay-title">
-            <strong>Batch {batch.id}</strong>
+            <strong>{batchName({ unit: "batch" }, batch.id)}</strong>
             <small>
-              {finishLabel(run, batch.id)} · due {clock(batch.deadline)}
+              {messages.due(finishLabel(run, batch.id), clock(batch.deadline))}
             </small>
           </span>
           <span className="workflow-status-pill" data-tone={tone}>
@@ -271,7 +396,7 @@ class BatchDeadline extends React.PureComponent<DeadlineProps> {
           {waits.length ? (
             waits.map(this.renderWait.bind(this))
           ) : (
-            <p className="workflow-no-waits">No recorded waiting.</p>
+            <p className="workflow-no-waits">{messages.noWaiting}</p>
           )}
         </div>
       </details>
@@ -280,15 +405,16 @@ class BatchDeadline extends React.PureComponent<DeadlineProps> {
 
   private renderWait(interval: Interval): React.ReactNode {
     const elapsed = Math.min(interval.end, this.props.run.end) - interval.start;
+    const messages = MESSAGES[this.props.language];
     return (
       <button
         key={interval.start}
         type="button"
         onClick={this.props.onInspect.bind(null, interval)}
       >
-        <span>{describe(interval)}</span>
+        <span>{describeStep(interval)}</span>
         <small>
-          {duration(elapsed)} wait · {clock(interval.start)}
+          {messages.wait(durationText(elapsed), clock(interval.start))}
         </small>
       </button>
     );
@@ -307,8 +433,13 @@ function isWait(interval: Interval): boolean {
   return interval.kind === "wait";
 }
 
-function runDescription(run: Run): string {
-  return `${run.settings.workerCount} ${run.settings.workerCount === 1 ? "worker" : "workers"}, ${run.settings.bake} min bake, ${run.settings.batchCount} batches, ${run.variant === "normal" ? "normal shift" : "oven outage"}`;
+function runDescription(messages: Messages, run: Run): string {
+  return messages.run(
+    run.settings.workerCount,
+    run.settings.bake,
+    run.settings.batchCount,
+    run.variant === "normal",
+  );
 }
 
 function finishTime(run: Run, id: string): number | null {
@@ -322,5 +453,5 @@ function finishTime(run: Run, id: string): number | null {
 
 export function finishLabel(run: Run, id: string): string {
   const time = finishTime(run, id);
-  return time === null ? "Unfinished" : clock(time);
+  return time === null ? MESSAGES[portalLanguage()].unfinished : clock(time);
 }

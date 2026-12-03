@@ -9,9 +9,31 @@ import {
   Pause,
   X,
 } from "lucide-react";
-import { EmptyState } from "./empty-state";
-import "./task-list.css";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "./common-messages";
+import { EmptyState } from "./empty-state";
+import { useMessages } from "./language";
+import "./task-list.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    tasks: "Tasks",
+    noTasks: "No tasks yet",
+    noTasksDetail: "Tasks will appear here when a plan is available.",
+    completed: (completed: number, total: number) =>
+      `${completed} of ${total} tasks completed`,
+    progress: (task: string) => `${task} progress`,
+  },
+  ja: {
+    tasks: "タスク",
+    noTasks: "タスクはまだありません",
+    noTasksDetail: "計画ができると、ここにタスクが表示されます。",
+    completed: (completed, total) =>
+      `${total}件のタスクのうち${completed}件が完了`,
+    progress: (task) => `${task}の進み具合`,
+  },
+});
 
 export type TaskState =
   | {
@@ -34,14 +56,16 @@ export type TaskListProps = {
 };
 
 export function TaskList(props: TaskListProps): React.ReactNode {
-  const title = props.title ?? "Tasks";
+  const messages = useMessages(MESSAGES);
+  const states = useMessages(COMMON_MESSAGES).workState;
+  const title = props.title ?? messages.tasks;
   const completed = props.items.filter(isCompleted).length;
   const progress = props.items.reduce(taskProgress, 0) / props.items.length;
   if (props.items.length === 0)
     return (
       <EmptyState
-        title="No tasks yet"
-        description="Tasks will appear here when a plan is available."
+        title={messages.noTasks}
+        description={messages.noTasksDetail}
       />
     );
   return (
@@ -70,7 +94,7 @@ export function TaskList(props: TaskListProps): React.ReactNode {
         <span>{title}</span>
         <span
           className="task-list-count"
-          aria-label={`${completed} of ${props.items.length} tasks completed`}
+          aria-label={messages.completed(completed, props.items.length)}
         >
           <RollingNumber value={completed} />/{props.items.length}
         </span>
@@ -80,7 +104,9 @@ export function TaskList(props: TaskListProps): React.ReactNode {
           aria-hidden="true"
         />
       </summary>
-      <ol aria-label={title}>{props.items.map(renderTask)}</ol>
+      <ol aria-label={title}>
+        {props.items.map(renderTask.bind(null, messages, states))}
+      </ol>
     </details>
   );
 }
@@ -100,7 +126,11 @@ function taskProgress(total: number, item: TaskListItem): number {
   return total;
 }
 
-function renderTask(item: TaskListItem): React.ReactNode {
+function renderTask(
+  messages: (typeof MESSAGES)["en"],
+  states: (typeof COMMON_MESSAGES)["en"]["workState"],
+  item: TaskListItem,
+): React.ReactNode {
   const Icon = taskIcon(item.state);
   const progress =
     item.state.kind === "running" &&
@@ -142,7 +172,7 @@ function renderTask(item: TaskListItem): React.ReactNode {
               <span className="task-list-title-ink">{item.label}</span>
             </span>
           </span>
-          <small className="task-list-status">{taskStatus(item.state)}</small>
+          <small className="task-list-status">{states[item.state.kind]}</small>
         </div>
         {item.detail && <p>{item.detail}</p>}
       </div>
@@ -153,7 +183,7 @@ function renderTask(item: TaskListItem): React.ReactNode {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
-          aria-label={`${item.label} progress`}
+          aria-label={messages.progress(item.label)}
         >
           <RollingNumber value={Math.round(progress)} />
           <span className="task-list-percent-sign" aria-hidden="true">
@@ -226,25 +256,6 @@ function taskIcon(state: TaskState): typeof Circle {
       return CircleAlert;
     case "cancelled":
       return X;
-    default:
-      return assertNever(state, "Unknown task state");
-  }
-}
-
-function taskStatus(state: TaskState): string {
-  switch (state.kind) {
-    case "pending":
-      return "Pending";
-    case "running":
-      return "Working";
-    case "completed":
-      return "Completed";
-    case "blocked":
-      return "Blocked";
-    case "failed":
-      return "Needs attention";
-    case "cancelled":
-      return "Cancelled";
     default:
       return assertNever(state, "Unknown task state");
   }

@@ -2,7 +2,11 @@ import React from "react";
 import { CircleAlert, CircleCheck, ShieldAlert, X } from "lucide-react";
 
 import type { AccessExplainResult } from "@kiji-kinetics/control-api/portal/access-models";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 import { modeLabel } from "./presentation";
+
+type Words = AccessMessages["explanation"];
 
 export function ExplanationPanel(
   props: Readonly<{
@@ -10,8 +14,9 @@ export function ExplanationPanel(
     close: () => void;
   }>,
 ): React.ReactNode {
+  const words = useMessages(ACCESS_MESSAGES).explanation;
   if (props.explanation === null) return null;
-  const presentation = explanationPresentation(props.explanation);
+  const presentation = explanationPresentation(words, props.explanation);
   return (
     <aside
       className={`access35-explanation ${props.explanation.kind}`}
@@ -21,14 +26,14 @@ export function ExplanationPanel(
         <div className="access35-card-lead">
           {presentation.icon}
           <div>
-            <p className="eyebrow">Decision</p>
+            <p className="eyebrow">{words.decision}</p>
             <h2 id="access35-explanation-title">{presentation.title}</h2>
           </div>
         </div>
         <button
           type="button"
           className="icon-button"
-          aria-label="Close explanation"
+          aria-label={words.close}
           onClick={props.close}
         >
           <X aria-hidden="true" size={18} />
@@ -37,24 +42,23 @@ export function ExplanationPanel(
       <p>{presentation.reason}</p>
       {presentation.remediation === null ? null : (
         <p>
-          <strong>Next step:</strong> {presentation.remediation}
+          <strong>{words.nextStep}</strong> {presentation.remediation}
         </p>
       )}
-      <ol
-        className="access35-decision-chain"
-        aria-label="Ordered decision path"
-      >
-        {decisionChain(props.explanation).map(renderDecisionStep)}
+      <ol className="access35-decision-chain" aria-label={words.path}>
+        {decisionChain(words, props.explanation).map(
+          renderDecisionStep.bind(null, words),
+        )}
       </ol>
       {props.explanation.kind === "allowed" ||
       props.explanation.kind === "approval_required" ? (
         <dl className="access35-card-facts">
           <div>
-            <dt>Policy mode</dt>
+            <dt>{words.policyMode}</dt>
             <dd>{modeLabel(props.explanation.policyMode)}</dd>
           </div>
           <div>
-            <dt>Effective grants</dt>
+            <dt>{words.effectiveGrants}</dt>
             <dd>{props.explanation.effectiveGrants.length}</dd>
           </div>
         </dl>
@@ -63,7 +67,10 @@ export function ExplanationPanel(
   );
 }
 
-function explanationPresentation(explanation: AccessExplainResult): Readonly<{
+function explanationPresentation(
+  words: Words,
+  explanation: AccessExplainResult,
+): Readonly<{
   title: string;
   reason: string;
   remediation: string | null;
@@ -72,30 +79,28 @@ function explanationPresentation(explanation: AccessExplainResult): Readonly<{
   switch (explanation.kind) {
     case "allowed":
       return {
-        title: "Delivery allowed",
-        reason:
-          "The current grants and every selected source policy allow this destination.",
+        title: words.allowed,
+        reason: words.allowedReason,
         remediation: null,
         icon: <CircleCheck aria-hidden="true" size={22} />,
       };
     case "approval_required":
       return {
-        title: "Approval required",
+        title: words.approvalRequired,
         reason: explanation.reason,
-        remediation:
-          "Request approval before delivering or applying this information.",
+        remediation: words.requestApproval,
         icon: <CircleAlert aria-hidden="true" size={22} />,
       };
     case "denied":
       return {
-        title: "Delivery denied",
+        title: words.denied,
         reason: explanation.reason,
         remediation: explanation.remediation,
         icon: <ShieldAlert aria-hidden="true" size={22} />,
       };
     case "unavailable":
       return {
-        title: "Decision unavailable",
+        title: words.unavailable,
         reason: explanation.reason,
         remediation: explanation.remediation,
         icon: <CircleAlert aria-hidden="true" size={22} />,
@@ -109,19 +114,21 @@ type DecisionStep = Readonly<{
   status: "passed" | "decision" | "not_reached";
 }>;
 
+/** The stages of a decision, in the order that the server checks them. */
 const DECISION_STAGES = [
-  ["membership", "Current membership"],
-  ["grant_selection", "Matching grants"],
-  ["organisation_policy", "Organisation capability policy"],
-  ["assignment", "Case assignment"],
-  ["resource_lifecycle", "Connected resource"],
-  ["context_admission", "Context admission"],
-  ["flow_sink", "Destination policy"],
-  ["approval", "Required approval"],
-  ["credential_admission", "Credential admission"],
-] as const;
+  "membership",
+  "grant_selection",
+  "organisation_policy",
+  "assignment",
+  "resource_lifecycle",
+  "context_admission",
+  "flow_sink",
+  "approval",
+  "credential_admission",
+] as const satisfies readonly (keyof Words["stages"])[];
 
 function decisionChain(
+  words: Words,
   explanation: AccessExplainResult,
 ): readonly DecisionStep[] {
   const outcomeStage =
@@ -132,7 +139,8 @@ function decisionChain(
         : null;
   const steps: DecisionStep[] = [];
   let reachedOutcome = false;
-  for (const [stage, label] of DECISION_STAGES) {
+  for (const stage of DECISION_STAGES) {
+    const label = words.stages[stage];
     const status =
       outcomeStage === null
         ? "passed"
@@ -147,13 +155,8 @@ function decisionChain(
   return steps;
 }
 
-function renderDecisionStep(step: DecisionStep): React.ReactNode {
-  const status =
-    step.status === "passed"
-      ? "Satisfied or not required"
-      : step.status === "decision"
-        ? "Decision here"
-        : "Not reached";
+function renderDecisionStep(words: Words, step: DecisionStep): React.ReactNode {
+  const status = words.status[step.status];
   return (
     <li key={step.stage}>
       <span>{step.label}</span>

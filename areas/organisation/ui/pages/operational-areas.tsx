@@ -6,10 +6,9 @@ import type {
   OperationalArea,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import { readPublishedCommerceResources } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
-import {
-  MutationFeedback,
-  type AgentOperationMutationState,
-  type AgentOperationSubmitter,
+import type {
+  AgentOperationMutationState,
+  AgentOperationSubmitter,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -18,11 +17,13 @@ import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { Notice } from "@kiji-kinetics/ui/page-components";
 import { Select } from "@kiji-kinetics/ui/select";
+import { closeWhenCreated } from "./agent-console";
 import {
-  closeWhenCreated,
+  ActiveAreaField,
+  MutationFeedback,
   renderChoiceItem,
   type ChoiceItem,
-} from "./agent-console";
+} from "./agent-console-parts";
 
 /*
  * The operational areas section of Workspace settings: the areas of the
@@ -44,7 +45,6 @@ const MESSAGES = defineMessages({
       "Responsibility publication is unavailable until current commerce metadata can be verified.",
     chooseResource:
       "Choose a resource from the current published Commerce metadata. Relationships and list entries remain read-only until they are already published.",
-    operationalArea: "Operational area",
     publishedResource: "Published resource",
     selectPublishedResource: "Select a published resource",
     entityTypes: "Entity types",
@@ -76,7 +76,6 @@ const MESSAGES = defineMessages({
       "現在の販売メタデータを確認できるまで、担当範囲は公開できません。",
     chooseResource:
       "公開中の販売メタデータからリソースを選んでください。関係とリストの項目は、公開されるまで読み取り専用です。",
-    operationalArea: "業務エリア",
     publishedResource: "公開済みのリソース",
     selectPublishedResource: "公開済みのリソースを選択",
     entityTypes: "エンティティの種類",
@@ -338,9 +337,6 @@ function ResponsibilityScopePublicationForm(props: {
   readonly messages: AreasMessages;
 }): React.ReactNode {
   const { messages } = props;
-  const areas = props.areas
-    .filter((area) => area.lifecycle === "active")
-    .map((area) => ({ value: area.areaId, label: area.name }));
   const entityTypes = props.metadata.entityTypes.map(entityTypeItem);
   const lists = props.metadata.lists.map(commerceListItem);
   const views = props.metadata.views.map(savedViewItem);
@@ -356,20 +352,7 @@ function ResponsibilityScopePublicationForm(props: {
       )}
     >
       <p>{messages.chooseResource}</p>
-      <label>
-        <span>{messages.operationalArea}</span>
-        <Select.Root
-          name="areaId"
-          required
-          items={areas}
-          defaultValue={areas[0]?.value ?? null}
-        >
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popup>{areas.map(renderChoiceItem)}</Select.Popup>
-        </Select.Root>
-      </label>
+      <ActiveAreaField areas={props.areas} />
       <label>
         <span>{messages.publishedResource}</span>
         <Select.Root

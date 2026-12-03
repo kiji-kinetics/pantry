@@ -1,3 +1,4 @@
+import { localText } from "./language";
 import type { DemoShop } from "./shop";
 
 /*
@@ -31,7 +32,10 @@ export function refused(
 
 export const NOT_SAVED = refused(
   "demo_not_saved",
-  "This is example data. The change was not saved.",
+  localText(
+    "This is example data. The change was not saved.",
+    "これは見本のデータです。変更は保存されていません。",
+  ),
 );
 
 export function isRead(request: DemoRequest): boolean {

@@ -2,6 +2,24 @@ import type {
   MailboxModelReview,
   MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+const HINT_TEXT = defineMessages({
+  en: {
+    ready: (agent: string) =>
+      `${agent} sends routine replies and keeps sensitive ones as drafts for your approval in Inbox. Owners and admins can also read this mailbox in Pantry.`,
+    notReviewed: (model: string) =>
+      `Kiji has not reviewed ${model} for email yet.`,
+    unavailable: "Connect an AI model under AI account first.",
+  },
+  ja: {
+    ready: (agent) =>
+      `${agent} は定型の返信を送り、慎重に扱うべき返信は、受信トレイであなたの承認を待つ下書きとして残します。オーナーと管理者も、Pantry でこのメールボックスを読めます。`,
+    notReviewed: (model) =>
+      `Kiji は ${model} をメール用にまだ審査していません。`,
+    unavailable: "先に「AIアカウント」でAIモデルを接続してください。",
+  },
+});
 
 /** What the page knows of a mailbox's setup. */
 export type MailboxSetupState =
@@ -56,15 +74,19 @@ export function sameModelReview(
   );
 }
 
-/** The sentence under Turn on: what a press does, or what holds it back. */
-export function turnOnHint(plan: MailboxSetupPlan): string {
+/**
+ * The sentence under Turn on: what a press does, or what holds it back. The
+ * caller passes the Portal's language.
+ */
+export function turnOnHint(plan: MailboxSetupPlan, language: Language): string {
+  const text = HINT_TEXT[language];
   switch (plan.model.kind) {
     case "approved":
     case "consent_needed":
-      return `${plan.agent.name} sends routine replies and keeps sensitive ones as drafts for your approval in Inbox. Owners and admins can also read this mailbox in Pantry.`;
+      return text.ready(plan.agent.name);
     case "not_reviewed":
-      return `Kiji has not reviewed ${plan.model.name} for email yet.`;
+      return text.notReviewed(plan.model.name);
     case "unavailable":
-      return "Connect an AI model under AI account first.";
+      return text.unavailable;
   }
 }

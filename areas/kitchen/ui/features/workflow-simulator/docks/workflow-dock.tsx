@@ -7,9 +7,6 @@ import {
   getVitrineDemandRevision,
   humanResource,
   plan61AOperationSubsteps,
-  plan61ASubstepAt,
-  stationLabel,
-  stationZoneLabel,
   subscribeVitrineRushPreset,
   taskAt,
   vitrineStockAt,
@@ -33,9 +30,151 @@ import {
 import {
   RECIPE_TASKS,
   WorkflowCatalog,
+  catalogName,
   type CatalogSection,
 } from "../workflow-catalog";
 import "./workflow-dock.css";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import {
+  batchName,
+  stationName,
+  substepAt,
+  substepWords,
+} from "../shift-words";
+import { stationZoneName } from "../station-names";
+import { vitrineText } from "./details-messages";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+
+const MESSAGES = defineMessages({
+  en: {
+    workflow: "Workflow",
+    back: "← Back",
+    selectBatch: "Select batch",
+    vitrine: (loose: number, boxes: number) =>
+      `Vitrine · ${loose} loose · ${boxes} boxes`,
+    demand: "Demand",
+    batches: "Batches",
+    batchCount: (
+      scheduled: number,
+      recommended: number,
+      deficit: number,
+      autoScale: boolean,
+    ) =>
+      `${scheduled} of ${recommended} · ${
+        deficit > 0 ? `${deficit}-batch deficit` : "demand covered"
+      } · auto-scale ${autoScale ? "on" : "off"}`,
+    staffAndOven: "Staff and oven",
+    showcase: "Showcase",
+    loosePieces: "Loose pieces",
+    stock: (
+      pieces: number,
+      capacity: number,
+      sold: number,
+      restocked: number,
+    ) => `${pieces} of ${capacity} · ${sold} sold · +${restocked} restocked`,
+    giftBoxes: "Gift boxes",
+    orders: "Orders",
+    orderCount: (done: number, waiting: number, toCome: number) =>
+      `${done} done · ${waiting} waiting · ${toCome} to come`,
+    barDrinks: "Bar drinks",
+    arrivals: "Arrivals",
+    refillWaves: "Refill waves",
+    waveCount: (completed: number, waves: number) =>
+      `${completed} of ${waves} · +5 loose and +2 boxes a batch`,
+    massBalance: (grams: number) => `Mass balance · ${grams} g batch`,
+    weighed: "Weighed",
+    weighedValue: (grams: number) => `${grams} g · Ohaus scale`,
+    brownButter: "Brown butter",
+    brownButterValue: (input: number, output: number, steam: number) =>
+      `${input} g → ${output} g (−${steam} g steam)`,
+    batter: "Batter",
+    batterValue: (grams: number, residue: number) =>
+      `${grams} g · Hobart HL200 (−${residue} g in bowl)`,
+    moulds: "Moulds",
+    mouldsValue: (moulds: number, grams: number, kept: number) =>
+      `${moulds} × 8 cavities = ${grams} g (${kept} g kept)`,
+    baked: "Baked",
+    bakedValue: (grams: number, loss: number) =>
+      `${grams} g (−${loss} g bake loss) · 3 moulds washed`,
+    packed: "Packed",
+    packedValue: (
+      grams: number,
+      pieces: number,
+      check: number,
+      rejected: number,
+    ) =>
+      `${grams} g · ${pieces} pcs · ${check} g check · ${rejected} g rejected`,
+    notScheduled: "Not scheduled",
+    minutes: (minutes: number) => `${minutes} min`,
+    substeps: (step: string) => `${step} sub-steps`,
+    noWorker: "No worker",
+    operations: {
+      stage: "Stage batter",
+      portion: "Fill moulds",
+      cool: "Cool in moulds",
+      demould: "Remove from moulds",
+      finishCooling: "Cool before packing",
+    } as Readonly<Record<string, string>>,
+  },
+  ja: {
+    workflow: "ワークフロー",
+    back: "← 戻る",
+    selectBatch: "バッチを選ぶ",
+    vitrine: (loose, boxes) => `ショーケース · バラ${loose}個 · ${boxes}箱`,
+    demand: "需要",
+    batches: "バッチ",
+    batchCount: (scheduled, recommended, deficit, autoScale) =>
+      `${recommended}件中${scheduled}件 · ${
+        deficit > 0 ? `${deficit}バッチ不足` : "需要を満たしています"
+      } · 自動調整${autoScale ? "オン" : "オフ"}`,
+    staffAndOven: "人員とオーブン",
+    showcase: "ショーケース",
+    loosePieces: "バラ",
+    stock: (pieces, capacity, sold, restocked) =>
+      `${capacity}個中${pieces}個 · ${sold}個販売 · +${restocked}個補充`,
+    giftBoxes: "ギフトボックス",
+    orders: "注文",
+    orderCount: (done, waiting, toCome) =>
+      `完了${done}件 · 待ち${waiting}件 · 予定${toCome}件`,
+    barDrinks: "バーのドリンク",
+    arrivals: "来店",
+    refillWaves: "補充の波",
+    waveCount: (completed, waves) =>
+      `${waves}回中${completed}回 · 1バッチでバラ+5個と+2箱`,
+    massBalance: (grams) => `重量の収支 · 1バッチ ${grams} g`,
+    weighed: "計量",
+    weighedValue: (grams) => `${grams} g · Ohaus はかり`,
+    brownButter: "焦がしバター",
+    brownButterValue: (input, output, steam) =>
+      `${input} g → ${output} g (蒸発 −${steam} g)`,
+    batter: "生地",
+    batterValue: (grams, residue) =>
+      `${grams} g · Hobart HL200 (ボウルに −${residue} g)`,
+    moulds: "型",
+    mouldsValue: (moulds, grams, kept) =>
+      `${moulds} × 8 個取り = ${grams} g (${kept} g を残す)`,
+    baked: "焼成",
+    bakedValue: (grams, loss) =>
+      `${grams} g (焼成で −${loss} g) · 型 3枚を洗浄`,
+    packed: "包装",
+    packedValue: (grams, pieces, check, rejected) =>
+      `${grams} g · ${pieces}個 · 確認用 ${check} g · 不合格 ${rejected} g`,
+    notScheduled: "予定なし",
+    minutes: (minutes) => `${minutes}分`,
+    substeps: (step) => `${step}の細かいステップ`,
+    noWorker: "作業者なし",
+    operations: {
+      stage: "生地の準備",
+      portion: "型に充填",
+      cool: "型のまま冷却",
+      demould: "型から出す",
+      finishCooling: "包装前の冷却",
+    },
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
 
 type WorkflowStepContext = Readonly<{
   state: Pick<WorkflowInputView, "shift" | "selection" | "time" | "variant">;
@@ -61,14 +200,20 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
   // A loaded procedure opens on its steps; Back still returns to the catalog.
   const depth = props.subview === "steps" ? 1 : 0;
   const open = props.openCatalogSection;
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   return (
     <section
       id="workflow-dock-workflow"
       className="workflow-dock workflow-dock-left workflow-overview"
       hidden={!props.open}
-      aria-label="Workflow"
+      aria-label={messages.workflow}
     >
-      <DockHeader label="Workflow" onClose={props.actions.closeDock} />
+      <DockHeader
+        id="workflow-heading-Workflow"
+        label={messages.workflow}
+        onClose={props.actions.closeDock}
+      />
       <div className="production-menu-viewport">
         <div className="production-menu-track" data-depth={depth}>
           <div className="production-menu-page" data-active={depth === 0}>
@@ -117,19 +262,19 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
                 className="production-menu-back"
                 onClick={props.onSubviewChange.bind(null, "catalog")}
               >
-                ← Back
+                {messages.back}
               </button>
-              <h3>Financier morning</h3>
+              <h3>{catalogName("financier-morning", language)}</h3>
             </div>
             <SegmentedControl
-              ariaLabel="Select batch"
+              ariaLabel={messages.selectBatch}
               value={workflowBatch(props.state)}
               options={scheduleForVariant(
                 props.state.shift,
                 props.state.variant,
               ).batches.map((batch) => ({
                 value: batch.id,
-                label: `Batch ${batch.id}`,
+                label: batchName({ unit: "batch" }, batch.id),
                 onSelect: props.selectBatch.bind(null, {
                   kind: "batch",
                   id: batch.id,
@@ -137,7 +282,9 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
               }))}
             />
             <ol className="workflow-step-list">
-              {financierOperations.map(renderWorkflowStep.bind(null, props))}
+              {financierOperations.map(
+                renderWorkflowStep.bind(null, props, messages),
+              )}
             </ol>
             <VitrineStock state={props.state} />
             <MassBalance />
@@ -187,43 +334,60 @@ function VitrineStock(
     getVitrineDemandRevision,
     getVitrineDemandRevision,
   );
+  const messages = useMessages(MESSAGES);
   const run = scheduleForVariant(props.state.shift, props.state.variant);
   const vitrine = vitrineStockAt(run, props.state.time, activeRush);
+  const text = vitrineText(vitrine, run.end);
   const completedWaves = vitrine.refillWaves.filter(
     (wave) => wave.status === "completed",
   ).length;
   return (
     <FactList
-      title={`Vitrine · ${vitrine.loosePieces} loose · ${vitrine.ballotinBoxes} boxes`}
+      title={messages.vitrine(vitrine.loosePieces, vitrine.ballotinBoxes)}
       rows={[
-        ["Demand", vitrine.rushPresetLabel],
+        [messages.demand, text.demand],
         [
-          "Batches",
-          `${vitrine.scheduledBatchCount} of ${vitrine.recommendedBatchCount} · ${
-            vitrine.batchDeficit > 0
-              ? `${vitrine.batchDeficit}-batch deficit`
-              : "demand covered"
-          } · auto-scale ${vitrine.autoScaleBatches ? "on" : "off"}`,
+          messages.batches,
+          messages.batchCount(
+            vitrine.scheduledBatchCount,
+            vitrine.recommendedBatchCount,
+            vitrine.batchDeficit,
+            vitrine.autoScaleBatches,
+          ),
         ],
-        ["Staff and oven", vitrine.capacityRecommendationLabel],
-        ["Showcase", vitrine.statusLabel],
+        [messages.staffAndOven, text.capacity],
+        [messages.showcase, text.status],
         [
-          "Loose pieces",
-          `${vitrine.loosePieces} of ${vitrine.looseCapacity} · ${vitrine.soldLoosePieces} sold · +${vitrine.restockedLoosePieces} restocked`,
+          messages.loosePieces,
+          messages.stock(
+            vitrine.loosePieces,
+            vitrine.looseCapacity,
+            vitrine.soldLoosePieces,
+            vitrine.restockedLoosePieces,
+          ),
         ],
         [
-          "Gift boxes",
-          `${vitrine.ballotinBoxes} of ${vitrine.ballotinCapacity} · ${vitrine.soldBallotinBoxes} sold · +${vitrine.restockedBallotinBoxes} restocked`,
+          messages.giftBoxes,
+          messages.stock(
+            vitrine.ballotinBoxes,
+            vitrine.ballotinCapacity,
+            vitrine.soldBallotinBoxes,
+            vitrine.restockedBallotinBoxes,
+          ),
         ],
         [
-          "Orders",
-          `${vitrine.fulfilledOrders.length} done · ${vitrine.waitingOrders.length} waiting · ${vitrine.upcomingOrders.length} to come`,
+          messages.orders,
+          messages.orderCount(
+            vitrine.fulfilledOrders.length,
+            vitrine.waitingOrders.length,
+            vitrine.upcomingOrders.length,
+          ),
         ],
-        ["Bar drinks", vitrine.barStatusLabel],
-        ["Arrivals", vitrine.customArrivalSummary],
+        [messages.barDrinks, text.bar],
+        [messages.arrivals, text.arrivals],
         [
-          "Refill waves",
-          `${completedWaves} of ${vitrine.refillWaves.length} · +5 loose and +2 boxes a batch`,
+          messages.refillWaves,
+          messages.waveCount(completedWaves, vitrine.refillWaves.length),
         ],
       ]}
     />
@@ -232,30 +396,47 @@ function VitrineStock(
 
 function MassBalance(): React.ReactNode {
   const mass = PLAN_61A_MASS_BALANCE;
+  const messages = useMessages(MESSAGES);
   return (
     <FactList
-      title={`Mass balance · ${mass.inputGrams} g batch`}
+      title={messages.massBalance(mass.inputGrams)}
       rows={[
-        ["Weighed", `${mass.inputGrams} g · Ohaus scale`],
+        [messages.weighed, messages.weighedValue(mass.inputGrams)],
         [
-          "Brown butter",
-          `${mass.brownButterInputGrams} g → ${mass.brownButterOutputGrams} g (−${mass.brownButterEvaporationGrams} g steam)`,
+          messages.brownButter,
+          messages.brownButterValue(
+            mass.brownButterInputGrams,
+            mass.brownButterOutputGrams,
+            mass.brownButterEvaporationGrams,
+          ),
         ],
         [
-          "Batter",
-          `${mass.transferableBatterGrams} g · Hobart HL200 (−${mass.bowlResidueGrams} g in bowl)`,
+          messages.batter,
+          messages.batterValue(
+            mass.transferableBatterGrams,
+            mass.bowlResidueGrams,
+          ),
         ],
         [
-          "Moulds",
-          `${mass.mouldCount} × 8 cavities = ${mass.trayDepositedGrams} g (${mass.retainedBatterGrams} g kept)`,
+          messages.moulds,
+          messages.mouldsValue(
+            mass.mouldCount,
+            mass.trayDepositedGrams,
+            mass.retainedBatterGrams,
+          ),
         ],
         [
-          "Baked",
-          `${mass.bakedPiecesGrams} g (−${mass.bakeEvaporationGrams} g bake loss) · 3 moulds washed`,
+          messages.baked,
+          messages.bakedValue(mass.bakedPiecesGrams, mass.bakeEvaporationGrams),
         ],
         [
-          "Packed",
-          `${mass.acceptedPackedGrams} g · ${mass.acceptedPieceCount} pcs · ${mass.sampledPieceGrams} g check · ${mass.rejectedPiecesGrams} g rejected`,
+          messages.packed,
+          messages.packedValue(
+            mass.acceptedPackedGrams,
+            mass.acceptedPieceCount,
+            mass.sampledPieceGrams,
+            mass.rejectedPiecesGrams,
+          ),
         ],
       ]}
     />
@@ -264,9 +445,10 @@ function MassBalance(): React.ReactNode {
 
 function renderWorkflowStep(
   props: WorkflowStepContext,
+  messages: Messages,
   item: (typeof financierOperations)[number],
 ): React.ReactNode {
-  const label = operationLabel(item);
+  const label = operationLabel(messages, item);
   const run = scheduleForVariant(props.state.shift, props.state.variant);
   const task = operationTask(
     run,
@@ -284,7 +466,7 @@ function renderWorkflowStep(
   const substeps = plan61AOperationSubsteps(item.operation);
   const activeSubstep =
     task !== null && task.kind === "process" && stepKind === "running"
-      ? plan61ASubstepAt(task, props.state.time)
+      ? substepAt(task, props.state.time)
       : null;
   return (
     <li key={item.operation}>
@@ -298,15 +480,18 @@ function renderWorkflowStep(
           className="workflow-step-status workflow-status-pill"
           data-tone={stepKind}
         >
-          {task === null ? "Not scheduled" : taskStatusLabel(stepKind)}
+          {task === null ? messages.notScheduled : taskStatusLabel(stepKind)}
         </span>
         <small>
-          {run.settings[item.operation]} min
-          {task === null ? "" : assignmentLabel(run, task)}
+          {messages.minutes(run.settings[item.operation])}
+          {task === null ? "" : assignmentLabel(messages, run, task)}
         </small>
       </button>
-      <ul className="workflow-substep-list" aria-label={`${label} sub-steps`}>
-        {substeps.map((sub) => (
+      <ul
+        className="workflow-substep-list"
+        aria-label={messages.substeps(label)}
+      >
+        {substeps.map(substepWords).map((sub) => (
           <li
             key={sub.id}
             className="workflow-substep-item"
@@ -323,30 +508,21 @@ function renderWorkflowStep(
 
 /** The worker and the place of a step: "Baker 1 · Prep & Portioning". */
 function assignmentLabel(
+  messages: Messages,
   run: Run,
   task: NonNullable<ReturnType<typeof operationTask>>,
 ): string {
-  const place = stationZoneLabel(task.station).replace(/ Zone$/u, "");
+  const place = stationZoneName(task.station).replace(/ ?(Zone|ゾーン)$/u, "");
   return task.attended
     ? ` · ${humanResource(run, task.executor).name} · ${place}`
-    : ` · No worker · ${place}`;
+    : ` · ${messages.noWorker} · ${place}`;
 }
 
-function operationLabel(item: (typeof financierOperations)[number]): string {
-  switch (item.operation) {
-    case "stage":
-      return "Stage batter";
-    case "portion":
-      return "Fill moulds";
-    case "cool":
-      return "Cool in moulds";
-    case "demould":
-      return "Remove from moulds";
-    case "finishCooling":
-      return "Cool before packing";
-    default:
-      return stationLabel(item.station);
-  }
+function operationLabel(
+  messages: Messages,
+  item: Readonly<{ operation: string; station: StationId }>,
+): string {
+  return messages.operations[item.operation] ?? stationName(item.station);
 }
 
 function workflowBatch(state: WorkflowStepContext["state"]): string {

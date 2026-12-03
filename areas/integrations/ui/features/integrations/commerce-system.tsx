@@ -5,10 +5,40 @@ import {
   formatRelativeTime,
 } from "@kiji-kinetics/ui/page-components";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   CommerceSystem,
   CommerceSystemSync,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+
+const MESSAGES = defineMessages({
+  en: {
+    chooseSystem: "Choose Kiji Checkout or connect a Shopify store.",
+    productsStockOrders: "Products, stock and orders",
+    syncNow: "Sync now",
+    syncing: "Syncing",
+    behind: "Behind",
+    upToDate: "Up to date",
+    checking: "Checking products, inventory, and orders…",
+    /** The sentence of a sync that is behind ends with a full stop. */
+    lastSyncedBehind: (when: string) => `Last synced ${when}.`,
+    lastSynced: (when: string) => `Last synced ${when}`,
+  },
+  ja: {
+    chooseSystem: "Kiji Checkout を選ぶか、Shopify ストアを接続してください。",
+    productsStockOrders: "商品、在庫、注文",
+    syncNow: "今すぐ同期",
+    syncing: "同期中",
+    behind: "遅れあり",
+    upToDate: "最新",
+    checking: "商品、在庫、注文を確認しています…",
+    lastSyncedBehind: (when) => `最終同期: ${when}`,
+    lastSynced: (when) => `最終同期: ${when}`,
+  },
+});
+
+type CommerceMessages = (typeof MESSAGES)["en"];
 
 export function autoSyncCommerce(
   started: React.MutableRefObject<boolean>,
@@ -28,12 +58,11 @@ export function renderCommerceSystemCard(
   canManage: boolean,
   problem: string | null,
 ): React.ReactNode {
+  const messages = MESSAGES[portalLanguage()];
   if (system === null) {
     // A manager gets the choice itself under this card instead.
     return canManage ? null : (
-      <p className="empty-state">
-        Choose Kiji Checkout or connect a Shopify store.
-      </p>
+      <p className="empty-state">{messages.chooseSystem}</p>
     );
   }
   const shopify = system.kind === "shopify";
@@ -44,12 +73,14 @@ export function renderCommerceSystemCard(
           <div className="connection-head">
             <div className="connection-identity">
               <strong>
-                {shopify ? system.shopDomain : "Products, stock and orders"}
+                {shopify ? system.shopDomain : messages.productsStockOrders}
               </strong>
-              <span>{formatCommerceSystemSync(system.sync, syncing)}</span>
+              <span>
+                {formatCommerceSystemSync(messages, system.sync, syncing)}
+              </span>
             </div>
             <div className="connection-status">
-              {renderCommerceSystemSyncChip(system.sync, syncing)}
+              {renderCommerceSystemSyncChip(messages, system.sync, syncing)}
             </div>
           </div>
           {problem === null ? null : (
@@ -66,7 +97,7 @@ export function renderCommerceSystemCard(
                 }
                 disabled={syncing || system.sync.kind === "syncing"}
               >
-                Sync now
+                {messages.syncNow}
               </Button>
             </div>
           )}
@@ -80,35 +111,41 @@ export function renderCommerceSystemCard(
    says delayed, so auto-sync never flashes "Behind" on its way to current. */
 
 function renderCommerceSystemSyncChip(
+  messages: CommerceMessages,
   sync: CommerceSystemSync,
   syncing: boolean,
 ): React.ReactNode {
   if (syncing)
-    return <StatusChip status={{ kind: "info", label: "Syncing" }} />;
+    return <StatusChip status={{ kind: "info", label: messages.syncing }} />;
   switch (sync.kind) {
     case "syncing":
-      return <StatusChip status={{ kind: "info", label: "Syncing" }} />;
+      return <StatusChip status={{ kind: "info", label: messages.syncing }} />;
     case "delayed":
-      return <StatusChip status={{ kind: "warning", label: "Behind" }} />;
+      return (
+        <StatusChip status={{ kind: "warning", label: messages.behind }} />
+      );
     case "ready":
-      return <StatusChip status={{ kind: "success", label: "Up to date" }} />;
+      return (
+        <StatusChip status={{ kind: "success", label: messages.upToDate }} />
+      );
     default:
       return assertNever(sync, "Unexpected settings state");
   }
 }
 
 function formatCommerceSystemSync(
+  messages: CommerceMessages,
   sync: CommerceSystemSync,
   syncing: boolean,
 ): string {
-  if (syncing) return "Checking products, inventory, and orders…";
+  if (syncing) return messages.checking;
   switch (sync.kind) {
     case "syncing":
-      return "Checking products, inventory, and orders…";
+      return messages.checking;
     case "delayed":
-      return `Last synced ${formatRelativeTime(sync.lastSyncedAt)}.`;
+      return messages.lastSyncedBehind(formatRelativeTime(sync.lastSyncedAt));
     case "ready":
-      return `Last synced ${formatRelativeTime(sync.lastSyncedAt)}`;
+      return messages.lastSynced(formatRelativeTime(sync.lastSyncedAt));
     default:
       return assertNever(sync, "Unexpected settings state");
   }

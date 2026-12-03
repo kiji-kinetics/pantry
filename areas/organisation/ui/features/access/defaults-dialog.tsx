@@ -1,6 +1,9 @@
 import React from "react";
 import { Check, Lock } from "lucide-react";
 
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES } from "./access-messages";
 import { cancelDialog, DialogHeading, syncDialog } from "./dialog-elements";
 import "./defaults-dialog.css";
 
@@ -16,6 +19,9 @@ export function ApplyDefaultsDialog(
     apply: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.defaults;
+  const common = useMessages(COMMON_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
   return (
@@ -28,7 +34,7 @@ export function ApplyDefaultsDialog(
       <form method="dialog" onSubmit={submitDefaults.bind(null, props.apply)}>
         <DialogHeading
           id="access35-defaults-dialog-title"
-          title="Apply recommended access"
+          title={messages.applyRecommended}
           close={props.close}
         />
         <div className="access35-defaults-groups">
@@ -36,40 +42,29 @@ export function ApplyDefaultsDialog(
             className="access35-defaults-on"
             aria-labelledby="access35-defaults-on-title"
           >
-            <h3 id="access35-defaults-on-title">Turns on</h3>
+            <h3 id="access35-defaults-on-title">{words.turnsOn}</h3>
             <ul>
               <li>
                 <Check aria-hidden="true" size={18} />
-                <span>
-                  Owners and admins can read Case context and see connected
-                  integrations.
-                </span>
+                <span>{words.ownersRead}</span>
               </li>
               <li>
                 <Check aria-hidden="true" size={18} />
-                <span>
-                  The Slack agent conversations that you selected keep ordinary
-                  Case work.
-                </span>
+                <span>{words.slackKeeps}</span>
               </li>
             </ul>
           </section>
           <section aria-labelledby="access35-defaults-off-title">
-            <h3 id="access35-defaults-off-title">Stays off</h3>
+            <h3 id="access35-defaults-off-title">{words.staysOff}</h3>
             <ul>
               <li>
                 <Lock aria-hidden="true" size={18} />
-                <span>
-                  Provider data, files, payments and outside effects, until you
-                  grant each one.
-                </span>
+                <span>{words.providerData}</span>
               </li>
             </ul>
           </section>
         </div>
-        <p className="access35-defaults-note">
-          Applying it again never restores access that you removed.
-        </p>
+        <p className="access35-defaults-note">{words.neverRestores}</p>
         <div className="access35-dialog-actions">
           <button
             type="button"
@@ -77,16 +72,14 @@ export function ApplyDefaultsDialog(
             autoFocus
             onClick={props.close}
           >
-            Cancel
+            {common.cancel}
           </button>
           <button
             type="submit"
             className="connection-primary-action"
             disabled={props.busy}
           >
-            {props.busy
-              ? "Applying recommended access…"
-              : "Apply recommended access"}
+            {props.busy ? words.applying : messages.applyRecommended}
           </button>
         </div>
       </form>

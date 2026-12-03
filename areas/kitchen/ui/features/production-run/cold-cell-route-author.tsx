@@ -16,47 +16,98 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+type CaseId =
+  | "balanced-baseline"
+  | "balanced-hold"
+  | "balanced-buffer"
+  | "balanced-hold-buffer"
+  | "stress-one-slot"
+  | "stress-two-slots";
 
 const CASES: readonly Readonly<{
-  id: string;
-  label: string;
+  id: CaseId;
   comparison: ColdCellComparison;
 }>[] = [
   {
     id: "balanced-baseline",
-    label: "Balanced · one buffer slot",
     comparison: { kind: "balanced", bufferSlots: 1, receivingHold: false },
   },
   {
     id: "balanced-hold",
-    label: "Balanced · one slot · receiving hold",
     comparison: { kind: "balanced", bufferSlots: 1, receivingHold: true },
   },
   {
     id: "balanced-buffer",
-    label: "Balanced · two buffer slots",
     comparison: { kind: "balanced", bufferSlots: 2, receivingHold: false },
   },
   {
     id: "balanced-hold-buffer",
-    label: "Balanced · two slots · receiving hold",
     comparison: { kind: "balanced", bufferSlots: 2, receivingHold: true },
   },
   {
     id: "stress-one-slot",
-    label: "Overload · one buffer slot",
     comparison: { kind: "stress", bufferSlots: 1 },
   },
   {
     id: "stress-two-slots",
-    label: "Overload · two buffer slots",
     comparison: { kind: "stress", bufferSlots: 2 },
   },
 ];
-const CASE_ITEMS = CASES.map((entry) => ({
-  value: entry.id,
-  label: entry.label,
-}));
+
+const MESSAGES = defineMessages({
+  en: {
+    cases: {
+      "balanced-baseline": "Balanced · one buffer slot",
+      "balanced-hold": "Balanced · one slot · receiving hold",
+      "balanced-buffer": "Balanced · two buffer slots",
+      "balanced-hold-buffer": "Balanced · two slots · receiving hold",
+      "stress-one-slot": "Overload · one buffer slot",
+      "stress-two-slots": "Overload · two buffer slots",
+    } satisfies Record<CaseId, string>,
+    preparing: "Preparing both retained cells…",
+    cannotPrepare: (code: string) => `Cannot prepare the route: ${code}.`,
+    notPrepared: "The route could not be prepared.",
+    form: "Recurring two-cell route",
+    heading: "Recurring two-cell logistics",
+    orders:
+      "24 orders, four reusable trays, two FR10 cells, and one baker. Separate transfers fill and empty the buffer. Unloading releases each tray for return.",
+    arrivals:
+      "Balanced cases admit an order every 360 seconds. Overload cases use 90 seconds. Compare buffer capacity within the same arrival and receiving-hold conditions.",
+    comparison: "Logistics comparison",
+    prepare: "Prepare two-cell route",
+  },
+  ja: {
+    cases: {
+      "balanced-baseline": "均衡 · バッファの枠1つ",
+      "balanced-hold": "均衡 · 枠1つ · 受け側で保留",
+      "balanced-buffer": "均衡 · バッファの枠2つ",
+      "balanced-hold-buffer": "均衡 · 枠2つ · 受け側で保留",
+      "stress-one-slot": "過負荷 · バッファの枠1つ",
+      "stress-two-slots": "過負荷 · バッファの枠2つ",
+    },
+    preparing: "保持した2つのセルを準備中…",
+    cannotPrepare: (code) => `経路を準備できません: ${code}。`,
+    notPrepared: "経路を準備できませんでした。",
+    form: "繰り返す2セルの経路",
+    heading: "繰り返す2セルの物流",
+    orders:
+      "注文24件、繰り返し使う天板4枚、FR10 のセル2つ、ベーカー1人。別々の移動でバッファを満たし、空にします。取り出すと、各天板が返却に回ります。",
+    arrivals:
+      "均衡のケースでは、360秒ごとに注文を受け付けます。過負荷のケースでは90秒です。同じ到着と受け側の保留の条件で、バッファの容量を比べてください。",
+    comparison: "物流の比較",
+    prepare: "2セルの経路を準備",
+  },
+});
+
+type CaseItem = Readonly<{ value: string; label: string }>;
+
+function caseItems(): readonly CaseItem[] {
+  const names = MESSAGES[portalLanguage()].cases;
+  return CASES.map((entry) => ({ value: entry.id, label: names[entry.id] }));
+}
 
 async function prepareCell(
   worker: ExecutionWorker,
@@ -122,15 +173,12 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
     for (const entry of CASES)
       if (entry.id === this.state.selected) selected = entry;
     if (selected === null) return;
-    this.setState({
-      preparing: true,
-      notice: "Preparing both retained cells…",
-    });
+    const text = MESSAGES[portalLanguage()];
+    this.setState({ preparing: true, notice: text.preparing });
     let worker: ExecutionWorker | null = null;
     try {
       const opened = await openExecutionWorker();
-      if (!opened.ok)
-        throw new Error(`Cannot prepare the route: ${opened.error.code}.`);
+      if (!opened.ok) throw new Error(text.cannotPrepare(opened.error.code));
       worker = opened.value;
       const source = await prepareCell(worker, "source-cell");
       const receiving = await prepareCell(worker, "receiving-cell");
@@ -141,17 +189,14 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
       if (this.mounted)
         this.props.prepared({
           kind: "logistics",
-          name: selected.label,
+          name: text.cases[selected.id],
           scenario,
           cells: [source, receiving],
         });
     } catch (error) {
       if (this.mounted)
         this.setState({
-          notice:
-            error instanceof Error
-              ? error.message
-              : "The route could not be prepared.",
+          notice: error instanceof Error ? error.message : text.notPrepared,
         });
     } finally {
       worker?.terminate();
@@ -159,26 +204,17 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
     }
   }
   render(): React.ReactNode {
+    const text = MESSAGES[portalLanguage()];
+    const items = caseItems();
     return (
-      <form
-        aria-label="Recurring two-cell route"
-        onSubmit={this.prepare.bind(this)}
-      >
-        <h3>Recurring two-cell logistics</h3>
-        <p>
-          24 orders, four reusable trays, two FR10 cells, and one baker.
-          Separate transfers fill and empty the buffer. Unloading releases each
-          tray for return.
-        </p>
-        <p>
-          Balanced cases admit an order every 360 seconds. Overload cases use 90
-          seconds. Compare buffer capacity within the same arrival and
-          receiving-hold conditions.
-        </p>
+      <form aria-label={text.form} onSubmit={this.prepare.bind(this)}>
+        <h3>{text.heading}</h3>
+        <p>{text.orders}</p>
+        <p>{text.arrivals}</p>
         <label>
-          Logistics comparison
+          {text.comparison}
           <Select.Root
-            items={CASE_ITEMS}
+            items={items}
             value={this.state.selected}
             onValueChange={this.change.bind(this)}
             disabled={this.state.preparing}
@@ -186,19 +222,19 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
             <Select.Trigger>
               <Select.Value />
             </Select.Trigger>
-            <Select.Popup>{CASES.map(caseOption)}</Select.Popup>
+            <Select.Popup>{items.map(caseOption)}</Select.Popup>
           </Select.Root>
         </label>
-        <button disabled={this.state.preparing}>Prepare two-cell route</button>
+        <button disabled={this.state.preparing}>{text.prepare}</button>
         <p role="status">{this.state.notice}</p>
       </form>
     );
   }
 }
 
-function caseOption(entry: (typeof CASES)[number]): React.ReactNode {
+function caseOption(entry: CaseItem): React.ReactNode {
   return (
-    <Select.Item key={entry.id} value={entry.id}>
+    <Select.Item key={entry.value} value={entry.value}>
       {entry.label}
     </Select.Item>
   );

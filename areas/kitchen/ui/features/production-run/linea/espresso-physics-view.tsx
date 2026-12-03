@@ -20,6 +20,10 @@ import {
 } from "./espresso-scene";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
 import { RecipeSampleStation } from "../shared/recipe-station";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { RECIPE_MESSAGES } from "../recipe-messages";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   sample: ApplianceSample | null;
@@ -27,38 +31,109 @@ type Props = Readonly<{
   appliance: EspressoMachine;
 }>;
 
-const ESPRESSO_STEPS = [
-  { id: "place", label: "Place cup", detail: "Drip grate" },
-  { id: "brew", label: "Extract", detail: "18 s · 36 g" },
-  { id: "serve", label: "Serve cup", detail: "Service mat" },
-] as const;
+const MESSAGES = defineMessages({
+  en: {
+    steps: {
+      place: { label: "Place cup", detail: "Drip grate" },
+      brew: { label: "Extract", detail: "18 s · 36 g" },
+      serve: { label: "Serve cup", detail: "Service mat" },
+    },
+    cameras: {
+      group: "Group head close-up",
+      overhead: "Overhead bar",
+    },
+    unavailable: "The appliance visual is unavailable.",
+    label: "Accepted espresso machine state",
+    note: "Accepted Rust/MuJoCo state. Guided cup movement and beverage yield remain uncalibrated.",
+    progress: "Espresso cycle progress",
+    stages: {
+      knocking: "Knocking spent puck & dosing 18 g portafilter",
+      placing: "FR10 placing demitasse cup on drip grate",
+      seated: "Cup seated · pressing group brew button",
+      extracting: (elapsedS: string, durationS: string) =>
+        `9-bar dual-spout extraction (${elapsedS} s / ${durationS} s)`,
+      transferring: "FR10 transferring espresso cup to service mat",
+      served: "Order served · station ready",
+      ready: "Preheated station · ready for order",
+    },
+    pressure: "Group pressure",
+    timer: "Shot timer",
+    idle: "0.0 s · idle",
+    cupYield: "Cup yield",
+    cupYieldText: (g: string, tempC: string) => `${g} g at ${tempC} °C`,
+    served: "Total served",
+    servedText: (cups: number, g: string) =>
+      `${cups} ${cups === 1 ? "cup" : "cups"} · ${g} g`,
+  },
+  ja: {
+    steps: {
+      place: { label: "カップを置く", detail: "ドリップトレイ" },
+      brew: { label: "抽出", detail: "18 s · 36 g" },
+      serve: { label: "カップを出す", detail: "提供用マット" },
+    },
+    cameras: {
+      group: "グループヘッドを近くで",
+      overhead: "カウンターを真上から",
+    },
+    unavailable: "機器を表示できません。",
+    label: "エスプレッソマシンの確定状態",
+    note: "Rust/MuJoCo で確定した状態です。カップの移動と抽出量はまだ校正していません。",
+    progress: "エスプレッソの進み具合",
+    stages: {
+      knocking:
+        "使用済みのパックを捨て、ポルタフィルターに 18 g を詰めています",
+      placing: "FR10 がデミタスカップをドリップトレイに置いています",
+      seated: "カップを置きました · グループの抽出ボタンを押しています",
+      extracting: (elapsedS, durationS) =>
+        `9 bar のダブルスパウトで抽出中（${elapsedS} s / ${durationS} s）`,
+      transferring: "FR10 がエスプレッソのカップを提供用マットに運んでいます",
+      served: "注文を提供しました · ステーションは準備完了",
+      ready: "予熱済み · 注文を待っています",
+    },
+    pressure: "グループの圧力",
+    timer: "抽出タイマー",
+    idle: "0.0 s · 待機中",
+    cupYield: "カップの抽出量",
+    cupYieldText: (g, tempC) => `${g} g · ${tempC} °C`,
+    served: "提供の合計",
+    servedText: (cups, g) => `${cups}杯 · ${g} g`,
+  },
+});
 
-const CAMERAS: readonly (readonly [EspressoCameraPreset, string])[] = [
-  ["station", "Station view"],
-  ["group", "Group head close-up"],
-  ["overhead", "Overhead bar"],
-];
+type Messages = (typeof MESSAGES)["en"];
+
+function cameras(
+  m: Messages,
+  stationView: string,
+): readonly (readonly [EspressoCameraPreset, string])[] {
+  return [
+    ["station", stationView],
+    ["group", m.cameras.group],
+    ["overhead", m.cameras.overhead],
+  ];
+}
+
+const STEP_IDS = ["place", "brew", "serve"] as const;
 
 export function EspressoPhysicsView(props: Props): React.ReactNode {
   const { sample, appliance } = props;
+  const m = useMessages(MESSAGES);
+  const words = useMessages(RECIPE_VIEW_WORDS);
   return (
     <RecipeSampleStation
       sample={sample}
       samples={props.samples}
       scene={(element) => new EspressoScene(element, appliance)}
-      unavailable="The appliance visual is unavailable."
+      unavailable={m.unavailable}
       showAfterLoad
-      label="Accepted espresso machine state"
+      label={m.label}
       camera="station"
-      cameras={CAMERAS}
+      cameras={cameras(m, words.stationView)}
     >
       {sample !== null && (
         <EspressoStatus sample={sample} appliance={appliance} />
       )}
-      <p className="pour-over-note">
-        Accepted Rust/MuJoCo state. Guided cup movement and beverage yield
-        remain uncalibrated.
-      </p>
+      <p className="pour-over-note">{m.note}</p>
     </RecipeSampleStation>
   );
 }
@@ -66,6 +141,8 @@ export function EspressoPhysicsView(props: Props): React.ReactNode {
 function EspressoStatus(
   props: Readonly<{ sample: ApplianceSample; appliance: EspressoMachine }>,
 ) {
+  const m = useMessages(MESSAGES);
+  const stageLabel = useMessages(RECIPE_MESSAGES).station.stage;
   const telemetry = parseEspressoLiveTelemetry(props.sample);
   const { leftCup, leftShot } = telemetry;
   const placing =
@@ -102,62 +179,64 @@ function EspressoStatus(
   const servedOrders = Math.min(4, Math.floor((telemetry.servedG + 0.5) / 36));
   const stageDescription = placing
     ? servedOrders > 0 && leftCup.travelM > 0.145
-      ? "Knocking spent puck & dosing 18 g portafilter"
+      ? m.stages.knocking
       : leftCup.travelM > 0.004
-        ? "FR10 placing demitasse cup on drip grate"
-        : "Cup seated · pressing group brew button"
+        ? m.stages.placing
+        : m.stages.seated
     : brewing
-      ? `9-bar dual-spout extraction (${leftShot.elapsedS.toFixed(1)} s / ${leftShot.durationS.toFixed(0)} s)`
+      ? m.stages.extracting(
+          leftShot.elapsedS.toFixed(1),
+          leftShot.durationS.toFixed(0),
+        )
       : removing
-        ? "FR10 transferring espresso cup to service mat"
+        ? m.stages.transferring
         : completedOrder
-          ? "Order served · station ready"
-          : "Preheated station · ready for order";
+          ? m.stages.served
+          : m.stages.ready;
 
   return (
     <div className="pour-over-status">
       <div
         className="pour-over-steps"
         style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
-        aria-label="Espresso cycle progress"
+        aria-label={m.progress}
       >
-        {ESPRESSO_STEPS.map((item) => (
+        {STEP_IDS.map((id) => (
           <div
-            key={item.id}
+            key={id}
             className="pour-over-step-pill"
-            data-step-state={stepState(item.id)}
+            data-step-state={stepState(id)}
           >
-            <span>{item.label}</span>
-            <strong>{item.detail}</strong>
+            <span>{m.steps[id].label}</span>
+            <strong>{m.steps[id].detail}</strong>
           </div>
         ))}
       </div>
       <dl className="pour-over-kpi-strip">
-        <dt>Stage</dt>
+        <dt>{stageLabel}</dt>
         <dd>{stageDescription}</dd>
-        <dt>Group pressure</dt>
+        <dt>{m.pressure}</dt>
         <dd>{telemetry.brewPressureBar.toFixed(1)} bar</dd>
-        <dt>Shot timer</dt>
+        <dt>{m.timer}</dt>
         <dd>
           {leftShot.kind === "idle"
-            ? "0.0 s · idle"
+            ? m.idle
             : `${leftShot.elapsedS.toFixed(1)} s / ${leftShot.durationS.toFixed(0)} s`}
         </dd>
-        <dt>Cup yield</dt>
+        <dt>{m.cupYield}</dt>
         <dd>
-          {(leftCup.massG > 0.1
-            ? leftCup.massG
-            : completedOrder
-              ? Math.min(36, telemetry.servedG)
-              : 0
-          ).toFixed(1)}{" "}
-          g at {leftCup.temperatureC.toFixed(1)} °C
+          {m.cupYieldText(
+            (leftCup.massG > 0.1
+              ? leftCup.massG
+              : completedOrder
+                ? Math.min(36, telemetry.servedG)
+                : 0
+            ).toFixed(1),
+            leftCup.temperatureC.toFixed(1),
+          )}
         </dd>
-        <dt>Total served</dt>
-        <dd>
-          {servedOrders} {servedOrders === 1 ? "cup" : "cups"} ·{" "}
-          {telemetry.servedG.toFixed(1)} g
-        </dd>
+        <dt>{m.served}</dt>
+        <dd>{m.servedText(servedOrders, telemetry.servedG.toFixed(1))}</dd>
       </dl>
       {physicsEvidenceVisible() && (
         <details>

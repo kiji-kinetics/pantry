@@ -5,6 +5,44 @@ import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
 import { IdentityTile } from "@kiji-kinetics/ui/index";
 import { AgentModal } from "./agent-modal";
 import type { LogoActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: {
+    logos: "Logos",
+    description: "PNG, JPEG or WebP, up to 1 MB. Square images look best.",
+    done: "Done",
+    logosOf: (name: string) => `Logos of ${name}`,
+    logoOf: (name: string) => `Logo of ${name}`,
+    organisation: "Organisation",
+    workspace: "Workspace",
+    remove: "Remove",
+    saving: "Saving…",
+    chooseImage: "Choose image…",
+    wrongImage: "Use a PNG, JPEG or WebP image of 1 MB or less.",
+    ownerOnly: "Only an owner can change logos.",
+    saveFailed: "Pantry could not save the logo. Try again.",
+  },
+  ja: {
+    logos: "ロゴ",
+    description:
+      "PNG、JPEG、WebP の画像（1 MB まで）。正方形の画像がきれいに表示されます。",
+    done: "完了",
+    logosOf: (name) => `${name} のロゴ`,
+    logoOf: (name) => `${name} のロゴ`,
+    organisation: "組織",
+    workspace: "ワークスペース",
+    remove: "削除",
+    saving: "保存しています…",
+    chooseImage: "画像を選ぶ…",
+    wrongImage: "1 MB 以下の PNG、JPEG、WebP の画像を使ってください。",
+    ownerOnly: "ロゴを変更できるのはオーナーだけです。",
+    saveFailed: "Pantry はロゴを保存できませんでした。もう一度お試しください。",
+  },
+});
+
+type LogoMessages = (typeof MESSAGES)["en"];
 
 /** The image types and the size that Pantry keeps as a logo. */
 const LOGO_ACCEPT = "image/png,image/jpeg,image/webp";
@@ -38,10 +76,11 @@ export function OrganisationLogosDialog(props: {
   readonly refresh: () => void;
   readonly close: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <AgentModal
-      title="Logos"
-      description="PNG, JPEG or WebP, up to 1 MB. Square images look best."
+      title={messages.logos}
+      description={messages.description}
       close={props.close}
       footer={
         <button
@@ -49,13 +88,13 @@ export function OrganisationLogosDialog(props: {
           className="modal-secondary-button"
           onClick={props.close}
         >
-          Done
+          {messages.done}
         </button>
       }
     >
       <ul
         className="organisation-logo-list"
-        aria-label={`Logos of ${props.organisationName}`}
+        aria-label={messages.logosOf(props.organisationName)}
       >
         {props.subjects.map((subject) => (
           <LogoRow
@@ -77,6 +116,7 @@ function LogoRow(props: {
   readonly actions: LogoActions;
   readonly refresh: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [state, setState] = React.useState<RowState>({ kind: "idle" });
   const input = React.useRef<HTMLInputElement>(null);
   const busy = state.kind === "busy";
@@ -87,7 +127,7 @@ function LogoRow(props: {
       setState({ kind: "idle" });
       props.refresh();
     } catch (error) {
-      setState({ kind: "failed", message: logoErrorMessage(error) });
+      setState({ kind: "failed", message: logoErrorMessage(messages, error) });
     }
   };
   const choose = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -100,7 +140,7 @@ function LogoRow(props: {
     ) {
       setState({
         kind: "failed",
-        message: "Use a PNG, JPEG or WebP image of 1 MB or less.",
+        message: messages.wrongImage,
       });
       return;
     }
@@ -127,7 +167,9 @@ function LogoRow(props: {
       <span className="organisation-logo-name">
         <strong>{props.subject.name}</strong>
         <small>
-          {props.subject.workspaceId === null ? "Organisation" : "Workspace"}
+          {props.subject.workspaceId === null
+            ? messages.organisation
+            : messages.workspace}
         </small>
       </span>
       <span className="organisation-logo-actions">
@@ -145,7 +187,7 @@ function LogoRow(props: {
               )
             }
           >
-            Remove
+            {messages.remove}
           </button>
         )}
         <button
@@ -155,14 +197,14 @@ function LogoRow(props: {
           aria-describedby={state.kind === "failed" ? errorId : undefined}
           onClick={() => input.current?.click()}
         >
-          {busy ? "Saving…" : "Choose image…"}
+          {busy ? messages.saving : messages.chooseImage}
         </button>
         <input
           ref={input}
           type="file"
           accept={LOGO_ACCEPT}
           hidden
-          aria-label={`Logo of ${props.subject.name}`}
+          aria-label={messages.logoOf(props.subject.name)}
           onChange={choose}
         />
       </span>
@@ -179,11 +221,10 @@ function LogoRow(props: {
   );
 }
 
-function logoErrorMessage(error: unknown): string {
+function logoErrorMessage(messages: LogoMessages, error: unknown): string {
   const status = error instanceof ControlApiError ? error.status : null;
   // The owner check answers 404, so a role that changed reads as 404.
-  if (status === 403 || status === 404)
-    return "Only an owner can change logos.";
-  if (status === 422) return "Use a PNG, JPEG or WebP image of 1 MB or less.";
-  return "Pantry could not save the logo. Try again.";
+  if (status === 403 || status === 404) return messages.ownerOnly;
+  if (status === 422) return messages.wrongImage;
+  return messages.saveFailed;
 }

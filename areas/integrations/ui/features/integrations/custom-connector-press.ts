@@ -15,6 +15,7 @@ import type {
   CustomConnectorSummary,
 } from "@kiji-kinetics/control-api/portal/custom-connectors";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import { customConnectorMessages } from "./custom-connector-messages";
 
 export type Loadable<Value> =
   | { readonly kind: "loading" }
@@ -112,7 +113,7 @@ export async function runPress(
     owner.setFeedback(
       error instanceof Error
         ? error.message
-        : "Unable to save. Check your connection and try again.",
+        : customConnectorMessages().saveFailed,
     );
     return false;
   } finally {
@@ -177,7 +178,7 @@ export async function refreshDetail(
     props.setCatalog({ kind: "ready", value: catalog });
   } catch (error) {
     props.setFeedback(
-      errorMessage(error, "Unable to load custom connectors. Try again."),
+      errorMessage(error, customConnectorMessages().loadFailed),
     );
   }
 }

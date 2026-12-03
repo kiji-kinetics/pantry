@@ -7,53 +7,61 @@ import {
   type GingerTeaLeaf,
   type GingerTeaWorkflowMode,
 } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import { RecipeChoice } from "../shared/recipe-form";
+import {
+  RecipeChoice,
+  RecipeAuthorForm,
+  AuthorHobChoice,
+} from "../shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: GingerTeaCobotRecipeConfig): void;
 }>;
 
-const MODES = [
-  {
-    value: "two-pan-milk-tea",
-    label: "Two-Pan Ginger Milk Tea (pan-a simmer → pan-b milk finish)",
-  },
-  {
-    value: "black-tea",
-    label: "Ginger Black Tea (heat-off steeping on heatproof rest)",
-  },
-];
-const HOBS = [
-  { value: "maruzen", label: "Maruzen MIH-02C (2.0 kW ceramic plate)" },
-  {
-    value: "vollrath",
-    label: "Vollrath Mirage Pro 59500P (1.8 kW countertop)",
-  },
-  {
-    value: "panasonic-kz-ck1402",
-    label: "Panasonic KZ-CK1402 (1.4 kW / 100 V starter hob)",
-  },
-  { value: "rinnai-rsb-150pj", label: "Rinnai RSB-150PJ (5.23 kW gas stove)" },
-];
-const TEAS = [
-  { value: "assam", label: "Assam leaf (180–240 s)" },
-  { value: "ctc", label: "Fine CTC tea (120–180 s)" },
-];
-const CHECKS = [
-  {
-    value: "none",
-    label:
+const MESSAGES = defineMessages({
+  en: {
+    form: "Ginger tea 3D MuJoCo pan-staging recipe",
+    heading:
+      "Ginger Tea & Two-Pan Milk Tea · FR10 MuJoCo Pan Staging & Service",
+    intro:
+      "Makes ginger tea, or ginger milk tea finished at 78 °C in a second pan.",
+    modeLabel: "Workflow mode",
+    teas: {
+      assam: "Assam leaf (180–240 s)",
+      ctc: "Fine CTC tea (120–180 s)",
+    },
+    simmer: "Ginger simmer duration (s)",
+    steep: "Tea steep / simmer duration (s)",
+    dirtyPan: "Start with one dirty pan requiring sink wash before extraction",
+    normalRun:
       "Normal run (FR10 pan-b staging + on-time straining + 2 cups served)",
+    invalid:
+      "Choose 360–480 s ginger simmer and 120–240 s tea extraction duration.",
+    prepare: "Prepare Ginger Tea 3D station",
   },
-  {
-    value: "dropped-pan-recovery",
-    label: "D5 Dropped/displaced pan recovery (wash & re-stage in insert)",
+  ja: {
+    form: "ジンジャーティーの3D MuJoCo 鍋受け渡しのレシピ",
+    heading:
+      "ジンジャーティーと2つの鍋のミルクティー · FR10 MuJoCo の鍋受け渡しと提供",
+    intro:
+      "ジンジャーティー、または2つ目の鍋で 78 °C に仕上げるジンジャーミルクティーを作ります。",
+    modeLabel: "ワークフロー",
+    teas: {
+      assam: "アッサムの茶葉（180〜240 秒）",
+      ctc: "細かい CTC 茶葉（120〜180 秒）",
+    },
+    simmer: "しょうがを煮る時間（s）",
+    steep: "紅茶を蒸らす・煮出す時間（s）",
+    dirtyPan: "汚れた鍋が1つある状態で始め、抽出の前に洗い場で洗う",
+    normalRun:
+      "通常の実行（FR10 で鍋B の受け渡し + 時間どおりにこす + 2杯提供）",
+    invalid:
+      "しょうがを煮る時間は 360〜480 秒、紅茶の抽出時間は 120〜240 秒で選んでください。",
+    prepare: "ジンジャーティーの3Dステーションを準備",
   },
-  {
-    value: "late-straining-hold",
-    label: "90 s worker delay across extraction deadline (hold for review)",
-  },
-];
+});
 
 type State = Readonly<{
   mode: GingerTeaWorkflowMode;
@@ -90,10 +98,7 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
       steepSeconds < 120 ||
       steepSeconds > 240
     ) {
-      this.setState({
-        notice:
-          "Choose 360–480 s ginger simmer and 120–240 s tea extraction duration.",
-      });
+      this.setState({ notice: MESSAGES[portalLanguage()].invalid });
       return;
     }
     this.props.prepared({
@@ -108,22 +113,25 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
   }
 
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
+    const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
-      <form
-        onSubmit={this.submit.bind(this)}
-        aria-label="Ginger tea 3D MuJoCo pan-staging recipe"
+      <RecipeAuthorForm
+        text={{
+          label: m.form,
+          heading: m.heading,
+          notes: [m.intro],
+          prepare: m.prepare,
+        }}
+        notice={this.state.notice}
+        submit={this.submit.bind(this)}
       >
-        <h3>
-          Ginger Tea &amp; Two-Pan Milk Tea · FR10 MuJoCo Pan Staging &amp;
-          Service
-        </h3>
-        <p>
-          Makes ginger tea, or ginger milk tea finished at 78 °C in a second
-          pan.
-        </p>
         <RecipeChoice
-          label="Workflow mode"
-          items={MODES}
+          label={m.modeLabel}
+          items={[
+            { value: "two-pan-milk-tea", label: words.milkTeaMode },
+            { value: "black-tea", label: words.blackTeaMode },
+          ]}
           value={this.state.mode}
           choose={(value) => {
             this.setState({
@@ -131,24 +139,16 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <RecipeChoice
-          label="Induction hob model"
-          items={HOBS}
+        <AuthorHobChoice
           value={this.state.hob}
-          choose={(v) => {
-            this.setState({
-              hob:
-                v === "vollrath" ||
-                v === "panasonic-kz-ck1402" ||
-                v === "rinnai-rsb-150pj"
-                  ? v
-                  : "maruzen",
-            });
-          }}
+          choose={(hob) => this.setState({ hob })}
         />
         <RecipeChoice
-          label="Tea leaf selection"
-          items={TEAS}
+          label={words.teaLeaf}
+          items={[
+            { value: "assam", label: m.teas.assam },
+            { value: "ctc", label: m.teas.ctc },
+          ]}
           value={this.state.tea}
           choose={(value) => {
             const tea = value === "ctc" ? "ctc" : "assam";
@@ -159,7 +159,7 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
           }}
         />
         <label>
-          Ginger simmer duration (s)
+          {m.simmer}
           <input
             type="number"
             min={360}
@@ -172,7 +172,7 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
           />
         </label>
         <label>
-          Tea steep / simmer duration (s)
+          {m.steep}
           <input
             type="number"
             min={120}
@@ -192,11 +192,18 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
               this.setState({ initialDirtyPan: e.currentTarget.checked })
             }
           />
-          Start with one dirty pan requiring sink wash before extraction
+          {m.dirtyPan}
         </label>
         <RecipeChoice
-          label="Process & pan-staging check"
-          items={CHECKS}
+          label={words.panStagingCheck}
+          items={[
+            { value: "none", label: m.normalRun },
+            {
+              value: "dropped-pan-recovery",
+              label: words.droppedPanRecovery,
+            },
+            { value: "late-straining-hold", label: words.lateStrainingHold },
+          ]}
           value={this.state.check}
           choose={(v) => {
             this.setState({
@@ -207,9 +214,7 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <button type="submit">Prepare Ginger Tea 3D station</button>
-        <p role="status">{this.state.notice}</p>
-      </form>
+      </RecipeAuthorForm>
     );
   }
 }

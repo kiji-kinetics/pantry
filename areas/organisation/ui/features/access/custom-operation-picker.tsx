@@ -3,6 +3,8 @@ import React from "react";
 import { readCustomConnectorCatalog, readCustomConnectorDetail, type CustomConnectorDetail } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/custom-connector-api";
 import type { CustomConnectorSummary } from "@kiji-kinetics/control-api/portal/custom-connectors";
 import { isRecord } from "@kiji-kinetics/std";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
 
 export type CustomConnectorAccessHandoff = Readonly<{
   connectorId: string;
@@ -46,6 +48,7 @@ type PickerProps = Readonly<{
 }>;
 
 export function CustomOperationPicker(props: PickerProps): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES).connector;
   const [catalog, setCatalog] = React.useState<CatalogState>({
     kind: "loading",
   });
@@ -72,12 +75,12 @@ export function CustomOperationPicker(props: PickerProps): React.ReactNode {
     props.initial?.operationId,
   ]);
   if (catalog.kind === "loading")
-    return <p role="status">Loading connector accounts…</p>;
+    return <p role="status">{messages.loadingAccounts}</p>;
   if (catalog.kind === "failed") return <p role="alert">{catalog.message}</p>;
   return (
     <div className="access35-dialog-steps">
       <div>
-        <label htmlFor="custom-grant-account">3. Connector account</label>
+        <label htmlFor="custom-grant-account">{messages.account}</label>
         <Select.Root
           required
           items={catalog.accounts.map(accountItem)}
@@ -85,25 +88,23 @@ export function CustomOperationPicker(props: PickerProps): React.ReactNode {
           onValueChange={chooseAccount.bind(null, setAccountId, props.change)}
         >
           <Select.Trigger id="custom-grant-account">
-            <Select.Value placeholder="Select a connected account" />
+            <Select.Value placeholder={messages.selectAccount} />
           </Select.Trigger>
           <Select.Popup>{catalog.accounts.map(renderAccount)}</Select.Popup>
         </Select.Root>
       </div>
       {catalog.accounts.length === 0 ? (
-        <p role="status">
-          Connect and enable a custom connector account before granting access.
-        </p>
+        <p role="status">{messages.enableFirst}</p>
       ) : null}
       {operations.kind === "loading" ? (
-        <p role="status">Loading reviewed operations…</p>
+        <p role="status">{messages.loadingOperations}</p>
       ) : null}
       {operations.kind === "failed" ? (
         <p role="alert">{operations.message}</p>
       ) : null}
       {operations.kind === "ready" ? (
         <div>
-          <label htmlFor="custom-grant-operation">4. Operation</label>
+          <label htmlFor="custom-grant-operation">{messages.operation}</label>
           <Select.Root
             required
             items={operations.operations.map(operationItem)}
@@ -115,7 +116,7 @@ export function CustomOperationPicker(props: PickerProps): React.ReactNode {
             )}
           >
             <Select.Trigger id="custom-grant-operation">
-              <Select.Value placeholder="Select an operation" />
+              <Select.Value placeholder={messages.selectOperation} />
             </Select.Trigger>
             <Select.Popup>
               {operations.operations.map(renderOperation)}
@@ -123,22 +124,19 @@ export function CustomOperationPicker(props: PickerProps): React.ReactNode {
           </Select.Root>
           {operations.operations.length === 0 ? (
             <p role="status">
-              This account has no approved{" "}
-              {props.capabilityId === "custom_connector.read"
-                ? "read"
-                : "write"}{" "}
-              operations.
+              {messages.noOperations(
+                props.capabilityId === "custom_connector.write",
+              )}
             </p>
           ) : null}
         </div>
       ) : null}
       {props.selection === null ? null : (
         <p className="access35-dialog-review">
-          Access covers this operation on this account at version{" "}
-          {props.selection.definitionRevision}.
-          {props.capabilityId === "custom_connector.write"
-            ? " Every write requires approval. The capability must also be enabled in Access policy."
-            : " The capability must also be enabled in Access policy."}
+          {messages.covers(
+            props.selection.definitionRevision,
+            props.capabilityId === "custom_connector.write",
+          )}
         </p>
       )}
     </div>
@@ -171,7 +169,7 @@ function receiveCatalog(
         accounts.push({
           connectorId: connector.connectorId,
           integrationAccountId: account.integrationAccountId,
-          label: `${account.displayName} · ${connector.name ?? "Custom connector"}`,
+          label: `${account.displayName} · ${connector.name ?? accessMessages().connector.customConnector}`,
         });
     }
   }
@@ -184,8 +182,7 @@ function failCatalog(
   if (!signal.aborted)
     setCatalog({
       kind: "failed",
-      message:
-        "Connector accounts could not be loaded. Close this dialog and try again.",
+      message: accessMessages().connector.accountsFailed,
     });
 }
 function matchesAccount(id: string, account: AccountChoice): boolean {
@@ -300,8 +297,7 @@ function failOperations(
   if (!signal.aborted)
     setOperations({
       kind: "failed",
-      message:
-        "Reviewed operations could not be loaded. Select the account again to retry.",
+      message: accessMessages().connector.operationsFailed,
     });
 }
 

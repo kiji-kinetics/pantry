@@ -1,5 +1,8 @@
 import React from "react";
 import { changeDraftSharedThread, readDraftSharedThread } from "./requests";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { DESCRIPTION_DRAFT_MESSAGES } from "./description-draft-messages";
 
 type SharedThreadState =
   | Readonly<{ kind: "loading" }>
@@ -13,17 +16,18 @@ export function SlackThreadControl(props: Readonly<{
 }>): React.ReactNode {
   const [state, setState] = React.useState<SharedThreadState>({ kind: "loading" });
   const id = React.useId();
+  const text = useMessages(DESCRIPTION_DRAFT_MESSAGES).slack;
   React.useEffect(loadSharedThread.bind(null, props.path, setState), [props.path]);
-  if (state.kind === "loading") return <p>Loading Slack authoring…</p>;
-  return <section className="description-draft-reference collaboration-slack-thread" aria-label="Slack authoring">
+  if (state.kind === "loading") return <p>{text.loading}</p>;
+  return <section className="description-draft-reference collaboration-slack-thread" aria-label={text.label}>
     {state.threadUrl !== null
-      ? <p><a href={state.threadUrl} target="_blank" rel="noreferrer">Connected Slack thread</a></p>
+      ? <p><a href={state.threadUrl} target="_blank" rel="noreferrer">{text.connected}</a></p>
       : null}
     <details>
-      <summary>{state.threadUrl === null ? "Connect a Slack thread" : "Change the Slack thread"}</summary>
+      <summary>{state.threadUrl === null ? text.connect : text.change}</summary>
       <p>{props.description}</p>
       <form className="stacked-form" onSubmit={saveSharedThread.bind(null, props.path, state.threadUrl, setState)}>
-        <label htmlFor={id}>Slack thread link</label>
+        <label htmlFor={id}>{text.link}</label>
         <input
           id={id}
           name="threadUrl"
@@ -33,11 +37,11 @@ export function SlackThreadControl(props: Readonly<{
         />
         <div className="description-draft-editor-footer">
           <button type="submit" name="action" value="connect" disabled={state.kind === "saving"}>
-            Connect and share with collaborators
+            {text.connectAndShare}
           </button>
           {state.threadUrl !== null
             ? <button type="submit" name="action" value="disconnect" className="secondary" disabled={state.kind === "saving"}>
-                Disconnect thread
+                {text.disconnect}
               </button>
             : null}
         </div>
@@ -72,7 +76,7 @@ async function readSharedThread(
       request.setState({
         kind: "failed",
         threadUrl: null,
-        message: "Slack authoring setup requires an owner or admin. Refresh to retry.",
+        message: slackText().needsAdmin,
       });
     }
   }
@@ -93,7 +97,7 @@ async function saveSharedThread(
     setState({
       kind: "failed",
       threadUrl,
-      message: "Paste the link to a Slack thread where Sous Chef has already replied.",
+      message: slackText().paste,
     });
     return;
   }
@@ -108,7 +112,11 @@ async function saveSharedThread(
     setState({
       kind: "failed",
       threadUrl,
-      message: "Could not save. Use a thread from this workspace’s connected Slack channel, and sign in as an owner or admin.",
+      message: slackText().notSaved,
     });
   }
+}
+
+function slackText() {
+  return DESCRIPTION_DRAFT_MESSAGES[portalLanguage()].slack;
 }

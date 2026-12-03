@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import { accountInvitationHref } from "@kiji-kinetics/area-organisation/ui/pages/account-invitation-link";
 import { setUpMailbox } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/turn-on";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { IntegrationDetailReadContext, IntegrationDetailRouteData, IntegrationsCommand, IntegrationsCommandResult, IntegrationsRouteData, WorkspaceSettingsCommand, WorkspaceSettingsRouteData, WorkspaceSettingsCommandResult } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { OrganisationCodexConnection, OrganisationInferenceSelection } from "@kiji-kinetics/control-api/portal/settings";
 import {
@@ -628,6 +629,7 @@ export async function executeIntegrationsRoute(
         command.agent,
         command.turnOn,
         command.accepted,
+        portalLanguage(),
       );
       return { kind: "completed" };
     }

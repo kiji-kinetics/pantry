@@ -28,6 +28,9 @@ import { parseRehearsalFile } from "@kiji-kinetics/production-simulation/simulat
 import { MAX_EXPERIMENT_BYTES } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-experiment";
 import { verifyProductionSource } from "./workspace-runs-api.ts";
 import type { ProductionScenarioRead } from "./production-scenario-api.ts";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
 
 type ProductionFileWorkspace =
   | Readonly<{ kind: "local" }>
@@ -47,10 +50,9 @@ export async function prepareProductionFile(
   workspace: ProductionFileWorkspace,
   rackCase: "nominal" | "slip",
 ): Promise<Exclude<ProductionPending, { kind: "none" }>> {
-  if (session.data.kind !== "ready")
-    throw new Error("Prepare a run before importing a file.");
+  if (session.data.kind !== "ready") throw new Error(fileText().prepareFirst);
   if (new TextEncoder().encode(text).length > MAX_EXPERIMENT_BYTES)
-    throw new Error("Choose a file within the recording size limit.");
+    throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
   const raw: unknown = JSON.parse(text);
   const kind = isRecord(raw) ? (raw.kind ?? null) : null;
   const from = session.data;
@@ -61,9 +63,7 @@ export async function prepareProductionFile(
     (kind === "bakery-production-workcells" && rehearsal)
   )
     throw new Error(
-      rehearsal
-        ? "Open production runs from Multi-batch + robot."
-        : "Open rehearsal runs from Multi-tray rehearsal.",
+      rehearsal ? fileText().productionRuns : fileText().rehearsalRuns,
     );
   let imported;
   let procedure: CompiledProcedure | null = null;
@@ -89,9 +89,7 @@ export async function prepareProductionFile(
     imported = opened.plan;
     if (imported.source.kind === "shared") {
       if (workspace.kind !== "connected")
-        throw new Error(
-          "Open this shared production file in its workspace to verify its scenario.",
-        );
+        throw new Error(fileText().sharedFile);
       procedure = await verifyProductionSource(
         imported,
         workspace.organisationId,
@@ -100,9 +98,7 @@ export async function prepareProductionFile(
     }
   } else if (rehearsal && kind === null) {
     if (session.readOnly.length > 0)
-      throw new Error(
-        "Start a new rehearsal from this conversion before adding a request.",
-      );
+      throw new Error(fileText().conversionRequest);
     const request = parsePhysicsRequest(text);
     if (request.kind === "rejected") throw new Error(request.message);
     const input = compileWorkcellInput(request.request, "0", "cold-cell-1");
@@ -120,7 +116,7 @@ export async function prepareProductionFile(
     imported = edited.plan;
   } else {
     if (session.operationId === null)
-      throw new Error("Choose a native operation first.");
+      throw new Error(fileText().chooseOperation);
     const handoff =
       rehearsal &&
       (kind === "bakery-physics-handoff" ||
@@ -135,7 +131,7 @@ export async function prepareProductionFile(
       throw new Error(
         parsed.kind === "rejected"
           ? parsed.message
-          : "Choose a native recording for this operation.",
+          : fileText().chooseRecording,
       );
     const match = acceptProductionRecording(
       plan,
@@ -182,20 +178,53 @@ function plannedSkill(
 }
 
 export type BakeryExportKind = "run" | "request" | "recording" | "handoff";
+const FILE_TEXT = defineMessages({
+  en: {
+    prepareFirst: "Prepare a run before importing a file.",
+    productionRuns: "Open production runs from Multi-batch + robot.",
+    rehearsalRuns: "Open rehearsal runs from Multi-tray rehearsal.",
+    sharedFile:
+      "Open this shared production file in its workspace to verify its scenario.",
+    conversionRequest:
+      "Start a new rehearsal from this conversion before adding a request.",
+    chooseOperation: "Choose a native operation first.",
+    chooseRecording: "Choose a native recording for this operation.",
+    prepareExport: "Prepare a run before exporting.",
+    conversionSave:
+      "Start a new rehearsal from this conversion before saving it in the current format.",
+    noFile: "The selected operation has no accepted file of that kind.",
+  },
+  ja: {
+    prepareFirst: "ファイルを読み込む前に、実行を準備してください。",
+    productionRuns: "製造の実行は「複数バッチ + ロボット」から開きます。",
+    rehearsalRuns: "リハーサルの実行は「複数天板のリハーサル」から開きます。",
+    sharedFile:
+      "シナリオを確かめるには、この共有の製造ファイルをそのワークスペースで開いてください。",
+    conversionRequest:
+      "リクエストを追加する前に、この変換から新しいリハーサルを始めてください。",
+    chooseOperation: "まずネイティブ操作を選んでください。",
+    chooseRecording: "この操作のネイティブの記録を選んでください。",
+    prepareExport: "書き出す前に、実行を準備してください。",
+    conversionSave:
+      "現在の形式で保存する前に、この変換から新しいリハーサルを始めてください。",
+    noFile: "選んだ操作には、その種類の受け入れたファイルがありません。",
+  },
+});
+
+function fileText(): (typeof FILE_TEXT)["en"] {
+  return FILE_TEXT[portalLanguage()];
+}
+
 export type BakeryExportFile = Readonly<{ name: string; text: string }>;
 
 export function exportProductionFile(
   session: ProductionSession,
   kind: BakeryExportKind,
 ): BakeryExportFile {
-  if (session.data.kind !== "ready")
-    throw new Error("Prepare a run before exporting.");
+  if (session.data.kind !== "ready") throw new Error(fileText().prepareExport);
   const plan = session.data.plan;
   if (kind === "run") {
-    if (session.readOnly.length > 0)
-      throw new Error(
-        "Start a new rehearsal from this conversion before saving it in the current format.",
-      );
+    if (session.readOnly.length > 0) throw new Error(fileText().conversionSave);
     return plan.procedure === "rehearsal"
       ? {
           name: "bakery-rehearsal-run.json",
@@ -209,8 +238,7 @@ export function exportProductionFile(
   const operation = plan.operations.find(
     operationWithId.bind(null, session.operationId),
   );
-  if (operation === undefined)
-    throw new Error("Choose a native operation first.");
+  if (operation === undefined) throw new Error(fileText().chooseOperation);
   const prefix = operation.id.replaceAll(":", "-");
   if (kind === "request")
     return {
@@ -231,7 +259,7 @@ export function exportProductionFile(
       name: `${prefix}-recording.json`,
       text: JSON.stringify(operation.attempt.recording, null, 2),
     };
-  throw new Error("The selected operation has no accepted file of that kind.");
+  throw new Error(fileText().noFile);
 }
 
 function operationWithId(

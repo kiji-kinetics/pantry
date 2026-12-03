@@ -8,10 +8,12 @@ import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { preloadRobotVisual } from "../workflow-simulator/spatial/physics-robot-visual";
 import { prepareRecipe, RecipeChoice } from "./shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "../workflow-simulator/simulator-words";
 import {
-  SPANNER_MODE_ITEMS,
   SPANNER_ROBOT_ITEMS,
-  SPANNER_SCENARIO_ITEMS,
+  ovenRouteText,
   preparePersistentOvenRoute,
   spannerRobotShortLabel,
   type SpannerLaunchRequest,
@@ -22,14 +24,62 @@ import {
 
 type BatchCountOption = "1" | "2" | "3";
 
-const BATCH_COUNT_ITEMS: readonly Readonly<{
-  value: BatchCountOption;
-  label: string;
-}>[] = [
-  { value: "1", label: "1 batch · 1 tray (fastest)" },
-  { value: "2", label: "2 batches · 1 tray each" },
-  { value: "3", label: "3 batches · 1 tray each" },
-];
+type BatchItem = Readonly<{ value: BatchCountOption; label: string }>;
+
+const MESSAGES = defineMessages({
+  en: {
+    batchItems: [
+      { value: "1", label: "1 batch · 1 tray (fastest)" },
+      { value: "2", label: "2 batches · 1 tray each" },
+      { value: "3", label: "3 batches · 1 tray each" },
+    ] as readonly BatchItem[],
+    noFit: "The current bakery inputs do not fit this spanner-oven cell.",
+    preparing: (robot: string) =>
+      `Preparing persistent MBCO-4ME spanner-oven cell (${robot})…`,
+    name: (robot: string) => `MBCO-4ME spanner oven · ${robot}`,
+    note: (robot: string) =>
+      `One shared Maruzen MBCO-4ME spanner-oven cell (${robot}) with 400 × 300 mm tray loading, retrieval, and cooling-rack transfer.`,
+    notPrepared: "The spanner-oven cell could not be prepared.",
+    transfer: "Live 3D cobot transfer (MBCO-4ME)",
+    transferHeading: "Live 3D cobot transfer · MBCO-4ME",
+    transferLead:
+      "Runs the hardened Plan 24 overhead spanner controller in browser MuJoCo on a 400 × 300 mm baking tray, Maruzen MBCO-4ME Rail #2, and cooling rack.",
+    cycle: "Cycle ",
+    run: (robot: string) => `Run ${robot} in browser`,
+    bake: "Persistent MBCO-4ME oven bake",
+    bakeHeading: (robot: string) => `Persistent cobot bake run · ${robot}`,
+    bakeLead:
+      "Opens one live persistent spanner-oven cell on the production scheduler: baker staging, cobot oven loading, bake, retrieval, cooling-rack transfer, and live contact evidence.",
+    batches: "Batches ",
+    prepare: "Prepare persistent oven bake",
+  },
+  ja: {
+    batchItems: [
+      { value: "1", label: "1バッチ · 天板1枚 (最速)" },
+      { value: "2", label: "2バッチ · 各天板1枚" },
+      { value: "3", label: "3バッチ · 各天板1枚" },
+    ],
+    noFit: "現在のベーカリーの条件は、このスパナーオーブンのセルに合いません。",
+    preparing: (robot) =>
+      `MBCO-4ME スパナーオーブンのセル (${robot}) を準備中…`,
+    name: (robot) => `MBCO-4ME スパナーオーブン · ${robot}`,
+    note: (robot) =>
+      `共有の Maruzen MBCO-4ME スパナーオーブンのセル1つ (${robot})。400 × 300 mm の天板の投入、取り出し、冷却ラックへの移動をします。`,
+    notPrepared: "スパナーオーブンのセルを準備できませんでした。",
+    transfer: "ライブ3Dの協働ロボットの移動 (MBCO-4ME)",
+    transferHeading: "ライブ3Dの協働ロボットの移動 · MBCO-4ME",
+    transferLead:
+      "検証済みの Plan 24 頭上スパナーの制御を、ブラウザーの MuJoCo で実行します。対象は 400 × 300 mm の天板、Maruzen MBCO-4ME の Rail #2、冷却ラックです。",
+    cycle: "サイクル ",
+    run: (robot) => `${robot} をブラウザーで実行`,
+    bake: "MBCO-4ME オーブンの焼成の実行",
+    bakeHeading: (robot) => `協働ロボットの焼成の実行 · ${robot}`,
+    bakeLead:
+      "製造のスケジューラーで、スパナーオーブンのセルを1つ開きます: ベーカーの準備、協働ロボットのオーブン投入、焼成、取り出し、冷却ラックへの移動、ライブの接触データ。",
+    batches: "バッチ数 ",
+    prepare: "オーブンの焼成を準備",
+  },
+});
 
 type Props = Readonly<{
   settings: Settings;
@@ -114,17 +164,13 @@ export class SpannerOvenCobotAuthor extends React.Component<Props, State> {
       traysPerBatch: 1,
     });
     if (settings.kind !== "valid") {
-      this.setState({
-        notice: "The current bakery inputs do not fit this spanner-oven cell.",
-      });
+      this.setState({ notice: MESSAGES[portalLanguage()].noFit });
       return;
     }
     const robot = this.state.robot;
     const shortName = spannerRobotShortLabel(robot);
-    this.setState({
-      preparing: true,
-      notice: `Preparing persistent MBCO-4ME spanner-oven cell (${shortName})…`,
-    });
+    const text = MESSAGES[portalLanguage()];
+    this.setState({ preparing: true, notice: text.preparing(shortName) });
     await prepareRecipe(
       {
         mounted: () => this.mounted,
@@ -139,8 +185,8 @@ export class SpannerOvenCobotAuthor extends React.Component<Props, State> {
       () =>
         preparePersistentOvenRoute({
           id: `production-${crypto.randomUUID()}`,
-          name: `MBCO-4ME spanner oven · ${shortName}`,
-          note: `One shared Maruzen MBCO-4ME spanner-oven cell (${ROBOTS[robot].label}) with 400 × 300 mm tray loading, retrieval, and cooling-rack transfer.`,
+          name: text.name(shortName),
+          note: text.note(ROBOTS[robot].label),
           procedureId:
             this.props.procedure?.reference.entityId ??
             "spanner-oven-cobot-demo",
@@ -153,68 +199,62 @@ export class SpannerOvenCobotAuthor extends React.Component<Props, State> {
           fixture: "spanner-oven-rack",
           robot,
         }),
-      "The spanner-oven cell could not be prepared.",
+      text.notPrepared,
     );
   }
 
   render(): React.ReactNode {
     const robotLabel = ROBOTS[this.state.robot].label;
+    const text = MESSAGES[portalLanguage()];
+    const route = ovenRouteText();
     return (
       <div className="production-subview-stack">
         <form
-          aria-label="Live 3D cobot transfer (MBCO-4ME)"
+          aria-label={text.transfer}
           onSubmit={this.launchViewer.bind(this)}
         >
-          <h3>Live 3D cobot transfer · MBCO-4ME</h3>
-          <p>
-            Runs the hardened Plan 24 overhead spanner controller in browser
-            MuJoCo on a 400 × 300 mm baking tray, Maruzen MBCO-4ME Rail #2, and
-            cooling rack.
-          </p>
+          <h3>{text.transferHeading}</h3>
+          <p>{text.transferLead}</p>
           <fieldset disabled={this.state.preparing}>
             <RecipeChoice
-              label="Cobot arm "
+              label={`${route.cobotArm} `}
               items={SPANNER_ROBOT_ITEMS}
               value={this.state.robot}
               choose={this.chooseRobot.bind(this)}
             />
             <RecipeChoice
-              label="Cycle "
-              items={SPANNER_MODE_ITEMS}
+              label={text.cycle}
+              items={route.modes}
               value={this.state.mode}
               choose={this.chooseMode.bind(this)}
             />
             {this.state.mode === "transfer" && (
               <RecipeChoice
-                label="Scenario "
-                items={SPANNER_SCENARIO_ITEMS}
+                label={`${SIMULATOR_WORDS[portalLanguage()].scenario} `}
+                items={route.scenarios}
                 value={this.state.scenario}
                 choose={this.chooseScenario.bind(this)}
               />
             )}
             <button type="submit" className="production-primary">
-              Run {spannerRobotShortLabel(this.state.robot)} in browser
+              {text.run(spannerRobotShortLabel(this.state.robot))}
             </button>
           </fieldset>
         </form>
         <form
-          aria-label="Persistent MBCO-4ME oven bake"
+          aria-label={text.bake}
           onSubmit={this.preparePersistentBake.bind(this)}
         >
-          <h3>Persistent cobot bake run · {robotLabel}</h3>
-          <p>
-            Opens one live persistent spanner-oven cell on the production
-            scheduler: baker staging, cobot oven loading, bake, retrieval,
-            cooling-rack transfer, and live contact evidence.
-          </p>
+          <h3>{text.bakeHeading(robotLabel)}</h3>
+          <p>{text.bakeLead}</p>
           <fieldset disabled={this.state.preparing}>
             <RecipeChoice
-              label="Batches "
-              items={BATCH_COUNT_ITEMS}
+              label={text.batches}
+              items={text.batchItems}
               value={this.state.batches}
               choose={this.chooseBatches.bind(this)}
             />
-            <button type="submit">Prepare persistent oven bake</button>
+            <button type="submit">{text.prepare}</button>
           </fieldset>
           <p role="status">{this.state.notice}</p>
         </form>

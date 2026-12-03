@@ -1,6 +1,11 @@
 import React from "react";
 import { errorMessage } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_MESSAGES } from "../recipe-messages";
+import { authorHobItems, RECIPE_VIEW_WORDS } from "../recipe-view-words";
+import { inductionHob, type InductionHob } from "./induction-hob";
 
 type Choice<Value extends string> = Readonly<{ value: Value; label: string }>;
 
@@ -60,7 +65,7 @@ export async function prepareRecipe<Source>(
     failed(notice: string): void;
   }>,
   prepare: () => Promise<Prepared<Source>>,
-  fallback = "The recipe could not be prepared.",
+  fallback = RECIPE_MESSAGES[portalLanguage()].form.notPrepared,
 ): Promise<void> {
   try {
     const result = await prepare();
@@ -90,6 +95,7 @@ export function RecipeScenarioForm(
     children: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES).form;
   return (
     <form
       aria-label={props.label}
@@ -99,8 +105,82 @@ export function RecipeScenarioForm(
       }}
     >
       {props.children}
-      <button type="submit">{props.submit ?? "Apply scenario"}</button>
+      <button type="submit">{props.submit ?? messages.apply}</button>
       <p role="status">{props.notice}</p>
     </form>
+  );
+}
+
+/** The words of a recipe author's frame. */
+export type AuthorText = Readonly<{
+  /** The form's name for a screen reader. */
+  label: string;
+  heading?: string;
+  notes: readonly React.ReactNode[];
+  /** The name of the fieldset, when the form has one. */
+  legend?: string;
+  prepare: React.ReactNode;
+}>;
+
+/**
+ * The frame of a recipe author: its name for a screen reader, an optional
+ * heading, its notes, its fields, the prepare button and the status line.
+ * With `fieldset`, the fields and the button sit in a fieldset, which
+ * `busy` disables while a preparation runs.
+ */
+export function RecipeAuthorForm(
+  props: Readonly<{
+    text: AuthorText;
+    fieldset?: boolean;
+    busy?: boolean;
+    /** The status line; a form without one leaves it out. */
+    notice?: string;
+    submit(event: React.FormEvent<HTMLFormElement>): void;
+    children: React.ReactNode;
+  }>,
+): React.ReactNode {
+  const { text } = props;
+  const fields = (
+    <>
+      {props.children}
+      <button type="submit">{text.prepare}</button>
+    </>
+  );
+  return (
+    <form aria-label={text.label} onSubmit={props.submit}>
+      {text.heading !== undefined && <h3>{text.heading}</h3>}
+      {text.notes.map((note, index) => (
+        <p key={index}>{note}</p>
+      ))}
+      {props.fieldset !== true ? (
+        fields
+      ) : (
+        <fieldset disabled={props.busy}>
+          {text.legend !== undefined && <legend>{text.legend}</legend>}
+          {fields}
+        </fieldset>
+      )}
+      {props.notice !== undefined && <p role="status">{props.notice}</p>}
+    </form>
+  );
+}
+
+/** The hob choice of a recipe author. */
+export function AuthorHobChoice(
+  props: Readonly<{
+    /** The field's name; "Induction hob model" when none. */
+    label?: string;
+    value: InductionHob;
+    choose(hob: InductionHob): void;
+  }>,
+): React.ReactNode {
+  const words = useMessages(RECIPE_VIEW_WORDS);
+  return (
+    <RecipeChoice
+      label={props.label ?? words.inductionHobModel}
+      items={authorHobItems(words)}
+      value={props.value}
+      choose={(value) => props.choose(inductionHob(value))}
+    />
   );
 }

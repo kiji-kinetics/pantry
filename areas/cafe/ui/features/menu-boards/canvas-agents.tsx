@@ -6,6 +6,9 @@ import type {
   CollaborationAgentColorKey,
 } from "@kiji-kinetics/collaboration";
 import type { MenuBoardElement, MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./canvas-agents.css";
 
 /**
@@ -32,16 +35,58 @@ export type CanvasAgentMark = Readonly<{
   label: string;
 }>;
 
-const VERBS: Readonly<Record<CollaborationAgentAction["kind"], string>> = {
-  create: "placing",
-  move: "moving",
-  resize: "resizing",
-  text: "writing",
-  style: "styling",
-  remove: "removing",
-  comment: "commenting on",
-  history: "changing the history of",
-};
+const MESSAGES = defineMessages({
+  en: {
+    /** What an agent does to its target, as the tag on the canvas says it. */
+    actions: {
+      create: (target: string) => `placing ${target}`,
+      move: (target: string) => `moving ${target}`,
+      resize: (target: string) => `resizing ${target}`,
+      text: (target: string) => `writing ${target}`,
+      style: (target: string) => `styling ${target}`,
+      remove: (target: string) => `removing ${target}`,
+      comment: (target: string) => `commenting on ${target}`,
+      history: (target: string) => `changing the history of ${target}`,
+    } satisfies Record<
+      CollaborationAgentAction["kind"],
+      (target: string) => string
+    >,
+    /** A target with no name of its own. */
+    targets: {
+      text: "a text",
+      element: "an element",
+      menuName: "the menu's name",
+      menu: "the menu",
+    },
+    generating: "Generating …",
+    /** The agents' actions, in words, for a screen reader. */
+    status: (marks: readonly Readonly<{ name: string; label: string }>[]) =>
+      marks.map((mark) => `${mark.name}, AI agent: ${mark.label}.`).join(" "),
+  },
+  ja: {
+    actions: {
+      create: (target) => `${target}を配置中`,
+      move: (target) => `${target}を移動中`,
+      resize: (target) => `${target}のサイズを変更中`,
+      text: (target) => `${target}を入力中`,
+      style: (target) => `${target}のスタイルを変更中`,
+      remove: (target) => `${target}を削除中`,
+      comment: (target) => `${target}にコメント中`,
+      history: (target) => `${target}の履歴を変更中`,
+    },
+    targets: {
+      text: "テキスト",
+      element: "要素",
+      menuName: "メニュー名",
+      menu: "メニュー",
+    },
+    generating: "生成中…",
+    status: (marks) =>
+      marks
+        .map((mark) => `${mark.name}（AIエージェント）：${mark.label}。`)
+        .join(""),
+  },
+});
 
 const CURSORS: Readonly<Record<CollaborationAgentAction["kind"], LucideIcon>> = {
   create: Crosshair,
@@ -62,8 +107,10 @@ export function canvasAgentMarks(
   activities: readonly CollaborationAgentActivity[],
   elements: readonly MenuBoardElement[],
   rects: ReadonlyMap<string, MenuBoardRect>,
-  names: Readonly<Record<MenuBoardElement["kind"], string>>,
+  language: Language,
 ): CanvasAgentMark[] {
+  const messages = MESSAGES[language];
+  const names = MENU_BOARD_MESSAGES[language].elementNames;
   return activities.flatMap((activity) => {
     const action = activity.action;
     if (action === undefined) return [];
@@ -86,7 +133,7 @@ export function canvasAgentMarks(
       action,
       target,
       outlines,
-      label: `${VERBS[action.kind]} ${targetName(action, element, names)}`,
+      label: messages.actions[action.kind](targetName(action, element, names, messages.targets)),
     }];
   });
 }
@@ -95,12 +142,13 @@ function targetName(
   action: CollaborationAgentAction,
   element: MenuBoardElement | undefined,
   names: Readonly<Record<MenuBoardElement["kind"], string>>,
+  targets: (typeof MESSAGES)["en"]["targets"],
 ): string {
   // A new element that the model still writes has no ID yet.
   if (action.elementIds.length === 0 && action.kind === "create")
-    return action.field === "text" ? "a text" : "an element";
-  if (action.elementIds.length === 0) return action.field === "title" ? "the menu's name" : "the menu";
-  if (element === undefined) return action.field === "text" ? "a text" : "an element";
+    return action.field === "text" ? targets.text : targets.element;
+  if (action.elementIds.length === 0) return action.field === "title" ? targets.menuName : targets.menu;
+  if (element === undefined) return action.field === "text" ? targets.text : targets.element;
   const detail = elementDetail(element).trim();
   const name = detail.length === 0 ? names[element.kind] : detail;
   return name.length > 28 ? `${name.slice(0, 27)}…` : name;
@@ -164,6 +212,7 @@ export function CanvasAgents(props: Readonly<{
  * it exists, or the place where a move or a resize puts its element.
  */
 function GhostBox(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { mark } = props;
   const rect = ghostRect(mark);
   if (rect === null) return null;
@@ -179,7 +228,7 @@ function GhostBox(props: Readonly<{ mark: CanvasAgentMark; inverse: number }>): 
     {text === undefined || text.length === 0
       ? created ? <span className="menu-canvas-agent-generating" style={{ transform: `scale(${props.inverse})` }}>
         <Sparkles size={12} aria-hidden="true" />
-        Generating …
+        {messages.generating}
       </span> : null
       : <DraftLetters text={text} />}
   </div>;
@@ -373,7 +422,8 @@ export function agentsOnElement(marks: readonly CanvasAgentMark[], elementId: st
 
 /** The agents' actions, in words, for a screen reader. */
 export function CanvasAgentStatus(props: Readonly<{ marks: readonly CanvasAgentMark[] }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return <p className="visually-hidden" role="status">
-    {props.marks.map((mark) => `${mark.name}, AI agent: ${mark.label}.`).join(" ")}
+    {messages.status(props.marks)}
   </p>;
 }

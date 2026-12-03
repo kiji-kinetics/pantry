@@ -11,11 +11,14 @@ import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { MutationLedger } from "@kiji-kinetics/control/portal/mutation-state";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
-  BLOCKER_COPY,
   isActiveIntegrationAccount,
   isSlackAccount,
   mutationBlocked,
 } from "./settings-support";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { AI_ACCOUNT_MESSAGES, aiSourceLabel } from "./ai-account";
 import type { CommerceSystem, SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { IntegrationAccount, OrganisationCodexConnection, OrganisationInferenceSelection, ReadinessAssessment } from "@kiji-kinetics/control-api/portal/settings";
 import {
@@ -23,6 +26,150 @@ import {
   renderActivationProjection,
   renderApprovalAuthenticationReports,
 } from "./slack";
+
+const MESSAGES = defineMessages({
+  en: {
+    readyToStart: "Ready to start",
+    readyDetail:
+      "Owner, connected services, and Slack updates all check out. Activate this workspace to start operating.",
+    recheckingReadiness: "Rechecking readiness…",
+    activateWorkspace: "Activate workspace",
+    setUpWorkspace: "Set up your workspace",
+    setUpDetail:
+      "Kiji Pantry checks that an owner is assigned, connected services work, and a Slack channel is ready for team updates.",
+    stepsDone: (done: number, total: number) => `${done} of ${total} done`,
+    ownerCompletes: "An owner or admin completes these steps.",
+    done: "Done",
+    /** The steps of the setup, in their order. */
+    steps: {
+      inference: {
+        title: "Choose your AI account",
+        detail: "Your Claude or ChatGPT plan, an API key, or Kiji AI.",
+        action: "Choose AI account",
+      },
+      commerce: {
+        title: "Choose your commerce system",
+        detail: "Products, stock, and orders come from here.",
+        action: "Choose commerce system",
+      },
+      slack: {
+        title: "Connect Slack",
+        detail:
+          "Kiji Pantry sends approval requests and team updates through Slack.",
+        action: "Connect Slack",
+      },
+      channel: {
+        title: "Choose a Slack channel",
+        detail: "Where updates and approval requests go.",
+        action: "Choose a channel",
+      },
+      updates: {
+        title: "Save your Slack update settings",
+        detail: "Confirms what Kiji Pantry posts, and where.",
+        action: "Save settings",
+      },
+    },
+    /** Why a step waits for an earlier one. */
+    waits: { needsSlack: "Needs Slack", needsChannel: "Needs a channel" },
+    checksEverything: "Kiji Pantry checks everything",
+    checkingNow: "Checking now…",
+    runsOnItsOwn: "Runs on its own once the steps above are done.",
+    automatic: "Automatic",
+    unknownBlocker:
+      "A readiness check reported a problem Kiji Pantry cannot name. It usually clears on the next recheck — contact support if it persists.",
+    openWorkspaceSettings: "Open workspace settings",
+    /**
+     * The readiness codes that the steps do not claim. A code with no entry
+     * never reaches the page: it is logged and toasted instead, so the
+     * checklist only shows sentences it can stand behind.
+     */
+    blockers: {
+      owner_missing: "Assign an active workspace owner.",
+      communication_connection_missing: "Connect Slack.",
+      communication_destination_missing: "Choose a Slack channel.",
+      commerce_system_missing: "Choose Kiji Checkout or Shopify.",
+      credential_unresolved: "Reconnect the affected service.",
+      webhook_unhealthy:
+        "Reconnect the affected service so updates can resume.",
+      policy_snapshot_missing: "Save your Slack update settings.",
+      cue_snapshot_missing: "Save your Slack update settings.",
+      readiness_not_evaluated:
+        "Kiji Pantry has not finished checking this workspace yet.",
+      environment_conflict:
+        "A connected service is a test account while this workspace runs live, or the reverse. Disconnect it, then reconnect with the matching account.",
+      placement_missing:
+        "Kiji Pantry needs to repair this workspace before it can start. Contact support if this persists.",
+    },
+  },
+  ja: {
+    readyToStart: "開始の準備ができました",
+    readyDetail:
+      "オーナー、接続したサービス、Slack の通知はすべて確認できました。このワークスペースを有効にして運用を始めてください。",
+    recheckingReadiness: "準備状況を再確認しています…",
+    activateWorkspace: "ワークスペースを有効にする",
+    setUpWorkspace: "ワークスペースを設定する",
+    setUpDetail:
+      "Kiji Pantry は、オーナーが決まっていること、接続したサービスが動くこと、チームへの通知用の Slack チャンネルがあることを確認します。",
+    stepsDone: (done, total) => `${total}件中${done}件完了`,
+    ownerCompletes: "これらの手順は、オーナーまたは管理者が行います。",
+    done: "完了",
+    steps: {
+      inference: {
+        title: "AIアカウントを選ぶ",
+        detail: "Claude か ChatGPT のプラン、APIキー、または Kiji AI です。",
+        action: "AIアカウントを選ぶ",
+      },
+      commerce: {
+        title: "販売システムを選ぶ",
+        detail: "商品、在庫、注文はここから取り込みます。",
+        action: "販売システムを選ぶ",
+      },
+      slack: {
+        title: "Slack を接続",
+        detail: "Kiji Pantry は Slack で承認の依頼とチームへの通知を送ります。",
+        action: "Slack を接続",
+      },
+      channel: {
+        title: "Slack チャンネルを選ぶ",
+        detail: "通知と承認の依頼の送り先です。",
+        action: "チャンネルを選ぶ",
+      },
+      updates: {
+        title: "Slack の通知設定を保存",
+        detail: "Kiji Pantry が何をどこに投稿するかを確定します。",
+        action: "設定を保存",
+      },
+    },
+    waits: { needsSlack: "Slack が必要", needsChannel: "チャンネルが必要" },
+    checksEverything: "Kiji Pantry がすべてを確認",
+    checkingNow: "確認しています…",
+    runsOnItsOwn: "上の手順が終わると、自動で実行します。",
+    automatic: "自動",
+    unknownBlocker:
+      "準備状況の確認で、Kiji Pantry が特定できない問題が見つかりました。通常は次の再確認で解消します。続く場合はサポートにお問い合わせください。",
+    openWorkspaceSettings: "ワークスペース設定を開く",
+    blockers: {
+      owner_missing: "有効なワークスペースのオーナーを決めてください。",
+      communication_connection_missing: "Slack を接続してください。",
+      communication_destination_missing: "Slack チャンネルを選んでください。",
+      commerce_system_missing: "Kiji Checkout か Shopify を選んでください。",
+      credential_unresolved: "問題のあるサービスを再接続してください。",
+      webhook_unhealthy:
+        "更新を再開するには、問題のあるサービスを再接続してください。",
+      policy_snapshot_missing: "Slack の通知設定を保存してください。",
+      cue_snapshot_missing: "Slack の通知設定を保存してください。",
+      readiness_not_evaluated:
+        "Kiji Pantry はこのワークスペースの確認をまだ終えていません。",
+      environment_conflict:
+        "このワークスペースは本番で動いていますが、接続したサービスがテスト用のアカウントです（またはその逆です）。接続を解除してから、合うアカウントで再接続してください。",
+      placement_missing:
+        "開始する前に、Kiji Pantry がこのワークスペースを修復する必要があります。続く場合はサポートにお問い合わせください。",
+    },
+  },
+});
+
+type ActivationMessages = (typeof MESSAGES)["en"];
+type BlockerCode = keyof ActivationMessages["blockers"];
 
 export function ActivationBand(props: {
   readonly onActivate: () => Promise<void>;
@@ -38,6 +185,7 @@ export function ActivationBand(props: {
   readonly canManage: boolean;
   readonly onOpenIntegration: (integrationId: string) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   if (props.organisationIsActive) return null;
   const readiness = props.readiness;
   const evaluating = mutationBlocked(props.mutations, { kind: "readiness" });
@@ -54,16 +202,13 @@ export function ActivationBand(props: {
             ✓
           </span>
           <div>
-            <h2 id="activation-title">Ready to start</h2>
-            <p>
-              Owner, connected services, and Slack updates all check out.
-              Activate this workspace to start operating.
-            </p>
+            <h2 id="activation-title">{messages.readyToStart}</h2>
+            <p>{messages.readyDetail}</p>
           </div>
         </div>
         {evaluating ? (
           <p className="readiness-evaluating" role="status">
-            Rechecking readiness…
+            {messages.recheckingReadiness}
           </p>
         ) : null}
         {props.canManage ? (
@@ -74,7 +219,7 @@ export function ActivationBand(props: {
               props.activation.kind === "running"
             }
           >
-            Activate workspace
+            {messages.activateWorkspace}
           </Button>
         ) : null}
         {renderActivationProjection(
@@ -125,9 +270,8 @@ export function ActivationBand(props: {
  * instead of vanishing from a shrinking list.
  */
 type SetupStep = {
-  readonly id: "inference" | "commerce" | "slack" | "channel" | "updates";
-  readonly title: string;
-  readonly detail: string;
+  /** The step, and the key of its text in the catalogue. */
+  readonly id: keyof ActivationMessages["steps"];
   /** Codes that keep this step open; none of them present means done. */
   readonly codes: readonly string[];
   /**
@@ -146,11 +290,10 @@ type SetupStep = {
   readonly liveSufficient: boolean;
   /** Tile whose panel completes the step. */
   readonly integrationId: string;
-  readonly actionLabel: string;
   /** Earlier step that must finish first; open steps behind it wait quietly. */
   readonly waitsFor: {
     readonly step: SetupStep["id"];
-    readonly note: string;
+    readonly note: keyof ActivationMessages["waits"];
   } | null;
 };
 
@@ -170,60 +313,45 @@ type SetupLiveState = SetupLiveFacts & {
 const SETUP_STEPS: readonly SetupStep[] = [
   {
     id: "inference",
-    title: "Choose your AI account",
-    detail: "Your Claude or ChatGPT plan, an API key, or Kiji AI.",
     codes: ["runtime_admission_unavailable"],
     live: "inferenceChosen",
     /* A selection is not proof the credential resolves server-side, so the
        readiness code keeps the final word on this step being done. */
     liveSufficient: false,
     integrationId: "codex",
-    actionLabel: "Choose AI account",
     waitsFor: null,
   },
   {
     id: "commerce",
-    title: "Choose your commerce system",
-    detail: "Products, stock, and orders come from here.",
     codes: ["commerce_system_missing"],
     live: "commerceChosen",
     liveSufficient: true,
     integrationId: "commerce",
-    actionLabel: "Choose commerce system",
     waitsFor: null,
   },
   {
     id: "slack",
-    title: "Connect Slack",
-    detail: "Kiji Pantry sends approval requests and team updates through Slack.",
     codes: ["communication_connection_missing"],
     live: "slackConnected",
     liveSufficient: true,
     integrationId: "slack",
-    actionLabel: "Connect Slack",
     waitsFor: null,
   },
   {
     id: "channel",
-    title: "Choose a Slack channel",
-    detail: "Where updates and approval requests go.",
     codes: ["communication_destination_missing"],
     live: "channelChosen",
     liveSufficient: true,
     integrationId: "slack",
-    actionLabel: "Choose a channel",
-    waitsFor: { step: "slack", note: "Needs Slack" },
+    waitsFor: { step: "slack", note: "needsSlack" },
   },
   {
     id: "updates",
-    title: "Save your Slack update settings",
-    detail: "Confirms what Kiji Pantry posts, and where.",
     codes: ["policy_snapshot_missing", "cue_snapshot_missing"],
     live: null,
     liveSufficient: false,
     integrationId: "slack",
-    actionLabel: "Save settings",
-    waitsFor: { step: "channel", note: "Needs a channel" },
+    waitsFor: { step: "channel", note: "needsChannel" },
   },
 ];
 
@@ -245,6 +373,7 @@ function SetupChecklist(props: {
   readonly canManage: boolean;
   readonly onOpenIntegration: (integrationId: string) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const codes =
     props.readiness === null
       ? null
@@ -259,21 +388,19 @@ function SetupChecklist(props: {
           .filter(setupCodeIsUnclaimed)
           .filter(setupCodeIsUnknown)
           .join(", ");
-  React.useEffect(announceUnknownBlockers.bind(null, unknownCodes), [
-    unknownCodes,
-  ]);
+  React.useEffect(
+    announceUnknownBlockers.bind(null, unknownCodes, messages.unknownBlocker),
+    [unknownCodes],
+  );
   return (
     <>
       <div className="setup-head">
         <div>
-          <h2 id="activation-title">Set up your workspace</h2>
-          <p>
-            Kiji Pantry checks that an owner is assigned, connected services
-            work, and a Slack channel is ready for team updates.
-          </p>
+          <h2 id="activation-title">{messages.setUpWorkspace}</h2>
+          <p>{messages.setUpDetail}</p>
         </div>
         <p className="setup-progress" role="status">
-          {doneCount} of {SETUP_STEPS.length} done
+          {messages.stepsDone(doneCount, SETUP_STEPS.length)}
         </p>
       </div>
       <div className="setup-track" aria-hidden="true">
@@ -283,25 +410,25 @@ function SetupChecklist(props: {
         {SETUP_STEPS.map(
           renderSetupStep.bind(
             null,
+            messages,
             codes,
             props.live,
             props.canManage,
             props.onOpenIntegration,
           ),
         )}
-        {renderSetupVerifyRow(props.evaluating || codes === null)}
+        {renderSetupVerifyRow(messages, props.evaluating || codes === null)}
       </ol>
       {codes === null
         ? null
         : renderSetupIssues(
+            messages,
             codes,
             props.organisationHandle,
             props.workspaceHandle,
           )}
       {props.canManage ? null : (
-        <p className="setup-manage-note">
-          An owner or admin completes these steps.
-        </p>
+        <p className="setup-manage-note">{messages.ownerCompletes}</p>
       )}
     </>
   );
@@ -368,6 +495,7 @@ function matchesSetupStep(id: SetupStep["id"], step: SetupStep): boolean {
 }
 
 function renderSetupStep(
+  messages: ActivationMessages,
   codes: ReadonlySet<string> | null,
   live: SetupLiveState,
   canManage: boolean,
@@ -376,31 +504,44 @@ function renderSetupStep(
   index: number,
 ): React.ReactNode {
   const state = setupStepState(codes, live, step);
+  const text = messages.steps[step.id];
   return (
     <li key={step.id} className={`setup-step setup-step-${state}`}>
       <span className="setup-step-glyph" aria-hidden="true">
         {state === "done" ? "✓" : index + 1}
       </span>
       <div className="setup-step-main">
-        <span className="setup-step-title">{step.title}</span>
-        <span className="setup-step-detail">{step.detail}</span>
+        <span className="setup-step-title">{text.title}</span>
+        <span className="setup-step-detail">{text.detail}</span>
       </div>
-      {renderSetupStepEnd(state, step, live, canManage, onOpenIntegration)}
+      {renderSetupStepEnd(
+        messages,
+        state,
+        step,
+        live,
+        canManage,
+        onOpenIntegration,
+      )}
     </li>
   );
 }
 
 /** Done steps name what was chosen when the page knows it. */
-function setupStepDoneLabel(live: SetupLiveState, step: SetupStep): string {
+function setupStepDoneLabel(
+  messages: ActivationMessages,
+  live: SetupLiveState,
+  step: SetupStep,
+): string {
   if (step.id === "inference" && live.inferenceLabel !== null)
     return live.inferenceLabel;
   if (step.id === "commerce" && live.commerceLabel !== null)
     return live.commerceLabel;
   if (step.id === "slack" && live.slackLabel !== null) return live.slackLabel;
-  return "Done";
+  return messages.done;
 }
 
 function renderSetupStepEnd(
+  messages: ActivationMessages,
   state: SetupStepState,
   step: SetupStep,
   live: SetupLiveState,
@@ -410,11 +551,15 @@ function renderSetupStepEnd(
   if (state === "done")
     return (
       <span className="setup-step-meta setup-step-meta-done">
-        {setupStepDoneLabel(live, step)}
+        {setupStepDoneLabel(messages, live, step)}
       </span>
     );
   if (state === "waiting")
-    return <span className="setup-step-meta">{step.waitsFor?.note}</span>;
+    return (
+      <span className="setup-step-meta">
+        {step.waitsFor === null ? null : messages.waits[step.waitsFor.note]}
+      </span>
+    );
   if (!canManage) return null;
   return (
     <Button
@@ -426,7 +571,7 @@ function renderSetupStepEnd(
         step.integrationId,
       )}
     >
-      {step.actionLabel}
+      {messages.steps[step.id].action}
     </Button>
   );
 }
@@ -438,39 +583,46 @@ function openSetupStepIntegration(
   onOpenIntegration(integrationId);
 }
 
-function renderSetupVerifyRow(checking: boolean): React.ReactNode {
+function renderSetupVerifyRow(
+  messages: ActivationMessages,
+  checking: boolean,
+): React.ReactNode {
   return (
     <li className="setup-step setup-step-auto">
       <span className="setup-step-glyph" aria-hidden="true">
         ·
       </span>
       <div className="setup-step-main">
-        <span className="setup-step-title">Kiji Pantry checks everything</span>
+        <span className="setup-step-title">{messages.checksEverything}</span>
         <span className="setup-step-detail">
-          {checking
-            ? "Checking now…"
-            : "Runs on its own once the steps above are done."}
+          {checking ? messages.checkingNow : messages.runsOnItsOwn}
         </span>
       </div>
-      <span className="setup-step-meta">Automatic</span>
+      <span className="setup-step-meta">{messages.automatic}</span>
     </li>
   );
 }
 
 /** Blocker codes outside the guided steps still surface, each exactly once. */
 function renderSetupIssues(
+  messages: ActivationMessages,
   codes: ReadonlySet<string>,
   organisationHandle: string,
   workspaceHandle: string,
 ): React.ReactNode {
   const known = Array.from(codes)
     .filter(setupCodeIsUnclaimed)
-    .filter(setupCodeHasCopy);
+    .filter(isBlockerCode);
   if (known.length === 0) return null;
   return (
     <ul className="setup-issues" role="status">
       {known.map(
-        renderSetupIssue.bind(null, organisationHandle, workspaceHandle),
+        renderSetupIssue.bind(
+          null,
+          messages,
+          organisationHandle,
+          workspaceHandle,
+        ),
       )}
     </ul>
   );
@@ -480,30 +632,29 @@ function setupCodeIsUnclaimed(code: string): boolean {
   return !SETUP_STEP_CODES.has(code);
 }
 
-function setupCodeHasCopy(code: string): boolean {
-  return BLOCKER_COPY[code] !== undefined;
+function isBlockerCode(code: string): code is BlockerCode {
+  return Object.hasOwn(MESSAGES.en.blockers, code);
 }
 
 function setupCodeIsUnknown(code: string): boolean {
-  return BLOCKER_COPY[code] === undefined;
+  return !isBlockerCode(code);
 }
 
-function announceUnknownBlockers(codes: string): void {
+function announceUnknownBlockers(codes: string, message: string): void {
   if (codes.length === 0) return;
   console.warn(`[readiness] Unmapped blocker code(s): ${codes}`);
-  toast.warning(
-    "A readiness check reported a problem Kiji Pantry cannot name. It usually clears on the next recheck — contact support if it persists.",
-  );
+  toast.warning(message);
 }
 
 function renderSetupIssue(
+  messages: ActivationMessages,
   organisationHandle: string,
   workspaceHandle: string,
-  code: string,
+  code: BlockerCode,
 ): React.ReactNode {
   return (
     <li key={code}>
-      {BLOCKER_COPY[code]}
+      {messages.blockers[code]}
       {code === "owner_missing" ? (
         <>
           {" "}
@@ -514,7 +665,7 @@ function renderSetupIssue(
               "settings",
             )}
           >
-            Open workspace settings
+            {messages.openWorkspaceSettings}
           </Link>
         </>
       ) : null}
@@ -545,19 +696,12 @@ export function setupLiveState(
         codexConnection.kind === "connected";
   return {
     inferenceChosen,
-    inferenceLabel: !inferenceChosen
-      ? null
-      : inferenceSelection.kind === "codex_subscription"
-        ? "ChatGPT"
-        : inferenceSelection.kind === "organisation_openai_api_key"
-          ? "OpenAI API key"
-          : inferenceSelection.kind === "organisation_anthropic_api_key"
-            ? "Anthropic API key"
-            : inferenceSelection.kind === "organisation_google_api_key"
-              ? "Gemini API key"
-              : inferenceSelection.kind === "claude_oauth"
-              ? "Claude"
-              : "Kiji AI",
+    inferenceLabel: inferenceChosen
+      ? aiSourceLabel(
+          inferenceSelection.kind,
+          AI_ACCOUNT_MESSAGES[portalLanguage()],
+        )
+      : null,
     commerceChosen: commerceSystem !== null,
     commerceLabel:
       commerceSystem === null

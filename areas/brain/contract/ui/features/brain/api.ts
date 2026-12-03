@@ -24,6 +24,7 @@ import {
   type MemoryView,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 import { parseEntityRef } from "@kiji-kinetics/commerce-client";
 
 import {
@@ -39,6 +40,7 @@ import {
   evalsPath,
   memoriesPath,
 } from "@kiji-kinetics/control/portal/control-paths";
+import { REQUEST_MESSAGES } from "../../request-messages";
 
 /** How the Brain page reaches the control API. A preview supplies its own. */
 export type BrainTransport = Readonly<{
@@ -103,7 +105,8 @@ export async function sendMemoryCommand(
 }
 
 /** What to tell the person when a Memory request fails. */
-export function memoryErrorMessage(error: unknown): string {
+export function memoryErrorMessage(error: unknown, language: Language): string {
+  const messages = REQUEST_MESSAGES[language];
   const code =
     error instanceof ControlApiError && isRecord(error.details)
       ? error.details.error
@@ -111,18 +114,16 @@ export function memoryErrorMessage(error: unknown): string {
   switch (code) {
     case "memory_conflict":
     case "memory_command_conflict":
-      return "This memory changed after you opened it. The page now shows the current version.";
+      return messages.memory.conflict;
     case "memory_unavailable":
-      return "This memory is no longer available to you.";
+      return messages.memory.unavailable;
     case "memory_invalid":
     case "memory_evidence_unsupported":
-      return "Pantry could not save this. Check the statement, the timezone and the dates.";
+      return messages.memory.invalid;
     case "memory_capacity_exceeded":
-      return "This workspace holds the maximum number of memories or versions.";
+      return messages.memory.capacity;
     default:
-      return error instanceof Error
-        ? error.message
-        : "Pantry could not complete this request. Try again.";
+      return error instanceof Error ? error.message : messages.requestFailed;
   }
 }
 
@@ -195,7 +196,8 @@ export async function sendEvalRunCommand(
 }
 
 /** What to tell the person when an Eval request fails. */
-export function evalErrorMessage(error: unknown): string {
+export function evalErrorMessage(error: unknown, language: Language): string {
+  const messages = REQUEST_MESSAGES[language];
   const code =
     error instanceof ControlApiError && isRecord(error.details)
       ? error.details.error
@@ -203,18 +205,16 @@ export function evalErrorMessage(error: unknown): string {
   switch (code) {
     case "eval_conflict":
     case "eval_command_conflict":
-      return "This eval or its memory changed after you opened it. The page now shows the current version.";
+      return messages.eval.conflict;
     case "eval_unavailable":
-      return "This eval is not available to you.";
+      return messages.eval.unavailable;
     case "eval_invalid":
     case "eval_evidence_unsupported":
-      return "Pantry could not accept this request. Check what you selected.";
+      return messages.eval.invalid;
     case "eval_capacity_exceeded":
-      return "Too many runs are in progress for this mailbox. Wait for one to finish.";
+      return messages.eval.capacity;
     default:
-      return error instanceof Error
-        ? error.message
-        : "Pantry could not complete this request. Try again.";
+      return error instanceof Error ? error.message : messages.requestFailed;
   }
 }
 

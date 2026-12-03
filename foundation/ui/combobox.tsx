@@ -1,4 +1,6 @@
 import React from "react";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 
 /**
  * The typeahead resource picker. Long provider lists (channels, accounts,
@@ -60,6 +62,7 @@ export function Combobox(props: ComboboxProps): React.ReactNode {
     selected: initial,
   });
   const container = React.useRef<HTMLDivElement>(null);
+  const unavailable = useMessages(COMMON_MESSAGES).unavailable;
   const listboxId = `${props.id}-listbox`;
   // A query only filters once the operator types; reopening a settled field
   // shows the whole list rather than just the current selection.
@@ -104,7 +107,9 @@ export function Combobox(props: ComboboxProps): React.ReactNode {
           {matches.length === 0 ? (
             <p className="combobox-empty">{props.emptyLabel}</p>
           ) : (
-            matches.map(renderOption.bind(null, props, state, setState))
+            matches.map(
+              renderOption.bind(null, props, state, setState, unavailable),
+            )
           )}
         </div>
       ) : null}
@@ -116,6 +121,7 @@ function renderOption(
   props: ComboboxProps,
   state: ComboboxState,
   setState: React.Dispatch<React.SetStateAction<ComboboxState>>,
+  unavailable: string,
   option: ComboboxOption,
   index: number,
 ): React.ReactNode {
@@ -137,7 +143,7 @@ function renderOption(
       <span className="combobox-option-label">{option.label}</span>
       {option.detail === null ? null : <small>{option.detail}</small>}
       {option.unavailable ? (
-        <small className="combobox-option-note">Unavailable</small>
+        <small className="combobox-option-note">{unavailable}</small>
       ) : null}
     </button>
   );

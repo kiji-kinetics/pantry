@@ -1,4 +1,6 @@
 import React from "react";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
 
 /**
  * Modal dialog for agent console creation flows. Uses the native dialog
@@ -15,6 +17,7 @@ export function AgentModal(props: {
   /** A flow with its own look adds a class next to `agent-modal`. */
   readonly className?: string;
 }): React.ReactNode {
+  const common = useMessages(COMMON_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(openAgentModal.bind(null, dialog), []);
   return (
@@ -38,7 +41,7 @@ export function AgentModal(props: {
           <button
             type="button"
             className="agent-modal-close"
-            aria-label="Close"
+            aria-label={common.close}
             onClick={closeAgentModal.bind(null, props.close)}
           >
             <CloseIcon />

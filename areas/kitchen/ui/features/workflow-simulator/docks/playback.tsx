@@ -20,7 +20,6 @@ import {
 import {
   batchAt,
   clock,
-  describe,
   getActiveVitrineChannelFilter,
   getActiveVitrineRushPreset,
   getSnapVitrineOrdersToWaves,
@@ -28,7 +27,6 @@ import {
   humanResource,
   setVitrineOrderArrivalMinutes,
   snapOrderMinutesToNearestWave,
-  stationLabel,
   metrics,
   subscribeVitrineRushPreset,
   taskAt,
@@ -49,6 +47,145 @@ import {
 import { SegmentedControl } from "./shared";
 import { assertNever } from "@kiji-kinetics/std";
 import { ActionMenu } from "@kiji-kinetics/ui/index";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "../simulator-words";
+import { batchName, describeStep, stationName } from "../shift-words";
+import { vitrineText } from "./details-messages";
+
+type OrderStatus = ReturnType<
+  typeof vitrineStockAt
+>["orders"][number]["status"];
+type TaskState = ReturnType<typeof taskAt>["kind"];
+
+const MESSAGES = defineMessages({
+  en: {
+    simulatedTime: "Simulated time",
+    loading: "Loading bakery assets…",
+    unavailable:
+      "3D unavailable. Use Workflow, Inspector and Timeline to replay the shift.",
+    playbackControls: "Playback controls",
+    playShift: "Play shift",
+    nextEvent: "Next event",
+    restartShift: "Restart shift",
+    playbackSpeed: "Playback speed",
+    timeline: "Timeline",
+    productionTimeline: "Production timeline",
+    expandPlayback: "Expand playback",
+    collapsePlayback: "Collapse playback",
+    expand: "Expand",
+    collapse: "Collapse",
+    timelineView: "Timeline view",
+    batches: "Batches",
+    workers: "Workers",
+    equipment: "Equipment",
+    workerAllocations: "Worker allocations",
+    equipmentAllocations: "Equipment allocations",
+    processing: "Processing",
+    transfer: "Transfer",
+    waiting: "Waiting",
+    orders: "Orders",
+    seek: "Seek through the shift",
+    timeScale: "Shift time scale",
+    workerTask: "Worker task",
+    chooseTask: "Choose a task…",
+    workerTaskItem: (worker: string, batch: string, step: string, at: string) =>
+      `${worker} · ${batch}: ${step} · ${at}`,
+    orderArrivals: "Customer order arrivals",
+    orderSummary: (
+      rush: string,
+      fulfilled: number,
+      orders: number,
+      waiting: number,
+    ) => `${rush} · ${fulfilled}/${orders} fulfilled · ${waiting} waiting`,
+    ordersCount: (count: number) => `Orders (${count})`,
+    arrivalMarkers: "Customer order arrival markers",
+    refillWave: (wave: number, batch: string, at: string) =>
+      `Refill Wave ${wave} (Batch ${batch}) stocked at ${at}`,
+    orderMarker: (id: string, at: string, status: string) =>
+      `Timeline ${id} at ${at} (${status})`,
+    orderTitle: (
+      id: string,
+      at: string,
+      channel: string,
+      boxes: number,
+      loose: number,
+      beverage: string,
+      status: string,
+    ) =>
+      `${id} · ${at} · ${channel} · ${boxes} box + ${loose} loose · ${beverage} (${status}) · Drag left/right to reschedule (Alt-drag to snap to wave)`,
+    orderStatus: null as Readonly<Record<OrderStatus, string>> | null,
+    taskState: null as Readonly<Record<TaskState, string>> | null,
+    unattended: "Unattended",
+    available: "Available",
+    selectHint: "Select a task or worker to follow it in 3D.",
+  },
+  ja: {
+    simulatedTime: "シミュレーション時刻",
+    loading: "ベーカリーの3Dデータを読み込み中…",
+    unavailable:
+      "3D表示を使えません。ワークフロー、詳細、タイムラインでシフトを再生してください。",
+    playbackControls: "再生の操作",
+    playShift: "シフトを再生",
+    nextEvent: "次のイベント",
+    restartShift: "シフトを最初から",
+    playbackSpeed: "再生速度",
+    timeline: "タイムライン",
+    productionTimeline: "製造タイムライン",
+    expandPlayback: "再生バーを広げる",
+    collapsePlayback: "再生バーをたたむ",
+    expand: "広げる",
+    collapse: "たたむ",
+    timelineView: "タイムラインの表示",
+    batches: "バッチ",
+    workers: "作業者",
+    equipment: "設備",
+    workerAllocations: "作業者の割り当て",
+    equipmentAllocations: "設備の割り当て",
+    processing: "加工",
+    transfer: "移動",
+    waiting: "待ち",
+    orders: "注文",
+    seek: "シフトの時刻を移動",
+    timeScale: "シフトの時間軸",
+    workerTask: "作業者の作業",
+    chooseTask: "作業を選ぶ…",
+    workerTaskItem: (worker, batch, step, at) =>
+      `${worker} · ${batch}: ${step} · ${at}`,
+    orderArrivals: "お客様の注文の到着",
+    orderSummary: (rush, fulfilled, orders, waiting) =>
+      `${rush} · ${fulfilled}/${orders}件お渡し済み · ${waiting}件待ち`,
+    ordersCount: (count) => `注文 (${count})`,
+    arrivalMarkers: "お客様の注文の到着マーカー",
+    refillWave: (wave, batch, at) =>
+      `${wave}回目の補充 (バッチ${batch}) ${at}に陳列`,
+    orderMarker: (id, at, status) => `タイムライン ${id} ${at} (${status})`,
+    orderTitle: (id, at, channel, boxes, loose, beverage, status) =>
+      `${id} · ${at} · ${channel} · ${boxes}箱 + バラ${loose}個 · ${beverage} (${status}) · 左右にドラッグして時刻を変更 (Alt を押しながらドラッグで補充の波に合わせる)`,
+    orderStatus: {
+      upcoming: "予定",
+      "waiting-refill": "補充待ち",
+      fulfilled: "お渡し済み",
+    },
+    taskState: {
+      queued: "順番待ち",
+      running: "作業中",
+      completed: "完了",
+      failed: "失敗",
+      "recovery-required": "復旧が必要",
+    },
+    unattended: "無人",
+    available: "空き",
+    selectHint: "作業か作業者を選ぶと、3Dで追えます。",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+function orderStatus(messages: Messages, status: OrderStatus): string {
+  return messages.orderStatus?.[status] ?? status;
+}
 
 type PlaybackState = Pick<
   PlaybackView,
@@ -79,6 +216,8 @@ type Props = Readonly<{
 
 export function PlaybackDock(props: Props): React.ReactNode {
   const state = props.state;
+  const messages = useMessages(MESSAGES);
+  const words = useMessages(SIMULATOR_WORDS);
   const [timelineTab, setTimelineTab] = React.useState<
     "batches" | "workers" | "equipment"
   >("batches");
@@ -90,8 +229,8 @@ export function PlaybackDock(props: Props): React.ReactNode {
   }, [props.timelineOpen]);
   const timelineVisible = !collapsed && props.timelineOpen;
   const workerTasks = React.useMemo(
-    () => workerTaskItems(props.run),
-    [props.run],
+    () => workerTaskItems(props.run, messages),
+    [props.run, messages],
   );
   return (
     <footer className="workflow-playback" data-collapsed={collapsed}>
@@ -99,7 +238,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
         <div className="workflow-playback-clock">
           <PlaybackTimeText
             as="output"
-            aria-label="Simulated time"
+            aria-label={messages.simulatedTime}
             aria-live="off"
             text={clock}
           />
@@ -132,35 +271,35 @@ export function PlaybackDock(props: Props): React.ReactNode {
         <div
           className="workflow-playback-transport"
           role="group"
-          aria-label="Playback controls"
+          aria-label={messages.playbackControls}
         >
           <PlaybackToggle
             playing={state.playback === "playing"}
-            playLabel="Play shift"
-            pauseLabel="Pause"
+            playLabel={messages.playShift}
+            pauseLabel={words.pause}
             onToggle={props.actions.togglePlay}
           />
           {!collapsed && (
             <>
               <button onClick={props.actions.nextEvent}>
                 <StepForward aria-hidden="true" />
-                Next event
+                {messages.nextEvent}
               </button>
               <button
                 className="workflow-playback-restart"
-                aria-label="Restart"
-                data-tooltip="Restart shift"
+                aria-label={words.restart}
+                data-tooltip={messages.restartShift}
                 onClick={props.actions.restart}
               >
                 <RotateCcw aria-hidden="true" />
               </button>
               <ActionMenu
-                label="Playback speed"
+                label={messages.playbackSpeed}
                 side="top"
                 align="end"
                 trigger={
                   <button type="button" className="workflow-playback-speed">
-                    <span>Speed</span>
+                    <span>{words.speed}</span>
                     <span>{state.speed}×</span>
                     <ChevronDown aria-hidden="true" />
                   </button>
@@ -183,7 +322,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
         <div
           className="workflow-playback-views"
           role="group"
-          aria-label="Timeline"
+          aria-label={messages.timeline}
         >
           {!collapsed && (
             <button
@@ -193,7 +332,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
               onClick={props.actions.toggleDock.bind(null, "timeline")}
             >
               <ChartGantt aria-hidden="true" />
-              Production timeline{" "}
+              {messages.productionTimeline}{" "}
               {props.timelineOpen ? (
                 <ChevronDown aria-hidden="true" />
               ) : (
@@ -206,19 +345,23 @@ export function PlaybackDock(props: Props): React.ReactNode {
             type="button"
             className="workflow-playback-collapse"
             aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand playback" : "Collapse playback"}
-            data-tooltip={collapsed ? "Expand playback" : "Collapse playback"}
+            aria-label={
+              collapsed ? messages.expandPlayback : messages.collapsePlayback
+            }
+            data-tooltip={
+              collapsed ? messages.expandPlayback : messages.collapsePlayback
+            }
             onClick={() => setCollapsed((prev) => !prev)}
           >
             {collapsed ? (
               <>
                 <Maximize2 aria-hidden="true" />
-                <span>Expand</span>
+                <span>{messages.expand}</span>
               </>
             ) : (
               <>
                 <Minimize2 aria-hidden="true" />
-                <span>Collapse</span>
+                <span>{messages.collapse}</span>
               </>
             )}
           </button>
@@ -228,26 +371,26 @@ export function PlaybackDock(props: Props): React.ReactNode {
         id="workflow-dock-timeline"
         className="workflow-timeline-drawer"
         hidden={!timelineVisible}
-        aria-label="Production timeline"
+        aria-label={messages.productionTimeline}
       >
         <div className="workflow-timeline-topbar">
           <SegmentedControl
-            ariaLabel="Timeline view"
+            ariaLabel={messages.timelineView}
             value={timelineTab}
             options={[
               {
                 value: "batches",
-                label: "Batches",
+                label: messages.batches,
                 onSelect: setTimelineTab.bind(null, "batches"),
               },
               {
                 value: "workers",
-                label: "Workers",
+                label: messages.workers,
                 onSelect: setTimelineTab.bind(null, "workers"),
               },
               {
                 value: "equipment",
-                label: "Equipment",
+                label: messages.equipment,
                 onSelect: setTimelineTab.bind(null, "equipment"),
               },
             ]}
@@ -258,7 +401,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
             tabIndex={-1}
             onClick={setTimelineTab.bind(null, "workers")}
           >
-            Worker allocations
+            {messages.workerAllocations}
           </button>
           <button
             type="button"
@@ -266,22 +409,22 @@ export function PlaybackDock(props: Props): React.ReactNode {
             tabIndex={-1}
             onClick={setTimelineTab.bind(null, "equipment")}
           >
-            Equipment allocations
+            {messages.equipmentAllocations}
           </button>
           <div className="workflow-timeline-legend" aria-hidden="true">
-            <span data-kind="process">Processing</span>
-            <span data-kind="transfer">Transfer</span>
-            <span data-kind="wait">Waiting</span>
-            <span data-kind="order">Orders</span>
+            <span data-kind="process">{messages.processing}</span>
+            <span data-kind="transfer">{messages.transfer}</span>
+            <span data-kind="wait">{messages.waiting}</span>
+            <span data-kind="order">{messages.orders}</span>
           </div>
           <p className="workflow-timeline-selection">
             {timelineSelection(props.run, state)}
           </p>
         </div>
         <label className="workflow-timeline-scrubber">
-          <span className="production-sr-only">Seek through the shift</span>
+          <span className="production-sr-only">{messages.seek}</span>
           <PlaybackScrubber
-            aria-label="Seek through the shift"
+            aria-label={messages.seek}
             end={props.run.end}
             valueText={clock}
             progressProperty="--seek-progress"
@@ -290,7 +433,7 @@ export function PlaybackDock(props: Props): React.ReactNode {
             onChange={props.actions.seek}
           />
         </label>
-        <div className="workflow-time-ruler" aria-label="Shift time scale">
+        <div className="workflow-time-ruler" aria-label={messages.timeScale}>
           <span>{clock(0)}</span>
           <span>{clock(props.run.end / 2)}</span>
           <span>{clock(props.run.end)}</span>
@@ -310,14 +453,14 @@ export function PlaybackDock(props: Props): React.ReactNode {
         {timelineVisible && timelineTab === "workers" && (
           <div className="workflow-worker-lanes">
             <label className="workflow-worker-picker">
-              Worker task
+              {messages.workerTask}
               <Select.Root
                 items={workerTasks}
                 value={null}
                 onValueChange={selectWorkerTask.bind(null, props)}
               >
                 <Select.Trigger>
-                  <Select.Value placeholder="Choose a task…" />
+                  <Select.Value placeholder={messages.chooseTask} />
                 </Select.Trigger>
                 <Select.Popup>
                   {workerTasks.map(renderWorkerOption)}
@@ -356,13 +499,19 @@ function selectWorkerTask(props: Props, value: string | null): void {
 
 function workerTaskItems(
   run: Run,
+  messages: Messages,
 ): ReadonlyArray<Readonly<{ value: string; label: string }>> {
   const items = [];
   for (const interval of run.intervals) {
     if (interval.kind === "wait" || !interval.attended) continue;
     items.push({
       value: interval.id,
-      label: `${humanResource(run, interval.executor).name} · Batch ${interval.batch}: ${describe(interval)} · ${clock(interval.start)}`,
+      label: messages.workerTaskItem(
+        humanResource(run, interval.executor).name,
+        batchName({ unit: "batch" }, interval.batch),
+        describeStep(interval),
+        clock(interval.start),
+      ),
     });
   }
   return items;
@@ -428,6 +577,8 @@ function CustomerOrderTimelineTrack(
     getVitrineDemandRevision,
     getVitrineDemandRevision,
   );
+  const messages = useMessages(MESSAGES);
+  const words = useMessages(SIMULATOR_WORDS);
   const [draggingOrderId, setDraggingOrderId] = React.useState<string | null>(
     null,
   );
@@ -452,22 +603,27 @@ function CustomerOrderTimelineTrack(
     <div
       className="workflow-track workflow-order-track"
       role="group"
-      aria-label="Customer order arrivals"
+      aria-label={messages.orderArrivals}
     >
       <button
         type="button"
         aria-pressed={
           props.selection.kind === "station" && props.selection.id === "pack"
         }
-        title={`${vitrine.rushPresetLabel} · ${vitrine.fulfilledOrders.length}/${vitrine.orders.length} fulfilled · ${vitrine.waitingOrders.length} waiting`}
+        title={messages.orderSummary(
+          vitrineText(vitrine, end).demand,
+          vitrine.fulfilledOrders.length,
+          vitrine.orders.length,
+          vitrine.waitingOrders.length,
+        )}
         onClick={() => props.onSelect({ kind: "station", id: "pack" })}
       >
-        Orders ({vitrine.orders.length})
+        {messages.ordersCount(vitrine.orders.length)}
       </button>
       <div
         className="workflow-lane workflow-order-arrival-lane"
         role="group"
-        aria-label="Customer order arrival markers"
+        aria-label={messages.arrivalMarkers}
       >
         {vitrine.refillWaves.map((wave) => {
           const wavePct = Math.max(
@@ -479,7 +635,11 @@ function CustomerOrderTimelineTrack(
               key={`wave-${wave.waveNumber}`}
               className="workflow-wave-tick"
               data-status={wave.status}
-              title={`Refill Wave ${wave.waveNumber} (Batch ${wave.batchId}) stocked at ${clock(wave.completedAt)}`}
+              title={messages.refillWave(
+                wave.waveNumber,
+                wave.batchId,
+                clock(wave.completedAt),
+              )}
               style={{ left: `${wavePct}%` }}
             />
           );
@@ -510,8 +670,20 @@ function CustomerOrderTimelineTrack(
                   ? snappedWaveNumber
                   : undefined
               }
-              aria-label={`Timeline ${ord.id} at ${clock(ord.orderedAt)} (${ord.status})`}
-              title={`${ord.id} · ${clock(ord.orderedAt)} · ${ord.channelLabel} · ${ord.ballotinBoxes} box + ${ord.loosePieces} loose · ${ord.beverageLabel} (${ord.status}) · Drag left/right to reschedule (Alt-drag to snap to wave)`}
+              aria-label={messages.orderMarker(
+                ord.id,
+                clock(ord.orderedAt),
+                orderStatus(messages, ord.status),
+              )}
+              title={messages.orderTitle(
+                ord.id,
+                clock(ord.orderedAt),
+                ord.channelLabel,
+                ord.ballotinBoxes,
+                ord.loosePieces,
+                ord.beverageLabel,
+                orderStatus(messages, ord.status),
+              )}
               style={{ left: `${pct}%` }}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
@@ -623,10 +795,10 @@ function CustomerOrderTimelineTrack(
                 <span
                   className="workflow-marker-drag-badge"
                   role="status"
-                  aria-label={`Dragging ${ord.id} to ${clock(ord.orderedAt)}`}
+                  aria-label={words.dragging(ord.id, clock(ord.orderedAt))}
                 >
                   {snappedWaveNumber !== null
-                    ? `${clock(ord.orderedAt)} · Wave ${snappedWaveNumber}`
+                    ? words.wave(clock(ord.orderedAt), snappedWaveNumber)
                     : clock(ord.orderedAt)}
                 </span>
               )}
@@ -641,11 +813,12 @@ function CustomerOrderTimelineTrack(
 }
 
 function sceneCaption(state: PlaybackState): string {
+  const messages = MESSAGES[portalLanguage()];
   switch (state.scene) {
     case "loading":
-      return "Loading bakery assets…";
+      return messages.loading;
     case "unavailable":
-      return "3D unavailable. Use Workflow, Inspector and Timeline to replay the shift.";
+      return messages.unavailable;
     case "ready":
       return state.notice;
     default:
@@ -654,9 +827,10 @@ function sceneCaption(state: PlaybackState): string {
 }
 
 function timelineSelection(run: Run, state: PlaybackState): string {
+  const messages = MESSAGES[portalLanguage()];
   const selection = state.selection;
   if (selection.kind === "station") {
-    return `${stationLabel(selection.id)} · ${equipmentSummary(equipmentAt(run, selection.id, state.time))}`;
+    return `${stationName(selection.id)} · ${equipmentSummary(equipmentAt(run, selection.id, state.time))}`;
   }
   const { batch, task, resource } = selectionContext(
     run,
@@ -664,13 +838,14 @@ function timelineSelection(run: Run, state: PlaybackState): string {
     state.time,
   );
   if (selection.kind === "task" && task !== null) {
-    return `Batch ${task.batch} · ${describe(task)} · ${taskAt(run, task, state.time).kind} · ${resource?.name ?? "Unattended"}`;
+    const kind = taskAt(run, task, state.time).kind;
+    return `${batchName(run, task.batch)} · ${describeStep(task)} · ${messages.taskState?.[kind] ?? kind} · ${resource?.name ?? messages.unattended}`;
   }
   if (selection.kind === "resource" && resource !== null) {
-    if (task === null) return `${resource.name} · Available`;
-    return `${resource.name} · Batch ${task.batch} · ${describe(task)}`;
+    if (task === null) return `${resource.name} · ${messages.available}`;
+    return `${resource.name} · ${batchName(run, task.batch)} · ${describeStep(task)}`;
   }
   if (batch !== null)
-    return `Batch ${batch.id} · ${describe(batchAt(run, batch, state.time))}`;
-  return "Select a task or worker to follow it in 3D.";
+    return `${batchName(run, batch.id)} · ${describeStep(batchAt(run, batch, state.time))}`;
+  return messages.selectHint;
 }

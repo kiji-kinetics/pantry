@@ -1,5 +1,7 @@
 import React from "react";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import {
   controlMutation,
   controlRead,
@@ -20,6 +22,27 @@ import {
 } from "../mail-setup/run";
 import { setUpMailbox } from "../mail-setup/turn-on";
 import { useMailboxSetup } from "@kiji-kinetics/area-inbox-contract/ui/features/mail-setup/use-mailbox-setup";
+import { INBOX_TEXT } from "./inbox-messages";
+
+const TURN_ON_TEXT = defineMessages({
+  en: {
+    failed: "The mailbox did not turn on. Try again.",
+    description: "Turn on the agent for this mailbox.",
+    turningOn: "Turning on…",
+    openMailbox: "Open the mailbox",
+    checkFailed: "Pantry could not check what this mailbox needs.",
+    checking: "Checking what this mailbox needs…",
+  },
+  ja: {
+    failed: "メールボックスをオンにできませんでした。もう一度お試しください。",
+    description: "このメールボックスのエージェントをオンにします。",
+    turningOn: "オンにしています…",
+    openMailbox: "メールボックスを開く",
+    checkFailed:
+      "Pantry は、このメールボックスに必要なものを確認できませんでした。",
+    checking: "このメールボックスに必要なものを確認中…",
+  },
+});
 
 const TRANSPORT: MailboxSetupTransport = {
   read: controlRead,
@@ -49,6 +72,9 @@ type Props = Readonly<{
  * AI model's terms, then the default limits.
  */
 export function MailboxTurnOnSheet(props: Props): React.ReactNode {
+  const language = useLanguage();
+  const text = TURN_ON_TEXT[language];
+  const words = INBOX_TEXT[language];
   const [run, setRun] = React.useState<Run>({ kind: "idle" });
   const [revision, setRevision] = React.useState(0);
   const read = React.useCallback(
@@ -57,8 +83,9 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
         TRANSPORT,
         { organisationId: props.organisationId, integrationAccountId },
         { kind: "automatic" },
+        language,
       ),
-    [props.organisationId],
+    [props.organisationId, language],
   );
   const setup = useMailboxSetup(
     read,
@@ -81,6 +108,7 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
         plan.agent.choice,
         true,
         consent.accepted,
+        language,
       );
       setRun({ kind: "idle" });
       setRevision(nextRevision);
@@ -88,10 +116,7 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
     } catch (error) {
       setRun({
         kind: "failed",
-        message:
-          error instanceof Error
-            ? error.message
-            : "The mailbox did not turn on. Try again.",
+        message: error instanceof Error ? error.message : text.failed,
       });
       setRevision(nextRevision);
     }
@@ -101,20 +126,22 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
       open={props.open}
       title={props.address}
       tile={<ProviderTile provider="gmail" label="Gmail" />}
-      description="Turn on the agent for this mailbox."
+      description={text.description}
       close={props.close}
+      language={language}
     >
       {plan !== null ? (
-        <section className="provider-consent" aria-label="Turn on">
+        <section className="provider-consent" aria-label={words.turnOn}>
           {consent.review === null ? null : (
             <MailboxModelConsent
+              language={language}
               review={consent.review}
               accepted={consent.accepted !== null}
               disabled={run.kind === "running" || setup.reading}
               onChange={consent.setAccepted}
             />
           )}
-          <p className="notice-text">{turnOnHint(plan)}</p>
+          <p className="notice-text">{turnOnHint(plan, language)}</p>
           {run.kind === "failed" ? (
             <p className="error-text" role="alert">
               {run.message}
@@ -131,24 +158,24 @@ export function MailboxTurnOnSheet(props: Props): React.ReactNode {
                 !mailboxCanTurnOn(plan, consent.accepted)
               }
             >
-              {run.kind === "running" ? "Turning on…" : "Turn on"}
+              {run.kind === "running" ? text.turningOn : words.turnOn}
             </button>
           </div>
           <p className="notice-text">
-            <a href={props.settingsHref}>Open the mailbox</a>
+            <a href={props.settingsHref}>{text.openMailbox}</a>
           </p>
         </section>
       ) : setup.state.kind === "failed" ? (
         <div className="provider-consent">
-          <p role="alert">Pantry could not check what this mailbox needs.</p>
+          <p role="alert">{text.checkFailed}</p>
           <div className="connection-actions">
             <button type="button" onClick={setup.retry}>
-              Try again
+              {words.tryAgain}
             </button>
           </div>
         </div>
       ) : (
-        <p role="status">Checking what this mailbox needs…</p>
+        <p role="status">{text.checking}</p>
       )}
     </ConnectionDialog>
   );

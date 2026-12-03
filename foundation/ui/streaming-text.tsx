@@ -1,7 +1,14 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "./language-state";
 import { TaskList, type TaskListItem } from "./task-list";
 import "./streaming-text.css";
 import { StreamingRun } from "./streaming-run";
+
+const MESSAGES = defineMessages({
+  en: { table: "Response table" },
+  ja: { table: "回答の表" },
+});
 
 export type StreamingTextProps = {
   readonly text: string;
@@ -247,7 +254,7 @@ function renderMarkdownBlock(
           key={index}
           tabIndex={0}
           role="region"
-          aria-label="Response table"
+          aria-label={MESSAGES[portalLanguage()].table}
         >
           <table>
             <thead>

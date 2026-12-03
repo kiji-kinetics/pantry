@@ -1,13 +1,21 @@
 import {
   DEVICE_STATIONS,
   type DeviceKind,
+  type DeviceStationId,
   type DeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { DEVICES_MESSAGES, type DevicesWords } from "./devices-messages";
 
-/** How a device's facts read on the Devices page. */
+/**
+ * How a device's facts read on the Devices page, in the Portal's language.
+ * These helpers run while a page renders, after `LanguageScope` set the
+ * language.
+ */
 
 type Tone = "ok" | "busy" | "warn" | "bad" | "muted";
 type DeviceStatus = Readonly<{
@@ -17,62 +25,67 @@ type DeviceStatus = Readonly<{
   tone: Tone;
 }>;
 
+function words(): DevicesWords {
+  return DEVICES_MESSAGES[portalLanguage()];
+}
+
 export function deviceStatus(device: DeviceView): DeviceStatus {
+  const { connection, status, reasons } = words();
   switch (device.kind) {
     case "menu_screen":
       switch (device.connection.state) {
         case "connected":
-          return { label: "Connected", reason: null, tone: "ok" };
+          return { label: connection.connected, reason: null, tone: "ok" };
         case "offline":
           return {
-            label: "Offline",
-            reason: "It shows its saved copy",
+            label: connection.offline,
+            reason: reasons.savedCopy,
             tone: "warn",
           };
         default:
           return {
-            label: "Not connected yet",
-            reason: "Open the screen page on the device",
+            label: status.notConnectedYet,
+            reason: reasons.openScreenPage,
             tone: "warn",
           };
       }
     case "shop_mac":
       if (device.enrollment === "pending")
         return {
-          label: "Waiting for install",
-          reason: "The install command has not finished",
+          label: status.waitingForInstall,
+          reason: reasons.installNotFinished,
           tone: "muted",
         };
       switch (device.connection.state) {
         case "connected":
           return {
-            label: "Connected",
+            label: connection.connected,
             reason: modelLabel(device.modelState),
             tone: "ok",
           };
         default:
           return {
-            label: "Offline",
-            reason: "Voice commands use the fallback service",
+            label: connection.offline,
+            reason: reasons.fallbackVoice,
             tone: "warn",
           };
       }
     case "payment_terminal":
       if (device.blocked)
         return {
-          label: "Cannot take payments",
-          reason: "Its assignment is retired",
+          label: status.cannotTakePayments,
+          reason: reasons.assignmentRetired,
           tone: "bad",
         };
       if (device.credentialHealth !== "active")
         return {
-          label: "Check the Square connection",
+          label: status.checkSquare,
           reason: credentialLabel(device.credentialHealth),
           tone: "bad",
         };
       return {
-        label: "Managed by Square",
-        reason: device.simulated ? "A simulated terminal for tests" : null,
+        label: status.managedBySquare,
+        reason: device.simulated ? reasons.simulated : null,
         tone: "muted",
       };
     case "gateway":
@@ -85,103 +98,116 @@ export function deviceStatus(device: DeviceView): DeviceStatus {
 }
 
 function gatewayStatus(device: Variant<DeviceView, "gateway">): DeviceStatus {
+  const { connection, status, reasons } = words();
   if (device.enrollment === "revoked")
-    return { label: "Revoked", reason: "Its access is removed", tone: "muted" };
-  if (device.enrollment === "pending")
     return {
-      label: "Waiting for install",
-      reason: "The install command has not finished",
+      label: formatLifecycle("revoked"),
+      reason: reasons.accessRemoved,
       tone: "muted",
     };
-  const count = `${device.deviceCount} ${device.deviceCount === 1 ? "device" : "devices"} behind it`;
+  if (device.enrollment === "pending")
+    return {
+      label: status.waitingForInstall,
+      reason: reasons.installNotFinished,
+      tone: "muted",
+    };
   switch (device.connection.state) {
     case "connected":
       return device.versionIsCurrent
-        ? { label: "Connected", reason: count, tone: "ok" }
+        ? {
+            label: connection.connected,
+            reason: reasons.devicesBehind(device.deviceCount),
+            tone: "ok",
+          }
         : {
-            label: "Update needed",
-            reason: "Its version is below the supported version",
+            label: status.updateNeeded,
+            reason: reasons.belowVersion,
             tone: "warn",
           };
     case "quiet":
       return {
-        label: "Quiet",
-        reason: "It sent no recent message. New work stopped",
+        label: connection.quiet,
+        reason: reasons.noRecentMessage,
         tone: "warn",
       };
     case "offline":
       return {
-        label: "Offline",
-        reason: "Check its power and network",
+        label: connection.offline,
+        reason: reasons.checkPower,
         tone: "bad",
       };
     default:
       return {
-        label: "Not connected yet",
-        reason: "Check that the gateway is on",
+        label: status.notConnectedYet,
+        reason: reasons.checkGatewayOn,
         tone: "warn",
       };
   }
 }
 
 function kitchenStatus(device: KitchenDeviceView): DeviceStatus {
+  const { connection, health, status, reasons } = words();
   const { readiness } = device;
   switch (readiness.kind) {
     case "ready":
-      return { label: "Ready", reason: null, tone: "ok" };
+      return { label: formatLifecycle("ready"), reason: null, tone: "ok" };
     case "not_applicable":
-      return { label: "Connected", reason: null, tone: "muted" };
+      return { label: connection.connected, reason: null, tone: "muted" };
     case "busy":
-      return { label: "Busy", reason: null, tone: "busy" };
+      return { label: status.busy, reason: null, tone: "busy" };
     case "blocked":
       switch (readiness.reason) {
         case "pending":
-          return { label: "Pending", reason: null, tone: "warn" };
+          return {
+            label: formatLifecycle("pending"),
+            reason: null,
+            tone: "warn",
+          };
         case "restricted":
           return {
-            label: "Restricted",
-            reason: device.restrictReason ?? "A person restricted it",
+            label: status.restricted,
+            reason: device.restrictReason ?? reasons.personRestricted,
             tone: "warn",
           };
         case "revoked":
           return {
-            label: "Revoked",
-            reason: "Its access is removed",
+            label: formatLifecycle("revoked"),
+            reason: reasons.accessRemoved,
             tone: "muted",
           };
         case "fault":
           return {
-            label: "Fault",
+            label: health.fault,
             reason:
               device.faultCode === null
-                ? "The device reports a fault"
-                : `The device reports fault ${device.faultCode}`,
+                ? reasons.faultReported
+                : reasons.faultCode(device.faultCode),
             tone: "bad",
           };
         case "paused":
           return {
-            label: "Paused",
+            label: status.paused,
             reason: device.pauseConfirmed
-              ? "New work stopped until a person resumes it"
-              : "New work stopped. The gateway has not confirmed the pause yet",
+              ? reasons.pauseConfirmed
+              : reasons.pauseUnconfirmed,
             tone: "warn",
           };
         case "connection_lost":
           return device.work.state === "idle"
             ? {
-                label: "Unknown",
-                reason: `Cannot hear ${device.gatewayName}`,
+                label: connection.unknown,
+                reason: reasons.cannotHear(device.gatewayName),
                 tone: "warn",
               }
             : {
-                label: "Result unknown",
-                reason: `Cannot hear ${device.gatewayName}`,
+                label: status.resultUnknown,
+                reason: reasons.cannotHear(device.gatewayName),
                 tone: "bad",
               };
         case "result_unknown":
           return {
-            label: "Result unknown",
-            reason: "Do not repeat the task until a person checks it",
+            label: status.resultUnknown,
+            reason: reasons.doNotRepeat,
             tone: "bad",
           };
         default:
@@ -195,35 +221,10 @@ function kitchenStatus(device: KitchenDeviceView): DeviceStatus {
 /** The one sentence that answers "can this device take the next task?". */
 export function kitchenAnswer(device: KitchenDeviceView): string {
   const { readiness } = device;
-  switch (readiness.kind) {
-    case "ready":
-      return "This device can take the next task when a physical run names it.";
-    case "not_applicable":
-      return "This device reports its health. It takes no kitchen tasks.";
-    case "busy":
-      return "This device has a task now. It can take the next task when this one ends.";
-    case "blocked":
-      switch (readiness.reason) {
-        case "pending":
-          return "The gateway found this device. It takes no work until a person confirms it.";
-        case "restricted":
-          return "A person restricted this device. Kiji Pantry sends it no new task until an admin lifts this.";
-        case "revoked":
-          return "This device has no access, and Kiji Pantry sends it no task.";
-        case "fault":
-          return "This device reports a fault, so Kiji Pantry sends it no new task. Check the machine in the shop.";
-        case "paused":
-          return "Kiji Pantry stopped new work on this device until a person resumes it.";
-        case "connection_lost":
-          return "Kiji Pantry cannot hear this device, so it sends no new task. The device may still be on.";
-        case "result_unknown":
-          return "Kiji Pantry does not know if the last task finished. Check the machine, then mark the result as checked.";
-        default:
-          return assertNever(readiness.reason, "Unexpected value");
-      }
-    default:
-      return assertNever(readiness, "Unexpected value");
-  }
+  const { answers } = words();
+  return readiness.kind === "blocked"
+    ? answers[readiness.reason]
+    : answers[readiness.kind];
 }
 
 export function currentWork(device: DeviceView): string {
@@ -237,46 +238,29 @@ export function currentWork(device: DeviceView): string {
 export function credentialLabel(
   health: Variant<DeviceView, "payment_terminal">["credentialHealth"],
 ): string {
-  switch (health) {
-    case "active":
-      return "Active";
-    case "degraded":
-      return "Square reports a problem";
-    case "reauth_required":
-      return "Square needs a new sign-in";
-    case "disabled":
-      return "The connection is off";
-    case "revoked":
-      return "Square access is removed";
-    case "unavailable":
-      return "Kiji Pantry cannot read the connection";
-    default:
-      return assertNever(health, "Unexpected value");
-  }
+  return health === "active"
+    ? formatLifecycle("active")
+    : words().credential[health];
 }
 
 export function modelLabel(
   state: Variant<DeviceView, "shop_mac">["modelState"],
 ): string {
-  switch (state) {
-    case "loaded":
-      return "Speech model loaded";
-    case "loading":
-      return "Speech model loading";
-    case "downloading":
-      return "Speech model downloading";
-    case "unloaded":
-      return "Speech model not in memory";
-    case "none":
-      return "No speech model";
-    case null:
-      return "Speech model not reported";
-    default:
-      return assertNever(state, "Unexpected value");
-  }
+  const { speechModel, speechModelNotReported } = words();
+  return state === null ? speechModelNotReported : speechModel[state];
+}
+
+/** A gateway or kitchen device's enrollment, as the drawer's facts show it. */
+export function enrollmentLabel(
+  enrollment: "pending" | "active" | "restricted" | "revoked",
+): string {
+  return enrollment === "restricted"
+    ? words().status.restricted
+    : formatLifecycle(enrollment);
 }
 
 export function lastHeard(device: DeviceView): string {
+  const { connection: states, heard } = words();
   const { connection } = device;
   switch (connection.state) {
     case "connected":
@@ -285,29 +269,30 @@ export function lastHeard(device: DeviceView): string {
       return elapsed(connection.lastHeardAt);
     case "unknown":
       return connection.lastHeardAt === null
-        ? "Never"
+        ? heard.never
         : elapsed(connection.lastHeardAt);
     case "closed":
-      return "Closed";
+      return states.closed;
     case "never_connected":
-      return "Never";
+      return heard.never;
     case "managed_by_provider":
-      return "Not tracked";
+      return heard.notTracked;
     default:
       return assertNever(connection, "Unexpected value");
   }
 }
 
 function elapsed(at: number): string {
+  const { heard } = words();
   const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (seconds < 60) return "Just now";
+  if (seconds < 60) return heard.justNow;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return heard.minutesAgo(minutes);
   return dateTime(at);
 }
 
 export function dateTime(at: number): string {
-  return new Date(at).toLocaleString([], {
+  return new Date(at).toLocaleString(portalLocale(), {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -316,55 +301,34 @@ export function dateTime(at: number): string {
 }
 
 export function clockTime(at: number): string {
-  return new Date(at).toLocaleTimeString([], {
+  return new Date(at).toLocaleTimeString(portalLocale(), {
     hour: "2-digit",
     minute: "2-digit",
   });
 }
 
 export function kindLabel(kind: DeviceKind): string {
-  switch (kind) {
-    case "menu_screen":
-      return "Menu screen";
-    case "shop_mac":
-      return "Shop Mac";
-    case "payment_terminal":
-      return "Payment terminal";
-    case "gateway":
-      return "Gateway";
-    case "kitchen_device":
-      return "Kitchen device";
-    default:
-      return assertNever(kind, "Unexpected value");
-  }
+  return words().kinds[kind];
 }
 
 export function hardwareLabel(device: KitchenDeviceView): string {
-  switch (device.hardware) {
-    case "cobot":
-      return "Cobot";
-    case "appliance":
-      return "Appliance";
-    case "servo":
-      return "Servo";
-    case "relay":
-      return "Relay";
-    case "camera":
-      return "Camera";
-    case "payment_terminal":
-      return "Payment terminal";
-    case "receipt_printer":
-      return "Receipt printer";
-    case "other":
-      return "Device";
-    default:
-      return assertNever(device.hardware, "Unexpected value");
-  }
+  return device.hardware === "payment_terminal"
+    ? kindLabel("payment_terminal")
+    : words().hardware[device.hardware];
 }
 
-export function stationLabel(stationId: string | null): string {
-  return (
-    DEVICE_STATIONS.find((station) => station.stationId === stationId)?.label ??
-    "No station yet"
-  );
+export function stationLabel(stationId: DeviceStationId | null): string {
+  const { stations, noStation } = words();
+  return stationId === null ? noStation : stations[stationId];
+}
+
+/** The stations, as the items of a station choice. */
+export function stationItems(): readonly Readonly<{
+  value: DeviceStationId;
+  label: string;
+}>[] {
+  return DEVICE_STATIONS.map((station) => ({
+    value: station.stationId,
+    label: stationLabel(station.stationId),
+  }));
 }

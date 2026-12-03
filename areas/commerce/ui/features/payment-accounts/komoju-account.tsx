@@ -1,11 +1,11 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import type { KomojuPaymentAccount } from "@kiji-kinetics/control-api/portal/payment-accounts";
-import {
-  PAYMENT_METHODS,
-  PAYMENT_METHOD_LABELS,
-  isPaymentMethod,
-} from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { PAYMENT_METHODS } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { paymentMethodName } from "./method-names";
+import { PAYMENT_ACCOUNT_MESSAGES } from "./payment-account-messages";
+import { AccountFailure } from "./account-failure";
 
 import {
   connectKomojuAccount,
@@ -41,6 +41,8 @@ export function KomojuPaymentAccountSetup(props: {
   readonly organisationId: string;
 }): React.ReactNode {
   const { organisationId } = props;
+  const all = useMessages(PAYMENT_ACCOUNT_MESSAGES);
+  const text = all.komoju;
   const [accounts, setAccounts] = React.useState<
     readonly KomojuPaymentAccount[] | null
   >(null);
@@ -88,52 +90,42 @@ export function KomojuPaymentAccountSetup(props: {
   };
 
   if (accounts === null && failure === null)
-    return <p className="field-hint">Reading the shop's KOMOJU account…</p>;
+    return <p className="field-hint">{text.reading}</p>;
   const account = accounts?.[0] ?? null;
-  const failureText =
-    failure === null ? null : (
-      <p className="error-text" role="alert">
-        {failure}
-      </p>
-    );
+  const failureText = <AccountFailure failure={failure} />;
   const keyWarning = (
-    <p className="field-hint komoju-key-warning">
-      KOMOJU has no restricted key. The secret key has full access to your
-      KOMOJU account. Pantry passes it to Kiji Checkout, which keeps it sealed,
-      and never shows it again.
-    </p>
+    <p className="field-hint komoju-key-warning">{text.keyWarning}</p>
   );
   if (account !== null && !replacing)
     return (
       <div className="komoju-account">
         <dl className="integration-account-details komoju-account-details">
           <div>
-            <dt>Mode</dt>
-            <dd>{account.environment === "production" ? "Live" : "Test"}</dd>
-          </div>
-          <div>
-            <dt>Methods</dt>
-            <dd>{methodsText(account.methods)}</dd>
-          </div>
-          <div>
-            <dt>Voucher and bank transfer days</dt>
+            <dt>{text.mode}</dt>
             <dd>
-              {account.offlinePaymentDays}{" "}
-              {account.offlinePaymentDays === 1 ? "day" : "days"}
+              {account.environment === "production" ? text.live : text.test}
             </dd>
           </div>
           <div>
-            <dt>Webhook URL</dt>
+            <dt>{text.methods}</dt>
+            <dd>
+              {all.list(
+                account.methods.map((method) => paymentMethodName(method)),
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>{text.offlineDays}</dt>
+            <dd>{text.days(account.offlinePaymentDays)}</dd>
+          </div>
+          <div>
+            <dt>{text.webhookUrl}</dt>
             <dd>
               <code className="komoju-webhook-url">{account.webhookUrl}</code>
             </dd>
           </div>
         </dl>
-        <p className="field-hint">
-          In KOMOJU's dashboard, add a webhook with this URL and the webhook
-          secret that you entered here. KOMOJU then tells Kiji Checkout when a
-          customer pays.
-        </p>
+        <p className="field-hint">{text.dashboardHint}</p>
         {keyWarning}
         <div className="komoju-account-actions">
           <Button
@@ -142,7 +134,7 @@ export function KomojuPaymentAccountSetup(props: {
               void copyText(account.webhookUrl).then(setCopied);
             }}
           >
-            {copied ? "Copied" : "Copy webhook URL"}
+            {copied ? text.copied : text.copyUrl}
           </Button>
           <Button
             variant="secondary"
@@ -152,7 +144,7 @@ export function KomojuPaymentAccountSetup(props: {
               setReplacing(true);
             }}
           >
-            Replace keys
+            {text.replaceKeys}
           </Button>
         </div>
         {failureText}
@@ -160,10 +152,7 @@ export function KomojuPaymentAccountSetup(props: {
     );
   return (
     <>
-      <p className="field-hint">
-        KOMOJU takes konbini, bank transfer, Pay-easy and Japanese app payments
-        for the shop's online orders. Enter the keys of your own KOMOJU account.
-      </p>
+      <p className="field-hint">{text.intro}</p>
       {keyWarning}
       {accounts === null ? null : (
         <form
@@ -172,10 +161,10 @@ export function KomojuPaymentAccountSetup(props: {
             event.preventDefault();
             void save();
           }}
-          aria-label={replacing ? "Replace KOMOJU keys" : "Connect KOMOJU"}
+          aria-label={replacing ? text.replaceLabel : text.connect}
         >
           <label>
-            <span>Publishable key</span>
+            <span>{text.publishableKey}</span>
             <input
               name="publishableKey"
               value={form.publishableKey}
@@ -190,7 +179,7 @@ export function KomojuPaymentAccountSetup(props: {
             />
           </label>
           <label>
-            <span>Secret key</span>
+            <span>{text.secretKey}</span>
             <input
               name="secretKey"
               type="password"
@@ -206,7 +195,7 @@ export function KomojuPaymentAccountSetup(props: {
             />
           </label>
           <label>
-            <span>Webhook secret</span>
+            <span>{text.webhookSecret}</span>
             <input
               name="webhookSecret"
               type="password"
@@ -221,7 +210,7 @@ export function KomojuPaymentAccountSetup(props: {
             />
           </label>
           <fieldset className="komoju-methods" disabled={busy}>
-            <legend>Methods that customers can use</legend>
+            <legend>{text.methodsLegend}</legend>
             {PAYMENT_METHODS.map((method) => (
               <label key={method} className="komoju-method">
                 <input
@@ -241,12 +230,12 @@ export function KomojuPaymentAccountSetup(props: {
                     });
                   }}
                 />
-                <span>{PAYMENT_METHOD_LABELS[method]}</span>
+                <span>{paymentMethodName(method)}</span>
               </label>
             ))}
           </fieldset>
           <label>
-            <span>Days to pay a voucher or a bank transfer</span>
+            <span>{text.daysLabel}</span>
             <input
               name="offlinePaymentDays"
               type="number"
@@ -261,10 +250,7 @@ export function KomojuPaymentAccountSetup(props: {
               required
               disabled={busy}
             />
-            <small id="komoju-days-hint">
-              From 1 to 30. A pickup order gets fewer days when its pickup is
-              sooner.
-            </small>
+            <small id="komoju-days-hint">{text.daysHint}</small>
           </label>
           <div className="komoju-account-actions">
             <Button
@@ -272,7 +258,7 @@ export function KomojuPaymentAccountSetup(props: {
               variant="primary"
               disabled={busy || form.methods.length === 0}
             >
-              {replacing ? "Save new keys" : "Connect KOMOJU"}
+              {replacing ? text.saveKeys : text.connect}
             </Button>
             {replacing ? (
               <Button
@@ -284,7 +270,7 @@ export function KomojuPaymentAccountSetup(props: {
                   setFailure(null);
                 }}
               >
-                Cancel
+                {all.cancel}
               </Button>
             ) : null}
           </div>
@@ -303,14 +289,6 @@ function emptyForm(account: KomojuPaymentAccount | null): KomojuForm {
     methods: account?.methods ?? DEFAULT_METHODS,
     days: String(account?.offlinePaymentDays ?? DEFAULT_DAYS),
   };
-}
-
-function methodsText(methods: readonly string[]): string {
-  return methods
-    .map((method) =>
-      isPaymentMethod(method) ? PAYMENT_METHOD_LABELS[method] : method,
-    )
-    .join(", ");
 }
 
 async function copyText(text: string): Promise<boolean> {

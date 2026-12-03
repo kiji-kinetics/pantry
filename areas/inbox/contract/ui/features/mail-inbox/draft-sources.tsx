@@ -4,7 +4,44 @@ import type {
   MailReplySourceRecord,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import "./claim-trace.css";
+
+/**
+ * The words of a draft's sources. A caller passes the Portal's language: a
+ * contract reads no Portal state.
+ */
+const SOURCE_TEXT = defineMessages({
+  en: {
+    citesNone: "The draft cites no records.",
+    sources: "Sources",
+    kind: {
+      order: "Order",
+      purchase_request: "Purchase request",
+      // The Portal names the page of memories "Knowledge".
+      memory: "Memory",
+    } satisfies Record<MailReplySourceRecord["kind"], string>,
+    open: {
+      order: "Open order",
+      purchase_request: "Open supplier",
+      memory: "Open in Knowledge",
+    } satisfies Record<MailReplySourceRecord["kind"], string>,
+  },
+  ja: {
+    citesNone: "この下書きは記録を引用していません。",
+    sources: "参照元",
+    kind: {
+      order: "注文",
+      purchase_request: "発注依頼",
+      memory: "メモリー",
+    },
+    open: {
+      order: "注文を開く",
+      purchase_request: "仕入れ先を開く",
+      memory: "ナレッジで開く",
+    },
+  },
+});
 
 /** The pages that a source's record opens. */
 export type MailSourceLinks = Readonly<{
@@ -111,12 +148,16 @@ export function MailDraftSources(
     active: number | null;
     links: MailSourceLinks;
     onActive: (number: number | null) => void;
+    /** The caller passes `useLanguage()`. */
+    language: Language;
   }>,
 ): React.ReactNode {
+  const language = props.language;
+  const text = SOURCE_TEXT[language];
   if (props.sources.length === 0)
-    return <p className="mail-inbox-note">The draft cites no records.</p>;
+    return <p className="mail-inbox-note">{text.citesNone}</p>;
   return (
-    <ol className="mail-sources" aria-label="Sources">
+    <ol className="mail-sources" aria-label={text.sources}>
       {props.sources.map((source) => {
         const number = source.number;
         const activate =
@@ -144,14 +185,14 @@ export function MailDraftSources(
                 <strong>{source.title}</strong>
                 <span className="mail-source-kind">
                   {" "}
-                  · {sourceKindLabel(source.record)}
+                  · {sourceKindLabel(source.record, language)}
                 </span>
               </span>
               {source.detail.length === 0 ? null : (
                 <span className="mail-source-detail">{source.detail}</span>
               )}
               <a href={recordHref(props.links, source.record)}>
-                {recordLinkLabel(source.record)}
+                {recordLinkLabel(source.record, language)}
               </a>
             </span>
           </li>
@@ -225,18 +266,11 @@ function sourceKey(record: MailReplySourceRecord): string {
   }
 }
 
-export function sourceKindLabel(record: MailReplySourceRecord): string {
-  switch (record.kind) {
-    case "order":
-      return "Order";
-    case "purchase_request":
-      return "Purchase request";
-    case "memory":
-      // The Portal names the page of memories "Knowledge".
-      return "Memory";
-    default:
-      return assertNever(record);
-  }
+export function sourceKindLabel(
+  record: MailReplySourceRecord,
+  language: Language,
+): string {
+  return SOURCE_TEXT[language].kind[record.kind];
 }
 
 export function recordHref(
@@ -255,15 +289,9 @@ export function recordHref(
   }
 }
 
-export function recordLinkLabel(record: MailReplySourceRecord): string {
-  switch (record.kind) {
-    case "order":
-      return "Open order";
-    case "purchase_request":
-      return "Open supplier";
-    case "memory":
-      return "Open in Knowledge";
-    default:
-      return assertNever(record);
-  }
+export function recordLinkLabel(
+  record: MailReplySourceRecord,
+  language: Language,
+): string {
+  return SOURCE_TEXT[language].open[record.kind];
 }

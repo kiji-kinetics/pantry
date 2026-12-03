@@ -7,6 +7,8 @@ import {
 import { isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import { parseEntityPlaneCommandResult } from "@kiji-kinetics/commerce-client";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 type ProductionBody =
   InventoryProductionCreation | InventoryProductionTransition;
@@ -35,16 +37,13 @@ export function readProductionSubmission(
   if (stored === null) return null;
   const raw: unknown = JSON.parse(stored);
   if (!isRecord(raw) || !isNormalizedText(raw.idempotencyKey))
-    throw new Error(
-      "The pending production update could not be restored. Keep this tab open and contact support.",
-    );
+    throw new Error(productionText().notRestored);
   const body =
     scope.kind === "create"
       ? parseInventoryProductionCreation(raw.body)
       : parseInventoryProductionTransition(raw.body);
   const targetId = body.kind === "create" ? body.positionId : body.requestId;
-  if (targetId !== scope.targetId)
-    throw new Error("The pending production update does not match this item.");
+  if (targetId !== scope.targetId) throw new Error(productionText().mismatch);
   return { idempotencyKey: raw.idempotencyKey, body };
 }
 
@@ -64,9 +63,7 @@ export function storeProductionSubmission(
   const key = storageKey(scope);
   sessionStorage.setItem(key, encoded);
   if (sessionStorage.getItem(key) !== encoded)
-    throw new Error(
-      "This browser could not save the production update for recovery. Enable tab storage before submitting.",
-    );
+    throw new Error(productionText().notStored);
 }
 
 export function clearProductionSubmission(
@@ -91,14 +88,18 @@ export function productionFailure(error: unknown): "rejected" | "uncertain" {
 
 export function productionReceipt(response: unknown): string {
   if (!isRecord(response) || response.ok !== true)
-    throw new Error("The production receipt is unavailable.");
+    throw new Error(productionText().receiptUnavailable);
   const result = parseEntityPlaneCommandResult(response.result);
   if (
     result.status !== "accepted" ||
     result.receipt.target.kind !== "commerce_list_entry"
   )
-    throw new Error("The production receipt is unavailable.");
+    throw new Error(productionText().receiptUnavailable);
   return result.receipt.target.entry.entryId;
+}
+
+function productionText(): StockText["production"] {
+  return STOCK_MESSAGES[portalLanguage()].production;
 }
 
 function storageKey(scope: ProductionSubmissionScope): string {

@@ -8,6 +8,33 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
 import { PlaybackTimeContext } from "./simulator-playback";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const NATIVE_TEXT = defineMessages({
+  en: {
+    section: "Recorded native task",
+    frame: "independent model frame",
+    outcome: {
+      completed: "completed",
+      failed: "failed",
+      "execution-error": "execution-error",
+    },
+    unavailable:
+      "Robot 3D unavailable. The task timing, result and recording controls remain available.",
+  },
+  ja: {
+    section: "記録したネイティブ作業",
+    frame: "独立したモデル座標",
+    outcome: {
+      completed: "完了",
+      failed: "失敗",
+      "execution-error": "実行エラー",
+    },
+    unavailable:
+      "ロボットの3D表示は利用できません。作業の時間、結果、記録の操作は使えます。",
+  },
+});
 import { LiveText } from "../production-run/shared/live";
 import type { LiveSource } from "../production-run/shared/live-value";
 import {
@@ -126,23 +153,17 @@ export class ProductionNativeScene extends React.Component<
     const duration = Math.max(0, task.end - task.start);
     const robotLabel = ROBOTS[task.operation.attempt.input.request.robot].label;
     const outcome = physicsOutcome(task.recording).kind;
+    const text = NATIVE_TEXT[portalLanguage()];
     return (
-      <section
-        aria-label="Recorded native task"
-        className="production-native-preview"
-      >
+      <section aria-label={text.section} className="production-native-preview">
         <header className="production-native-header">
           <p className="production-native-title">
-            {task.operation.attempt.input.bindings.cell} · independent model
-            frame
+            {task.operation.attempt.input.bindings.cell} · {text.frame}
           </p>
           <div className="production-native-pills">
             <span className="production-native-pill">{robotLabel}</span>
-            <span
-              className="production-native-pill"
-              data-outcome={outcome}
-            >
-              {outcome}
+            <span className="production-native-pill" data-outcome={outcome}>
+              {text.outcome[outcome]}
             </span>
             <span className="production-native-pill">
               <LiveText
@@ -156,12 +177,7 @@ export class ProductionNativeScene extends React.Component<
           </div>
         </header>
         <div className="production-native-viewport" ref={this.host} />
-        {this.state.unavailable && (
-          <p role="status">
-            Robot 3D unavailable. The task timing, result and recording controls
-            remain available.
-          </p>
-        )}
+        {this.state.unavailable && <p role="status">{text.unavailable}</p>}
       </section>
     );
   }

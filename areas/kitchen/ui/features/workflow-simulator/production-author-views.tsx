@@ -29,9 +29,7 @@ import { selectionContext } from "@kiji-kinetics/production-simulation/simulator
 import type { ProductionReady as Ready } from "./production-session";
 import { coldCell } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import {
-  ANY_BAKER,
-  FINANCIER_PRESETS,
-  OVEN_VARIANTS,
+  productionChoices,
   renderItem,
   workerChoices,
   type SelectChoice,
@@ -59,6 +57,134 @@ import {
   waitForBatch,
 } from "./production-workspace-queries";
 import { elapsedText } from "./playback-cursor";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+import { SIMULATOR_WORDS } from "./simulator-words";
+
+const AUTHOR_TEXT = defineMessages({
+  en: {
+    manual: "Manual operations and transfers",
+    task: "Task",
+    earliestTask: "Earliest task start (seconds after 06:00)",
+    prerequisites: (count: number) =>
+      `Additional task prerequisites (${count})`,
+    editScenario: "Edit production scenario",
+    loadProcedure: "Load a shared procedure to author an oven route.",
+    useRobot: "Use Robot cold transfer",
+    stagingBaker: "Staging and clearance baker",
+    afterTasks: (count: number) => `After completed tasks (${count})`,
+    afterCooling: "Starts after this batch cools.",
+    earliestStaging: "Earliest staging time (seconds after 06:00)",
+    ovenAvailability: "Oven availability",
+    preview: (
+      transfers: number,
+      batches: number,
+      gated: number,
+      end: string,
+      unfinished: number,
+    ) =>
+      `Valid preview: ${transfers} Robot transfers across ${batches} batches. ${gated} have authored task prerequisites. The provisional run ends at ${end} seconds with ${unfinished} unfinished batches.`,
+    previewScenario: "Preview scenario",
+    applyPreview: "Apply preview and prepare new requests",
+    discardDraft: "Discard draft changes",
+    saveOrOpen: "Save or open workspace scenario",
+    scenarioName: "Scenario name",
+    note: "Timing and calibration note",
+    saving: "Saving…",
+    saveCopy: "Save scenario copy",
+    waitTotal: (label: string, seconds: number) =>
+      `Wait · ${label} · ${seconds} s total`,
+    resultNeeded: (tray: number) =>
+      `Tray ${tray} · Native result needed · Request and evidence`,
+    holdAt: (time: string, tray: number) => `At ${time} · Tray ${tray}: `,
+    holdFailed: (failure: string) =>
+      `${failure}; Robot cell and cooling allocation held.`,
+    holdAwaiting: "Awaiting matching native evidence; Robot cell reserved.",
+    jump: "Jump to reservation",
+    blocked: (batch: string, station: string, label: string) =>
+      `${batch} is blocked at ${station}: ${label}`,
+    detailsMode: "Details mode",
+    inspect: "Inspect",
+    selectTray: "Select tray",
+    trayStep: (tray: string, step: number) => `Tray ${tray} · ${step}`,
+    selectBatch: "Select a batch or task.",
+    activeStep: "Active step",
+    window: "Window",
+    handoffSection: "Material and tooling handoff",
+    material: "Material",
+    batchTray: (batch: string, tray: number) => `Batch ${batch} · Tray ${tray}`,
+    status: "Status",
+    trayLocation: "Tray location",
+    ovenShelf: "Maruzen oven shelf",
+    rackSlot: "Reserved rack slot",
+    handoff: "Handoff",
+    payload: "Payload",
+    reservedCell: "Reserved cell",
+    none: "None",
+  },
+  ja: {
+    manual: "手作業の操作と搬送",
+    task: "作業",
+    earliestTask: "作業の最早開始 (06:00 からの秒数)",
+    prerequisites: (count) => `追加の前提作業 (${count})`,
+    editScenario: "製造のシナリオを編集",
+    loadProcedure: "オーブンのルートを作るには、共有の手順を読み込みます。",
+    useRobot: "ロボットの冷却搬送を使う",
+    stagingBaker: "準備と片付けの作業者",
+    afterTasks: (count) => `完了した作業のあと (${count})`,
+    afterCooling: "このバッチの冷却後に始まります。",
+    earliestStaging: "準備の最早時刻 (06:00 からの秒数)",
+    ovenAvailability: "オーブンの稼働",
+    preview: (transfers, batches, gated, end, unfinished) =>
+      `有効なプレビュー: ${batches}バッチでロボット搬送${transfers}件。前提作業を設定したもの${gated}件。仮の実行は${end}秒で終わり、未完了のバッチは${unfinished}件です。`,
+    previewScenario: "シナリオをプレビュー",
+    applyPreview: "プレビューを適用して新しいリクエストを準備",
+    discardDraft: "下書きの変更を破棄",
+    saveOrOpen: "ワークスペースのシナリオを保存・開く",
+    scenarioName: "シナリオ名",
+    note: "時間と校正のメモ",
+    saving: "保存中…",
+    saveCopy: "シナリオのコピーを保存",
+    waitTotal: (label, seconds) => `待ち · ${label} · 合計 ${seconds} s`,
+    resultNeeded: (tray) =>
+      `天板${tray} · ネイティブ結果が必要 · リクエストと結果`,
+    holdAt: (time, tray) => `${time} · 天板${tray}: `,
+    holdFailed: (failure) =>
+      `${failure}。ロボットセルと冷却の割り当てを保留しています。`,
+    holdAwaiting:
+      "一致するネイティブ結果を待っています。ロボットセルを確保しています。",
+    jump: "確保した時刻へ移動",
+    blocked: (batch, station, label) =>
+      `${batch}は${station}で止まっています: ${label}`,
+    detailsMode: "詳細の表示",
+    inspect: "確認",
+    selectTray: "天板を選ぶ",
+    trayStep: (tray, step) => `天板${tray} · ${step}`,
+    selectBatch: "バッチか作業を選んでください。",
+    activeStep: "実行中のステップ",
+    window: "時間帯",
+    handoffSection: "材料と道具の引き渡し",
+    material: "材料",
+    batchTray: (batch, tray) => `バッチ${batch} · 天板${tray}`,
+    status: "状態",
+    trayLocation: "天板の場所",
+    ovenShelf: "Maruzen オーブンの段",
+    rackSlot: "確保したラックの段",
+    handoff: "引き渡し",
+    payload: "積載",
+    reservedCell: "確保したセル",
+    none: "なし",
+  },
+});
+
+function authorText(): (typeof AUTHOR_TEXT)["en"] {
+  return AUTHOR_TEXT[portalLanguage()];
+}
+
+function sharedText(): (typeof PRODUCTION_TEXT)["en"] {
+  return PRODUCTION_TEXT[portalLanguage()];
+}
 
 export const productionAuthorViews = {
   selectManualTask(this: ProductionWorkspace, value: string | null): void {
@@ -144,7 +270,8 @@ export const productionAuthorViews = {
       "cold-racking",
     );
     const tasks = choices.filter(isManualChoice).map(taskChoice);
-    const bakers = [ANY_BAKER, ...workers];
+    const bakers = [productionChoices().anyBaker, ...workers];
+    const text = authorText();
     const id = this.props.session.manualTaskId;
     const task = this.props.session.manualTasks.find(
       manualTaskWithId.bind(null, id),
@@ -156,9 +283,9 @@ export const productionAuthorViews = {
     };
     return (
       <fieldset className="production-assignment">
-        <legend>Manual operations and transfers</legend>
+        <legend>{text.manual}</legend>
         <label>
-          Task
+          {text.task}
           <Select.Root
             items={tasks}
             value={id}
@@ -171,7 +298,7 @@ export const productionAuthorViews = {
           </Select.Root>
         </label>
         <label>
-          Assigned baker
+          {sharedText().assignedBaker}
           <Select.Root
             items={bakers}
             value={
@@ -186,7 +313,7 @@ export const productionAuthorViews = {
           </Select.Root>
         </label>
         <label>
-          Earliest task start (seconds after 06:00)
+          {text.earliestTask}
           <input
             type="number"
             min={0}
@@ -197,9 +324,7 @@ export const productionAuthorViews = {
           />
         </label>
         <details>
-          <summary>
-            Additional task prerequisites ({task.dependsOn.length})
-          </summary>
+          <summary>{text.prerequisites(task.dependsOn.length)}</summary>
           <div className="production-predecessors">
             {choices
               .filter(otherTask.bind(null, id))
@@ -212,6 +337,9 @@ export const productionAuthorViews = {
 
   author(this: ProductionWorkspace, data: Ready): React.ReactNode {
     const source = this.props.session.sourceProcedure ?? this.props.procedure;
+    const text = authorText();
+    const shared = sharedText();
+    const choices = productionChoices();
     if (this.state.authorRoute === "oven-rack")
       return (
         <>
@@ -221,14 +349,14 @@ export const productionAuthorViews = {
               className="production-menu-back"
               onClick={this.goBack.bind(this)}
             >
-              ← Back
+              {shared.back}
             </button>
-            <h3>Edit production scenario</h3>
+            <h3>{text.editScenario}</h3>
           </div>
           {this.detailsModeTabs("author")}
           {this.authorRouteChoice()}
           {source === null ? (
-            <p>Load a shared procedure to author an oven route.</p>
+            <p>{text.loadProcedure}</p>
           ) : (
             <OvenRouteAuthor
               key={source.revisionKey}
@@ -245,7 +373,7 @@ export const productionAuthorViews = {
       this.props.connection.kind === "workspace" &&
       this.props.connection.canManage &&
       source !== null;
-    const choices: React.ReactNode[] = [];
+    const assignments: React.ReactNode[] = [];
     const workers = workerChoices(settings.workerCount);
     for (let batch = 0; batch < settings.batchCount; batch++) {
       const batchId = String.fromCharCode(65 + batch);
@@ -259,23 +387,21 @@ export const productionAuthorViews = {
           this.props.session.draft,
           "cold-racking",
         ).filter(otherTask.bind(null, id));
-        choices.push(
+        assignments.push(
           <fieldset key={id} className="production-assignment">
-            <legend>
-              Batch {batchId} · tray {tray}
-            </legend>
+            <legend>{shared.batchTray(batchId, tray)}</legend>
             <label>
               <input
                 type="checkbox"
                 checked={assignment !== undefined}
                 onChange={this.toggleAssignment.bind(this, batchId, tray)}
               />
-              Use Robot cold transfer
+              {text.useRobot}
             </label>
             {assignment !== undefined && (
               <>
                 <label>
-                  Staging and clearance baker
+                  {text.stagingBaker}
                   <Select.Root
                     items={workers}
                     value={assignment.workerId.slice(6)}
@@ -289,11 +415,11 @@ export const productionAuthorViews = {
                 </label>
                 <details>
                   <summary>
-                    After completed tasks ({assignment.dependsOn.length})
+                    {text.afterTasks(assignment.dependsOn.length)}
                   </summary>
                   <div className="production-predecessors">
                     {predecessors.length === 0 ? (
-                      <p>Starts after this batch cools.</p>
+                      <p>{text.afterCooling}</p>
                     ) : (
                       predecessors.map(
                         this.predecessorChoice.bind(this, id, assignment),
@@ -302,7 +428,7 @@ export const productionAuthorViews = {
                   </div>
                 </details>
                 <label>
-                  Earliest staging time (seconds after 06:00)
+                  {text.earliestStaging}
                   <input
                     type="number"
                     min={0}
@@ -326,24 +452,26 @@ export const productionAuthorViews = {
             className="production-menu-back"
             onClick={this.goBack.bind(this)}
           >
-            ← Back
+            {shared.back}
           </button>
-          <h3>Edit production scenario</h3>
+          <h3>{text.editScenario}</h3>
         </div>
         {this.detailsModeTabs("author")}
         {this.authorRouteChoice()}
         <div className="production-rehearsal-preset">
           <label>
-            Start from
+            {shared.startFrom}
             <Select.Root
-              items={FINANCIER_PRESETS}
+              items={choices.financierPresets}
               value={this.props.session.financierPreset}
               onValueChange={this.chooseFinancierPreset.bind(this)}
             >
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{FINANCIER_PRESETS.map(renderItem)}</Select.Popup>
+              <Select.Popup>
+                {choices.financierPresets.map(renderItem)}
+              </Select.Popup>
             </Select.Root>
           </label>
           <button
@@ -351,38 +479,35 @@ export const productionAuthorViews = {
             disabled={this.props.session.reading}
             onClick={this.startFinancierPreset.bind(this)}
           >
-            Replace with preset
+            {shared.replaceWithPreset}
           </button>
         </div>
         {this.productionReplacementReview()}
         <label>
-          Oven availability
+          {text.ovenAvailability}
           <Select.Root
-            items={OVEN_VARIANTS}
+            items={choices.ovenVariants}
             value={this.props.session.draftVariant}
             onValueChange={this.changeVariant.bind(this)}
           >
             <Select.Trigger>
               <Select.Value />
             </Select.Trigger>
-            <Select.Popup>{OVEN_VARIANTS.map(renderItem)}</Select.Popup>
+            <Select.Popup>{choices.ovenVariants.map(renderItem)}</Select.Popup>
           </Select.Root>
         </label>
         {this.manualAuthor(settings, workers)}
-        <div className="production-assignment-list">{choices}</div>
+        <div className="production-assignment-list">{assignments}</div>
         {this.props.session.preview !== null && (
           <p>
-            Valid preview: {this.props.session.preview.plan.operations.length}{" "}
-            Robot transfers across{" "}
-            {this.props.session.preview.plan.settings.batchCount} batches.{" "}
-            {
+            {text.preview(
+              this.props.session.preview.plan.operations.length,
+              this.props.session.preview.plan.settings.batchCount,
               this.props.session.preview.plan.operations.filter(hasPredecessor)
-                .length
-            }{" "}
-            have authored task prerequisites. The provisional run ends at{" "}
-            {this.props.session.preview.run.end.toFixed(0)} seconds with{" "}
-            {metrics(this.props.session.preview.run).unfinished} unfinished
-            batches.
+                .length,
+              this.props.session.preview.run.end.toFixed(0),
+              metrics(this.props.session.preview.run).unfinished,
+            )}
           </p>
         )}
         <div className="production-author-actions">
@@ -392,7 +517,7 @@ export const productionAuthorViews = {
               this.props.session.reading || this.props.session.savingDefinition
             }
           >
-            Preview scenario
+            {text.previewScenario}
           </button>
           <button
             onClick={this.applyDraft.bind(this)}
@@ -402,22 +527,22 @@ export const productionAuthorViews = {
               this.props.session.savingDefinition
             }
           >
-            Apply preview and prepare new requests
+            {text.applyPreview}
           </button>
           <button
             onClick={this.discardDraft.bind(this)}
             disabled={this.props.session.savingDefinition}
           >
-            Discard draft changes
+            {text.discardDraft}
           </button>
         </div>
         <section
           className="production-workspace-save"
-          aria-label="Save or open workspace scenario"
+          aria-label={text.saveOrOpen}
         >
-          <h4>Save or open workspace scenario</h4>
+          <h4>{text.saveOrOpen}</h4>
           <label>
-            Scenario name
+            {text.scenarioName}
             <input
               type="text"
               maxLength={80}
@@ -426,7 +551,7 @@ export const productionAuthorViews = {
             />
           </label>
           <label>
-            Timing and calibration note
+            {text.note}
             <textarea
               maxLength={2000}
               value={this.props.session.draftNote}
@@ -442,9 +567,7 @@ export const productionAuthorViews = {
               this.props.session.preview === null
             }
           >
-            {this.props.session.savingDefinition
-              ? "Saving…"
-              : "Save scenario copy"}
+            {this.props.session.savingDefinition ? text.saving : text.saveCopy}
           </button>
           {this.props.connection.kind === "workspace" && (
             <ScenarioPicker
@@ -501,7 +624,8 @@ export const productionAuthorViews = {
     interval: Interval,
   ): React.ReactNode {
     if (interval.kind === "wait") return null;
-    let assignment = "Unattended";
+    const shared = sharedText();
+    let assignment = shared.unattended;
     if (interval.attended)
       assignment = humanResource(run, interval.executor).name;
     else if (interval.kind === "native")
@@ -516,7 +640,11 @@ export const productionAuthorViews = {
         }
       >
         {describe(interval)} · {assignment} ·{" "}
-        {taskAt(run, interval, this.props.session.cursor.time).kind}
+        {
+          shared.taskState[
+            taskAt(run, interval, this.props.session.cursor.time).kind
+          ]
+        }
       </button>
     );
   },
@@ -530,7 +658,7 @@ export const productionAuthorViews = {
         key={summary.label}
         onClick={this.inspect.bind(this, summary.first)}
       >
-        Wait · {summary.label} · {Math.round(summary.seconds)} s total
+        {authorText().waitTotal(summary.label, Math.round(summary.seconds))}
       </button>
     );
   },
@@ -547,7 +675,7 @@ export const productionAuthorViews = {
         key={operation.id}
         onClick={this.inspectRequest.bind(this, operation.id)}
       >
-        Tray {operation.tray} · Native result needed · Request and evidence
+        {authorText().resultNeeded(operation.tray)}
       </button>
     );
   },
@@ -556,20 +684,23 @@ export const productionAuthorViews = {
     this: ProductionWorkspace,
     hold: Run["nativeHolds"][number],
   ): React.ReactNode {
+    const text = authorText();
     return (
       <p key={hold.operation.id}>
-        At {elapsedText(hold.kind === "failed" ? hold.settledTime : hold.start)}{" "}
-        · Tray {hold.operation.tray}:{" "}
+        {text.holdAt(
+          elapsedText(hold.kind === "failed" ? hold.settledTime : hold.start),
+          hold.operation.tray,
+        )}
         {hold.kind === "failed"
-          ? `${nativeFailureLabel(hold.failure)}; Robot cell and cooling allocation held.`
-          : "Awaiting matching native evidence; Robot cell reserved."}{" "}
+          ? text.holdFailed(nativeFailureLabel(hold.failure))
+          : text.holdAwaiting}{" "}
         <button
           onClick={this.seek.bind(
             this,
             hold.kind === "failed" ? hold.settledTime : hold.start,
           )}
         >
-          Jump to reservation
+          {text.jump}
         </button>
       </p>
     );
@@ -582,7 +713,11 @@ export const productionAuthorViews = {
   ): React.ReactNode {
     return (
       <p key={`${wait.batch}-${wait.station}-${wait.reason}`}>
-        {workName(run, wait.batch)} is blocked at {wait.station}: {wait.label}
+        {authorText().blocked(
+          workName(run, wait.batch),
+          wait.station,
+          wait.label,
+        )}
       </p>
     );
   },
@@ -623,19 +758,20 @@ export const productionAuthorViews = {
     this: ProductionWorkspace,
     active: "details" | "author",
   ): React.ReactNode {
+    const text = authorText();
     return (
       <SegmentedControl
-        ariaLabel="Details mode"
+        ariaLabel={text.detailsMode}
         value={active}
         options={[
           {
             value: "author",
-            label: "Inputs",
+            label: sharedText().inputs,
             onSelect: this.selectPanel.bind(this, "author"),
           },
           {
             value: "details",
-            label: "Inspect",
+            label: text.inspect,
             onSelect: this.selectPanel.bind(this, "details"),
           },
         ]}
@@ -662,6 +798,9 @@ export const productionAuthorViews = {
       this.props.session.data.kind === "ready"
         ? this.props.session.data.plan.operations
         : [];
+    const language = portalLanguage();
+    const text = AUTHOR_TEXT[language];
+    const shared = PRODUCTION_TEXT[language];
     return (
       <>
         <div className="production-section-header">
@@ -670,16 +809,16 @@ export const productionAuthorViews = {
             className="production-menu-back"
             onClick={this.goBack.bind(this)}
           >
-            ← Back
+            {shared.back}
           </button>
-          <h3>Details</h3>
+          <h3>{SIMULATOR_WORDS[language].details}</h3>
         </div>
         {this.detailsModeTabs("details")}
         {operations.length > 0 && (
           <div
             className="production-details-pills"
             role="group"
-            aria-label="Select tray"
+            aria-label={text.selectTray}
           >
             {operations.map((item) => (
               <button
@@ -689,26 +828,30 @@ export const productionAuthorViews = {
                 onClick={this.chooseNativeOperation.bind(this, item)}
               >
                 {run.unit === "tray"
-                  ? `Tray ${item.batchId} · ${item.step}`
+                  ? text.trayStep(item.batchId, item.step)
                   : `${item.batchId}${item.tray}`}
               </button>
             ))}
           </div>
         )}
         {operation === null && context.batch === null && (
-          <p>Select a batch or task.</p>
+          <p>{text.selectBatch}</p>
         )}
         {operation !== null &&
           this.materialDetails(run, operation, selectedHold, selectedWait)}
         {context.task !== null && (
           <dl className="production-details-dl">
-            <dt>Active step</dt>
+            <dt>{text.activeStep}</dt>
             <dd>{describe(context.task)}</dd>
-            <dt>Window</dt>
+            <dt>{text.window}</dt>
             <dd>
               {elapsedText(context.task.start)} →{" "}
               {elapsedText(context.task.end)} ·{" "}
-              {taskAt(run, context.task, this.props.session.cursor.time).kind}
+              {
+                shared.taskState[
+                  taskAt(run, context.task, this.props.session.cursor.time).kind
+                ]
+              }
             </dd>
           </dl>
         )}
@@ -744,20 +887,21 @@ export const productionAuthorViews = {
       ),
     );
     const ingredients = operation.attempt.input.request.ingredients;
+    const text = authorText();
     return (
-      <section aria-label="Material and tooling handoff">
+      <section aria-label={text.handoffSection}>
         <dl className="production-details-dl">
-          <dt>Material</dt>
+          <dt>{text.material}</dt>
           <dd>
             {run.unit === "tray"
               ? workName(run, operation.batchId)
-              : `Batch ${operation.batchId} · Tray ${operation.tray}`}
+              : text.batchTray(operation.batchId, operation.tray)}
           </dd>
-          <dt>Status</dt>
+          <dt>{text.status}</dt>
           <dd>{selectedNativeStatus(selectedHold, selectedWait)}</dd>
-          <dt>Assigned baker</dt>
+          <dt>{sharedText().assignedBaker}</dt>
           <dd>Baker {operation.workerId.slice(6)}</dd>
-          <dt>Tray location</dt>
+          <dt>{text.trayLocation}</dt>
           <dd>
             {materialLocation(
               material.location,
@@ -765,22 +909,22 @@ export const productionAuthorViews = {
                 coldCell(operation.attempt.input.bindings.cell).skills[
                   "table-to-oven"
                 ].destination
-                ? "Maruzen oven shelf"
-                : "Reserved rack slot",
+                ? text.ovenShelf
+                : text.rackSlot,
             )}
           </dd>
-          <dt>Handoff</dt>
+          <dt>{text.handoff}</dt>
           <dd>{materialStatus(material)}</dd>
-          <dt>Payload</dt>
+          <dt>{text.payload}</dt>
           <dd>
             {ingredients.massKg} kg
             {ingredients.forwardMm !== 0 || ingredients.lateralMm !== 0
               ? ` (${ingredients.forwardMm} / ${ingredients.lateralMm} mm)`
               : ""}
           </dd>
-          <dt>Reserved cell</dt>
+          <dt>{text.reservedCell}</dt>
           <dd>
-            {occupant === undefined ? "None" : reservedCellNames(occupant)} ·{" "}
+            {occupant === undefined ? text.none : reservedCellNames(occupant)} ·{" "}
             {material.tool}
           </dd>
         </dl>

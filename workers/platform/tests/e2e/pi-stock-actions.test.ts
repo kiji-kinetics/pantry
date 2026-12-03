@@ -182,7 +182,7 @@ it("changes stock and purchasing only after an owner approves the exact change",
 
     // The card reads the record that the approval signs.
     const card = await readCard(session, receiveNonce);
-    expect(commerceActionTitle(card.verb)).toBe("Receive stock");
+    expect(commerceActionTitle(card.verb, "en")).toBe("Receive stock");
     if (
       card.details.kind !== "stock_operation" ||
       card.details.operation.kind !== "receive_stock"
@@ -254,9 +254,9 @@ it("changes stock and purchasing only after an owner approves the exact change",
         answer("PI_STOCK_COUNT"),
       ],
     );
-    expect(commerceActionTitle((await readCard(session, countNonce)).verb)).toBe(
-      "Correct stock",
-    );
+    expect(
+      commerceActionTitle((await readCard(session, countNonce)).verb, "en"),
+    ).toBe("Correct stock");
     await personReceives(session, shop.flourPositionId, "later-delivery");
     const beforeCount = await readContext(session, shop.flourPositionId);
     const refused = await approveAndExecute(session, countNonce, "count");

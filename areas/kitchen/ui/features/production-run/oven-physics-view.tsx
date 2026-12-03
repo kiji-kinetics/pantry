@@ -8,12 +8,73 @@ import React from "react";
 import { PhysicsSceneHost } from "../workflow-simulator/spatial/physics-scene-host";
 import { seconds } from "./oven-logistics";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   ovenFrameLabel,
   ovenFrameMotion,
   ovenSampleTime,
   type OvenLiveFrame,
 } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
+
+/*
+ * The view of one cell's recorded motion (Plan 101). The live view is in the
+ * Portal's language; the inspection, the contacts and the solver values are
+ * physics evidence for engineers and stay in English.
+ */
+const MESSAGES = defineMessages({
+  en: {
+    live: "Live recorded physics",
+    recorded: "Recorded physics",
+    frame: {
+      idle: "Idle cell",
+      admission: "Carrier admission",
+      removal: "Carrier removal",
+    },
+    sample: (cell: string, at: string) =>
+      `${cell} · exact accepted sample at ${at} s.`,
+    observationTime: "Factory observation time",
+    committedTime: "Committed simulation time",
+    committed: (at: string) => `: ${at} s.`,
+    holds: " This view holds the last accepted sample.",
+    recovery: " Recovery motion.",
+    endpoints: (boundary: string, at: string) =>
+      `${boundary} · both endpoints occur at ${at} s. No transfer motion is recorded between them.`,
+    slot: (kind: string, carrier: string, generation: string) =>
+      `Slot: ${kind}${carrier} · generation ${generation}.`,
+    unavailable: "3D is unavailable.",
+    label: {
+      live: "Live accepted physics",
+      observation: "Historical accepted physics",
+      inspection: "Accepted physics inspection",
+    } satisfies Record<Props["kind"], string>,
+  },
+  ja: {
+    live: "ライブで記録した物理演算",
+    recorded: "記録した物理演算",
+    frame: {
+      idle: "待機中のセル",
+      admission: "キャリアの受け入れ",
+      removal: "キャリアの取り出し",
+    },
+    sample: (cell, at) => `${cell} · ${at} s の確定したサンプル。`,
+    observationTime: "厨房の観測時刻",
+    committedTime: "確定したシミュレーション時刻",
+    committed: (at) => `: ${at} s。`,
+    holds: " この表示は、最後に確定したサンプルのままです。",
+    recovery: " 復旧の動作です。",
+    endpoints: (boundary, at) =>
+      `${boundary} · 両方の端点は ${at} s です。その間の移動の動作は記録していません。`,
+    slot: (kind, carrier, generation) =>
+      `枠: ${kind}${carrier} · 世代 ${generation}。`,
+    unavailable: "3D は利用できません。",
+    label: {
+      live: "ライブの確定した物理演算",
+      observation: "過去の確定した物理演算",
+      inspection: "確定した物理演算の確認",
+    },
+  },
+});
 
 type Props = Readonly<{
   kind: "inspection" | "live" | "observation";
@@ -161,9 +222,10 @@ export class OvenPhysicsView extends React.Component<Props, State> {
     const handoff =
       playback.purpose === "admission" || playback.purpose === "removal";
     const slot = handoff ? playback[this.state.endpoint].slot : null;
+    const text = MESSAGES[portalLanguage()];
     return (
       <section
-        aria-label={physicsLabel(this.props.kind)}
+        aria-label={text.label[this.props.kind]}
         data-physics-task={playback.task}
         data-boundary={playback.boundary}
         data-endpoint={handoff ? this.state.endpoint : undefined}
@@ -175,33 +237,29 @@ export class OvenPhysicsView extends React.Component<Props, State> {
         data-purpose={playback.purpose}
       >
         <h3>
-          {this.props.kind === "live"
-            ? "Live recorded physics"
-            : "Recorded physics"}{" "}
-          · {ovenFrameLabel(playback)}
+          {this.props.kind === "live" ? text.live : text.recorded} ·{" "}
+          {frameLabel(playback, text.frame)}
         </h3>
         <p>
-          {playback.cell} · exact accepted sample at {seconds(time)} s.
+          {text.sample(playback.cell, seconds(time))}
           {this.props.kind === "observation"
-            ? "Factory observation time"
-            : "Committed simulation time"}
-          : {seconds(playback.committedAt)} s.
+            ? text.observationTime
+            : text.committedTime}
+          {text.committed(seconds(playback.committedAt))}
           {this.props.kind !== "inspection" &&
             time < playback.committedAt &&
-            " This view holds the last accepted sample."}
-          {playback.purpose === "recovery" && " Recovery motion."}
+            text.holds}
+          {playback.purpose === "recovery" && text.recovery}
         </p>
         {handoff && (
           <>
+            <p>{text.endpoints(playback.boundary, seconds(playback.at))}</p>
             <p>
-              {playback.boundary} · both endpoints occur at{" "}
-              {seconds(playback.at)} s. No transfer motion is recorded between
-              them.
-            </p>
-            <p>
-              Slot: {slot?.kind}
-              {slot?.kind === "active" && ` · ${slot.carrier}`} · generation{" "}
-              {slot?.generation}.
+              {text.slot(
+                slot?.kind ?? "",
+                slot?.kind === "active" ? ` · ${slot.carrier}` : "",
+                String(slot?.generation ?? ""),
+              )}
             </p>
             {this.props.kind === "inspection" && (
               <label>
@@ -261,7 +319,7 @@ export class OvenPhysicsView extends React.Component<Props, State> {
           <p role="status">
             {physicsEvidenceVisible()
               ? "3D is unavailable. Exact sample values remain available below."
-              : "3D is unavailable."}
+              : text.unavailable}
           </p>
         )}
         {physicsEvidenceVisible() && (
@@ -327,14 +385,18 @@ export class OvenPhysicsView extends React.Component<Props, State> {
   }
 }
 
-function physicsLabel(kind: Props["kind"]): string {
-  switch (kind) {
-    case "live":
-      return "Live accepted physics";
-    case "observation":
-      return "Historical accepted physics";
-    case "inspection":
-      return "Accepted physics inspection";
+/** The name of a frame: its task, or what the cell does without one. */
+function frameLabel(
+  frame: OvenLiveFrame,
+  names: (typeof MESSAGES)["en"]["frame"],
+): string {
+  switch (frame.purpose) {
+    case "idle":
+    case "admission":
+    case "removal":
+      return names[frame.purpose];
+    default:
+      return ovenFrameLabel(frame);
   }
 }
 

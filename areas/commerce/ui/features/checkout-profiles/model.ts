@@ -7,6 +7,7 @@ import type {
 } from "./api";
 import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { checkoutText } from "./checkout-messages";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   checkoutPaymentRouteProblems,
@@ -217,34 +218,33 @@ export function profileReadiness(
     checkoutPaymentRouteProblems(routes, paymentBindings).every(
       (problem) => problem.reason !== "method_not_taken",
     );
+  const text = checkoutText();
   const items = [
     {
-      label: "Profile fields",
+      label: text.readiness.profileFields,
       ready: draft.name.trim().length > 0 && currencyReady && referencesReady,
-      detail: "Names, currency, and policy references are set.",
+      detail: text.readiness.profileFieldsDetail,
     },
     {
-      label: "Cart limits",
+      label: text.readiness.cartLimits,
       ready: cartReady,
-      detail: "Line and quantity limits are valid.",
+      detail: text.readiness.cartLimitsDetail,
     },
     {
-      label: "Payment methods",
+      label: text.paymentMethods,
       ready: paymentReady,
       detail: paymentReady
-        ? "Each method has a payment account. Activation needs active accounts."
-        : "Turn on one method, and choose an account that takes each method.",
+        ? text.readiness.paymentReady
+        : text.readiness.paymentNotReady,
     },
   ];
   return {
     items,
-    blockers: items.filter(readinessItemBlocked).map(readinessBlockerMessage),
+    blockers: items
+      .filter(readinessItemBlocked)
+      .map((item) => text.readiness.blocker(item.label, item.detail)),
   };
 }
-
-/** Every refund of a checkout profile waits for a merchant approval. */
-export const REFUND_GOVERNANCE_DESCRIPTION =
-  "Every refund requires merchant approval.";
 
 export function selectedProfile(
   state: CheckoutProfilesReadyState,
@@ -448,10 +448,6 @@ function nonEmptyText(value: string): boolean {
 
 function readinessItemBlocked(item: Readiness["items"][number]): boolean {
   return !item.ready;
-}
-
-function readinessBlockerMessage(item: Readiness["items"][number]): string {
-  return `${item.label}: ${item.detail}`;
 }
 
 function profileHasId(

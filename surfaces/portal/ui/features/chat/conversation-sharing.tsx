@@ -10,7 +10,8 @@ import {
 import { errorMessage, isNonNegativeInteger, isRecord } from "@kiji-kinetics/std";
 import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { readChat, mutateChatDirectory, UNFINISHED_WORK_MESSAGE } from "./api";
+import { readChat, mutateChatDirectory } from "./api";
+import { chatText, type ChatText } from "./chat-messages";
 import type { ChatConversationSummary } from "@kiji-kinetics/control-api/portal/chat";
 import "./project-sharing.css";
 
@@ -77,14 +78,14 @@ export class ConversationSharingDialog extends React.Component<
         !isRecord(raw.project) ||
         !isNonNegativeInteger(raw.revision)
       )
-        throw new Error("Could not read the destination audience.");
+        throw new Error(chatText().sharing.readAudience);
       const details = parseProjectAccessDetails({
         access: raw.project.access,
         members: raw.members,
         candidates: [],
       });
       if (details === null || details.access.kind !== "shared")
-        throw new Error("Choose a shared project.");
+        throw new Error(chatText().sharing.chooseShared);
       if (version !== this.version) return;
       this.setState({
         panel: {
@@ -111,7 +112,7 @@ export class ConversationSharingDialog extends React.Component<
   }
   private path(): string {
     const intent = this.props.intent;
-    if (intent === null) throw new Error("Choose a chat first.");
+    if (intent === null) throw new Error(chatText().sharing.chooseChat);
     return `/v1/control/organisations/${encodeURIComponent(this.props.organisationId)}/chat/conversations/${intent.conversation.id}/access`;
   }
   private choose(choice: "private" | "shared"): void {
@@ -130,7 +131,7 @@ export class ConversationSharingDialog extends React.Component<
     try {
       if (panel.choice === "shared") {
         const csrf = readCookie("pantry_csrf");
-        if (csrf === null) throw new Error("Sign in again to share chats.");
+        if (csrf === null) throw new Error(chatText().signInAgain.shareChats);
         const raw = await controlWrite(this.path(), "POST", {
           kind:
             intent.conversation.sharing.visibility === "shared"
@@ -152,7 +153,7 @@ export class ConversationSharingDialog extends React.Component<
         );
         const placement = current.conversation?.placement;
         if (placement === null || placement === undefined)
-          throw new Error("This chat is no longer available.");
+          throw new Error(chatText().sharing.chatUnavailable);
         await mutateChatDirectory(this.props.organisationId, {
           kind: "move_chat",
           operationId: crypto.randomUUID(),
@@ -172,8 +173,7 @@ export class ConversationSharingDialog extends React.Component<
           this.setState({
             panel: {
               kind: "failed",
-              message:
-                "Sharing was saved. The sidebar could not finish updating. Close this dialog and refresh before moving the chat again.",
+              message: chatText().sharing.savedNotRefreshed,
             },
           });
       } else if (version === this.version)
@@ -186,6 +186,8 @@ export class ConversationSharingDialog extends React.Component<
     const intent = this.props.intent;
     const panel = this.state.panel;
     const alreadyShared = intent?.conversation.sharing.visibility === "shared";
+    const chat = chatText();
+    const text = chat.sharing;
     return (
       <dialog
         ref={this.dialog}
@@ -195,11 +197,11 @@ export class ConversationSharingDialog extends React.Component<
       >
         <DialogHeading
           id={this.headingId}
-          title={alreadyShared ? "Move shared chat" : "Chat visibility"}
+          title={alreadyShared ? text.moveShared : text.chatVisibility}
           close={this.props.close}
         />
         {panel.kind === "loading" ? (
-          <p role="status">Loading project members…</p>
+          <p role="status">{text.loadingProjectMembers}</p>
         ) : panel.kind === "failed" ? (
           <p role="alert">{panel.message}</p>
         ) : (
@@ -210,7 +212,7 @@ export class ConversationSharingDialog extends React.Component<
             </p>
             {!alreadyShared && intent?.kind === "move" ? (
               <fieldset className="chat-sharing-choices">
-                <legend className="sr-only">Who can see this chat?</legend>
+                <legend className="sr-only">{text.whoCanSee}</legend>
                 <label>
                   <input
                     type="radio"
@@ -221,8 +223,8 @@ export class ConversationSharingDialog extends React.Component<
                   />
                   <LockKeyhole size={17} aria-hidden="true" />
                   <span>
-                    <strong>Keep private</strong>
-                    <small>Use project context. Only you see this chat.</small>
+                    <strong>{text.keepPrivate}</strong>
+                    <small>{text.keepPrivateHint}</small>
                   </span>
                 </label>
                 <label>
@@ -235,27 +237,19 @@ export class ConversationSharingDialog extends React.Component<
                   />
                   <Users size={17} aria-hidden="true" />
                   <span>
-                    <strong>Share with project</strong>
-                    <small>
-                      Members can see existing history and attachments.
-                    </small>
+                    <strong>{chat.shareWithProject}</strong>
+                    <small>{text.shareHint}</small>
                   </span>
                 </label>
               </fieldset>
             ) : (
-              <p>
-                Existing history and attachments will be available to this
-                project’s members.
-              </p>
+              <p>{text.historyAvailable}</p>
             )}
-            <p className="chat-sharing-audience-label">Project members</p>
+            <p className="chat-sharing-audience-label">{text.projectMembers}</p>
             <ul className="project-member-list">
-              {panel.members.map(renderAudienceMember)}
+              {panel.members.map(renderAudienceMember.bind(null, chat))}
             </ul>
-            <p className="chat-sharing-hint">
-              New members also see the shared history. Viewed history cannot be
-              taken back.
-            </p>
+            <p className="chat-sharing-hint">{text.newMembersHint}</p>
             {panel.error === null ? null : <p role="alert">{panel.error}</p>}
             <div className="project-dialog-actions">
               <button
@@ -263,7 +257,9 @@ export class ConversationSharingDialog extends React.Component<
                 disabled={panel.busy}
                 onClick={this.props.close}
               >
-                {!alreadyShared && panel.error !== null ? "Keep private" : "Cancel"}
+                {!alreadyShared && panel.error !== null
+                  ? text.keepPrivate
+                  : chat.cancel}
               </button>
               <button
                 type="submit"
@@ -273,12 +269,12 @@ export class ConversationSharingDialog extends React.Component<
                 }
               >
                 {panel.busy
-                  ? "Saving…"
+                  ? chat.saving
                   : alreadyShared
-                    ? "Move shared chat"
+                    ? text.moveShared
                     : panel.choice === "shared"
-                      ? "Share with project"
-                      : "Move privately"}
+                      ? chat.shareWithProject
+                      : text.movePrivately}
               </button>
             </div>
           </form>
@@ -288,27 +284,29 @@ export class ConversationSharingDialog extends React.Component<
   }
 }
 
-function renderAudienceMember(member: ProjectMember): React.ReactNode {
+function renderAudienceMember(
+  chat: ChatText,
+  member: ProjectMember,
+): React.ReactNode {
   return (
     <li key={member.userId}>
       <span>{member.displayName}</span>
-      <small>{member.role}</small>
+      <small>{chat.role[member.role]}</small>
     </li>
   );
 }
 function sharingError(raw: unknown): string {
   const failure = parseChatDisclosureFailure(raw);
   if (failure !== null) return chatDisclosureMessage(failure.reason);
-  if (!isRecord(raw)) return "Sharing did not finish. Try again.";
+  const chat = chatText();
+  if (!isRecord(raw)) return chat.sharing.sharingFailed;
   const code = raw.code ?? raw.error;
-  if (code === "chat_running")
-    return "A turn is running. Share or move this chat after it finishes.";
-  if (code === "chat_work_unfinished") return UNFINISHED_WORK_MESSAGE;
+  if (code === "chat_running") return chat.sharing.turnRunning;
+  if (code === "chat_work_unfinished") return chat.request.blockedWork;
   if (code === "chat_history_forbidden" || code === "chat_history_unavailable")
-    return "Some history or attachments cannot be shared with this audience. Keep this chat private.";
-  if (code === "chat_share_conflict")
-    return "The chat or its audience changed. Close this dialog and review the move again.";
-  return "This destination is no longer available. Refresh and try again.";
+    return chat.sharing.historyForbidden;
+  if (code === "chat_share_conflict") return chat.sharing.shareConflict;
+  return chat.sharing.destinationGone;
 }
 
 function ignoreRefreshFailure(): void {}

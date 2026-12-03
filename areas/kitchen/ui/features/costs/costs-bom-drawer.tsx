@@ -11,7 +11,9 @@ import {
   formatSignedMoneyRounded as formatSignedMinor,
 } from "@kiji-kinetics/ui/formatting";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatCostQuantity } from "./api";
+import { COSTS_MESSAGES } from "./costs-messages";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 
 export function CostsBomDrawer(
@@ -26,6 +28,8 @@ export function CostsBomDrawer(
   }>,
 ): React.ReactNode {
   const { product, recipe, actualsRow = null } = props;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.bom;
   if (product === null) {
     return (
       <SideDrawer
@@ -58,10 +62,14 @@ export function CostsBomDrawer(
 
   const subtitle =
     recipe !== null
-      ? `Batch yield: ${recipe.batchYield} pcs · ${product.batchesPerDay} runs/day (${Math.round(product.producedUnits)} baked)`
+      ? words.batchYield(
+          recipe.batchYield,
+          product.batchesPerDay,
+          Math.round(product.producedUnits),
+        )
       : product.fulfillmentKind === "stocked"
-        ? `Batch yield: ${product.batchYield} pcs · no linked recipe`
-        : "Prepared to order · no linked recipe";
+        ? words.noRecipe(product.batchYield)
+        : words.preparedToOrder;
 
   return (
     <SideDrawer
@@ -82,11 +90,7 @@ export function CostsBomDrawer(
       }
       footer={
         <Link to={props.recipesHref} className="costs-bom-link">
-          <span>
-            {recipe !== null
-              ? "Edit recipe weights in Recipes"
-              : "Link recipe in Recipes"}
-          </span>
+          <span>{recipe !== null ? words.editWeights : words.linkRecipe}</span>
           <ArrowUpRight size={13} aria-hidden="true" />
         </Link>
       }
@@ -95,37 +99,39 @@ export function CostsBomDrawer(
         <div className="costs-bom-stack-card">
           <div className="costs-bom-stack-top">
             <span className="costs-bom-price-label">
-              Unit price {formatMoneyMinor(gross, currency)}
+              {words.unitPrice(formatMoneyMinor(gross, currency))}
             </span>
             <span
               className={`costs-bom-net-label ${netMinor >= 0 ? "is-pos" : "is-neg"}`}
             >
-              {formatSignedMinor(netMinor, currency)} net ·{" "}
-              {product.netMarginPct.toFixed(1)}%
+              {words.net(
+                formatSignedMinor(netMinor, currency),
+                product.netMarginPct.toFixed(1),
+              )}
             </span>
           </div>
 
           <div className="costs-bom-bar" aria-hidden="true">
             <span
               style={{ width: pct(ingrMinor), background: "#18181b" }}
-              title="Ingredients"
+              title={words.ingredients}
             />
             <span
               style={{ width: pct(packMinor), background: "#71717a" }}
-              title="Packaging"
+              title={words.packaging}
             />
             <span
               style={{ width: pct(wasteMinor), background: "#f59e0b" }}
-              title="Spoilage & surplus"
+              title={words.spoilageSurplus}
             />
             <span
               style={{ width: pct(taxFeeMinor), background: "#a1a1aa" }}
-              title="Tax & card fee"
+              title={words.taxCardFee}
             />
             {positiveNet > 0 && (
               <span
                 style={{ width: pct(positiveNet), background: "#10b981" }}
-                title="Net contribution"
+                title={words.netContribution}
               />
             )}
           </div>
@@ -134,28 +140,28 @@ export function CostsBomDrawer(
             <div className="costs-bom-legend-item">
               <span>
                 <i style={{ background: "#18181b" }} />
-                Ingredients
+                {words.ingredients}
               </span>
               <strong>{formatMoneyMinor(ingrMinor, currency)}</strong>
             </div>
             <div className="costs-bom-legend-item">
               <span>
                 <i style={{ background: "#71717a" }} />
-                Packaging
+                {words.packaging}
               </span>
               <strong>{formatMoneyMinor(packMinor, currency)}</strong>
             </div>
             <div className="costs-bom-legend-item">
               <span>
                 <i style={{ background: "#f59e0b" }} />
-                Spoilage
+                {words.spoilage}
               </span>
               <strong>{formatMoneyMinor(wasteMinor, currency)}</strong>
             </div>
             <div className="costs-bom-legend-item">
               <span>
                 <i style={{ background: "#a1a1aa" }} />
-                Tax &amp; fee
+                {text.column.taxFee}
               </span>
               <strong>{formatMoneyMinor(taxFeeMinor, currency)}</strong>
             </div>
@@ -167,7 +173,7 @@ export function CostsBomDrawer(
           if (bomLines.length === 0) {
             return (
               <div className="costs-bom-empty">
-                <p>No recipe or direct packaging is linked to this item yet.</p>
+                <p>{words.none}</p>
               </div>
             );
           }
@@ -191,33 +197,36 @@ export function CostsBomDrawer(
                 <span>
                   {actualsRow !== null
                     ? isBatch
-                      ? `Realized BOM (${product.batchYield} pcs)`
-                      : "Realized unit BOM"
+                      ? words.realizedBatch(product.batchYield)
+                      : words.realizedUnit
                     : isBatch
-                      ? `Batch BOM (${product.batchYield} pcs)`
-                      : "Unit BOM"}
+                      ? words.batchBom(product.batchYield)
+                      : words.unitBom}
                 </span>
                 <span>
-                  {isBatch ? "Batch " : "Unit "}
-                  {formatMoneyMinor(totalMinor, currency)}
+                  {isBatch
+                    ? words.batchTotal(formatMoneyMinor(totalMinor, currency))
+                    : words.unitTotal(formatMoneyMinor(totalMinor, currency))}
                 </span>
               </div>
 
               <div className="costs-bom-rows">
                 {bomLines.map((line) => {
                   const sourceLabel = !line.hasCostTerms
-                    ? "Missing pack price"
+                    ? words.source.missing
                     : line.costSource === "fifo_lot"
-                      ? "FIFO lot invoice"
+                      ? words.source.fifo
                       : line.costSource === "weighted_lot"
-                        ? "Weighted lot avg"
+                        ? words.source.weighted
                         : line.bulkUnlocked
-                          ? "Bulk tier applied"
-                          : "Standard pack tier";
+                          ? words.source.bulk
+                          : words.source.standard;
                   const varianceText =
                     line.lotCostVariancePct !== null &&
                     Math.abs(line.lotCostVariancePct) >= 0.5
-                      ? ` · ${line.lotCostVariancePct > 0 ? "+" : ""}${line.lotCostVariancePct.toFixed(1)}% vs pack`
+                      ? words.vsPack(
+                          `${line.lotCostVariancePct > 0 ? "+" : ""}${line.lotCostVariancePct.toFixed(1)}`,
+                        )
                       : "";
                   return (
                     <button
@@ -227,13 +236,13 @@ export function CostsBomDrawer(
                       onClick={() =>
                         props.onInspectSupply?.(line.inventoryItemId)
                       }
-                      title={`Inspect ${line.name} wholesale pack & lots`}
+                      title={words.inspectLine(line.name)}
                     >
                       <div className="costs-bom-ing-meta">
                         <span className="costs-bom-ing-name">{line.name}</span>
                         <span className="costs-bom-ing-sub">
                           {line.source === "direct_packaging"
-                            ? `Packaging · ${sourceLabel}${varianceText}`
+                            ? `${words.packaging} · ${sourceLabel}${varianceText}`
                             : `${sourceLabel}${varianceText}`}
                         </span>
                       </div>
@@ -257,7 +266,7 @@ export function CostsBomDrawer(
                               ),
                               currency,
                             )
-                          : "Unpriced"}
+                          : text.unpriced}
                       </span>
                     </button>
                   );

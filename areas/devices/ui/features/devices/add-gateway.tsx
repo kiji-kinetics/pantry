@@ -2,23 +2,22 @@ import React from "react";
 import {
   DEVICE_STATIONS,
   type DeviceList,
+  type DeviceStationId,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
+import { DEVICES_MESSAGES } from "./devices-messages";
 import {
   sendDeviceCommand,
   startGateway,
   type GatewayStartResult,
 } from "./requests";
+import { clockTime, stationItems } from "./status";
 import type { Variant } from "@kiji-kinetics/type-utils";
-
-const STATION_ITEMS = DEVICE_STATIONS.map((station) => ({
-  value: station.stationId,
-  label: station.label,
-}));
 
 /**
  * Add gateway: a place, one install command, then a person confirms what the
@@ -39,14 +38,17 @@ type Step =
   | Readonly<{ kind: "confirm"; gatewayId: string }>
   | Readonly<{ kind: "done"; active: number; waiting: number }>;
 
-const STEPS = ["Place", "Install", "Confirm", "Done"] as const;
+const STEPS = ["place", "install", "confirm", "done"] as const;
+
+/** The location of a workspace's first gateway. It is an id, not page text. */
+const DEFAULT_LOCATION = "Main shop";
 
 type Place = Readonly<{ name: string; location: string }>;
 
 type Choice = Readonly<{
   checked: boolean;
   name: string;
-  stationId: string;
+  stationId: DeviceStationId;
 }>;
 
 export function AddGatewayDialog(
@@ -86,6 +88,7 @@ function AddGatewaySteps(
   }>,
 ): React.ReactNode {
   const { organisationId, list, refresh, waiting } = props;
+  const words = useMessages(DEVICES_MESSAGES);
   const [step, setStep] = React.useState<Step>({ kind: "place" });
   const index =
     step.kind === "place"
@@ -136,15 +139,13 @@ function AddGatewaySteps(
   return (
     <div className="devices-add-body">
       <div className="devices-add-top">
-        <span>Add gateway</span>
-        <span>
-          Step {index + 1} of {STEPS.length}
-        </span>
+        <span>{words.addGateway}</span>
+        <span>{words.gateway.stepOf(index + 1, STEPS.length)}</span>
       </div>
       <div className="devices-add-bar" aria-hidden="true">
-        {STEPS.map((label, position) => (
-          <span key={label} data-on={position <= index}>
-            {label}
+        {STEPS.map((key, position) => (
+          <span key={key} data-on={position <= index}>
+            {words.gateway.steps[key]}
           </span>
         ))}
       </div>
@@ -184,29 +185,19 @@ function AddGatewaySteps(
         />
       ) : (
         <>
-          <h2 id="add-gateway-title">The gateway is connected</h2>
+          <h2 id="add-gateway-title">{words.gateway.connectedTitle}</h2>
           <p className="devices-add-lead">
-            {doneText(step.active, step.waiting)}
+            {words.gateway.doneText(step.active, step.waiting)}
           </p>
           <div className="devices-add-foot">
             <Button variant="primary" size="lg" onClick={props.close}>
-              Done
+              {words.gateway.finish}
             </Button>
           </div>
         </>
       )}
     </div>
   );
-}
-
-function doneText(active: number, waiting: number): string {
-  const confirmed = `${active} ${active === 1 ? "device is" : "devices are"} active`;
-  const left = waiting === 0 ? "" : `, and ${waiting} stay pending`;
-  const rule =
-    active + waiting === 1
-      ? "It takes no work until a physical run names it."
-      : "They take no work until a physical run names them.";
-  return `${confirmed}${left}. ${rule}`;
 }
 
 type GatewayStart = Variant<GatewayStartResult, "started">["start"];
@@ -258,14 +249,15 @@ function StartFailureText(
   props: Readonly<{ failure: StartFailure | null }>,
 ): React.ReactNode {
   const { failure } = props;
+  const { gateway } = useMessages(DEVICES_MESSAGES);
   if (failure === null) return null;
   return (
     <p className="error-text" role="alert">
       {failure.kind === "unanswered"
-        ? "Pantry did not answer. Check your connection, then try again."
+        ? gateway.unanswered
         : failure.error === "device_gateway_invalid"
-          ? "The gateway could not start. Use letters and numbers in the location."
-          : "The gateway could not start. Try again."}
+          ? gateway.invalidLocation
+          : gateway.startFailed}
     </p>
   );
 }
@@ -278,9 +270,11 @@ function PlaceStep(
     started: (place: Place, start: GatewayStart) => void;
   }>,
 ): React.ReactNode {
-  const known = props.locations.length > 0 ? props.locations : ["Main shop"];
+  const words = useMessages(DEVICES_MESSAGES);
+  const known =
+    props.locations.length > 0 ? props.locations : [DEFAULT_LOCATION];
   const [name, setName] = React.useState("");
-  const [location, setLocation] = React.useState(known[0] ?? "Main shop");
+  const [location, setLocation] = React.useState(known[0] ?? DEFAULT_LOCATION);
   const { busy, failure, start } = useGatewayStart(
     props.organisationId,
     props.started,
@@ -293,24 +287,21 @@ function PlaceStep(
         start({ name: name.trim(), location: location.trim() });
       }}
     >
-      <h2 id="add-gateway-title">Where is this gateway?</h2>
-      <p className="devices-add-lead">
-        A gateway is a small computer in the shop. It connects your devices to
-        Kiji Pantry, and it dials out, so the shop opens no port.
-      </p>
+      <h2 id="add-gateway-title">{words.gateway.placeTitle}</h2>
+      <p className="devices-add-lead">{words.gateway.placeLead}</p>
       <label className="devices-field">
-        Gateway name
+        {words.gateway.name}
         <input
           autoFocus
           required
           maxLength={120}
-          placeholder="Bakery gateway"
+          placeholder={words.gateway.namePlaceholder}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </label>
       <label className="devices-field">
-        Location
+        {words.location}
         <input
           required
           maxLength={64}
@@ -327,10 +318,10 @@ function PlaceStep(
       <StartFailureText failure={failure} />
       <div className="devices-add-foot">
         <Button variant="link" onClick={props.close}>
-          Cancel
+          {words.cancel}
         </Button>
         <Button variant="primary" size="lg" type="submit" disabled={busy}>
-          Continue
+          {words.gateway.continue}
         </Button>
       </div>
     </form>
@@ -340,17 +331,13 @@ function PlaceStep(
 function InstallStep(
   props: Readonly<{ command: string; expiresAt: number; close: () => void }>,
 ): React.ReactNode {
+  const words = useMessages(DEVICES_MESSAGES);
   const [copied, setCopied] = React.useState<"no" | "yes" | "failed">("no");
   return (
     <>
-      <h2 id="add-gateway-title">Run this command on the gateway</h2>
+      <h2 id="add-gateway-title">{words.gateway.installTitle}</h2>
       <p className="devices-add-lead">
-        The code works one time. It ends at{" "}
-        {new Date(props.expiresAt).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-        .
+        {words.gateway.codeEnds(clockTime(props.expiresAt))}
       </p>
       <div className="devices-command">
         <code>{props.command}</code>
@@ -362,18 +349,18 @@ function InstallStep(
             );
           }}
         >
-          {copied === "yes" ? "Copied" : "Copy command"}
+          {copied === "yes" ? words.gateway.copied : words.gateway.copyCommand}
         </Button>
       </div>
       {copied === "failed" ? (
-        <p className="error-text">Select the command and copy it by hand.</p>
+        <p className="error-text">{words.gateway.copyByHand}</p>
       ) : null}
       <p className="devices-add-lead" role="status">
-        Waiting for the gateway to connect.
+        {words.gateway.waiting}
       </p>
       <div className="devices-add-foot">
         <Button variant="link" onClick={props.close}>
-          Close
+          {words.close}
         </Button>
       </div>
     </>
@@ -388,21 +375,19 @@ function ExpiredStep(
     started: (place: Place, start: GatewayStart) => void;
   }>,
 ): React.ReactNode {
+  const words = useMessages(DEVICES_MESSAGES);
   const { busy, failure, start } = useGatewayStart(
     props.organisationId,
     props.started,
   );
   return (
     <>
-      <h2 id="add-gateway-title">The code ended</h2>
-      <p className="devices-add-lead">
-        The gateway did not connect before the code ended. Make a new code, then
-        run the new command on the gateway.
-      </p>
+      <h2 id="add-gateway-title">{words.gateway.expiredTitle}</h2>
+      <p className="devices-add-lead">{words.gateway.expiredLead}</p>
       <StartFailureText failure={failure} />
       <div className="devices-add-foot">
         <Button variant="link" onClick={props.close}>
-          Close
+          {words.close}
         </Button>
         <Button
           variant="primary"
@@ -410,7 +395,7 @@ function ExpiredStep(
           disabled={busy}
           onClick={() => start(props.place)}
         >
-          Make a new code
+          {words.gateway.newCode}
         </Button>
       </div>
     </>
@@ -428,6 +413,8 @@ function ConfirmStep(
   }>,
 ): React.ReactNode {
   const { found } = props;
+  const { gateway } = useMessages(DEVICES_MESSAGES);
+  const stations = stationItems();
   const [choices, setChoices] = React.useState<
     Readonly<Record<string, Choice>>
   >({});
@@ -473,13 +460,10 @@ function ConfirmStep(
         });
       }}
     >
-      <h2 id="add-gateway-title">Confirm what the gateway found</h2>
-      <p className="devices-add-lead">
-        A found device stays pending until you confirm it. Check each serial
-        number on the device.
-      </p>
+      <h2 id="add-gateway-title">{gateway.confirmTitle}</h2>
+      <p className="devices-add-lead">{gateway.confirmLead}</p>
       {found.length === 0 ? (
-        <p role="status">The gateway reports no device yet.</p>
+        <p role="status">{gateway.noneFound}</p>
       ) : (
         <ul className="devices-found">
           {found.map((device) => {
@@ -488,7 +472,7 @@ function ConfirmStep(
               <li key={device.deviceId}>
                 <input
                   type="checkbox"
-                  aria-label={`Confirm ${device.name}`}
+                  aria-label={gateway.confirmName(device.name)}
                   checked={choice.checked}
                   onChange={(event) =>
                     change(device, { checked: event.target.checked })
@@ -496,7 +480,7 @@ function ConfirmStep(
                 />
                 <div>
                   <input
-                    aria-label={`Name for ${device.name}`}
+                    aria-label={gateway.nameFor(device.name)}
                     maxLength={120}
                     required
                     value={choice.name}
@@ -506,21 +490,23 @@ function ConfirmStep(
                   />
                   <span className="devices-reason-flat">
                     {device.model}
-                    {device.serial === null ? "" : `, serial ${device.serial}`}
+                    {device.serial === null
+                      ? ""
+                      : gateway.serial(device.serial)}
                   </span>
                 </div>
                 <Select.Root
-                  items={STATION_ITEMS}
+                  items={stations}
                   value={choice.stationId}
                   onValueChange={(stationId) => {
                     if (stationId !== null) change(device, { stationId });
                   }}
                 >
-                  <Select.Trigger aria-label={`Station for ${device.name}`}>
+                  <Select.Trigger aria-label={gateway.stationFor(device.name)}>
                     <Select.Value />
                   </Select.Trigger>
                   <Select.Popup>
-                    {STATION_ITEMS.map((station) => (
+                    {stations.map((station) => (
                       <Select.Item key={station.value} value={station.value}>
                         {station.label}
                       </Select.Item>
@@ -534,7 +520,7 @@ function ConfirmStep(
       )}
       {confirming.kind === "failed" ? (
         <p className="error-text" role="alert">
-          A device did not save. Try again.
+          {gateway.notSaved}
         </p>
       ) : null}
       <div className="devices-add-foot">
@@ -545,8 +531,8 @@ function ConfirmStep(
           disabled={confirming.kind === "running"}
         >
           {chosen.length === 0
-            ? "Finish without confirming"
-            : `Confirm ${chosen.length} ${chosen.length === 1 ? "device" : "devices"}`}
+            ? gateway.finishWithout
+            : gateway.confirmCount(chosen.length)}
         </Button>
       </div>
     </form>

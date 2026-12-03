@@ -6,11 +6,80 @@ import type {
   MemoryView,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { evalConfigurationVerdict } from "@kiji-kinetics/control-api";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 import { acceptedEval, isRunInProgress } from "./evals-model";
-import { acceptedRevision, evidenceLabel } from "./model";
+import { acceptedRevision, evidenceKindLabel, evidenceText } from "./model";
+
+/** The words of the learning flow and of each line of its log. */
+const MESSAGES = defineMessages({
+  en: {
+    source: {
+      proposal_correction: "Corrections of email replies",
+      operator_instruction: "Instructions of a person",
+      case_observation: "Observations in a Case",
+    },
+    aPerson: "A person",
+    theAgent: "The agent",
+    memory: (statement: string) => `the memory "${statement}"`,
+    eval: (title: string) => `the eval "${title}"`,
+    anEval: "an eval",
+    proposed: (author: string, subject: string) =>
+      `${author} proposed ${subject}.`,
+    accepted: (subject: string) => `A person accepted ${subject}.`,
+    declined: (subject: string) => `A person declined ${subject}.`,
+    revoked: (subject: string) => `A person revoked ${subject}.`,
+    runInProgress: (title: string) => `A run of "${title}" is in progress.`,
+    runCancelled: (title: string) => `A run of "${title}" was cancelled.`,
+    runIncomplete: (title: string) =>
+      `A run of "${title}" ended with no complete result.`,
+    runFinished: (title: string, parts: readonly string[]) =>
+      `A run of "${title}" finished: ${parts.join(", ")}.`,
+    proposedMemory: "the proposed memory",
+    memoryInUse: "the memory in use",
+    passed: (name: string) => `${name} passed`,
+    failed: (name: string) => `${name} failed`,
+    noCompleteAnswer: (name: string) => `${name} has no complete answer`,
+    knowledgePage: "The Knowledge page",
+    evalRun: "An eval run",
+  },
+  ja: {
+    source: {
+      proposal_correction: "メール返信の修正",
+      operator_instruction: "スタッフの指示",
+      case_observation: "ケースでの観察",
+    },
+    aPerson: "スタッフ",
+    theAgent: "エージェント",
+    memory: (statement) => `メモリー「${statement}」`,
+    eval: (title) => `テスト「${title}」`,
+    anEval: "テスト",
+    proposed: (author, subject) => `${author}が${subject}を提案しました。`,
+    accepted: (subject) => `スタッフが${subject}を承認しました。`,
+    declined: (subject) => `スタッフが${subject}を却下しました。`,
+    revoked: (subject) => `スタッフが${subject}を取り消しました。`,
+    runInProgress: (title) => `テスト「${title}」を実行しています。`,
+    runCancelled: (title) => `テスト「${title}」の実行はキャンセルされました。`,
+    runIncomplete: (title) =>
+      `テスト「${title}」の実行は、完全な結果がないまま終わりました。`,
+    runFinished: (title, parts) =>
+      `テスト「${title}」の実行が終わりました: ${parts.join("、")}。`,
+    proposedMemory: "提案中のメモリー",
+    memoryInUse: "使用中のメモリー",
+    passed: (name) => `${name}は合格`,
+    failed: (name) => `${name}は不合格`,
+    noCompleteAnswer: (name) => `${name}は完全な回答なし`,
+    knowledgePage: "ナレッジのページ",
+    evalRun: "テストの実行",
+  },
+});
+
+function messages(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 /**
  * The learning loop as the records show it: what the agents learned from,
@@ -62,13 +131,12 @@ const SOURCE_KINDS: readonly MemoryEvidence["kind"][] = [
 function sourceLabel(kind: MemoryEvidence["kind"]): string {
   switch (kind) {
     case "proposal_correction":
-      return "Corrections of email replies";
     case "operator_instruction":
-      return "Instructions of a person";
     case "case_observation":
-      return "Observations in a Case";
+      return messages().source[kind];
+    // The same words as the evidence of one Memory.
     case "case_context_collection":
-      return "Collected Case context";
+      return evidenceKindLabel(kind);
     default:
       return assertNever(kind, "Unexpected value");
   }
@@ -143,7 +211,7 @@ function shorten(text: string): string {
 function authorWords(
   by: Readonly<{ kind: "agent" | "operator" | "pantry" }>,
 ): string {
-  return by.kind === "operator" ? "A person" : "The agent";
+  return by.kind === "operator" ? messages().aPerson : messages().theAgent;
 }
 
 /** The decisions that the states of one version record, each with its time. */
@@ -151,6 +219,7 @@ function decisionEvents(
   revision: MemoryRevisionState & Readonly<{ revision: number }>,
   subject: string,
 ): readonly Readonly<{ at: number; sentence: string; step: string }>[] {
+  const words = messages();
   switch (revision.kind) {
     case "candidate":
       return [];
@@ -158,7 +227,7 @@ function decisionEvents(
       return [
         {
           at: revision.acceptance.decidedAt,
-          sentence: `A person accepted ${subject}.`,
+          sentence: words.accepted(subject),
           step: "accepted",
         },
       ];
@@ -166,7 +235,7 @@ function decisionEvents(
       return [
         {
           at: revision.acceptance.decidedAt,
-          sentence: `A person accepted ${subject}.`,
+          sentence: words.accepted(subject),
           step: "accepted",
         },
       ];
@@ -175,7 +244,7 @@ function decisionEvents(
         ? [
             {
               at: revision.rejection.decidedAt,
-              sentence: `A person declined ${subject}.`,
+              sentence: words.declined(subject),
               step: "declined",
             },
           ]
@@ -184,12 +253,12 @@ function decisionEvents(
       return [
         {
           at: revision.acceptance.decidedAt,
-          sentence: `A person accepted ${subject}.`,
+          sentence: words.accepted(subject),
           step: "accepted",
         },
         {
           at: revision.revocation.decidedAt,
-          sentence: `A person revoked ${subject}.`,
+          sentence: words.revoked(subject),
           step: "revoked",
         },
       ];
@@ -199,25 +268,25 @@ function decisionEvents(
 }
 
 function runSentence(run: EvalRunView, title: string): string {
-  if (isRunInProgress(run)) return `A run of "${title}" is in progress.`;
-  if (run.state === "cancelled") return `A run of "${title}" was cancelled.`;
-  if (run.state !== "completed")
-    return `A run of "${title}" ended with no complete result.`;
+  const words = messages();
+  if (isRunInProgress(run)) return words.runInProgress(title);
+  if (run.state === "cancelled") return words.runCancelled(title);
+  if (run.state !== "completed") return words.runIncomplete(title);
   const parts = run.configurations.map((configuration) => {
     const verdicts = run.routes.map((route) =>
       evalConfigurationVerdict(run, configuration.kind, route),
     );
     const name =
       configuration.kind === "candidate"
-        ? "the proposed memory"
-        : "the memory in use";
+        ? words.proposedMemory
+        : words.memoryInUse;
     if (verdicts.every((verdict) => verdict === "passed"))
-      return `${name} passed`;
+      return words.passed(name);
     if (verdicts.some((verdict) => verdict === "failed"))
-      return `${name} failed`;
-    return `${name} has no complete answer`;
+      return words.failed(name);
+    return words.noCompleteAnswer(name);
   });
-  return `A run of "${title}" finished: ${parts.join(", ")}.`;
+  return words.runFinished(title, parts);
 }
 
 /** The learning log, the newest event first. */
@@ -226,18 +295,19 @@ export function learningLog(
   evals: readonly EvalView[],
   runs: Readonly<Record<string, readonly EvalRunView[]>>,
 ): readonly LearningEvent[] {
+  const words = messages();
   const events: LearningEvent[] = [];
   for (const memory of memories) {
     const target = { kind: "memory", memoryId: memory.memoryId } as const;
     for (const revision of memory.revisions) {
-      const subject = `the memory "${shorten(revision.statement)}"`;
-      const source = revision.evidence.map(evidenceLabel).join(". ");
+      const subject = words.memory(shorten(revision.statement));
+      const source = evidenceText(revision.evidence);
       events.push({
         key: `memory:${memory.memoryId}:${String(revision.revision)}:proposed`,
         at: revision.proposedAt,
         kind: "memory_proposed",
         source,
-        sentence: `${authorWords(revision.proposedBy)} proposed ${subject}.`,
+        sentence: words.proposed(authorWords(revision.proposedBy), subject),
         target,
       });
       for (const decision of decisionEvents(revision, subject))
@@ -245,7 +315,7 @@ export function learningLog(
           key: `memory:${memory.memoryId}:${String(revision.revision)}:${decision.step}`,
           at: decision.at,
           kind: "decision",
-          source: "The Knowledge page",
+          source: words.knowledgePage,
           sentence: decision.sentence,
           target,
         });
@@ -254,13 +324,13 @@ export function learningLog(
   for (const entry of evals) {
     const target = { kind: "eval", evalId: entry.evalId } as const;
     for (const revision of entry.revisions) {
-      const subject = `the eval "${shorten(revision.title)}"`;
+      const subject = words.eval(shorten(revision.title));
       events.push({
         key: `eval:${entry.evalId}:${String(revision.revision)}:proposed`,
         at: revision.proposedAt,
         kind: "eval_proposed",
-        source: revision.evidence.map(evidenceLabel).join(". "),
-        sentence: `${authorWords(revision.proposedBy)} proposed ${subject}.`,
+        source: evidenceText(revision.evidence),
+        sentence: words.proposed(authorWords(revision.proposedBy), subject),
         target,
       });
       for (const decision of decisionEvents(revision, subject))
@@ -268,20 +338,20 @@ export function learningLog(
           key: `eval:${entry.evalId}:${String(revision.revision)}:${decision.step}`,
           at: decision.at,
           kind: "decision",
-          source: "The Knowledge page",
+          source: words.knowledgePage,
           sentence: decision.sentence,
           target,
         });
     }
     const title = shorten(
-      (acceptedEval(entry) ?? entry.revisions.at(-1))?.title ?? "an eval",
+      (acceptedEval(entry) ?? entry.revisions.at(-1))?.title ?? words.anEval,
     );
     for (const run of runs[entry.evalId] ?? [])
       events.push({
         key: `run:${run.runId}`,
         at: isRunInProgress(run) ? run.startedAt : run.settledAt,
         kind: "eval_run",
-        source: "An eval run",
+        source: words.evalRun,
         sentence: runSentence(run, title),
         target,
       });

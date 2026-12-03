@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { SimulatorCanvasChrome } from "./canvas-chrome";
 import { PhysicsReplay } from "./physics-replay";
-import type { CatalogSection } from "./workflow-catalog";
+import { catalogName, type CatalogSection } from "./workflow-catalog";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "./simulator-words";
 
 import { ComparisonDock } from "./docks/comparison";
 import { InspectorDock } from "./docks/inspector";
@@ -36,6 +39,68 @@ import {
   type SimulatorDock as Dock,
   type SimulatorShellView,
 } from "./simulator-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    showInterface: "Show interface",
+    workflow: "Workflow",
+    chooseWorkflow: "Choose a workflow",
+    viewDelays: (late: number) => `View delays: ${late} late`,
+    late: (late: number) => `${late} late ↗`,
+    panels: "Simulator panels",
+    recipes: "Recipes",
+    inputs: "Inputs",
+    floorPlan: "Floor plan",
+    moreTools: "More simulator tools",
+    more: "More",
+    shiftEnd: (complete: boolean, end: string, unfinished: number) =>
+      `${complete ? "Finish" : "Shift ends"} ~${end} · ${unfinished} unfinished`,
+    scenarios: "Scenarios",
+    compare: "Compare",
+    robotRehearsal: "Robot rehearsal",
+    resetView: "Reset view",
+    hideInterface: "Hide interface",
+    agentApplied: "Agent changes applied to the draft.",
+    undoAgent: "Undo agent changes",
+    agentProposed: "Agent-proposed assumption changes",
+    preview: (
+      lateBefore: number,
+      unfinishedBefore: number,
+      lateAfter: number,
+      unfinishedAfter: number,
+    ) =>
+      `Compiled preview: ${lateBefore} late and ${unfinishedBefore} unfinished before; ${lateAfter} late and ${unfinishedAfter} unfinished after.`,
+    discard: "Discard",
+    applyToDraft: "Apply to draft",
+  },
+  ja: {
+    showInterface: "操作パネルを表示",
+    workflow: "ワークフロー",
+    chooseWorkflow: "ワークフローを選ぶ",
+    viewDelays: (late) => `遅延を見る: 遅れ${late}件`,
+    late: (late) => `遅れ${late}件 ↗`,
+    panels: "シミュレーターのパネル",
+    recipes: "レシピ",
+    inputs: "条件",
+    floorPlan: "間取り図",
+    moreTools: "シミュレーターのその他の操作",
+    more: "その他",
+    shiftEnd: (complete, end, unfinished) =>
+      `${complete ? "終了" : "シフト終了"} 約${end} · 未完了${unfinished}件`,
+    scenarios: "シナリオ",
+    compare: "比較",
+    robotRehearsal: "ロボットのリハーサル",
+    resetView: "表示をリセット",
+    hideInterface: "操作パネルを隠す",
+    agentApplied: "エージェントの変更を下書きに適用しました。",
+    undoAgent: "エージェントの変更を元に戻す",
+    agentProposed: "エージェントが提案した前提の変更",
+    preview: (lateBefore, unfinishedBefore, lateAfter, unfinishedAfter) =>
+      `計算したプレビュー: 変更前は遅れ${lateBefore}件・未完了${unfinishedBefore}件、変更後は遅れ${lateAfter}件・未完了${unfinishedAfter}件です。`,
+    discard: "破棄",
+    applyToDraft: "下書きに適用",
+  },
+});
 
 type Props = Readonly<{
   robotRunner: EngineJobs;
@@ -197,7 +262,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               onClick={this.props.actions.shell.toggleChrome}
             >
               <Eye size={15} aria-hidden="true" />
-              Show interface
+              {MESSAGES[portalLanguage()].showInterface}
               <kbd>H</kbd>
             </button>
           ) : null}
@@ -303,6 +368,10 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     result: ReturnType<typeof metrics>,
   ): React.ReactNode {
     const dock = this.props.view.dock;
+    const language = portalLanguage();
+    const messages = MESSAGES[language];
+    const words = SIMULATOR_WORDS[language];
+    const title = catalogName("financier-morning", language);
     const compact =
       this.props.view.playback.playback === "playing" &&
       (dock === "closed" || dock === "timeline");
@@ -313,17 +382,14 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               button, with the name "Workflow" for a screen reader; a press
               on the name does the same. */}
           <div className="workflow-title-picker">
-            <h1
-              title="Financier morning"
-              onClick={this.toggleWorkflowDock.bind(this)}
-            >
-              Financier morning
+            <h1 title={title} onClick={this.toggleWorkflowDock.bind(this)}>
+              {title}
             </h1>
             <button
               id="workflow-toggle-workflow"
               className="workflow-title-arrow"
-              aria-label="Workflow"
-              title="Choose a workflow"
+              aria-label={messages.workflow}
+              title={messages.chooseWorkflow}
               aria-expanded={dock === "workflow"}
               aria-controls="workflow-dock-workflow"
               onClick={this.toggleWorkflowDock.bind(this)}
@@ -335,16 +401,16 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
             <button
               className="workflow-delay-summary"
               data-late={result.late > 0}
-              aria-label={`View delays: ${result.late} late`}
+              aria-label={messages.viewDelays(result.late)}
               onClick={this.props.actions.shell.openDock.bind(
                 this,
                 "comparison",
               )}
             >
-              {result.late} late ↗
+              {messages.late(result.late)}
             </button>
           )}
-          <nav aria-label="Simulator panels">
+          <nav aria-label={messages.panels}>
             <button
               type="button"
               className="production-sr-alias"
@@ -352,49 +418,55 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               tabIndex={-1}
               onClick={this.openCatalogSection.bind(this, "cafe-shift")}
             >
-              Recipes
+              {messages.recipes}
             </button>
             {this.renderDockToggle(
               "inputs",
-              "Inputs",
+              messages.inputs,
               <SlidersHorizontal size={15} aria-hidden="true" />,
               false,
               true,
             )}
             {this.renderDockToggle(
               "inspector",
-              "Details",
+              words.details,
               <ScanSearch size={15} aria-hidden="true" />,
             )}
             {this.renderDockToggle(
               "floorPlan",
-              "Floor plan",
+              messages.floorPlan,
               <SquareDashed size={15} aria-hidden="true" />,
               this.props.view.sceneView.scene === "unavailable",
             )}
             <ActionMenu
-              label="More simulator tools"
+              label={messages.moreTools}
               trigger={
                 <button
                   id="workflow-more"
                   type="button"
-                  aria-label="More simulator tools"
-                  title="More simulator tools"
+                  aria-label={messages.moreTools}
+                  title={messages.moreTools}
                 >
-                  <span className="workflow-command-label">More</span>
+                  <span className="workflow-command-label">
+                    {messages.more}
+                  </span>
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
               }
               sections={[
                 {
                   id: "shift",
-                  label: `${run.kind === "complete" ? "Finish" : "Shift ends"} ~${clock(Math.round(run.end / 60) * 60).slice(0, 5)} · ${result.unfinished} unfinished`,
+                  label: messages.shiftEnd(
+                    run.kind === "complete",
+                    clock(Math.round(run.end / 60) * 60).slice(0, 5),
+                    result.unfinished,
+                  ),
                   // Real shift data works without a workspace, so the local
                   // demo opens Scenarios too.
                   items: [
                     {
                       id: "scenarios",
-                      label: "Scenarios",
+                      label: messages.scenarios,
                       onSelect: this.props.actions.shell.toggleDock.bind(
                         this,
                         "scenarios",
@@ -402,7 +474,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     },
                     {
                       id: "compare",
-                      label: "Compare",
+                      label: messages.compare,
                       onSelect: this.props.actions.shell.toggleDock.bind(
                         this,
                         "comparison",
@@ -410,7 +482,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     },
                     {
                       id: "rehearsal",
-                      label: "Robot rehearsal",
+                      label: messages.robotRehearsal,
                       onSelect: this.props.actions.shell.openRecording,
                     },
                   ],
@@ -420,12 +492,12 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                   items: [
                     {
                       id: "reset",
-                      label: "Reset view",
+                      label: messages.resetView,
                       onSelect: this.props.actions.shell.resetView.bind(this),
                     },
                     {
                       id: "hide",
-                      label: "Hide interface",
+                      label: messages.hideInterface,
                       shortcut: "H",
                       onSelect: this.props.actions.shell.toggleChrome,
                     },
@@ -442,12 +514,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
 
   private renderSurfaceEdit(): React.ReactNode {
     const proposal = this.props.view.surfaceEditProposal;
+    const messages = MESSAGES[portalLanguage()];
     if (proposal === null) {
       return this.props.view.canUndoSurfaceEdit ? (
         <div className="workflow-surface-edit">
-          <span>Agent changes applied to the draft.</span>
+          <span>{messages.agentApplied}</span>
           <Button onClick={this.props.actions.surfaceEdit.undo}>
-            Undo agent changes
+            {messages.undoAgent}
           </Button>
         </div>
       ) : null;
@@ -455,13 +528,15 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     return (
       <section className="workflow-surface-edit" aria-live="polite">
         <div>
-          <strong>Agent-proposed assumption changes</strong>
+          <strong>{messages.agentProposed}</strong>
           <ul>{proposal.summary.map(renderSurfaceEditSummary)}</ul>
           <p>
-            Compiled preview: {proposal.preview.before.lateBatches} late and{" "}
-            {proposal.preview.before.unfinishedBatches} unfinished before;{" "}
-            {proposal.preview.after.lateBatches} late and{" "}
-            {proposal.preview.after.unfinishedBatches} unfinished after.
+            {messages.preview(
+              proposal.preview.before.lateBatches,
+              proposal.preview.before.unfinishedBatches,
+              proposal.preview.after.lateBatches,
+              proposal.preview.after.unfinishedBatches,
+            )}
           </p>
         </div>
         <div className="workflow-surface-edit-actions">
@@ -469,13 +544,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
             variant="link"
             onClick={this.props.actions.surfaceEdit.discard}
           >
-            Discard
+            {messages.discard}
           </Button>
           <Button
             variant="primary"
             onClick={this.props.actions.surfaceEdit.apply}
           >
-            Apply to draft
+            {messages.applyToDraft}
           </Button>
         </div>
       </section>

@@ -1,3 +1,6 @@
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { STOCK_MESSAGES } from "./stock-messages";
+
 /**
  * A production request is needed by a date in the operator's local zone. The
  * request stores the start of that day (00:00 local), so the batch is ready
@@ -22,14 +25,14 @@ export function defaultNeededByDate(now: Date): string {
 /** The ISO timestamp for the start of a local `YYYY-MM-DD` date. */
 export function neededByTimestamp(date: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (match === null) throw new Error("Choose the date the batch is needed.");
+  const message = STOCK_MESSAGES[portalLanguage()].production.chooseDate;
+  if (match === null) throw new Error(message);
   const start = new Date(
     Number(match[1]),
     Number(match[2]) - 1,
     Number(match[3]),
   );
-  if (neededByDateInput(start) !== date)
-    throw new Error("Choose the date the batch is needed.");
+  if (neededByDateInput(start) !== date) throw new Error(message);
   return start.toISOString();
 }
 
@@ -39,6 +42,9 @@ export function formatNeededBy(value: string): string {
   return instant.getHours() === 0 &&
     instant.getMinutes() === 0 &&
     instant.getSeconds() === 0
-    ? instant.toLocaleDateString([], { dateStyle: "medium" })
-    : instant.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    ? instant.toLocaleDateString(portalLocale(), { dateStyle: "medium" })
+    : instant.toLocaleString(portalLocale(), {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
 }

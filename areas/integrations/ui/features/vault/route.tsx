@@ -12,6 +12,7 @@ import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   Button,
   ConfirmInPlace,
@@ -35,7 +36,12 @@ import {
   type LoginDraft,
   type LoginFormPart,
 } from "./item-form";
-import { keyStatusLabel, type VaultKeyView } from "./keys";
+import {
+  isPlainApiKey,
+  keyStatusLabel,
+  vaultKeyText,
+  type VaultKeyView,
+} from "./keys";
 import {
   ConnectForm,
   History,
@@ -43,6 +49,12 @@ import {
   StoreLine,
   type OnePasswordVaultChoice,
 } from "./store-panel";
+import {
+  formatVaultDate,
+  VAULT_MESSAGES,
+  type VaultMessages,
+} from "./vault-messages";
+import { INTEGRATIONS_MESSAGES } from "../integrations/integrations-messages";
 import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 
 type Tab = "all" | VaultItemKind | "api_key";
@@ -87,11 +99,11 @@ type LoadState =
       items: readonly VaultItemView[];
     }>;
 
-const TABS: readonly Readonly<{ tab: Tab; label: string }>[] = [
-  { tab: "all", label: "All" },
-  { tab: "website_login", label: "Logins" },
-  { tab: "contact_profile", label: "Contact info" },
-  { tab: "api_key", label: "API keys" },
+const TABS: readonly Tab[] = [
+  "all",
+  "website_login",
+  "contact_profile",
+  "api_key",
 ];
 
 export function VaultRoute(props: {
@@ -103,6 +115,9 @@ export function VaultRoute(props: {
   readonly transport?: VaultTransport;
 }): React.ReactNode {
   const { organisationId, transport = VAULT_TRANSPORT } = props;
+  const messages = useMessages(VAULT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const { tryAgain } = shared;
   const [load, setLoad] = React.useState<LoadState>({ kind: "loading" });
   const [keys, setKeys] = React.useState<KeysState>(
     props.canManage ? { kind: "loading" } : { kind: "hidden" },
@@ -217,7 +232,7 @@ export function VaultRoute(props: {
           : (items.find((item) => item.itemId === drawer.itemId) ?? null)
         : null;
     if (drawer.kind === "login_form") {
-      const checked = checkLoginDraft(drawer.draft, drawer.part);
+      const checked = checkLoginDraft(drawer.draft, drawer.part, messages);
       if (!checked.ok) return setErrors(checked.errors);
       setErrors({});
       const login = checked.value;
@@ -225,7 +240,7 @@ export function VaultRoute(props: {
         const create: VaultItemCreate = { kind: "website_login", ...login };
         void submit(
           () => transport.create(organisationId, create),
-          "Login saved.",
+          messages.loginSaved,
         );
         return;
       }
@@ -245,12 +260,14 @@ export function VaultRoute(props: {
             };
       void submit(
         () => transport.command(organisationId, current.itemId, command),
-        drawer.part === "sign_in" ? "Sign-in replaced." : "Login updated.",
+        drawer.part === "sign_in"
+          ? messages.signInReplaced
+          : messages.loginUpdated,
       );
       return;
     }
     if (drawer.kind === "contact_form") {
-      const checked = checkContactDraft(drawer.draft);
+      const checked = checkContactDraft(drawer.draft, messages);
       if (!checked.ok) return setErrors(checked.errors);
       setErrors({});
       if (current === null) {
@@ -260,7 +277,7 @@ export function VaultRoute(props: {
         };
         void submit(
           () => transport.create(organisationId, create),
-          "Contact info saved.",
+          messages.contactSaved,
         );
         return;
       }
@@ -271,7 +288,7 @@ export function VaultRoute(props: {
       };
       void submit(
         () => transport.command(organisationId, current.itemId, command),
-        "Contact info updated.",
+        messages.contactUpdated,
       );
     }
   };
@@ -284,7 +301,7 @@ export function VaultRoute(props: {
           kind: "remove",
           expectedRevision: item.revision,
         }),
-      `${item.label} removed.`,
+      messages.itemRemovedNamed(item.label),
     );
   };
 
@@ -302,7 +319,7 @@ export function VaultRoute(props: {
         setDrawer({ ...form, vaults: result.vaults, vaultId: null });
         return;
       }
-      setNotice("1Password connected. New items now go to 1Password.");
+      setNotice(messages.onePasswordConnected);
       await reload();
       open({ kind: "store", itemId: null });
     } catch (error) {
@@ -327,16 +344,10 @@ export function VaultRoute(props: {
       const result = await transport.store(organisationId, command);
       await reload();
       if (result.kind === "moved") {
-        setNotice(
-          `${result.moved === 1 ? "1 item" : `${result.moved} items`} moved.${
-            result.remaining > 0
-              ? ` ${result.remaining} left; move again to continue.`
-              : ""
-          }`,
-        );
+        setNotice(messages.itemsMoved(result.moved, result.remaining));
         return;
       }
-      setNotice("1Password disconnected. Its items stay in 1Password.");
+      setNotice(messages.onePasswordDisconnected);
       close();
     } catch (error) {
       setFailure(vaultErrorMessage(error));
@@ -354,7 +365,7 @@ export function VaultRoute(props: {
       .length,
   };
   const filteredItems = items.filter(matchesItem.bind(null, query));
-  const filteredKeys = keyList.filter(matchesKey.bind(null, query));
+  const filteredKeys = keyList.filter(matchesKey.bind(null, query, messages));
   const shown =
     tab === "all"
       ? filteredItems
@@ -402,8 +413,12 @@ export function VaultRoute(props: {
       {/* A store that does not answer is a warning, so it stays above. */}
       {storeLineAbove ? storeLine : null}
       <div className="vault-toolbar">
-        <div className="vault-tabs" role="group" aria-label="Show items">
-          {TABS.map(({ tab: value, label }) => (
+        <div
+          className="vault-tabs"
+          role="group"
+          aria-label={messages.showItems}
+        >
+          {TABS.map((value) => (
             <button
               key={value}
               type="button"
@@ -411,7 +426,7 @@ export function VaultRoute(props: {
               aria-pressed={tab === value}
               onClick={() => setTab(value)}
             >
-              {label}
+              {messages.tabs[value]}
               <span className="vault-tab-count">{counts[value]}</span>
             </button>
           ))}
@@ -428,10 +443,10 @@ export function VaultRoute(props: {
         )}
       </div>
       <label className="vault-search">
-        <span className="visually-hidden">Search Vault</span>
+        <span className="visually-hidden">{messages.searchVault}</span>
         <input
           type="search"
-          placeholder="Search names, websites, or usernames"
+          placeholder={messages.searchPlaceholder}
           value={query}
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
@@ -440,7 +455,7 @@ export function VaultRoute(props: {
         {notice}
       </p>
       {load.kind === "loading" ? (
-        <p className="vault-loading">Loading the Vault…</p>
+        <p className="vault-loading">{messages.loadingVault}</p>
       ) : load.kind === "failed" ? (
         <div className="vault-load-failed" role="alert">
           <p>{load.message}</p>
@@ -451,12 +466,12 @@ export function VaultRoute(props: {
               void reload();
             }}
           >
-            Try again
+            {tryAgain}
           </Button>
         </div>
       ) : tab === "api_key" && keys.kind !== "ready" ? (
         keys.kind === "loading" ? (
-          <p className="vault-loading">Loading API keys…</p>
+          <p className="vault-loading">{messages.loadingKeys}</p>
         ) : keys.kind === "failed" ? (
           <div className="vault-load-failed" role="alert">
             <p>{keys.message}</p>
@@ -467,14 +482,14 @@ export function VaultRoute(props: {
                 void reloadKeys();
               }}
             >
-              Try again
+              {tryAgain}
             </Button>
           </div>
         ) : (
           <EmptyState
             icon={<KeySquare size={20} />}
-            title="API keys are for owners and admins"
-            description="An owner or admin can see which services have a stored key."
+            title={messages.keysForOwners}
+            description={messages.keysForOwnersDetail}
           />
         )
       ) : shown.length === 0 && shownKeys.length === 0 ? (
@@ -485,7 +500,7 @@ export function VaultRoute(props: {
           actions={
             query.trim() ? (
               <Button variant="secondary" onClick={() => setQuery("")}>
-                Clear search
+                {messages.clearSearch}
               </Button>
             ) : (
               <VaultAddActions
@@ -496,21 +511,21 @@ export function VaultRoute(props: {
               />
             )
           }
-          title={query.trim() ? "No matching items" : emptyTitle(tab)}
+          title={query.trim() ? messages.noMatches : messages.emptyTitles[tab]}
           description={
             query.trim()
-              ? "Try another name, website, or username."
+              ? messages.tryAnotherSearch
               : tab === "api_key"
-                ? "When you connect a service with a key in Integrations, it appears here."
+                ? messages.emptyKeys
                 : props.canManage
                   ? tab === "contact_profile"
-                    ? "Save contact details that agents can use in forms and orders."
-                    : "Save a login once, and agents can sign in for you. Agents never see a saved password."
-                  : "An owner or admin can add logins and contact info."
+                    ? messages.emptyContacts
+                    : messages.emptyLogins
+                  : messages.emptyReadOnly
           }
         />
       ) : (
-        <ul className="vault-list" aria-label="Vault items">
+        <ul className="vault-list" aria-label={messages.vaultItems}>
           {shown.map((item) => (
             <li key={item.itemId}>
               <button
@@ -538,40 +553,43 @@ export function VaultRoute(props: {
               </button>
             </li>
           ))}
-          {shownKeys.map((key) => (
-            <li key={key.keyId}>
-              <button
-                type="button"
-                className="vault-row"
-                aria-current={
-                  drawer?.kind === "key" && drawer.keyId === key.keyId
-                    ? "true"
-                    : undefined
-                }
-                onClick={() => {
-                  setNotice(null);
-                  open({ kind: "key", itemId: null, keyId: key.keyId });
-                }}
-              >
-                <span className="vault-row-icon" aria-hidden="true">
-                  <KeySquare size={16} />
-                </span>
-                <span className="vault-row-text">
-                  <span className="vault-row-title">{key.name}</span>
-                  <span className="vault-row-detail">
-                    {key.kindLabel === "API key"
-                      ? key.service
-                      : `${key.service} · ${key.kindLabel}`}
+          {shownKeys.map((key) => {
+            const text = vaultKeyText(key, messages);
+            return (
+              <li key={key.keyId}>
+                <button
+                  type="button"
+                  className="vault-row"
+                  aria-current={
+                    drawer?.kind === "key" && drawer.keyId === key.keyId
+                      ? "true"
+                      : undefined
+                  }
+                  onClick={() => {
+                    setNotice(null);
+                    open({ kind: "key", itemId: null, keyId: key.keyId });
+                  }}
+                >
+                  <span className="vault-row-icon" aria-hidden="true">
+                    <KeySquare size={16} />
                   </span>
-                </span>
-                {key.status === "stored" ? null : (
-                  <span className="vault-key-status">
-                    {keyStatusLabel(key.status)}
+                  <span className="vault-row-text">
+                    <span className="vault-row-title">{text.name}</span>
+                    <span className="vault-row-detail">
+                      {isPlainApiKey(key)
+                        ? text.service
+                        : `${text.service} · ${text.kind}`}
+                    </span>
                   </span>
-                )}
-              </button>
-            </li>
-          ))}
+                  {key.status === "stored" ? null : (
+                    <span className="vault-key-status">
+                      {keyStatusLabel(key.status, messages, shared)}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       {storeLineAbove ? null : storeLine}
@@ -581,12 +599,14 @@ export function VaultRoute(props: {
           drawer === null
             ? ""
             : drawer.kind === "key"
-              ? (openKey?.name ?? "API key")
+              ? openKey === null
+                ? messages.keys.kinds.api_key
+                : vaultKeyText(openKey, messages).name
               : drawer.kind === "connect"
-                ? "Connect 1Password"
+                ? messages.connectOnePassword
                 : drawer.kind === "store"
                   ? "1Password"
-                  : drawerTitle(drawer, selected)
+                  : drawerTitle(drawer, selected, messages)
         }
         close={close}
         className="vault-drawer"
@@ -620,13 +640,13 @@ export function VaultRoute(props: {
                   transport={transport}
                 />
               ) : (
-                <p className="side-drawer-body">1Password is not connected.</p>
+                <p className="side-drawer-body">
+                  {messages.onePasswordNotConnected}
+                </p>
               )
             ) : drawer.kind === "key" ? (
               openKey === null ? (
-                <p className="side-drawer-body">
-                  This key is no longer listed.
-                </p>
+                <p className="side-drawer-body">{messages.keyNotListed}</p>
               ) : (
                 <KeyDetails
                   item={openKey}
@@ -635,7 +655,7 @@ export function VaultRoute(props: {
               )
             ) : drawer.kind === "view" ? (
               selected === null ? (
-                <p className="side-drawer-body">This item was removed.</p>
+                <p className="side-drawer-body">{messages.itemRemoved}</p>
               ) : (
                 <ItemDetails
                   organisationId={organisationId}
@@ -675,10 +695,10 @@ export function VaultRoute(props: {
                 </div>
                 <div className="vault-actions vault-form-footer">
                   <Button variant="primary" type="submit" disabled={busy}>
-                    {busy ? "Saving…" : "Save"}
+                    {busy ? shared.saving : shared.save}
                   </Button>
                   <Button variant="secondary" onClick={close}>
-                    Cancel
+                    {shared.cancel}
                   </Button>
                 </div>
               </form>
@@ -702,15 +722,17 @@ function ItemDetails(props: {
   readonly remove: (item: VaultItemView) => void;
 }): React.ReactNode {
   const { item } = props;
+  const messages = useMessages(VAULT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <div className="side-drawer-body">
       {item.kind === "website_login" ? (
-        <LoginDetails item={item} />
+        <LoginDetails item={item} messages={messages} />
       ) : (
-        <ContactDetails item={item} />
+        <ContactDetails item={item} messages={messages} />
       )}
       {item.store === "onepassword" ? (
-        <p className="vault-field-hint">Kept in 1Password.</p>
+        <p className="vault-field-hint">{messages.keptInOnePassword}</p>
       ) : null}
       {props.failure === null ? null : (
         <p className="vault-failure" role="alert">
@@ -739,7 +761,7 @@ function ItemDetails(props: {
               )
             }
           >
-            Edit
+            {messages.edit}
           </Button>
           {item.kind === "website_login" ? (
             <Button
@@ -754,27 +776,27 @@ function ItemDetails(props: {
                 })
               }
             >
-              Replace sign-in
+              {messages.replaceSignIn}
             </Button>
           ) : null}
           <ConfirmInPlace
             key={item.itemId}
             label={
               item.kind === "website_login"
-                ? "Remove login…"
-                : "Remove contact info…"
+                ? messages.removeLogin
+                : messages.removeContact
             }
             question={
               item.kind === "website_login"
-                ? "Remove this login?"
-                : "Remove this contact info?"
+                ? messages.removeLoginQuestion
+                : messages.removeContactQuestion
             }
             consequence={
               item.kind === "website_login"
-                ? "Agents can no longer sign in with it."
-                : "Agents can no longer use it."
+                ? messages.removeLoginConsequence
+                : messages.removeContactConsequence
             }
-            confirmLabel={props.busy ? "Removing…" : "Remove"}
+            confirmLabel={props.busy ? messages.removing : shared.remove}
             busy={props.busy}
             onConfirm={() => props.remove(item)}
           />
@@ -791,16 +813,19 @@ function ItemDetails(props: {
 
 function LoginDetails(props: {
   readonly item: Variant<VaultItemView, "website_login">;
+  readonly messages: VaultMessages;
 }): React.ReactNode {
-  const { item } = props;
+  const { item, messages } = props;
   return (
     <>
       <dl className="vault-details">
         <div>
-          <dt>{item.origins.length === 1 ? "Website" : "Websites"}</dt>
+          <dt>
+            {item.origins.length === 1 ? messages.website : messages.websites}
+          </dt>
           <dd>
             {item.origins.length === 0 ? (
-              "No https website, so agents cannot fill it. Edit it to add one."
+              messages.noHttpsWebsite
             ) : (
               <ul className="vault-origins">
                 {item.origins.map((origin) => (
@@ -811,20 +836,18 @@ function LoginDetails(props: {
           </dd>
         </div>
         <div>
-          <dt>Username</dt>
+          <dt>{messages.username}</dt>
           <dd>{item.username}</dd>
         </div>
         <div>
-          <dt>Password</dt>
-          <dd>Saved {formatDate(item.passwordUpdatedAt)}</dd>
+          <dt>{messages.password}</dt>
+          <dd>{messages.savedOn(formatVaultDate(item.passwordUpdatedAt))}</dd>
         </div>
       </dl>
       <p className="vault-secret-note">
-        Never shown to agents or people. Only filled on{" "}
-        {item.origins.length === 1
-          ? hostOf(item.origins[0] ?? "")
-          : "the websites above"}
-        .
+        {messages.loginSecretNote(
+          item.origins.length === 1 ? hostOf(item.origins[0] ?? "") : null,
+        )}
       </p>
     </>
   );
@@ -832,15 +855,17 @@ function LoginDetails(props: {
 
 function ContactDetails(props: {
   readonly item: Variant<VaultItemView, "contact_profile">;
+  readonly messages: VaultMessages;
 }): React.ReactNode {
   const { contact } = props.item;
+  const terms = props.messages.contact;
   const rows: readonly (readonly [string, React.ReactNode])[] = [
-    ["Full name", contact.fullName],
-    ["Company", contact.company],
-    ["Email", contact.email],
-    ["Phone", contact.phone],
+    [terms.fullName, contact.fullName],
+    [terms.company, contact.company],
+    [terms.email, contact.email],
+    [terms.phone, contact.phone],
     [
-      "Address",
+      terms.address,
       contact.address === null ? null : (
         <address>
           {[
@@ -862,7 +887,7 @@ function ContactDetails(props: {
         </address>
       ),
     ],
-    ["Tax or invoice registration number", contact.taxRegistrationNumber],
+    [terms.taxRegistrationNumber, contact.taxRegistrationNumber],
   ];
   return (
     <dl className="vault-details">
@@ -883,6 +908,9 @@ function KeyDetails(props: {
   readonly integrationsHref: string | null;
 }): React.ReactNode {
   const { item } = props;
+  const messages = useMessages(VAULT_MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const text = vaultKeyText(item, messages);
   const href =
     props.integrationsHref === null
       ? null
@@ -896,31 +924,30 @@ function KeyDetails(props: {
     <div className="side-drawer-body">
       <dl className="vault-details">
         <div>
-          <dt>Service</dt>
-          <dd>{item.service}</dd>
+          <dt>{messages.service}</dt>
+          <dd>{text.service}</dd>
         </div>
         <div>
-          <dt>Type</dt>
-          <dd>{item.kindLabel}</dd>
+          <dt>{messages.type}</dt>
+          <dd>{text.kind}</dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt>{messages.status}</dt>
           <dd>
-            {keyStatusLabel(item.status)}
+            {keyStatusLabel(item.status, messages, shared)}
             {item.changedAt === null
               ? null
-              : ` · ${formatDate(item.changedAt)}`}
+              : ` · ${formatVaultDate(item.changedAt)}`}
           </dd>
         </div>
       </dl>
       <p className="vault-secret-note">
-        Never shown to agents or people. Kiji Pantry uses it only for actions on{" "}
-        {item.service}.
+        {messages.keySecretNote(text.service)}
       </p>
       {href === null ? null : (
         <div className="vault-actions">
           <a className="vault-secondary" href={href}>
-            Manage in Integrations
+            {messages.manageInIntegrations}
           </a>
         </div>
       )}
@@ -931,35 +958,23 @@ function KeyDetails(props: {
 function drawerTitle(
   drawer: Exclude<Drawer, { kind: "key" | "store" | "connect" }>,
   item: VaultItemView | null,
+  messages: VaultMessages,
 ): string {
   switch (drawer.kind) {
     case "view":
-      return item?.label ?? "Vault item";
+      return item?.label ?? messages.vaultItem;
     case "login_form":
       return drawer.itemId === null
-        ? "Add login"
+        ? messages.addLogin
         : drawer.part === "sign_in"
-          ? "Replace sign-in"
-          : "Edit login";
+          ? messages.replaceSignIn
+          : messages.editLogin;
     case "contact_form":
-      return drawer.itemId === null ? "Add contact info" : "Edit contact info";
+      return drawer.itemId === null
+        ? messages.addContact
+        : messages.editContact;
     default:
       return assertNever(drawer);
-  }
-}
-
-function emptyTitle(tab: Tab): string {
-  switch (tab) {
-    case "all":
-      return "No saved logins or contact info";
-    case "website_login":
-      return "No saved logins";
-    case "contact_profile":
-      return "No saved contact info";
-    case "api_key":
-      return "No stored API keys";
-    default:
-      return assertNever(tab);
   }
 }
 
@@ -1013,14 +1028,6 @@ function kindOrder(kind: VaultItemKind): number {
   return kind === "website_login" ? 0 : 1;
 }
 
-function formatDate(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 function draftValue(drawer: Drawer | null): string {
   if (drawer?.kind === "login_form" || drawer?.kind === "contact_form")
     return JSON.stringify(drawer.draft);
@@ -1049,8 +1056,13 @@ function matchesItem(query: string, item: VaultItemView): boolean {
     .includes(query.trim().toLocaleLowerCase());
 }
 
-function matchesKey(query: string, key: VaultKeyView): boolean {
-  return `${key.name} ${key.service}`
+function matchesKey(
+  query: string,
+  messages: VaultMessages,
+  key: VaultKeyView,
+): boolean {
+  const text = vaultKeyText(key, messages);
+  return `${text.name} ${text.service}`
     .toLocaleLowerCase()
     .includes(query.trim().toLocaleLowerCase());
 }
@@ -1074,11 +1086,12 @@ function VaultAddActions(props: {
   readonly integrationsHref: string | null;
   readonly open: (drawer: Drawer) => void;
 }): React.ReactNode {
+  const messages = useMessages(VAULT_MESSAGES);
   if (!props.canManage) return null;
   if (props.tab === "api_key")
     return props.integrationsHref === null ? null : (
       <a className="vault-primary" href={props.integrationsHref}>
-        Manage integrations
+        {messages.manageIntegrations}
       </a>
     );
   return (
@@ -1086,7 +1099,7 @@ function VaultAddActions(props: {
       {props.tab === "contact_profile" ? null : (
         <Button variant="primary" onClick={openLogin.bind(null, props.open)}>
           <Plus size={16} aria-hidden="true" />
-          Add login
+          {messages.addLogin}
         </Button>
       )}
       {props.tab === "website_login" ? null : (
@@ -1094,7 +1107,7 @@ function VaultAddActions(props: {
           variant={props.tab === "contact_profile" ? "primary" : "secondary"}
           onClick={openContact.bind(null, props.open)}
         >
-          Add contact info
+          {messages.addContact}
         </Button>
       )}
     </div>
@@ -1125,6 +1138,7 @@ function DiscardDialog(props: {
   readonly setState: (state: "closed" | "confirming") => void;
   readonly open: (drawer: Drawer | null) => void;
 }): React.ReactNode {
+  const messages = useMessages(VAULT_MESSAGES);
   const ref = React.useRef<HTMLDialogElement>(null);
   const title = React.useId();
   React.useEffect(syncDiscard.bind(null, ref, props.state), [props.state]);
@@ -1135,20 +1149,20 @@ function DiscardDialog(props: {
       aria-labelledby={title}
       onCancel={cancelDialog.bind(null, keepDraft.bind(null, props.setState))}
     >
-      <h2 id={title}>Discard unsaved changes?</h2>
-      <p>Your changes will be lost.</p>
+      <h2 id={title}>{messages.discardTitle}</h2>
+      <p>{messages.discardDetail}</p>
       <div className="vault-actions">
         <Button
           variant="secondary"
           onClick={keepDraft.bind(null, props.setState)}
         >
-          Keep editing
+          {messages.keepEditing}
         </Button>
         <Button
           variant="danger"
           onClick={discardDraft.bind(null, props.setState, props.open)}
         >
-          Discard changes
+          {messages.discardChanges}
         </Button>
       </div>
     </dialog>

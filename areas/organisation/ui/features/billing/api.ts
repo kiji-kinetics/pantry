@@ -4,10 +4,16 @@ import {
   type BillingView,
 } from "@kiji-kinetics/control-api/portal/billing";
 import {
-  ControlApiError,
   controlMutation,
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
+
+/** The control API answered without the billing state or the Stripe address. */
+export class BillingUnavailableError extends Error {
+  constructor() {
+    super("Billing is unavailable.");
+  }
+}
 
 function billingPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/billing`;
@@ -18,8 +24,7 @@ export async function readBilling(
   organisationId: string,
 ): Promise<BillingView> {
   const raw = await controlRead(billingPath(organisationId));
-  if (!isRecord(raw) || raw.ok !== true)
-    throw new Error("Billing is unavailable.");
+  if (!isRecord(raw) || raw.ok !== true) throw new BillingUnavailableError();
   return parseBillingView(raw.value);
 }
 
@@ -42,35 +47,6 @@ export async function openBillingPayment(
     { kind: "prepared", idempotencyKey: `portal-${crypto.randomUUID()}` },
   );
   if (!isRecord(raw) || raw.ok !== true || typeof raw.url !== "string")
-    throw new Error("Billing is unavailable.");
+    throw new BillingUnavailableError();
   return raw.url;
-}
-
-/** A short sentence for a refused read or a payment page that did not open. */
-export function billingErrorMessage(error: unknown): string {
-  const code =
-    error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-      ? error.details.error
-      : null;
-  // The control role check hides a route from a member who may not use it.
-  if (error instanceof ControlApiError && error.status === 404)
-    return "Only the owner can set up or manage payment.";
-  switch (code) {
-    case "billing_closed":
-      return "Payment setup is not open yet.";
-    case "billing_payment_already_set_up":
-      return "Payment is set up. Use Manage payment to change it.";
-    case "billing_account_missing":
-      return "Set up payment first.";
-    case "billing_provider_refused":
-    case "billing_provider_unavailable":
-    case "billing_unavailable":
-      return "Pantry could not reach Stripe. Try again.";
-    default:
-      return error instanceof Error
-        ? error.message
-        : "Pantry could not open the payment page. Try again.";
-  }
 }

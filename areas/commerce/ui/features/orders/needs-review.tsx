@@ -6,6 +6,8 @@ import {
   formatMoneyMinor,
   humanizeIdentifier,
 } from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   useLatestRead,
   WorkList,
@@ -15,6 +17,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { readOrdersNeedingReview } from "./requests";
 import { CaptureResolutionDialog } from "./order-review-dialogs";
+import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 
 // Orders › Needs review (Plan 98): payments that the provider took and that
 // placed no order, and the open disputes of buyers. Staff who work the orders
@@ -29,6 +32,7 @@ export function NeedsReview(
   }>,
 ): React.ReactNode {
   const { organisationId } = props;
+  const text = useMessages(ORDERS_MESSAGES);
   const reader = React.useCallback(
     (signal: AbortSignal) => readOrdersNeedingReview(organisationId, signal),
     [organisationId],
@@ -36,16 +40,17 @@ export function NeedsReview(
   const { read } = useLatestRead(reader);
   const [resolving, setResolving] = React.useState<ReviewCapture | null>(null);
   const close = React.useCallback(() => setResolving(null), []);
+  const sent = text.sentForApproval;
   const proposed = React.useCallback(() => {
     setResolving(null);
-    toast.success("Sent for approval. An owner or admin approves it.");
-  }, []);
+    toast.success(sent);
+  }, [sent]);
   const captures: WorkListContent =
     read.kind === "ready"
       ? {
           kind: "ready",
           rows: read.value.captures.map((capture) =>
-            captureRow(capture, props.canResolve ? setResolving : null),
+            captureRow(text, capture, props.canResolve ? setResolving : null),
           ),
         }
       : read.kind === "failed"
@@ -56,7 +61,7 @@ export function NeedsReview(
       ? {
           kind: "ready",
           rows: read.value.disputes.map((dispute) =>
-            disputeRow(dispute, props.orderHref),
+            disputeRow(text, dispute, props.orderHref),
           ),
         }
       : read.kind === "failed"
@@ -64,16 +69,17 @@ export function NeedsReview(
         : { kind: "loading" };
   return (
     <div className="orders-review">
-      <WorkList
-        title="Needs review"
-        empty="Nothing needs review. A payment that placed no order, or a buyer's dispute, shows here."
-      >
+      <WorkList title={text.views.review} empty={text.review.empty}>
         <WorkRows
-          kind="Payment"
-          name="The payments with no order"
+          kind={text.review.paymentKind}
+          name={text.review.payments}
           content={captures}
         />
-        <WorkRows kind="Dispute" name="The disputes" content={disputes} />
+        <WorkRows
+          kind={text.review.disputeKind}
+          name={text.review.disputes}
+          content={disputes}
+        />
       </WorkList>
       <CaptureResolutionDialog
         organisationId={organisationId}
@@ -86,13 +92,15 @@ export function NeedsReview(
 }
 
 function captureRow(
+  text: OrdersText,
   capture: ReviewCapture,
   resolve: ((capture: ReviewCapture) => void) | null,
 ): WorkListRow {
+  const words = text.review;
   return {
     id: capture.paymentAttemptId,
-    title: captureReason(capture.reason),
-    note: `Provider payment ${capture.providerPaymentReference} · ${new Date(capture.openedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}${resolve === null ? " · An owner or admin resolves it" : ""}`,
+    title: captureReason(text, capture.reason),
+    note: `${words.providerPayment} ${capture.providerPaymentReference} · ${new Date(capture.openedAt).toLocaleString(portalLocale(), { dateStyle: "medium", timeStyle: "short" })}${resolve === null ? ` · ${words.ownerResolves}` : ""}`,
     amount: formatMoneyMinor(
       capture.amount.amountMinor,
       capture.amount.currency,
@@ -103,7 +111,7 @@ function captureRow(
         ? null
         : {
             kind: "write",
-            label: "Resolve",
+            label: words.resolve,
             run: () => resolve(capture),
             busy: false,
           },
@@ -112,29 +120,35 @@ function captureRow(
 }
 
 /** Why the payment placed no order, in words. */
-function captureReason(reason: string): string {
+function captureReason(text: OrdersText, reason: string): string {
   return reason === "checkout_expired"
-    ? "Paid after the checkout ended"
-    : "Paid, but the order was refused";
+    ? text.review.paidAfterCheckout
+    : text.review.paidButRefused;
 }
 
 function disputeRow(
+  text: OrdersText,
   dispute: ReviewDispute,
   orderHref: (orderId: string) => string,
 ): WorkListRow {
+  const words = text.review;
   return {
     id: dispute.disputeId,
-    title: `Buyer disputes a payment: ${humanizeIdentifier(dispute.reason).toLowerCase()}`,
+    title: words.dispute(humanizeIdentifier(dispute.reason).toLowerCase()),
     note:
       dispute.state === "action_required" && dispute.responseDueAt !== null
-        ? `Evidence due ${new Date(dispute.responseDueAt).toLocaleDateString(undefined, { dateStyle: "medium" })}`
-        : "The provider reviews it",
+        ? words.evidenceDue(
+            new Date(dispute.responseDueAt).toLocaleDateString(portalLocale(), {
+              dateStyle: "medium",
+            }),
+          )
+        : words.providerReviews,
     amount: formatMoneyMinor(
       dispute.amount.amountMinor,
       dispute.amount.currency,
     ),
     quiet: false,
-    action: { kind: "open", label: "Open", to: orderHref(dispute.orderId) },
+    action: { kind: "open", label: text.open, to: orderHref(dispute.orderId) },
     problem: null,
   };
 }

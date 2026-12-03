@@ -2,7 +2,6 @@ import type { FileContextProvider } from "@kiji-kinetics/contracts";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_PAGE_LABELS,
-  surfaceAreaTitle,
   type PortalPage,
 } from "@kiji-kinetics/control-api";
 
@@ -11,14 +10,6 @@ export type WorkspaceDetailPage = PortalPage;
 /** The surface area of a page: where a chat or an agent action took place. */
 export type WorkspaceNavigationGroupName =
   "commerce" | "cafe" | "kitchen" | "Workspace" | "Agents" | "Settings";
-
-/** The name that people see for a navigation group or a surface area. */
-export function navigationGroupTitle(
-  group: WorkspaceNavigationGroupName,
-): string {
-  // The group names are the surface areas: one title map serves both.
-  return surfaceAreaTitle(group);
-}
 
 export type AccessSubview = "access" | "capabilities" | "data_flow";
 

@@ -8,7 +8,9 @@ import {
   type CaseExecutionNodeDetail,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import { REQUEST_MESSAGES } from "./request-messages";
 
 type ExecutionTransport = Readonly<{
   read: (path: string) => Promise<unknown>;
@@ -19,6 +21,13 @@ function organisationPath(organisationId: string): string {
 }
 
 const MAX_EXECUTION_PAGES = 60;
+
+/** A Case that changed on each of the reads of its pages. */
+class CaseChangingError extends Error {
+  constructor() {
+    super(REQUEST_MESSAGES.en.execution.changing);
+  }
+}
 
 export type ReadCaseExecution = Readonly<{
   caseId: string;
@@ -108,9 +117,7 @@ async function readExecutionPages(
         limitations: [...limitations, "truncated"],
       };
   }
-  throw new Error(
-    "This Case is changing while it is read. Wait a moment, then try again.",
-  );
+  throw new CaseChangingError();
 }
 
 /** The stored content behind one node this person may read. */
@@ -138,15 +145,18 @@ function executionErrorCode(error: unknown): unknown {
 }
 
 /** What to tell the person when an execution read fails. */
-export function executionErrorMessage(error: unknown): string {
+export function executionErrorMessage(
+  error: unknown,
+  language: Language,
+): string {
+  const messages = REQUEST_MESSAGES[language];
+  if (error instanceof CaseChangingError) return messages.execution.changing;
   switch (executionErrorCode(error)) {
     case "case_execution_not_found":
-      return "This Case is not available to you.";
+      return messages.execution.notFound;
     case "case_execution_unavailable":
-      return "Pantry could not read this Case now. Try again.";
+      return messages.execution.unavailable;
     default:
-      return error instanceof Error
-        ? error.message
-        : "Pantry could not complete this request. Try again.";
+      return error instanceof Error ? error.message : messages.requestFailed;
   }
 }

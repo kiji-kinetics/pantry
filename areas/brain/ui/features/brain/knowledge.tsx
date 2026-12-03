@@ -31,7 +31,7 @@ import {
   applicabilityLabel,
   authorLabel,
   effectiveLabel,
-  evidenceLabel,
+  evidenceText,
   kindLabel,
   lastChangedAt,
   leadRevision,
@@ -41,6 +41,121 @@ import {
 } from "./model";
 import { RecordClose } from "./record-close";
 import { isNewRecord, type SeenRecords } from "./seen";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BRAIN_MESSAGES } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    teachTitle: "Teach a fact in the chat",
+    teachHow:
+      "Tell the agent a rule, a fact or a preference in your own words. For example: “Remember: the shop closes at 18:00 on Sundays.”",
+    teachAfter:
+      "The agent proposes it as a memory. It waits here for your review, and the agent uses it only after someone accepts it. It applies to Portal chats whose readers may read your message. Email replies do not use it.",
+    openChat: "Open the chat",
+    nothingMatches: "Nothing here matches.",
+    empty: {
+      memory: "No memories yet.",
+      evals: "No evals yet.",
+      playbooks: "No skills to show.",
+      agents: "No agents to show.",
+    } satisfies Record<KnowledgeKind, string>,
+    kindCount: (label: string, count: number) =>
+      `${label}, ${count === 1 ? "1 record" : `${count} records`}`,
+    knowledge: "Knowledge",
+    kinds: "Kinds of knowledge",
+    memoryDetails: "Memory details",
+    closeMemory: "Close this memory",
+    memoryUnavailable: "This memory is not available to you.",
+    search: "Search knowledge",
+    show: "Show",
+    teach: "Teach a fact",
+    noMemories: "No memories yet",
+    noMemoriesDetail:
+      "When you correct an email reply, the agent may propose a fact to remember. It appears here for review.",
+    new: "New",
+    kind: "Kind",
+    appliesTo: "Applies to",
+    inEffect: "In effect",
+    proposedBy: "Proposed by",
+    basedOn: "Based on",
+    chatOnly:
+      "The agent uses this memory in a Portal chat only when each reader of that chat may read the message that it came from. Email replies do not use it.",
+    proposedReplacement: "Proposed replacement",
+    replacementMeta: (effective: string, author: string) =>
+      `${effective}. Proposed by ${author.toLowerCase()}.`,
+    earlierVersions: (count: number) =>
+      `${count} ${count === 1 ? "earlier version" : "earlier versions"}`,
+    historyMeta: (
+      revision: number,
+      state: string,
+      author: string,
+      time: string,
+    ) => `Version ${revision} · ${state} · ${author}, ${time}`,
+    accept: "Accept",
+    acceptReplacement: "Accept replacement",
+    editFirst: "Edit first",
+    revokeMemory: "Revoke this memory",
+    proposeReplacement: "Propose a replacement",
+    whatToRemember: "What to remember",
+    timezone: "Timezone",
+    inEffectFrom: "In effect from",
+    until: "Until (optional)",
+    savingNote:
+      "Saving makes a new version to review. It is not in use until someone accepts it.",
+  },
+  ja: {
+    teachTitle: "チャットで事実を教える",
+    teachHow:
+      "ルール、事実、好みを、自分の言葉でエージェントに伝えてください。例:「覚えておいて: 日曜日は18時に閉店します。」",
+    teachAfter:
+      "エージェントがそれをメモリーとして提案します。メモリーはここで確認を待ち、誰かが承認してからエージェントが使います。メッセージを読める人だけが参加する Portal のチャットに適用されます。メールの返信では使いません。",
+    openChat: "チャットを開く",
+    nothingMatches: "一致するものはありません。",
+    empty: {
+      memory: "メモリーはまだありません。",
+      evals: "テストはまだありません。",
+      playbooks: "表示するスキルはありません。",
+      agents: "表示するエージェントはありません。",
+    },
+    kindCount: (label, count) => `${label}、${count}件`,
+    knowledge: "ナレッジ",
+    kinds: "ナレッジの種類",
+    memoryDetails: "メモリーの詳細",
+    closeMemory: "このメモリーを閉じる",
+    memoryUnavailable: "このメモリーは表示できません。",
+    search: "ナレッジを検索",
+    show: "表示",
+    teach: "事実を教える",
+    noMemories: "メモリーはまだありません",
+    noMemoriesDetail:
+      "メールの返信を修正すると、エージェントが覚える事実を提案することがあります。提案はここに表示され、確認を待ちます。",
+    new: "新着",
+    kind: "種類",
+    appliesTo: "適用先",
+    inEffect: "有効期間",
+    proposedBy: "提案者",
+    basedOn: "根拠",
+    chatOnly:
+      "エージェントがこのメモリーを Portal のチャットで使うのは、そのチャットの全員が元のメッセージを読める場合だけです。メールの返信では使いません。",
+    proposedReplacement: "提案された差し替え",
+    replacementMeta: (effective, author) => `${effective}。提案者: ${author}。`,
+    earlierVersions: (count) => `以前のバージョン${count}件`,
+    historyMeta: (revision, state, author, time) =>
+      `バージョン${revision} · ${state} · ${author}、${time}`,
+    accept: "承認",
+    acceptReplacement: "差し替えを承認",
+    editFirst: "先に編集",
+    revokeMemory: "このメモリーを取り消す",
+    proposeReplacement: "差し替えを提案",
+    whatToRemember: "覚えること",
+    timezone: "タイムゾーン",
+    inEffectFrom: "有効開始日",
+    until: "終了日（任意）",
+    savingNote:
+      "保存すると、確認用の新しいバージョンができます。誰かが承認するまで使われません。",
+  },
+});
 
 /** An edit a reviewer is writing. Saving it makes a new version to review. */
 export type MemoryDraft = Readonly<{
@@ -117,6 +232,7 @@ const TEACH_PANEL_ID = "brain-teach";
  * proposes the memory, and it waits in this view for a review.
  */
 function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <section
       className="brain-teach"
@@ -124,17 +240,10 @@ function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
       aria-labelledby={`${TEACH_PANEL_ID}-title`}
     >
       <h3 className="brain-teach-title" id={`${TEACH_PANEL_ID}-title`}>
-        Teach a fact in the chat
+        {messages.teachTitle}
       </h3>
-      <p>
-        Tell the agent a rule, a fact or a preference in your own words. For
-        example: “Remember: the shop closes at 18:00 on Sundays.”
-      </p>
-      <p className="brain-muted">
-        The agent proposes it as a memory. It waits here for your review, and
-        the agent uses it only after someone accepts it. It applies to Portal
-        chats whose readers may read your message. Email replies do not use it.
-      </p>
+      <p>{messages.teachHow}</p>
+      <p className="brain-muted">{messages.teachAfter}</p>
       <div className="proposal-decision">
         <a
           className="brain-link"
@@ -145,7 +254,7 @@ function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
             props.teach.onOpenChat();
           }}
         >
-          Open the chat
+          {messages.openChat}
         </a>
       </div>
     </section>
@@ -165,26 +274,6 @@ export function knowledgeRowId(row: Pick<KnowledgeRow, "kind" | "id">): string {
 
 function kindHeadingId(kind: KnowledgeKind): string {
   return `brain-kind-${kind}`;
-}
-
-function kindEmptyLine(kind: KnowledgeKind, filtered: boolean): string {
-  if (filtered) return "Nothing here matches.";
-  switch (kind) {
-    case "memory":
-      return "No memories yet.";
-    case "evals":
-      return "No evals yet.";
-    case "playbooks":
-      return "No skills to show.";
-    case "agents":
-      return "No agents to show.";
-    default:
-      return assertNever(kind, "Unexpected value");
-  }
-}
-
-function recordCount(count: number): string {
-  return count === 1 ? "1 record" : `${count} records`;
 }
 
 const STATE_FILTERS: readonly (KnowledgeState | null)[] = [
@@ -229,6 +318,7 @@ function goToKind(kind: KnowledgeKind): void {
  * as a list of rows. A row opens its record in place of the lists.
  */
 export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [search, setSearch] = React.useState("");
   const [teaching, setTeaching] = React.useState(false);
   // Only a person who may decide a memory can teach one in the chat.
@@ -272,10 +362,10 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
   return (
     <section className="brain-knowledge" aria-labelledby="brain-knowledge">
       <h2 className="visually-hidden" id="brain-knowledge">
-        Knowledge
+        {messages.knowledge}
       </h2>
       <div className="brain-workbench">
-        <nav className="brain-rail" aria-label="Kinds of knowledge">
+        <nav className="brain-rail" aria-label={messages.kinds}>
           {KNOWLEDGE_KINDS.map((kind) => {
             const label = knowledgeKindLabel(kind);
             return (
@@ -283,7 +373,7 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                 key={kind}
                 className="brain-rail-item"
                 href={`#${kindHeadingId(kind)}`}
-                aria-label={`${label}, ${recordCount(shown[kind].length)}`}
+                aria-label={messages.kindCount(label, shown[kind].length)}
                 onClick={(event) => {
                   if (!isPrimaryNavigationClick(event)) return;
                   event.preventDefault();
@@ -302,10 +392,13 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
         </nav>
         <div className="brain-workbench-main">
           {recordOpen ? (
-            <section className="brain-record" aria-label="Memory details">
+            <section
+              className="brain-record"
+              aria-label={messages.memoryDetails}
+            >
               <RecordClose
                 href={props.memoryHref(null)}
-                label="Close this memory"
+                label={messages.closeMemory}
                 onClose={() => props.onSelectMemory(null)}
               />
               {selected === null ? (
@@ -314,7 +407,7 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                   id={MEMORY_DETAIL_TITLE_ID}
                   tabIndex={-1}
                 >
-                  This memory is not available to you.
+                  {messages.memoryUnavailable}
                 </p>
               ) : (
                 <MemoryDetail {...props} memory={selected} />
@@ -324,16 +417,20 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
             <>
               <div className="brain-knowledge-tools">
                 <label className="brain-search">
-                  <span className="visually-hidden">Search knowledge</span>
+                  <span className="visually-hidden">{messages.search}</span>
                   <Search size={16} strokeWidth={1.6} aria-hidden="true" />
                   <input
                     type="search"
-                    placeholder="Search knowledge"
+                    placeholder={messages.search}
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
                 </label>
-                <div className="brain-filter" role="group" aria-label="Show">
+                <div
+                  className="brain-filter"
+                  role="group"
+                  aria-label={messages.show}
+                >
                   {STATE_FILTERS.map((state) => (
                     <a
                       key={state ?? "all"}
@@ -357,7 +454,7 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                     aria-controls={TEACH_PANEL_ID}
                     onClick={() => setTeaching((open) => !open)}
                   >
-                    Teach a fact
+                    {messages.teach}
                   </Button>
                 )}
               </div>
@@ -383,12 +480,14 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
                     </h3>
                     {firstUse ? (
                       <EmptyState
-                        title="No memories yet"
-                        detail="When you correct an email reply, the agent may propose a fact to remember. It appears here for review."
+                        title={messages.noMemories}
+                        detail={messages.noMemoriesDetail}
                       />
                     ) : rows.length === 0 ? (
                       <p className="brain-kind-empty">
-                        {kindEmptyLine(kind, filtered)}
+                        {filtered
+                          ? messages.nothingMatches
+                          : messages.empty[kind]}
                       </p>
                     ) : (
                       <KnowledgeRows
@@ -475,6 +574,7 @@ function KnowledgeRowLink(props: {
   readonly links: KnowledgeLinks;
   readonly onSeen: (key: string, changedAt: number | null) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const { row } = props;
   const href = rowHref(row, props.links);
   const content = (
@@ -483,7 +583,7 @@ function KnowledgeRowLink(props: {
         <span className="brain-row-head">
           <span className="brain-row-title">{row.title}</span>
           {isNewRecord(props.seen, knowledgeRowKey(row), row.changedAt) ? (
-            <span className="brain-row-new">New</span>
+            <span className="brain-row-new">{messages.new}</span>
           ) : null}
           {row.statuses.map((status) =>
             status.label === props.impliedStatus ? null : (
@@ -548,6 +648,8 @@ function MemoryDetail(
       readonly memory: MemoryView;
     },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { memory } = props;
   const lead = leadRevision(memory);
   if (lead === null) return null;
@@ -577,25 +679,25 @@ function MemoryDetail(
       </header>
       <dl className="commerce-facts">
         <div>
-          <dt>Kind</dt>
+          <dt>{messages.kind}</dt>
           <dd>{kindLabel(lead.memoryKind)}</dd>
         </div>
         <div>
-          <dt>Applies to</dt>
+          <dt>{messages.appliesTo}</dt>
           <dd>{applicabilityLabel(lead.applicability)}</dd>
         </div>
         <div>
-          <dt>In effect</dt>
+          <dt>{messages.inEffect}</dt>
           <dd>{effectiveLabel(lead.validity)}</dd>
         </div>
         <div>
-          <dt>Proposed by</dt>
+          <dt>{messages.proposedBy}</dt>
           <dd>{authorLabel(lead)}</dd>
         </div>
         <div>
-          <dt>Based on</dt>
+          <dt>{messages.basedOn}</dt>
           <dd>
-            {lead.evidence.map(evidenceLabel).join(". ")}
+            {evidenceText(lead.evidence)}
             <a
               className="brain-link brain-memory-source"
               href={props.caseHref(lead.sourceCaseId)}
@@ -605,25 +707,23 @@ function MemoryDetail(
                 props.onOpenCase(lead.sourceCaseId);
               }}
             >
-              Open the Case
+              {shared.openTheCase}
             </a>
           </dd>
         </div>
       </dl>
       {lead.applicability.kind === "portal_chat" ? (
-        <p className="brain-muted">
-          The agent uses this memory in a Portal chat only when each reader of
-          that chat may read the message that it came from. Email replies do not
-          use it.
-        </p>
+        <p className="brain-muted">{messages.chatOnly}</p>
       ) : null}
       {accepted !== null && candidate !== null ? (
         <section className="brain-replacement">
-          <h4>Proposed replacement</h4>
+          <h4>{messages.proposedReplacement}</h4>
           <p className="brain-memory-statement">{candidate.statement}</p>
           <p className="brain-muted">
-            {effectiveLabel(candidate.validity)}. Proposed by{" "}
-            {authorLabel(candidate).toLowerCase()}.
+            {messages.replacementMeta(
+              effectiveLabel(candidate.validity),
+              authorLabel(candidate),
+            )}
           </p>
         </section>
       ) : null}
@@ -636,17 +736,17 @@ function MemoryDetail(
         Only versions before them are history, so a new memory shows none. */}
       {earlier.length > 0 ? (
         <details className="brain-memory-history">
-          <summary>
-            {earlier.length}{" "}
-            {earlier.length === 1 ? "earlier version" : "earlier versions"}
-          </summary>
+          <summary>{messages.earlierVersions(earlier.length)}</summary>
           <ol className="brain-history">
             {earlier.map((revision) => (
               <li key={revision.revision}>
                 <span className="brain-history-meta">
-                  Version {revision.revision} · {revisionStateLabel(revision)} ·{" "}
-                  {authorLabel(revision)},{" "}
-                  {formatAbsoluteTime(revision.proposedAt)}
+                  {messages.historyMeta(
+                    revision.revision,
+                    revisionStateLabel(revision),
+                    authorLabel(revision),
+                    formatAbsoluteTime(revision.proposedAt),
+                  )}
                 </span>
                 <span className="brain-history-statement">
                   {revision.statement}
@@ -663,6 +763,8 @@ function MemoryDetail(
 function MemoryActions(
   props: MemoryReviewProps & { readonly memory: MemoryView },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { memory } = props;
   const candidate = openCandidate(memory);
   const accepted = acceptedRevision(memory);
@@ -670,7 +772,7 @@ function MemoryActions(
   if (!props.canManage)
     return candidate === null ? null : (
       <p role="status" className="brain-muted">
-        Waiting for an owner or admin to decide.
+        {shared.waitingForDecision}
       </p>
     );
   const busy = props.busyMemoryId !== null;
@@ -682,19 +784,16 @@ function MemoryActions(
           disabled={busy}
           onClick={props.onDecide.bind(null, memory, "accept")}
         >
-          {accepted === null ? "Accept" : "Accept replacement"}
+          {accepted === null ? messages.accept : messages.acceptReplacement}
         </Button>
-        <Button
-          disabled={busy}
-          onClick={props.onEdit.bind(null, memory)}
-        >
-          Edit first
+        <Button disabled={busy} onClick={props.onEdit.bind(null, memory)}>
+          {messages.editFirst}
         </Button>
         <Button
           disabled={busy}
           onClick={props.onDecide.bind(null, memory, "reject")}
         >
-          Decline
+          {shared.decline}
         </Button>
       </div>
     );
@@ -705,28 +804,22 @@ function MemoryActions(
         disabled={busy}
         onClick={props.onDecide.bind(null, memory, "revoke")}
       >
-        Revoke this memory
+        {messages.revokeMemory}
       </Button>
-      <Button
-        disabled={busy}
-        onClick={props.onConfirmRevoke.bind(null, null)}
-      >
-        Keep it
+      <Button disabled={busy} onClick={props.onConfirmRevoke.bind(null, null)}>
+        {shared.keepIt}
       </Button>
     </div>
   ) : (
     <div className="proposal-decision">
-      <Button
-        disabled={busy}
-        onClick={props.onEdit.bind(null, memory)}
-      >
-        Propose a replacement
+      <Button disabled={busy} onClick={props.onEdit.bind(null, memory)}>
+        {messages.proposeReplacement}
       </Button>
       <Button
         disabled={busy}
         onClick={props.onConfirmRevoke.bind(null, memory.memoryId)}
       >
-        Revoke
+        {shared.revoke}
       </Button>
     </div>
   );
@@ -739,6 +832,8 @@ function MemoryForm(
   },
 ): React.ReactNode {
   React.useLayoutEffect(restoreMemoryHeadingOnExit, []);
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { draft, memory } = props;
   const id = `brain-draft-${memory.memoryId}`;
   const busy = props.busyMemoryId !== null;
@@ -750,7 +845,7 @@ function MemoryForm(
         props.onDraftSubmit(memory);
       }}
     >
-      <label htmlFor={`${id}-statement`}>What to remember</label>
+      <label htmlFor={`${id}-statement`}>{messages.whatToRemember}</label>
       <textarea
         id={`${id}-statement`}
         autoFocus
@@ -764,7 +859,7 @@ function MemoryForm(
       />
       <div className="brain-form-row">
         <div>
-          <label htmlFor={`${id}-timezone`}>Timezone</label>
+          <label htmlFor={`${id}-timezone`}>{messages.timezone}</label>
           <input
             id={`${id}-timezone`}
             required
@@ -775,11 +870,11 @@ function MemoryForm(
             }
           />
           <span className="brain-muted" id={`${id}-timezone-hint`}>
-            For example, Australia/Sydney.
+            {shared.timezoneExample}
           </span>
         </div>
         <div>
-          <label htmlFor={`${id}-from`}>In effect from</label>
+          <label htmlFor={`${id}-from`}>{messages.inEffectFrom}</label>
           <input
             id={`${id}-from`}
             type="date"
@@ -794,7 +889,7 @@ function MemoryForm(
           />
         </div>
         <div>
-          <label htmlFor={`${id}-until`}>Until (optional)</label>
+          <label htmlFor={`${id}-until`}>{messages.until}</label>
           <input
             id={`${id}-until`}
             type="date"
@@ -808,23 +903,13 @@ function MemoryForm(
           />
         </div>
       </div>
-      <p className="brain-muted">
-        Saving makes a new version to review. It is not in use until someone
-        accepts it.
-      </p>
+      <p className="brain-muted">{messages.savingNote}</p>
       <div className="proposal-decision">
-        <Button
-          type="submit"
-          variant="primary"
-          disabled={busy}
-        >
-          Save for review
+        <Button type="submit" variant="primary" disabled={busy}>
+          {shared.saveForReview}
         </Button>
-        <Button
-          disabled={busy}
-          onClick={props.onDraftCancel}
-        >
-          Cancel
+        <Button disabled={busy} onClick={props.onDraftCancel}>
+          {shared.cancel}
         </Button>
       </div>
     </form>

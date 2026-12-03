@@ -12,6 +12,9 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { controlAnswer, controlRead, controlUpload, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./images-panel.css";
 
 /**
@@ -21,6 +24,52 @@ import "./images-panel.css";
  * image onto a free canvas, or presses its +, and the board shows it in a
  * rect; the inspector names it and sets how it fills the rect.
  */
+
+const MESSAGES = defineMessages({
+  en: {
+    onBoard: (boards: readonly string[]) =>
+      `A menu shows this image: ${boards.join(", ")}. Take it off the menu first.`,
+    onProduct:
+      "A product shows this image. Take it off the product on the Products page first.",
+    deleteRole: "Only admins and owners can delete images.",
+    deleteFailed: "The image could not be deleted. Try again.",
+    uploading: "Uploading…",
+    upload: "Upload an image",
+    file: "Image file",
+    uploadFailed:
+      "The image could not be uploaded. Use a PNG, JPEG, WebP, AVIF or GIF file of at most 20 MB.",
+    uploadRole: "Only staff, admins and owners can upload images.",
+    notLoaded: "The shop's images could not be loaded.",
+    thisImage: "this image",
+    deleteQuestion: "Delete this image?",
+    deleteFromShop: (name: string) => `Delete ${name} from the shop`,
+    noImages:
+      "No images yet. Upload one, or add photos to products on the Products page.",
+    note: "The shop keeps these images. Product photos show here too. A deleted image cannot be restored.",
+  },
+  ja: {
+    onBoard: (boards) =>
+      `この画像は次のメニューで使われています: ${boards.join("、")}。先にメニューから外してください。`,
+    onProduct:
+      "この画像は商品で使われています。先に商品ページで商品から外してください。",
+    deleteRole: "画像を削除できるのは管理者とオーナーだけです。",
+    deleteFailed: "画像を削除できませんでした。もう一度お試しください。",
+    uploading: "アップロード中…",
+    upload: "画像をアップロード",
+    file: "画像ファイル",
+    uploadFailed:
+      "画像をアップロードできませんでした。20 MB以下のPNG、JPEG、WebP、AVIF、GIFファイルを使ってください。",
+    uploadRole:
+      "画像をアップロードできるのはスタッフ、管理者、オーナーだけです。",
+    notLoaded: "ショップの画像を読み込めませんでした。",
+    thisImage: "この画像",
+    deleteQuestion: "この画像を削除しますか？",
+    deleteFromShop: (name) => `${name}をショップから削除`,
+    noImages:
+      "画像がまだありません。アップロードするか、商品ページで商品に写真を追加してください。",
+    note: "これらの画像はショップに保存されます。商品の写真もここに表示されます。削除した画像は復元できません。",
+  },
+});
 
 /** What an image drag carries. */
 export const IMAGE_DRAG_TYPE = "application/x-pantry-board-image";
@@ -66,6 +115,8 @@ export function ImagesPanel(props: Readonly<{
   editable: boolean;
   onAdd: (image: ShopImage) => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const [upload, setUpload] = React.useState<"idle" | "uploading" | "failed" | "refused">("idle");
   // Image removal: the image that waits for its second click, and the
   // answer of the last delete.
@@ -89,12 +140,12 @@ export function ImagesPanel(props: Readonly<{
     setRemoval({
       busy: false,
       message: body.error === "media_on_board"
-        ? `A menu shows this image: ${boards.join(", ")}. Take it off the menu first.`
+        ? messages.onBoard(boards)
         : body.error === "media_on_product"
-          ? "A product shows this image. Take it off the product on the Products page first."
+          ? messages.onProduct
           : answer.status === 403 || answer.status === 404 && body.error !== "media_missing"
-            ? "Only admins and owners can delete images."
-            : "The image could not be deleted. Try again.",
+            ? messages.deleteRole
+            : messages.deleteFailed,
     });
   };
   const input = React.useRef<HTMLInputElement | null>(null);
@@ -111,7 +162,7 @@ export function ImagesPanel(props: Readonly<{
     setUpload("idle");
     await props.shop.reload();
   };
-  return <section className="menu-board-images" aria-label="Images">
+  return <section className="menu-board-images" aria-label={shared.images}>
     <button
       type="button"
       className="menu-board-images-upload"
@@ -119,30 +170,30 @@ export function ImagesPanel(props: Readonly<{
       onClick={() => input.current?.click()}
     >
       <ImagePlus size={15} aria-hidden="true" />
-      {upload === "uploading" ? "Uploading…" : "Upload an image"}
+      {upload === "uploading" ? messages.uploading : messages.upload}
     </button>
     <input
       ref={input}
       type="file"
       accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
       hidden
-      aria-label="Image file"
+      aria-label={messages.file}
       onChange={(event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
         if (file !== undefined) void send(file);
       }}
     />
-    {upload === "failed" ? <p className="description-draft-error" role="alert">The image could not be uploaded. Use a PNG, JPEG, WebP, AVIF or GIF file of at most 20 MB.</p> : null}
-    {upload === "refused" ? <p className="description-draft-error" role="alert">Only staff, admins and owners can upload images.</p> : null}
-    {props.shop.state === "failed" ? <p className="description-draft-error" role="alert">The shop's images could not be loaded.</p> : null}
+    {upload === "failed" ? <p className="description-draft-error" role="alert">{messages.uploadFailed}</p> : null}
+    {upload === "refused" ? <p className="description-draft-error" role="alert">{messages.uploadRole}</p> : null}
+    {props.shop.state === "failed" ? <p className="description-draft-error" role="alert">{messages.notLoaded}</p> : null}
     {removal.message === null ? null : <p className="description-draft-error" role="alert">{removal.message}</p>}
     <ul className="menu-board-images-grid">
       {props.shop.images.map((image) => <li
         key={image.mediaId}
         className="menu-board-image-tile"
         draggable={props.editable}
-        title={props.editable ? "Drag onto the menu" : undefined}
+        title={props.editable ? shared.dragOntoMenu : undefined}
         onDragStart={(event) => {
           event.dataTransfer.setData(IMAGE_DRAG_TYPE, JSON.stringify(image));
           event.dataTransfer.effectAllowed = "copy";
@@ -152,21 +203,21 @@ export function ImagesPanel(props: Readonly<{
         <button
           type="button"
           className="menu-board-icon-button"
-          aria-label={`Add ${image.altText.length > 0 ? image.altText : "this image"} to the menu`}
+          aria-label={shared.addToMenu(image.altText.length > 0 ? image.altText : messages.thisImage)}
           disabled={!props.editable}
           onClick={() => props.onAdd(image)}
         >
           <Plus size={14} aria-hidden="true" />
         </button>
         {confirming === image.mediaId
-          ? <span className="menu-board-image-confirm" role="group" aria-label="Delete this image?">
-            <button type="button" disabled={removal.busy} onClick={() => void remove(image)}>Delete</button>
-            <button type="button" disabled={removal.busy} onClick={() => setConfirming(null)}>Keep</button>
+          ? <span className="menu-board-image-confirm" role="group" aria-label={messages.deleteQuestion}>
+            <button type="button" disabled={removal.busy} onClick={() => void remove(image)}>{shared.delete}</button>
+            <button type="button" disabled={removal.busy} onClick={() => setConfirming(null)}>{shared.keep}</button>
           </span>
           : <button
             type="button"
             className="menu-board-icon-button menu-board-image-delete"
-            aria-label={`Delete ${image.altText.length > 0 ? image.altText : "this image"} from the shop`}
+            aria-label={messages.deleteFromShop(image.altText.length > 0 ? image.altText : messages.thisImage)}
             disabled={!props.editable || removal.busy}
             onClick={() => setConfirming(image.mediaId)}
           >
@@ -175,9 +226,9 @@ export function ImagesPanel(props: Readonly<{
       </li>)}
     </ul>
     {props.shop.state === "ready" && props.shop.images.length === 0
-      ? <p className="menu-boards-drawer-note">No images yet. Upload one, or add photos to products on the Products page.</p>
+      ? <p className="menu-boards-drawer-note">{messages.noImages}</p>
       : null}
-    <p className="menu-board-products-note">The shop keeps these images. Product photos show here too. A deleted image cannot be restored.</p>
+    <p className="menu-board-products-note">{messages.note}</p>
   </section>;
 }
 

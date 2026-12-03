@@ -2,6 +2,8 @@ import React from "react";
 import { formatSeconds, stageName, type RecipeClock } from "./recipe-workflow";
 import { LiveText, useLive, useLiveEffect } from "./shared/live";
 import { sameItems, type LiveSource } from "./shared/live-value";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { RECIPE_MESSAGES } from "./recipe-messages";
 
 type Stage = Readonly<{
   id: string;
@@ -38,6 +40,7 @@ type Props = Readonly<{
  */
 export function RecipeRunFooter(props: Props): React.ReactNode {
   const { clock, stages } = props;
+  const messages = useMessages(RECIPE_MESSAGES).bar;
   const phases = useLive(
     clock,
     (value) => stages.map(stagePhase.bind(null, props.completed, value.timeS)),
@@ -51,7 +54,7 @@ export function RecipeRunFooter(props: Props): React.ReactNode {
           time={
             <LiveText
               as="output"
-              aria-label="Simulation seconds"
+              aria-label={messages.seconds}
               source={clock}
               text={committedText}
             />
@@ -101,15 +104,19 @@ export function RunStatus(
     summary?: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES);
+  const english = useLanguage() === "en";
   return (
     <div className="factory-clock">
-      <output aria-label="Execution status">
-        {props.status.split("-").map((word, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && <span className="factory-status-join">-</span>}
-            {word}
-          </React.Fragment>
-        ))}
+      <output aria-label={messages.bar.status}>
+        {english
+          ? props.status.split("-").map((word, index) => (
+              <React.Fragment key={index}>
+                {index > 0 && <span className="factory-status-join">-</span>}
+                {word}
+              </React.Fragment>
+            ))
+          : messages.status(props.status)}
       </output>
       <span>
         {props.time}
@@ -136,6 +143,7 @@ function RunRail(
 ): React.ReactNode {
   const rail = React.useRef<HTMLDivElement>(null);
   const head = React.useRef<HTMLSpanElement>(null);
+  const messages = useMessages(RECIPE_MESSAGES).bar;
   useLiveEffect(props.clock, (clock) => {
     const node = rail.current;
     if (node === null || node.offsetWidth === 0) return;
@@ -163,7 +171,7 @@ function RunRail(
       ref={rail}
       className="factory-rail"
       role="group"
-      aria-label="Stages of the run"
+      aria-label={messages.stages}
     >
       {props.stages.map((stage, index) => {
         const [phase, active] = (props.phases[index] ?? "reserved:").split(":");

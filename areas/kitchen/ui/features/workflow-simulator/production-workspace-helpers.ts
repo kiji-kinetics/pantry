@@ -12,6 +12,62 @@ import {
   type FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import { defaultAssignments } from "./production-draft";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { describeStep } from "./shift-words";
+
+/** The short words of the tray cards and the step chips (Plan 101). */
+const CHIP_WORDS = defineMessages({
+  en: {
+    stations: {
+      stage: "Batter",
+      portion: "Portion",
+      bake: "Bake",
+      cool: "Cool",
+      pack: "Pack",
+    } satisfies Record<Interval["station"], string>,
+    stageInCell: "Stage in cell",
+    wait: (seconds: number) => `Wait ${seconds} s`,
+    waitOven: (seconds: number) => `Wait oven (${seconds} s)`,
+    waitCell: (seconds: number) => `Wait cell (${seconds} s)`,
+    waitBatch: (batch: string, seconds: number) =>
+      `Wait ${batch} (${seconds} s)`,
+    waitAny: (seconds: number) => `Wait (${seconds} s)`,
+    awaitingNative: "Awaiting native",
+    afterTray: (tray: string) => `After Tray ${tray}`,
+    afterClear: (batch: string) => `After Batch ${batch} clear`,
+    afterCell: (batch: string) => `After Batch ${batch} cell`,
+    heldBy: (batch: string) => `Held by Batch ${batch}`,
+    done: "Done",
+    running: "Running",
+  },
+  ja: {
+    stations: {
+      stage: "生地",
+      portion: "分割",
+      bake: "焼成",
+      cool: "冷却",
+      pack: "包装",
+    },
+    stageInCell: "セルに置く",
+    wait: (seconds) => `待ち ${seconds}秒`,
+    waitOven: (seconds) => `オーブン待ち (${seconds}秒)`,
+    waitCell: (seconds) => `セル待ち (${seconds}秒)`,
+    waitBatch: (batch, seconds) => `${batch}待ち (${seconds}秒)`,
+    waitAny: (seconds) => `待ち (${seconds}秒)`,
+    awaitingNative: "ロボットの結果待ち",
+    afterTray: (tray) => `天板${tray}の後`,
+    afterClear: (batch) => `バッチ${batch}が空いた後`,
+    afterCell: (batch) => `バッチ${batch}のセルの後`,
+    heldBy: (batch) => `バッチ${batch}が使用中`,
+    done: "完了",
+    running: "実行中",
+  },
+});
+
+function chipWords(): (typeof CHIP_WORDS)["en"] {
+  return CHIP_WORDS[portalLanguage()];
+}
 
 export type BatchWaitSummary = Readonly<{
   label: string;
@@ -36,35 +92,25 @@ export function batchWorkerFlow(run: Run, steps: readonly Interval[]): string {
 }
 
 export function shortStationName(station: Interval["station"]): string {
-  switch (station) {
-    case "stage":
-      return "Batter";
-    case "portion":
-      return "Portion";
-    case "bake":
-      return "Bake";
-    case "cool":
-      return "Cool";
-    case "pack":
-      return "Pack";
-  }
+  return chipWords().stations[station];
 }
 
 export function shortProcessTitle(interval: Interval): string {
-  const raw = describe(interval);
-  switch (raw) {
+  const words = chipWords();
+  // The model's English names the step; the chip shows a short word for it.
+  switch (describe(interval)) {
     case "Batter staging":
-      return "Batter";
+      return words.stations.stage;
     case "Portioning":
-      return "Portion";
+      return words.stations.portion;
     case "Baking":
-      return "Bake";
+      return words.stations.bake;
     case "Cooling in moulds":
-      return "Cool";
+      return words.stations.cool;
     case "Stage cold proxy in Robot cell":
-      return "Stage in cell";
+      return words.stageInCell;
     default:
-      return raw;
+      return describeStep(interval);
   }
 }
 
@@ -94,34 +140,36 @@ export function stationWaitForStep(
 }
 
 export function compactStationWait(label: string, seconds: number): string {
-  if (label.includes("shared bake cycle")) return `Wait ${seconds} s`;
-  if (label.includes("next oven cycle")) return `Wait oven (${seconds} s)`;
+  const words = chipWords();
+  if (label.includes("shared bake cycle")) return words.wait(seconds);
+  if (label.includes("next oven cycle")) return words.waitOven(seconds);
   if (label.includes("Workcell resources reserved"))
-    return `Wait cell (${seconds} s)`;
+    return words.waitCell(seconds);
   const batchMatch = /batch ([A-Z0-9]+)/i.exec(label);
   if (batchMatch !== null)
-    return `Wait ${batchMatch[1]!.toUpperCase()} (${seconds} s)`;
-  return `Wait (${seconds} s)`;
+    return words.waitBatch(batchMatch[1]!.toUpperCase(), seconds);
+  return words.waitAny(seconds);
 }
 
 export function compactNativeTrayStatus(status: string): string {
-  if (status === "Awaiting native result") return "Awaiting native";
+  const words = chipWords();
+  if (status === "Awaiting native result") return words.awaitingNative;
   const trayMatch = /^Waiting for tray ([0-9]+)$/i.exec(status);
-  if (trayMatch !== null) return `After Tray ${trayMatch[1]}`;
+  if (trayMatch !== null) return words.afterTray(trayMatch[1]!);
   const crossBatchClearMatch =
     /^Waiting for batch:([A-Z0-9]+):handoff:[0-9]+-clear$/i.exec(status);
   if (crossBatchClearMatch !== null)
-    return `After Batch ${crossBatchClearMatch[1]!.toUpperCase()} clear`;
+    return words.afterClear(crossBatchClearMatch[1]!.toUpperCase());
   const crossBatchNativeMatch =
     /^Waiting for batch:([A-Z0-9]+):native:[0-9]+$/i.exec(status);
   if (crossBatchNativeMatch !== null)
-    return `After Batch ${crossBatchNativeMatch[1]!.toUpperCase()} cell`;
+    return words.afterCell(crossBatchNativeMatch[1]!.toUpperCase());
   const batchHoldMatch =
     /^Workcell resources reserved by batch:([A-Z0-9]+):/i.exec(status);
   if (batchHoldMatch !== null)
-    return `Held by Batch ${batchHoldMatch[1]!.toUpperCase()}`;
-  if (status === "completed") return "Done";
-  if (status === "running") return "Running";
+    return words.heldBy(batchHoldMatch[1]!.toUpperCase());
+  if (status === "completed") return words.done;
+  if (status === "running") return words.running;
   return status;
 }
 

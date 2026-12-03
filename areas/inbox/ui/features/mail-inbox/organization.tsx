@@ -1,5 +1,7 @@
 import React from "react";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   parseMailOrganizationView,
   parseMailClassifications,
@@ -10,6 +12,7 @@ import {
 } from "@kiji-kinetics/control-api";
 import { mailOrganizationRequest } from "./api";
 import { mailRuleLabel } from "./rule-label";
+import { inboxText, outcomeText } from "./inbox-messages";
 
 import {
   mailProcessingView,
@@ -32,26 +35,171 @@ type State = Readonly<{
   consent: boolean;
   preview: readonly MailClassification[];
 }>;
-const RULE_COPY: Record<
-  MailRule["kind"],
-  Readonly<{ title: string; question: string; remove: string }>
-> = {
-  categorize: {
-    title: "Category",
-    question: "Which emails belong here?",
-    remove: "Remove category",
+const RULES_TEXT = defineMessages({
+  en: {
+    rule: {
+      categorize: {
+        title: "Category",
+        question: "Which emails belong here?",
+        remove: "Remove category",
+      },
+      prioritize: {
+        question: "Which emails are important?",
+        remove: "Remove priority rule",
+      },
+      investigate_supplier_delay: {
+        question: "Which supplier delay emails need a reply?",
+        remove: "Remove supplier delay rule",
+      },
+    },
+    eightRules:
+      "Remove a rule before adding another. Eight rules are supported.",
+    finishCriteria:
+      "Finish your current criteria before adding the suggested rule.",
+    suggestionAdded:
+      "Suggested criteria added for review. Check them before publishing.",
+    unexpectedRules: "Email rules returned an unexpected response.",
+    unexpectedPreview: "Preview returned an unexpected response.",
+    previousPage: "Preview finished for the previous page.",
+    reloaded: (problem: string) =>
+      `${problem} Saved processing settings have been reloaded.`,
+    needsRule:
+      "Add at least one rule with its matching criteria. Categories also need a name.",
+    confirmTypeSafe:
+      "Confirm TypeSafe processing before previewing or publishing rules.",
+    previewDone:
+      "Preview complete. Publishing applies these criteria to future messages.",
+    published: "Rules published for future messages.",
+    resumed: "Automatic JEV processing resumed for future arrivals.",
+    paused: "Automatic JEV processing paused.",
+    queued: "These messages are queued for classification.",
+    selectedMessage: "Selected message",
+    categoryName: "Category name",
+    describe: "Describe the emails in your own words",
+    inboxRules: "Inbox rules",
+    active: " · Active",
+    pausedMark: " · Paused",
+    managedByAdministrator: "A mailbox administrator manages these rules.",
+    intro:
+      "Describe categories and priorities in your own words. Preview up to five messages from this page, then publish for future arrivals.",
+    connectTypeSafe: "Connect TypeSafe in Integrations to classify emails.",
+    historyExpired:
+      "Gmail history expired. Pause and resume automatic processing to start with future arrivals, then classify missed messages explicitly.",
+    startWith:
+      "Start with a suggestion above, or add a category or priority rule.",
+    addCategory: "Add category",
+    addInvestigation: "Add supplier delay reply rule",
+    addPriority: "Add priority rule",
+    investigationNote:
+      "For matching future arrivals, the mailbox’s assigned agent prepares a reply for your review. No email or acknowledgement is sent. Enable the mailbox’s agent and email processing in Integrations before publishing. While this rule is active, JEV routes new arrivals and Cue automatic replies are suspended. Nonmatching emails remain for you to handle. Preview and Classify this page only classify messages.",
+    consent:
+      "Allow TypeSafe to process email evidence from this mailbox for these rules.",
+    consentInvestigation:
+      " Allow the assigned agent to prepare review drafts for matching future arrivals.",
+    previewPage: "Preview this page",
+    publish: "Publish rules",
+    classifyPage: "Classify this page",
+    refresh: "Refresh rules",
+    counts: (pending: number, failed: number, budgetPaused: number) =>
+      `${pending} messages pending · ${failed} unavailable · ${budgetPaused} waiting for the daily budget. Unclassified mail remains in All. Rule changes require a new explicit historical classification. Results are loaded for the displayed messages.`,
+    sampleMatches: "Sample matches",
+    unavailable: "Email organization is unavailable.",
   },
-  prioritize: {
-    title: "Priority",
-    question: "Which emails are important?",
-    remove: "Remove priority rule",
+  ja: {
+    rule: {
+      categorize: {
+        title: "カテゴリ",
+        question: "どのメールをここに入れますか？",
+        remove: "カテゴリを削除",
+      },
+      prioritize: {
+        question: "どのメールが重要ですか？",
+        remove: "優先度のルールを削除",
+      },
+      investigate_supplier_delay: {
+        question: "仕入れ先の遅延に関する、どのメールに返信が必要ですか？",
+        remove: "仕入れ先の遅延のルールを削除",
+      },
+    },
+    eightRules:
+      "別のルールを追加する前に、ルールを1つ削除してください。ルールは8件まで使えます。",
+    finishCriteria: "提案のルールを追加する前に、今の条件を仕上げてください。",
+    suggestionAdded:
+      "提案の条件を確認用に追加しました。公開する前に確認してください。",
+    unexpectedRules: "メールのルールから、予期しない応答がありました。",
+    unexpectedPreview: "プレビューから、予期しない応答がありました。",
+    previousPage: "前のページのプレビューが終わりました。",
+    reloaded: (problem) =>
+      `${problem} 保存された処理の設定を読み込み直しました。`,
+    needsRule:
+      "条件付きのルールを1件以上追加してください。カテゴリには名前も必要です。",
+    confirmTypeSafe:
+      "ルールをプレビューまたは公開する前に、TypeSafe による処理を確認してください。",
+    previewDone:
+      "プレビューが終わりました。公開すると、これからのメッセージにこの条件を適用します。",
+    published: "これからのメッセージ向けに、ルールを公開しました。",
+    resumed: "これから届くメールについて、JEV の自動処理を再開しました。",
+    paused: "JEV の自動処理を一時停止しました。",
+    queued: "これらのメッセージを、分類の順番待ちに入れました。",
+    selectedMessage: "選んだメッセージ",
+    categoryName: "カテゴリ名",
+    describe: "メールの内容を自分の言葉で説明してください",
+    inboxRules: "受信トレイのルール",
+    active: " · 有効",
+    pausedMark: " · 一時停止中",
+    managedByAdministrator:
+      "これらのルールは、メールボックスの管理者が管理します。",
+    intro:
+      "カテゴリと優先度を、自分の言葉で説明してください。このページのメッセージを5件までプレビューしてから、これから届くメール向けに公開します。",
+    connectTypeSafe:
+      "メールを分類するには、連携で TypeSafe を接続してください。",
+    historyExpired:
+      "Gmail の履歴の期限が切れました。自動処理を一時停止してから再開すると、これから届くメールから処理を始めます。そのあと、取りこぼしたメッセージを明示的に分類してください。",
+    startWith:
+      "上の候補から始めるか、カテゴリか優先度のルールを追加してください。",
+    addCategory: "カテゴリを追加",
+    addInvestigation: "仕入れ先の遅延への返信ルールを追加",
+    addPriority: "優先度のルールを追加",
+    investigationNote:
+      "条件に合うこれからのメールには、メールボックスに割り当てたエージェントが確認用の返信を用意します。メールや受付の返信は送りません。公開する前に、連携でメールボックスのエージェントとメール処理を有効にしてください。このルールが有効な間は、JEV が新しいメールを振り分け、Cue の自動返信は停止します。条件に合わないメールは、あなたが対応します。「このページをプレビュー」と「このページを分類」は、メッセージを分類するだけです。",
+    consent:
+      "これらのルールのために、TypeSafe がこのメールボックスのメールの内容を処理することを許可します。",
+    consentInvestigation:
+      "条件に合うこれからのメールについて、割り当てたエージェントが確認用の下書きを用意することを許可します。",
+    previewPage: "このページをプレビュー",
+    publish: "ルールを公開",
+    classifyPage: "このページを分類",
+    refresh: "ルールを更新",
+    counts: (pending, failed, budgetPaused) =>
+      `保留 ${pending}件 · 利用不可 ${failed}件 · 1日の予算待ち ${budgetPaused}件。未分類のメールは「すべて」に残ります。ルールを変えたら、過去のメールをあらためて明示的に分類する必要があります。結果は、表示中のメッセージについて読み込みます。`,
+    sampleMatches: "一致したサンプル",
+    unavailable: "メールの整理を使えません。",
   },
-  investigate_supplier_delay: {
-    title: "Supplier delay reply",
-    question: "Which supplier delay emails need a reply?",
-    remove: "Remove supplier delay rule",
-  },
-};
+});
+
+type RulesText = (typeof RULES_TEXT)["en"];
+
+function rulesText(): RulesText {
+  return RULES_TEXT[portalLanguage()];
+}
+
+/** The words of one kind of rule in the editor. */
+function ruleCopy(
+  kind: MailRule["kind"],
+): Readonly<{ title: string; question: string; remove: string }> {
+  const rule = rulesText().rule;
+  switch (kind) {
+    case "categorize":
+      return rule.categorize;
+    case "prioritize":
+      return { title: inboxText().priority, ...rule.prioritize };
+    case "investigate_supplier_delay":
+      return {
+        title: inboxText().supplierDelayReply,
+        ...rule.investigate_supplier_delay,
+      };
+  }
+}
 export class MailOrganizationPanel extends React.Component<Props, State> {
   state: State = {
     processing: { kind: "loading" },
@@ -90,15 +238,14 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
   reviewSuggestedRule(rule: MailRule): void {
     if (this.state.rules.length >= 8) {
       this.setState({
-        error:
-          "Remove a rule before adding another. Eight rules are supported.",
+        error: rulesText().eightRules,
       });
       return;
     }
     const rules = parseMailRules([...this.state.rules, rule]);
     if (rules === null) {
       this.setState({
-        error: "Finish your current criteria before adding the suggested rule.",
+        error: rulesText().finishCriteria,
       });
       return;
     }
@@ -110,9 +257,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
       },
       this.focusSuggestedRule,
     );
-    this.setNotice(
-      "Suggested criteria added for review. Check them before publishing.",
-    );
+    this.setNotice(rulesText().suggestionAdded);
   }
   private setNotice = (notice: string): void => {
     const processing = this.state.processing;
@@ -149,8 +294,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
       );
       if (request.signal.aborted) return;
       const view = parseMailOrganizationView(raw);
-      if (view === null)
-        throw new Error("Email rules returned an unexpected response.");
+      if (view === null) throw new Error(rulesText().unexpectedRules);
       const rules = this.rulesInitialized ? this.state.rules : view.rules.rules;
       this.rulesInitialized = true;
       this.setState({ rules, error: null });
@@ -246,15 +390,14 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
           isRecord(raw) && raw.kind === "preview"
             ? parseMailClassifications(raw.classifications)
             : null;
-        if (preview === null)
-          throw new Error("Preview returned an unexpected response.");
+        if (preview === null) throw new Error(rulesText().unexpectedPreview);
         if (messageIds === this.props.messages.map(messageId).join(","))
           this.setState({ preview });
-        else reconciliationNotice = "Preview finished for the previous page.";
+        else reconciliationNotice = rulesText().previousPage;
       }
     } catch (error) {
       if (!request.signal.aborted)
-        reconciliationNotice = `${errorText(error)} Saved processing settings have been reloaded.`;
+        reconciliationNotice = rulesText().reloaded(errorText(error));
     } finally {
       if (this.commandRequest === request) this.commandRequest = null;
     }
@@ -264,17 +407,11 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
   private reviewedRules = (): readonly MailRule[] | null => {
     const rules = parseMailRules(this.state.rules);
     if (rules === null) {
-      this.setState({
-        error:
-          "Add at least one rule with its matching criteria. Categories also need a name.",
-      });
+      this.setState({ error: rulesText().needsRule });
       return null;
     }
     if (!this.state.consent) {
-      this.setState({
-        error:
-          "Confirm TypeSafe processing before previewing or publishing rules.",
-      });
+      this.setState({ error: rulesText().confirmTypeSafe });
       return null;
     }
     return rules;
@@ -289,7 +426,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
           messageIds: this.props.messages.slice(0, 5).map(messageId),
           consent: true,
         },
-        "Preview complete. Publishing applies these criteria to future messages.",
+        rulesText().previewDone,
       );
   };
   private publish = (): void => {
@@ -303,7 +440,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
           rules,
           consent: true,
         },
-        "Rules published for future messages.",
+        rulesText().published,
       );
   };
   setAutomaticProcessing(enabled: boolean): void {
@@ -320,9 +457,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
         kind: enabled ? "resume" : "pause",
         expectedRevision: view.rules.revision,
       },
-      enabled
-        ? "Automatic JEV processing resumed for future arrivals."
-        : "Automatic JEV processing paused.",
+      enabled ? rulesText().resumed : rulesText().paused,
     );
   }
   private classify = (): void => {
@@ -334,29 +469,29 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
           expectedRevision: view.rules.revision,
           messageIds: this.props.messages.map(messageId),
         },
-        "These messages are queued for classification.",
+        rulesText().queued,
       );
   };
   refreshView = (): void => {
     void this.load();
   };
   private renderPreview = (result: MailClassification): React.ReactNode => {
-    let subject = "Selected message";
+    let subject = rulesText().selectedMessage;
     for (const message of this.props.messages)
       if (message.messageId === result.messageId)
-        subject = message.subject || "No subject";
-    let label = "Priority";
+        subject = message.subject || inboxText().noSubject;
+    let label = inboxText().priority;
     for (const rule of this.state.rules)
       if (rule.ruleId === result.ruleId) label = mailRuleLabel(rule);
     return (
       <li key={`${result.messageId}:${result.ruleId}`}>
-        <strong>{subject}</strong> · {label}:{" "}
-        {result.outcome.replaceAll("_", " ")}
+        <strong>{subject}</strong> · {label}: {outcomeText(result.outcome)}
       </li>
     );
   };
   private renderRule = (rule: MailRule, index: number): React.ReactNode => {
-    const copy = RULE_COPY[rule.kind];
+    const copy = ruleCopy(rule.kind);
+    const text = rulesText();
     return (
       <fieldset key={rule.ruleId} className="mail-rule">
         <legend>
@@ -364,7 +499,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
         </legend>
         {rule.kind === "categorize" ? (
           <label>
-            Category name
+            {text.categoryName}
             <input
               value={rule.category}
               maxLength={60}
@@ -382,7 +517,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
             data-rule-id={rule.ruleId}
             data-field="instruction"
             onChange={this.editRule}
-            placeholder="Describe the emails in your own words"
+            placeholder={text.describe}
           />
         </label>
         <button
@@ -399,13 +534,12 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
     const view = mailProcessingView(this.state.processing);
     const busy = this.state.processing.kind !== "ready";
     const hasInvestigation = this.state.rules.some(isInvestigationRule);
+    const text = rulesText();
     if (!this.props.canManage)
       return (
-        <section className="mail-organization" aria-label="Inbox rules">
-          <h3>Inbox rules</h3>
-          <p className="mail-inbox-note">
-            A mailbox administrator manages these rules.
-          </p>
+        <section className="mail-organization" aria-label={text.inboxRules}>
+          <h3>{text.inboxRules}</h3>
+          <p className="mail-inbox-note">{text.managedByAdministrator}</p>
           <ul>{view?.rules.rules.map(renderReadonlyRule)}</ul>
           {this.state.error !== null ? (
             <p role="alert">{this.state.error}</p>
@@ -416,39 +550,28 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
       <section
         ref={this.editor}
         className="mail-organization"
-        aria-label="Inbox rules"
+        aria-label={text.inboxRules}
       >
         <h3>
-          Inbox rules
+          {text.inboxRules}
           {view?.rules.kind === "published"
-            ? " · Active"
+            ? text.active
             : view?.rules.kind === "paused"
-              ? " · Paused"
+              ? text.pausedMark
               : ""}
         </h3>
-        <p className="mail-inbox-note">
-          Describe categories and priorities in your own words. Preview up to
-          five messages from this page, then publish for future arrivals.
-        </p>
+        <p className="mail-inbox-note">{text.intro}</p>
         {view?.readiness === "typesafe_unavailable" ? (
-          <p>Connect TypeSafe in Integrations to classify emails.</p>
+          <p>{text.connectTypeSafe}</p>
         ) : null}
         {view?.readiness === "eligibility_required" ? (
-          <p>
-            This mailbox needs current approval for TypeSafe email processing.
-          </p>
+          <p>{inboxText().typeSafeApproval}</p>
         ) : null}
         {view?.readiness === "history_expired" ? (
-          <p role="alert">
-            Gmail history expired. Pause and resume automatic processing to
-            start with future arrivals, then classify missed messages
-            explicitly.
-          </p>
+          <p role="alert">{text.historyExpired}</p>
         ) : null}
         {this.state.rules.length === 0 ? (
-          <p className="mail-inbox-note">
-            Start with a suggestion above, or add a category or priority rule.
-          </p>
+          <p className="mail-inbox-note">{text.startWith}</p>
         ) : null}
         <div>{this.state.rules.map(this.renderRule)}</div>
         <div className="mail-rule-actions">
@@ -457,33 +580,25 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
             onClick={this.addCategory}
             disabled={busy || this.state.rules.length >= 8}
           >
-            Add category
+            {text.addCategory}
           </button>
           <button
             type="button"
             onClick={this.addInvestigation}
             disabled={busy || this.state.rules.length >= 8 || hasInvestigation}
           >
-            Add supplier delay reply rule
+            {text.addInvestigation}
           </button>
           <button
             type="button"
             onClick={this.addPriority}
             disabled={busy || this.state.rules.length >= 8}
           >
-            Add priority rule
+            {text.addPriority}
           </button>
         </div>
         {hasInvestigation ? (
-          <p className="mail-inbox-note">
-            For matching future arrivals, the mailbox’s assigned agent prepares
-            a reply for your review. No email or acknowledgement is sent. Enable
-            the mailbox’s agent and email processing in Integrations before
-            publishing. While this rule is active, JEV routes new arrivals and
-            Cue automatic replies are suspended. Nonmatching emails remain for
-            you to handle. Preview and Classify this page only classify
-            messages.
-          </p>
+          <p className="mail-inbox-note">{text.investigationNote}</p>
         ) : null}
         <label className="mail-rule-consent">
           <input
@@ -491,11 +606,8 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
             checked={this.state.consent}
             onChange={this.consent}
           />
-          Allow TypeSafe to process email evidence from this mailbox for these
-          rules.
-          {hasInvestigation
-            ? " Allow the assigned agent to prepare review drafts for matching future arrivals."
-            : ""}
+          {text.consent}
+          {hasInvestigation ? text.consentInvestigation : ""}
         </label>
         <div className="mail-rule-actions">
           <button
@@ -503,7 +615,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
             onClick={this.preview}
             disabled={busy || this.props.messages.length === 0}
           >
-            Preview this page
+            {text.previewPage}
           </button>
           <button
             className="connection-primary-action"
@@ -511,7 +623,7 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
             onClick={this.publish}
             disabled={busy}
           >
-            Publish rules
+            {text.publish}
           </button>
           <button
             type="button"
@@ -522,14 +634,14 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
               this.props.messages.length === 0
             }
           >
-            Classify this page
+            {text.classifyPage}
           </button>
           <button
             type="button"
             onClick={this.refreshView}
             disabled={this.commandRequest !== null}
           >
-            Refresh rules
+            {text.refresh}
           </button>
         </div>
         <p role="status">
@@ -542,15 +654,12 @@ export class MailOrganizationPanel extends React.Component<Props, State> {
         ) : null}
         {view !== null ? (
           <p className="mail-inbox-note">
-            {view.pending} messages pending · {view.failed} unavailable ·{" "}
-            {view.budgetPaused} waiting for the daily budget. Unclassified mail
-            remains in All. Rule changes require a new explicit historical
-            classification. Results are loaded for the displayed messages.
+            {text.counts(view.pending, view.failed, view.budgetPaused)}
           </p>
         ) : null}
         {this.state.preview.length > 0 ? (
           <div className="mail-preview">
-            <h4>Sample matches</h4>
+            <h4>{text.sampleMatches}</h4>
             <ul className="mail-preview-results">
               {this.state.preview.map(this.renderPreview)}
             </ul>
@@ -575,7 +684,5 @@ function isInvestigationRule(rule: MailRule): boolean {
   return rule.kind === "investigate_supplier_delay";
 }
 function errorText(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Email organization is unavailable.";
+  return error instanceof Error ? error.message : rulesText().unavailable;
 }

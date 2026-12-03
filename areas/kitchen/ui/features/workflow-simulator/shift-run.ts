@@ -16,8 +16,7 @@ import {
   type SimulatorState,
 } from "./simulator-state";
 
-export const SHIFT_RUN_NOTICE =
-  "Both scenarios recalculated from 06:00. Playback reset. These inputs are local until you save a scenario copy.";
+export { SHIFT_RUN_NOTICE } from "./simulator-notices";
 
 type ShiftRunResult =
   | Readonly<{ kind: "ready"; shift: SimulatorShift }>

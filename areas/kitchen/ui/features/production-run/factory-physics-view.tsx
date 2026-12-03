@@ -10,7 +10,10 @@ import type { LogisticsView } from "@kiji-kinetics/production-simulation";
 import type { PersistentPhysicsScene } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { PhysicsSceneHost } from "../workflow-simulator/spatial/physics-scene-host";
 import type { FactorySceneSource } from "../workflow-simulator/spatial/physics-factory-scene";
-import { ovenFrameMotion, type OvenLiveFrame } from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
+import {
+  ovenFrameMotion,
+  type OvenLiveFrame,
+} from "@kiji-kinetics/production-simulation/runs/oven-live-physics";
 import type { FactoryStationSource } from "../workflow-simulator/spatial/factory-stations";
 import {
   computeFacilityUtilityTelemetry,
@@ -26,6 +29,67 @@ import {
 import { rotateApplianceWithCollisions } from "../workflow-simulator/bakery-appliance-layout";
 import { SimulatorHistoryControls } from "../workflow-simulator/docks/history-controls";
 import { StoreInteriorDesignControl } from "../workflow-simulator/docks/store-interior-control";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { stationName } from "./factory-places";
+
+/*
+ * The words of the shared factory view (Plan 101). The utility readouts of
+ * the appliance strip are evidence for engineers and stay in English.
+ */
+const MESSAGES = defineMessages({
+  en: {
+    floorPlan: "Floor plan",
+    factory3d: "3D factory",
+    unavailable:
+      "This canvas is unavailable. Open Logistics to inspect the run.",
+    label: "Shared recorded factory",
+    canvasView: "Factory canvas view",
+    layout: "Canvas layout",
+    view3d: "3D view",
+    split: "Split",
+    model: "Floor plan model",
+    states: "Synchronized appliance and cobot states",
+    live: "Live accepted physics",
+    resize: "Resize floor plan",
+    selectCell: "Select factory cell",
+    selectStation: "Select factory station",
+    rotateCell: "Rotate selected workcell 90°",
+    rotateAny: "Rotate selected appliance or workcell 90°",
+    rotate: "Rotate 90°",
+    resetTitle: "Reset room appliance layout",
+    reset: "Reset layout",
+    baker: "Baker",
+    barista: "Barista",
+    transfers: (step: number, done: number, total: number) =>
+      `step ${step} · ${done}/${total} transfers`,
+  },
+  ja: {
+    floorPlan: "間取り図",
+    factory3d: "3Dの厨房",
+    unavailable:
+      "この表示は利用できません。実行を確認するには「物流」を開いてください。",
+    label: "共有の記録済みの厨房",
+    canvasView: "厨房の表示",
+    layout: "表示の配置",
+    view3d: "3D表示",
+    split: "分割",
+    model: "間取り図のモデル",
+    states: "連動する機器と協働ロボットの状態",
+    live: "確定した物理のライブ表示",
+    resize: "間取り図の幅を変更",
+    selectCell: "厨房のセルを選ぶ",
+    selectStation: "厨房のステーションを選ぶ",
+    rotateCell: "選んだワークセルを90°回転",
+    rotateAny: "選んだ機器またはワークセルを90°回転",
+    rotate: "90°回転",
+    resetTitle: "部屋の機器の配置をリセット",
+    reset: "配置をリセット",
+    baker: "ベーカー",
+    barista: "バリスタ",
+    transfers: (step, done, total) => `ステップ${step} · 移送${done}/${total}`,
+  },
+});
 
 type Cell = Readonly<{
   scene: PersistentPhysicsScene;
@@ -93,6 +157,7 @@ class FactoryPane extends React.Component<
     if (this.mounted) this.setState({ status });
   }
   render(): React.ReactNode {
+    const messages = MESSAGES[portalLanguage()];
     return (
       <div
         className="factory-pane"
@@ -102,11 +167,13 @@ class FactoryPane extends React.Component<
       >
         <div className="factory-physics-canvas" ref={this.element} />
         <span className="factory-pane-label">
-          {this.props.camera === "floor" ? "Floor plan" : "3D factory"}
+          {this.props.camera === "floor"
+            ? messages.floorPlan
+            : messages.factory3d}
         </span>
         {this.state.status === "unavailable" && (
           <p role="status" className="factory-canvas-message">
-            This canvas is unavailable. Open Logistics to inspect the run.
+            {messages.unavailable}
           </p>
         )}
       </div>
@@ -276,7 +343,7 @@ export class FactoryPhysicsView extends React.Component<
         aria-pressed={this.props.selectedCell === station.id}
         onClick={this.selectCell.bind(this, station.id)}
       >
-        {station.label}
+        {stationName(station.label)}
       </button>
     );
   }
@@ -325,8 +392,10 @@ export class FactoryPhysicsView extends React.Component<
       >
         <div className="factory-sync-pill-header">
           <strong>
-            {transfer.cellId === "tea-pan-cell" ? "Baker" : "Barista"} ·{" "}
-            {transfer.cellId}
+            {transfer.cellId === "tea-pan-cell"
+              ? MESSAGES[portalLanguage()].baker
+              : MESSAGES[portalLanguage()].barista}{" "}
+            · {transfer.cellId}
           </strong>
           <span className="factory-sync-badge" data-status={transfer.status}>
             {transfer.status}
@@ -334,8 +403,12 @@ export class FactoryPhysicsView extends React.Component<
         </div>
         <small>
           {transfer.label} · {transfer.gripperForceNewtons} N ·{" "}
-          {transfer.shoulderTorqueNm} N·m · step {transfer.step} ·{" "}
-          {transfer.completedTransfers}/{transfer.totalTransfers} transfers
+          {transfer.shoulderTorqueNm} N·m ·{" "}
+          {MESSAGES[portalLanguage()].transfers(
+            transfer.step,
+            transfer.completedTransfers,
+            transfer.totalTransfers,
+          )}
         </small>
       </button>
     );
@@ -490,53 +563,54 @@ export class FactoryPhysicsView extends React.Component<
       this.props.cells.length === 1 && this.props.stations !== null;
     const appliances = this.props.appliances ?? null;
     const cobotTransfers = this.props.cobotTransfers ?? null;
+    const messages = MESSAGES[portalLanguage()];
     return (
       <section
         className="factory-canvas-workspace"
-        aria-label="Shared recorded factory"
+        aria-label={messages.label}
         data-time={this.props.time}
         data-floor-plan={this.state.floorPlan}
         data-floor-plan-area-sqm={activePlan.areaSqm}
       >
-        <nav className="factory-canvas-switch" aria-label="Factory canvas view">
+        <nav className="factory-canvas-switch" aria-label={messages.canvasView}>
           <SegmentedControl
-            ariaLabel="Canvas layout"
+            ariaLabel={messages.layout}
             value={layout}
             options={
               this.state.compact
                 ? [
                     {
                       value: "floor" as const,
-                      label: "Floor plan",
+                      label: messages.floorPlan,
                       onSelect: this.chooseLayout.bind(this, "floor"),
                     },
                     {
                       value: "perspective" as const,
-                      label: "3D view",
+                      label: messages.view3d,
                       onSelect: this.chooseLayout.bind(this, "perspective"),
                     },
                   ]
                 : [
                     {
                       value: "floor" as const,
-                      label: "Floor plan",
+                      label: messages.floorPlan,
                       onSelect: this.chooseLayout.bind(this, "floor"),
                     },
                     {
                       value: "perspective" as const,
-                      label: "3D view",
+                      label: messages.view3d,
                       onSelect: this.chooseLayout.bind(this, "perspective"),
                     },
                     {
                       value: "split" as const,
-                      label: "Split",
+                      label: messages.split,
                       onSelect: this.chooseLayout.bind(this, "split"),
                     },
                   ]
             }
           />
           <SegmentedControl
-            ariaLabel="Floor plan model"
+            ariaLabel={messages.model}
             value={this.state.floorPlan}
             options={BAKERY_FLOOR_PLAN_ORDER.map((id) => ({
               value: id,
@@ -551,7 +625,7 @@ export class FactoryPhysicsView extends React.Component<
         {appliances !== null && appliances.length > 0 && (
           <section
             className="factory-appliance-strip"
-            aria-label="Synchronized appliance and cobot states"
+            aria-label={messages.states}
           >
             {this.facilityUtilityPill(appliances)}
             {(cobotTransfers ?? []).map(this.cobotPill.bind(this))}
@@ -576,7 +650,7 @@ export class FactoryPhysicsView extends React.Component<
               camera="floor"
               ariaLabel={
                 singleCobotWithStations && layout === "floor"
-                  ? "Live accepted physics"
+                  ? messages.live
                   : undefined
               }
               source={source}
@@ -587,7 +661,7 @@ export class FactoryPhysicsView extends React.Component<
             <button
               className="factory-pane-divider"
               role="separator"
-              aria-label="Resize floor plan"
+              aria-label={messages.resize}
               aria-orientation="vertical"
               aria-valuemin={25}
               aria-valuemax={60}
@@ -603,9 +677,7 @@ export class FactoryPhysicsView extends React.Component<
             <FactoryPane
               key="perspective"
               camera="perspective"
-              ariaLabel={
-                singleCobotWithStations ? "Live accepted physics" : undefined
-              }
+              ariaLabel={singleCobotWithStations ? messages.live : undefined}
               source={source}
               select={this.selectCell.bind(this)}
             />
@@ -614,30 +686,30 @@ export class FactoryPhysicsView extends React.Component<
         {this.props.stations === null ? (
           <div
             className="factory-cell-selection"
-            aria-label="Select factory cell"
+            aria-label={messages.selectCell}
           >
             {this.props.cells.map(this.cellButton.bind(this))}
             {this.props.selectedCell !== null && (
               <button
                 type="button"
                 onClick={this.rotateSelectedAppliance}
-                title="Rotate selected workcell 90°"
+                title={messages.rotateCell}
               >
-                Rotate 90°
+                {messages.rotate}
               </button>
             )}
             <button
               type="button"
               onClick={this.resetApplianceLayout}
-              title="Reset room appliance layout"
+              title={messages.resetTitle}
             >
-              Reset layout
+              {messages.reset}
             </button>
           </div>
         ) : (
           <div
             className="factory-cell-selection"
-            aria-label="Select factory station"
+            aria-label={messages.selectStation}
           >
             {this.props.cells.map(this.cellButton.bind(this))}
             {(cobotTransfers ?? [])
@@ -653,17 +725,17 @@ export class FactoryPhysicsView extends React.Component<
               <button
                 type="button"
                 onClick={this.rotateSelectedAppliance}
-                title="Rotate selected appliance or workcell 90°"
+                title={messages.rotateAny}
               >
-                Rotate 90°
+                {messages.rotate}
               </button>
             )}
             <button
               type="button"
               onClick={this.resetApplianceLayout}
-              title="Reset room appliance layout"
+              title={messages.resetTitle}
             >
-              Reset layout
+              {messages.reset}
             </button>
           </div>
         )}

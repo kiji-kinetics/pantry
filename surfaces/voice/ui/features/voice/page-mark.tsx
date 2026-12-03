@@ -2,6 +2,7 @@ import { Mic, MicOff } from "lucide-react";
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { chatRouteState } from "@kiji-kinetics/ui/page-address";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import {
@@ -10,6 +11,7 @@ import {
   voiceSessionFor,
 } from "./host";
 import { voiceIsListening, type VoiceStatus } from "./session";
+import { VOICE_MESSAGES, type VoiceMessages } from "./voice-messages";
 import "./styles.css";
 
 type Props = Readonly<{
@@ -29,6 +31,7 @@ export default function VoicePageMark(props: Props): React.ReactNode {
   const { organisationId, organisationHandle, workspaceHandle } = props;
   const session = voiceSessionFor(organisationId);
   const status = React.useSyncExternalStore(session.subscribe, session.status);
+  const messages = useMessages(VOICE_MESSAGES);
   const navigate = useNavigate();
   const location = useLocation();
   const latest = React.useRef({ location, chatOpen: props.chatOpen });
@@ -56,7 +59,7 @@ export default function VoicePageMark(props: Props): React.ReactNode {
     [organisationId, openChat],
   );
 
-  const mark = markOf(status);
+  const mark = markOf(status, messages);
   if (props.chatOpen || mark === null) return null;
   return (
     <button
@@ -74,16 +77,16 @@ export default function VoicePageMark(props: Props): React.ReactNode {
       ) : (
         <Mic aria-hidden="true" size={16} />
       )}
-      {status.kind === "needs_tap" ? <span>Tap to start voice</span> : null}
+      {status.kind === "needs_tap" ? (
+        <span>{messages.tapToStartVoice}</span>
+      ) : null}
     </button>
   );
 }
 
-function markOf(status: VoiceStatus): string | null {
-  if (voiceIsListening(status))
-    return "Voice control is listening. Open the chat";
-  if (status.kind === "needs_tap") return "Tap to start voice control";
-  if (status.kind === "blocked")
-    return "Voice control stopped. Open the chat to see why";
+function markOf(status: VoiceStatus, messages: VoiceMessages): string | null {
+  if (voiceIsListening(status)) return messages.markListening;
+  if (status.kind === "needs_tap") return messages.tapToStart;
+  if (status.kind === "blocked") return messages.markStopped;
   return null;
 }

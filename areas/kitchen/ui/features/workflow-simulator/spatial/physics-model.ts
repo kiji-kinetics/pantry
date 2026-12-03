@@ -33,6 +33,7 @@ import {
   type DoorSweep,
 } from "./door-sweep.ts";
 import { buildSpannerGroup } from "./physics-spanner-visuals.ts";
+import { floorPlanText } from "./floor-plan-messages";
 
 // The Robot cell's instances, by their role in its two skills.
 const RACK = COLD_CELL.skills["table-to-rack"];
@@ -781,8 +782,8 @@ export class PhysicsModel {
       for (const mesh of meshes)
         bounds.union(new THREE.Box3().setFromObject(mesh));
       let label: string = workcellResource(id).name;
-      if (id === RACK.cell) label = "Destination obstruction";
-      if (id === RACK.arm) label = "Robot base";
+      if (id === RACK.cell) label = floorPlanText().destinationObstruction;
+      if (id === RACK.arm) label = floorPlanText().robotBase;
       items.push({
         id,
         label,

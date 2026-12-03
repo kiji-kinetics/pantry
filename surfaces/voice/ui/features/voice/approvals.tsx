@@ -11,6 +11,7 @@ import {
 } from "@kiji-kinetics/control-api";
 import { Mic } from "lucide-react";
 import React from "react";
+import { useMessages } from "@kiji-kinetics/ui/language";
 
 import {
   ControlApiError,
@@ -18,6 +19,7 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 import { voiceIsListening, type VoiceSession } from "./session";
+import { VOICE_MESSAGES } from "./voice-messages";
 import { WAKE_PHRASE } from "./wake-phrase";
 
 type VoiceApprovalScope = Readonly<{
@@ -68,6 +70,7 @@ function ScopedLine(
   const { scope, target } = props;
   const { session, conversationId } = scope;
   const status = React.useSyncExternalStore(session.subscribe, session.status);
+  const messages = useMessages(VOICE_MESSAGES);
   const epoch = React.useSyncExternalStore(
     session.subscribe,
     session.approvalEpoch,
@@ -132,7 +135,9 @@ function ScopedLine(
     <p className="voice-approval-line">
       <Mic aria-hidden="true" size={14} />
       <span>
-        Or say "{WAKE_PHRASE}", then <strong>{phrase}</strong>
+        {messages.approvalBefore(WAKE_PHRASE)}
+        <strong>{phrase}</strong>
+        {messages.approvalAfter}
       </span>
     </p>
   );

@@ -1,5 +1,6 @@
 import React from "react";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import {
   ControlApiError,
   controlMutation,
@@ -7,7 +8,18 @@ import {
   controlSecretMutation,
 } from "@kiji-kinetics/control/portal/control-client";
 import { Button, ConfirmInPlace, useNow } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  AI_ACCOUNT_MESSAGES,
+  AI_SOURCES,
+  type AiAccountMessages,
+} from "./ai-account";
 import { openAuthorizationPopup } from "./authorization-popup";
+import {
+  INTEGRATIONS_MESSAGES,
+  type IntegrationsMessages,
+} from "./integrations-messages";
 import {
   parseClaudeAuthorization,
   parseClaudeConnectionView,
@@ -16,6 +28,97 @@ import {
   type ClaudeConnectionView,
 } from "@kiji-kinetics/control-api";
 import { parseConnection } from "@kiji-kinetics/control-api/portal/claude-connection";
+
+const CLAUDE = AI_SOURCES.claude_oauth.name;
+
+const MESSAGES = defineMessages({
+  en: {
+    signInSteps: "Claude sign-in",
+    signInStep: "Sign in",
+    pasteCodeStep: "Paste code",
+    loading: "Loading the Claude account…",
+    accessEnded:
+      "Claude ended the access for this workspace. Sign in again so that agents can use your Claude account.",
+    approveAndPaste:
+      "Approve the access in the Claude window, then paste the code here. Anthropic can charge this use to paid usage credits.",
+    signInToClaude: "Sign in to Claude",
+    adminConnects: "An administrator can connect Claude.",
+    opening: "Opening Claude…",
+    windowBlocked:
+      "Your browser did not open the Claude window. Select Open Claude, approve the access, then paste the code that Claude shows.",
+    copyCode:
+      "Approve the access in the Claude window. Then copy the code that Claude shows and paste it here.",
+    adminFinishes: "An administrator can finish this sign-in.",
+    codeLabel: "Code from Claude",
+    codePlaceholder: "Paste the code",
+    codeIncomplete:
+      "This is not the complete code. Copy all of it from Claude and paste it again.",
+    connectClaude: "Connect Claude",
+    openClaude: "Open Claude",
+    openClaudeAgain: "Open Claude again",
+    expired: "This sign-in expired",
+    notFinished: "The sign-in did not finish",
+    expiredDetail: "Start again to get a new code from Claude.",
+    notConfirmedDetail:
+      "Claude did not confirm the code. Start again to get a new code.",
+    startAgain: "Start again",
+    adminStartsAgain: "An administrator can start again.",
+    expiresSoon: "Expires in less than a minute.",
+    expiresIn: (minutes: number) =>
+      `Expires in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+    notRead: "Could not read the Claude account.",
+    notStarted: "Could not start the Claude sign-in. Try again.",
+    notConnected: "Could not connect Claude. Try again.",
+    notDisconnected: "Could not disconnect Claude. Try again.",
+  },
+  ja: {
+    signInSteps: "Claude へのログイン",
+    signInStep: "ログイン",
+    pasteCodeStep: "コードを貼り付け",
+    loading: "Claude アカウントを読み込んでいます…",
+    accessEnded:
+      "Claude がこのワークスペースのアクセスを終了しました。エージェントが Claude アカウントを使えるように、もう一度ログインしてください。",
+    approveAndPaste:
+      "Claude のウィンドウでアクセスを承認し、表示されたコードをここに貼り付けてください。この使用分は、Anthropic の有料クレジットに請求されることがあります。",
+    signInToClaude: "Claude にログイン",
+    adminConnects: "Claude の接続は管理者が行います。",
+    opening: "Claude を開いています…",
+    windowBlocked:
+      "ブラウザーが Claude のウィンドウを開きませんでした。「Claude を開く」を選んでアクセスを承認し、Claude に表示されたコードを貼り付けてください。",
+    copyCode:
+      "Claude のウィンドウでアクセスを承認してください。次に、Claude に表示されたコードをコピーして、ここに貼り付けてください。",
+    adminFinishes: "このログインは管理者が完了します。",
+    codeLabel: "Claude のコード",
+    codePlaceholder: "コードを貼り付け",
+    codeIncomplete:
+      "コードが途中までしかありません。Claude からコード全体をコピーして、もう一度貼り付けてください。",
+    connectClaude: "Claude を接続",
+    openClaude: "Claude を開く",
+    openClaudeAgain: "Claude をもう一度開く",
+    expired: "このログインは期限切れです",
+    notFinished: "ログインが完了しませんでした",
+    expiredDetail: "やり直して、Claude から新しいコードを受け取ってください。",
+    notConfirmedDetail:
+      "Claude がコードを確認しませんでした。やり直して、新しいコードを受け取ってください。",
+    startAgain: "やり直す",
+    adminStartsAgain: "やり直しは管理者が行います。",
+    expiresSoon: "1分以内に期限が切れます。",
+    expiresIn: (minutes) => `あと${minutes}分で期限が切れます。`,
+    notRead: "Claude アカウントを読み込めませんでした。",
+    notStarted:
+      "Claude へのログインを開始できませんでした。もう一度お試しください。",
+    notConnected: "Claude を接続できませんでした。もう一度お試しください。",
+    notDisconnected:
+      "Claude の接続を解除できませんでした。もう一度お試しください。",
+  },
+});
+
+type ClaudeMessages = (typeof MESSAGES)["en"];
+
+/** The Claude text for the results of requests, which run outside a render. */
+function claudeMessages(): ClaudeMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 export type ClaudeConnectionState =
   | Readonly<{ kind: "loading" }>
@@ -108,11 +211,20 @@ export function ClaudeConnectionPanel(
     signInWindow,
   };
   const failure = notice?.kind === "failed" ? notice.message : null;
+  const text: StageText = {
+    messages: useMessages(MESSAGES),
+    account: useMessages(AI_ACCOUNT_MESSAGES),
+    shared: useMessages(INTEGRATIONS_MESSAGES),
+    tryAgain: useMessages(INTEGRATIONS_MESSAGES).tryAgain,
+  };
   return (
     <div className="ai-account-state claude-sign-in">
-      {props.canManage ? <SignInSteps stage={stage} notice={notice} /> : null}
+      {props.canManage ? (
+        <SignInSteps stage={stage} notice={notice} messages={text.messages} />
+      ) : null}
       <div key={stage.kind} className="claude-sign-in-stage">
         {renderStage(stage, {
+          text,
           props,
           controls,
           busy,
@@ -131,7 +243,15 @@ export function ClaudeConnectionPanel(
   );
 }
 
+type StageText = Readonly<{
+  messages: ClaudeMessages;
+  account: AiAccountMessages;
+  shared: IntegrationsMessages;
+  tryAgain: string;
+}>;
+
 type StageContext = Readonly<{
+  text: StageText;
   props: Parameters<typeof ClaudeConnectionPanel>[0];
   controls: Controls;
   busy: Busy;
@@ -167,14 +287,21 @@ function signInStage(state: State, notice: Notice | null, now: number): Stage {
  * other stepped dialogs. A connected account needs no steps.
  */
 function SignInSteps(
-  props: Readonly<{ stage: Stage; notice: Notice | null }>,
+  props: Readonly<{
+    stage: Stage;
+    notice: Notice | null;
+    messages: ClaudeMessages;
+  }>,
 ): React.ReactNode {
   const states = signInStepStates(props.stage, props.notice);
   if (states === null) return null;
   return (
-    <ol className="claude-sign-in-steps" aria-label="Claude sign-in">
-      {renderSignInStep("Sign in", states[0])}
-      {renderSignInStep("Paste code", states[1])}
+    <ol
+      className="claude-sign-in-steps"
+      aria-label={props.messages.signInSteps}
+    >
+      {renderSignInStep(props.messages.signInStep, states[0])}
+      {renderSignInStep(props.messages.pasteCodeStep, states[1])}
     </ol>
   );
 }
@@ -221,7 +348,7 @@ function renderStage(stage: Stage, context: StageContext): React.ReactNode {
     case "loading":
       return (
         <p className="claude-sign-in-lead" role="status">
-          Loading the Claude account…
+          {context.text.messages.loading}
         </p>
       );
     case "unreadable":
@@ -233,7 +360,7 @@ function renderStage(stage: Stage, context: StageContext): React.ReactNode {
               variant="link"
               onClick={retryRead.bind(null, context.controls)}
             >
-              Try again
+              {context.text.tryAgain}
             </Button>
           </div>
         </>
@@ -259,21 +386,20 @@ function renderIntro(title: string, lead: React.ReactNode): React.ReactNode {
 }
 
 function renderStart(again: boolean, context: StageContext): React.ReactNode {
+  const { messages, account } = context.text;
   return (
     <>
       <p className="claude-sign-in-lead">
-        {again
-          ? "Claude ended the access for this workspace. Sign in again so that agents can use your Claude account."
-          : "Approve the access in the Claude window, then paste the code here. Anthropic can charge this use to paid usage credits."}
-        {context.props.inUse ? " Agents cannot work until you sign in." : ""}
+        {again ? messages.accessEnded : messages.approveAndPaste}
+        {context.props.inUse ? account.agentsWaitForSignIn : ""}
       </p>
       {context.props.canManage ? (
         <div className="claude-sign-in-actions">
-          {renderStartButton(context, "Sign in to Claude")}
+          {renderStartButton(context, messages.signInToClaude)}
           {again ? renderDisconnectButton(context) : null}
         </div>
       ) : (
-        <p className="field-hint">An administrator can connect Claude.</p>
+        <p className="field-hint">{messages.adminConnects}</p>
       )}
     </>
   );
@@ -289,23 +415,22 @@ function renderStartButton(
       disabled={context.busy !== null}
       onClick={startAuthorization.bind(null, context.controls)}
     >
-      {context.busy === "start" ? "Opening Claude…" : label}
+      {context.busy === "start" ? context.text.messages.opening : label}
     </Button>
   );
 }
 
 function renderDisconnectButton(context: StageContext): React.ReactNode {
+  const { account, shared } = context.text;
   return (
     <ConfirmInPlace
-      label="Disconnect"
-      question="Disconnect Claude?"
+      label={shared.disconnect}
+      question={account.disconnectQuestion(CLAUDE)}
       consequence={
-        context.props.inUse
-          ? "Agents stop until you sign in again."
-          : "You can sign in again later."
+        context.props.inUse ? account.agentsStop : account.signInLater
       }
       confirmLabel={
-        context.busy === "disconnect" ? "Disconnecting…" : "Disconnect"
+        context.busy === "disconnect" ? shared.disconnecting : shared.disconnect
       }
       labelVariant="secondary"
       busy={context.busy !== null}
@@ -319,9 +444,10 @@ function renderPaste(
   context: StageContext,
 ): React.ReactNode {
   const invalid = context.notice?.kind === "invalid_code";
+  const { messages } = context.text;
   const text = context.windowBlocked
-    ? "Your browser did not open the Claude window. Select Open Claude, approve the access, then paste the code that Claude shows."
-    : "Approve the access in the Claude window. Then copy the code that Claude shows and paste it here.";
+    ? messages.windowBlocked
+    : messages.copyCode;
   const lead = (
     <p className="claude-sign-in-lead" aria-live="polite">
       {text}
@@ -331,7 +457,7 @@ function renderPaste(
     return (
       <>
         {lead}
-        <p className="field-hint">An administrator can finish this sign-in.</p>
+        <p className="field-hint">{messages.adminFinishes}</p>
       </>
     );
   return (
@@ -359,6 +485,7 @@ function ClaudeCodeForm(
   }>,
 ): React.ReactNode {
   const { authorization, context, invalid } = props;
+  const { messages, shared } = context.text;
   const codeInput = React.useRef<HTMLInputElement>(null);
   React.useEffect(focusCodeOnReturn.bind(null, codeInput), []);
   return (
@@ -372,13 +499,13 @@ function ClaudeCodeForm(
       )}
     >
       <div className="claude-sign-in-field">
-        <label htmlFor="claude-sign-in-code">Code from Claude</label>
+        <label htmlFor="claude-sign-in-code">{messages.codeLabel}</label>
         <input
           ref={codeInput}
           id="claude-sign-in-code"
           name="claudeCode"
           type="password"
-          placeholder="Paste the code"
+          placeholder={messages.codePlaceholder}
           autoComplete="off"
           spellCheck={false}
           maxLength={4096}
@@ -398,12 +525,11 @@ function ClaudeCodeForm(
             className="claude-sign-in-hint claude-sign-in-hint-error"
             role="alert"
           >
-            This is not the complete code. Copy all of it from Claude and paste
-            it again.
+            {messages.codeIncomplete}
           </p>
         ) : null}
         <p id="claude-sign-in-code-hint" className="claude-sign-in-hint">
-          {expiryText(authorization.expiresAt, context.now)}
+          {expiryText(messages, authorization.expiresAt, context.now)}
         </p>
       </div>
       <div className="claude-sign-in-actions">
@@ -412,7 +538,9 @@ function ClaudeCodeForm(
           variant="primary"
           disabled={context.busy !== null || context.code.trim() === ""}
         >
-          {context.busy === "connect" ? "Connecting…" : "Connect Claude"}
+          {context.busy === "connect"
+            ? shared.connecting
+            : messages.connectClaude}
         </Button>
         <a
           href={authorization.authorizationUrl}
@@ -424,7 +552,9 @@ function ClaudeCodeForm(
             context.controls,
           )}
         >
-          {context.windowBlocked ? "Open Claude" : "Open Claude again"}
+          {context.windowBlocked
+            ? messages.openClaude
+            : messages.openClaudeAgain}
         </a>
       </div>
     </form>
@@ -435,22 +565,21 @@ function renderRestart(
   reason: "expired" | "not_confirmed",
   context: StageContext,
 ): React.ReactNode {
+  const { messages } = context.text;
   return (
     <>
       {renderIntro(
+        reason === "expired" ? messages.expired : messages.notFinished,
         reason === "expired"
-          ? "This sign-in expired"
-          : "The sign-in did not finish",
-        reason === "expired"
-          ? "Start again to get a new code from Claude."
-          : "Claude did not confirm the code. Start again to get a new code.",
+          ? messages.expiredDetail
+          : messages.notConfirmedDetail,
       )}
       {context.props.canManage ? (
         <div className="claude-sign-in-actions">
-          {renderStartButton(context, "Start again")}
+          {renderStartButton(context, messages.startAgain)}
         </div>
       ) : (
-        <p className="field-hint">An administrator can start again.</p>
+        <p className="field-hint">{messages.adminStartsAgain}</p>
       )}
     </>
   );
@@ -465,7 +594,9 @@ function renderConnected(context: StageContext): React.ReactNode {
             disabled={context.busy !== null}
             onClick={startAuthorization.bind(null, context.controls)}
           >
-            {context.busy === "start" ? "Opening Claude…" : "Reconnect"}
+            {context.busy === "start"
+              ? context.text.messages.opening
+              : context.text.shared.reconnect}
           </Button>
           {renderDisconnectButton(context)}
         </div>
@@ -475,11 +606,14 @@ function renderConnected(context: StageContext): React.ReactNode {
 }
 
 /** "Expires in 9 minutes.", rounded up, so the count never reads late. */
-function expiryText(expiresAt: number, now: number): string {
+function expiryText(
+  messages: ClaudeMessages,
+  expiresAt: number,
+  now: number,
+): string {
   const left = expiresAt - now;
-  if (left < 60_000) return "Expires in less than a minute.";
-  const minutes = Math.ceil(left / 60_000);
-  return `Expires in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
+  if (left < 60_000) return messages.expiresSoon;
+  return messages.expiresIn(Math.ceil(left / 60_000));
 }
 
 function updateCode(
@@ -582,7 +716,7 @@ async function readConnection(
     if (lifetime.active)
       setState({
         kind: "failed",
-        message: "Could not read the Claude account.",
+        message: claudeMessages().notRead,
       });
   }
 }
@@ -618,7 +752,7 @@ async function startAuthorization(controls: Controls): Promise<void> {
     closeSignInWindow(controls.signInWindow);
     controls.setNotice({
       kind: "failed",
-      message: "Could not start the Claude sign-in. Try again.",
+      message: claudeMessages().notStarted,
     });
   } finally {
     controls.setBusy(null);
@@ -668,7 +802,7 @@ function completionNotice(code: unknown): Notice {
     default:
       return {
         kind: "failed",
-        message: "Could not connect Claude. Try again.",
+        message: claudeMessages().notConnected,
       };
   }
 }
@@ -696,7 +830,7 @@ async function disconnect(controls: Controls): Promise<void> {
   } catch {
     controls.setNotice({
       kind: "failed",
-      message: "Could not disconnect Claude. Try again.",
+      message: claudeMessages().notDisconnected,
     });
   } finally {
     controls.setBusy(null);

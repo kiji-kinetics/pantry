@@ -10,6 +10,73 @@ import {
   requireObject,
 } from "@kiji-kinetics/control-api/portal/counter-sale";
 import type { SquarePosHandoffAnswer } from "@kiji-kinetics/area-cafe-contract/ui/features/register/square-pos-handoff";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/*
+ * What the till says about a counter sale (Plan 101): the guidance line of a
+ * sale and the failures of its calls. The Register and the counter sale on
+ * Counters & payments show them.
+ */
+const COUNTER_SALE_MESSAGES = defineMessages({
+  en: {
+    noQuoteToCollect: "This sale has no quote to collect.",
+    notPresented: "The payment terminal could not present this payment.",
+    registerUnread: "The counter register could not be read.",
+    notOpened: "The counter sale could not be opened.",
+    noQuoteForCash: "This sale has no quote to settle in cash.",
+    guidance: {
+      refunded: "The full payment was refunded.",
+      refundPending:
+        "The refund is processing. Reconcile this refund to check its outcome.",
+      refundFailed: "The refund failed. Review the payment record.",
+      state: {
+        awaiting_collection: "Ready to take payment.",
+        collecting:
+          "The terminal is waiting for the card. Do not start another payment.",
+        submission_unknown:
+          "Kiji Checkout does not yet know whether this payment went through. " +
+          "Reconcile it before taking payment again.",
+        declined: "The card was declined. You can try again.",
+        captured_unplaced:
+          "The customer has paid, but the order is not placed yet. " +
+          "Complete or refund it — do not take payment again.",
+        complete: "Paid and placed.",
+        expired: "This sale expired before it was paid. Ring it up again.",
+      } satisfies Record<CounterSale["state"], string>,
+    },
+  },
+  ja: {
+    noQuoteToCollect: "この会計には受け取る見積もりがありません。",
+    notPresented: "決済端末にこの支払いを表示できませんでした。",
+    registerUnread: "レジを読み込めませんでした。",
+    notOpened: "店頭の会計を開始できませんでした。",
+    noQuoteForCash: "この会計には現金で精算する見積もりがありません。",
+    guidance: {
+      refunded: "全額を返金しました。",
+      refundPending:
+        "返金を処理しています。結果を確認するには、この返金を照合してください。",
+      refundFailed: "返金できませんでした。決済の記録を確認してください。",
+      state: {
+        awaiting_collection: "支払いを受け付けられます。",
+        collecting:
+          "決済端末がカードを待っています。別の支払いを始めないでください。",
+        submission_unknown:
+          "この支払いが完了したかを Kiji Checkout はまだ確認できていません。もう一度支払いを受ける前に照合してください。",
+        declined: "カードが承認されませんでした。もう一度お試しいただけます。",
+        captured_unplaced:
+          "お客様の支払いは済んでいますが、注文はまだ確定していません。完了するか返金してください。もう一度支払いを受けないでください。",
+        complete: "支払い済み・注文確定。",
+        expired:
+          "支払いの前にこの会計の期限が切れました。もう一度会計してください。",
+      },
+    },
+  },
+});
+
+function counterSaleMessages(): (typeof COUNTER_SALE_MESSAGES)["en"] {
+  return COUNTER_SALE_MESSAGES[portalLanguage()];
+}
 
 export type CounterSaleMutationTransport = (
   path: string,
@@ -46,7 +113,7 @@ export async function collectCounterSale(
   paymentMethod?: CounterRegisterPaymentMethod,
 ): Promise<Readonly<{ paymentAttemptId: string; session: unknown }>> {
   if (sale.quote === null)
-    throw new Error("This sale has no quote to collect.");
+    throw new Error(counterSaleMessages().noQuoteToCollect);
   const raw = await mutate(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(sale.checkoutId)}/collection`,
     "POST",
@@ -63,7 +130,7 @@ export async function collectCounterSale(
   );
   const envelope = requireObject(raw, "counter sale collection response");
   if (envelope.ok !== true) {
-    throw new Error("The payment terminal could not present this payment.");
+    throw new Error(counterSaleMessages().notPresented);
   }
   const collection = requireObject(
     envelope.collection,
@@ -73,7 +140,7 @@ export async function collectCounterSale(
     collection.outcome !== "ready" ||
     typeof collection.paymentAttemptId !== "string"
   ) {
-    throw new Error("The payment terminal could not present this payment.");
+    throw new Error(counterSaleMessages().notPresented);
   }
   return {
     paymentAttemptId: collection.paymentAttemptId,
@@ -113,7 +180,7 @@ export async function readCounterRegister(
   );
   const envelope = requireObject(raw, "counter register response");
   if (envelope.ok !== true || typeof envelope.register !== "object" || envelope.register === null) {
-    throw new Error("The counter register could not be read.");
+    throw new Error(counterSaleMessages().registerUnread);
   }
   return envelope.register as CounterRegisterSnapshot;
 }
@@ -163,7 +230,7 @@ export async function openRegisterMenuSale(
   requireExactKeys(envelope, ["ok", "counterSale"], "counter sale open response");
   const result = requireObject(envelope.counterSale, "counter sale open result");
   if (envelope.ok !== true || result.outcome !== "applied") {
-    throw new Error("The counter sale could not be opened.");
+    throw new Error(counterSaleMessages().notOpened);
   }
   return readCounterSale(organisationId, checkoutId, read);
 }
@@ -175,7 +242,7 @@ export async function recordCounterSaleCash(
   mutate: CounterSaleMutationTransport = defaultCounterSaleMutate,
 ): Promise<CounterSale> {
   if (sale.quote === null) {
-    throw new Error("This sale has no quote to settle in cash.");
+    throw new Error(counterSaleMessages().noQuoteForCash);
   }
   const raw = await mutate(
     `${counterSalesPath(organisationId)}/${encodeURIComponent(sale.checkoutId)}/cash`,
@@ -331,7 +398,7 @@ export async function openCounterSale(
     "counter sale open result",
   );
   if (envelope.ok !== true || result.outcome !== "applied") {
-    throw new Error("The counter sale could not be opened.");
+    throw new Error(counterSaleMessages().notOpened);
   }
   return readCounterSale(organisationId, checkoutId, read);
 }
@@ -361,37 +428,29 @@ function buildCounterSaleLines(
 
 /** What the till may offer for a sale in this state. */
 export function counterSaleGuidance(sale: CounterSale): string {
-  if (sale.afterSale?.refundState === "completed") {
-    return "The full payment was refunded.";
+  const guidance = counterSaleMessages().guidance;
+  switch (sale.afterSale?.refundState) {
+    case "completed":
+      return guidance.refunded;
+    case "pending":
+      return guidance.refundPending;
+    case "failed":
+      return guidance.refundFailed;
+    default:
+      return guidance.state[sale.state];
   }
-  if (sale.afterSale?.refundState === "pending") {
-    return "The refund is processing. Reconcile this refund to check its outcome.";
-  }
-  if (sale.afterSale?.refundState === "failed") {
-    return "The refund failed. Review the payment record.";
-  }
-  switch (sale.state) {
-    case "awaiting_collection":
-      return "Ready to take payment.";
-    case "collecting":
-      return "The terminal is waiting for the card. Do not start another payment.";
-    case "submission_unknown":
-      return (
-        "Kiji Checkout does not yet know whether this payment went through. " +
-        "Reconcile it before taking payment again."
-      );
-    case "declined":
-      return "The card was declined. You can try again.";
-    case "captured_unplaced":
-      return (
-        "The customer has paid, but the order is not placed yet. " +
-        "Complete or refund it — do not take payment again."
-      );
-    case "complete":
-      return "Paid and placed.";
-    case "expired":
-      return "This sale expired before it was paid. Ring it up again.";
-  }
+}
+
+/** The guidance of a refund, for the toast after a refund step. */
+export function counterRefundGuidance(
+  refundState: "completed" | "pending" | "failed",
+): string {
+  const guidance = counterSaleMessages().guidance;
+  return refundState === "completed"
+    ? guidance.refunded
+    : refundState === "pending"
+      ? guidance.refundPending
+      : guidance.refundFailed;
 }
 
 function counterSalesPath(organisationId: string): string {

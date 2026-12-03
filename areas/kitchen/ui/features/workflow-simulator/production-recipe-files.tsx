@@ -45,7 +45,7 @@ import { readProductionScenario } from "./production-scenario-api";
 import { openPersistentWorkspaceRun } from "./shared-production-run";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { readyProduction } from "./scheduled-rehearsal";
-import { AUTHOR_ROUTES, renderItem } from "./production-workspace-choices";
+import { productionChoices, renderItem } from "./production-workspace-choices";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
 import {
@@ -54,6 +54,96 @@ import {
   message,
   settingsMatch,
 } from "./production-workspace-queries";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const FILES_TEXT = defineMessages({
+  en: {
+    cafeShift: (espresso: string, financiers: number, bakers: number) =>
+      `Applied the Combined Café Shift (${espresso} g espresso · ${financiers} packed financiers · ${bakers} worker${bakers > 1 ? "s" : ""}).`,
+    batter: (grams: string, cavities: number, stage: number, trays: number) =>
+      `Applied Financier Batter calibration (${grams} g · ${cavities} cavities): Stage ${stage} min · ${trays} trays/batch.`,
+    nominalHandoff: "Nominal cell 1 handoff",
+    bake: (
+      pieces: number,
+      piece: string,
+      grams: string,
+      portion: number,
+      bake: number,
+      cool: number,
+      perTray: number,
+      handoff: string,
+    ) =>
+      `Applied Financier Bake calibration (${pieces} pcs @ ${piece} g · ${grams} g): Portion ${portion} min · Bake ${bake} min · Cool ${cool} min · ${perTray} pcs/tray · ${handoff}.`,
+    handoffPreset: (preset: string, summary: string) =>
+      `Applied Tier 2 → Tier 3 cell handoff preset (${preset}): ${summary}.`,
+    pack: (
+      packed: number,
+      grams: string,
+      demould: number,
+      cooling: number,
+      pack: number,
+      perTray: number,
+    ) =>
+      `Applied Financier Pack calibration (${packed} packed · ${grams} g net): Demould ${demould} min · Crumb cool ${cooling} min · Pack ${pack} min · ${perTray} pcs/tray.`,
+    route: "Production route",
+    checkingRoute: "Checking the oven route file…",
+    opening: "Opening production scenario…",
+    opened: (name: string) =>
+      `Opened “${name}” for review. Apply the preview to start a fresh run; native evidence remains separate.`,
+    unchanged: (error: string) =>
+      `${error} Your current run and draft are unchanged.`,
+    inputsDiffer:
+      "The production inputs differ from the loaded procedure. Apply the procedure inputs before saving.",
+    saving: "Saving production scenario…",
+    openSource:
+      "Open the source scenario before saving edits to this production run.",
+    enterName:
+      "Enter a name and review the assigned trays, bakers and predecessors.",
+    savedNewer: (name: string, id: string) =>
+      `Saved “${name}” as ${id}. Current draft has newer changes.`,
+    verified: (name: string, id: string) =>
+      `Saved and verified “${name}”. Scenario ID: ${id}.`,
+    verifiedNewer: (name: string, id: string) =>
+      `Saved and verified “${name}”. Scenario ID: ${id}. Current draft has newer changes.`,
+  },
+  ja: {
+    cafeShift: (espresso, financiers, bakers) =>
+      `カフェの合同シフトを適用しました (エスプレッソ ${espresso} g · 包装したフィナンシェ${financiers}個 · 作業者${bakers}人)。`,
+    batter: (grams, cavities, stage, trays) =>
+      `フィナンシェ生地の校正を適用しました (${grams} g · 型${cavities}個): 準備 ${stage} min · 1バッチ${trays}天板。`,
+    nominalHandoff: "セル1の通常の引き渡し",
+    bake: (pieces, piece, grams, portion, bake, cool, perTray, handoff) =>
+      `フィナンシェの焼成の校正を適用しました (${pieces}個 @ ${piece} g · ${grams} g): 計量・分割 ${portion} min · 焼成 ${bake} min · 冷却 ${cool} min · 1天板${perTray}個 · ${handoff}。`,
+    handoffPreset: (preset, summary) =>
+      `Tier 2 → Tier 3 のセル引き渡しプリセットを適用しました (${preset}): ${summary}。`,
+    pack: (packed, grams, demould, cooling, pack, perTray) =>
+      `フィナンシェの包装の校正を適用しました (包装${packed}個 · 正味 ${grams} g): 型外し ${demould} min · 冷却 ${cooling} min · 包装 ${pack} min · 1天板${perTray}個。`,
+    route: "製造のルート",
+    checkingRoute: "オーブンのルートファイルを確認中…",
+    opening: "製造のシナリオを開いています…",
+    opened: (name) =>
+      `「${name}」を確認用に開きました。新しい実行を始めるにはプレビューを適用します。ネイティブ結果は別に残ります。`,
+    unchanged: (error) => `${error} 現在の実行と下書きは変わりません。`,
+    inputsDiffer:
+      "製造の条件が読み込んだ手順と違います。保存の前に手順の条件を適用してください。",
+    saving: "製造のシナリオを保存中…",
+    openSource:
+      "この製造の実行の変更を保存する前に、元のシナリオを開いてください。",
+    enterName:
+      "名前を入力し、割り当てた天板、作業者、前の作業を確認してください。",
+    savedNewer: (name, id) =>
+      `「${name}」を ${id} として保存しました。現在の下書きにはさらに新しい変更があります。`,
+    verified: (name, id) =>
+      `「${name}」を保存して確認しました。シナリオID: ${id}。`,
+    verifiedNewer: (name, id) =>
+      `「${name}」を保存して確認しました。シナリオID: ${id}。現在の下書きにはさらに新しい変更があります。`,
+  },
+});
+
+function filesText(): (typeof FILES_TEXT)["en"] {
+  return FILES_TEXT[portalLanguage()];
+}
 
 /** A recipe or oven workspace takes the place of the production. */
 function leaveForWorkspace(workspace: ProductionWorkspace): void {
@@ -247,7 +337,11 @@ export const productionRecipeViews = {
       void this.prepareDefinition(
         parsed.settings,
         defaultAssignments(parsed.settings),
-        `Applied the Combined Café Shift (${outcome.servedEspressoG.toFixed(1)} g espresso · ${outcome.packedFinanciers} packed financiers · ${bakers} worker${bakers > 1 ? "s" : ""}).`,
+        filesText().cafeShift(
+          outcome.servedEspressoG.toFixed(1),
+          outcome.packedFinanciers,
+          bakers,
+        ),
       );
     }
   },
@@ -293,7 +387,12 @@ export const productionRecipeViews = {
           parsed.settings,
           this.state.handoffRecoveryPreset,
         ),
-        `Applied Financier Batter calibration (${outcome.totalBatterG.toFixed(1)} g · ${outcome.mouldCavitiesYield} cavities): Stage ${stage} min · ${traysPerBatch} trays/batch.`,
+        filesText().batter(
+          outcome.totalBatterG.toFixed(1),
+          outcome.mouldCavitiesYield,
+          stage,
+          traysPerBatch,
+        ),
       );
     }
   },
@@ -342,12 +441,21 @@ export const productionRecipeViews = {
     if (parsed.kind === "valid") {
       const handoffNote =
         handoffPreset === "nominal-handoff"
-          ? "Nominal cell 1 handoff"
+          ? filesText().nominalHandoff
           : `${outcome.handoffRecovery.summary}`;
       void this.prepareDefinition(
         parsed.settings,
         calibratedHandoffAssignments(parsed.settings, handoffPreset),
-        `Applied Financier Bake calibration (${outcome.acceptedPieces} pcs @ ${outcome.pieceMassG.toFixed(1)} g · ${outcome.bakedFinanciersG.toFixed(1)} g): Portion ${portion} min · Bake ${bake} min · Cool ${cool} min · ${piecesPerTray} pcs/tray · ${handoffNote}.`,
+        filesText().bake(
+          outcome.acceptedPieces,
+          outcome.pieceMassG.toFixed(1),
+          outcome.bakedFinanciersG.toFixed(1),
+          portion,
+          bake,
+          cool,
+          piecesPerTray,
+          handoffNote,
+        ),
       );
     }
   },
@@ -373,7 +481,7 @@ export const productionRecipeViews = {
       void this.prepareDefinition(
         parsed.settings,
         calibratedHandoffAssignments(parsed.settings, preset),
-        `Applied Tier 2 → Tier 3 cell handoff preset (${recovery.preset}): ${recovery.summary}.`,
+        filesText().handoffPreset(recovery.preset, recovery.summary),
       );
     }
   },
@@ -423,7 +531,14 @@ export const productionRecipeViews = {
           parsed.settings,
           this.state.handoffRecoveryPreset,
         ),
-        `Applied Financier Pack calibration (${outcome.packedPieces} packed · ${outcome.packedNetMassG.toFixed(1)} g net): Demould ${demould} min · Crumb cool ${finishCooling} min · Pack ${pack} min · ${piecesPerTray} pcs/tray.`,
+        filesText().pack(
+          outcome.packedPieces,
+          outcome.packedNetMassG.toFixed(1),
+          demould,
+          finishCooling,
+          pack,
+          piecesPerTray,
+        ),
       );
     }
   },
@@ -444,18 +559,19 @@ export const productionRecipeViews = {
   },
 
   authorRouteChoice(this: ProductionWorkspace): React.ReactNode {
+    const routes = productionChoices().authorRoutes;
     return (
       <label>
-        Production route
+        {filesText().route}
         <Select.Root
-          items={AUTHOR_ROUTES}
+          items={routes}
           value={this.state.authorRoute}
           onValueChange={this.chooseAuthorRoute.bind(this)}
         >
           <Select.Trigger>
             <Select.Value />
           </Select.Trigger>
-          <Select.Popup>{AUTHOR_ROUTES.map(renderItem)}</Select.Popup>
+          <Select.Popup>{routes.map(renderItem)}</Select.Popup>
         </Select.Root>
       </label>
     );
@@ -471,7 +587,7 @@ export const productionDefinitionFiles = {
     event.currentTarget.value = "";
     if (file === undefined) return;
     const generation = ++this.generation;
-    this.update({ notice: "Checking the oven route file…" });
+    this.update({ notice: filesText().checkingRoute });
     try {
       const source = await readOvenRunFile(file);
       if (!this.mounted || generation !== this.generation) return;
@@ -500,7 +616,7 @@ export const productionDefinitionFiles = {
     this.props.playback.pause();
     this.update({
       openingDefinition: true,
-      notice: "Opening production scenario…",
+      notice: filesText().opening,
     });
     try {
       const opened = await readProductionScenario(
@@ -535,12 +651,12 @@ export const productionDefinitionFiles = {
         identity: { kind: "saved", definition },
         sourceProcedure: opened.procedure,
         preview: readyProduction(plan, this.props.layout),
-        notice: `Opened “${definition.name}” for review. Apply the preview to start a fresh run; native evidence remains separate.`,
+        notice: filesText().opened(definition.name),
       });
     } catch (error) {
       if (this.mounted && generation === this.generation)
         this.update({
-          notice: `${message(error)} Your current run and draft are unchanged.`,
+          notice: filesText().unchanged(message(error)),
         });
     } finally {
       if (this.mounted && generation === this.generation)
@@ -567,15 +683,14 @@ export const productionDefinitionFiles = {
       return;
     if (!settingsMatch(procedure.settings, preview.plan.settings)) {
       this.update({
-        notice:
-          "The production inputs differ from the loaded procedure. Apply the procedure inputs before saving.",
+        notice: filesText().inputsDiffer,
       });
       return;
     }
     const generation = this.generation;
     this.update({
       savingDefinition: true,
-      notice: "Saving production scenario…",
+      notice: filesText().saving,
     });
     try {
       const sourceFingerprint = await bakeryFingerprint(procedure.revisionKey);
@@ -589,8 +704,7 @@ export const productionDefinitionFiles = {
             this.props.session.data.plan.source.definition.sourceFingerprint)
       ) {
         this.update({
-          notice:
-            "Open the source scenario before saving edits to this production run.",
+          notice: filesText().openSource,
         });
         return;
       }
@@ -617,8 +731,7 @@ export const productionDefinitionFiles = {
       });
       if (definition === null) {
         this.update({
-          notice:
-            "Enter a name and review the assigned trays, bakers and predecessors.",
+          notice: filesText().enterName,
         });
         return;
       }
@@ -648,7 +761,7 @@ export const productionDefinitionFiles = {
                   identity.id,
                   false,
                 ),
-                notice: `Saved “${definition.name}” as ${definition.id}. Current draft has newer changes.`,
+                notice: filesText().savedNewer(definition.name, definition.id),
               });
               break;
             }
@@ -670,7 +783,10 @@ export const productionDefinitionFiles = {
                     identity.id,
                     false,
                   ),
-                  notice: `Saved “${definition.name}” as ${definition.id}. Current draft has newer changes.`,
+                  notice: filesText().savedNewer(
+                    definition.name,
+                    definition.id,
+                  ),
                 });
                 break;
               }
@@ -681,7 +797,7 @@ export const productionDefinitionFiles = {
             this.update({
               identity: { kind: "saved", definition: result.definition },
               preview: readyProduction(attached.plan, this.props.layout),
-              notice: `Saved and verified “${definition.name}”. Scenario ID: ${definition.id}.`,
+              notice: filesText().verified(definition.name, definition.id),
             });
           } else {
             this.update({
@@ -690,7 +806,7 @@ export const productionDefinitionFiles = {
                 identity.id,
                 false,
               ),
-              notice: `Saved and verified “${definition.name}”. Scenario ID: ${definition.id}. Current draft has newer changes.`,
+              notice: filesText().verifiedNewer(definition.name, definition.id),
             });
           }
           break;

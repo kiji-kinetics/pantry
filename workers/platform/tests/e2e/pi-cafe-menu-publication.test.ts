@@ -164,7 +164,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
       })
     ).json(),
   );
-  expect(commerceActionTitle(card.verb)).toBe("Publish café menu");
+  expect(commerceActionTitle(card.verb, "en")).toBe("Publish café menu");
   if (card.details.kind !== "publish_cafe_menu")
     throw new Error(`Unexpected card ${card.details.kind}`);
   expect(card.details.menu.name).toBe("Autumn menu");

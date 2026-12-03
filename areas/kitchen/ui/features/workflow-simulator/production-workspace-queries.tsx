@@ -35,7 +35,7 @@ import type {
   ProductionReady as Ready,
 } from "./production-session";
 import { readExample } from "./rehearsal-examples";
-import { stepName } from "./scheduled-rehearsal";
+import { stepDisplayName } from "./scheduled-rehearsal";
 import {
   parseCellId,
   resourceInstance,
@@ -52,6 +52,140 @@ import {
 import type { RunSummary } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+
+const QUERY_TEXT = defineMessages({
+  en: {
+    status: {
+      waiting: "Waiting for production and an available cell",
+      staging: (baker: string) => `Baker ${baker} is staging the tray`,
+      "awaiting-evidence": "Staged; waiting for matching native evidence",
+      transferring: "Native transfer in progress",
+      "awaiting-clearance": "Placement checked; waiting for baker clearance",
+      clearing: (baker: string) => `Baker ${baker} is clearing the rack slot`,
+      released: "Tray cleared; cell and clamp released",
+      "recovery-required": "Failed; material and tooling held for recovery",
+      recovered:
+        "Recovery assumed: tray reset to its source; cell and clamp released",
+    },
+    location: {
+      production: "Production batch",
+      baker: "Baker custody (assumed)",
+      "cell-1-source": "Cell 1 source table (assumed recovery)",
+      "cell-1-rack": "Cell 1 rack; awaiting human pickup",
+      "cell-2-source": "Cell 2 source table (assumed placement)",
+      buffer: "One-slot transfer buffer (assumed placement)",
+      source: "Prepared source table",
+      gripped: "In the clamp",
+      oven: "Maruzen oven",
+      holding: "Production holding area (assumed)",
+      unknown: "Unknown — recovery required",
+    } satisfies Record<
+      Exclude<ProductionMaterialState["location"], "destination">,
+      string
+    >,
+    shiftEnd: "shift end",
+    blocked: "blocked",
+    operation: (
+      title: string,
+      robot: string,
+      massKg: number,
+      forwardMm: number,
+      lateralMm: number,
+      kind: string,
+    ) =>
+      `${title} · ${robot} · ${massKg} kg · forward ${forwardMm} mm · lateral ${lateralMm} mm · ${kind}`,
+    nativeFailure: (reason: string) => `Native failure: ${reason}`,
+    runnerError: (message: string) => `Runner error: ${message}`,
+    recoveryRequired: "Recovery required",
+    awaitingResult: "Awaiting native result",
+    waitingFor: (id: string) => `Waiting for ${id}`,
+    waitingForTray: (tray: number) => `Waiting for tray ${tray}`,
+    queuedAfterCooling: "Queued after cooling",
+    recoveryHeld: "Recovery required; cell remains held",
+    awaitingMatching: "Awaiting matching native result",
+    followsCooling: "Follows cooling and available resources",
+    replacement: {
+      preview: "Apply the compiled draft",
+      "one-batch": "Use Financier + robot: one batch of one tray",
+      procedure: "Use the applied procedure preset",
+    } satisfies Record<BakeryProductionReplacementSource, string>,
+    unassigned: "Unassigned",
+    batchTrays: (batch: string, trays: number) =>
+      `Batch ${batch} · ${trays} trays`,
+  },
+  ja: {
+    status: {
+      waiting: "製造と空いているセルを待っています",
+      staging: (baker) => `Baker ${baker} が天板を準備しています`,
+      "awaiting-evidence": "準備済み。一致するネイティブ結果を待っています",
+      transferring: "ネイティブ搬送中",
+      "awaiting-clearance": "配置を確認済み。作業者の片付けを待っています",
+      clearing: (baker) => `Baker ${baker} がラックの段を片付けています`,
+      released: "天板を片付けました。セルとクランプを解放しました",
+      "recovery-required": "失敗。材料と道具を復旧のために保留しています",
+      recovered:
+        "復旧を想定: 天板を元の場所に戻し、セルとクランプを解放しました",
+    },
+    location: {
+      production: "製造バッチ",
+      baker: "作業者が保持 (想定)",
+      "cell-1-source": "セル1の元の台 (復旧を想定)",
+      "cell-1-rack": "セル1のラック。人の受け取り待ち",
+      "cell-2-source": "セル2の元の台 (配置を想定)",
+      buffer: "1段の搬送バッファー (配置を想定)",
+      source: "準備した元の台",
+      gripped: "クランプの中",
+      oven: "Maruzen オーブン",
+      holding: "製造の保管場所 (想定)",
+      unknown: "不明 — 復旧が必要",
+    },
+    shiftEnd: "シフト終了",
+    blocked: "停止中",
+    operation: (title, robot, massKg, forwardMm, lateralMm, kind) =>
+      `${title} · ${robot} · ${massKg} kg · 前後 ${forwardMm} mm · 左右 ${lateralMm} mm · ${kind}`,
+    nativeFailure: (reason) => `ネイティブの失敗: ${reason}`,
+    runnerError: (message) => `実行エラー: ${message}`,
+    recoveryRequired: "復旧が必要",
+    awaitingResult: "ネイティブ結果を待っています",
+    waitingFor: (id) => `${id} を待っています`,
+    waitingForTray: (tray) => `天板${tray}を待っています`,
+    queuedAfterCooling: "冷却後に待機",
+    recoveryHeld: "復旧が必要。セルは保留中です",
+    awaitingMatching: "一致するネイティブ結果を待っています",
+    followsCooling: "冷却と空いている資源のあとに始まります",
+    replacement: {
+      preview: "コンパイルした下書きを適用",
+      "one-batch": "フィナンシェ + ロボットを使う: 1バッチ1天板",
+      procedure: "適用済みの手順プリセットを使う",
+    },
+    unassigned: "未割り当て",
+    batchTrays: (batch, trays) => `バッチ${batch} · 天板${trays}枚`,
+  },
+});
+
+/**
+ * The status of a native operation as a person reads it. The status itself
+ * stays English, because the tray cards compare it.
+ */
+export function nativeStatusLabel(status: string): string {
+  const language = portalLanguage();
+  if (language === "en") return status;
+  const text = QUERY_TEXT[language];
+  const english = QUERY_TEXT.en;
+  if (status === english.recoveryRequired) return text.recoveryRequired;
+  if (status === english.awaitingResult) return text.awaitingResult;
+  if (status === english.queuedAfterCooling) return text.queuedAfterCooling;
+  if (status === "queued" || status === "running" || status === "completed")
+    return PRODUCTION_TEXT[language].taskState[status];
+  const tray = /^Waiting for tray (\d+)$/u.exec(status)?.[1];
+  if (tray !== undefined) return text.waitingForTray(Number(tray));
+  const other = /^Waiting for (.+)$/u.exec(status)?.[1];
+  if (other !== undefined) return text.waitingFor(other);
+  return status;
+}
 
 export function activeMaterialReservation(
   materialId: ProductionWorkcell["material"]["materialId"],
@@ -65,25 +199,19 @@ export function activeMaterialReservation(
   );
 }
 export function materialStatus(state: ProductionMaterialState): string {
+  const text = QUERY_TEXT[portalLanguage()].status;
   switch (state.kind) {
-    case "waiting":
-      return "Waiting for production and an available cell";
     case "staging":
-      return `Baker ${state.worker.slice(6)} is staging the tray`;
-    case "awaiting-evidence":
-      return "Staged; waiting for matching native evidence";
-    case "transferring":
-      return "Native transfer in progress";
-    case "awaiting-clearance":
-      return "Placement checked; waiting for baker clearance";
     case "clearing":
-      return `Baker ${state.worker.slice(6)} is clearing the rack slot`;
+      return text[state.kind](state.worker.slice(6));
+    case "waiting":
+    case "awaiting-evidence":
+    case "transferring":
+    case "awaiting-clearance":
     case "released":
-      return "Tray cleared; cell and clamp released";
     case "recovery-required":
-      return "Failed; material and tooling held for recovery";
     case "recovered":
-      return "Recovery assumed: tray reset to its source; cell and clamp released";
+      return text[state.kind];
     default:
       return assertNever(state);
   }
@@ -92,37 +220,13 @@ export function materialLocation(
   location: ProductionMaterialState["location"],
   destination: string,
 ): string {
-  switch (location) {
-    case "production":
-      return "Production batch";
-    case "baker":
-      return "Baker custody (assumed)";
-    case "cell-1-source":
-      return "Cell 1 source table (assumed recovery)";
-    case "cell-1-rack":
-      return "Cell 1 rack; awaiting human pickup";
-    case "cell-2-source":
-      return "Cell 2 source table (assumed placement)";
-    case "buffer":
-      return "One-slot transfer buffer (assumed placement)";
-    case "source":
-      return "Prepared source table";
-    case "gripped":
-      return "In the clamp";
-    case "destination":
-      return destination;
-    case "oven":
-      return "Maruzen oven";
-    case "holding":
-      return "Production holding area (assumed)";
-    case "unknown":
-      return "Unknown — recovery required";
-    default:
-      return assertNever(location);
-  }
+  return location === "destination"
+    ? destination
+    : QUERY_TEXT[portalLanguage()].location[location];
 }
 export function runEnd(summary: RunSummary): string {
-  return `${clock(summary.end)}${summary.kind === "complete" ? "" : ` (${summary.kind === "horizon" ? "shift end" : "blocked"})`}`;
+  const text = QUERY_TEXT[portalLanguage()];
+  return `${clock(summary.end)}${summary.kind === "complete" ? "" : ` (${summary.kind === "horizon" ? text.shiftEnd : text.blocked})`}`;
 }
 export function resourceChoice(resource: OutageResource): SelectChoice {
   return { value: resource, label: outageResourceName(resource) };
@@ -152,7 +256,14 @@ export function operationChoice(
   const { robot, ingredients } = operation.attempt.input.request;
   return {
     value: operation.id,
-    label: `${cardTitle(procedure, operation)} · ${ROBOTS[robot].label} · ${ingredients.massKg} kg · forward ${ingredients.forwardMm} mm · lateral ${ingredients.lateralMm} mm · ${operation.attempt.kind}`,
+    label: QUERY_TEXT[portalLanguage()].operation(
+      cardTitle(procedure, operation),
+      ROBOTS[robot].label,
+      ingredients.massKg,
+      ingredients.forwardMm,
+      ingredients.lateralMm,
+      operation.attempt.kind,
+    ),
   };
 }
 export function batchTask(batch: string, interval: Interval): boolean {
@@ -183,11 +294,12 @@ export function batchHold(batch: string, hold: Run["nativeHolds"][number]): bool
 export function nativeFailureLabel(
   failure: Variant<Run["nativeHolds"][number], "failed">["failure"],
 ): string {
+  const text = QUERY_TEXT[portalLanguage()];
   switch (failure.kind) {
     case "failed":
-      return `Native failure: ${failure.reason}`;
+      return text.nativeFailure(failure.reason);
     case "execution-error":
-      return `Runner error: ${failure.message}`;
+      return text.runnerError(failure.message);
     default:
       return assertNever(failure);
   }
@@ -219,8 +331,10 @@ export function nativeOperationStatus(
   const hold = data.run.nativeHolds.find(
     holdForOperation.bind(null, operation.id),
   );
-  if (hold?.kind === "failed") return "Recovery required";
-  if (hold?.kind === "awaiting-evidence") return "Awaiting native result";
+  // The status is English: the tray cards compare it. `nativeStatusLabel`
+  // gives the words that a person reads.
+  if (hold?.kind === "failed") return QUERY_TEXT.en.recoveryRequired;
+  if (hold?.kind === "awaiting-evidence") return QUERY_TEXT.en.awaitingResult;
   const task = nativeTaskFor(data.run, operation.id);
   if (task !== null) return taskAt(data.run, task, time).kind;
   for (const predecessorId of operation.dependsOn) {
@@ -231,7 +345,7 @@ export function nativeOperationStatus(
       predecessor.kind === "wait" ||
       taskAt(data.run, predecessor, time).kind !== "completed"
     )
-      return `Waiting for ${predecessorId}`;
+      return QUERY_TEXT.en.waitingFor(predecessorId);
   }
   for (const predecessor of data.plan.operations) {
     if (
@@ -244,12 +358,12 @@ export function nativeOperationStatus(
       predecessorTask === null ||
       taskAt(data.run, predecessorTask, time).kind !== "completed"
     )
-      return `Waiting for tray ${predecessor.tray}`;
+      return QUERY_TEXT.en.waitingForTray(predecessor.tray);
   }
   const wait = data.run.unresolvedWaits.find(
     waitForBatch.bind(null, operation.batchId),
   );
-  return wait?.label ?? "Queued after cooling";
+  return wait?.label ?? QUERY_TEXT.en.queuedAfterCooling;
 }
 export function holdForOperation(
   id: string,
@@ -261,13 +375,13 @@ export function selectedNativeStatus(
   hold: Run["nativeHolds"][number] | undefined,
   wait: Run["unresolvedWaits"][number] | undefined,
 ): string {
-  if (hold?.kind === "failed") return "Recovery required; cell remains held";
-  if (hold?.kind === "awaiting-evidence")
-    return "Awaiting matching native result";
-  return wait?.label ?? "Follows cooling and available resources";
+  const text = QUERY_TEXT[portalLanguage()];
+  if (hold?.kind === "failed") return text.recoveryHeld;
+  if (hold?.kind === "awaiting-evidence") return text.awaitingMatching;
+  return wait?.label ?? text.followsCooling;
 }
 export const message = (error: unknown): string =>
-  errorMessage(error, "Unable to prepare production workcells.");
+  errorMessage(error, PRODUCTION_TEXT[portalLanguage()].unableToPrepare);
 export function matchesDraftAssignment(
   id: string,
   assignment: ProductionAssignment,
@@ -360,9 +474,14 @@ export function cardTitle(
   procedure: ProductionWorkcells["procedure"],
   operation: ProductionWorkcell,
 ): string {
+  const text = PRODUCTION_TEXT[portalLanguage()];
   return procedure === "rehearsal"
-    ? `Tray ${operation.batchId} · step ${operation.step} · ${stepName(operation)}`
-    : `Batch ${operation.batchId} · tray ${operation.tray}`;
+    ? text.trayStep(
+        operation.batchId,
+        operation.step,
+        stepDisplayName(operation),
+      )
+    : text.batchTray(operation.batchId, operation.tray);
 }
 
 export function reason(text: string): React.ReactNode {
@@ -372,14 +491,7 @@ export function reason(text: string): React.ReactNode {
 export function productionReplacementLabel(
   source: BakeryProductionReplacementSource,
 ): string {
-  switch (source) {
-    case "preview":
-      return "Apply the compiled draft";
-    case "one-batch":
-      return "Use Financier + robot: one batch of one tray";
-    case "procedure":
-      return "Use the applied procedure preset";
-  }
+  return QUERY_TEXT[portalLanguage()].replacement[source];
 }
 
 export function isHumanTransferStep(
@@ -410,7 +522,7 @@ export function cellRobotLabel(
 ): string {
   switch (cell.kind) {
     case "unused":
-      return "Unassigned";
+      return QUERY_TEXT[portalLanguage()].unassigned;
     case "assigned":
       return ROBOTS[cell.robot].label;
   }
@@ -423,12 +535,18 @@ export function batchWithId(id: string, batch: Batch): boolean {
 export function batchTitle(run: Run, batch: Batch): string {
   return run.unit === "tray"
     ? workName(run, batch.id)
-    : `Batch ${batch.id} · ${batch.trays} trays`;
+    : QUERY_TEXT[portalLanguage()].batchTrays(batch.id, batch.trays);
 }
 
+/** The notice that a newly prepared workspace shows, in either language. */
 export function isDefaultProductionNotice(notice: string): boolean {
-  return (
-    notice.startsWith("Production prepared.") ||
-    notice.startsWith("Rehearsal prepared with two recorded trays.")
+  return Object.values(PRODUCTION_TEXT).some(
+    (text) =>
+      notice.startsWith(firstSentence(text.productionPrepared)) ||
+      notice.startsWith(firstSentence(text.rehearsalPrepared)),
   );
+}
+
+function firstSentence(text: string): string {
+  return /^[^.。]*[.。]/u.exec(text)?.[0] ?? text;
 }

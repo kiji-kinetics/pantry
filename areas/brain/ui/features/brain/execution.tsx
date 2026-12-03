@@ -22,6 +22,10 @@ import type {
 import { assertNever } from "@kiji-kinetics/std";
 
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { BRAIN_MESSAGES } from "./brain-messages";
 import {
   EmptyState,
   Notice,
@@ -65,15 +69,84 @@ import {
   type PlacedNode,
 } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
-const CASE_VIEWS = [
-  { view: "list", name: "List" },
-  { view: "timeline", name: "Timeline" },
-] as const;
-
-const LAYOUT_VIEWS = [
-  { view: "graph", name: "Graph" },
-  { view: "list", name: "List" },
-] as const;
+const MESSAGES = defineMessages({
+  en: {
+    list: "List",
+    timeline: "Timeline",
+    graph: "Graph",
+    activity: "Activity",
+    showCasesAs: "Show the Cases as",
+    loadingCases: "Loading the Cases you can open",
+    noCases: "No Cases to show",
+    noCasesDetail:
+      "A chat you can open, and work that arrived in a Project you belong to, appear here.",
+    caseRow: (label: string, time: string) => `${label}, ${time}`,
+    today: "Today",
+    yesterday: "Yesterday",
+    oneCase: "One Case",
+    readAgain: "Read again",
+    allCases: "All Cases",
+    readingCase: "Reading the Case's records",
+    nothingRecorded: "Nothing recorded yet",
+    nothingRecordedDetail:
+      "This Case holds no assignment, proposal or delivery.",
+    summary: (
+      records: number,
+      links: number,
+      reading: boolean,
+      withheld: number,
+    ) =>
+      `${String(records)} records, ${String(links)} recorded links` +
+      (reading ? " so far. More records are on their way." : ".") +
+      (withheld === 0
+        ? ""
+        : ` ${String(withheld)} are withheld: you may know that they exist, and you may not see what they hold.`),
+    layout: "Layout",
+    records: "Execution records",
+    withheldRecord:
+      "You may not see this record. Its content belongs to a source that you cannot read here. Its kind and its recorded links are shown.",
+    readingContent: "Reading the content.",
+    linksInto: "Links into this record",
+    noLinks: "None. No record names what this one came from.",
+    linkBasis: (basis: string) => `(this record ${basis})`,
+    longer: "The stored text is longer than this.",
+  },
+  ja: {
+    list: "リスト",
+    timeline: "タイムライン",
+    graph: "グラフ",
+    activity: "アクティビティ",
+    showCasesAs: "ケースの表示",
+    loadingCases: "開けるケースを読み込んでいます",
+    noCases: "表示するケースはありません",
+    noCasesDetail:
+      "開けるチャットと、参加しているプロジェクトに届いた作業がここに表示されます。",
+    caseRow: (label, time) => `${label}、${time}`,
+    today: "今日",
+    yesterday: "昨日",
+    oneCase: "ケース",
+    readAgain: "再読み込み",
+    allCases: "すべてのケース",
+    readingCase: "ケースの記録を読み込んでいます",
+    nothingRecorded: "まだ記録はありません",
+    nothingRecordedDetail: "このケースには割り当て、提案、配信がありません。",
+    summary: (records, links, reading, withheld) =>
+      `記録${String(records)}件、記録されたリンク${String(links)}件` +
+      (reading ? "（読み込み中）。残りの記録を読み込んでいます。" : "。") +
+      (withheld === 0
+        ? ""
+        : `うち${String(withheld)}件は非表示です。存在は確認できますが、内容は見られません。`),
+    layout: "レイアウト",
+    records: "実行の記録",
+    withheldRecord:
+      "この記録は表示できません。内容は、ここでは読めないソースのものです。種類と記録されたリンクだけを表示します。",
+    readingContent: "内容を読み込んでいます。",
+    linksInto: "この記録へのリンク",
+    noLinks: "ありません。この記録の元を示す記録はありません。",
+    linkBasis: (basis) => `（この記録は${basis}）`,
+    longer: "保存されたテキストは、これより長いです。",
+  },
+});
 
 type ActivityCases =
   | Readonly<{ kind: "loading" }>
@@ -166,7 +239,10 @@ export function ActivityPanel(props: {
         cases: await readExecutionCases(transport, organisationId),
       });
     } catch (error) {
-      setCases({ kind: "failed", message: executionErrorMessage(error) });
+      setCases({
+        kind: "failed",
+        message: executionErrorMessage(error, portalLanguage()),
+      });
     }
   }, [organisationId, transport]);
 
@@ -185,7 +261,7 @@ export function ActivityPanel(props: {
         if (current === timelineRequest.current)
           setTimeline({
             kind: "failed",
-            message: executionErrorMessage(error),
+            message: executionErrorMessage(error, portalLanguage()),
           });
       }
     },
@@ -218,7 +294,7 @@ export function ActivityPanel(props: {
           setExecution({
             kind: "failed",
             caseId,
-            message: executionErrorMessage(error),
+            message: executionErrorMessage(error, portalLanguage()),
           });
       }
     },
@@ -247,7 +323,7 @@ export function ActivityPanel(props: {
           setDetail({
             kind: "failed",
             nodeId: node.nodeId,
-            message: executionErrorMessage(error),
+            message: executionErrorMessage(error, portalLanguage()),
           });
       }
     },
@@ -340,19 +416,23 @@ function initialLayout(): ActivityLayout {
 
 /** The panel without its data lifecycle, for previews and tests. */
 function ActivityPanelView(props: ActivityPanelViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <section className="brain-activity" aria-labelledby="brain-activity">
       {/* The tab names the view, so the heading is for a screen reader. */}
       <h2 className="visually-hidden" id="brain-activity" tabIndex={-1}>
-        Activity
+        {messages.activity}
       </h2>
       {props.execution.kind === "none" ? (
         <>
           <ViewSwitch
             className="case-timeline-switch"
-            label="Show the Cases as"
+            label={messages.showCasesAs}
             value={props.caseView}
-            views={CASE_VIEWS}
+            views={[
+              { view: "list", name: messages.list },
+              { view: "timeline", name: messages.timeline },
+            ]}
             onChange={props.onCaseView}
           />
           {props.caseView === "timeline" ? (
@@ -375,8 +455,10 @@ function ActivityPanelView(props: ActivityPanelViewProps): React.ReactNode {
 }
 
 function CaseList(props: ActivityPanelViewProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   if (props.cases.kind === "loading")
-    return <PageSkeleton label="Loading the Cases you can open" />;
+    return <PageSkeleton label={messages.loadingCases} />;
   if (props.cases.kind === "failed")
     return (
       <RecoverableError
@@ -387,7 +469,7 @@ function CaseList(props: ActivityPanelViewProps): React.ReactNode {
             type="button"
             onClick={props.onReloadCases}
           >
-            Try again
+            {shared.tryAgain}
           </button>
         }
       />
@@ -396,12 +478,9 @@ function CaseList(props: ActivityPanelViewProps): React.ReactNode {
   return (
     <div className="brain-activity-list">
       {cases.length === 0 ? (
-        <EmptyState
-          title="No Cases to show"
-          detail="A chat you can open, and work that arrived in a Project you belong to, appear here."
-        />
+        <EmptyState title={messages.noCases} detail={messages.noCasesDetail} />
       ) : (
-        groupCasesByDay(cases, Date.now()).map((group) => (
+        groupCasesByDay(cases, Date.now(), messages).map((group) => (
           <section className="brain-case-group" key={group.key}>
             <h3 className="brain-case-day">{group.label}</h3>
             <ol className="brain-cases">
@@ -422,19 +501,26 @@ function CaseRow(props: {
   readonly entry: CaseExecutionCaseRef;
   readonly onOpen: (caseId: string) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const { entry } = props;
   const Icon = originIcon(entry.origin);
   return (
     <button
       type="button"
       className="brain-case"
-      aria-label={`${caseLabel(entry)}, ${formatAbsoluteTime(entry.filedAt)}`}
+      aria-label={messages.caseRow(
+        caseLabel(entry, language),
+        formatAbsoluteTime(entry.filedAt),
+      )}
       onClick={props.onOpen.bind(null, entry.caseId)}
     >
       <Icon className="brain-case-icon" size={16} aria-hidden="true" />
       {entry.title === null ? (
         <span className="brain-case-main">
-          <span className="brain-case-title">{originLabel(entry.origin)}</span>
+          <span className="brain-case-title">
+            {originLabel(entry.origin, language)}
+          </span>
           {/* With no title that this reader may see, the end of the identity
               tells two Cases of one origin apart. */}
           <code className="brain-case-id" title={entry.caseId}>
@@ -444,14 +530,16 @@ function CaseRow(props: {
       ) : (
         <span className="brain-case-main">
           <span className="brain-case-title">{entry.title}</span>
-          <span className="brain-case-origin">{originLabel(entry.origin)}</span>
+          <span className="brain-case-origin">
+            {originLabel(entry.origin, language)}
+          </span>
         </span>
       )}
       <time
         className="brain-case-time"
         dateTime={new Date(entry.filedAt).toISOString()}
       >
-        {new Date(entry.filedAt).toLocaleTimeString(undefined, {
+        {new Date(entry.filedAt).toLocaleTimeString(portalLocale(), {
           timeStyle: "short",
         })}
       </time>
@@ -481,6 +569,8 @@ function originIcon(origin: string): LucideIcon {
   }
 }
 
+type ExecutionMessages = (typeof MESSAGES)["en"];
+
 type CaseDayGroup = Readonly<{
   key: string;
   label: string;
@@ -491,6 +581,7 @@ type CaseDayGroup = Readonly<{
 function groupCasesByDay(
   cases: readonly CaseExecutionCaseRef[],
   now: number,
+  messages: ExecutionMessages,
 ): readonly CaseDayGroup[] {
   const groups: {
     key: string;
@@ -502,12 +593,17 @@ function groupCasesByDay(
     const key = `${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`;
     const last = groups[groups.length - 1];
     if (last !== undefined && last.key === key) last.entries.push(entry);
-    else groups.push({ key, label: dayLabel(day, now), entries: [entry] });
+    else
+      groups.push({
+        key,
+        label: dayLabel(day, now, messages),
+        entries: [entry],
+      });
   }
   return groups;
 }
 
-function dayLabel(day: Date, now: number): string {
+function dayLabel(day: Date, now: number, messages: ExecutionMessages): string {
   const today = new Date(now);
   const yesterday = new Date(now);
   yesterday.setDate(today.getDate() - 1);
@@ -515,9 +611,9 @@ function dayLabel(day: Date, now: number): string {
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
     a.getDate() === b.getDate();
-  if (same(day, today)) return "Today";
-  if (same(day, yesterday)) return "Yesterday";
-  return day.toLocaleDateString(undefined, {
+  if (same(day, today)) return messages.today;
+  if (same(day, yesterday)) return messages.yesterday;
+  return day.toLocaleDateString(portalLocale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -530,6 +626,9 @@ function OpenCase(
     readonly execution: Exclude<ActivityExecution, { kind: "none" }>;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
+  const language = useLanguage();
   const { execution } = props;
   const caseId =
     execution.kind === "ready" ? execution.execution.caseId : execution.caseId;
@@ -547,10 +646,12 @@ function OpenCase(
             onClick={props.onCloseCase}
           >
             <ChevronLeft size={14} aria-hidden="true" />
-            Activity
+            {messages.activity}
           </button>
           <h3 className="brain-execution-title">
-            {label === undefined ? "One Case" : caseLabel(label)}
+            {label === undefined
+              ? messages.oneCase
+              : caseLabel(label, language)}
           </h3>
           <code className="brain-case-id">{caseId}</code>
         </div>
@@ -567,13 +668,13 @@ function OpenCase(
               }
             >
               <RefreshCw size={14} strokeWidth={1.6} aria-hidden="true" />
-              Read again
+              {messages.readAgain}
             </button>
           )}
           <button
             type="button"
             className="brain-canvas-tool"
-            aria-label="All Cases"
+            aria-label={messages.allCases}
             onClick={props.onCloseCase}
           >
             <X size={16} strokeWidth={1.6} aria-hidden="true" />
@@ -581,7 +682,7 @@ function OpenCase(
         </div>
       </header>
       {execution.kind === "loading" ? (
-        <PageSkeleton label="Reading the Case's records" />
+        <PageSkeleton label={messages.readingCase} />
       ) : execution.kind === "failed" ? (
         <RecoverableError
           message={execution.message}
@@ -591,7 +692,7 @@ function OpenCase(
               type="button"
               onClick={props.onRefresh}
             >
-              Try again
+              {shared.tryAgain}
             </button>
           }
         />
@@ -625,6 +726,8 @@ function ReadyCase(
     readonly reading: boolean;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const { read } = props;
   const placed = React.useMemo(() => placeExecution(read), [read]);
   const narrow = useNarrowPage();
@@ -639,8 +742,8 @@ function ReadyCase(
   if (read.nodes.length === 0)
     return (
       <EmptyState
-        title="Nothing recorded yet"
-        detail="This Case holds no assignment, proposal or delivery."
+        title={messages.nothingRecorded}
+        detail={messages.nothingRecordedDetail}
       />
     );
   // A phone has no room for the canvas. The list holds the same records.
@@ -649,18 +752,21 @@ function ReadyCase(
     <>
       <div className="brain-execution-summary">
         <p className="brain-muted" role="status">
-          {String(read.nodes.length)} records, {String(read.edges.length)}{" "}
-          recorded links
-          {props.reading ? " so far. More records are on their way." : "."}
-          {withheld === 0
-            ? ""
-            : ` ${String(withheld)} are withheld: you may know that they exist, and you may not see what they hold.`}
+          {messages.summary(
+            read.nodes.length,
+            read.edges.length,
+            props.reading,
+            withheld,
+          )}
         </p>
         {narrow ? null : (
           <ViewSwitch
-            label="Layout"
+            label={messages.layout}
             value={props.layout}
-            views={LAYOUT_VIEWS}
+            views={[
+              { view: "graph", name: messages.graph },
+              { view: "list", name: messages.list },
+            ]}
             onChange={props.onLayout}
           />
         )}
@@ -677,7 +783,9 @@ function ReadyCase(
       <NodeDetail {...props} selectedId={selectedId} />
       {readFailures.length === 0 ? null : (
         <Notice tone="warning" announcement="polite">
-          {readFailures.map(limitationSentence).join(" ")}
+          {readFailures
+            .map((limitation) => limitationSentence(limitation, language))
+            .join(language === "ja" ? "" : " ")}
         </Notice>
       )}
     </>
@@ -712,8 +820,9 @@ function ExecutionList(
     readonly selectedId: string | null;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
-    <ol className="brain-execution-list" aria-label="Execution records">
+    <ol className="brain-execution-list" aria-label={messages.records}>
       {props.placed.map((entry) => (
         <li
           key={entry.node.nodeId}
@@ -740,6 +849,7 @@ function NodeButton(
     readonly style?: React.CSSProperties;
   },
 ): React.ReactNode {
+  const language = useLanguage();
   const { node } = props;
   return (
     <button
@@ -750,10 +860,12 @@ function NodeButton(
       onClick={props.onSelect.bind(null, node)}
     >
       {titleNamesKind(node) ? null : (
-        <span className="brain-node-kind">{kindLabel(node.kind)}</span>
+        <span className="brain-node-kind">
+          {kindLabel(node.kind, language)}
+        </span>
       )}
-      <span className="brain-node-title">{nodeTitle(node)}</span>
-      <StatusChip status={nodeStatus(node)} />
+      <span className="brain-node-title">{nodeTitle(node, language)}</span>
+      <StatusChip status={nodeStatus(node, language)} />
     </button>
   );
 }
@@ -768,6 +880,8 @@ function NodeDetail(
     readonly selectedId: string | null;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const { detail, read } = props;
   const node =
     props.selectedId === null
@@ -776,20 +890,19 @@ function NodeDetail(
   return (
     <SideDrawer
       open={node !== undefined}
-      title={node === undefined ? "" : nodeTitle(node)}
+      title={node === undefined ? "" : nodeTitle(node, language)}
       close={props.onCloseDetail}
     >
       {node === undefined ? null : (
         <div className="side-drawer-body brain-case-record">
-          <StatusChip status={nodeStatus(node)} />
+          <StatusChip status={nodeStatus(node, language)} />
           {node.access === "withheld" ? (
             <Notice tone="neutral" announcement="polite">
-              You may not see this record. Its content belongs to a source that
-              you cannot read here. Its kind and its recorded links are shown.
+              {messages.withheldRecord}
             </Notice>
           ) : (
             <dl className="brain-case-record-facts">
-              {nodeFacts(node).map((fact) => (
+              {nodeFacts(node, language).map((fact) => (
                 <div key={fact.label}>
                   <dt>{fact.label}</dt>
                   <dd>
@@ -804,12 +917,12 @@ function NodeDetail(
             </dl>
           )}
           {node.access === "open" && node.kind === "turn" ? (
-            <p>{memorySentence(node.memory)}</p>
+            <p>{memorySentence(node.memory, language)}</p>
           ) : null}
           <RecordLinks {...props} node={node} />
           {detail.kind === "loading" ? (
             <p className="brain-muted" role="status">
-              Reading the content.
+              {messages.readingContent}
             </p>
           ) : detail.kind === "failed" ? (
             <Notice tone="warning" announcement="polite">
@@ -830,14 +943,14 @@ function RecordLinks(
     readonly node: CaseExecutionNode;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const links = linksInto(props.read, props.node.nodeId);
   return (
     <section>
-      <h3>Links into this record</h3>
+      <h3>{messages.linksInto}</h3>
       {links.length === 0 ? (
-        <p className="brain-muted">
-          None. No record names what this one came from.
-        </p>
+        <p className="brain-muted">{messages.noLinks}</p>
       ) : (
         <ul className="brain-case-record-links">
           {links.map((link) => (
@@ -847,10 +960,10 @@ function RecordLinks(
                 className="brain-link-button"
                 onClick={props.onSelect.bind(null, link.from)}
               >
-                {nodeTitle(link.from)}
+                {nodeTitle(link.from, language)}
               </button>{" "}
               <span className="brain-muted">
-                (this record {basisLabel(link.basis)})
+                {messages.linkBasis(basisLabel(link.basis, language))}
               </span>
             </li>
           ))}
@@ -863,15 +976,17 @@ function RecordLinks(
 function NodeContent(props: {
   readonly detail: CaseExecutionNodeDetail;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const { content } = props.detail;
   return (
     <>
       {content.map((part, index) => (
         <section key={`${part.role}:${String(index)}`}>
-          <h3>{contentRoleLabel(part.role)}</h3>
+          <h3>{contentRoleLabel(part.role, language)}</h3>
           <pre className="brain-case-record-content">{part.text}</pre>
           {part.truncated ? (
-            <p className="brain-muted">The stored text is longer than this.</p>
+            <p className="brain-muted">{messages.longer}</p>
           ) : null}
         </section>
       ))}

@@ -15,12 +15,29 @@ import {
   type MenuRoomMetadata,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   DocumentClient,
   webSocketUrl,
   type DocumentParticipant,
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
+import { CAFE_MESSAGES } from "../cafe-messages";
+
+/** Why the shared menu draft stopped (Plan 101); the board says the rest. */
+const MESSAGES = defineMessages({
+  en: {
+    notApplied:
+      "That menu change could not be applied. Refresh the current menu and try again.",
+    unavailable: "The menu room is temporarily unavailable.",
+  },
+  ja: {
+    notApplied:
+      "そのメニューの変更を適用できませんでした。現在のメニューを再読み込みして、もう一度お試しください。",
+    unavailable: "メニューのルームは一時的に利用できません。",
+  },
+});
 
 export type MenuDraftView = Readonly<{
   draft: MenuDraftSnapshot;
@@ -137,7 +154,7 @@ export class MenuDraftClient {
       this.#notify({
         ...base,
         kind: "failed",
-        message: `${failureMessage(state.code)} Code: ${state.code}.`,
+        message: `${failureMessage(state.code)} ${CAFE_MESSAGES[portalLanguage()].failureCode(state.code)}`,
       });
       return;
     }
@@ -146,17 +163,20 @@ export class MenuDraftClient {
 }
 
 function failureMessage(code: MenuDraftFailureCode): string {
+  const language = portalLanguage();
+  const messages = MESSAGES[language];
+  const shared = CAFE_MESSAGES[language].sharedMenu;
   switch (code) {
     case "access_revoked":
-      return "Menu editing access ended.";
+      return shared.accessEnded;
     case "collection_limit":
     case "text_too_long":
     case "record_conflict":
-      return "That menu change could not be applied. Refresh the current menu and try again.";
+      return messages.notApplied;
     case "room_full":
-      return "This menu already has 20 connected sessions.";
+      return shared.roomFull;
     case "storage_unavailable":
-      return "The menu room is temporarily unavailable.";
+      return messages.unavailable;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
@@ -165,7 +185,7 @@ function failureMessage(code: MenuDraftFailureCode): string {
     case "state_too_large":
     case "state_vector_too_large":
     case "invalid_message":
-      return "The shared menu could not be synchronized. Reload the page.";
+      return shared.notSynced;
     default:
       return assertNever(code, "Unexpected menu client branch");
   }

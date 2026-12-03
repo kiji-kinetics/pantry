@@ -1,5 +1,8 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
+import { portalLanguage, portalLocale } from "./language-state";
 import "./time-lanes.css";
 
 /**
@@ -119,28 +122,97 @@ const TITLE_FONT = "500 12.5px Inter, ui-sans-serif, system-ui, sans-serif";
 const SUFFIX_FONT = "600 12px Inter, ui-sans-serif, system-ui, sans-serif";
 const SECTION_FONT = "600 13px Inter, ui-sans-serif, system-ui, sans-serif";
 const SPANS: readonly TimeSpan[] = ["day", "week", "month"];
-const NO_LINK_WORDS = { parent: "After", child: "Then" };
-const SPAN_NAME: Record<TimeSpan, string> = {
-  day: "Day",
-  week: "Week",
-  month: "Month",
-};
+
+const MESSAGES = defineMessages({
+  en: {
+    span: { day: "Day", week: "Week", month: "Month" },
+    show: "Show",
+    before: {
+      day: "The day before",
+      week: "The week before",
+      month: "The month before",
+    },
+    after: {
+      day: "The day after",
+      week: "The week after",
+      month: "The month after",
+    },
+    fit: { day: "Fit day", week: "Fit week", month: "Fit month" },
+    fitHint:
+      "Drag or scroll sideways to move in time. Pinch or Ctrl + scroll to zoom.",
+    today: (date: string) => `Today · ${date}`,
+    thisWeek: (days: string) => `This week · ${days}`,
+    thisMonth: (month: string) => `This month · ${month}`,
+    sameMonthDays: (first: string, last: number) => `${first} – ${last}`,
+    days: (first: string, last: string) => `${first} – ${last}`,
+    current: { day: "this day", week: "this week", month: "this month" },
+    onDay: (day: string) => `on ${day}`,
+    weekOf: (day: string) => `in the week of ${day}`,
+    inMonth: (month: string) => `in ${month}`,
+    underAMinute: "under 1 min",
+    minutes: (minutes: number) => `${minutes} min`,
+    hoursAndMinutes: (hours: number, minutes: number) =>
+      `${hours}h ${minutes}m`,
+    daysAndHours: (days: number, hours: number) => `${days}d ${hours}h`,
+    key: "Key",
+    keys: (label: string) =>
+      `${label}. Arrow keys move in time; plus and minus zoom.`,
+    showDetails: (title: string, suffix: string | null) =>
+      `Show details of ${title}${suffix === null ? "" : `, ${suffix}`}`,
+    now: "now",
+    links: { parent: "After", child: "Then" },
+  },
+  ja: {
+    span: { day: "日", week: "週", month: "月" },
+    show: "表示",
+    before: { day: "前の日", week: "前の週", month: "前の月" },
+    after: { day: "次の日", week: "次の週", month: "次の月" },
+    fit: { day: "1日全体", week: "1週間全体", month: "1か月全体" },
+    fitHint:
+      "横にドラッグまたはスクロールすると時間を移動します。ピンチまたは Ctrl + スクロールで拡大・縮小します。",
+    today: (date) => `今日 · ${date}`,
+    thisWeek: (days) => `今週 · ${days}`,
+    thisMonth: (month) => `今月 · ${month}`,
+    sameMonthDays: (first, last) => `${first}～${last}日`,
+    days: (first, last) => `${first}～${last}`,
+    current: { day: "今日", week: "今週", month: "今月" },
+    onDay: (day) => day,
+    weekOf: (day) => `${day}からの週`,
+    inMonth: (month) => month,
+    underAMinute: "1分未満",
+    minutes: (minutes) => `${minutes}分`,
+    hoursAndMinutes: (hours, minutes) => `${hours}時間${minutes}分`,
+    daysAndHours: (days, hours) => `${days}日${hours}時間`,
+    key: "凡例",
+    keys: (label) =>
+      `${label}。矢印キーで時間を移動し、プラスとマイナスで拡大・縮小します。`,
+    showDetails: (title, suffix) =>
+      `${title}${suffix === null ? "" : `、${suffix}`}の詳細を表示`,
+    now: "現在",
+    links: { parent: "前の項目", child: "次の項目" },
+  },
+});
 
 function hhmm(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, {
+  return new Date(at).toLocaleTimeString(portalLocale(), {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
   });
 }
 
+/** A length of time in a few characters: "12 min", "2h 5m", "1d 3h". */
 export function duration(ms: number): string {
+  const messages = MESSAGES[portalLanguage()];
   const minutes = Math.round(ms / MINUTE);
-  if (minutes < 1) return "under 1 min";
-  if (minutes < 60) return `${String(minutes)} min`;
+  if (minutes < 1) return messages.underAMinute;
+  if (minutes < 60) return messages.minutes(minutes);
   if (minutes < 24 * 60)
-    return `${String(Math.floor(minutes / 60))}h ${String(minutes % 60)}m`;
-  return `${String(Math.floor(minutes / (24 * 60)))}d ${String(Math.floor(minutes / 60) % 24)}h`;
+    return messages.hoursAndMinutes(Math.floor(minutes / 60), minutes % 60);
+  return messages.daysAndHours(
+    Math.floor(minutes / (24 * 60)),
+    Math.floor(minutes / 60) % 24,
+  );
 }
 
 /** The time alone in a day; with its date in a longer period. */
@@ -150,16 +222,24 @@ export function timeIn(bounds: TimeRange, at: number): string {
 }
 
 function monthDay(at: number): string {
-  return new Date(at).toLocaleDateString(undefined, {
+  return new Date(at).toLocaleDateString(portalLocale(), {
     month: "short",
     day: "numeric",
   });
 }
 
-/** "Mon 2": a language's own order would write "2 Mon" in English. */
+/**
+ * "Mon 2": a language's own order would write "2 Mon" in English. Japanese
+ * keeps its own order, "2日(月)".
+ */
 function weekdayDay(at: number): string {
   const date = new Date(at);
-  const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
+  if (portalLanguage() === "ja")
+    return date.toLocaleDateString(portalLocale(), {
+      day: "numeric",
+      weekday: "short",
+    });
+  const weekday = date.toLocaleDateString(portalLocale(), { weekday: "short" });
   return `${weekday} ${String(date.getDate())}`;
 }
 
@@ -281,20 +361,30 @@ export function useWiderWhenEmpty(
   return widen !== null;
 }
 
-/** The words of a timeline: "this week", or "in October 2026" for another. */
+/**
+ * The words of a timeline: "this week", or "in October 2026" for another. In
+ * Japanese they are a noun, "今週" or "2026年10月", that a sentence follows
+ * with "の".
+ */
 export function periodWords(period: TimePeriod): string {
-  if (nowIn(period, Date.now()) !== null) return `this ${period.span}`;
+  const messages = MESSAGES[portalLanguage()];
+  if (nowIn(period, Date.now()) !== null) return messages.current[period.span];
   switch (period.span) {
     case "day":
-      return `on ${monthDay(period.from)}`;
+      return messages.onDay(monthDay(period.from));
     case "week":
-      return `in the week of ${monthDay(period.from)}`;
+      return messages.weekOf(monthDay(period.from));
     case "month":
-      return `in ${new Date(period.from).toLocaleDateString(undefined, {
-        month: "long",
-        year: "numeric",
-      })}`;
+      return messages.inMonth(monthName(period.from));
   }
+}
+
+/** "October 2026", "2026年10月". */
+function monthName(at: number): string {
+  return new Date(at).toLocaleDateString(portalLocale(), {
+    month: "long",
+    year: "numeric",
+  });
 }
 
 /** The length to show, and the period with a step before and after it. */
@@ -306,9 +396,14 @@ export function PeriodPicker(props: {
   readonly future?: boolean;
 }): React.ReactNode {
   const { period, onSpan, onStep } = props.control;
+  const messages = useMessages(MESSAGES);
   return (
     <>
-      <span className="time-lanes-spans" role="group" aria-label="Show">
+      <span
+        className="time-lanes-spans"
+        role="group"
+        aria-label={messages.show}
+      >
         {SPANS.map((span) => (
           <button
             key={span}
@@ -316,7 +411,7 @@ export function PeriodPicker(props: {
             aria-pressed={period.span === span}
             onClick={() => onSpan(span)}
           >
-            {SPAN_NAME[span]}
+            {messages.span[span]}
           </button>
         ))}
       </span>
@@ -324,16 +419,16 @@ export function PeriodPicker(props: {
         <button
           type="button"
           className="time-lanes-step"
-          aria-label={`The ${period.span} before`}
+          aria-label={messages.before[period.span]}
           onClick={() => onStep(-1)}
         >
           <ChevronLeft size={16} aria-hidden="true" />
         </button>
-        <b>{periodLabel(period, props.now !== null)}</b>
+        <b>{periodLabel(messages, period, props.now !== null)}</b>
         <button
           type="button"
           className="time-lanes-step"
-          aria-label={`The ${period.span} after`}
+          aria-label={messages.after[period.span]}
           disabled={props.now !== null && props.future !== true}
           onClick={() => onStep(1)}
         >
@@ -350,15 +445,16 @@ export function FitPeriod(props: {
   readonly fitted: boolean;
   readonly onFit: () => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <button
       type="button"
       className="secondary time-lanes-fit"
       aria-pressed={props.fitted}
-      title="Drag or scroll sideways to move in time. Pinch or Ctrl + scroll to zoom."
+      title={messages.fitHint}
       onClick={props.onFit}
     >
-      Fit {props.span}
+      {messages.fit[props.span]}
     </button>
   );
 }
@@ -380,31 +476,32 @@ export function startOfDay(at: number): number {
   return date.getTime();
 }
 
-function periodLabel(period: TimePeriod, current: boolean): string {
+function periodLabel(
+  messages: (typeof MESSAGES)["en"],
+  period: TimePeriod,
+  current: boolean,
+): string {
   switch (period.span) {
     case "day": {
-      const date = new Date(period.from).toLocaleDateString(undefined, {
+      const date = new Date(period.from).toLocaleDateString(portalLocale(), {
         weekday: "short",
         day: "numeric",
         month: "short",
       });
-      return current ? `Today · ${date}` : date;
+      return current ? messages.today(date) : date;
     }
     case "week": {
       const first = new Date(period.from);
       const last = new Date(shiftDay(period.to, -1));
       const days =
         first.getMonth() === last.getMonth()
-          ? `${monthDay(period.from)} – ${String(last.getDate())}`
-          : `${monthDay(period.from)} – ${monthDay(last.getTime())}`;
-      return current ? `This week · ${days}` : days;
+          ? messages.sameMonthDays(monthDay(period.from), last.getDate())
+          : messages.days(monthDay(period.from), monthDay(last.getTime()));
+      return current ? messages.thisWeek(days) : days;
     }
     case "month": {
-      const month = new Date(period.from).toLocaleDateString(undefined, {
-        month: "long",
-        year: "numeric",
-      });
-      return current ? `This month · ${month}` : month;
+      const month = monthName(period.from);
+      return current ? messages.thisMonth(month) : month;
     }
   }
 }
@@ -439,8 +536,9 @@ export function TimeLanesKey(props: {
   }>[];
   readonly link: string | null;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
-    <ul className="time-lanes-key" aria-label="Key">
+    <ul className="time-lanes-key" aria-label={messages.key}>
       {props.owners.map((owner) => (
         <li key={owner.name}>
           <i
@@ -770,6 +868,7 @@ type GestureEvent = Event & {
 };
 
 export function TimeLanes(props: TimeLanesProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const frame = React.useRef<HTMLDivElement | null>(null);
   const stage = React.useRef<HTMLDivElement | null>(null);
   const plotClip = React.useId();
@@ -1048,7 +1147,7 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
             viewBox={`0 0 ${String(geometry.width)} ${String(geometry.height)}`}
             role="group"
             tabIndex={0}
-            aria-label={`${props.label}. Arrow keys move in time; plus and minus zoom.`}
+            aria-label={messages.keys(props.label)}
             aria-keyshortcuts="ArrowLeft ArrowRight + -"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -1126,7 +1225,7 @@ export function TimeLanes(props: TimeLanesProps): React.ReactNode {
               byId={byId}
               now={props.now}
               bounds={props.bounds}
-              linkWords={props.linkWords ?? NO_LINK_WORDS}
+              linkWords={props.linkWords ?? messages.links}
               onKeep={() => show(active.item.id)}
               onLeave={() => hide(active.item.id)}
               onBottom={setCardBottom}
@@ -1269,6 +1368,7 @@ function Item(props: {
 }): React.ReactNode {
   const { entry, geometry, now } = props;
   const { item, mid, x0, x1 } = entry;
+  const messages = useMessages(MESSAGES);
   const clip = React.useId();
   const hatch = React.useId();
   const label = visibleLabel(entry);
@@ -1285,7 +1385,7 @@ function Item(props: {
       className={`time-lanes-item${item.muted ? " is-muted" : ""}${props.active ? " is-active" : ""}`}
       role="button"
       tabIndex={0}
-      aria-label={`Show details of ${item.title}${item.suffix === null ? "" : `, ${item.suffix}`}`}
+      aria-label={messages.showDetails(item.title, item.suffix)}
       aria-expanded={props.pinned}
       onMouseEnter={props.onShow}
       onMouseLeave={props.onHide}
@@ -1524,6 +1624,7 @@ function Card(props: {
 }): React.ReactNode {
   const { entry, geometry, byId, onBottom } = props;
   const { item } = entry;
+  const messages = useMessages(MESSAGES);
   const card = React.useRef<HTMLDivElement | null>(null);
   const [height, setHeight] = React.useState(0);
   React.useLayoutEffect(() => {
@@ -1570,7 +1671,9 @@ function Card(props: {
           <li key={`${step.text}-${String(step.at)}`} data-tone={step.tone}>
             <time>
               {step.label ??
-                (step.at === null ? "now" : timeIn(props.bounds, step.at))}
+                (step.at === null
+                  ? messages.now
+                  : timeIn(props.bounds, step.at))}
             </time>
             <i aria-hidden="true" />
             <span>{step.text}</span>

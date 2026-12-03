@@ -28,6 +28,135 @@ import {
 import type { AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { createGrants, enableCapabilities } from "./permission-enable";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+type MemberRole = AgentPermissionRequestView["requesterRole"];
+
+/**
+ * The words of an agent's permission request. The held answer prompt of the
+ * Access page shows the same result titles, so it reads them here.
+ */
+export const PERMISSION_DECISION_MESSAGES = defineMessages({
+  en: {
+    close: "Close",
+    requestAllowed: "Request allowed",
+    requestDenied: "Request denied",
+    unavailable: "This permission request is unavailable",
+    askResendInSlack: "Ask the person to send the request again in Slack.",
+    stopThenAsk: "Stop this response, then ask again.",
+    stopResponse: "Stop response",
+    eachGrantAbove: "each grant above",
+    wouldLike: (agent: string, labels: string) =>
+      `${agent} would like to ${labels}`,
+    askedInChat: (thisChat: boolean, role: string) =>
+      `Asked in ${thisChat ? "this chat" : "a Portal chat"} for the ${role} role.`,
+    /** The sentence around the link to the Slack thread. */
+    askedInSlack: {
+      before: "Asked in a ",
+      link: "Slack thread",
+      after: (role: string) => ` for the ${role} role.`,
+    },
+    listHeading: (agent: string) => `This will allow ${agent} to:`,
+    grantedTo: (description: string, subject: string) =>
+      `${description} Granted to ${subject}.`,
+    appliesInSlack: (grants: string) =>
+      `Applies to the whole workspace and to ${grants}. A Slack channel needs its own grant to read records, because everyone in the channel sees the answer. Change it in Access and data flow.`,
+    appliesInChat: (grants: string) =>
+      `Applies to the whole workspace and to ${grants}. Change it in Access and data flow.`,
+    canNow: (agent: string, labels: string, next: string) =>
+      `${agent} can now ${labels}. ${next}`,
+    slackUnreachable:
+      "Slack is not reachable now, so the agent continues in the Slack thread when the Slack connection works again.",
+    continuesInSlack: "The agent continues in the Slack thread.",
+    memberContinues: "The member continues the paused chat with Check again.",
+    stoppedUntilSlack:
+      "The agent stopped the request. Kiji Pantry tells the Slack thread when the Slack connection works again.",
+    stopped: "The agent stopped the request.",
+    expiredInSlack:
+      "This request is older than seven days. Ask the person to send it again in Slack.",
+    expiredInChat:
+      "This request is older than seven days. Ask the member to ask again in the chat.",
+    ownerMustAllow: "An owner or admin must allow this.",
+    continueRunsStep: "Continue runs the paused step again.",
+    continue: "Continue",
+    cannotDoStep: "The agent cannot do this step. Stop the response to end it.",
+    expired: "This request is older than seven days.",
+    /** The sentence around the link that a member sends. */
+    sendLink: {
+      before: "An owner or admin must allow this. Send them ",
+      link: "this link",
+      after: ".",
+    },
+    checkAgain: "Check again",
+    unreadableAgain: "The request could not be read again.",
+    unreadable: "The request could not be read.",
+    unreadableRefresh: "The request could not be read. Refresh and try again.",
+    unanswered: "The request could not be answered. Try again.",
+    /** Joins the last two labels: "a and b". */
+    and: " and ",
+    separator: ", ",
+  },
+  ja: {
+    close: "閉じる",
+    requestAllowed: "リクエストを許可しました",
+    requestDenied: "リクエストを拒否しました",
+    unavailable: "この権限リクエストは表示できません",
+    askResendInSlack:
+      "Slack でリクエストをもう一度送るよう、依頼した人に伝えてください。",
+    stopThenAsk: "この応答を止めてから、もう一度依頼してください。",
+    stopResponse: "応答を停止",
+    eachGrantAbove: "上の各付与先",
+    wouldLike: (agent, labels) => `${agent} が「${labels}」を求めています`,
+    askedInChat: (thisChat, role) =>
+      `${thisChat ? "このチャット" : "Portal のチャット"}で、${role}の役割として依頼されました。`,
+    askedInSlack: {
+      before: "",
+      link: "Slack のスレッド",
+      after: (role) => `で、${role}の役割として依頼されました。`,
+    },
+    listHeading: (agent) => `${agent} に許可される内容:`,
+    grantedTo: (description, subject) => `${description} 付与先: ${subject}。`,
+    appliesInSlack: (grants) =>
+      `ワークスペース全体と、${grants}に適用します。Slack のチャネルで記録を読むには、そのチャネル専用の付与が必要です。チャネルの全員が回答を見るためです。変更は「アクセスとデータの流れ」で行います。`,
+    appliesInChat: (grants) =>
+      `ワークスペース全体と、${grants}に適用します。変更は「アクセスとデータの流れ」で行います。`,
+    canNow: (agent, labels, next) =>
+      `${agent} は「${labels}」ができるようになりました。${next}`,
+    slackUnreachable:
+      "現在 Slack に接続できません。Slack との接続が戻ると、エージェントは Slack のスレッドで続けます。",
+    continuesInSlack: "エージェントは Slack のスレッドで続けます。",
+    memberContinues:
+      "メンバーが「もう一度確認」を押すと、止まったチャットが続きます。",
+    stoppedUntilSlack:
+      "エージェントはリクエストを止めました。Slack との接続が戻ると、Kiji Pantry が Slack のスレッドに伝えます。",
+    stopped: "エージェントはリクエストを止めました。",
+    expiredInSlack:
+      "このリクエストは7日より前のものです。Slack でもう一度送るよう、依頼した人に伝えてください。",
+    expiredInChat:
+      "このリクエストは7日より前のものです。チャットでもう一度依頼するよう、メンバーに伝えてください。",
+    ownerMustAllow: "これはオーナーまたは管理者が許可する必要があります。",
+    continueRunsStep: "「続ける」を押すと、止まった手順をもう一度実行します。",
+    continue: "続ける",
+    cannotDoStep:
+      "エージェントはこの手順を実行できません。応答を停止して終了してください。",
+    expired: "このリクエストは7日より前のものです。",
+    sendLink: {
+      before: "これはオーナーまたは管理者が許可する必要があります。",
+      link: "このリンク",
+      after: "を送ってください。",
+    },
+    checkAgain: "もう一度確認",
+    unreadableAgain: "リクエストをもう一度読み込めませんでした。",
+    unreadable: "リクエストを読み込めませんでした。",
+    unreadableRefresh:
+      "リクエストを読み込めませんでした。更新して、もう一度お試しください。",
+    unanswered: "リクエストに回答できませんでした。もう一度お試しください。",
+    and: "、",
+    separator: "、",
+  },
+});
+
+type Messages = (typeof PERMISSION_DECISION_MESSAGES)["en"];
 
 type Props = Readonly<{
   organisationId: string;
@@ -40,6 +169,17 @@ type Props = Readonly<{
   onDecided: (decision: AgentPermissionDecision) => unknown;
   /** A paused Portal chat that waits for this request. */
   chat?: ChatRun;
+  /**
+   * The language of the text: the caller passes `useLanguage()`. A contract
+   * reads no Portal state.
+   */
+  language: Language;
+  /**
+   * The name of a member role, for a language other than English: the
+   * caller passes `roleName` of `@kiji-kinetics/ui/role-names`. English
+   * names the role by its value.
+   */
+  roleName: (role: MemberRole, language: Language) => string;
 }>;
 
 /** The paused run of a Portal chat whose agent made the request. */
@@ -58,19 +198,21 @@ type Load =
 
 export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
   const { organisationId, requestId } = props;
+  const language = props.language;
+  const messages = PERMISSION_DECISION_MESSAGES[language];
   const [load, setLoad] = React.useState<Load>({ kind: "loading" });
   const [pending, setPending] = React.useState<"allow" | "deny" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let current = true;
-    void readRequest(organisationId, requestId).then((next) => {
+    void readRequest(messages, organisationId, requestId).then((next) => {
       if (current) setLoad(next);
     });
     return () => {
       current = false;
     };
-  }, [organisationId, requestId]);
+  }, [messages, organisationId, requestId]);
 
   const decide = React.useCallback(
     async (decision: AgentPermissionDecision): Promise<boolean> => {
@@ -79,7 +221,7 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
       setError(null);
       try {
         if (decision === "allow") {
-          const failure = await allowRequest(props, load.view);
+          const failure = await allowRequest(props, language, load.view);
           if (failure !== null) {
             setError(failure);
             return false;
@@ -90,17 +232,17 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
           "POST",
           { decision },
         );
-        setLoad(await readRequest(organisationId, requestId));
+        setLoad(await readRequest(messages, organisationId, requestId));
         await props.onDecided(decision);
         return true;
       } catch (caught) {
-        setError(decisionError(caught));
+        setError(decisionError(messages, caught));
         return false;
       } finally {
         setPending(null);
       }
     },
-    [load, organisationId, props, requestId],
+    [language, load, messages, organisationId, props, requestId],
   );
 
   const runChat = React.useCallback(
@@ -114,12 +256,12 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
       try {
         await action(props.chat);
       } catch (caught) {
-        setError(decisionError(caught));
+        setError(decisionError(messages, caught));
       } finally {
         setPending(null);
       }
     },
-    [props.chat],
+    [messages, props.chat],
   );
 
   const open = props.open ?? true;
@@ -131,7 +273,7 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
         onClose={props.onClose}
         requester={{ name: AGENT_NAME, icon: <PantryMark /> }}
         target={workspaceParty(props.workspaceName)}
-        title="This permission request is unavailable"
+        title={messages.unavailable}
         subtitle={load.message}
         listHeading=""
         items={[]}
@@ -141,19 +283,19 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
           props.chat === undefined
             ? {
                 kind: "explain",
-                message: "Ask the person to send the request again in Slack.",
+                message: messages.askResendInSlack,
                 pending: null,
                 error: null,
-                primary: { label: "Close", onSelect: props.onClose },
+                primary: { label: messages.close, onSelect: props.onClose },
                 secondary: null,
               }
             : {
                 kind: "explain",
-                message: "Stop this response, then ask again.",
+                message: messages.stopThenAsk,
                 pending: pending === null ? null : "primary",
                 error,
                 primary: {
-                  label: "Stop response",
+                  label: messages.stopResponse,
                   onSelect: () => void runChat(stopRun, "deny"),
                 },
                 secondary: null,
@@ -165,40 +307,41 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
     );
 
   const view = load.view;
-  const labels = joinLabels(view.items.map(itemLabel));
+  const labels = joinLabels(messages, language, view.items.map(itemLabel));
   // Who gets the grants is said once when every item goes to the same subject.
   const subject = sharedGrantSubject(view);
-  const grants = subject === null ? "each grant above" : subject;
+  const grants = subject === null ? messages.eachGrantAbove : subject;
+  const role =
+    language === "en"
+      ? view.requesterRole
+      : props.roleName(view.requesterRole, language);
   return (
     <PermissionRequestDialog
       open={open}
       onClose={props.onClose}
       requester={{ name: AGENT_NAME, icon: <PantryMark /> }}
       target={workspaceParty(props.workspaceName)}
-      title={`${AGENT_NAME} would like to ${labels}`}
+      title={messages.wouldLike(AGENT_NAME, labels)}
       subtitle={
         view.threadUrl === null ? (
-          <>
-            Asked in {props.chat === undefined ? "a Portal chat" : "this chat"}{" "}
-            for the {view.requesterRole} role.
-          </>
+          messages.askedInChat(props.chat !== undefined, role)
         ) : (
           <>
-            Asked in a{" "}
+            {messages.askedInSlack.before}
             <a href={view.threadUrl} target="_blank" rel="noreferrer">
-              Slack thread
-            </a>{" "}
-            for the {view.requesterRole} role.
+              {messages.askedInSlack.link}
+            </a>
+            {messages.askedInSlack.after(role)}
           </>
         )
       }
-      listHeading={`This will allow ${AGENT_NAME} to:`}
+      listHeading={messages.listHeading(AGENT_NAME)}
       items={view.items.map((item) => ({
         id: item.itemId,
         label: item.label,
         description:
           subject === null
-            ? `${item.description} Granted to ${item.grant.subjectLabel}.`
+            ? messages.grantedTo(item.description, item.grant.subjectLabel)
             : item.description,
         required: true,
       }))}
@@ -206,8 +349,17 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
       onSelectionChange={ignoreSelection}
       decision={
         props.chat === undefined
-          ? decisionFor(view, labels, pending, error, decide, props.onClose)
+          ? decisionFor(
+              messages,
+              view,
+              labels,
+              pending,
+              error,
+              decide,
+              props.onClose,
+            )
           : chatDecisionFor(
+              messages,
               view,
               labels,
               props.chat,
@@ -218,18 +370,9 @@ export function AgentPermissionRequestPrompt(props: Props): React.ReactNode {
             )
       }
       footnote={
-        view.origin === "slack_thread" ? (
-          <>
-            Applies to the whole workspace and to {grants}. A Slack channel
-            needs its own grant to read records, because everyone in the channel
-            sees the answer. Change it in Access and data flow.
-          </>
-        ) : (
-          <>
-            Applies to the whole workspace and to {grants}. Change it in Access
-            and data flow.
-          </>
-        )
+        view.origin === "slack_thread"
+          ? messages.appliesInSlack(grants)
+          : messages.appliesInChat(grants)
       }
       signedInAs={null}
     />
@@ -249,6 +392,7 @@ function grantSubjectLabel(
 }
 
 function decisionFor(
+  messages: Messages,
   view: AgentPermissionRequestView,
   labels: string,
   pending: "allow" | "deny" | null,
@@ -256,19 +400,21 @@ function decisionFor(
   decide: (decision: AgentPermissionDecision) => Promise<boolean>,
   close: () => void,
 ): PermissionRequestDecision {
-  const closeAction = { label: "Close", onSelect: close };
+  const closeAction = { label: messages.close, onSelect: close };
   if (view.status === "allowed")
     return {
       kind: "result",
       tone: "allowed",
-      title: "Request allowed",
-      message: `${AGENT_NAME} can now ${labels}. ${
+      title: messages.requestAllowed,
+      message: messages.canNow(
+        AGENT_NAME,
+        labels,
         view.waitingForSlack
-          ? "Slack is not reachable now, so the agent continues in the Slack thread when the Slack connection works again."
+          ? messages.slackUnreachable
           : view.origin === "slack_thread"
-            ? "The agent continues in the Slack thread."
-            : "The member continues the paused chat with Check again."
-      }`,
+            ? messages.continuesInSlack
+            : messages.memberContinues,
+      ),
       pending: null,
       error: null,
       primary: closeAction,
@@ -278,10 +424,10 @@ function decisionFor(
     return {
       kind: "result",
       tone: "denied",
-      title: "Request denied",
+      title: messages.requestDenied,
       message: view.waitingForSlack
-        ? "The agent stopped the request. Kiji Pantry tells the Slack thread when the Slack connection works again."
-        : "The agent stopped the request.",
+        ? messages.stoppedUntilSlack
+        : messages.stopped,
       pending: null,
       error: null,
       primary: closeAction,
@@ -292,8 +438,8 @@ function decisionFor(
       kind: "explain",
       message:
         view.origin === "slack_thread"
-          ? "This request is older than seven days. Ask the person to send it again in Slack."
-          : "This request is older than seven days. Ask the member to ask again in the chat.",
+          ? messages.expiredInSlack
+          : messages.expiredInChat,
       pending: null,
       error: null,
       primary: closeAction,
@@ -302,7 +448,7 @@ function decisionFor(
   if (!view.mayDecide)
     return {
       kind: "explain",
-      message: "An owner or admin must allow this.",
+      message: messages.ownerMustAllow,
       pending: null,
       error: null,
       primary: closeAction,
@@ -323,6 +469,7 @@ function decisionFor(
  * cannot decide sends the link and checks again.
  */
 function chatDecisionFor(
+  messages: Messages,
   view: AgentPermissionRequestView,
   labels: string,
   chat: ChatRun,
@@ -337,19 +484,19 @@ function chatDecisionFor(
   const busy =
     pending === "allow" ? "primary" : pending === "deny" ? "secondary" : null;
   const stop = {
-    label: "Stop response",
+    label: messages.stopResponse,
     onSelect: () => void runChat(stopRun, "deny"),
   };
   if (view.status === "allowed")
     return {
       kind: "result",
       tone: "allowed",
-      title: "Request allowed",
-      message: `${AGENT_NAME} can now ${labels}. Continue runs the paused step again.`,
+      title: messages.requestAllowed,
+      message: messages.canNow(AGENT_NAME, labels, messages.continueRunsStep),
       pending: busy,
       error,
       primary: {
-        label: "Continue",
+        label: messages.continue,
         onSelect: () => void runChat(resumeRun, "allow"),
       },
       secondary: stop,
@@ -358,8 +505,8 @@ function chatDecisionFor(
     return {
       kind: "result",
       tone: "denied",
-      title: "Request denied",
-      message: "The agent cannot do this step. Stop the response to end it.",
+      title: messages.requestDenied,
+      message: messages.cannotDoStep,
       pending: busy === null ? null : "primary",
       error,
       primary: stop,
@@ -368,7 +515,7 @@ function chatDecisionFor(
   if (view.expired)
     return {
       kind: "explain",
-      message: "This request is older than seven days.",
+      message: messages.expired,
       pending: busy === null ? null : "primary",
       error,
       primary: stop,
@@ -379,14 +526,15 @@ function chatDecisionFor(
       kind: "explain",
       message: (
         <>
-          An owner or admin must allow this. Send them{" "}
-          <a href={chat.requestUrl}>this link</a>.
+          {messages.sendLink.before}
+          <a href={chat.requestUrl}>{messages.sendLink.link}</a>
+          {messages.sendLink.after}
         </>
       ),
       pending: busy,
       error,
       primary: {
-        label: "Check again",
+        label: messages.checkAgain,
         onSelect: () => void runChat(resumeRun, "allow"),
       },
       secondary: stop,
@@ -415,24 +563,33 @@ function stopRun(run: ChatRun): Promise<void> {
  */
 async function allowRequest(
   props: Props,
+  language: Language,
   view: AgentPermissionRequestView,
 ): Promise<string | null> {
+  const messages = PERMISSION_DECISION_MESSAGES[language];
   const enabled = await enableCapabilities(
     props.access,
     props.organisationId,
     view.items,
+    language,
   );
   if (enabled !== null) return enabled;
-  const current = await readRequest(props.organisationId, props.requestId);
-  if (current.kind !== "ready") return "The request could not be read again.";
+  const current = await readRequest(
+    messages,
+    props.organisationId,
+    props.requestId,
+  );
+  if (current.kind !== "ready") return messages.unreadableAgain;
   return createGrants(
     props.access,
     props.organisationId,
     current.view.items.filter(notGranted).map(itemGrant),
+    language,
   );
 }
 
 async function readRequest(
+  messages: Messages,
   organisationId: string,
   requestId: string,
 ): Promise<Load> {
@@ -441,13 +598,10 @@ async function readRequest(
       await controlRead(requestPath(organisationId, requestId)),
     );
     return view === null
-      ? { kind: "failed", message: "The request could not be read." }
+      ? { kind: "failed", message: messages.unreadable }
       : { kind: "ready", view };
   } catch {
-    return {
-      kind: "failed",
-      message: "The request could not be read. Refresh and try again.",
-    };
+    return { kind: "failed", message: messages.unreadableRefresh };
   }
 }
 
@@ -455,10 +609,10 @@ function requestPath(organisationId: string, requestId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/access-control/permission-requests/${encodeURIComponent(requestId)}`;
 }
 
-function decisionError(caught: unknown): string {
+function decisionError(messages: Messages, caught: unknown): string {
   if (caught instanceof ControlApiError && caught.message.length > 0)
     return caught.message;
-  return "The request could not be answered. Try again.";
+  return messages.unanswered;
 }
 
 function notGranted(item: AgentPermissionRequestView["items"][number]): boolean {
@@ -485,14 +639,21 @@ export function workspaceParty(name: string) {
 }
 
 /**
- * "a", "a and b", "a, b and c", each label in lower case and once. A read for
- * a Slack channel and the same read for a role share one label.
+ * "a", "a and b", "a, b and c", each label once, and in lower case inside an
+ * English sentence. A read for a Slack channel and the same read for a role
+ * share one label.
  */
-function joinLabels(labels: readonly string[]): string {
-  const lower = [...new Set(labels.map(lowerFirst))];
+function joinLabels(
+  messages: Messages,
+  language: Language,
+  labels: readonly string[],
+): string {
+  const lower = [
+    ...new Set(language === "en" ? labels.map(lowerFirst) : labels),
+  ];
   return lower.length <= 1
     ? lower.join("")
-    : `${lower.slice(0, -1).join(", ")} and ${lower[lower.length - 1]}`;
+    : `${lower.slice(0, -1).join(messages.separator)}${messages.and}${lower[lower.length - 1]}`;
 }
 
 function lowerFirst(text: string): string {

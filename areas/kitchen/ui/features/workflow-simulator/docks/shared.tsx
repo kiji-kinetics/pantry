@@ -5,20 +5,35 @@ import type {
   TaskSnapshot,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { SimulatorShift } from "../simulator-state";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    taskStatus: {
+      queued: "Waiting",
+      running: "In progress",
+      completed: "Done",
+      "recovery-required": "Recovery required",
+      failed: "Failed",
+    } satisfies Record<TaskSnapshot["kind"], string>,
+    close: (panel: string) => `Close ${panel}`,
+  },
+  ja: {
+    taskStatus: {
+      queued: "待ち",
+      running: "作業中",
+      completed: "完了",
+      "recovery-required": "復旧が必要",
+      failed: "失敗",
+    },
+    close: (panel) => `${panel}を閉じる`,
+  },
+});
 
 export function taskStatusLabel(kind: TaskSnapshot["kind"]): string {
-  switch (kind) {
-    case "queued":
-      return "Waiting";
-    case "running":
-      return "In progress";
-    case "completed":
-      return "Done";
-    case "recovery-required":
-      return "Recovery required";
-    case "failed":
-      return "Failed";
-  }
+  return MESSAGES[portalLanguage()].taskStatus[kind];
 }
 
 type SegmentedControlOption<T extends string> = Readonly<{
@@ -94,6 +109,7 @@ export function DockHeader(props: {
   readonly id?: string;
   readonly closeLabel?: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const headingId =
     props.id ?? `workflow-heading-${props.label.replaceAll(" ", "-")}`;
   return (
@@ -103,7 +119,7 @@ export function DockHeader(props: {
       </h2>
       <button
         className="workflow-dock-close"
-        aria-label={props.closeLabel ?? `Close ${props.label}`}
+        aria-label={props.closeLabel ?? messages.close(props.label)}
         onClick={props.onClose}
       >
         <X size={18} aria-hidden="true" />

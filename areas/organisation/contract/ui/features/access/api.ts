@@ -21,10 +21,49 @@ import {
 import { parseDropboxResourcePage, parseGoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/file-resources";
 import type { GoogleDrivePickedFile, GoogleDrivePickerConfig } from "@kiji-kinetics/control-api/portal/access-models";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   parseCaseContextCollectionMetadataResponse,
   type CaseContextCollectionReviewCommand,
 } from "@kiji-kinetics/control-api";
+
+/**
+ * The fixed messages of the Access transport. The transport has no language,
+ * so it writes the English message; `accessTransportText` gives a page the
+ * message in its own language.
+ */
+export const ACCESS_TRANSPORT_MESSAGES = defineMessages({
+  en: {
+    requestFailed: "Access control request failed. Try again.",
+    unexpected:
+      "Access control request failed unexpectedly. Refresh the page and try again.",
+    /** The answer of a page with no Access backend (`UNAVAILABLE_ACCESS`). */
+    preview: "Access is not available in this preview.",
+  },
+  ja: {
+    requestFailed:
+      "アクセス制御のリクエストに失敗しました。もう一度お試しください。",
+    unexpected:
+      "アクセス制御のリクエストが予期せず失敗しました。ページを更新して、もう一度お試しください。",
+    preview: "このプレビューではアクセスを使えません。",
+  },
+});
+
+/**
+ * A network or internal message of the transport in `language`. Any other
+ * message, such as the server's own words, stays as it is.
+ */
+export function accessTransportText(
+  message: string,
+  language: Language,
+): string {
+  const english = ACCESS_TRANSPORT_MESSAGES.en;
+  const words = ACCESS_TRANSPORT_MESSAGES[language];
+  if (message === english.requestFailed) return words.requestFailed;
+  if (message === english.unexpected) return words.unexpected;
+  if (message === english.preview) return words.preview;
+  return message;
+}
 
 type ControlRead = (path: string) => Promise<unknown>;
 type ControlMutation = (
@@ -262,7 +301,7 @@ function transportFailure(error: unknown): AccessResult<never> {
       ok: false,
       error: {
         kind: "network",
-        message: "Access control request failed. Try again.",
+        message: ACCESS_TRANSPORT_MESSAGES.en.requestFailed,
       },
     };
   }
@@ -270,8 +309,7 @@ function transportFailure(error: unknown): AccessResult<never> {
     ok: false,
     error: {
       kind: "internal",
-      message:
-        "Access control request failed unexpectedly. Refresh the page and try again.",
+      message: ACCESS_TRANSPORT_MESSAGES.en.unexpected,
     },
   };
 }

@@ -3,6 +3,7 @@ import type { CapabilityProfile, ControlRole, IntegrationAccount, ReadinessAsses
 import type { SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@kiji-kinetics/control-api/portal/portal-types";
 import { isPortalHandle } from "@kiji-kinetics/control-api/portal/portal-projection";
+import { portalMessages } from "./portal-messages";
 
 const LAST_USED_WORKSPACE_STORAGE_PREFIX = "pantry.portal.last-used-workspace:";
 
@@ -133,29 +134,7 @@ export function canOperateCommerce(role: ControlRole): boolean {
 export function portalError(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "Pantry could not complete this request.";
-}
-
-export function formatLifecycle(value: string): string {
-  const labels: Readonly<Record<string, string>> = {
-    draft: "Draft",
-    configuring: "Configuring",
-    activating: "Activating",
-    active: "Active",
-    suspended: "Suspended",
-    archived: "Archived",
-    ready: "Ready",
-    blocked: "Blocked",
-    degraded: "Needs attention",
-    reauth_required: "Reconnect required",
-    activation_failed: "Activation failed",
-    pending: "Pending",
-    invited: "Invited",
-    revoked: "Revoked",
-    disabled: "Disabled",
-    installed: "Installed",
-  };
-  return labels[value] ?? "Unknown status";
+    : portalMessages().requestFailed;
 }
 
 export function needsReadinessEvaluation(

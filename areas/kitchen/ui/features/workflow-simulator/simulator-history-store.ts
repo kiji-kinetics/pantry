@@ -1,4 +1,66 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/** The words of the Simulator's edit history (Plan 101). */
+export const HISTORY_WORDS = defineMessages({
+  en: {
+    initialLayout: "Initial shift layout",
+    savedLayout: "Saved shift layout",
+    steps: (count: number) => `${count} ${count === 1 ? "step" : "steps"}`,
+    cleared: "History cleared",
+    resetLayout: "Reset to initial layout",
+    history: "History",
+    editHistory: "Edit history",
+    undoEntry: (label: string) => `Undo: ${label}`,
+    redoEntry: (label: string) => `Redo: ${label}`,
+    undoTooltip: (label: string | null) =>
+      label === null ? "Undo (⌘Z)" : `Undo: ${label} (⌘Z)`,
+    redoTooltip: (label: string | null) =>
+      label === null ? "Redo (⇧⌘Z)" : `Redo: ${label} (⇧⌘Z)`,
+    customLayout: "Custom layout",
+    undoRedo: (undo: number, redo: number) => `${undo} undo · ${redo} redo`,
+    undoSteps: (count: number) =>
+      `Undo ${count} ${count === 1 ? "step" : "steps"}`,
+    redoSteps: (count: number) =>
+      `Redo ${count} ${count === 1 ? "step" : "steps"}`,
+    undone: (label: string) => `Undone: ${label}`,
+    redone: (label: string) => `Redone: ${label}`,
+    jumpHere: "Jump here",
+    current: "Current",
+    start: "Start",
+    resetTitle: "Restore default appliance positions and clear edit history",
+    clearTitle: "Clear Undo and Redo history (keeps current layout)",
+    clear: "Clear history",
+  },
+  ja: {
+    initialLayout: "シフトの初期配置",
+    savedLayout: "保存したシフトの配置",
+    steps: (count) => `${count}ステップ`,
+    cleared: "履歴を消去しました",
+    resetLayout: "初期配置に戻す",
+    history: "履歴",
+    editHistory: "編集履歴",
+    undoEntry: (label) => `元に戻す: ${label}`,
+    redoEntry: (label) => `やり直す: ${label}`,
+    undoTooltip: (label) =>
+      label === null ? "元に戻す (⌘Z)" : `元に戻す: ${label} (⌘Z)`,
+    redoTooltip: (label) =>
+      label === null ? "やり直す (⇧⌘Z)" : `やり直す: ${label} (⇧⌘Z)`,
+    customLayout: "カスタム配置",
+    undoRedo: (undo, redo) => `元に戻す${undo} · やり直す${redo}`,
+    undoSteps: (count) => `${count}ステップ元に戻す`,
+    redoSteps: (count) => `${count}ステップやり直す`,
+    undone: (label) => `元に戻しました: ${label}`,
+    redone: (label) => `やり直しました: ${label}`,
+    jumpHere: "ここへ移動",
+    current: "現在",
+    start: "開始",
+    resetTitle: "機器を初期の位置に戻し、編集履歴を消去します",
+    clearTitle: "元に戻す・やり直すの履歴を消去します (今の配置は残ります)",
+    clear: "履歴を消去",
+  },
+});
 
 export type SimulatorHistoryEntry = Readonly<{
   label: string;
@@ -70,7 +132,7 @@ export class SimulatorHistoryStore {
       {
         index: 0,
         role: "baseline",
-        label: "Initial shift layout",
+        label: HISTORY_WORDS[portalLanguage()].initialLayout,
         timestamp: null,
         isCurrent: true,
       },
@@ -114,10 +176,11 @@ export class SimulatorHistoryStore {
     const topUndo = this.undoStack[undoCount - 1];
     const topRedo = this.redoStack[redoCount - 1];
     const hasCustomLayout = this.hooks.hasCustomLayout();
+    const words = HISTORY_WORDS[portalLanguage()];
     const baselineLabel =
       undoCount === 0 && hasCustomLayout
-        ? "Saved shift layout"
-        : "Initial shift layout";
+        ? words.savedLayout
+        : words.initialLayout;
     const entries: SimulatorHistoryTimelineEntry[] = [
       {
         index: 0,
@@ -265,7 +328,10 @@ export class SimulatorHistoryStore {
       }
       this.lastAction = {
         kind: "undo",
-        label: steps === 1 ? singleLabel : `${steps} steps`,
+        label:
+          steps === 1
+            ? singleLabel
+            : HISTORY_WORDS[portalLanguage()].steps(steps),
         timestamp: Date.now(),
       };
       this.refresh();
@@ -287,7 +353,10 @@ export class SimulatorHistoryStore {
     }
     this.lastAction = {
       kind: "redo",
-      label: steps === 1 ? lastAppliedLabel : `${steps} steps`,
+      label:
+        steps === 1
+          ? lastAppliedLabel
+          : HISTORY_WORDS[portalLanguage()].steps(steps),
       timestamp: Date.now(),
     };
     this.refresh();
@@ -300,7 +369,7 @@ export class SimulatorHistoryStore {
     this.redoStack.length = 0;
     this.lastAction = {
       kind: "clear",
-      label: "History cleared",
+      label: HISTORY_WORDS[portalLanguage()].cleared,
       timestamp: Date.now(),
     };
     this.refresh();
@@ -327,7 +396,7 @@ export class SimulatorHistoryStore {
     }
     this.lastAction = {
       kind: "reset",
-      label: "Reset to initial layout",
+      label: HISTORY_WORDS[portalLanguage()].resetLayout,
       timestamp: Date.now(),
     };
     this.refresh();

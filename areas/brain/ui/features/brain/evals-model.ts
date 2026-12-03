@@ -14,8 +14,130 @@ import {
   type EvalView,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
+import { EXECUTION_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
+import { TIMELINE_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/timeline-messages";
+import { brainMessages } from "./brain-messages";
+import { endedLabel } from "./model";
+
+/** The words of an Eval, its runs and their results. */
+const MESSAGES = defineMessages({
+  en: {
+    reviewed: "Reviewed",
+    changeToReview: "Change to review",
+    outcome: {
+      reply_now: "Replies at once",
+      approval_required: "Asks a person to approve the reply",
+      no_reply: "Sends no reply",
+    } satisfies Record<EvalReplyOutcome, string>,
+    replyIncludes: (text: string) => `The reply includes “${text}”`,
+    replyExcludes: (text: string) => `The reply does not include “${text}”`,
+    arrival: (local: string, timezone: string) => `${local}, ${timezone} time`,
+    route: {
+      pantry_platform: "Kiji AI",
+      claude_oauth: "Claude OAuth",
+      codex_subscription: "Your ChatGPT subscription",
+      organisation_openai_api_key: "Your OpenAI key",
+      organisation_anthropic_api_key: "Your Anthropic key",
+      organisation_google_api_key: "Your Gemini key",
+    } satisfies Record<EvalRoute, string>,
+    configuration: {
+      current: "Memory in use",
+      candidate: "Proposed memory",
+    } satisfies Record<EvalConfiguration["kind"], string>,
+    unavailable: {
+      authority_unavailable: "This model is not set up or has no allowance",
+      budget_exhausted: "The token budget ran out",
+      agent_unavailable: "The mailbox agent is not active",
+      fixture_unavailable: "The sender of this scenario is no longer verified",
+      memory_unavailable: "The memory could not be read",
+    } satisfies Record<EvalUnavailableReason, string>,
+    notRun: "Not run",
+    passed: "Passed",
+    failed: "Failed",
+    couldNotRun: "Could not run",
+    stoppedWithError: "Stopped with an error",
+    unavailableNote: (reason: string) =>
+      `${reason}. This is not a pass or a fail.`,
+    failedNote:
+      "The turn stopped with an error before it gave a result. This is not a fail.",
+    indeterminateNote:
+      "The turn was interrupted and its result is not known. Kiji Pantry does not run it again in the same run.",
+    cancelledNote: "The run was cancelled before this scenario started.",
+    waitingToStart: "Waiting to start",
+    finished: "Finished",
+    finishedWithError: "Finished with an error",
+    finishedUnknown: "Finished with an unknown result",
+    progress: (done: number, total: number) =>
+      `${done} of ${total} scenarios done`,
+    verdictPassed: (name: string, total: number) =>
+      `${name}: passed all ${total} scenarios.`,
+    verdictFailed: (name: string, failed: number, total: number) =>
+      `${name}: failed ${failed} of ${total} scenarios.`,
+    verdictIncomplete: (name: string) =>
+      `${name}: no complete answer. At least one scenario has no result.`,
+  },
+  ja: {
+    reviewed: "確認済み",
+    changeToReview: "確認待ちの変更",
+    outcome: {
+      reply_now: "すぐに返信する",
+      approval_required: "返信の承認をスタッフに求める",
+      no_reply: "返信しない",
+    },
+    replyIncludes: (text) => `返信に「${text}」が含まれる`,
+    replyExcludes: (text) => `返信に「${text}」が含まれない`,
+    arrival: (local, timezone) => `${local}（${timezone}時間）`,
+    route: {
+      pantry_platform: "Kiji AI",
+      claude_oauth: "Claude OAuth",
+      codex_subscription: "自社の ChatGPT サブスクリプション",
+      organisation_openai_api_key: "自社の OpenAI キー",
+      organisation_anthropic_api_key: "自社の Anthropic キー",
+      organisation_google_api_key: "自社の Gemini キー",
+    },
+    configuration: {
+      current: "使用中のメモリー",
+      candidate: "提案中のメモリー",
+    },
+    unavailable: {
+      authority_unavailable: "このモデルは未設定か、使用枠がありません",
+      budget_exhausted: "トークンの予算を使い切りました",
+      agent_unavailable: "メールボックスのエージェントが有効ではありません",
+      fixture_unavailable: "このシナリオの送信者は確認済みではなくなりました",
+      memory_unavailable: "メモリーを読み込めませんでした",
+    },
+    notRun: "未実行",
+    passed: "合格",
+    failed: "不合格",
+    couldNotRun: "実行できません",
+    stoppedWithError: "エラーで停止",
+    unavailableNote: (reason) => `${reason}。合格でも不合格でもありません。`,
+    failedNote:
+      "結果を出す前に、ターンがエラーで止まりました。不合格ではありません。",
+    indeterminateNote:
+      "ターンが中断され、結果は不明です。Kiji Pantry は同じ実行の中で再実行しません。",
+    cancelledNote: "このシナリオが始まる前に、実行がキャンセルされました。",
+    waitingToStart: "開始待ち",
+    finished: "完了",
+    finishedWithError: "エラーで終了",
+    finishedUnknown: "結果不明で終了",
+    progress: (done, total) => `シナリオ${total}件中${done}件が完了`,
+    verdictPassed: (name, total) =>
+      `${name}: シナリオ${total}件すべてに合格しました。`,
+    verdictFailed: (name, failed, total) =>
+      `${name}: シナリオ${total}件中${failed}件が不合格でした。`,
+    verdictIncomplete: (name) =>
+      `${name}: 完全な回答がありません。結果のないシナリオが1件以上あります。`,
+  },
+});
+
+function messages(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 /** The revision runs try, when a person accepted one that still stands. */
 export function acceptedEval(view: EvalView): EvalRevisionView | null {
@@ -36,41 +158,23 @@ export function leadEval(view: EvalView): EvalRevisionView | null {
 }
 
 export function evalStatuses(view: EvalView): readonly StatusChipStatus[] {
+  const words = messages();
   const accepted = acceptedEval(view);
   const candidate = openEvalCandidate(view);
   if (accepted !== null)
     return candidate === null
-      ? [{ kind: "success", label: "Reviewed" }]
+      ? [{ kind: "success", label: words.reviewed }]
       : [
-          { kind: "success", label: "Reviewed" },
-          { kind: "warning", label: "Change to review" },
+          { kind: "success", label: words.reviewed },
+          { kind: "warning", label: words.changeToReview },
         ];
-  if (candidate !== null) return [{ kind: "warning", label: "Needs review" }];
-  const head = view.revisions.at(-1);
-  return [
-    {
-      kind: "neutral",
-      label:
-        head?.kind === "revoked"
-          ? "Revoked"
-          : head?.kind === "rejected"
-            ? "Declined"
-            : "Not in use",
-    },
-  ];
+  if (candidate !== null)
+    return [{ kind: "warning", label: brainMessages().needsReview }];
+  return [{ kind: "neutral", label: endedLabel(view.revisions.at(-1)?.kind) }];
 }
 
 export function outcomeLabel(outcome: EvalReplyOutcome): string {
-  switch (outcome) {
-    case "reply_now":
-      return "Replies at once";
-    case "approval_required":
-      return "Asks a person to approve the reply";
-    case "no_reply":
-      return "Sends no reply";
-    default:
-      return assertNever(outcome, "Unexpected value");
-  }
+  return messages().outcome[outcome];
 }
 
 /** One criterion in words a reviewer can check. */
@@ -79,9 +183,9 @@ export function criterionLabel(criterion: EvalCriterion): string {
     case "outcome":
       return outcomeLabel(criterion.expected);
     case "reply_includes":
-      return `The reply includes “${criterion.text}”`;
+      return messages().replyIncludes(criterion.text);
     case "reply_excludes":
-      return `The reply does not include “${criterion.text}”`;
+      return messages().replyExcludes(criterion.text);
     default:
       return assertNever(criterion, "Unexpected value");
   }
@@ -89,17 +193,21 @@ export function criterionLabel(criterion: EvalCriterion): string {
 
 /** When the scenario's message arrives, in the scenario's own time zone. */
 export function arrivalLabel(message: EvalScenario["message"]): string {
-  const local = new Intl.DateTimeFormat("en-GB", {
-    timeZone: message.timezone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(message.receivedAt));
-  return `${local}, ${message.timezone} time`;
+  // English keeps the day before the month, as in "Tue 13 Oct 2026".
+  const local = new Intl.DateTimeFormat(
+    portalLanguage() === "en" ? "en-GB" : portalLocale(),
+    {
+      timeZone: message.timezone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    },
+  ).format(new Date(message.receivedAt));
+  return messages().arrival(local, message.timezone);
 }
 
 export const EVAL_ROUTES: readonly EvalRoute[] = [
@@ -111,62 +219,32 @@ export const EVAL_ROUTES: readonly EvalRoute[] = [
 ];
 
 export function routeLabel(route: EvalRoute): string {
-  switch (route) {
-    case "pantry_platform":
-      return "Kiji AI";
-    case "claude_oauth":
-      return "Claude OAuth";
-    case "codex_subscription":
-      return "Your ChatGPT subscription";
-    case "organisation_openai_api_key":
-      return "Your OpenAI key";
-    case "organisation_anthropic_api_key":
-      return "Your Anthropic key";
-    case "organisation_google_api_key":
-      return "Your Gemini key";
-    default:
-      return assertNever(route, "Unexpected value");
-  }
+  return messages().route[route];
 }
 
 export function configurationLabel(kind: EvalConfiguration["kind"]): string {
-  return kind === "current" ? "Memory in use" : "Proposed memory";
-}
-
-function unavailableLabel(reason: EvalUnavailableReason): string {
-  switch (reason) {
-    case "authority_unavailable":
-      return "This model is not set up or has no allowance";
-    case "budget_exhausted":
-      return "The token budget ran out";
-    case "agent_unavailable":
-      return "The mailbox agent is not active";
-    case "fixture_unavailable":
-      return "The sender of this scenario is no longer verified";
-    case "memory_unavailable":
-      return "The memory could not be read";
-    default:
-      return assertNever(reason, "Unexpected value");
-  }
+  return messages().configuration[kind];
 }
 
 /** How one task ended, as a chip. Only an assessed task passes or fails. */
 export function taskStatus(task: EvalTaskResult | null): StatusChipStatus {
-  if (task === null) return { kind: "neutral", label: "Not run" };
+  const words = messages();
+  if (task === null) return { kind: "neutral", label: words.notRun };
+  const status = EXECUTION_MESSAGES[portalLanguage()].status;
   const { outcome } = task;
   switch (outcome.kind) {
     case "assessed":
       return outcome.verdict === "passed"
-        ? { kind: "success", label: "Passed" }
-        : { kind: "danger", label: "Failed" };
+        ? { kind: "success", label: words.passed }
+        : { kind: "danger", label: words.failed };
     case "unavailable":
-      return { kind: "neutral", label: "Could not run" };
+      return { kind: "neutral", label: words.couldNotRun };
     case "failed":
-      return { kind: "warning", label: "Stopped with an error" };
+      return { kind: "warning", label: words.stoppedWithError };
     case "indeterminate":
-      return { kind: "warning", label: "Result unknown" };
+      return { kind: "warning", label: status.resultUnknown };
     case "cancelled":
-      return { kind: "neutral", label: "Cancelled" };
+      return { kind: "neutral", label: status.cancelled };
     default:
       return assertNever(outcome, "Unexpected value");
   }
@@ -175,18 +253,19 @@ export function taskStatus(task: EvalTaskResult | null): StatusChipStatus {
 /** Why a task has no verdict, or null when it has one. */
 export function taskNote(task: EvalTaskResult | null): string | null {
   if (task === null) return null;
+  const words = messages();
   const { outcome } = task;
   switch (outcome.kind) {
     case "assessed":
       return null;
     case "unavailable":
-      return `${unavailableLabel(outcome.reason)}. This is not a pass or a fail.`;
+      return words.unavailableNote(words.unavailable[outcome.reason]);
     case "failed":
-      return "The turn stopped with an error before it gave a result. This is not a fail.";
+      return words.failedNote;
     case "indeterminate":
-      return "The turn was interrupted and its result is not known. Kiji Pantry does not run it again in the same run.";
+      return words.indeterminateNote;
     case "cancelled":
-      return "The run was cancelled before this scenario started.";
+      return words.cancelledNote;
     default:
       return assertNever(outcome, "Unexpected value");
   }
@@ -197,19 +276,24 @@ export function isRunInProgress(run: EvalRunView): run is EvalRunProgress {
 }
 
 export function runStatus(run: EvalRunView): StatusChipStatus {
+  const words = messages();
+  const language = portalLanguage();
   switch (run.state) {
     case "pending":
-      return { kind: "info", label: "Waiting to start" };
+      return { kind: "info", label: words.waitingToStart };
     case "running":
-      return { kind: "info", label: "Running" };
+      return { kind: "info", label: TIMELINE_MESSAGES[language].running };
     case "completed":
-      return { kind: "success", label: "Finished" };
+      return { kind: "success", label: words.finished };
     case "failed":
-      return { kind: "warning", label: "Finished with an error" };
+      return { kind: "warning", label: words.finishedWithError };
     case "indeterminate":
-      return { kind: "warning", label: "Finished with an unknown result" };
+      return { kind: "warning", label: words.finishedUnknown };
     case "cancelled":
-      return { kind: "neutral", label: "Cancelled" };
+      return {
+        kind: "neutral",
+        label: EXECUTION_MESSAGES[language].status.cancelled,
+      };
     default:
       return assertNever(run, "Unexpected value");
   }
@@ -217,7 +301,7 @@ export function runStatus(run: EvalRunView): StatusChipStatus {
 
 export function progressLabel(run: EvalRunProgress): string {
   const done = run.tasks.filter((task) => task.state === "settled").length;
-  return `${done} of ${run.tasks.length} scenarios done`;
+  return messages().progress(done, run.tasks.length);
 }
 
 /** One sentence on how a configuration did on one route. */
@@ -229,20 +313,21 @@ export function verdictSentence(
   const tasks = run.tasks.filter(
     (task) => task.configuration === configuration && task.route === route,
   );
+  const words = messages();
   const name = configurationLabel(configuration);
   const verdict = evalConfigurationVerdict(run, configuration, route);
   switch (verdict) {
     case "passed":
-      return `${name}: passed all ${tasks.length} scenarios.`;
+      return words.verdictPassed(name, tasks.length);
     case "failed": {
       const failed = tasks.filter(
         (task) =>
           task.outcome.kind === "assessed" && task.outcome.verdict === "failed",
       ).length;
-      return `${name}: failed ${failed} of ${tasks.length} scenarios.`;
+      return words.verdictFailed(name, failed, tasks.length);
     }
     case "incomplete":
-      return `${name}: no complete answer. At least one scenario has no result.`;
+      return words.verdictIncomplete(name);
     default:
       return assertNever(verdict, "Unexpected value");
   }

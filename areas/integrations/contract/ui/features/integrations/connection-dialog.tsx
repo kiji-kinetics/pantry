@@ -1,5 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import {
   cancelDialog,
   closeDialog,
@@ -10,6 +11,16 @@ import {
   useDialogPresent,
   useHeldWhileClosed,
 } from "@kiji-kinetics/ui/dialog";
+
+const MESSAGES = defineMessages({
+  en: {
+    /** The name of the close button: "Close slack". */
+    close: (title: string) => `Close ${title.toLowerCase()}`,
+  },
+  ja: {
+    close: (title) => `${title}を閉じる`,
+  },
+});
 
 type ConnectionDialogProps = Readonly<{
   open: boolean;
@@ -23,6 +34,11 @@ type ConnectionDialogProps = Readonly<{
   className?: string;
   close: () => void;
   children: React.ReactNode;
+  /**
+   * The language of the sheet's own text: the caller passes `useLanguage()`.
+   * A contract reads no Portal state, so the sheet does not read it itself.
+   */
+  language: Language;
 }>;
 
 /**
@@ -67,7 +83,7 @@ export function ConnectionDialog(
       <button
         type="button"
         className="icon-button connection-dialog-close"
-        aria-label={`Close ${shown.title.toLowerCase()}`}
+        aria-label={MESSAGES[shown.language].close(shown.title)}
         onClick={props.close}
       >
         <X aria-hidden="true" size={18} />

@@ -139,7 +139,7 @@ it(
         })
       ).json(),
     );
-    expect(commerceActionTitle(card.verb)).toBe(
+    expect(commerceActionTitle(card.verb, "en")).toBe(
       "Change the checkout's payment methods",
     );
     if (card.details.kind !== "change_checkout_payment_routes")
@@ -219,7 +219,7 @@ it(
           {
             before,
             proposal: {
-              title: commerceActionTitle(card.verb),
+              title: commerceActionTitle(card.verb, "en"),
               after: card.details.after,
             },
             earlyExecute: early.status,

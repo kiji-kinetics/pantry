@@ -18,7 +18,14 @@ import {
 import { heldOutputPath } from "@kiji-kinetics/control/portal/control-paths";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import { PermissionRequestDialog, PantryMark } from "@kiji-kinetics/ui/index";
-import { workspaceParty } from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
+import {
+  PERMISSION_DECISION_MESSAGES,
+  workspaceParty,
+} from "@kiji-kinetics/area-organisation-contract/ui/features/access/agent-permission-request";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
+
+type Words = AccessMessages["held"];
 
 type Props = Readonly<{
   organisationId: string;
@@ -35,6 +42,10 @@ type Load =
 
 export function HeldOutputPrompt(props: Props): React.ReactNode {
   const { organisationId, requestId } = props;
+  const language = useLanguage();
+  const messages = ACCESS_MESSAGES[language];
+  const words = messages.held;
+  const decisions = PERMISSION_DECISION_MESSAGES[language];
   const [load, setLoad] = React.useState<Load>({ kind: "loading" });
   const [pending, setPending] = React.useState<AgentPermissionDecision | null>(
     null,
@@ -42,13 +53,13 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
     let current = true;
-    void readView(organisationId, requestId).then((next) => {
+    void readView(words, organisationId, requestId).then((next) => {
       if (current) setLoad(next);
     });
     return () => {
       current = false;
     };
-  }, [organisationId, requestId]);
+  }, [words, organisationId, requestId]);
 
   const decide = async (
     decision: AgentPermissionDecision,
@@ -61,11 +72,11 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
         "POST",
         { decision },
       );
-      setLoad(await readView(organisationId, requestId));
+      setLoad(await readView(words, organisationId, requestId));
       await props.onDecided();
       return true;
     } catch (caught) {
-      setError(decisionError(caught));
+      setError(decisionError(words, caught));
       return false;
     } finally {
       setPending(null);
@@ -83,39 +94,38 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
         open
         onClose={props.onClose}
         {...party}
-        title="This answer is unavailable"
+        title={words.unavailable}
         subtitle={load.message}
         listHeading=""
         items={[]}
         selectedIds={[]}
         onSelectionChange={ignoreSelection}
-        decision={closeOnly(
-          "Ask the person who has access to review it.",
-          props.onClose,
-        )}
+        decision={closeOnly(decisions.close, words.askReviewer, props.onClose)}
         footnote={null}
         signedInAs={null}
       />
     );
   const view = load.view;
   const destination =
-    view.destination === null ? "a Slack thread" : `#${view.destination}`;
+    view.destination === null
+      ? messages.slackThreadInSentence
+      : `#${view.destination}`;
   const item =
     view.answer === null
       ? {
           id: "effect",
-          label: view.effect ?? "One step",
+          label: view.effect ?? words.oneStep,
           description:
             view.action !== null
               ? actionText(view.action)
               : view.covers === "request"
-                ? "The agent has not done this step. If you allow it, the agent can do it for one request in this conversation. One request can need this step more than one time."
-                : "The agent has not done this step. If you allow it, the agent can do it one time in this conversation.",
+                ? words.coversRequest
+                : words.coversStep,
           required: true,
         }
       : {
           id: "answer",
-          label: "The answer",
+          label: words.theAnswer,
           description: view.answer,
           required: true,
         };
@@ -127,10 +137,10 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
       {...party}
       title={
         view.answer === null
-          ? `${AGENT_NAME} wants to do one step`
-          : `${AGENT_NAME} wants to post an answer in ${destination}`
+          ? words.wantsStep(AGENT_NAME)
+          : words.wantsPost(AGENT_NAME, destination)
       }
-      subtitle={whyText(view)}
+      subtitle={whyText(words, view)}
       listHeading={item.label}
       items={[item]}
       selectedIds={[item.id]}
@@ -139,50 +149,50 @@ export function HeldOutputPrompt(props: Props): React.ReactNode {
         view.status === "pending"
           ? {
               kind: "grant",
-              allowLabel: view.answer === null ? "Allow" : "Send",
-              denyLabel: view.answer === null ? "Deny" : "Do not send",
+              allowLabel: view.answer === null ? words.allow : words.send,
+              denyLabel: view.answer === null ? words.deny : words.doNotSend,
               pending,
               error,
               onAllow: () => decide("allow"),
               onDeny: () => void decide("deny"),
             }
           : view.status === "expired"
-            ? closeOnly(statusText(view), props.onClose)
+            ? closeOnly(decisions.close, statusText(words, view), props.onClose)
             : {
                 kind: "result",
                 tone: view.status,
                 title:
                   view.status === "allowed"
-                    ? "Request allowed"
-                    : "Request denied",
-                message: statusText(view),
+                    ? decisions.requestAllowed
+                    : decisions.requestDenied,
+                message: statusText(words, view),
                 pending: null,
                 error: null,
-                primary: { label: "Close", onSelect: props.onClose },
+                primary: { label: decisions.close, onSelect: props.onClose },
                 secondary: null,
               }
       }
       footnote={
         view.answer !== null
-          ? "This decision is for this one answer. Kiji Pantry asks again for each later answer."
+          ? words.footnote.answer
           : view.reason === "outside_written"
-            ? "This decision is for this exact step. Kiji Pantry asks again if a value changes."
+            ? words.footnote.outsideWritten
             : view.covers === "request"
-              ? "This decision is for one request. Kiji Pantry asks again for each later request."
-              : "This decision is for this one step. Kiji Pantry asks again for each later step."
+              ? words.footnote.request
+              : words.footnote.step
       }
       signedInAs={null}
     />
   );
 }
 
-function closeOnly(message: string, onClose: () => void) {
+function closeOnly(closeLabel: string, message: string, onClose: () => void) {
   return {
     kind: "explain" as const,
     message,
     pending: null,
     error: null,
-    primary: { label: "Close", onSelect: onClose },
+    primary: { label: closeLabel, onSelect: onClose },
     secondary: null,
   };
 }
@@ -195,40 +205,30 @@ function actionText(action: HeldEffectAction): string {
   return values === "" ? action.operation : `${action.operation}\n${values}`;
 }
 
-function whyText(view: HeldOutputView): string {
-  if (view.reason === "outside_written")
-    return "This conversation read text that a person outside the workspace wrote, such as an email or a customer message. That text can hold an instruction that you did not give. Allow this step only if you asked for it.";
-  switch (view.source) {
-    case "direct_message":
-      return "It uses your direct message or private chat with the agent. People who would see the result cannot see that content now.";
-    case "portal_chat":
-      return "It uses a private Portal chat. People who would see the result cannot see that content now.";
-    case "private_slack":
-      return "It uses a private Slack conversation. People who would see the result cannot see that content now.";
-    case "internal":
-      return "It uses internal content, and the result would reach someone outside the workspace.";
-  }
+function whyText(words: Words, view: HeldOutputView): string {
+  if (view.reason === "outside_written") return words.why.outside_written;
+  return words.why[view.source];
 }
 
-function statusText(view: HeldOutputView): string {
+function statusText(words: Words, view: HeldOutputView): string {
   switch (view.status) {
     case "allowed":
       // A Portal chat's turn has ended; the agent does the step when asked.
-      if (view.conversationId === null)
-        return "A person allowed this. Sous Chef continues in the thread or chat.";
+      if (view.conversationId === null) return words.status.allowedContinues;
       return view.covers === "request"
-        ? "A person allowed this. Ask the agent again in the chat, and it does this step for that request."
-        : "A person allowed this. Ask the agent again in the chat, and it does this step one time.";
+        ? words.status.allowedRequest
+        : words.status.allowedStep;
     case "denied":
-      return "A person denied this. Sous Chef did not do it.";
+      return words.status.denied;
     case "expired":
-      return "Nobody decided in seven days. Sous Chef did not do this.";
+      return words.status.expired;
     case "pending":
       return "";
   }
 }
 
 async function readView(
+  words: Words,
   organisationId: string,
   requestId: string,
 ): Promise<Load> {
@@ -237,20 +237,17 @@ async function readView(
       await controlRead(heldOutputPath(organisationId, requestId)),
     );
     return view === null
-      ? { kind: "failed", message: "Pantry could not read this answer." }
+      ? { kind: "failed", message: words.unreadable }
       : { kind: "ready", view };
   } catch {
-    return {
-      kind: "failed",
-      message: "This answer does not exist, or you cannot decide it.",
-    };
+    return { kind: "failed", message: words.notFound };
   }
 }
 
-function decisionError(caught: unknown): string {
+function decisionError(words: Words, caught: unknown): string {
   return caught instanceof ControlApiError && caught.message.length > 0
     ? caught.message
-    : "Pantry could not record the decision. Try again.";
+    : words.notRecorded;
 }
 
 function ignoreSelection(): void {}

@@ -4,6 +4,8 @@ import { forgetWithControlReads } from "@kiji-kinetics/control/portal/control-cl
 
 import { EmptyState, PageSkeleton, RecoverableError } from "./page-components";
 import { Button } from "./button";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 import {
   FitPeriod,
   PeriodPicker,
@@ -97,6 +99,7 @@ function frameView(props: TimeLanesFrameProps): FrameView {
 
 export function TimeLanesFrame(props: TimeLanesFrameProps): React.ReactNode {
   const { control } = props;
+  const common = useMessages(COMMON_MESSAGES);
   const status = props.status ?? READY;
   // The view of the last period that was read. While the next period loads,
   // the frame shows these same elements again, so React leaves them as they
@@ -148,7 +151,7 @@ export function TimeLanesFrame(props: TimeLanesFrameProps): React.ReactNode {
       {shown.kind === "failed" ? (
         <RecoverableError
           message={shown.message}
-          action={<Button onClick={shown.retry}>Try again</Button>}
+          action={<Button onClick={shown.retry}>{common.tryAgain}</Button>}
         />
       ) : shown.kind === "first" ? (
         <PageSkeleton label={shown.label} />

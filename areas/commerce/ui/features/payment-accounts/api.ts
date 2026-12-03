@@ -12,6 +12,9 @@ import {
   parseStripeAccount,
   unexpected,
 } from "@kiji-kinetics/control-api/portal/payment-accounts";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { shopErrorText } from "../shop-errors";
+import { PAYMENT_ACCOUNT_MESSAGES } from "./payment-account-messages";
 
 function accountsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/payment-accounts`;
@@ -96,21 +99,22 @@ export function paymentAccountErrorMessage(
       ? error.details
       : null;
   const code = typeof details?.error === "string" ? details.error : null;
+  const text = PAYMENT_ACCOUNT_MESSAGES[portalLanguage()].errors;
   switch (code) {
     case "payment_account_refused":
-      return `${provider} refused this account for the shop.`;
+      return text.refused(provider);
     case "komoju_account_invalid":
       // Commerce names the field of a refusal, never its value.
       return typeof details?.detail === "string"
-        ? `Check the KOMOJU details: ${details.detail}.`
-        : "Check the KOMOJU details.";
+        ? text.komojuField(details.detail)
+        : text.komojuInvalid;
     case "organisation_role_insufficient":
-      return `Only an owner or an admin can change the ${provider} account.`;
+      return text.ownerOnly(provider);
     case "stripe_onboarding_invalid":
-      return "Choose the country of the business.";
+      return text.chooseCountry;
     case "commerce_binding_missing":
-      return "This workspace has no shop yet.";
+      return shopErrorText().noShop;
     default:
-      return "Pantry could not reach the shop. Try again.";
+      return shopErrorText().unreachable;
   }
 }

@@ -24,6 +24,9 @@ import {
   photoByNameWords,
   usePagePhotos,
 } from "@kiji-kinetics/ui/product-photos";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import "./workflow-catalog.css";
 
 /** A view that the Workflow catalog opens in the production workspace. */
@@ -48,13 +51,8 @@ export type CatalogSection =
 /** What a workflow is for: a drink, a bake, a robot move, or a shift. */
 type CatalogKind = "drink" | "bake" | "robot" | "shift";
 
-/** The kinds in the order of the catalog: the name of each filter and group. */
-const KINDS: readonly Readonly<{ kind: CatalogKind; label: string }>[] = [
-  { kind: "drink", label: "Drinks" },
-  { kind: "bake", label: "Bakes" },
-  { kind: "robot", label: "Robots" },
-  { kind: "shift", label: "Shifts" },
-];
+/** The kinds in the order of the catalog. */
+const KINDS: readonly CatalogKind[] = ["drink", "bake", "robot", "shift"];
 
 type CatalogEntry = Readonly<{
   kind: CatalogKind;
@@ -65,16 +63,223 @@ type CatalogEntry = Readonly<{
    * shows the photo of the first product whose name holds one, or the icon.
    */
   product?: readonly string[];
+}>;
+
+/** The text of a row. */
+type EntryText = Readonly<{
   name: string;
   /** One line under the name: what the workflow does. */
   does: string;
   /** A short note at the end of the row: the main equipment. */
   kit?: string;
   /** The tag of a shift row, which tells a loop, a shift and the saved runs apart. */
-  tag?: "Loop" | "Shift" | "Saved";
+  tag?: string;
 }>;
 
 type CatalogEntryId = CatalogSection | "financier-morning";
+
+const MESSAGES = defineMessages({
+  en: {
+    kinds: {
+      drink: "Drinks",
+      bake: "Bakes",
+      robot: "Robots",
+      shift: "Shifts",
+    } satisfies Record<CatalogKind, string>,
+    all: "All",
+    workflowKinds: "Workflow kinds",
+    workflows: (count: number) =>
+      count === 1 ? "1 workflow" : `${count} workflows`,
+    entries: {
+      siphon: {
+        name: "Siphon coffee",
+        does: "Brew a siphon coffee",
+        kit: "Hario ECA-3-B",
+      },
+      "pour-over": {
+        name: "Pour-over",
+        does: "A robot pours a filter coffee",
+        kit: "FR10 · kettle",
+      },
+      espresso: {
+        name: "Espresso",
+        does: "Pull an espresso for each order",
+        kit: "Linea Classic S",
+      },
+      latte: {
+        name: "Caffe latte",
+        does: "Steam the milk and pour a latte",
+        kit: "FR10 · steam wand",
+      },
+      "black-sesame": {
+        name: "Black sesame milk",
+        does: "Grind, blend and serve twelve drinks",
+        kit: "WSG60 · Vitamix",
+      },
+      "ginger-tea": {
+        name: "Ginger tea and milk tea",
+        does: "Make ginger tea and milk tea in two pans",
+        kit: "FR10 · two pans",
+      },
+      "financier-batter": {
+        name: "Financier batter",
+        does: "Weigh and mix the batter",
+        kit: "Hob · scale · mixer",
+      },
+      "financier-bake": {
+        name: "Financier bake",
+        does: "Fill the moulds and bake a tray",
+        kit: "Matsunaga 8P",
+      },
+      "financier-pack": {
+        name: "Financier pack",
+        does: "Cool the financiers and pack a gift box",
+        kit: "Wire grid",
+      },
+      "pastry-bench": {
+        name: "Pie pastry",
+        does: "Make shortcrust pies with a puff lid",
+      },
+      "rehearsal-production": {
+        name: "Robot tray rehearsal",
+        does: "A robot moves a tray from rack to rack",
+      },
+      "spanner-oven-cobot": {
+        name: "Spanner-oven cobot (MBCO-4ME)",
+        does: "A robot moves a tray from oven to rack",
+        kit: "3 robot models",
+      },
+      "appliance-rehearsals": {
+        name: "Appliance rehearsals",
+        does: "Practise doses and cup handling",
+        kit: "Linea · Eagle One",
+      },
+      "financier-morning": {
+        tag: "Shift",
+        name: "Financier morning",
+        does: "Batter to vitrine refill",
+      },
+      "active-production": {
+        tag: "Loop",
+        name: "Financier batches with robot",
+        does: "Three batches with robot handoffs",
+      },
+      "cafe-shift": {
+        tag: "Shift",
+        name: "Café shift",
+        does: "Financiers and espresso · 2 robots",
+      },
+      "shared-runs": {
+        tag: "Saved",
+        name: "Shared production runs",
+        does: "Open or compare saved runs",
+      },
+    } satisfies Record<CatalogEntryId, EntryText> as Readonly<
+      Record<CatalogEntryId, EntryText>
+    >,
+  },
+  ja: {
+    kinds: {
+      drink: "ドリンク",
+      bake: "焼き菓子",
+      robot: "ロボット",
+      shift: "シフト",
+    },
+    all: "すべて",
+    workflowKinds: "ワークフローの種類",
+    workflows: (count) => `${count}件のワークフロー`,
+    entries: {
+      siphon: {
+        name: "サイフォンコーヒー",
+        does: "サイフォンでコーヒーを淹れます",
+        kit: "Hario ECA-3-B",
+      },
+      "pour-over": {
+        name: "ハンドドリップ",
+        does: "ロボットがドリップコーヒーを淹れます",
+        kit: "FR10 · ケトル",
+      },
+      espresso: {
+        name: "エスプレッソ",
+        does: "注文ごとにエスプレッソを抽出します",
+        kit: "Linea Classic S",
+      },
+      latte: {
+        name: "カフェラテ",
+        does: "ミルクをスチームしてラテを注ぎます",
+        kit: "FR10 · スチームノズル",
+      },
+      "black-sesame": {
+        name: "黒ごまミルク",
+        does: "挽いて混ぜ、12杯を提供します",
+        kit: "WSG60 · Vitamix",
+      },
+      "ginger-tea": {
+        name: "ジンジャーティーとミルクティー",
+        does: "2つの鍋でジンジャーティーとミルクティーを作ります",
+        kit: "FR10 · 鍋2つ",
+      },
+      "financier-batter": {
+        name: "フィナンシェ生地",
+        does: "材料を計量して生地を混ぜます",
+        kit: "IH コンロ · はかり · ミキサー",
+      },
+      "financier-bake": {
+        name: "フィナンシェの焼成",
+        does: "型に生地を入れて天板1枚を焼きます",
+        kit: "Matsunaga 8P",
+      },
+      "financier-pack": {
+        name: "フィナンシェの包装",
+        does: "フィナンシェを冷まし、ギフトボックスに詰めます",
+        kit: "冷却網",
+      },
+      "pastry-bench": {
+        name: "パイ生地",
+        does: "練りパイ生地に折りパイのふたをしたパイを作ります",
+      },
+      "rehearsal-production": {
+        name: "ロボットの天板リハーサル",
+        does: "ロボットが天板をラックからラックへ移します",
+      },
+      "spanner-oven-cobot": {
+        name: "Spanner オーブンの協働ロボット (MBCO-4ME)",
+        does: "ロボットが天板をオーブンからラックへ移します",
+        kit: "ロボット3機種",
+      },
+      "appliance-rehearsals": {
+        name: "機器のリハーサル",
+        does: "抽出量とカップの扱いを練習します",
+        kit: "Linea · Eagle One",
+      },
+      "financier-morning": {
+        tag: "シフト",
+        name: "フィナンシェの朝シフト",
+        does: "生地づくりからショーケースの補充まで",
+      },
+      "active-production": {
+        tag: "ループ",
+        name: "ロボットとフィナンシェのバッチ",
+        does: "ロボットの受け渡しがある3バッチ",
+      },
+      "cafe-shift": {
+        tag: "シフト",
+        name: "カフェのシフト",
+        does: "フィナンシェとエスプレッソ · ロボット2台",
+      },
+      "shared-runs": {
+        tag: "保存済み",
+        name: "共有した製造の実行",
+        does: "保存した実行を開くか比較します",
+      },
+    },
+  },
+});
+
+/** The name of a workflow of the catalog, in a language. */
+export function catalogName(id: CatalogEntryId, language: Language): string {
+  return MESSAGES[language].entries[id].name;
+}
 
 /**
  * Each workflow of the catalog: its name, which the production workspace also
@@ -86,128 +291,79 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "drink",
     icon: FlaskConical,
     product: ["siphon"],
-    name: "Siphon coffee",
-    does: "Brew a siphon coffee",
-    kit: "Hario ECA-3-B",
   },
   "pour-over": {
     kind: "drink",
     icon: Droplets,
     product: ["pour-over", "pour over", "drip"],
-    name: "Pour-over",
-    does: "A robot pours a filter coffee",
-    kit: "FR10 · kettle",
   },
   espresso: {
     kind: "drink",
     icon: Coffee,
     product: ["espresso"],
-    name: "Espresso",
-    does: "Pull an espresso for each order",
-    kit: "Linea Classic S",
   },
   latte: {
     kind: "drink",
     icon: Milk,
     product: ["caffe latte", "latte"],
-    name: "Caffe latte",
-    does: "Steam the milk and pour a latte",
-    kit: "FR10 · steam wand",
   },
   "black-sesame": {
     kind: "drink",
     icon: Blend,
     product: ["black sesame latte", "black sesame milk", "sesame latte"],
-    name: "Black sesame milk",
-    does: "Grind, blend and serve twelve drinks",
-    kit: "WSG60 · Vitamix",
   },
   "ginger-tea": {
     kind: "drink",
     icon: Leaf,
     product: ["ginger tea", "ginger latte", "milk tea"],
-    name: "Ginger tea and milk tea",
-    does: "Make ginger tea and milk tea in two pans",
-    kit: "FR10 · two pans",
   },
   "financier-batter": {
     kind: "bake",
     icon: CookingPot,
     product: ["hazelnut financier", "financier"],
-    name: "Financier batter",
-    does: "Weigh and mix the batter",
-    kit: "Hob · scale · mixer",
   },
   "financier-bake": {
     kind: "bake",
     icon: Flame,
     product: ["hazelnut financier", "financier"],
-    name: "Financier bake",
-    does: "Fill the moulds and bake a tray",
-    kit: "Matsunaga 8P",
   },
   "financier-pack": {
     kind: "bake",
     icon: Gift,
     product: ["hazelnut financier", "financier"],
-    name: "Financier pack",
-    does: "Cool the financiers and pack a gift box",
-    kit: "Wire grid",
   },
   "pastry-bench": {
     kind: "bake",
     icon: Croissant,
     product: ["pie"],
-    name: "Pie pastry",
-    does: "Make shortcrust pies with a puff lid",
   },
   "rehearsal-production": {
     kind: "robot",
     icon: Bot,
-    name: "Robot tray rehearsal",
-    does: "A robot moves a tray from rack to rack",
   },
   "spanner-oven-cobot": {
     kind: "robot",
     icon: Wrench,
-    name: "Spanner-oven cobot (MBCO-4ME)",
-    does: "A robot moves a tray from oven to rack",
-    kit: "3 robot models",
   },
   "appliance-rehearsals": {
     kind: "robot",
     icon: Gauge,
-    name: "Appliance rehearsals",
-    does: "Practise doses and cup handling",
-    kit: "Linea · Eagle One",
   },
   "financier-morning": {
     kind: "shift",
     icon: Sunrise,
-    tag: "Shift",
-    name: "Financier morning",
-    does: "Batter to vitrine refill",
   },
   "active-production": {
     kind: "shift",
     icon: Repeat,
-    tag: "Loop",
-    name: "Financier batches with robot",
-    does: "Three batches with robot handoffs",
   },
   "cafe-shift": {
     kind: "shift",
     icon: Store,
-    tag: "Shift",
-    name: "Café shift",
-    does: "Financiers and espresso · 2 robots",
   },
   "shared-runs": {
     kind: "shift",
     icon: FolderOpen,
-    tag: "Saved",
-    name: "Shared production runs",
-    does: "Open or compare saved runs",
   },
 };
 
@@ -234,14 +390,17 @@ export function workspaceTitle(
   section: CatalogSection | null,
   rehearsal: boolean,
 ): string {
+  const language = portalLanguage();
   if (
     section === null ||
     section === "active-production" ||
     section === "rehearsal-production"
   )
-    return CATALOG[rehearsal ? "rehearsal-production" : "active-production"]
-      .name;
-  return CATALOG[section].name;
+    return catalogName(
+      rehearsal ? "rehearsal-production" : "active-production",
+      language,
+    );
+  return catalogName(section, language);
 }
 
 /** One row of the catalog: the workflow, a fact that the caller knows, and what the row opens. */
@@ -262,6 +421,7 @@ export type CatalogRow = Readonly<{
 export function WorkflowCatalog(
   props: Readonly<{ rows: readonly CatalogRow[] }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [kind, setKind] = React.useState<CatalogKind | "all">("all");
   const headingPrefix = React.useId();
   return (
@@ -269,39 +429,39 @@ export function WorkflowCatalog(
       <div
         className="workflow-catalog-filters"
         role="group"
-        aria-label="Workflow kinds"
+        aria-label={messages.workflowKinds}
       >
         <CatalogFilter
-          label="All"
+          label={messages.all}
           count={props.rows.length}
           pressed={kind === "all"}
           select={() => setKind("all")}
         />
         {KINDS.map((group) => {
-          const count = rowsOfKind(props.rows, group.kind).length;
+          const count = rowsOfKind(props.rows, group).length;
           return count === 0 ? null : (
             <CatalogFilter
-              key={group.kind}
-              label={group.label}
+              key={group}
+              label={messages.kinds[group]}
               count={count}
-              pressed={kind === group.kind}
-              select={() => setKind(group.kind)}
+              pressed={kind === group}
+              select={() => setKind(group)}
             />
           );
         })}
       </div>
-      {KINDS.filter((group) => kind === "all" || group.kind === kind).map(
+      {KINDS.filter((group) => kind === "all" || group === kind).map(
         (group) => {
-          const rows = rowsOfKind(props.rows, group.kind);
+          const rows = rowsOfKind(props.rows, group);
           if (rows.length === 0) return null;
-          const headingId = `${headingPrefix}-${group.kind}`;
+          const headingId = `${headingPrefix}-${group}`;
           return (
             <section
-              key={group.kind}
+              key={group}
               className="workflow-catalog-group"
               aria-labelledby={headingId}
             >
-              <h4 id={headingId}>{group.label}</h4>
+              <h4 id={headingId}>{messages.kinds[group]}</h4>
               <CatalogRows rows={rows} />
             </section>
           );
@@ -327,15 +487,14 @@ function CatalogFilter(
   }>,
 ): React.ReactNode {
   // A screen reader hears "Drinks 6 workflows", not "Drinks 6".
+  const messages = useMessages(MESSAGES);
   return (
     <button type="button" aria-pressed={props.pressed} onClick={props.select}>
       {props.label}{" "}
       <span className="workflow-catalog-count" aria-hidden="true">
         {props.count}
       </span>
-      <span className="visually-hidden">
-        {props.count === 1 ? "1 workflow" : `${props.count} workflows`}
-      </span>
+      <span className="visually-hidden">{messages.workflows(props.count)}</span>
     </button>
   );
 }
@@ -343,10 +502,12 @@ function CatalogFilter(
 function CatalogRows(
   props: Readonly<{ rows: readonly CatalogRow[] }>,
 ): React.ReactNode {
+  const entries = useMessages(MESSAGES).entries;
   return (
     <ul className="workflow-catalog-rows">
       {props.rows.map((row) => {
         const entry = CATALOG[row.id];
+        const text = entries[row.id];
         return (
           <li key={row.id}>
             <button
@@ -357,14 +518,14 @@ function CatalogRows(
               {/* The name comes first for a screen reader and for a journey
                   that finds the row by the start of its name. */}
               <span className="workflow-catalog-name">
-                <strong>{entry.name}</strong>
-                <span>{row.fact ?? entry.does}</span>
+                <strong>{text.name}</strong>
+                <span>{row.fact ?? text.does}</span>
               </span>
               <CatalogPicture entry={entry} />
-              {entry.tag !== undefined ? (
-                <span className="workflow-catalog-tag">{entry.tag}</span>
-              ) : entry.kit !== undefined ? (
-                <span className="workflow-catalog-kit">{entry.kit}</span>
+              {text.tag !== undefined ? (
+                <span className="workflow-catalog-tag">{text.tag}</span>
+              ) : text.kit !== undefined ? (
+                <span className="workflow-catalog-kit">{text.kit}</span>
               ) : null}
               <ChevronRight size={16} aria-hidden="true" />
             </button>

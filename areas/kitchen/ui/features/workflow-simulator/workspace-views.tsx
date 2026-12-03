@@ -1,4 +1,15 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const VIEWS_TEXT = defineMessages({
+  en: { loading: "Loading the recipe view…" },
+  ja: { loading: "レシピの表示を読み込み中…" },
+});
+
+function RecipeViewLoading(): React.ReactNode {
+  return <p role="status">{useMessages(VIEWS_TEXT).loading}</p>;
+}
 
 /**
  * The recipe views and scenes of the production workspace, each loaded when
@@ -8,7 +19,7 @@ import React from "react";
  */
 function lazyView<Props extends object>(
   load: () => Promise<React.ComponentType<Props>>,
-  fallback: React.ReactNode = <p role="status">Loading the recipe view…</p>,
+  fallback: React.ReactNode = <RecipeViewLoading />,
 ): React.FunctionComponent<Props> {
   const Loaded = React.lazy(async () => ({ default: await load() }));
   function View(props: Props): React.ReactNode {

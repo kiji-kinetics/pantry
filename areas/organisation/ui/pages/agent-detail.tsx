@@ -19,22 +19,13 @@ import {
   type AgentRevisionLoader,
 } from "./agent-documents";
 import {
-  AGENT_CAPABILITIES,
   activateAgentSteps,
   activeInstallationsForDefinition,
   agentCueBindings,
   agentScheduleBindings,
   areaById,
   attachedSkillRefs,
-  buildCapabilityChoice,
-  capabilityLabel,
-  CapabilityChoices,
-  CUE_CHOICES,
-  cueEventLabel,
-  humanizeIdentifier,
   installationsForDefinition,
-  lifecycleChip,
-  MutationFeedback,
   openProposalsForDefinition,
   skillById,
   readFormList,
@@ -44,9 +35,201 @@ import {
   type AgentOperationStep,
   type AgentOperationSubmitter,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
-import type { AgentSkillRef, ScheduleWeekday } from "@kiji-kinetics/control-api";
+import type { AgentSkillRef } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import {
+  formatLifecycle,
+  humanizeIdentifier,
+} from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import {
+  ActiveAreaField,
+  AGENT_MESSAGES,
+  agentCapabilities,
+  agentMessages,
+  buildCapabilityChoice,
+  capabilityLabel,
+  CapabilityChoices,
+  cueChoices,
+  cueTriggerWithSource,
+  lifecycleChip,
+  MutationFeedback,
+  scheduleSpecLabel,
+} from "./agent-console-parts";
 import "./agent-detail.css";
 import "./agent-rows.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    allAgents: "All agents",
+    suggestedChanges: "Suggested changes",
+    assigned: (areas: string) => `Assigned: ${areas}`,
+    noArea: "no area",
+    instructionUpdate: "Instruction update",
+    skillUpdate: (skill: string) => `Skill update for ${skill}`,
+    aSkill: "a skill",
+    suggestedComparison: "Suggested change compared with the current text",
+    acceptAndPublish: "Accept and publish",
+    dismiss: "Dismiss",
+    waitingForDecision: "Waiting for an owner or admin to decide.",
+    publishInstructions: "Publish instructions",
+    versions: "Versions",
+    published: "Published",
+    version: (revision: number) => `Version ${revision}`,
+    thisAssignment: "This assignment",
+    updateAvailable: "Update available",
+    ownerActivates: "An owner or admin can activate the published version.",
+    activateUpdate: "Activate update",
+    skills: "Skills",
+    noSkillsAttached: "No skills attached yet.",
+    skill: "Skill",
+    attachSkill: "Attach skill",
+    remove: "Remove",
+    toolsAndAccess: "Tools and access",
+    saveRequestedPermissions: "Save requested permissions",
+    requestsNoPermissions: "This agent requests no permissions.",
+    assignments: "Assignments",
+    noAssignments: "No assignments yet.",
+    noResponsibility: "No responsibility recorded.",
+    notGranted: (capability: string) => `${capability}: not granted`,
+    assignThisAgent: "Assign this agent",
+    publishedScope: "Published responsibility scope",
+    responsibility: "Responsibility",
+    assignAgent: "Assign agent",
+    agentAssigned: "Agent assigned.",
+    triggers: "Triggers",
+    addTrigger: "Add trigger",
+    noAutomaticTriggers: "No automatic triggers.",
+    assignBeforeTriggers: "Assign this agent before adding triggers.",
+    whenShouldRun: "When should the agent run?",
+    triggerKind: {
+      signal: "When a signal arrives",
+      schedule: "On a schedule",
+    },
+    runNow: "Run now",
+    assignBeforeRun: "Assign this agent before you run it.",
+    sessionBudget: (tokens: string) =>
+      `The session budget of ${tokens} tokens applies.`,
+    workspaceBudget: "The workspace policy budget applies.",
+    whatShouldRunDo: "What should this run do?",
+    off: "Off",
+    turnOff: "Turn off",
+    turnOn: "Turn on",
+    signal: "Signal",
+    whenItFires: "When it fires (optional)",
+    signalPlaceholder:
+      "Extra instructions for this trigger. Leave empty to use the built-in objective.",
+    addSignalTrigger: "Add signal trigger",
+    cadence: "Cadence",
+    cadences: { hourly: "Hourly", daily: "Daily", weekly: "Weekly" },
+    minuteOfHour: "Minute of each hour",
+    dayOfWeek: "Day of week",
+    timeOfDay: "Time of day",
+    timezone: "Timezone",
+    schedulePlaceholder:
+      "What this agent should do on each run. Leave empty for a general review.",
+    addSchedule: "Add schedule",
+    assignment: "Assignment",
+    limits: "Limits",
+    assignToConfigureLimits: "Assign this agent to configure limits.",
+    usesWorkspaceBudget: "uses the workspace policy budget.",
+    tokensPerSession: (tokens: string) => `${tokens} tokens per session.`,
+    maxTokensPerSession: (area: string) => `Max tokens per session: ${area}`,
+    saveBudget: "Save budget",
+  },
+  ja: {
+    allAgents: "すべてのエージェント",
+    suggestedChanges: "変更の提案",
+    assigned: (areas) => `割り当て先: ${areas}`,
+    noArea: "エリアなし",
+    instructionUpdate: "指示の更新",
+    skillUpdate: (skill) => `${skill} の更新`,
+    aSkill: "スキル",
+    suggestedComparison: "提案された変更と現在のテキストの比較",
+    acceptAndPublish: "受け入れて公開",
+    dismiss: "却下",
+    waitingForDecision: "オーナーまたは管理者の判断を待っています。",
+    publishInstructions: "指示を公開",
+    versions: "バージョン",
+    published: "公開済み",
+    version: (revision) => `バージョン ${revision}`,
+    thisAssignment: "この割り当て",
+    updateAvailable: "更新あり",
+    ownerActivates:
+      "公開済みのバージョンを有効にできるのは、オーナーまたは管理者です。",
+    activateUpdate: "更新を有効にする",
+    skills: "スキル",
+    noSkillsAttached: "追加したスキルはまだありません。",
+    skill: "スキル",
+    attachSkill: "スキルを追加",
+    remove: "削除",
+    toolsAndAccess: "ツールとアクセス",
+    saveRequestedPermissions: "求める権限を保存",
+    requestsNoPermissions: "このエージェントが求める権限はありません。",
+    assignments: "割り当て",
+    noAssignments: "割り当てはまだありません。",
+    noResponsibility: "担当の記録はありません。",
+    notGranted: (capability) => `${capability}: 未付与`,
+    assignThisAgent: "このエージェントを割り当てる",
+    publishedScope: "公開済みの担当範囲",
+    responsibility: "担当",
+    assignAgent: "エージェントを割り当てる",
+    agentAssigned: "エージェントを割り当てました。",
+    triggers: "トリガー",
+    addTrigger: "トリガーを追加",
+    noAutomaticTriggers: "自動のトリガーはありません。",
+    assignBeforeTriggers:
+      "トリガーを追加する前に、このエージェントを割り当ててください。",
+    whenShouldRun: "エージェントはいつ動きますか？",
+    triggerKind: {
+      signal: "シグナルが届いたとき",
+      schedule: "スケジュールで",
+    },
+    runNow: "今すぐ実行",
+    assignBeforeRun: "実行する前に、このエージェントを割り当ててください。",
+    sessionBudget: (tokens) =>
+      `セッションの予算 ${tokens} トークンが適用されます。`,
+    workspaceBudget: "ワークスペースのポリシーの予算が適用されます。",
+    whatShouldRunDo: "この実行で何をしますか？",
+    off: "オフ",
+    turnOff: "オフにする",
+    turnOn: "オンにする",
+    signal: "シグナル",
+    whenItFires: "動いたときの指示（任意）",
+    signalPlaceholder:
+      "このトリガー用の追加の指示です。空のままにすると、組み込みの目的を使います。",
+    addSignalTrigger: "シグナルのトリガーを追加",
+    cadence: "頻度",
+    cadences: { hourly: "毎時", daily: "毎日", weekly: "毎週" },
+    minuteOfHour: "毎時の分",
+    dayOfWeek: "曜日",
+    timeOfDay: "時刻",
+    timezone: "タイムゾーン",
+    schedulePlaceholder:
+      "各実行でこのエージェントが行うことです。空のままにすると、全体の確認をします。",
+    addSchedule: "スケジュールを追加",
+    assignment: "割り当て",
+    limits: "上限",
+    assignToConfigureLimits:
+      "上限を設定するには、このエージェントを割り当ててください。",
+    usesWorkspaceBudget: "ワークスペースのポリシーの予算を使います。",
+    tokensPerSession: (tokens) => `1セッションあたり ${tokens} トークン。`,
+    maxTokensPerSession: (area) => `1セッションの最大トークン数: ${area}`,
+    saveBudget: "予算を保存",
+  },
+});
+
+type DetailMessages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component, such as a row's labels. */
+function currentMessages(): DetailMessages {
+  return MESSAGES[portalLanguage()];
+}
+
+function formatTokens(tokens: number): string {
+  return tokens.toLocaleString(portalLocale());
+}
 
 type AgentDetailProps = {
   readonly snapshot: AgentOperationsSnapshot;
@@ -86,7 +269,7 @@ type SectionProps = AgentDetailProps & { readonly busy: boolean };
 function activateDetailAgent(props: SectionProps): void {
   void props.run(
     `activate:${props.definition.agentDefinitionId}`,
-    `${props.definition.displayName} is active.`,
+    agentMessages().isActive(props.definition.displayName),
     props.snapshot,
     activateAgentSteps(() => props.definition),
     null,
@@ -94,6 +277,8 @@ function activateDetailAgent(props: SectionProps): void {
 }
 
 function AgentDetailHeading(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   const installations = installationsForDefinition(
     props.snapshot,
     props.definition.agentDefinitionId,
@@ -106,7 +291,7 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
         onClick={props.onBack}
       >
         <ArrowLeft aria-hidden="true" size={16} />
-        All agents
+        {messages.allAgents}
       </button>
       <div className="agent-detail-title">
         <h2>{props.definition.displayName}</h2>
@@ -118,7 +303,7 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
             <StatusChip status={lifecycleChip(props.definition.lifecycle)} />
           )}
           {installations.length === 0 ? (
-            <StatusChip status={{ kind: "warning", label: "Not active" }} />
+            <StatusChip status={{ kind: "warning", label: agent.notActive }} />
           ) : (
             installations.map(renderInstallationChip.bind(null, props.snapshot))
           )}
@@ -135,7 +320,7 @@ function AgentDetailHeading(props: SectionProps): React.ReactNode {
             disabled={props.busy}
             onClick={activateDetailAgent.bind(null, props)}
           >
-            Activate {props.definition.displayName}
+            {agent.activate(props.definition.displayName)}
           </Button>
           <MutationFeedback
             mutation={props.mutation}
@@ -155,6 +340,7 @@ function roleLabel(role: string): string {
 
 /** The changes that the agent suggested. Nothing changes until one is accepted. */
 function ProposalsSection(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const proposals = openProposalsForDefinition(
     props.snapshot,
     props.definition,
@@ -162,9 +348,9 @@ function ProposalsSection(props: SectionProps): React.ReactNode {
   if (proposals.length === 0) return null;
   return (
     <section className="agent-section" aria-labelledby="agent-proposals-title">
-      <h3 id="agent-proposals-title">Suggested changes</h3>
+      <h3 id="agent-proposals-title">{messages.suggestedChanges}</h3>
       <div className="commerce-list">
-        {proposals.map((proposal) => renderProposal(proposal, props))}
+        {proposals.map((proposal) => renderProposal(proposal, props, messages))}
       </div>
     </section>
   );
@@ -180,10 +366,10 @@ function renderInstallationChip(
       key={installation.installationId}
       status={
         installation.lifecycle === "active"
-          ? { kind: "success", label: `Assigned: ${areaNames}` }
+          ? { kind: "success", label: currentMessages().assigned(areaNames) }
           : {
               kind: "neutral",
-              label: `${humanizeIdentifier(installation.lifecycle)}: ${areaNames}`,
+              label: `${lifecycleName(installation.lifecycle)}: ${areaNames}`,
             }
       }
     />
@@ -199,18 +385,29 @@ function installationAreaNames(
       areaById(snapshot, assignment.areaId)?.name ??
       humanizeIdentifier(assignment.areaId),
   );
-  return names.length === 0 ? "no area" : names.join(", ");
+  return names.length === 0 ? currentMessages().noArea : names.join(", ");
+}
+
+/** A lifecycle as a word: the Portal's label, else the value as words. */
+function lifecycleName(lifecycle: string): string {
+  return portalLanguage() === "en"
+    ? humanizeIdentifier(lifecycle)
+    : formatLifecycle(lifecycle);
 }
 
 function renderProposal(
   proposal: AgentConfigurationProposal,
   props: SectionProps,
+  messages: DetailMessages,
 ): React.ReactNode {
   const formKey = `proposal:${proposal.proposalId}`;
   const targetLabel =
     proposal.targetKind === "agent_instructions"
-      ? "Instruction update"
-      : `Skill update for ${skillById(props.snapshot, proposal.targetId)?.title ?? "a skill"}`;
+      ? messages.instructionUpdate
+      : messages.skillUpdate(
+          skillById(props.snapshot, proposal.targetId)?.title ??
+            messages.aSkill,
+        );
   const currentBody =
     proposal.targetKind === "agent_instructions"
       ? props.definition.currentRevision.instructions
@@ -223,7 +420,7 @@ function renderProposal(
       <DiffView
         before={currentBody}
         after={proposal.proposedBody}
-        label="Suggested change compared with the current text"
+        label={messages.suggestedComparison}
       />
       {props.canConfigure ? (
         <div className="proposal-decision">
@@ -240,12 +437,8 @@ function renderProposal(
               name="proposalId"
               value={proposal.proposalId}
             />
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={props.busy}
-            >
-              Accept and publish
+            <Button type="submit" variant="primary" disabled={props.busy}>
+              {messages.acceptAndPublish}
             </Button>
           </form>
           <form
@@ -262,12 +455,12 @@ function renderProposal(
               value={proposal.proposalId}
             />
             <Button type="submit" disabled={props.busy}>
-              Dismiss
+              {messages.dismiss}
             </Button>
           </form>
         </div>
       ) : (
-        <p role="status">Waiting for an owner or admin to decide.</p>
+        <p role="status">{messages.waitingForDecision}</p>
       )}
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </article>
@@ -275,6 +468,8 @@ function renderProposal(
 }
 
 function InstructionsSection(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   const revision = props.definition.currentRevision;
   const formKey = `instructions:${props.definition.agentDefinitionId}`;
   return (
@@ -282,7 +477,7 @@ function InstructionsSection(props: SectionProps): React.ReactNode {
       className="agent-section"
       aria-labelledby="agent-instructions-title"
     >
-      <h3 id="agent-instructions-title">Instructions</h3>
+      <h3 id="agent-instructions-title">{agent.instructions}</h3>
       {props.canConfigure ? (
         <DocumentEditor
           formKey={formKey}
@@ -297,9 +492,9 @@ function InstructionsSection(props: SectionProps): React.ReactNode {
             ...revision.skillRefs.map(hiddenSkillRefField),
           ]}
           fieldName="instructions"
-          label="Instructions"
+          label={agent.instructions}
           labelHidden
-          submitLabel="Publish instructions"
+          submitLabel={messages.publishInstructions}
           currentBody={revision.instructions}
           currentRevision={revision.revision}
           rows={10}
@@ -333,14 +528,15 @@ function PendingActivations(props: SectionProps): React.ReactNode {
     props.snapshot,
     props.definition.agentDefinitionId,
   );
+  const messages = useMessages(MESSAGES);
   if (installations.length === 0) return null;
   const published = props.definition.currentRevision.revision;
   return (
     <div className="agent-activation">
-      <h4>Versions</h4>
+      <h4>{messages.versions}</h4>
       <dl className="agent-facts">
-        <dt>Published</dt>
-        <dd>Version {published}</dd>
+        <dt>{messages.published}</dt>
+        <dd>{messages.version(published)}</dd>
         {installations.map((installation) => (
           <ActivationRow
             key={installation.installationId}
@@ -358,10 +554,13 @@ function ActivationRow(
     readonly installation: AgentInstallation;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const published = props.definition.currentRevision.revision;
   const active = props.installation.definitionRevision;
-  const areas = installationAreaNames(props.snapshot, props.installation);
-  const scope = areas === "no area" ? "This assignment" : areas;
+  const scope =
+    props.installation.areaAssignments.length === 0
+      ? messages.thisAssignment
+      : installationAreaNames(props.snapshot, props.installation);
   const updateAvailable = active !== published;
   // Publishing does not change a running agent: an assignment keeps its
   // version until someone activates the update.
@@ -369,10 +568,12 @@ function ActivationRow(
     <>
       <dt>{scope}</dt>
       <dd className="agent-activation-row">
-        Version {active}
+        {messages.version(active)}
         {updateAvailable ? (
           <>
-            <StatusChip status={{ kind: "warning", label: "Update available" }} />
+            <StatusChip
+              status={{ kind: "warning", label: messages.updateAvailable }}
+            />
             <ActivateUpdateForm {...props} />
           </>
         ) : null}
@@ -386,14 +587,11 @@ function ActivateUpdateForm(
     readonly installation: AgentInstallation;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const revision = props.definition.currentRevision;
   const formKey = `activate:${props.installation.installationId}`;
   if (!props.canConfigure) {
-    return (
-      <p className="empty-state">
-        An owner or admin can activate the published version.
-      </p>
-    );
+    return <p className="empty-state">{messages.ownerActivates}</p>;
   }
   return (
     <form
@@ -423,7 +621,7 @@ function ActivateUpdateForm(
         <input key={ref.skillId} type="hidden" {...hiddenSkillRefField(ref)} />
       ))}
       <Button type="submit" disabled={props.busy}>
-        Activate update
+        {messages.activateUpdate}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -467,6 +665,8 @@ function skillRefFields(refs: readonly AgentSkillRef[]): React.ReactNode {
 }
 
 function AttachedSkills(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
   const refs = attachedSkillRefs(props.definition);
   const attached = refs
     .map((ref) => skillById(props.snapshot, ref.skillId))
@@ -478,16 +678,16 @@ function AttachedSkills(props: SectionProps): React.ReactNode {
   );
   return (
     <div className="agent-skills">
-      <h4>Skills</h4>
+      <h4>{messages.skills}</h4>
       {attached.length === 0 ? (
-        <p className="empty-state">No skills attached yet.</p>
+        <p className="empty-state">{messages.noSkillsAttached}</p>
       ) : (
         <ul className="agent-rows">
           {attached.map((skill) => (
             <li className="agent-row" key={skill.skillId}>
               <div className="agent-row-main">
                 <h5>{skill.title}</h5>
-                <TechnicalDetails summary="Show contents">
+                <TechnicalDetails summary={agent.showContents}>
                   <pre className="agent-document-preview">
                     {skill.currentRevision.markdownBody}
                   </pre>
@@ -520,6 +720,7 @@ function AttachSkillForm(
     props.available.find((skill) => skill.skillId === selectedId) ??
     props.available[0] ??
     null;
+  const messages = useMessages(MESSAGES);
   const formKey = `skill-attach:${props.definition.agentDefinitionId}`;
   if (selected === null) return null;
   const revision = props.definition.currentRevision;
@@ -553,7 +754,7 @@ function AttachSkillForm(
         value={`${selected.skillId}@${selected.currentRevision.revision}`}
       />
       <label>
-        <span>Skill</span>
+        <span>{messages.skill}</span>
         <Select.Root
           name="skillSelection"
           items={props.available.map((skill) => ({
@@ -576,7 +777,7 @@ function AttachSkillForm(
         </Select.Root>
       </label>
       <Button type="submit" disabled={props.busy}>
-        Attach skill
+        {messages.attachSkill}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -589,6 +790,7 @@ function DetachSkillForm(
     readonly skill: Skill;
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const formKey = `skill-detach:${props.definition.agentDefinitionId}:${props.skill.skillId}`;
   const revision = props.definition.currentRevision;
   const remaining = props.refs.filter(
@@ -619,7 +821,8 @@ function DetachSkillForm(
       ))}
       {skillRefFields(remaining)}
       <Button type="submit" disabled={props.busy}>
-        Remove<span className="visually-hidden"> {props.skill.title}</span>
+        {messages.remove}
+        <span className="visually-hidden"> {props.skill.title}</span>
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -634,6 +837,7 @@ function selectValue(
 }
 
 function ToolsSection(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const revision = props.definition.currentRevision;
   const installations = installationsForDefinition(
     props.snapshot,
@@ -642,7 +846,7 @@ function ToolsSection(props: SectionProps): React.ReactNode {
   const formKey = `capabilities:${props.definition.agentDefinitionId}`;
   return (
     <section className="agent-section" aria-labelledby="agent-tools-title">
-      <h3 id="agent-tools-title">Tools and access</h3>
+      <h3 id="agent-tools-title">{messages.toolsAndAccess}</h3>
       {props.canConfigure ? (
         <form
           className="stacked-form"
@@ -671,18 +875,18 @@ function ToolsSection(props: SectionProps): React.ReactNode {
           {skillRefFields(revision.skillRefs)}
           <CapabilityChoices
             name="requestedCapabilities"
-            capabilities={AGENT_CAPABILITIES}
+            capabilities={agentCapabilities()}
             selected={revision.requestedCapabilities}
             disabled={props.busy}
           />
           <Button type="submit" disabled={props.busy}>
-            Save requested permissions
+            {messages.saveRequestedPermissions}
           </Button>
         </form>
       ) : (
         <div className="chip-list">
           {revision.requestedCapabilities.length === 0 ? (
-            <p className="empty-state">This agent requests no permissions.</p>
+            <p className="empty-state">{messages.requestsNoPermissions}</p>
           ) : (
             revision.requestedCapabilities.map((capability) => (
               <StatusChip
@@ -695,15 +899,16 @@ function ToolsSection(props: SectionProps): React.ReactNode {
       )}
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
       <div className="agent-access">
-        <h4>Assignments</h4>
+        <h4>{messages.assignments}</h4>
         {installations.length === 0 ? (
-          <p className="empty-state">No assignments yet.</p>
+          <p className="empty-state">{messages.noAssignments}</p>
         ) : (
           <ul className="agent-rows">
             {installations.map(
               renderInstallationAccess.bind(
                 null,
                 props.snapshot,
+                messages,
                 revision.requestedCapabilities,
               ),
             )}
@@ -717,6 +922,7 @@ function ToolsSection(props: SectionProps): React.ReactNode {
 
 function renderInstallationAccess(
   snapshot: AgentOperationsSnapshot,
+  messages: DetailMessages,
   requested: readonly string[],
   installation: AgentInstallation,
 ): React.ReactNode {
@@ -726,42 +932,40 @@ function renderInstallationAccess(
   return (
     <li className="agent-row" key={installation.installationId}>
       <div className="agent-row-main">
-      <h5>{installationAreaNames(snapshot, installation)}</h5>
-      <p>
-        {installation.areaAssignments
-          .map((assignment) => assignment.responsibility)
-          .join("; ") || "No responsibility recorded."}
-      </p>
-      <div className="chip-list">
-        {installation.grantedCapabilities.map((capability) => (
-          <StatusChip
-            key={capability}
-            status={{ kind: "success", label: capabilityLabel(capability) }}
-          />
-        ))}
-        {missing.map((capability) => (
-          <StatusChip
-            key={capability}
-            status={{
-              kind: "warning",
-              label: `${capabilityLabel(capability)}: not granted`,
-            }}
-          />
-        ))}
-      </div>
+        <h5>{installationAreaNames(snapshot, installation)}</h5>
+        <p>
+          {installation.areaAssignments
+            .map((assignment) => assignment.responsibility)
+            .join("; ") || messages.noResponsibility}
+        </p>
+        <div className="chip-list">
+          {installation.grantedCapabilities.map((capability) => (
+            <StatusChip
+              key={capability}
+              status={{ kind: "success", label: capabilityLabel(capability) }}
+            />
+          ))}
+          {missing.map((capability) => (
+            <StatusChip
+              key={capability}
+              status={{
+                kind: "warning",
+                label: messages.notGranted(capabilityLabel(capability)),
+              }}
+            />
+          ))}
+        </div>
       </div>
     </li>
   );
 }
 
 function AssignAgentForm(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const formKey = `assign:${props.definition.agentDefinitionId}`;
   const requested = props.definition.currentRevision.requestedCapabilities.map(
     buildCapabilityChoice,
   );
-  const areas = props.snapshot.areas
-    .filter((area) => area.lifecycle === "active")
-    .map((area) => ({ value: area.areaId, label: area.name }));
   const scopes = props.snapshot.responsibilityScopes
     .filter((scope) => scope.lifecycle === "published")
     .map((scope) => ({ value: scope.scopeId, label: scope.scopeId }));
@@ -770,29 +974,10 @@ function AssignAgentForm(props: SectionProps): React.ReactNode {
       className="stacked-form"
       onSubmit={submitAssignment.bind(null, props, formKey)}
     >
-      <h5>Assign this agent</h5>
+      <h5>{messages.assignThisAgent}</h5>
+      <ActiveAreaField areas={props.snapshot.areas} />
       <label>
-        <span>Operational area</span>
-        <Select.Root
-          name="areaId"
-          required
-          items={areas}
-          defaultValue={areas[0]?.value ?? null}
-        >
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popup>
-            {areas.map((area) => (
-              <Select.Item key={area.value} value={area.value}>
-                {area.label}
-              </Select.Item>
-            ))}
-          </Select.Popup>
-        </Select.Root>
-      </label>
-      <label>
-        <span>Published responsibility scope</span>
+        <span>{messages.publishedScope}</span>
         <Select.Root name="scopeIds" multiple items={scopes} defaultValue={[]}>
           <Select.Trigger>
             <Select.Value />
@@ -807,7 +992,7 @@ function AssignAgentForm(props: SectionProps): React.ReactNode {
         </Select.Root>
       </label>
       <label>
-        <span>Responsibility</span>
+        <span>{messages.responsibility}</span>
         <input
           name="responsibility"
           required
@@ -822,7 +1007,7 @@ function AssignAgentForm(props: SectionProps): React.ReactNode {
         disabled={props.busy}
       />
       <Button type="submit" disabled={props.busy}>
-        Assign agent
+        {messages.assignAgent}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -865,7 +1050,7 @@ function submitAssignment(
   ];
   void props.run(
     formKey,
-    "Agent assigned.",
+    currentMessages().agentAssigned,
     props.snapshot,
     steps,
     event.currentTarget,
@@ -885,6 +1070,7 @@ function TriggersSection(props: SectionProps): React.ReactNode {
     props.snapshot,
     props.definition.agentDefinitionId,
   );
+  const messages = useMessages(MESSAGES);
   const canAdd = props.canConfigure && installations.length > 0;
   const [adding, setAdding] = React.useState(false);
   const [kind, setKind] = React.useState<TriggerKind | null>(null);
@@ -903,7 +1089,7 @@ function TriggersSection(props: SectionProps): React.ReactNode {
   return (
     <section className="agent-section" aria-labelledby="agent-triggers-title">
       <div className="agent-section-heading">
-        <h3 id="agent-triggers-title">Triggers</h3>
+        <h3 id="agent-triggers-title">{messages.triggers}</h3>
         {canAdd ? (
           <Button
             type="button"
@@ -913,12 +1099,12 @@ function TriggersSection(props: SectionProps): React.ReactNode {
               setAdding(true);
             }}
           >
-            Add trigger
+            {messages.addTrigger}
           </Button>
         ) : null}
       </div>
       {cues.length === 0 && schedules.length === 0 ? (
-        <p className="empty-state">No automatic triggers.</p>
+        <p className="empty-state">{messages.noAutomaticTriggers}</p>
       ) : (
         <ul className="agent-rows">
           {cues.map(renderCueTrigger.bind(null, props))}
@@ -926,7 +1112,7 @@ function TriggersSection(props: SectionProps): React.ReactNode {
         </ul>
       )}
       {!props.canConfigure ? null : installations.length === 0 ? (
-        <p className="empty-state">Assign this agent before adding triggers.</p>
+        <p className="empty-state">{messages.assignBeforeTriggers}</p>
       ) : adding || props.mutation.kind !== "succeeded" ? null : (
         <>
           <MutationFeedback mutation={props.mutation} formKey={signalKey} />
@@ -935,22 +1121,22 @@ function TriggersSection(props: SectionProps): React.ReactNode {
       )}
       <SideDrawer
         open={canAdd && adding}
-        title="Add trigger"
+        title={messages.addTrigger}
         close={setAdding.bind(null, false)}
       >
         <div className="side-drawer-body">
           <fieldset className="agent-trigger-kind">
-            <legend>When should the agent run?</legend>
+            <legend>{messages.whenShouldRun}</legend>
             {TRIGGER_KINDS.map((choice) => (
-              <label key={choice.kind}>
+              <label key={choice}>
                 <input
                   type="radio"
                   name="triggerKind"
-                  value={choice.kind}
-                  checked={kind === choice.kind}
-                  onChange={setKind.bind(null, choice.kind)}
+                  value={choice}
+                  checked={kind === choice}
+                  onChange={setKind.bind(null, choice)}
                 />
-                <span>{choice.label}</span>
+                <span>{messages.triggerKind[choice]}</span>
               </label>
             ))}
           </fieldset>
@@ -967,13 +1153,7 @@ function TriggersSection(props: SectionProps): React.ReactNode {
 
 type TriggerKind = "signal" | "schedule";
 
-const TRIGGER_KINDS: readonly {
-  readonly kind: TriggerKind;
-  readonly label: string;
-}[] = [
-  { kind: "signal", label: "When a signal arrives" },
-  { kind: "schedule", label: "On a schedule" },
-];
+const TRIGGER_KINDS: readonly TriggerKind[] = ["signal", "schedule"];
 
 function signalFormKey(agentDefinitionId: string): string {
   return `trigger-signal:${agentDefinitionId}`;
@@ -984,6 +1164,7 @@ function scheduleFormKey(agentDefinitionId: string): string {
 }
 
 function RunNowSection(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   if (!props.canConfigure) return null;
   const installations = activeInstallationsForDefinition(
     props.snapshot,
@@ -991,9 +1172,9 @@ function RunNowSection(props: SectionProps): React.ReactNode {
   );
   return (
     <section className="agent-section" aria-labelledby="agent-run-now-title">
-      <h3 id="agent-run-now-title">Run now</h3>
+      <h3 id="agent-run-now-title">{messages.runNow}</h3>
       {installations.length === 0 ? (
-        <p className="empty-state">Assign this agent before you run it.</p>
+        <p className="empty-state">{messages.assignBeforeRun}</p>
       ) : (
         <RunNowForm {...props} installations={installations} />
       )}
@@ -1006,6 +1187,7 @@ function RunNowForm(
     readonly installations: readonly AgentInstallation[];
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const formKey = `manual-run:${props.definition.agentDefinitionId}`;
   const budgets = props.installations
     .map((installation) =>
@@ -1020,20 +1202,22 @@ function RunNowForm(
       onSubmit={props.submit.bind(null, formKey, "dispatch_manual_run")}
     >
       <p>
-        {budgets.length > 0
-          ? `The session budget of ${budgets[0]?.maxSessionBudgetTokens.toLocaleString()} tokens applies.`
-          : "The workspace policy budget applies."}
+        {budgets[0] === undefined
+          ? messages.workspaceBudget
+          : messages.sessionBudget(
+              formatTokens(budgets[0].maxSessionBudgetTokens),
+            )}
       </p>
       <AssignmentTargetFields
         snapshot={props.snapshot}
         installations={props.installations}
       />
       <label>
-        <span>What should this run do?</span>
+        <span>{messages.whatShouldRunDo}</span>
         <textarea name="instructionBody" required minLength={2} rows={4} />
       </label>
       <Button type="submit" disabled={props.busy}>
-        Run now
+        {messages.runNow}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -1046,7 +1230,7 @@ function renderCueTrigger(
 ): React.ReactNode {
   return renderTriggerRow(props, {
     bindingId: binding.bindingId,
-    title: `On ${cueEventLabel(binding.cueEventType).toLowerCase()} · from ${humanizeIdentifier(binding.cueSource).toLowerCase()}`,
+    title: cueTriggerWithSource(binding),
     enabled: binding.enabled,
     revision: binding.revision,
     instructionBody: binding.instructionBody,
@@ -1071,34 +1255,7 @@ function renderScheduleTrigger(
   });
 }
 
-function scheduleSpecLabel(spec: ScheduleBinding["spec"]): string {
-  switch (spec.cadence) {
-    case "hourly":
-      return `Hourly at :${String(spec.minuteOfHour).padStart(2, "0")}`;
-    case "daily":
-      return `Daily at ${spec.timeOfDay}`;
-    case "weekly":
-      return `Weekly on ${WEEKDAY_LABELS[spec.weekday]} at ${spec.timeOfDay}`;
-    default:
-      return "Schedule";
-  }
-}
-
-const CADENCES = [
-  { value: "hourly", label: "Hourly" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-];
-
-const WEEKDAY_LABELS: Record<ScheduleWeekday, string> = {
-  mon: "Monday",
-  tue: "Tuesday",
-  wed: "Wednesday",
-  thu: "Thursday",
-  fri: "Friday",
-  sat: "Saturday",
-  sun: "Sunday",
-};
+const CADENCES = ["hourly", "daily", "weekly"] as const;
 
 function renderTriggerRow(
   props: SectionProps,
@@ -1111,6 +1268,7 @@ function renderTriggerRow(
     readonly updateKind: "update_cue_binding" | "update_schedule_binding";
   },
 ): React.ReactNode {
+  const messages = currentMessages();
   const formKey = `trigger:${row.bindingId}`;
   return (
     <li className="agent-row" key={row.bindingId}>
@@ -1120,7 +1278,7 @@ function renderTriggerRow(
       </div>
       {/* "Turn off" says that a trigger is on: only "Off" needs a mark. */}
       {row.enabled ? null : (
-        <StatusChip status={{ kind: "neutral", label: "Off" }} />
+        <StatusChip status={{ kind: "neutral", label: messages.off }} />
       )}
       {props.canConfigure ? (
         <form
@@ -1137,11 +1295,8 @@ function renderTriggerRow(
               value={row.instructionBody}
             />
           )}
-          <Button
-            type="submit"
-            disabled={props.busy}
-          >
-            {row.enabled ? "Turn off" : "Turn on"}
+          <Button type="submit" disabled={props.busy}>
+            {row.enabled ? messages.turnOff : messages.turnOn}
           </Button>
         </form>
       ) : null}
@@ -1155,6 +1310,8 @@ function AddSignalForm(
     readonly installations: readonly AgentInstallation[];
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const cues = cueChoices();
   const formKey = signalFormKey(props.definition.agentDefinitionId);
   return (
     <form
@@ -1164,17 +1321,17 @@ function AddSignalForm(
       <input type="hidden" name="cueSource" value="commerce" />
       <input type="hidden" name="enabled" value="true" />
       <label>
-        <span>Signal</span>
+        <span>{messages.signal}</span>
         <Select.Root
           name="cueEventType"
-          items={CUE_CHOICES}
-          defaultValue={CUE_CHOICES[0]?.value}
+          items={cues}
+          defaultValue={cues[0]?.value}
         >
           <Select.Trigger>
             <Select.Value />
           </Select.Trigger>
           <Select.Popup>
-            {CUE_CHOICES.map((choice) => (
+            {cues.map((choice) => (
               <Select.Item key={choice.value} value={choice.value}>
                 {choice.label}
               </Select.Item>
@@ -1187,15 +1344,15 @@ function AddSignalForm(
         installations={props.installations}
       />
       <label>
-        <span>When it fires (optional)</span>
+        <span>{messages.whenItFires}</span>
         <textarea
           name="instructionBody"
           rows={3}
-          placeholder="Extra instructions for this trigger. Leave empty to use the built-in objective."
+          placeholder={messages.signalPlaceholder}
         />
       </label>
       <Button type="submit" disabled={props.busy}>
-        Add signal trigger
+        {messages.addSignalTrigger}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -1207,6 +1364,13 @@ function AddScheduleForm(
     readonly installations: readonly AgentInstallation[];
   },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const agent = useMessages(AGENT_MESSAGES);
+  const cadences = CADENCES.map((value) => ({
+    value,
+    label: messages.cadences[value],
+  }));
+  const weekdays = agent.weekday;
   const formKey = scheduleFormKey(props.definition.agentDefinitionId);
   const [cadence, setCadence] = React.useState<"hourly" | "daily" | "weekly">(
     "daily",
@@ -1218,10 +1382,10 @@ function AddScheduleForm(
     >
       <input type="hidden" name="enabled" value="true" />
       <label>
-        <span>Cadence</span>
+        <span>{messages.cadence}</span>
         <Select.Root
           name="cadence"
-          items={CADENCES}
+          items={cadences}
           value={cadence}
           onValueChange={selectCadence.bind(null, setCadence)}
         >
@@ -1229,7 +1393,7 @@ function AddScheduleForm(
             <Select.Value />
           </Select.Trigger>
           <Select.Popup>
-            {CADENCES.map((choice) => (
+            {cadences.map((choice) => (
               <Select.Item key={choice.value} value={choice.value}>
                 {choice.label}
               </Select.Item>
@@ -1239,7 +1403,7 @@ function AddScheduleForm(
       </label>
       {cadence === "hourly" ? (
         <label>
-          <span>Minute of each hour</span>
+          <span>{messages.minuteOfHour}</span>
           <input
             name="minuteOfHour"
             type="number"
@@ -1253,13 +1417,13 @@ function AddScheduleForm(
         <>
           {cadence === "weekly" ? (
             <label>
-              <span>Day of week</span>
-              <Select.Root name="weekday" items={WEEKDAY_LABELS} defaultValue="mon">
+              <span>{messages.dayOfWeek}</span>
+              <Select.Root name="weekday" items={weekdays} defaultValue="mon">
                 <Select.Trigger>
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {Object.entries(WEEKDAY_LABELS).map(([value, label]) => (
+                  {Object.entries(weekdays).map(([value, label]) => (
                     <Select.Item key={value} value={value}>
                       {label}
                     </Select.Item>
@@ -1269,11 +1433,11 @@ function AddScheduleForm(
             </label>
           ) : null}
           <label>
-            <span>Time of day</span>
+            <span>{messages.timeOfDay}</span>
             <input name="timeOfDay" type="time" defaultValue="07:00" required />
           </label>
           <label>
-            <span>Timezone</span>
+            <span>{messages.timezone}</span>
             <input name="timezone" defaultValue={defaultTimeZone()} required />
           </label>
         </>
@@ -1283,15 +1447,15 @@ function AddScheduleForm(
         installations={props.installations}
       />
       <label>
-        <span>When it fires (optional)</span>
+        <span>{messages.whenItFires}</span>
         <textarea
           name="instructionBody"
           rows={3}
-          placeholder="What this agent should do on each run. Leave empty for a general review."
+          placeholder={messages.schedulePlaceholder}
         />
       </label>
       <Button type="submit" disabled={props.busy}>
-        Add schedule
+        {messages.addSchedule}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>
@@ -1320,6 +1484,7 @@ function AssignmentTargetFields(props: {
   readonly snapshot: AgentOperationsSnapshot;
   readonly installations: readonly AgentInstallation[];
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [selectedId, setSelectedId] = React.useState(
     props.installations[0]?.installationId ?? "",
   );
@@ -1350,7 +1515,7 @@ function AssignmentTargetFields(props: {
   return (
     <>
       <label>
-        <span>Assignment</span>
+        <span>{messages.assignment}</span>
         <Select.Root
           name="installationId"
           items={props.installations.map((installation) => ({
@@ -1384,15 +1549,16 @@ function AssignmentTargetFields(props: {
 }
 
 function LimitsSection(props: SectionProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const installations = activeInstallationsForDefinition(
     props.snapshot,
     props.definition.agentDefinitionId,
   );
   return (
     <section className="agent-section" aria-labelledby="agent-limits-title">
-      <h3 id="agent-limits-title">Limits</h3>
+      <h3 id="agent-limits-title">{messages.limits}</h3>
       {installations.length === 0 ? (
-        <p className="empty-state">Assign this agent to configure limits.</p>
+        <p className="empty-state">{messages.assignToConfigureLimits}</p>
       ) : (
         installations.map(renderBudgetForm.bind(null, props))
       )}
@@ -1408,6 +1574,7 @@ function renderBudgetForm(
     props.snapshot.governance.find(
       (entry) => entry.installationId === installation.installationId,
     ) ?? null;
+  const messages = currentMessages();
   const formKey = `budget:${installation.installationId}`;
   const label = installationAreaNames(props.snapshot, installation);
   if (!props.canConfigure) {
@@ -1415,8 +1582,10 @@ function renderBudgetForm(
       <p key={installation.installationId}>
         {label}:{" "}
         {governance === null
-          ? "uses the workspace policy budget."
-          : `${governance.maxSessionBudgetTokens.toLocaleString()} tokens per session.`}
+          ? messages.usesWorkspaceBudget
+          : messages.tokensPerSession(
+              formatTokens(governance.maxSessionBudgetTokens),
+            )}
       </p>
     );
   }
@@ -1436,7 +1605,7 @@ function renderBudgetForm(
         value={installation.installationId}
       />
       <label>
-        <span>Max tokens per session: {label}</span>
+        <span>{messages.maxTokensPerSession(label)}</span>
         <input
           name="maxSessionBudgetTokens"
           type="number"
@@ -1448,7 +1617,7 @@ function renderBudgetForm(
         />
       </label>
       <Button type="submit" disabled={props.busy}>
-        Save budget
+        {messages.saveBudget}
       </Button>
       <MutationFeedback mutation={props.mutation} formKey={formKey} />
     </form>

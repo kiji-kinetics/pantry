@@ -1,10 +1,56 @@
 import type { DeviceList, KitchenDeviceView } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR, MINUTE } from "./clock";
-import { KITCHEN, type DemoShop } from "./shop";
+import { demoText } from "./language";
+import { MENU_SCREENS } from "./menus";
+import { DECK_OVEN, KITCHEN, type DemoShop } from "./shop";
 
 /* The Devices page of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      gateway: "Kitchen gateway",
+      model: "Simulated model",
+      moveTray: "Move a tray",
+      toOven: "Move tray to oven",
+      trayCobot: "Tray cobot",
+      packingCobot: "Packing cobot",
+      secondOven: "Deck oven 2",
+      openDoor: "Open the door",
+      doorFault: "The door sensor gives no signal.",
+      proofer: "Proofer relay",
+      runProofer: "Run the proofer",
+      mixer: "Mixer relay",
+      runMixer: "Run the mixer",
+      camera: "Bench camera",
+      temperature: "Deck temperature",
+      taskDone: "Finished a task of the morning bake.",
+      confirmed: "Confirmed by a person.",
+    },
+    ja: {
+      gateway: "厨房のゲートウェイ",
+      model: "シミュレーションのモデル",
+      moveTray: "トレイを運ぶ",
+      toOven: "トレイをオーブンへ運ぶ",
+      trayCobot: "トレイ搬送のコボット",
+      packingCobot: "包装のコボット",
+      secondOven: "デッキオーブン 2",
+      openDoor: "扉を開ける",
+      doorFault: "扉のセンサーから信号がありません。",
+      proofer: "ホイロのリレー",
+      runProofer: "ホイロを動かす",
+      mixer: "ミキサーのリレー",
+      runMixer: "ミキサーを動かす",
+      camera: "作業台のカメラ",
+      temperature: "庫内温度",
+      taskDone: "朝の焼成のタスクを終えました。",
+      confirmed: "担当者が確認しました。",
+    },
+  }),
+);
 
 function kitchenDevice(
   deviceId: string,
@@ -20,12 +66,12 @@ function kitchenDevice(
     needsAttention: false,
     hardware: "cobot",
     gatewayId: "gateway_demo",
-    gatewayName: "Kitchen gateway",
+    gatewayName: TEXT.gateway,
     stationId,
-    model: "Simulated model",
+    model: TEXT.model,
     serial: `SN-${deviceId}`,
     firmwareVersion: "1.0.0",
-    capabilities: [{ id: "move", label: "Move a tray", revision: 3 }],
+    capabilities: [{ id: "move", label: TEXT.moveTray, revision: 3 }],
     revision: 1,
     enrollment: "active",
     restrictReason: null,
@@ -51,7 +97,7 @@ function devices(shop: DemoShop): DeviceList {
             state: "running" as const,
             taskRef: "task_demo",
             runRef: bake.productName,
-            label: "Move tray to oven",
+            label: TEXT.toOven,
           },
           readiness: {
             kind: "busy" as const,
@@ -66,7 +112,7 @@ function devices(shop: DemoShop): DeviceList {
       {
         kind: "gateway",
         deviceId: "gateway_demo",
-        name: "Kitchen gateway",
+        name: TEXT.gateway,
         connection: connected,
         needsAttention: false,
         locationId: KITCHEN,
@@ -75,40 +121,40 @@ function devices(shop: DemoShop): DeviceList {
         versionIsCurrent: true,
         deviceCount: 7,
       },
-      kitchenDevice("device_cobot_1", "Tray cobot", "station_bakery", work),
-      kitchenDevice("device_cobot_2", "Packing cobot", "station_bakery"),
-      kitchenDevice("device_oven_1", "Deck oven 1", "station_bakery", {
+      kitchenDevice("device_cobot_1", TEXT.trayCobot, "station_bakery", work),
+      kitchenDevice("device_cobot_2", TEXT.packingCobot, "station_bakery"),
+      kitchenDevice(DECK_OVEN.deviceId, DECK_OVEN.name, "station_bakery", {
         hardware: "servo",
-        capabilities: [{ id: "door", label: "Open the door", revision: 1 }],
+        capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
       }),
       // One oven has a fault, and a person paused the proofer.
-      kitchenDevice("device_oven_2", "Deck oven 2", "station_bakery", {
+      kitchenDevice("device_oven_2", TEXT.secondOven, "station_bakery", {
         hardware: "servo",
-        capabilities: [{ id: "door", label: "Open the door", revision: 1 }],
+        capabilities: [{ id: "door", label: TEXT.openDoor, revision: 1 }],
         needsAttention: true,
         health: "fault",
         faultCode: "door_sensor",
-        faultText: "The door sensor gives no signal.",
+        faultText: TEXT.doorFault,
         readiness: { kind: "blocked", reason: "fault" },
       }),
-      kitchenDevice("device_proofer", "Proofer relay", "station_bakery", {
+      kitchenDevice("device_proofer", TEXT.proofer, "station_bakery", {
         hardware: "relay",
-        capabilities: [{ id: "power", label: "Run the proofer", revision: 1 }],
+        capabilities: [{ id: "power", label: TEXT.runProofer, revision: 1 }],
         needsAttention: true,
         paused: true,
         pauseConfirmed: true,
         readiness: { kind: "blocked", reason: "paused" },
       }),
-      kitchenDevice("device_mixer", "Mixer relay", "station_bakery", {
+      kitchenDevice("device_mixer", TEXT.mixer, "station_bakery", {
         hardware: "relay",
-        capabilities: [{ id: "power", label: "Run the mixer", revision: 1 }],
+        capabilities: [{ id: "power", label: TEXT.runMixer, revision: 1 }],
       }),
-      kitchenDevice("device_camera", "Bench camera", "station_bakery", {
+      kitchenDevice("device_camera", TEXT.camera, "station_bakery", {
         hardware: "camera",
         capabilities: [],
         readiness: { kind: "not_applicable" },
       }),
-      ...["Counter TV", "Window TV", "Bar screen"].map((name, index) => ({
+      ...MENU_SCREENS.map(({ name }, index) => ({
         kind: "menu_screen" as const,
         deviceId: `screen_${String(index)}`,
         name,
@@ -144,7 +190,7 @@ function activity(path: string): object {
   const faulty = path.includes("device_oven_2");
   const samples = oven
     ? Array.from({ length: 12 }, (_, index) => ({
-        name: "Deck temperature",
+        name: TEXT.temperature,
         // The oven holds its temperature within a few degrees.
         value: 220 + Math.round(Math.sin(index * 1.3) * 4),
         unit: "°C",
@@ -159,7 +205,7 @@ function activity(path: string): object {
               eventId: "event_demo_fault",
               kind: "fault",
               actorKind: "gateway",
-              text: "The door sensor gives no signal.",
+              text: TEXT.doorFault,
               createdAt: now - 38 * MINUTE,
             },
           ]
@@ -168,14 +214,14 @@ function activity(path: string): object {
         eventId: "event_demo_task",
         kind: "task_done",
         actorKind: "agent",
-        text: "Finished a task of the morning bake.",
+        text: TEXT.taskDone,
         createdAt: now - 6 * HOUR,
       },
       {
         eventId: "event_demo",
         kind: "confirmed",
         actorKind: "person",
-        text: "Confirmed by a person.",
+        text: TEXT.confirmed,
         createdAt: now - 12 * DAY,
       },
     ],

@@ -123,6 +123,87 @@ import {
 import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
 import { productionSurfaceViews } from "./production-surface-views";
 import { productionAuthorViews } from "./production-author-views";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+import { SIMULATOR_WORDS } from "./simulator-words";
+
+const WORKSPACE_TEXT = defineMessages({
+  en: {
+    oneBatchPrepared:
+      "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result.",
+    replacementReview: "Review production replacement",
+    freshRun: (label: string) => `${label} as a fresh run.`,
+    replaces: (current: number, proposed: number) =>
+      `This replaces ${current} accepted results with ${proposed} new native requests. Saved runs are kept.`,
+    confirmReplacement: "Confirm production replacement",
+    discardReplacement: "Discard production replacement",
+    readingFile: "Reading file…",
+    fileChecked:
+      "File checked. Review and confirm below; the current run is unchanged.",
+    startedFromConversion:
+      "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+    rehearsal: "Multi-tray rehearsal",
+    production: "Multi-batch production",
+    workflow: "Workflow",
+    chooseWorkflow: "Choose a workflow",
+    views: "Production workcell views",
+    editTrays: "Edit trays",
+    editScenario: "Edit scenario",
+    backToExamples: "Back to examples",
+    sceneUnavailable:
+      "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
+    resizeWidth: "Resize panel width",
+    resizeWidthHint: "Drag to resize width (double-click to reset)",
+    resizeHeight: "Resize panel height",
+    resizeHeightHint: "Drag to resize height (double-click to reset)",
+    resizeHint: "Drag to resize panel (double-click to reset)",
+    playProduction: "Play production",
+    unfinished: (count: number) => `${count} unfinished`,
+    productionTime: "Production time",
+    timeline: "Timeline",
+    cameraControls: "Camera controls",
+    recenter: "Recenter camera",
+    topView: "Top view",
+  },
+  ja: {
+    oneBatchPrepared:
+      "フィナンシェ + ロボットを準備しました。適用済みの製造時間で1バッチ1天板です。天板はネイティブ結果を待っています。",
+    replacementReview: "製造の置き換えを確認",
+    freshRun: (label) => `${label}を新しい実行として行います。`,
+    replaces: (current, proposed) =>
+      `受け入れた結果${current}件を、新しいネイティブリクエスト${proposed}件に置き換えます。保存した実行は残ります。`,
+    confirmReplacement: "製造の置き換えを確定",
+    discardReplacement: "製造の置き換えを破棄",
+    readingFile: "ファイルを読み込み中…",
+    fileChecked:
+      "ファイルを確認しました。下で確認して確定します。現在の実行は変わりません。",
+    startedFromConversion:
+      "変換した実行から新しいリハーサルを始めました。引き継がなかった内容は含みません。",
+    rehearsal: "複数天板のリハーサル",
+    production: "複数バッチの製造",
+    workflow: "ワークフロー",
+    chooseWorkflow: "ワークフローを選ぶ",
+    views: "製造ワークセルの表示",
+    editTrays: "天板を編集",
+    editScenario: "シナリオを編集",
+    backToExamples: "例に戻る",
+    sceneUnavailable:
+      "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
+    resizeWidth: "パネルの幅を変更",
+    resizeWidthHint: "ドラッグで幅を変更 (ダブルクリックで元に戻す)",
+    resizeHeight: "パネルの高さを変更",
+    resizeHeightHint: "ドラッグで高さを変更 (ダブルクリックで元に戻す)",
+    resizeHint: "ドラッグでパネルの大きさを変更 (ダブルクリックで元に戻す)",
+    playProduction: "製造を再生",
+    unfinished: (count) => `未完了${count}件`,
+    productionTime: "製造の時刻",
+    timeline: "タイムライン",
+    cameraControls: "カメラの操作",
+    recenter: "カメラを中央に戻す",
+    topView: "真上",
+  },
+});
 
 type Props = Readonly<{
   cameraView: WorkspaceCameraView;
@@ -522,6 +603,7 @@ export class ProductionWorkspace extends React.Component<
       time: this.context.get(),
       selection: this.props.session.selection,
       top: this.props.cameraView.camera === "overhead",
+      language: portalLanguage(),
     };
     if (!this.sceneMounted) {
       this.sceneMounted = true;
@@ -608,7 +690,7 @@ export class ProductionWorkspace extends React.Component<
       settings,
       defaultAssignments(settings),
       preset === "one-batch"
-        ? "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result."
+        ? WORKSPACE_TEXT[portalLanguage()].oneBatchPrepared
         : undefined,
     );
   }
@@ -622,7 +704,7 @@ export class ProductionWorkspace extends React.Component<
   async prepareDefinition(
     settings: Settings,
     draft: readonly ProductionAssignment[],
-    notice = "Production prepared. Each assigned tray awaits its own native result; export a request from Files.",
+    notice = PRODUCTION_TEXT[portalLanguage()].productionPrepared,
   ): Promise<void> {
     const generation = ++this.generation;
     try {
@@ -798,31 +880,33 @@ export class ProductionWorkspace extends React.Component<
   productionReplacementReview(): React.ReactNode {
     const review = this.props.session.replacement;
     if (review === null) return null;
+    const text = WORKSPACE_TEXT[portalLanguage()];
     return (
       <section
         className="workcell-save-review"
-        aria-label="Review production replacement"
+        aria-label={text.replacementReview}
       >
-        <h4>Review production replacement</h4>
+        <h4>{text.replacementReview}</h4>
         <p>
-          {productionReplacementLabel(review.summary.source)} as a fresh run.
+          {text.freshRun(productionReplacementLabel(review.summary.source))}
         </p>
         <p>
-          This replaces {review.summary.currentResults} accepted results with{" "}
-          {review.summary.proposedOperations} new native requests. Saved runs
-          are kept.
+          {text.replaces(
+            review.summary.currentResults,
+            review.summary.proposedOperations,
+          )}
         </p>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "apply")}
         >
-          Confirm production replacement
+          {text.confirmReplacement}
         </button>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "discard")}
         >
-          Discard production replacement
+          {text.discardReplacement}
         </button>
       </section>
     );
@@ -1262,11 +1346,11 @@ export class ProductionWorkspace extends React.Component<
     this.update({
       reading: true,
       pending: { kind: "none" },
-      notice: "Reading file…",
+      notice: WORKSPACE_TEXT[portalLanguage()].readingFile,
     });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
-        throw new Error("Choose a file within the recording size limit.");
+        throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
       const text = await file.text();
       const pending = await prepareProductionFile(
         session,
@@ -1284,8 +1368,7 @@ export class ProductionWorkspace extends React.Component<
       if (this.mounted && generation === this.generation)
         this.update({
           pending,
-          notice:
-            "File checked. Review and confirm below; the current run is unchanged.",
+          notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
         });
     } catch (error) {
       if (this.mounted && generation === this.generation)
@@ -1331,8 +1414,7 @@ export class ProductionWorkspace extends React.Component<
   startFromConversion(): void {
     this.update({
       readOnly: [],
-      notice:
-        "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+      notice: WORKSPACE_TEXT[portalLanguage()].startedFromConversion,
     });
   }
   resolveRunOpen(
@@ -1498,13 +1580,16 @@ export class ProductionWorkspace extends React.Component<
         : this.props.session.panel;
     const timelineOpen =
       this.state.timelineOpen || this.props.session.panel === "timeline";
+    const language = portalLanguage();
+    const text = WORKSPACE_TEXT[language];
+    const shared = PRODUCTION_TEXT[language];
     return (
       <section
         className="production-workspace"
         aria-label={
           this.props.session.procedure === "rehearsal"
-            ? "Multi-tray rehearsal"
-            : "Multi-batch production"
+            ? text.rehearsal
+            : text.production
         }
       >
         <div
@@ -1530,8 +1615,8 @@ export class ProductionWorkspace extends React.Component<
               <button
                 type="button"
                 className="workflow-title-arrow"
-                aria-label="Workflow"
-                title="Choose a workflow"
+                aria-label={text.workflow}
+                title={text.chooseWorkflow}
                 aria-pressed={
                   !this.state.panelHidden && activePanel === "workflow"
                 }
@@ -1540,7 +1625,7 @@ export class ProductionWorkspace extends React.Component<
                 <ChevronDown size={15} aria-hidden="true" />
               </button>
             </div>
-            <nav aria-label="Production workcell views">
+            <nav aria-label={text.views}>
               <button
                 type="button"
                 className="production-sr-alias"
@@ -1550,7 +1635,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "author")}
               >
-                Inputs
+                {shared.inputs}
               </button>
               <button
                 type="button"
@@ -1559,8 +1644,8 @@ export class ProductionWorkspace extends React.Component<
                 onClick={this.selectPanel.bind(this, "author")}
               >
                 {this.props.session.procedure === "rehearsal"
-                  ? "Edit trays"
-                  : "Edit scenario"}
+                  ? text.editTrays
+                  : text.editScenario}
               </button>
               <button
                 type="button"
@@ -1570,7 +1655,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "details")}
               >
-                Details
+                {SIMULATOR_WORDS[language].details}
               </button>
               <button
                 type="button"
@@ -1579,7 +1664,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "files")}
               >
-                Files
+                {shared.files}
               </button>
               <button
                 type="button"
@@ -1587,7 +1672,7 @@ export class ProductionWorkspace extends React.Component<
                 tabIndex={-1}
                 onClick={this.props.close}
               >
-                Back to examples
+                {text.backToExamples}
               </button>
             </nav>
             <SimulatorHistoryControls />
@@ -1624,10 +1709,7 @@ export class ProductionWorkspace extends React.Component<
               {this.props.session.notice}
             </p>
             {this.props.session.scene === "unavailable" && (
-              <p>
-                3D unavailable. Workflow, Timeline, Details and file controls
-                remain usable.
-              </p>
+              <p>{text.sceneUnavailable}</p>
             )}
             {!this.state.panelHidden && data.kind === "ready" && (
               <div
@@ -1643,8 +1725,8 @@ export class ProductionWorkspace extends React.Component<
             className="production-panel-resizer-x"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize panel width"
-            title="Drag to resize width (double-click to reset)"
+            aria-label={text.resizeWidth}
+            title={text.resizeWidthHint}
             onPointerDown={this.startPanelResize.bind(this, "x")}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
@@ -1652,15 +1734,15 @@ export class ProductionWorkspace extends React.Component<
             className="production-panel-resizer-y"
             role="separator"
             aria-orientation="horizontal"
-            aria-label="Resize panel height"
-            title="Drag to resize height (double-click to reset)"
+            aria-label={text.resizeHeight}
+            title={text.resizeHeightHint}
             onPointerDown={this.startPanelResize.bind(this, "y")}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
           <div
             className="production-panel-resizer-corner"
             aria-hidden="true"
-            title="Drag to resize panel (double-click to reset)"
+            title={text.resizeHint}
             onPointerDown={this.startPanelResize.bind(this, "xy")}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
@@ -1687,19 +1769,21 @@ export class ProductionWorkspace extends React.Component<
                   onClick={this.props.playback.toggle}
                 >
                   {this.props.session.cursor.playback === "playing"
-                    ? "Pause"
-                    : "Play production"}
+                    ? SIMULATOR_WORDS[language].pause
+                    : text.playProduction}
                 </button>
                 <div className="production-scrubber">
                   <strong>
                     <PlaybackTimeText text={elapsedText} /> /{" "}
                     {elapsedText(data.run.end)} ·{" "}
-                    {metrics(data.run).unfinished} unfinished
+                    {text.unfinished(metrics(data.run).unfinished)}
                   </strong>
                   <label>
-                    <span className="production-sr-only">Production time</span>
+                    <span className="production-sr-only">
+                      {text.productionTime}
+                    </span>
                     <PlaybackScrubber
-                      aria-label="Production time"
+                      aria-label={text.productionTime}
                       min="0"
                       end={data.run.end}
                       step="any"
@@ -1713,7 +1797,7 @@ export class ProductionWorkspace extends React.Component<
                   aria-expanded={timelineOpen}
                   onClick={this.toggleTimeline.bind(this)}
                 >
-                  <span>Timeline</span>
+                  <span>{text.timeline}</span>
                   <span aria-hidden="true">{timelineOpen ? "▾" : "▴"}</span>
                 </button>
               </div>
@@ -1722,12 +1806,12 @@ export class ProductionWorkspace extends React.Component<
           <div
             className="production-camera-bar workflow-scene-controls"
             role="group"
-            aria-label="Camera controls"
+            aria-label={text.cameraControls}
           >
             <button
               type="button"
-              aria-label="Recenter camera"
-              data-tooltip="Recenter camera"
+              aria-label={text.recenter}
+              data-tooltip={text.recenter}
               disabled={this.props.session.scene !== "ready"}
               onClick={this.resetCamera.bind(this)}
             >
@@ -1737,8 +1821,8 @@ export class ProductionWorkspace extends React.Component<
               <BakeryAppearanceControl />
               <button
                 type="button"
-                aria-label="Top view"
-                data-tooltip="Top view"
+                aria-label={text.topView}
+                data-tooltip={text.topView}
                 disabled={this.props.session.scene !== "ready"}
                 aria-pressed={this.props.cameraView.camera === "overhead"}
                 onClick={this.toggleCamera.bind(this)}

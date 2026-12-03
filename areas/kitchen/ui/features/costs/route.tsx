@@ -50,7 +50,14 @@ import {
   controlRefusal,
   forgetControlReads,
 } from "@kiji-kinetics/control/portal/control-client";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import type { Language } from "@kiji-kinetics/std/language";
+import {
+  formatMoneyMinor,
+  formatSignedMoneyRounded as formatSignedMoneyMinor,
+} from "@kiji-kinetics/ui/formatting";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   PageSkeleton,
   RecoverableError,
@@ -66,8 +73,10 @@ import {
   costsPath,
   partlySavedNotice,
   savedNotice,
+  sectionName,
   type CostsMutation,
 } from "./api";
+import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 import {
   CostsActualsKpiStrip,
   CostsActualsSheet,
@@ -159,6 +168,18 @@ type Props = Readonly<{
   integrationsHref: string;
 }>;
 
+type WorkbookProps = Props & Readonly<{ language: Language }>;
+
+/** What the Margins and the 7d views of the Menu tab show. */
+type MenuSheet = Readonly<{
+  rows: readonly CalculatedProductMargin[];
+  calculation: ReturnType<typeof calculateBakeryCostsAndMargins>;
+  projected: ProjectedCostsSheet;
+  dirtyInfo: DirtyInspection;
+  presence: PresenceIndex;
+  canEdit: boolean;
+}>;
+
 type FocusedCell = Readonly<{
   cellKey: string;
   raw: string;
@@ -189,32 +210,7 @@ type State =
       noticeIsError: boolean;
     };
 
-const WEEKDAY_LABELS: readonly string[] = [
-  "Mon",
-  "Tue",
-  "Wed",
-  "Thu",
-  "Fri",
-  "Sat",
-  "Sun",
-];
-
-const PRESET_LABELS: Readonly<Record<PresetId, string>> = {
-  saved: "Saved plan",
-  weekend: "Weekend ×1.5",
-  rainy: "Rainy ×0.7",
-  custom: "Custom plan",
-};
-
-const SCENARIO_SELECT_ITEMS: readonly Readonly<{
-  value: PresetId;
-  label: string;
-}>[] = [
-  { value: "saved", label: PRESET_LABELS.saved },
-  { value: "weekend", label: PRESET_LABELS.weekend },
-  { value: "rainy", label: PRESET_LABELS.rainy },
-  { value: "custom", label: PRESET_LABELS.custom },
-];
+const PRESETS: readonly PresetId[] = ["saved", "weekend", "rainy", "custom"];
 
 const ASSUMPTION_INPUT_CELL_KEYS: ReadonlySet<string> = new Set([
   SCENARIO_BAKE_WASTE_CELL_KEY,
@@ -223,10 +219,15 @@ const ASSUMPTION_INPUT_CELL_KEYS: ReadonlySet<string> = new Set([
   SCENARIO_INCLUDED_TAX_CELL_KEY,
 ]);
 
+/** The page in the person's language: a new language renders the sheet again. */
+export function CostsPage(props: Props): React.ReactNode {
+  return <CostsWorkbook {...props} language={useLanguage()} />;
+}
+
 // A PureComponent: opening or closing the chat beside the page renders the
 // Portal again with the same props, and rendering the 36-row sheet again cost
 // about 70 ms before the chat could move.
-export class CostsPage extends React.PureComponent<Props, State> {
+class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   state: State = { kind: "loading" };
   private mounted = false;
   private readonly surfaceRef = React.createRef<HTMLDivElement>();
@@ -238,6 +239,10 @@ export class CostsPage extends React.PureComponent<Props, State> {
   private activeFocusCommittedLive = false;
   private readonly pageView = new CostsPageViewSource(this);
 
+  private get text(): CostsText {
+    return COSTS_MESSAGES[this.props.language];
+  }
+
   componentDidMount(): void {
     this.mounted = true;
     this.pageView.register();
@@ -245,7 +250,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
     void this.load();
   }
 
-  componentDidUpdate(prevProps: Props): void {
+  componentDidUpdate(prevProps: WorkbookProps): void {
     if (prevProps.organisationId !== this.props.organisationId) {
       this.disposeSheetClient();
       this.clearFocusSession();
@@ -877,26 +882,21 @@ export class CostsPage extends React.PureComponent<Props, State> {
         },
         { kind: "prepared", idempotencyKey },
       );
+      const words = this.text.saved;
       const parts: string[] = [];
       if (built.priceWrites.length > 0) {
-        parts.push(
-          `${built.priceWrites.length} ${built.priceWrites.length === 1 ? "price" : "prices"}`,
-        );
+        parts.push(words.prices(built.priceWrites.length));
       }
       if (built.planWrite !== null) {
-        parts.push("organisation cost plan");
+        parts.push(words.costPlan);
       }
       if (built.supplyWrites.length > 0) {
-        parts.push(
-          `${built.supplyWrites.length} supplier ${built.supplyWrites.length === 1 ? "pack" : "packs"}`,
-        );
+        parts.push(words.packs(built.supplyWrites.length));
       }
       if (built.lotWrites.length > 0) {
-        parts.push(
-          `${built.lotWrites.length} lot ${built.lotWrites.length === 1 ? "invoice" : "invoices"}`,
-        );
+        parts.push(words.lotInvoices(built.lotWrites.length));
       }
-      const saved = savedNotice(`Saved ${parts.join(", ")}.`, saveResponse);
+      const saved = savedNotice(words.summary(parts), saveResponse);
       this.sheetClient?.clearHistory();
       forgetControlReads();
       await this.load(saved.notice, saved.isError);
@@ -929,8 +929,10 @@ export class CostsPage extends React.PureComponent<Props, State> {
 
   render(): React.ReactNode {
     const state = this.state;
+    const text = this.text;
+    const words = text.page;
     if (state.kind === "loading") {
-      return <PageSkeleton label="Loading costs and margins" />;
+      return <PageSkeleton label={words.loading} />;
     }
     if (state.kind === "failed") {
       return (
@@ -938,7 +940,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
           message={state.message}
           action={
             <button type="button" onClick={() => void this.load()}>
-              Try again
+              {COMMON_MESSAGES[this.props.language].tryAgain}
             </button>
           }
         />
@@ -1128,12 +1130,16 @@ export class CostsPage extends React.PureComponent<Props, State> {
 
     const actualShelfText =
       state.overview.measuredWaste.measuredShelfWastePct !== null
-        ? `${state.overview.measuredWaste.measuredShelfWastePct.toFixed(1)}% shelf`
-        : "no 30d shelf loss";
+        ? words.shelf(
+            state.overview.measuredWaste.measuredShelfWastePct.toFixed(1),
+          )
+        : words.noShelf;
     const actualRejectText =
       state.overview.measuredWaste.measuredBatchRejectPct !== null
-        ? `${state.overview.measuredWaste.measuredBatchRejectPct.toFixed(1)}% reject`
-        : "no 30d rejects";
+        ? words.reject(
+            state.overview.measuredWaste.measuredBatchRejectPct.toFixed(1),
+          )
+        : words.noReject;
 
     const laborFormatted = minorToMajorString(
       projected.dailyLaborMinor,
@@ -1142,11 +1148,19 @@ export class CostsPage extends React.PureComponent<Props, State> {
     const rentFormatted = minorToMajorString(projected.dailyRentMinor, digits);
 
     const hasUncommittedFocusEdit = this.hasUncommittedFocusEdit(state);
+    const menuSheet: MenuSheet = {
+      rows: filteredProducts,
+      calculation,
+      projected,
+      dirtyInfo,
+      presence,
+      canEdit,
+    };
     const headerActions = (
       <>
         {dirtyInfo.whatIfPriceCount > 0 && !state.overview.canEditPrices && (
           <span className="costs-whatif-pill">
-            Price {currencySymbol} is what-if
+            {words.whatIf(currencySymbol)}
           </span>
         )}
         <CostsGoogleSheetsPopover
@@ -1162,13 +1176,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
           <span
             className="costs-history-group"
             role="group"
-            aria-label="Undo and redo"
+            aria-label={words.undoRedo}
           >
             <button
               type="button"
               className="costs-icon-btn"
-              aria-label="Undo"
-              title="Undo (Ctrl+Z)"
+              aria-label={words.undo}
+              title={words.undoKey}
               disabled={
                 state.saving ||
                 (!state.sheetView.canUndo && !hasUncommittedFocusEdit)
@@ -1181,8 +1195,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
             <button
               type="button"
               className="costs-icon-btn"
-              aria-label="Redo"
-              title="Redo (Ctrl+Shift+Z)"
+              aria-label={words.redo}
+              title={words.redoKey}
               disabled={state.saving || !state.sheetView.canRedo}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => this.applyHistoryStep("redo")}
@@ -1204,7 +1218,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
           }
           onClick={() => this.resetSheet()}
         >
-          Reset
+          {words.reset}
         </button>
         {canEdit && (
           <button
@@ -1213,7 +1227,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             disabled={state.saving || dirtyInfo.saveableDirtyCount === 0}
             onClick={() => void this.saveChanges(projected)}
           >
-            {state.saving ? "Saving…" : "Save changes"}
+            {state.saving ? text.saving : words.save}
           </button>
         )}
       </>
@@ -1245,7 +1259,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     })
                   }
                 >
-                  Dismiss
+                  {words.dismiss}
                 </button>
               </div>
             )}
@@ -1254,7 +1268,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
               <div
                 className="costs-underline-tabs"
                 role="tablist"
-                aria-label="Costs workbook tabs"
+                aria-label={words.tabs}
               >
                 <button
                   type="button"
@@ -1273,7 +1287,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   }
                 >
                   <TrendingUp size={15} aria-hidden="true" />
-                  <span>Menu</span>
+                  <span>{text.tab.menu}</span>
                   <span className="costs-tab-count">
                     {state.overview.products.length}
                   </span>
@@ -1299,7 +1313,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   onClick={() => this.selectTab("supplies")}
                 >
                   <Package size={15} aria-hidden="true" />
-                  <span>Supplies</span>
+                  <span>{text.tab.supplies}</span>
                   <span className="costs-tab-count">{allSupplies.length}</span>
                   <CostsTabPresenceDots peers={presence.peersByTab.supplies} />
                 </button>
@@ -1313,13 +1327,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   onClick={() => this.selectTab("actuals")}
                 >
                   <Activity size={15} aria-hidden="true" />
-                  <span>Actuals</span>
+                  <span>{text.tab.actuals}</span>
                   <span
                     className={`costs-tab-count${leakCount > 0 ? " is-alert" : ""}`}
                   >
                     {leakCount > 0
-                      ? `${leakCount} leak${leakCount === 1 ? "" : "s"}`
-                      : `${actualsWindowDays}d`}
+                      ? words.leaks(leakCount)
+                      : text.days(actualsWindowDays)}
                   </span>
                   <CostsTabPresenceDots peers={presence.peersByTab.actuals} />
                 </button>
@@ -1333,9 +1347,11 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   onClick={() => this.selectTab("forecast")}
                 >
                   <LineChart size={15} aria-hidden="true" />
-                  <span>12w Cash</span>
+                  <span>{text.tab.forecast}</span>
                   {forecastCalculation.summary.hasCashShortfall ? (
-                    <span className="costs-tab-count is-alert">Shortfall</span>
+                    <span className="costs-tab-count is-alert">
+                      {words.shortfall}
+                    </span>
                   ) : null}
                   <CostsTabPresenceDots peers={presence.peersByTab.forecast} />
                 </button>
@@ -1496,7 +1512,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   <div
                     className="costs-view-segmented"
                     role="group"
-                    aria-label="Menu sheet view"
+                    aria-label={words.sheetView}
                   >
                     <button
                       type="button"
@@ -1505,7 +1521,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                       data-surface-target="tab:margins"
                       onClick={() => this.selectTab("margins")}
                     >
-                      Margins
+                      {words.margins}
                     </button>
                     <button
                       type="button"
@@ -1514,7 +1530,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                       data-surface-target="tab:weekly"
                       onClick={() => this.selectTab("weekly")}
                     >
-                      7d
+                      {words.sevenDays}
                     </button>
                   </div>
                 )}
@@ -1525,8 +1541,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     type="search"
                     placeholder={
                       state.tab === "supplies"
-                        ? "Search ingredients, codes, or packaging…"
-                        : "Search menu items or SKUs…"
+                        ? words.searchSupplies
+                        : words.searchMenu
                     }
                     value={state.search}
                     onChange={(event) =>
@@ -1544,11 +1560,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     items={[
                       {
                         value: "all",
-                        label: `All categories (${state.overview.products.length})`,
+                        label: words.allCategories(
+                          state.overview.products.length,
+                        ),
                       },
                       ...sections.map((section) => ({
                         value: section,
-                        label: formatSectionName(section),
+                        label: sectionName(section, text),
                       })),
                     ]}
                     value={state.sectionFilter}
@@ -1561,7 +1579,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     <Select.Trigger
                       size="sm"
                       className="costs-scenario-select costs-category-select"
-                      aria-label="Menu category filter"
+                      aria-label={words.categoryFilter}
                       data-surface-target={
                         state.sectionFilter === "all"
                           ? "category:all"
@@ -1572,11 +1590,11 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     </Select.Trigger>
                     <Select.Popup align="start" alignItemWithTrigger={false}>
                       <Select.Item value="all">
-                        All categories ({state.overview.products.length})
+                        {words.allCategories(state.overview.products.length)}
                       </Select.Item>
                       {sections.map((section) => (
                         <Select.Item key={section} value={section}>
-                          {formatSectionName(section)}
+                          {sectionName(section, text)}
                         </Select.Item>
                       ))}
                     </Select.Popup>
@@ -1586,7 +1604,10 @@ export class CostsPage extends React.PureComponent<Props, State> {
                 {(state.tab === "margins" || state.tab === "weekly") && (
                   <Select.Root
                     name="scenario"
-                    items={SCENARIO_SELECT_ITEMS}
+                    items={PRESETS.map((preset) => ({
+                      value: preset,
+                      label: words.preset[preset],
+                    }))}
                     disabled={!canEdit}
                     value={projected.preset}
                     onValueChange={(next) => {
@@ -1602,7 +1623,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     <Select.Trigger
                       size="sm"
                       className="costs-scenario-select"
-                      aria-label="Demand scenario"
+                      aria-label={words.scenario}
                     >
                       <Zap
                         size={13.5}
@@ -1615,13 +1636,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
                       {(["saved", "weekend", "rainy"] as const).map(
                         (preset) => (
                           <Select.Item key={preset} value={preset}>
-                            {PRESET_LABELS[preset]}
+                            {words.preset[preset]}
                           </Select.Item>
                         ),
                       )}
                       {projected.preset === "custom" && (
                         <Select.Item value="custom" disabled>
-                          {PRESET_LABELS.custom}
+                          {words.preset.custom}
                         </Select.Item>
                       )}
                     </Select.Popup>
@@ -1674,7 +1695,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     }
                   >
                     <PanelRight size={14} aria-hidden="true" />
-                    <span>Lots &amp; contracts</span>
+                    <span>{words.lots}</span>
                   </button>
                 )}
               </div>
@@ -1703,24 +1724,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   projected,
                   canEdit,
                 )}
-              {state.tab === "margins" &&
-                this.renderMarginsSheet(
-                  filteredProducts,
-                  calculation,
-                  projected,
-                  dirtyInfo,
-                  presence,
-                  canEdit,
-                )}
-              {state.tab === "weekly" &&
-                this.renderWeeklySheet(
-                  filteredProducts,
-                  calculation,
-                  projected,
-                  dirtyInfo,
-                  presence,
-                  canEdit,
-                )}
+              {state.tab === "margins" && this.renderMarginsSheet(menuSheet)}
+              {state.tab === "weekly" && this.renderWeeklySheet(menuSheet)}
               {state.tab === "actuals" && (
                 <CostsActualsSheet
                   actuals={actualsCalculation}
@@ -1810,20 +1815,32 @@ export class CostsPage extends React.PureComponent<Props, State> {
             </div>
 
             <div className="costs-bottom-bar">
-              <nav
-                className="costs-bottom-links"
-                aria-label="Related kitchen pages"
-              >
+              <nav className="costs-bottom-links" aria-label={words.related}>
                 <Link to={this.props.recipesHref}>
-                  <span>Recipes</span>
+                  <span>
+                    {
+                      workspacePageText("recipes", this.props.language)
+                        .navigationLabel
+                    }
+                  </span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </Link>
                 <Link to={this.props.productsHref}>
-                  <span>Products</span>
+                  <span>
+                    {
+                      workspacePageText("products", this.props.language)
+                        .navigationLabel
+                    }
+                  </span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </Link>
                 <Link to={this.props.suppliesHref}>
-                  <span>Ingredients &amp; supplies</span>
+                  <span>
+                    {
+                      workspacePageText("inventory", this.props.language)
+                        .navigationLabel
+                    }
+                  </span>
                   <ArrowUpRight size={12} aria-hidden="true" />
                 </Link>
               </nav>
@@ -1904,9 +1921,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
         (state.focusedCell?.cellKey === cellKey &&
           state.focusedCell.raw !== state.focusedCell.seed));
     const draftValue = isEditing ? (state.focusedCell?.raw ?? "") : "";
-    const currency = calculation.summary.currency;
-    const fmtMoney = (minor: number) =>
-      formatMoneyMinor(Math.round(minor), currency);
+    const { fmtMoney } = sheetMoney(calculation.summary.currency);
 
     return (
       <CostsFormulaBar
@@ -2054,7 +2069,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       state.activeFormulaColumn === column;
 
     const titleText = hasCustomFx
-      ? `Formula: ${row.activeFormulas[column]}${tooltip ? ` · ${tooltip}` : ""}`
+      ? this.text.page.formulaTip(row.activeFormulas[column] ?? "", tooltip)
       : tooltip;
 
     return (
@@ -2116,27 +2131,22 @@ export class CostsPage extends React.PureComponent<Props, State> {
     );
   }
 
-  private renderMarginsSheet(
-    rows: readonly CalculatedProductMargin[],
-    calculation: ReturnType<typeof calculateBakeryCostsAndMargins>,
-    projected: ProjectedCostsSheet,
-    dirtyInfo: DirtyInspection,
-    presence: PresenceIndex,
-    canEdit: boolean,
-  ): React.ReactNode {
+  private renderMarginsSheet(sheet: MenuSheet): React.ReactNode {
     const state = this.state;
     if (state.kind !== "ready") return null;
-    const currency = calculation.summary.currency;
-    const sym = formatCurrencySymbol(currency);
-    const fmtMoney = (minor: number) =>
-      formatMoneyMinor(Math.round(minor), currency);
-    const fmtSignedMoney = (minor: number) =>
-      formatSignedMoneyMinor(Math.round(minor), currency);
+    const { rows, projected, dirtyInfo, presence, canEdit } = sheet;
+    const sym = formatCurrencySymbol(sheet.calculation.summary.currency);
+    const { fmtMoney, fmtSignedMoney } = sheetMoney(
+      sheet.calculation.summary.currency,
+    );
+    const text = this.text;
+    const words = text.page;
+    const cell = words.cell;
 
     const actions: readonly CrmRowAction<CalculatedProductMargin>[] = [
       {
         id: "bom",
-        label: "Inspect recipe BOM",
+        label: text.inspectBom,
         onSelect: (row) =>
           this.setState({
             ...state,
@@ -2150,7 +2160,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
     const columns: readonly CrmColumn<CalculatedProductMargin>[] = [
       {
         id: "product",
-        label: "Product",
+        label: text.column.product,
         kind: "text",
         width: 248,
         minWidth: 196,
@@ -2158,12 +2168,16 @@ export class CostsPage extends React.PureComponent<Props, State> {
         render: (row) => {
           const runSub =
             row.fulfillmentKind === "stocked"
-              ? `Batch ${row.batchYield} · ${row.batchesPerDay} runs (${Math.round(row.producedUnits)} baked)`
-              : `Prep to order · ${row.dailyTargetUnits}/d`;
+              ? words.runs(
+                  row.batchYield,
+                  row.batchesPerDay,
+                  Math.round(row.producedUnits),
+                )
+              : words.prepToOrder(row.dailyTargetUnits);
           const meta =
             runSub +
             (row.missingCostItemIds.length > 0
-              ? ` · ${row.missingCostItemIds.length} unpriced`
+              ? words.unpricedCount(row.missingCostItemIds.length)
               : "");
           return (
             <div
@@ -2191,7 +2205,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "units",
-        label: "Units / d",
+        label: text.column.units,
         kind: "number",
         width: 92,
         minWidth: 78,
@@ -2209,13 +2223,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "units",
-            ariaLabel: `${row.productTitle} daily units`,
+            ariaLabel: cell.units(row.productTitle),
             narrow: true,
           }),
       },
       {
         id: "spoil",
-        label: "Spoil",
+        label: text.column.spoil,
         kind: "number",
         width: 88,
         minWidth: 74,
@@ -2244,7 +2258,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                 tabIndex={0}
                 data-sheet-row={rowIndex}
                 data-sheet-col="spoil"
-                aria-label={`${row.productTitle} spoilage percent (prep to order)`}
+                aria-label={cell.spoilToOrder(row.productTitle)}
                 onFocus={() => this.focusCell(cellKey, "0")}
                 onBlur={() => this.blurCell(cellKey)}
                 onKeyDown={(event) =>
@@ -2265,7 +2279,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "spoil",
-            ariaLabel: `${row.productTitle} spoilage percent`,
+            ariaLabel: cell.spoil(row.productTitle),
             suffix: "%",
             narrow: true,
           });
@@ -2273,7 +2287,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "price",
-        label: "Price",
+        label: text.column.price,
         kind: "number",
         width: 96,
         minWidth: 80,
@@ -2292,13 +2306,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "price",
-            ariaLabel: `${row.productTitle} offer price`,
+            ariaLabel: cell.price(row.productTitle),
             prefix: sym,
           }),
       },
       {
         id: "cogs",
-        label: "COGS",
+        label: text.column.cogs,
         kind: "number",
         width: 98,
         minWidth: 82,
@@ -2319,7 +2333,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "cogs",
-            ariaLabel: `${row.productTitle} unit COGS`,
+            ariaLabel: cell.cogs(row.productTitle),
             prefix: sym,
             compact: row.bomLines.length > 0,
             leadAdornment:
@@ -2330,8 +2344,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
                     isBomOpenForRow ? " is-expanded" : ""
                   }`}
                   aria-expanded={isBomOpenForRow}
-                  aria-label={`Inspect recipe BOM for ${row.productTitle}`}
-                  title={`Inspect ${row.bomLines.length} recipe inputs & wholesale rates`}
+                  aria-label={words.inspectBomFor(row.productTitle)}
+                  title={words.inspectInputs(row.bomLines.length)}
                   onMouseDown={(event) => event.stopPropagation()}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -2345,13 +2359,23 @@ export class CostsPage extends React.PureComponent<Props, State> {
                   <ChevronRight size={12} aria-hidden="true" />
                 </button>
               ) : undefined,
-            tooltip: `Recipe BOM ${formatMoneyMinor(Math.round(row.bomUnitCostMinor), row.currency)} (Ingredients ${formatMoneyMinor(Math.round(row.ingredientUnitCostMinor), row.currency)} · Packaging ${formatMoneyMinor(Math.round(row.packagingUnitCostMinor), row.currency)})`,
+            tooltip: words.bomTip(
+              formatMoneyMinor(Math.round(row.bomUnitCostMinor), row.currency),
+              formatMoneyMinor(
+                Math.round(row.ingredientUnitCostMinor),
+                row.currency,
+              ),
+              formatMoneyMinor(
+                Math.round(row.packagingUnitCostMinor),
+                row.currency,
+              ),
+            ),
           });
         },
       },
       {
         id: "waste",
-        label: "Waste",
+        label: text.column.waste,
         kind: "number",
         width: 84,
         minWidth: 70,
@@ -2370,14 +2394,19 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "waste",
-            ariaLabel: `${row.productTitle} unit waste`,
+            ariaLabel: cell.waste(row.productTitle),
             prefix: sym,
-            tooltip: `Formula waste ${formatMoneyMinor(Math.round(row.formulaWasteUnitMinor), row.currency)}`,
+            tooltip: words.formulaWaste(
+              formatMoneyMinor(
+                Math.round(row.formulaWasteUnitMinor),
+                row.currency,
+              ),
+            ),
           }),
       },
       {
         id: "taxFee",
-        label: "Tax & fee",
+        label: text.column.taxFee,
         kind: "number",
         width: 84,
         minWidth: 72,
@@ -2403,8 +2432,14 @@ export class CostsPage extends React.PureComponent<Props, State> {
               tabIndex={0}
               data-sheet-row={rowIndex}
               data-sheet-col="taxFee"
-              aria-label={`${row.productTitle} tax and payment fee ${formattedTaxFee}`}
-              title={`Included tax ${formatMoneyMinor(Math.round(row.includedTaxMinor), row.currency)} + Payment fee ${formatMoneyMinor(Math.round(row.channelFeeMinor), row.currency)}`}
+              aria-label={cell.taxFee(row.productTitle, formattedTaxFee)}
+              title={words.taxFeeTip(
+                formatMoneyMinor(
+                  Math.round(row.includedTaxMinor),
+                  row.currency,
+                ),
+                formatMoneyMinor(Math.round(row.channelFeeMinor), row.currency),
+              )}
               onFocus={() => this.focusCell(cellKey, formattedTaxFee)}
               onBlur={() => this.blurCell(cellKey)}
               onKeyDown={(event) =>
@@ -2419,7 +2454,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "unitNet",
-        label: "Unit net",
+        label: text.column.unitNet,
         kind: "number",
         width: 92,
         minWidth: 78,
@@ -2438,15 +2473,14 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "unitNet",
-            ariaLabel: `${row.productTitle} unit net contribution`,
+            ariaLabel: cell.unitNet(row.productTitle),
             prefix: sym,
-            tooltip:
-              "Type a target unit net to back-solve Price, or type = formula",
+            tooltip: words.unitNetTip,
           }),
       },
       {
         id: "margin",
-        label: "Margin",
+        label: text.column.margin,
         kind: "number",
         width: 124,
         minWidth: 106,
@@ -2469,7 +2503,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "margin",
-            ariaLabel: `${row.productTitle} target margin percent`,
+            ariaLabel: cell.margin(row.productTitle),
             suffix: "%",
             narrow: true,
             compact: true,
@@ -2481,14 +2515,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
                 />
               </span>
             ),
-            tooltip:
-              "Type a target margin % to back-solve Price, or type = formula",
+            tooltip: words.marginTip,
           });
         },
       },
       {
         id: "netDay",
-        label: "Net / day",
+        label: text.column.netDay,
         kind: "number",
         width: 106,
         minWidth: 90,
@@ -2507,14 +2540,13 @@ export class CostsPage extends React.PureComponent<Props, State> {
             presence,
             canEdit,
             column: "netDay",
-            ariaLabel: `${row.productTitle} daily net contribution`,
+            ariaLabel: cell.netDay(row.productTitle),
             prefix: sym,
             toneClass:
               row.dailyNetContributionMinor >= 0
                 ? "costs-val-pos"
                 : "costs-val-neg",
-            tooltip:
-              "Type a target daily net to back-solve Units / d, or type = formula",
+            tooltip: words.netDayTip,
           }),
       },
     ];
@@ -2523,7 +2555,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       <CrmTable
         key="margins"
         className="costs-crm-sheet"
-        label="Product margins spreadsheet"
+        label={words.marginsSheet}
         rows={rows}
         columns={columns}
         rowId={(row) => row.variantId}
@@ -2547,30 +2579,24 @@ export class CostsPage extends React.PureComponent<Props, State> {
           margin: "average",
           netDay: "sum",
         }}
-        emptyTitle="No matching products"
-        emptyDescription="Clear the search box or select another category chip."
+        emptyTitle={words.noProducts}
+        emptyDescription={words.noProductsHint}
       />
     );
   }
 
-  private renderWeeklySheet(
-    rows: readonly CalculatedProductMargin[],
-    calculation: ReturnType<typeof calculateBakeryCostsAndMargins>,
-    projected: ProjectedCostsSheet,
-    dirtyInfo: DirtyInspection,
-    presence: PresenceIndex,
-    canEdit: boolean,
-  ): React.ReactNode {
+  private renderWeeklySheet(sheet: MenuSheet): React.ReactNode {
     const state = this.state;
     if (state.kind !== "ready") return null;
-    const currency = calculation.summary.currency;
-    const fmtMoney = (minor: number) =>
-      formatMoneyMinor(Math.round(minor), currency);
-    const fmtSignedMoney = (minor: number) =>
-      formatSignedMoneyMinor(Math.round(minor), currency);
+    const { rows, projected, presence, canEdit } = sheet;
+    const { currency } = sheet.calculation.summary;
+    const { fmtMoney, fmtSignedMoney } = sheetMoney(currency);
+    const text = this.text;
+    const words = text.page;
+    const cell = words.cell;
 
     const dayColumns: readonly CrmColumn<CalculatedProductMargin>[] =
-      WEEKDAY_LABELS.map((day, dayIdx) => ({
+      words.weekdays.map((day, dayIdx) => ({
         id: `day_${dayIdx}`,
         label: day,
         kind: "number",
@@ -2599,7 +2625,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
                 disabled={!canEdit}
                 data-sheet-row={rowIndex}
                 data-sheet-col={`day_${dayIdx}`}
-                aria-label={`${row.productTitle} ${day} units`}
+                aria-label={cell.day(row.productTitle, day)}
                 value={cellValue(state.focusedCell, dayKey, dayFormatted)}
                 onFocus={(e) =>
                   this.focusCell(dayKey, dayFormatted, e.currentTarget)
@@ -2625,7 +2651,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
     const columns: readonly CrmColumn<CalculatedProductMargin>[] = [
       {
         id: "product",
-        label: "Product",
+        label: text.column.product,
         kind: "text",
         width: 214,
         minWidth: 184,
@@ -2633,8 +2659,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
         render: (row) => {
           const sub =
             row.fulfillmentKind === "stocked"
-              ? `Yield ${row.batchYield} · ${row.sevenDayBatches} runs / wk`
-              : `${formatSectionName(row.productType)} · to order`;
+              ? words.weeklyRuns(row.batchYield, row.sevenDayBatches)
+              : words.toOrder(sectionName(row.productType, text));
           return (
             <div className="costs-product-cell">
               <ProductThumb title={row.productTitle} imageUrl={row.imageUrl} />
@@ -2649,7 +2675,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       ...dayColumns,
       {
         id: "sevenDayUnits",
-        label: "7d units",
+        label: words.sevenDayUnits,
         kind: "number",
         width: 84,
         minWidth: 72,
@@ -2663,7 +2689,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayUnits"
-            aria-label={`${row.productTitle} 7-day units`}
+            aria-label={cell.sevenDayUnits(row.productTitle)}
             onKeyDown={(event) =>
               handleSheetKeyDown(event, rowIndex, "sevenDayUnits")
             }
@@ -2674,7 +2700,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "avgDay",
-        label: "Avg / d",
+        label: words.avgDay,
         kind: "number",
         width: 74,
         minWidth: 64,
@@ -2689,7 +2715,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="avgDay"
-            aria-label={`${row.productTitle} average daily units`}
+            aria-label={cell.avgDay(row.productTitle)}
             onKeyDown={(event) => handleSheetKeyDown(event, rowIndex, "avgDay")}
           >
             <span className="costs-cell-muted">
@@ -2700,7 +2726,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "sevenDayGross",
-        label: "7d revenue",
+        label: words.sevenDayRevenue,
         kind: "number",
         width: 98,
         minWidth: 84,
@@ -2715,7 +2741,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayGross"
-            aria-label={`${row.productTitle} 7-day revenue`}
+            aria-label={cell.sevenDayRevenue(row.productTitle)}
             onKeyDown={(event) =>
               handleSheetKeyDown(event, rowIndex, "sevenDayGross")
             }
@@ -2731,7 +2757,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
       {
         id: "sevenDayContrib",
-        label: "7d contrib",
+        label: words.sevenDayContrib,
         kind: "number",
         width: 102,
         minWidth: 88,
@@ -2746,7 +2772,7 @@ export class CostsPage extends React.PureComponent<Props, State> {
             tabIndex={0}
             data-sheet-row={rowIndex}
             data-sheet-col="sevenDayContrib"
-            aria-label={`${row.productTitle} 7-day contribution`}
+            aria-label={cell.sevenDayContrib(row.productTitle)}
             onKeyDown={(event) =>
               handleSheetKeyDown(event, rowIndex, "sevenDayContrib")
             }
@@ -2768,14 +2794,11 @@ export class CostsPage extends React.PureComponent<Props, State> {
       },
     ];
 
-    const dirtyRow = dirtyInfo.dirtyUnitProducts;
-    void dirtyRow;
-
     return (
       <CrmTable
         key="weekly"
         className="costs-crm-sheet"
-        label="Mon to Sun 7-day plan spreadsheet"
+        label={words.weeklySheet}
         rows={rows}
         columns={columns}
         rowId={(row) => row.variantId}
@@ -2804,8 +2827,8 @@ export class CostsPage extends React.PureComponent<Props, State> {
           sevenDayGross: "sum",
           sevenDayContrib: "sum",
         }}
-        emptyTitle="No matching products"
-        emptyDescription="Clear the search box or select another category chip."
+        emptyTitle={words.noProducts}
+        emptyDescription={words.noProductsHint}
       />
     );
   }
@@ -2851,11 +2874,15 @@ function parseNonNegativeInteger(raw: string): number {
   return Math.max(0, Math.min(100_000, Math.round(num)));
 }
 
-function formatSignedMoneyMinor(amountMinor: number, currency: string): string {
-  if (amountMinor < 0) {
-    return `−${formatMoneyMinor(Math.abs(amountMinor), currency)}`;
-  }
-  return formatMoneyMinor(amountMinor, currency);
+/** The money of a sheet cell, rounded to a whole minor unit. */
+function sheetMoney(currency: string): Readonly<{
+  fmtMoney: (minor: number) => string;
+  fmtSignedMoney: (minor: number) => string;
+}> {
+  return {
+    fmtMoney: (minor) => formatMoneyMinor(Math.round(minor), currency),
+    fmtSignedMoney: (minor) => formatSignedMoneyMinor(minor, currency),
+  };
 }
 
 function formatCurrencySymbol(currency: string): string {
@@ -2871,10 +2898,4 @@ function distinctProductTypes(overview: CostsOverview): readonly string[] {
     if (product.productType.length > 0) seen.add(product.productType);
   }
   return [...seen];
-}
-
-function formatSectionName(section: string): string {
-  if (section.length === 0) return "General";
-  const spaced = section.replace(/_/gu, " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

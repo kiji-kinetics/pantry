@@ -40,33 +40,351 @@ import {
 import "../oven-workspace.css";
 // The station readout uses the pour-over styles, so this view loads them itself.
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { namedStages, type StageNames } from "../stage-names";
+
+type Item = Readonly<{ value: string; label: string }>;
+
+const MESSAGES = defineMessages({
+  en: {
+    steps: [
+      { label: "1 · Batter", detail: "Mix & Shot 1" },
+      { label: "2 · 8P Dose", detail: "Mould & Shot 2" },
+      { label: "3 · 170 °C Bake", detail: "Oven & Bar" },
+      { label: "4 · Demould & Pack", detail: "Sample & Seal" },
+    ],
+    camera: {
+      overview: "Café shift overview",
+      bakery: "Financier patisserie line",
+      espressoBar: (machine: string) => `Espresso bar (${machine})`,
+      packing: "Cooling rack & gift box",
+    },
+    unavailable: "The combined café shift workcell visual is unavailable.",
+    stationLabel: "Accepted combined café shift state",
+    canvasLabel: (machine: string) =>
+      `3D combined café shift workspace with Head Baker #1, Hobart HL200 mixer, Maruzen MIH-02C hob, Maruzen MBCO-5E oven, 16-level cooling rack, Ohaus Ranger 3000 scale, gold-ribbon gift box, Lead Barista #2, Hoshizaki IM-35P undercounter ice maker, and ${machine}`,
+    stepsLabel: "Café shift stages",
+    patisserieBaker: "Patisserie baker",
+    espressoBarista: "Espresso barista",
+    espressoBar: "Espresso bar",
+    financiers: "Financiers",
+    shiftClock: "Shift clock",
+    barLine: (
+      served: string,
+      orders: string,
+      boiler: string,
+      pressure: string,
+      grinder: string,
+      ice: string,
+    ) =>
+      `${served} g (${orders} cups) · ${boiler} °C · ${pressure} bar · ${grinder} · IM-35P ${ice}`,
+    iceStock: (kg: string, watts: number) => `${kg} kg ice (${watts} W)`,
+    financierLine: (
+      packed: number,
+      net: string,
+      sample: number,
+      rejected: number,
+      batter: string,
+    ) =>
+      `${packed} packed (${net} g) · ${sample} sample${
+        rejected > 0 ? ` · ${rejected} rejected` : ""
+      } · ${batter} g batter`,
+    clockLine: (clock: number, staffing: string) => `${clock} s · ${staffing}`,
+    twoWorkersWait: "2 Workers (0 s wait)",
+    oneWorkerWait: (wait: number) => `1 worker (${wait} s wait)`,
+    prepared: (
+      machine: string,
+      loads: number,
+      orders: number,
+      staffing: CafeShiftStaffing,
+    ) =>
+      `Prepared ${machine} · ${loads} load(s) · ${orders} espresso orders (${staffing}).`,
+    title: (loads: number, orders: number, machine: string) =>
+      `Financiers (${loads} load${loads > 1 ? "s" : ""}) & Espresso (${orders} orders · ${machine})`,
+    completeShift: "Complete shift",
+    summaryEspresso: (grams: string) => `${grams} g espresso`,
+    summaryPacked: (packed: number) => `${packed} packed financiers`,
+    summaryRest: (
+      net: string,
+      sample: string,
+      rejected: number,
+      clock: number,
+    ) =>
+      ` (${net} g net · ${sample} g sample${
+        rejected > 0 ? ` · ${rejected} rejected` : ""
+      } · ${clock} s clock)`,
+    ledger: "Combined Café Shift Ledger",
+    servedEspresso: "Served espresso",
+    servedLine: (
+      grams: string,
+      served: number,
+      orders: number,
+      machine: string,
+    ) => `${grams} g (${served}/${orders} orders on ${machine})`,
+    grinder: "Single-dose grinder",
+    groundLine: (grinder: string, grams: string) =>
+      `${grinder} (${grams} g ground)`,
+    iceMaker: "Undercounter ice maker",
+    iceLine: (kg: string, mode: string, watts: number) =>
+      `Hoshizaki IM-35P (${kg} kg stock · ${mode} · ${watts} W)`,
+    iceMode: {
+      "jet-spray-freezing": "jet-spray-freezing",
+      "hot-gas-harvest": "hot-gas-harvest",
+      "bin-full-standby": "bin-full-standby",
+      "door-open-scoop": "door-open-scoop",
+    } satisfies Record<CafeShiftSample["iceMakerMode"], string>,
+    extractionWaste: "Interrupted extraction waste",
+    discarded: (grams: string) => `${grams} g discarded`,
+    packedFinanciers: "Packed financiers",
+    packedLine: (pieces: number, grams: string) =>
+      `${pieces} pieces (${grams} g net in gold-ribbon ballotin)`,
+    crumbSample: "Crumb check sample",
+    crumbLine: (pieces: number, grams: string) =>
+      `${pieces} piece (${grams} g on Ohaus Ranger 3000)`,
+    rejectedFinanciers: "Rejected financiers",
+    rejectedLine: (pieces: number, grams: string) =>
+      `${pieces} pieces (${grams} g disposed)`,
+    retainedBatter: "Retained batter inventory",
+    retainedLine: (grams: string) => `${grams} g of 726.0 g batch`,
+    contention: "Logical shift clock & contention",
+    contentionLine: (clock: number, wait: number) =>
+      `${clock} s (${wait} s worker contention wait)`,
+    comparison: "Completed shift comparison",
+    completedRuns: (count: number) => `Completed shift runs (${count})`,
+    runLine: (
+      machine: string,
+      grinder: string,
+      loads: number,
+      orders: number,
+      twoWorkers: boolean,
+      espresso: string,
+      packed: number,
+      rejected: number,
+      clock: number,
+    ) =>
+      `${machine} · ${grinder} · ${loads}L/${orders}E · ${twoWorkers ? "2 Workers" : "1 Worker"}: ${espresso} g espresso, ${packed} packed, ${rejected} rejected (${clock} s)`,
+    pauseProduction: "Pause production",
+    applyToSchedule: "Apply to Tier 3 schedule",
+    clockBefore: " (",
+    clockAfter: " s shift clock)",
+    form: "Cafe shift scenario controls",
+    espressoMachine: "Espresso machine",
+    financierLoads: "Financier loads",
+    espressoOrders: "Espresso orders",
+    staffing: "Shift staffing",
+    check: "Quality & fault journey",
+    checkTrigger: "Quality and fault journey",
+    grinderItems: [
+      {
+        value: "miicoffee-df64-gen2",
+        label: "MiiCoffee DF64 II (Gen 2 · 64 mm flat)",
+      },
+      { value: "option-o-lagom-casa", label: "Option-O Lagom Casa" },
+      { value: "timemore-bricks-01s", label: "Timemore Bricks 01S" },
+      { value: "fellow-opus-2", label: "Fellow Opus 2" },
+    ] as readonly Item[],
+    loadItems: [
+      { value: "1", label: "1 load · 8 cavities (7 packed + 1 sample)" },
+      { value: "2", label: "2 loads · 16 cavities (15 packed + 1 sample)" },
+      { value: "3", label: "3 loads · 24 cavities (23 packed + 1 sample)" },
+    ] as readonly Item[],
+    orderItems: [
+      { value: "2", label: "2 orders (72.0 g served espresso)" },
+      { value: "4", label: "4 orders (144.0 g served espresso)" },
+    ] as readonly Item[],
+    staffingItems: [
+      { value: "two-workers", label: "Two workers · Baker #1 + Barista #2" },
+      {
+        value: "single-worker",
+        label: "Single shared worker (contention wait)",
+      },
+    ] as readonly Item[],
+    checkItems: [
+      { value: "none", label: "Uninterrupted shift · accept all loads" },
+      {
+        value: "reject-second-load",
+        label: "Reject second load (7 packed · 8 rejected · 72.0 g espresso)",
+      },
+      {
+        value: "interrupted-extraction",
+        label:
+          "Interrupted extraction on Order 2 (18.0 g discarded & recovered)",
+      },
+    ] as readonly Item[],
+  },
+  ja: {
+    steps: [
+      { label: "1 · 生地", detail: "混合とショット1" },
+      { label: "2 · 8P 充填", detail: "型とショット2" },
+      { label: "3 · 170 °C 焼成", detail: "オーブンとバー" },
+      { label: "4 · 型抜きと包装", detail: "サンプルと封" },
+    ],
+    camera: {
+      overview: "カフェのシフト全体",
+      bakery: "フィナンシェの製菓ライン",
+      espressoBar: (machine) => `エスプレッソバー (${machine})`,
+      packing: "冷却ラックとギフトボックス",
+    },
+    unavailable: "カフェの合同シフトのワークセル表示は利用できません。",
+    stationLabel: "カフェの合同シフトの確定した状態",
+    canvasLabel: (machine) =>
+      `カフェの合同シフトの3Dワークスペース: ヘッドベーカー #1、Hobart HL200 ミキサー、Maruzen MIH-02C IH コンロ、Maruzen MBCO-5E オーブン、16段の冷却ラック、Ohaus Ranger 3000 はかり、金リボンのギフトボックス、リードバリスタ #2、Hoshizaki IM-35P アンダーカウンター製氷機、${machine}`,
+    stepsLabel: "カフェのシフトの工程",
+    patisserieBaker: "製菓担当",
+    espressoBarista: "エスプレッソのバリスタ",
+    espressoBar: "エスプレッソバー",
+    financiers: "フィナンシェ",
+    shiftClock: "シフト時計",
+    barLine: (served, orders, boiler, pressure, grinder, ice) =>
+      `${served} g (${orders}杯) · ${boiler} °C · ${pressure} bar · ${grinder} · IM-35P ${ice}`,
+    iceStock: (kg, watts) => `氷 ${kg} kg (${watts} W)`,
+    financierLine: (packed, net, sample, rejected, batter) =>
+      `包装済み ${packed}個 (${net} g) · サンプル ${sample}個${
+        rejected > 0 ? ` · 不合格 ${rejected}個` : ""
+      } · 生地 ${batter} g`,
+    clockLine: (clock, staffing) => `${clock} s · ${staffing}`,
+    twoWorkersWait: "作業者2人 (待ち 0 s)",
+    oneWorkerWait: (wait) => `作業者1人 (待ち ${wait} s)`,
+    prepared: (machine, loads, orders, staffing) =>
+      `${machine} · ${loads}回分 · エスプレッソの注文${orders}件 (${
+        staffing === "two-workers" ? "作業者2人" : "作業者1人"
+      }) を準備しました。`,
+    title: (loads, orders, machine) =>
+      `フィナンシェ (${loads}回分) とエスプレッソ (注文${orders}件 · ${machine})`,
+    completeShift: "シフトを完了",
+    summaryEspresso: (grams) => `エスプレッソ ${grams} g`,
+    summaryPacked: (packed) => `包装済みフィナンシェ ${packed}個`,
+    summaryRest: (net, sample, rejected, clock) =>
+      ` (正味 ${net} g · サンプル ${sample} g${
+        rejected > 0 ? ` · 不合格 ${rejected}個` : ""
+      } · シフト時計 ${clock} s)`,
+    ledger: "カフェの合同シフトの記録",
+    servedEspresso: "提供したエスプレッソ",
+    servedLine: (grams, served, orders, machine) =>
+      `${grams} g (${machine} で注文 ${served}/${orders}件)`,
+    grinder: "シングルドーズグラインダー",
+    groundLine: (grinder, grams) => `${grinder} (挽いた量 ${grams} g)`,
+    iceMaker: "アンダーカウンター製氷機",
+    iceLine: (kg, mode, watts) =>
+      `Hoshizaki IM-35P (貯氷 ${kg} kg · ${mode} · ${watts} W)`,
+    iceMode: {
+      "jet-spray-freezing": "噴射式で製氷中",
+      "hot-gas-harvest": "ホットガスで離氷中",
+      "bin-full-standby": "貯氷満杯で待機中",
+      "door-open-scoop": "扉を開けて氷をすくい中",
+    },
+    extractionWaste: "中断した抽出のロス",
+    discarded: (grams) => `廃棄 ${grams} g`,
+    packedFinanciers: "包装済みのフィナンシェ",
+    packedLine: (pieces, grams) =>
+      `${pieces}個 (金リボンのバロタンに正味 ${grams} g)`,
+    crumbSample: "断面確認のサンプル",
+    crumbLine: (pieces, grams) =>
+      `${pieces}個 (Ohaus Ranger 3000 で ${grams} g)`,
+    rejectedFinanciers: "不合格のフィナンシェ",
+    rejectedLine: (pieces, grams) => `${pieces}個 (廃棄 ${grams} g)`,
+    retainedBatter: "残った生地の在庫",
+    retainedLine: (grams) => `バッチ 726.0 g のうち ${grams} g`,
+    contention: "シフト時計と作業者の競合",
+    contentionLine: (clock, wait) =>
+      `${clock} s (作業者の競合による待ち ${wait} s)`,
+    comparison: "完了したシフトの比較",
+    completedRuns: (count) => `完了したシフトの実行 (${count}件)`,
+    runLine: (
+      machine,
+      grinder,
+      loads,
+      orders,
+      twoWorkers,
+      espresso,
+      packed,
+      rejected,
+      clock,
+    ) =>
+      `${machine} · ${grinder} · ${loads}L/${orders}E · ${twoWorkers ? "作業者2人" : "作業者1人"}: エスプレッソ ${espresso} g、包装 ${packed}個、不合格 ${rejected}個 (${clock} s)`,
+    pauseProduction: "製造を一時停止",
+    applyToSchedule: "Tier 3 の予定に適用",
+    clockBefore: " (シフト時計 ",
+    clockAfter: " s)",
+    form: "カフェのシフトのシナリオ設定",
+    espressoMachine: "エスプレッソマシン",
+    financierLoads: "フィナンシェの焼成回数",
+    espressoOrders: "エスプレッソの注文",
+    staffing: "シフトの人員",
+    check: "品質と不具合の想定",
+    checkTrigger: "品質と不具合の想定",
+    grinderItems: [
+      {
+        value: "miicoffee-df64-gen2",
+        label: "MiiCoffee DF64 II (Gen 2 · 64 mm フラット刃)",
+      },
+      { value: "option-o-lagom-casa", label: "Option-O Lagom Casa" },
+      { value: "timemore-bricks-01s", label: "Timemore Bricks 01S" },
+      { value: "fellow-opus-2", label: "Fellow Opus 2" },
+    ],
+    loadItems: [
+      { value: "1", label: "1回分 · 8個取り (包装7個 + サンプル1個)" },
+      { value: "2", label: "2回分 · 16個取り (包装15個 + サンプル1個)" },
+      { value: "3", label: "3回分 · 24個取り (包装23個 + サンプル1個)" },
+    ],
+    orderItems: [
+      { value: "2", label: "注文2件 (提供するエスプレッソ 72.0 g)" },
+      { value: "4", label: "注文4件 (提供するエスプレッソ 144.0 g)" },
+    ],
+    staffingItems: [
+      { value: "two-workers", label: "作業者2人 · ベーカー #1 + バリスタ #2" },
+      { value: "single-worker", label: "作業者1人で共有 (競合の待ちあり)" },
+    ],
+    checkItems: [
+      { value: "none", label: "中断なしのシフト · すべて合格" },
+      {
+        value: "reject-second-load",
+        label: "2回目を不合格 (包装7個 · 不合格8個 · エスプレッソ 72.0 g)",
+      },
+      {
+        value: "interrupted-extraction",
+        label: "注文2で抽出を中断 (18.0 g を廃棄して抽出し直し)",
+      },
+    ],
+  },
+});
 
 type ViewProps = Readonly<{
   frames: LiveSource<RecipeFrames<CafeShiftSample>>;
 }>;
 
-const SHIFT_STEPS: readonly RecipeStep[] = [
-  {
-    id: "batter-and-order-1",
-    label: "1 · Batter",
-    detail: "Mix & Shot 1",
-  },
-  {
-    id: "deposit-and-order-2",
-    label: "2 · 8P Dose",
-    detail: "Mould & Shot 2",
-  },
-  {
-    id: "bake-and-bar-service",
-    label: "3 · 170 °C Bake",
-    detail: "Oven & Bar",
-  },
-  {
-    id: "crumb-check-and-pack",
-    label: "4 · Demould & Pack",
-    detail: "Sample & Seal",
-  },
-];
+/** The Japanese names of the run's stages; the model names them in English. */
+function stageNames(cavities: number): StageNames {
+  return {
+    "batter-and-order-1":
+      "焦がしバター・HL200 で混合・エスプレッソ注文1 (36.0 g)",
+    "deposit-and-order-2": `Matsunaga 8P に充填 (${cavities}個)・エスプレッソ注文2`,
+    "bake-and-bar-service":
+      "Maruzen MBCO-5E で 170 °C 焼成・バーでコースターを提供",
+    "bake-review-and-demould":
+      "焼き上がりの品質確認・16段ラックで冷却・網の上で型抜き",
+    "crumb-check-and-pack":
+      "Ohaus で 23.5 g の断面サンプル・金リボンのバロタンに包装",
+  };
+}
+
+const SHIFT_STEP_IDS = [
+  "batter-and-order-1",
+  "deposit-and-order-2",
+  "bake-and-bar-service",
+  "crumb-check-and-pack",
+] as const;
+
+/** The step pills of the station, in the Portal's language. */
+function shiftSteps(messages: (typeof MESSAGES)["en"]): readonly RecipeStep[] {
+  return SHIFT_STEP_IDS.map((id, index) => ({
+    id,
+    label: messages.steps[index]?.label ?? id,
+    detail: messages.steps[index]?.detail ?? "",
+  }));
+}
 
 const PHASE_INDEX: Readonly<Record<CafeShiftPhase, number>> = {
   "batter-and-order-1": 0,
@@ -80,6 +398,7 @@ const PHASE_INDEX: Readonly<Record<CafeShiftPhase, number>> = {
 
 function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
   const { frames } = props;
+  const messages = useMessages(MESSAGES);
   // The appliance belongs to the scenario: it changes with a new run.
   const sample = frames.get().sample;
   const machineLabel =
@@ -90,80 +409,93 @@ function CafeShiftPhysicsView(props: ViewProps): React.ReactNode {
     CafeShiftCameraPreset,
     React.ReactNode,
   ])[] = [
-    ["overview", "Café shift overview"],
-    ["bakery", "Financier patisserie line"],
+    ["overview", messages.camera.overview],
+    ["bakery", messages.camera.bakery],
     [
       "espresso-bar",
-      <>
-        Espresso bar ({sample.appliance === "linea" ? "Linea" : "Eagle One"})
-      </>,
+      messages.camera.espressoBar(
+        sample.appliance === "linea" ? "Linea" : "Eagle One",
+      ),
     ],
-    ["packing", "Cooling rack & gift box"],
+    ["packing", messages.camera.packing],
   ];
   return (
     <RecipeStation
       frames={frames}
       scene={(element) => new CafeShiftScene(element)}
-      unavailable="The combined café shift workcell visual is unavailable."
+      unavailable={messages.unavailable}
       attributes={(next) => ({
         "data-cafe-shift-phase": next.phase,
         "data-cafe-shift-step": String(next.step),
         "data-cafe-shift-grinder": next.grinder,
       })}
-      label="Accepted combined café shift state"
-      canvasLabel={`3D combined café shift workspace with Head Baker #1, Hobart HL200 mixer, Maruzen MIH-02C hob, Maruzen MBCO-5E oven, 16-level cooling rack, Ohaus Ranger 3000 scale, gold-ribbon gift box, Lead Barista #2, Hoshizaki IM-35P undercounter ice maker, and ${machineLabel}`}
+      label={messages.stationLabel}
+      canvasLabel={messages.canvasLabel(machineLabel)}
       camera="overview"
       cameras={cameras}
     >
       <RecipeStepPills
         frames={frames}
-        label="Café shift stages"
-        steps={() => SHIFT_STEPS}
+        label={messages.stepsLabel}
+        steps={() => shiftSteps(messages)}
         index={(next) => PHASE_INDEX[next.phase]}
       />
       <dl>
-        <dt>Patisserie baker</dt>
+        <dt>{messages.patisserieBaker}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) => `${sample.bakerStatus}`}
         />
-        <dt>Espresso barista</dt>
+        <dt>{messages.espressoBarista}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) => `${sample.baristaStatus}`}
         />
-        <dt>Espresso bar</dt>
+        <dt>{messages.espressoBar}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${sample.servedEspressoG.toFixed(1)} g (${sample.servedOrders}/${sample.espressoOrders} cups) · ${sample.coffeeBoilerC.toFixed(0)} °C · ${sample.brewPressureBar.toFixed(1)} bar · ${cafeShiftGrinderLabel(sample.grinder)} (${sample.grinderRpm} RPM) · IM-35P ${sample.iceBinStockKg.toFixed(2)} kg ice (${sample.iceMakerPowerW} W)`
+            messages.barLine(
+              sample.servedEspressoG.toFixed(1),
+              `${sample.servedOrders}/${sample.espressoOrders}`,
+              sample.coffeeBoilerC.toFixed(0),
+              sample.brewPressureBar.toFixed(1),
+              `${cafeShiftGrinderLabel(sample.grinder)} (${sample.grinderRpm} RPM)`,
+              messages.iceStock(
+                sample.iceBinStockKg.toFixed(2),
+                sample.iceMakerPowerW,
+              ),
+            )
           }
         />
-        <dt>Financiers</dt>
+        <dt>{messages.financiers}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${sample.packedFinanciers} packed (${sample.packedNetMassG.toFixed(1)} g) · ${sample.crumbSamplePieces} sample${
-              sample.rejectedFinanciers > 0
-                ? ` · ${sample.rejectedFinanciers} rejected`
-                : ""
-            } · ${sample.retainedBatterG.toFixed(0)} g batter`
+            messages.financierLine(
+              sample.packedFinanciers,
+              sample.packedNetMassG.toFixed(1),
+              sample.crumbSamplePieces,
+              sample.rejectedFinanciers,
+              sample.retainedBatterG.toFixed(0),
+            )
           }
         />
-        <dt>Shift clock</dt>
+        <dt>{messages.shiftClock}</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) =>
-            `${sample.logicalClockS} s · ${
+            messages.clockLine(
+              sample.logicalClockS,
               sample.staffing === "two-workers"
-                ? "2 Workers (0 s wait)"
-                : `1 worker (${sample.workerContentionWaitS} s wait)`
-            }`
+                ? messages.twoWorkersWait
+                : messages.oneWorkerWait(sample.workerContentionWaitS),
+            )
           }
         />
       </dl>
@@ -374,15 +706,26 @@ export class CafeShiftWorkspace extends React.Component<
       config: this.engine.config,
       status: "ready",
       outcome: null,
-      notice: `Prepared ${this.engine.config.appliance === "linea" ? "Linea Classic S" : "Eagle One"} · ${this.engine.config.financierLoads} load(s) · ${this.engine.config.espressoOrders} espresso orders (${this.engine.config.staffing}).`,
+      notice: MESSAGES[portalLanguage()].prepared(
+        this.engine.config.appliance === "linea"
+          ? "Linea Classic S"
+          : "Eagle One",
+        this.engine.config.financierLoads,
+        this.engine.config.espressoOrders,
+        this.engine.config.staffing,
+      ),
     });
   }
 
   render(): React.ReactNode {
     const { config, status, outcome, completedRuns, notice } = this.state;
     const { frames } = this;
+    const messages = MESSAGES[portalLanguage()];
     const stages = warpedStages(
-      cafeShiftTimelineStages(config),
+      namedStages(
+        cafeShiftTimelineStages(config),
+        stageNames(config.financierLoads * 8),
+      ),
       this.animation,
     );
     const maxRecordedS = runEnd(this.animation, this.engine.totalDurationS);
@@ -406,29 +749,32 @@ export class CafeShiftWorkspace extends React.Component<
         seek={this.scrubToTime.bind(this)}
         animation={this.animation}
         scene={<CafeShiftPhysicsView frames={frames} />}
-        title={
-          <>
-            Financiers ({config.financierLoads} load
-            {config.financierLoads > 1 ? "s" : ""}) &amp; Espresso (
-            {config.espressoOrders} orders · {machineTitle})
-          </>
-        }
+        title={messages.title(
+          config.financierLoads,
+          config.espressoOrders,
+          machineTitle,
+        )}
         pills={
           <button type="button" onClick={this.completeImmediately.bind(this)}>
-            Complete shift
+            {messages.completeShift}
           </button>
         }
         summary={
           outcome?.kind === "completed" ? (
             <>
-              <strong>{outcome.servedEspressoG.toFixed(1)} g espresso</strong> ·{" "}
-              <strong>{outcome.packedFinanciers} packed financiers</strong> (
-              {outcome.packedNetMassG.toFixed(1)} g net ·{" "}
-              {outcome.crumbSampleMassG.toFixed(1)} g sample
-              {outcome.rejectedFinanciers > 0
-                ? ` · ${outcome.rejectedFinanciers} rejected`
-                : ""}{" "}
-              · {outcome.logicalClockS} s clock)
+              <strong>
+                {messages.summaryEspresso(outcome.servedEspressoG.toFixed(1))}
+              </strong>{" "}
+              ·{" "}
+              <strong>
+                {messages.summaryPacked(outcome.packedFinanciers)}
+              </strong>
+              {messages.summaryRest(
+                outcome.packedNetMassG.toFixed(1),
+                outcome.crumbSampleMassG.toFixed(1),
+                outcome.rejectedFinanciers,
+                outcome.logicalClockS,
+              )}
             </>
           ) : null
         }
@@ -441,30 +787,42 @@ export class CafeShiftWorkspace extends React.Component<
         }
         results={
           <>
-            <h4>Combined Café Shift Ledger</h4>
+            <h4>{messages.ledger}</h4>
             <dl>
-              <dt>Served espresso</dt>
+              <dt>{messages.servedEspresso}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.servedEspressoG.toFixed(1)} g (${sample.servedOrders}/${sample.espressoOrders} orders on ${machineTitle})`
+                  messages.servedLine(
+                    sample.servedEspressoG.toFixed(1),
+                    sample.servedOrders,
+                    sample.espressoOrders,
+                    machineTitle,
+                  )
                 }
               />
-              <dt>Single-dose grinder</dt>
+              <dt>{messages.grinder}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${cafeShiftGrinderLabel(sample.grinder)} (${sample.groundDoseG.toFixed(1)} g ground)`
+                  messages.groundLine(
+                    cafeShiftGrinderLabel(sample.grinder),
+                    sample.groundDoseG.toFixed(1),
+                  )
                 }
               />
-              <dt>Undercounter ice maker</dt>
+              <dt>{messages.iceMaker}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `Hoshizaki IM-35P (${sample.iceBinStockKg.toFixed(2)} kg stock · ${sample.iceMakerMode} · ${sample.iceMakerPowerW} W)`
+                  messages.iceLine(
+                    sample.iceBinStockKg.toFixed(2),
+                    messages.iceMode[sample.iceMakerMode],
+                    sample.iceMakerPowerW,
+                  )
                 }
               />
               <Live
@@ -474,72 +832,90 @@ export class CafeShiftWorkspace extends React.Component<
                 {(discarded) =>
                   discarded && (
                     <>
-                      <dt>Interrupted extraction waste</dt>
+                      <dt>{messages.extractionWaste}</dt>
                       <LiveText
                         as="dd"
                         source={frames}
                         text={({ sample }) =>
-                          `${sample.discardedEspressoG.toFixed(1)} g discarded`
+                          messages.discarded(
+                            sample.discardedEspressoG.toFixed(1),
+                          )
                         }
                       />
                     </>
                   )
                 }
               </Live>
-              <dt>Packed financiers</dt>
+              <dt>{messages.packedFinanciers}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.packedFinanciers} pieces (${sample.packedNetMassG.toFixed(1)} g net in gold-ribbon ballotin)`
+                  messages.packedLine(
+                    sample.packedFinanciers,
+                    sample.packedNetMassG.toFixed(1),
+                  )
                 }
               />
-              <dt>Crumb check sample</dt>
+              <dt>{messages.crumbSample}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.crumbSamplePieces} piece (${sample.crumbSampleMassG.toFixed(1)} g on Ohaus Ranger 3000)`
+                  messages.crumbLine(
+                    sample.crumbSamplePieces,
+                    sample.crumbSampleMassG.toFixed(1),
+                  )
                 }
               />
-              <dt>Rejected financiers</dt>
+              <dt>{messages.rejectedFinanciers}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.rejectedFinanciers} pieces (${sample.rejectedMassG.toFixed(1)} g disposed)`
+                  messages.rejectedLine(
+                    sample.rejectedFinanciers,
+                    sample.rejectedMassG.toFixed(1),
+                  )
                 }
               />
-              <dt>Retained batter inventory</dt>
+              <dt>{messages.retainedBatter}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.retainedBatterG.toFixed(1)} g of 726.0 g batch`
+                  messages.retainedLine(sample.retainedBatterG.toFixed(1))
                 }
               />
-              <dt>Logical shift clock &amp; contention</dt>
+              <dt>{messages.contention}</dt>
               <LiveText
                 as="dd"
                 source={frames}
                 text={({ sample }) =>
-                  `${sample.logicalClockS} s (${sample.workerContentionWaitS} s worker contention wait)`
+                  messages.contentionLine(
+                    sample.logicalClockS,
+                    sample.workerContentionWaitS,
+                  )
                 }
               />
             </dl>
             {completedRuns.length > 0 && (
-              <section aria-label="Completed shift comparison">
-                <h4>Completed shift runs ({completedRuns.length})</h4>
+              <section aria-label={messages.comparison}>
+                <h4>{messages.completedRuns(completedRuns.length)}</h4>
                 <ul>
                   {completedRuns.map((r, i) => (
                     <li key={i}>
-                      {r.appliance === "linea" ? "Linea" : "Eagle One"} ·{" "}
-                      {cafeShiftGrinderLabel(r.grinder)} · {r.financierLoads}L/
-                      {r.espressoOrders}E ·{" "}
-                      {r.staffing === "two-workers" ? "2 Workers" : "1 Worker"}:{" "}
-                      {r.servedEspressoG.toFixed(1)} g espresso,{" "}
-                      {r.packedFinanciers} packed, {r.rejectedFinanciers}{" "}
-                      rejected ({r.logicalClockS} s)
+                      {messages.runLine(
+                        r.appliance === "linea" ? "Linea" : "Eagle One",
+                        cafeShiftGrinderLabel(r.grinder),
+                        r.financierLoads,
+                        r.espressoOrders,
+                        r.staffing === "two-workers",
+                        r.servedEspressoG.toFixed(1),
+                        r.packedFinanciers,
+                        r.rejectedFinanciers,
+                        r.logicalClockS,
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -564,7 +940,7 @@ export class CafeShiftWorkspace extends React.Component<
               start={this.startOrResume.bind(this)}
               pause={this.pause.bind(this)}
               restart={this.restart.bind(this)}
-              pauseLabel="Pause production"
+              pauseLabel={messages.pauseProduction}
             />
           ),
           actions: outcome?.kind === "completed" &&
@@ -574,13 +950,14 @@ export class CafeShiftWorkspace extends React.Component<
                 className="factory-primary"
                 onClick={() => this.props.applyToSchedule?.(outcome)}
               >
-                Apply to Tier 3 schedule
+                {messages.applyToSchedule}
               </button>
             ),
           clockNote: (
             <>
-              {" "}
-              (<LiveText source={frames} text={logicalClock} /> s shift clock)
+              {messages.clockBefore}
+              <LiveText source={frames} text={logicalClock} />
+              {messages.clockAfter}
             </>
           ),
         }}
@@ -592,44 +969,6 @@ export class CafeShiftWorkspace extends React.Component<
 const APPLIANCE_ITEMS = [
   { value: "linea", label: "La Marzocco Linea Classic S" },
   { value: "eagle-one", label: "Victoria Arduino Eagle One" },
-];
-
-const GRINDER_ITEMS = [
-  {
-    value: "miicoffee-df64-gen2",
-    label: "MiiCoffee DF64 II (Gen 2 · 64 mm flat)",
-  },
-  { value: "option-o-lagom-casa", label: "Option-O Lagom Casa" },
-  { value: "timemore-bricks-01s", label: "Timemore Bricks 01S" },
-  { value: "fellow-opus-2", label: "Fellow Opus 2" },
-];
-
-const FINANCIER_LOAD_ITEMS = [
-  { value: "1", label: "1 load · 8 cavities (7 packed + 1 sample)" },
-  { value: "2", label: "2 loads · 16 cavities (15 packed + 1 sample)" },
-  { value: "3", label: "3 loads · 24 cavities (23 packed + 1 sample)" },
-];
-
-const ESPRESSO_ORDERS_ITEMS = [
-  { value: "2", label: "2 orders (72.0 g served espresso)" },
-  { value: "4", label: "4 orders (144.0 g served espresso)" },
-];
-
-const STAFFING_ITEMS = [
-  { value: "two-workers", label: "Two workers · Baker #1 + Barista #2" },
-  { value: "single-worker", label: "Single shared worker (contention wait)" },
-];
-
-const CHECK_ITEMS = [
-  { value: "none", label: "Uninterrupted shift · accept all loads" },
-  {
-    value: "reject-second-load",
-    label: "Reject second load (7 packed · 8 rejected · 72.0 g espresso)",
-  },
-  {
-    value: "interrupted-extraction",
-    label: "Interrupted extraction on Order 2 (18.0 g discarded & recovered)",
-  },
 ];
 
 function CafeShiftScenarioForm(props: {
@@ -653,6 +992,7 @@ function CafeShiftScenarioForm(props: {
     props.recipe.staffing,
   );
   const [check, setCheck] = React.useState<CafeShiftCheck>(props.recipe.check);
+  const messages = useMessages(MESSAGES);
 
   React.useEffect(() => {
     setAppliance(props.recipe.appliance);
@@ -665,7 +1005,7 @@ function CafeShiftScenarioForm(props: {
 
   return (
     <RecipeScenarioForm
-      label="Cafe shift scenario controls"
+      label={messages.form}
       notice={props.notice}
       apply={() =>
         props.apply({
@@ -682,8 +1022,8 @@ function CafeShiftScenarioForm(props: {
       }
     >
       <RecipeChoice
-        label="Espresso machine"
-        triggerLabel="Espresso machine"
+        label={messages.espressoMachine}
+        triggerLabel={messages.espressoMachine}
         items={APPLIANCE_ITEMS}
         value={appliance}
         choose={(value) =>
@@ -691,9 +1031,9 @@ function CafeShiftScenarioForm(props: {
         }
       />
       <RecipeChoice
-        label="Single-dose grinder"
-        triggerLabel="Single-dose grinder"
-        items={GRINDER_ITEMS}
+        label={messages.grinder}
+        triggerLabel={messages.grinder}
+        items={messages.grinderItems}
         value={grinder}
         choose={(value) =>
           setGrinder(
@@ -706,9 +1046,9 @@ function CafeShiftScenarioForm(props: {
         }
       />
       <RecipeChoice
-        label="Financier loads"
-        triggerLabel="Financier loads"
-        items={FINANCIER_LOAD_ITEMS}
+        label={messages.financierLoads}
+        triggerLabel={messages.financierLoads}
+        items={messages.loadItems}
         value={String(financierLoads)}
         choose={(value) => {
           const v = Number(value);
@@ -716,16 +1056,16 @@ function CafeShiftScenarioForm(props: {
         }}
       />
       <RecipeChoice
-        label="Espresso orders"
-        triggerLabel="Espresso orders"
-        items={ESPRESSO_ORDERS_ITEMS}
+        label={messages.espressoOrders}
+        triggerLabel={messages.espressoOrders}
+        items={messages.orderItems}
         value={String(espressoOrders)}
         choose={(value) => setEspressoOrders(value === "4" ? 4 : 2)}
       />
       <RecipeChoice
-        label="Shift staffing"
-        triggerLabel="Shift staffing"
-        items={STAFFING_ITEMS}
+        label={messages.staffing}
+        triggerLabel={messages.staffing}
+        items={messages.staffingItems}
         value={staffing}
         choose={(value) =>
           setStaffing(
@@ -734,9 +1074,9 @@ function CafeShiftScenarioForm(props: {
         }
       />
       <RecipeChoice
-        label="Quality & fault journey"
-        triggerLabel="Quality and fault journey"
-        items={CHECK_ITEMS}
+        label={messages.check}
+        triggerLabel={messages.checkTrigger}
+        items={messages.checkItems}
         value={check}
         choose={(value) => {
           const nextCheck: CafeShiftCheck =

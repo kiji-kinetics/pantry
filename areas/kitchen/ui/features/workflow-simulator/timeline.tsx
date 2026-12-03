@@ -8,10 +8,8 @@ import { PlaybackCursor } from "./playback-cursor";
 import { batchTimeline } from "@kiji-kinetics/production-simulation/simulator/demo";
 import {
   clock,
-  describe,
   humanResource,
   taskAt,
-  workName,
   workerTasks,
   type Batch,
   type HumanId,
@@ -26,6 +24,71 @@ import {
   type Selection,
 } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { batchName, describeStep } from "./shift-words";
+import { taskStatusLabel } from "./docks/shared";
+
+const MESSAGES = defineMessages({
+  en: {
+    allocations: (name: string) => `${name} allocations`,
+    waiting: "Waiting",
+    transfer: "Transfer",
+    buffer: (material: string, held: boolean) =>
+      `${material}: one-slot buffer reserved${held ? "; transfer failed, location uncertain" : " (assumed transfer)"}`,
+    bufferAllocations: "Transfer buffer allocations",
+    bufferName: "Buffer · 1 tray",
+    interval: (
+      who: string,
+      step: string,
+      from: string,
+      to: string,
+      status: string,
+    ) => `${who}: ${step}. ${from}–${to}. ${status}.`,
+    step: (batch: string, step: number) => `${batch} step ${step}`,
+    phase: {
+      transfer: "human transfer",
+      stage: "staging",
+      clear: "clearance",
+    } as Readonly<Record<string, string>>,
+    failedHeld: (task: string, at: string) =>
+      `${task} failed at ${at}; held until recovery.`,
+    failedRecovered: (task: string, at: string, until: string) =>
+      `${task} failed at ${at}; recovery assumed until ${until}.`,
+    recovery: "Recovery",
+    held: "Held",
+    outage: (resource: string, from: string, to: string) =>
+      `${resource} unavailable ${from}–${to}.`,
+  },
+  ja: {
+    allocations: (name) => `${name}の割り当て`,
+    waiting: "待ち",
+    transfer: "移動",
+    buffer: (material, held) =>
+      `${material}: 1枠の仮置きを予約${held ? "。移動に失敗し、場所は不明です" : " (移動を想定)"}`,
+    bufferAllocations: "仮置きの割り当て",
+    bufferName: "仮置き · 天板1枚",
+    interval: (who, step, from, to, status) =>
+      `${who}: ${step}。${from}–${to}。${status}。`,
+    step: (batch, step) => `${batch} ステップ${step}`,
+    phase: {
+      transfer: "人による移動",
+      stage: "準備",
+      clear: "片付け",
+    },
+    failedHeld: (task, at) =>
+      `${task}が${at}に失敗しました。復旧まで止まります。`,
+    failedRecovered: (task, at, until) =>
+      `${task}が${at}に失敗しました。${until}に復旧する想定です。`,
+    recovery: "復旧",
+    held: "停止",
+    outage: (resource, from, to) => `${resource}は${from}–${to}に使えません。`,
+  },
+});
+
+function timelineWords(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 type TrackProps = {
   readonly run: Run;
@@ -50,7 +113,7 @@ export function TimelineTrack(props: TrackProps): React.ReactNode {
         aria-pressed={selected}
         onClick={onSelect.bind(null, { kind: "batch", id: batch.id })}
       >
-        {workName(run, batch.id)}
+        {batchName(run, batch.id)}
       </button>
       <div className="workflow-lane">
         {intervals.map(renderInterval.bind(null, run, selection, time, onSeek))}
@@ -79,7 +142,7 @@ export function WorkerTimelineTrack(
     <div
       className="workflow-track"
       role="group"
-      aria-label={`${resource.name} allocations`}
+      aria-label={timelineWords().allocations(resource.name)}
     >
       <button
         className="workflow-resource-name"
@@ -113,9 +176,20 @@ function renderInterval(
     interval.kind !== "wait" && interval.attended
       ? `${humanResource(run, interval.executor).name} · `
       : "";
+  const words = timelineWords();
   const status =
-    interval.kind === "wait" ? "Waiting" : taskAt(run, interval, time).kind;
-  const label = `${executor}${workName(run, interval.batch)}: ${describe(interval)}. ${clock(interval.start)}–${clock(Math.min(run.end, interval.end))}. ${status}.`;
+    interval.kind === "wait"
+      ? words.waiting
+      : portalLanguage() === "en"
+        ? taskAt(run, interval, time).kind
+        : taskStatusLabel(taskAt(run, interval, time).kind);
+  const label = words.interval(
+    `${executor}${batchName(run, interval.batch)}`,
+    describeStep(interval),
+    clock(interval.start),
+    clock(Math.min(run.end, interval.end)),
+    status,
+  );
   return (
     <TimelineInterval
       key={
@@ -158,7 +232,7 @@ function nativeCellTrack(
     <div
       className="workflow-track"
       role="group"
-      aria-label={`${name} allocations`}
+      aria-label={timelineWords().allocations(name)}
       key={cell.id}
     >
       <span>{name}</span>
@@ -204,7 +278,10 @@ function cellHolds(run: Run, cellId: CellId): readonly HoldSpan[] {
       holds.push(
         holdSpan(
           hold.operation.id,
-          `${workName(run, hold.operation.batchId)} step ${hold.operation.step}`,
+          timelineWords().step(
+            batchName(run, hold.operation.batchId),
+            hold.operation.step,
+          ),
           hold.settledTime,
           hold.recoveredAt,
           run.end,
@@ -229,7 +306,7 @@ function failureHold(
 ): HoldSpan {
   return holdSpan(
     failure.task.id,
-    `${workName(run, failure.task.batch)} ${failure.task.phase === "transfer" ? "human transfer" : failure.task.phase === "stage" ? "staging" : "clearance"}`,
+    `${batchName(run, failure.task.batch)} ${timelineWords().phase[failure.task.phase] ?? timelineWords().phase.clear}`,
     failure.failedAt,
     failure.recoveredAt,
     run.end,
@@ -250,8 +327,12 @@ function holdSpan(
     recovered: recoveredAt !== null,
     label:
       recoveredAt === null
-        ? `${task} failed at ${clock(start)}; held until recovery.`
-        : `${task} failed at ${clock(start)}; recovery assumed until ${clock(recoveredAt)}.`,
+        ? timelineWords().failedHeld(task, clock(start))
+        : timelineWords().failedRecovered(
+            task,
+            clock(start),
+            clock(recoveredAt),
+          ),
   };
 }
 
@@ -268,7 +349,9 @@ function renderHold(end: number, hold: HoldSpan): React.ReactNode {
         width: `${((Math.min(end, hold.end) - hold.start) / end) * 100}%`,
       }}
     >
-      <span>{hold.recovered ? "Recovery" : "Held"}</span>
+      <span>
+        {hold.recovered ? timelineWords().recovery : timelineWords().held}
+      </span>
     </span>
   );
 }
@@ -278,7 +361,11 @@ function renderHold(end: number, hold: HoldSpan): React.ReactNode {
 function outageBar(run: Run, affected: boolean): React.ReactNode {
   const outage = run.faults.outage;
   if (!affected || outage === null || outage.start >= run.end) return null;
-  const label = `${outageResourceName(outage.resource)} unavailable ${clock(outage.start)}–${clock(outage.end)}.`;
+  const label = timelineWords().outage(
+    outageResourceName(outage.resource),
+    clock(outage.start),
+    clock(outage.end),
+  );
   return (
     <span
       className="workflow-outage"
@@ -329,13 +416,13 @@ class TimelineInterval extends React.PureComponent<IntervalProps> {
       case "process":
       case "handoff":
       case "native":
-        text = describe(interval);
+        text = describeStep(interval);
         break;
       case "wait":
-        text = "Waiting";
+        text = timelineWords().waiting;
         break;
       case "transfer":
-        text = "Transfer";
+        text = timelineWords().transfer;
         break;
       default:
         return assertNever(interval);
@@ -368,7 +455,10 @@ function transferBufferTrack(props: NativeTrackProps): React.ReactNode {
       start: reservation.start,
       end: reservation.kind === "released" ? reservation.end : props.run.end,
       recovered: reservation.kind === "released",
-      label: `${reservation.materialId}: one-slot buffer reserved${reservation.kind === "held" ? "; transfer failed, location uncertain" : " (assumed transfer)"}`,
+      label: timelineWords().buffer(
+        reservation.materialId,
+        reservation.kind === "held",
+      ),
     });
   }
   if (spans.length === 0) return null;
@@ -376,9 +466,9 @@ function transferBufferTrack(props: NativeTrackProps): React.ReactNode {
     <div
       className="workflow-track"
       role="group"
-      aria-label="Transfer buffer allocations"
+      aria-label={timelineWords().bufferAllocations}
     >
-      <span>Buffer · 1 tray</span>
+      <span>{timelineWords().bufferName}</span>
       <div className="workflow-lane">
         {spans.map(renderHold.bind(null, props.run.end))}
       </div>

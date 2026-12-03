@@ -2,6 +2,8 @@ import React from "react";
 import type { BakeHandRecordView } from "@kiji-kinetics/kitchen-control-api";
 
 import { useMutation } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BAKES_MESSAGES } from "./bakes-messages";
 import { newestRecords, type HandBakeWrite } from "./hand-bake-rows";
 import { endIsUnknown, refusalText, saveHandBake } from "./requests";
 
@@ -15,10 +17,6 @@ import { endIsUnknown, refusalText, saveHandBake } from "./requests";
 /** A correction waits this long after the last press on − or +. */
 const COUNT_PAUSE_MS = 1_500;
 const MAX_PIECES = 10_000;
-
-/** The words for a write that got no answer. It is not known as not saved. */
-export const UNKNOWN_END =
-  "Pantry does not know yet if this was saved. Try again: it counts one time.";
 
 /** A count that the person gives, and the revision that they saw. */
 type Count = Readonly<{ pieces: number; revision: number }>;
@@ -45,6 +43,8 @@ export function useHandBakes(
   boardRecords: readonly BakeHandRecordView[],
   reload: () => Promise<void>,
 ): HandBakes {
+  // The words for a write that got no answer. It is not known as not saved.
+  const unknownEnd = useMessages(BAKES_MESSAGES).unknownEnd;
   const [answers, setAnswers] = React.useState<
     ReadonlyMap<string, BakeHandRecordView>
   >(() => new Map());
@@ -208,7 +208,7 @@ export function useHandBakes(
       const state = save.state(recordId);
       return state.kind === "failed"
         ? {
-            text: refusalText(state.error, UNKNOWN_END),
+            text: refusalText(state.error, unknownEnd),
             unknown: endIsUnknown(state.error),
           }
         : null;

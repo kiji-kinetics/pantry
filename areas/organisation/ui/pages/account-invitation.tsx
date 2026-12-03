@@ -7,6 +7,40 @@ import {
 } from "../features/access/organisation-requests";
 import { Button, useMutation, type Mutation } from "@kiji-kinetics/ui/index";
 import type { AccountFrame } from "./workspaces";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { ACCOUNT_MESSAGES } from "./account-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    title: "Kiji Pantry invitation",
+    incomplete:
+      "This invitation link is incomplete. Ask the sender for a new link.",
+    accepted: "Invitation accepted. Your Pantry role is ready.",
+    openOrganisations: "Open your organisations",
+    acceptWithGoogle:
+      "Accept this invitation with the Google account that received it.",
+    accepting: "Accepting…",
+    acceptInvitation: "Accept invitation",
+    acceptFailed: "Pantry could not accept the invitation. Try again.",
+  },
+  ja: {
+    title: "Kiji Pantry への招待",
+    incomplete:
+      "この招待リンクは不完全です。送信者に新しいリンクを依頼してください。",
+    accepted: "招待を承諾しました。Pantry の役割を使えます。",
+    openOrganisations: "組織の一覧を開く",
+    acceptWithGoogle:
+      "招待を受け取った Google アカウントで、この招待を承諾してください。",
+    accepting: "承諾しています…",
+    acceptInvitation: "招待を承諾",
+    acceptFailed:
+      "Pantry は招待を承諾できませんでした。もう一度お試しください。",
+  },
+});
+
+type InvitationMessages = (typeof MESSAGES)["en"];
 
 type AccountInvitationRoute =
   | Readonly<{ kind: "none"; invitation?: never }>
@@ -85,6 +119,7 @@ export function AccountInvitationPage(
     logout: () => Promise<void>;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const acceptance = useMutation(acceptInvitation);
   const [accepted, setAccepted] = React.useState(false);
   return (
@@ -99,16 +134,14 @@ export function AccountInvitationPage(
         className="portal-band"
         aria-labelledby="account-invitation-title"
       >
-        <h1 id="account-invitation-title">Kiji Pantry invitation</h1>
+        <h1 id="account-invitation-title">{messages.title}</h1>
         {props.route.kind === "invalid" ? (
-          <p role="alert">
-            This invitation link is incomplete. Ask the sender for a new link.
-          </p>
+          <p role="alert">{messages.incomplete}</p>
         ) : accepted ? (
           <>
-            <p role="status">Invitation accepted. Your Pantry role is ready.</p>
+            <p role="status">{messages.accepted}</p>
             <a className="primary-button" href="/portal">
-              Open your organisations
+              {messages.openOrganisations}
             </a>
           </>
         ) : (
@@ -130,12 +163,13 @@ function InvitationAcceptance(
     accepted: (accepted: boolean) => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const state = props.acceptance.state("accept");
   const problem =
-    state.kind === "failed" ? invitationProblem(state.error) : null;
+    state.kind === "failed" ? invitationProblem(messages, state.error) : null;
   return (
     <>
-      <p>Accept this invitation with the Google account that received it.</p>
+      <p>{messages.acceptWithGoogle}</p>
       {problem === null || problem.retry ? (
         <Button
           variant="primary"
@@ -147,7 +181,9 @@ function InvitationAcceptance(
             props.accepted,
           )}
         >
-          {state.kind === "running" ? "Accepting…" : "Accept invitation"}
+          {state.kind === "running"
+            ? messages.accepting
+            : messages.acceptInvitation}
         </Button>
       ) : null}
       {problem === null ? null : <p role="alert">{problem.message}</p>}
@@ -159,7 +195,7 @@ function InvitationAcceptance(
             </a>
           )}
           <a className="button-link" href="/portal">
-            Open your organisations
+            {messages.openOrganisations}
           </a>
         </div>
       )}
@@ -193,13 +229,13 @@ async function acceptInvitation(
  * The message of each refusal comes from the control errors. A refusal about
  * the invitation itself ends the page: a second press cannot change it.
  */
-function invitationProblem(error: unknown): InvitationProblem {
+function invitationProblem(
+  messages: InvitationMessages,
+  error: unknown,
+): InvitationProblem {
   if (!(error instanceof ControlApiError))
     return {
-      message:
-        error instanceof Error
-          ? error.message
-          : "Pantry could not accept the invitation. Try again.",
+      message: error instanceof Error ? error.message : messages.acceptFailed,
       retry: true,
       signIn: null,
     };
@@ -208,10 +244,14 @@ function invitationProblem(error: unknown): InvitationProblem {
       return {
         message: error.message,
         retry: false,
-        signIn: "Sign in with another account",
+        signIn: ACCOUNT_MESSAGES[portalLanguage()].signInWithAnother,
       };
     case "session_ended":
-      return { message: error.message, retry: false, signIn: "Sign in again" };
+      return {
+        message: error.message,
+        retry: false,
+        signIn: ACCOUNT_MESSAGES[portalLanguage()].signInAgain,
+      };
     case "organisation_invitation_not_found":
     case "organisation_invitation_closed":
     case "organisation_invitation_expired":

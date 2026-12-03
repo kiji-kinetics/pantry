@@ -12,6 +12,7 @@ import {
   type Mutation,
 } from "@kiji-kinetics/ui/index";
 import { useOrderQueueSignals } from "./order-queue-signals";
+import { orderQueueMessages } from "./order-queue-messages";
 import { advanceOrder, readOrderQueue } from "./requests";
 
 /** With a signal socket, a read that replaces a lost signal. */
@@ -111,22 +112,23 @@ export function moveRefusal(error: unknown): string {
     error instanceof ControlApiError && isRecord(error.details)
       ? error.details.error
       : null;
+  const refusal = orderQueueMessages().refusal;
   switch (code) {
     case "order_queue_changed":
-      return "Another screen moved this order. Its new state shows now.";
+      return refusal.changed;
     case "order_queue_payment_missing":
-      return "This order has no card payment on record. Check its payment in Orders.";
+      return refusal.paymentMissing;
     case "order_queue_busy":
-      return "The shop is busy. Try again.";
+      return refusal.busy;
     case "order_queue_refused":
       return error instanceof ControlApiError &&
         isRecord(error.details) &&
         error.details.field === "pickupCompletion.lotAvailability"
-        ? "This order's stock has expired. Receive fresh stock, or cancel the order in Orders."
-        : "The shop refused this step. Check the stock for this order and its balance in Orders.";
+        ? refusal.stockExpired
+        : refusal.refused;
     default:
       return error instanceof ControlApiError
         ? error.message
-        : "This order did not move. Try again.";
+        : refusal.notMoved;
   }
 }

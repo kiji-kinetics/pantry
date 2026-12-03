@@ -7,6 +7,10 @@ import type { MenuBoardElement } from "@kiji-kinetics/menu-board-crdt/board";
 import { isRecord } from "@kiji-kinetics/std";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
+import { CAFE_MESSAGES } from "../cafe-messages";
 import "./board-comments.css";
 
 /**
@@ -15,6 +19,63 @@ import "./board-comments.css";
  * its open threads; the element's drawer shows its threads, and the board
  * list shows every open thread. Comments never reach a screen.
  */
+
+const MESSAGES = defineMessages({
+  en: {
+    openComments: (count: number) =>
+      count === 1 ? "1 open comment" : `${count} open comments`,
+    comments: "Comments",
+    noComments: "No comments on this element.",
+    newComment: "New comment",
+    comment: "Comment",
+    resolved: "Resolved",
+    openList: "Open comments",
+    notOnMenu: "Not on the menu now",
+    resolve: "Resolve",
+    reopen: "Reopen",
+    agent: "Agent",
+    resolvedBy: (name: string | null) => `Resolved by ${name ?? "someone"}.`,
+    reply: "Reply",
+    failure: {
+      role: "Only staff, admins and owners can comment on a menu.",
+      notAuthor: "Only the person who wrote a comment can delete it.",
+      limit:
+        "This menu has 300 comments. Delete old ones before you add another.",
+      elementMissing: "That element is not on the menu now.",
+      commentMissing: "That comment was deleted.",
+      invalid: "A comment needs 1 to 1000 characters.",
+      failed: "The comment could not be saved. Try again.",
+    },
+  },
+  ja: {
+    openComments: (count) => `未解決のコメント${count}件`,
+    comments: "コメント",
+    noComments: "この要素にコメントはありません。",
+    newComment: "新しいコメント",
+    comment: "コメントする",
+    resolved: "解決済み",
+    openList: "未解決のコメント",
+    notOnMenu: "現在メニューにありません",
+    resolve: "解決",
+    reopen: "再開",
+    agent: "エージェント",
+    resolvedBy: (name) => `${name ?? "だれか"}が解決しました。`,
+    reply: "返信",
+    failure: {
+      role: "メニューにコメントできるのはスタッフ、管理者、オーナーだけです。",
+      notAuthor: "コメントを削除できるのは、書いた本人だけです。",
+      limit:
+        "このメニューにはコメントが300件あります。古いコメントを削除してから追加してください。",
+      elementMissing: "その要素は現在メニューにありません。",
+      commentMissing: "そのコメントは削除されました。",
+      invalid: "コメントは1〜1000文字で入力してください。",
+      failed: "コメントを保存できませんでした。もう一度お試しください。",
+    },
+  },
+});
+
+/** Why a comment change failed; the drawer names it in the person's language. */
+type CommentFailure = keyof (typeof MESSAGES)["en"]["failure"];
 
 /** Other people's comments appear within this time. */
 const COMMENT_POLL_MS = 5_000;
@@ -29,8 +90,9 @@ export type BoardComments = Readonly<{
 }>;
 
 export function useBoardComments(organisationId: string, boardId: string): BoardComments {
+  const messages = useMessages(MESSAGES);
   const [threads, setThreads] = React.useState<readonly MenuBoardCommentThread[]>([]);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<CommentFailure | null>(null);
   const path = controlPath(organisationId, `menu-boards/${encodeURIComponent(boardId)}/comments`);
   // A read that began before a change of this person's is older than the
   // change's answer, so it is dropped.
@@ -58,12 +120,12 @@ export function useBoardComments(organisationId: string, boardId: string): Board
       setError(null);
       return true;
     }
-    setError(answered.message);
+    setError(answered.failure);
     return false;
   };
   return {
     threads,
-    error,
+    error: error === null ? null : messages.failure[error],
     add: (target, body) => apply(commentRequest(path, "POST", {
       elementId: "elementId" in target ? target.elementId : null,
       threadId: "threadId" in target ? target.threadId : null,
@@ -81,7 +143,7 @@ export function useBoardComments(organisationId: string, boardId: string): Board
 
 type CommentResponse =
   | Readonly<{ ok: true; threads: readonly MenuBoardCommentThread[] }>
-  | Readonly<{ ok: false; message: string }>;
+  | Readonly<{ ok: false; failure: CommentFailure }>;
 
 async function commentRequest(
   path: string,
@@ -92,25 +154,25 @@ async function commentRequest(
   const raw = answer.body;
   const threads = answer.ok && isRecord(raw) ? parseMenuBoardCommentThreads(raw.threads) : null;
   if (threads !== null) return { ok: true, threads };
-  return { ok: false, message: commentFailure(isRecord(raw) ? raw.error : undefined) };
+  return { ok: false, failure: commentFailure(isRecord(raw) ? raw.error : undefined) };
 }
 
-function commentFailure(code: unknown): string {
+function commentFailure(code: unknown): CommentFailure {
   switch (code) {
     case "organisation_role_insufficient":
-      return "Only staff, admins and owners can comment on a menu.";
+      return "role";
     case "menu_board_comment_not_author":
-      return "Only the person who wrote a comment can delete it.";
+      return "notAuthor";
     case "menu_board_comment_limit":
-      return "This menu has 300 comments. Delete old ones before you add another.";
+      return "limit";
     case "menu_board_element_missing":
-      return "That element is not on the menu now.";
+      return "elementMissing";
     case "menu_board_comment_missing":
-      return "That comment was deleted.";
+      return "commentMissing";
     case "menu_board_comment_invalid":
-      return "A comment needs 1 to 1000 characters.";
+      return "invalid";
     default:
-      return "The comment could not be saved. Try again.";
+      return "failed";
   }
 }
 
@@ -134,6 +196,7 @@ export function CommentPins(props: Readonly<{
   revision: unknown;
   onOpen: (elementId: string) => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [pins, setPins] = React.useState<readonly Readonly<{ elementId: string; left: number; top: number; count: number }>[]>([]);
   const counts = React.useMemo(() => openThreadsByElement(props.threads), [props.threads]);
   React.useLayoutEffect(() => {
@@ -173,7 +236,7 @@ export function CommentPins(props: Readonly<{
     className="menu-board-comment-pin"
     data-element-id={pin.elementId}
     style={{ left: pin.left, top: pin.top }}
-    aria-label={pin.count === 1 ? "1 open comment" : `${pin.count} open comments`}
+    aria-label={messages.openComments(pin.count)}
     onPointerDown={(event) => event.stopPropagation()}
     onClick={(event) => {
       event.stopPropagation();
@@ -190,20 +253,21 @@ export function ElementComments(props: Readonly<{
   comments: BoardComments;
   editable: boolean;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const threads = props.comments.threads.filter((thread) => thread.elementId === props.elementId);
   const open = threads.filter((thread) => thread.resolvedAt === null);
   const resolved = threads.filter((thread) => thread.resolvedAt !== null);
-  return <section className="menu-board-comments" aria-label="Comments">
-    <h4>Comments</h4>
-    {open.length === 0 && resolved.length === 0 ? <p className="menu-boards-drawer-note">No comments on this element.</p> : null}
+  return <section className="menu-board-comments" aria-label={messages.comments}>
+    <h4>{messages.comments}</h4>
+    {open.length === 0 && resolved.length === 0 ? <p className="menu-boards-drawer-note">{messages.noComments}</p> : null}
     {open.map((thread) => <CommentThread key={thread.threadId} thread={thread} comments={props.comments} editable={props.editable} />)}
     {props.editable ? <CommentComposer
-      label="New comment"
-      action="Comment"
+      label={messages.newComment}
+      action={messages.comment}
       onSubmit={(body) => props.comments.add({ elementId: props.elementId }, body)}
     /> : null}
     {resolved.length > 0 ? <>
-      <h4>Resolved</h4>
+      <h4>{messages.resolved}</h4>
       {resolved.map((thread) => <CommentThread key={thread.threadId} thread={thread} comments={props.comments} editable={props.editable} />)}
     </> : null}
     {props.comments.error === null ? null : <p className="description-draft-error" role="alert">{props.comments.error}</p>}
@@ -214,14 +278,15 @@ export function ElementComments(props: Readonly<{
 export function BoardCommentList(props: Readonly<{
   comments: BoardComments;
   elements: readonly MenuBoardElement[];
-  names: Readonly<Record<MenuBoardElement["kind"], string>>;
   onOpen: (elementId: string) => void;
   editable: boolean;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const names = useMessages(MENU_BOARD_MESSAGES).elementNames;
   const open = props.comments.threads.filter((thread) => thread.resolvedAt === null);
   if (open.length === 0) return null;
-  return <aside className="menu-board-comment-list" aria-label="Open comments">
-    <h3>Open comments</h3>
+  return <aside className="menu-board-comment-list" aria-label={messages.openList}>
+    <h3>{messages.openList}</h3>
     <ul>
       {open.map((thread) => {
         const element = props.elements.find((candidate) => candidate.id === thread.elementId);
@@ -229,12 +294,12 @@ export function BoardCommentList(props: Readonly<{
         return <li key={thread.threadId}>
           {thread.onBoard && element !== undefined
             ? <button type="button" className="secondary" onClick={() => props.onOpen(thread.elementId)}>
-              {props.names[element.kind]}
+              {names[element.kind]}
             </button>
-            : <span className="menu-board-comment-off">Not on the menu now</span>}
+            : <span className="menu-board-comment-off">{messages.notOnMenu}</span>}
           <span className="menu-board-comment-preview">{first?.author.name}: {first?.body}</span>
           {!thread.onBoard && props.editable
-            ? <button type="button" className="secondary" onClick={() => void props.comments.resolve(thread.threadId, true)}>Resolve</button>
+            ? <button type="button" className="secondary" onClick={() => void props.comments.resolve(thread.threadId, true)}>{messages.resolve}</button>
             : null}
         </li>;
       })}
@@ -247,6 +312,8 @@ function CommentThread(props: Readonly<{
   comments: BoardComments;
   editable: boolean;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const { thread } = props;
   const resolved = thread.resolvedAt !== null;
   return <article className="menu-board-comment-thread" data-thread-id={thread.threadId} data-resolved={resolved ? "true" : undefined}>
@@ -254,26 +321,26 @@ function CommentThread(props: Readonly<{
       {thread.comments.map((comment) => <li key={comment.commentId}>
         <header>
           <strong>{comment.author.name}</strong>
-          {comment.author.kind === "agent" ? <span className="menu-board-comment-agent">Agent</span> : null}
-          <time dateTime={new Date(comment.createdAt).toISOString()}>{formatTime(comment.createdAt)}</time>
+          {comment.author.kind === "agent" ? <span className="menu-board-comment-agent">{messages.agent}</span> : null}
+          <time dateTime={new Date(comment.createdAt).toISOString()}>{formatBoardTime(comment.createdAt)}</time>
         </header>
         <p>{comment.body}</p>
         {comment.mine && props.editable
           ? <button type="button" className="menu-board-comment-link" onClick={() => void props.comments.remove(comment.commentId)}>
-            Delete
+            {shared.delete}
           </button>
           : null}
       </li>)}
     </ol>
-    {resolved ? <p className="menu-boards-drawer-note">Resolved by {thread.resolvedBy ?? "someone"}.</p> : null}
+    {resolved ? <p className="menu-boards-drawer-note">{messages.resolvedBy(thread.resolvedBy)}</p> : null}
     {props.editable ? <div className="menu-board-comment-actions">
       {resolved ? null : <CommentComposer
-        label="Reply"
-        action="Reply"
+        label={messages.reply}
+        action={messages.reply}
         onSubmit={(body) => props.comments.add({ threadId: thread.threadId }, body)}
       />}
       <button type="button" className="secondary" onClick={() => void props.comments.resolve(thread.threadId, !resolved)}>
-        {resolved ? "Reopen" : "Resolve"}
+        {resolved ? messages.reopen : messages.resolve}
       </button>
     </div> : null}
   </article>;
@@ -284,6 +351,7 @@ function CommentComposer(props: Readonly<{
   action: string;
   onSubmit: (body: string) => Promise<boolean>;
 }>): React.ReactNode {
+  const cafe = useMessages(CAFE_MESSAGES);
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const submit = async (event: React.FormEvent): Promise<void> => {
@@ -305,11 +373,7 @@ function CommentComposer(props: Readonly<{
       />
     </label>
     <button type="submit" className="secondary" disabled={busy || text.trim().length === 0}>
-      {busy ? "Saving…" : props.action}
+      {busy ? cafe.saving : props.action}
     </button>
   </form>;
-}
-
-function formatTime(at: number): string {
-  return new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }

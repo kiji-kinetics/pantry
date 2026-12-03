@@ -271,6 +271,9 @@
   min-width: 0;
   color: var(--ink-2);
   font-size: 13px;
+  /* The row is a button, which keeps its text on one line: a long task wraps. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .devices-state[data-tone="busy"] {

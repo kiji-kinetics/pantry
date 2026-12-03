@@ -2,6 +2,9 @@ import React from "react";
 import { Check, Circle, CircleAlert, Pause, X } from "lucide-react";
 import "./agent-components.css";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
 import {
   Trace,
   TraceCollapsible,
@@ -13,6 +16,13 @@ import {
   TraceTitle,
   type TraceStatus,
 } from "./trace";
+
+const MESSAGES = defineMessages({
+  en: {
+    steps: (count: number) => `${count} ${count === 1 ? "step" : "steps"}`,
+  },
+  ja: { steps: (count) => `${count}ステップ` },
+});
 
 export type ReasoningStep = {
   readonly id: string;
@@ -45,6 +55,8 @@ export function ResponseIndicator(props: {
 }
 
 export function ReasoningSteps(props: ReasoningStepsProps): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const states = useMessages(COMMON_MESSAGES).workState;
   if (props.steps.length === 0) return null;
   const current =
     props.steps.find(hasStepState.bind(null, "failed")) ??
@@ -64,17 +76,15 @@ export function ReasoningSteps(props: ReasoningStepsProps): React.ReactNode {
             </TraceIcon>
             <TraceTitle>{props.summary}</TraceTitle>
             {current && (
-              <span className="agent-ui-sr-only">
-                {stepLabel(current.state)}
-              </span>
+              <span className="agent-ui-sr-only">{states[current.state]}</span>
             )}
             <TraceDescription>
-              {props.steps.length} {props.steps.length === 1 ? "step" : "steps"}
+              {messages.steps(props.steps.length)}
             </TraceDescription>
           </TraceLine>
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
-          <Trace>{props.steps.map(renderStep)}</Trace>
+          <Trace>{props.steps.map(renderStep.bind(null, states))}</Trace>
         </TraceCollapsibleContent>
       </TraceCollapsible>
     </Trace>
@@ -88,14 +98,17 @@ function hasStepState(
   return step.state === state;
 }
 
-function renderStep(step: ReasoningStep): React.ReactNode {
+function renderStep(
+  states: (typeof COMMON_MESSAGES)["en"]["workState"],
+  step: ReasoningStep,
+): React.ReactNode {
   const line = (
     <TraceLine status={traceStatus(step.state)}>
       <TraceIcon>
         <StepIcon state={step.state} />
       </TraceIcon>
       <TraceTitle>{step.label}</TraceTitle>
-      <span className="agent-ui-sr-only">{stepLabel(step.state)}</span>
+      <span className="agent-ui-sr-only">{states[step.state]}</span>
     </TraceLine>
   );
   if (!step.detail)
@@ -158,25 +171,6 @@ function stepIcon(
       return CircleAlert;
     case "cancelled":
       return X;
-    default:
-      return assertNever(state, "Unknown step state");
-  }
-}
-
-function stepLabel(state: ReasoningStep["state"]): string {
-  switch (state) {
-    case "pending":
-      return "Pending";
-    case "running":
-      return "Working";
-    case "completed":
-      return "Completed";
-    case "waiting":
-      return "Waiting";
-    case "failed":
-      return "Needs attention";
-    case "cancelled":
-      return "Cancelled";
     default:
       return assertNever(state, "Unknown step state");
   }

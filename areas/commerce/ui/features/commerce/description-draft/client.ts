@@ -1,3 +1,5 @@
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { DESCRIPTION_DRAFT_MESSAGES } from "./description-draft-messages";
 import {
   ProductDescriptionDoc,
   type ProductDescriptionInputRange,
@@ -278,27 +280,28 @@ function descriptionParticipant(
 }
 
 function draftFailureMessage(code: DraftFailureCode): string {
+  const text = DESCRIPTION_DRAFT_MESSAGES[portalLanguage()].failures;
   switch (code) {
     case "access_revoked":
-      return "Editing access has ended. Copy any unsynced text before leaving this page.";
+      return text.accessEnded;
     case "description_too_long":
-      return "The shared description exceeds 10,000 characters. Copy your text before reopening the accepted draft.";
+      return text.tooLong;
     case "state_too_large":
     case "update_too_large":
     case "state_vector_too_large":
-      return "This draft has reached its collaboration limit. Your text remains available to copy.";
+      return text.limit;
     case "source_unavailable":
-      return "The product’s source cannot be verified. Copy any unsynced text, then refresh the product.";
+      return text.sourceUnverified;
     case "room_full":
-      return "This draft already has 20 connected sessions. Try again after a session closes.";
+      return text.roomFull;
     case "storage_unavailable":
-      return "The draft could not sync. Copy any unsynced text before reloading or checking your sign-in.";
+      return text.storage;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
     case "invalid_document_shape":
     case "invalid_message":
-      return "This draft could not be synchronized safely. Copy any unsynced text before reopening it.";
+      return text.invalid;
     default:
       return assertNever(code, "Unexpected description collaboration branch");
   }

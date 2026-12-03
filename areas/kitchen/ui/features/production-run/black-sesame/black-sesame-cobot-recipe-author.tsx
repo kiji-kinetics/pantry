@@ -6,7 +6,14 @@ import {
   type BlackSesameHobModel,
   type BlackSesameRoastMode,
 } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import { RecipeChoice } from "../shared/recipe-form";
+import {
+  RecipeChoice,
+  RecipeAuthorForm,
+  AuthorHobChoice,
+} from "../shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: BlackSesameCobotRecipeConfig): void;
@@ -22,45 +29,48 @@ type State = Readonly<{
   notice: string;
 }>;
 
-const HOB_ITEMS = [
-  { value: "maruzen", label: "Maruzen MIH-02C (2.0 kW ceramic plate)" },
-  {
-    value: "vollrath",
-    label: "Vollrath Mirage Pro 59500P (1.8 kW countertop)",
+const MESSAGES = defineMessages({
+  en: {
+    form: "Black sesame milk Cobot recipe",
+    heading:
+      "Black Sesame Milk · WSG60 Grind, Vitamix Quiet One & Severin SM 3587",
+    intro: (drinkG: number) =>
+      `Makes 760 g black sesame concentrate and serves a ${drinkG} g hot drink.`,
+    hob: "Induction slurry hob model",
+    preRoasted: "Pre-roasted seeds (direct Waring WSG60 4 × 55 g grind)",
+    seeds: "Black sesame seed charge (g)",
+    concentrate: "Concentrate dose per drink (g)",
+    milk: "Milk dose per drink (g)",
+    checks: {
+      none: "Normal run (760 g concentrate + Hoshizaki cold carrier + 286 g drink)",
+      overweight: "Unreconciled overweight concentrate (762 g > 760 g limit)",
+      interlock: "Vitamix The Quiet One acoustic enclosure door interlock trip",
+    },
+    invalid:
+      "Choose 180–260 g black sesame seeds, 50–110 g concentrate per drink, and 160–260 g milk per drink.",
+    prepare: "Prepare Black Sesame Milk 3D station",
   },
-  {
-    value: "panasonic-kz-ck1402",
-    label: "Panasonic KZ-CK1402 (1.4 kW / 100 V starter hob)",
+  ja: {
+    form: "黒ごまミルクの協働ロボットのレシピ",
+    heading:
+      "黒ごまミルク · WSG60 で挽き、Vitamix Quiet One と Severin SM 3587",
+    intro: (drinkG) =>
+      `黒ごまの濃縮液を 760 g 作り、温かいドリンク ${drinkG} g を提供します。`,
+    hob: "スラリーを炊く IH コンロの機種",
+    preRoasted: "焙煎済みのごま（Waring WSG60 で 4 × 55 g をそのまま挽く）",
+    seeds: "黒ごまの量（g）",
+    concentrate: "1杯あたりの濃縮液（g）",
+    milk: "1杯あたりのミルク（g）",
+    checks: {
+      none: "通常の実行（濃縮液 760 g + Hoshizaki の冷蔵キャリア + ドリンク 286 g）",
+      overweight: "濃縮液の重さの超過を調整しない（上限 760 g に対して 762 g）",
+      interlock: "Vitamix The Quiet One の防音カバーの扉のインターロックが作動",
+    },
+    invalid:
+      "黒ごまは 180〜260 g、1杯あたりの濃縮液は 50〜110 g、ミルクは 160〜260 g で選んでください。",
+    prepare: "黒ごまミルクの3Dステーションを準備",
   },
-  { value: "rinnai-rsb-150pj", label: "Rinnai RSB-150PJ (5.23 kW gas stove)" },
-];
-
-const ROAST_ITEMS = [
-  {
-    value: "skip",
-    label: "Pre-roasted seeds (direct Waring WSG60 4 × 55 g grind)",
-  },
-  {
-    value: "refresh",
-    label: "160 °C Maruzen oven aroma refresh before grinding",
-  },
-];
-
-const CHECK_ITEMS = [
-  {
-    value: "none",
-    label:
-      "Normal run (760 g concentrate + Hoshizaki cold carrier + 286 g drink)",
-  },
-  {
-    value: "overweight-unreconciled",
-    label: "Unreconciled overweight concentrate (762 g > 760 g limit)",
-  },
-  {
-    value: "enclosure-interlock",
-    label: "Vitamix The Quiet One acoustic enclosure door interlock trip",
-  },
-];
+});
 
 export class BlackSesameCobotRecipeAuthor extends React.Component<
   Props,
@@ -94,10 +104,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
       milkPerDrinkG < 160 ||
       milkPerDrinkG > 260
     ) {
-      this.setState({
-        notice:
-          "Choose 180–260 g black sesame seeds, 50–110 g concentrate per drink, and 160–260 g milk per drink.",
-      });
+      this.setState({ notice: MESSAGES[portalLanguage()].invalid });
       return;
     }
     this.props.prepared({
@@ -115,39 +122,35 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
   }
 
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
+    const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
-      <form
-        onSubmit={this.submit.bind(this)}
-        aria-label="Black sesame milk Cobot recipe"
+      <RecipeAuthorForm
+        text={{
+          label: m.form,
+          heading: m.heading,
+          notes: [
+            m.intro(
+              Number(this.state.concentratePerDrinkG) +
+                Number(this.state.milkPerDrinkG),
+            ),
+          ],
+          prepare: m.prepare,
+        }}
+        notice={this.state.notice}
+        submit={this.submit.bind(this)}
       >
-        <h3>
-          Black Sesame Milk · WSG60 Grind, Vitamix Quiet One &amp; Severin SM
-          3587
-        </h3>
-        <p>
-          Makes 760 g black sesame concentrate and serves a{" "}
-          {Number(this.state.concentratePerDrinkG) +
-            Number(this.state.milkPerDrinkG)}{" "}
-          g hot drink.
-        </p>
-        <RecipeChoice
-          label="Induction slurry hob model"
-          items={HOB_ITEMS}
+        <AuthorHobChoice
+          label={m.hob}
           value={this.state.hob}
-          choose={(v) => {
-            this.setState({
-              hob:
-                v === "vollrath" ||
-                v === "panasonic-kz-ck1402" ||
-                v === "rinnai-rsb-150pj"
-                  ? v
-                  : "maruzen",
-            });
-          }}
+          choose={(hob) => this.setState({ hob })}
         />
         <RecipeChoice
-          label="Sesame roast mode"
-          items={ROAST_ITEMS}
+          label={words.sesameRoastMode}
+          items={[
+            { value: "skip", label: m.preRoasted },
+            { value: "refresh", label: words.roastRefresh },
+          ]}
           value={this.state.roast}
           choose={(value) => {
             this.setState({
@@ -156,7 +159,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
           }}
         />
         <label>
-          Black sesame seed charge (g)
+          {m.seeds}
           <input
             type="number"
             min={180}
@@ -167,7 +170,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
           />
         </label>
         <label>
-          Concentrate dose per drink (g)
+          {m.concentrate}
           <input
             type="number"
             min={50}
@@ -180,7 +183,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
           />
         </label>
         <label>
-          Milk dose per drink (g)
+          {m.milk}
           <input
             type="number"
             min={160}
@@ -193,8 +196,12 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
           />
         </label>
         <RecipeChoice
-          label="Process check"
-          items={CHECK_ITEMS}
+          label={words.processCheck}
+          items={[
+            { value: "none", label: m.checks.none },
+            { value: "overweight-unreconciled", label: m.checks.overweight },
+            { value: "enclosure-interlock", label: m.checks.interlock },
+          ]}
           value={this.state.check}
           choose={(v) => {
             this.setState({
@@ -205,9 +212,7 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
             });
           }}
         />
-        <button type="submit">Prepare Black Sesame Milk 3D station</button>
-        <p role="status">{this.state.notice}</p>
-      </form>
+      </RecipeAuthorForm>
     );
   }
 }

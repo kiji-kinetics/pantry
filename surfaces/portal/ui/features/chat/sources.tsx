@@ -5,6 +5,7 @@ import {
   type CitationSource,
 } from "@kiji-kinetics/ui/index";
 import type { ChatSource } from "@kiji-kinetics/control-api";
+import { chatText } from "./chat-messages";
 import { Globe, ArrowUpRight } from "lucide-react";
 import {
   Trace,
@@ -21,6 +22,7 @@ export function chatSourceParts(sources: readonly ChatSource[]): {
   readonly citations: React.ReactNode;
   readonly details: React.ReactNode;
 } {
+  const text = chatText().parts;
   const citations: CitationSource[] = [];
   const attachments: React.ReactNode[] = [];
   for (const source of sources) {
@@ -33,7 +35,7 @@ export function chatSourceParts(sources: readonly ChatSource[]): {
           description={source.host}
           state={
             href === null
-              ? { kind: "unavailable", reason: "No file link available" }
+              ? { kind: "unavailable", reason: text.noFileLink }
               : { kind: "ready", href }
           }
         />,
@@ -62,8 +64,7 @@ export function chatSourceParts(sources: readonly ChatSource[]): {
                       <Globe />
                     </TraceIcon>
                     <TraceTitle>
-                      Used {citations.length} source
-                      {citations.length === 1 ? "" : "s"}
+                      {text.usedSources(citations.length)}
                     </TraceTitle>
                   </TraceLine>
                 </TraceCollapsibleTrigger>
@@ -74,7 +75,10 @@ export function chatSourceParts(sources: readonly ChatSource[]): {
             </Trace>
           )}
           {attachments.length === 0 ? null : (
-            <aside className="chat-source-links" aria-label="Response files">
+            <aside
+              className="chat-source-links"
+              aria-label={text.responseFiles}
+            >
               {attachments}
             </aside>
           )}
@@ -96,7 +100,9 @@ function renderSourceLine(source: CitationSource): React.ReactNode {
       <TraceTitle>
         {source.label}
         {source.href === null ? null : (
-          <span className="agent-ui-sr-only"> (opens in a new tab)</span>
+          <span className="agent-ui-sr-only">
+            {chatText().parts.opensInNewTab}
+          </span>
         )}
       </TraceTitle>
       <TraceDescription>{source.description}</TraceDescription>

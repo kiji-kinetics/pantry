@@ -6,6 +6,7 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 import { isRecord } from "@kiji-kinetics/std";
+import { chatText } from "./chat-messages";
 import { type SlackChannelView, type SlackDraftView, parseChannel, parseSlackDraft } from "@kiji-kinetics/control-api/portal/slack-drafts";
 
 export type SlackDraftActions = Readonly<{
@@ -76,7 +77,7 @@ async function slackDraftMutation(
   body: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to act on this draft.");
+  if (csrf === null) throw new Error(chatText().signInAgain.actOnDraft);
   return slackDraftResult(controlWrite(path, "POST", body));
 }
 
@@ -89,12 +90,10 @@ async function slackDraftResult(
   } catch (error) {
     if (!(error instanceof ControlApiError)) throw error;
     if (error.status === 409)
-      throw new Error(
-        "This draft changed or the channel is no longer connected. Refresh the chat and try again.",
-      );
+      throw new Error(chatText().request.slackDraftChanged);
     raw = null;
   }
   if (!isRecord(raw) || raw.ok !== true)
-    throw new Error("Pantry could not update this draft. Try again.");
+    throw new Error(chatText().request.slackDraftFailed);
   return raw;
 }

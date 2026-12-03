@@ -1,5 +1,12 @@
 import React from "react";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: { cancel: "Cancel" },
+  ja: { cancel: "キャンセル" },
+});
 
 /**
  * A form in a side drawer: fields that scroll, and a foot with the failure and
@@ -15,6 +22,7 @@ export function DrawerForm(
     children: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <form
       className="vault-edit-form"
@@ -37,7 +45,7 @@ export function DrawerForm(
           disabled={props.busy}
           onClick={props.onCancel}
         >
-          Cancel
+          {messages.cancel}
         </Button>
       </div>
     </form>

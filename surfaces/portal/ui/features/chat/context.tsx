@@ -2,10 +2,14 @@ import React from "react";
 import { Popover } from "@base-ui/react/popover";
 import { Box, ChevronDown, ShieldCheck, X } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
+import type { WorkspaceNavigationGroupName } from "@kiji-kinetics/ui/route";
 import {
-  navigationGroupTitle,
-  type WorkspaceNavigationGroupName,
-} from "@kiji-kinetics/ui/route";
+  workspaceAreaLabel,
+  workspacePageText,
+} from "@kiji-kinetics/ui/page-names";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import type {
   Project,
   ProjectDirectory,
@@ -15,14 +19,104 @@ import type {
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
 import { useScreenChipDecision } from "./screen-chip";
-import { KITCHEN_SURFACE } from "@kiji-kinetics/control-api";
+import { KITCHEN_SURFACE, type PortalPage } from "@kiji-kinetics/control-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { CHAT_MESSAGES, type ChatText } from "./chat-messages";
+
+const CONTEXT_MESSAGES = defineMessages({
+  en: {
+    contextPending: "Context updates with the next message",
+    chatContext: "Chat context",
+    chipLabel: (label: string) => `Chat context: ${label}`,
+    closeChatContext: "Close chat context",
+    currentView: "Current view",
+    activeWork: "Active work",
+    permissionsApply: "Workspace permissions apply",
+    loadingKitchen: "Loading Kitchen…",
+    kitchenUnavailable: "Kitchen unavailable",
+    kitchenCancelled: "Kitchen cancelled",
+    kitchenExcluded: "Kitchen excluded",
+    kitchenStale: "Kitchen stale",
+    stale: " · stale",
+    origin: {
+      saved: "saved",
+      business: "business",
+      file: "file",
+    } satisfies Record<SourceOrigin, string>,
+    revision: (revision: string) => `Revision ${revision}`,
+    digest: (digest: string, time: string) =>
+      `Digest ${digest} · observed ${time}`,
+    kitchenLoads: "Kitchen loads when needed",
+    kitchenExcludedNext: "Kitchen context excluded from your next message",
+    projectPending: "Project context updates with the next message.",
+    projectPreparing: "Preparing project context…",
+    projectFailed:
+      "Project context preparation did not finish. Retry the message.",
+    nextWorkspace: "Your next message will use workspace context.",
+    nextProject:
+      "Your next message will use this project’s brief and references.",
+    projectReady: "Context for the latest message is ready.",
+    projectContext: "Project context",
+    projectName: (name: string) => `Project: ${name}`,
+    referencesUnavailable: "Some project references are unavailable.",
+    stopPrevious:
+      "Your next message will stop using the previous project’s brief and references.",
+    useInstead: (name: string) =>
+      `Your next message will use ${name}’s brief and references in place of the previous project’s context.`,
+    staysWithChat: "Messages, attachments and findings stay with this chat.",
+  },
+  ja: {
+    contextPending: "次のメッセージでコンテキストを更新します",
+    chatContext: "チャットのコンテキスト",
+    chipLabel: (label) => `チャットのコンテキスト: ${label}`,
+    closeChatContext: "チャットのコンテキストを閉じる",
+    currentView: "表示中の画面",
+    activeWork: "実行中の作業",
+    permissionsApply: "ワークスペースの権限が適用されます",
+    loadingKitchen: "キッチンを読み込み中…",
+    kitchenUnavailable: "キッチンを利用できません",
+    kitchenCancelled: "キッチンの読み込みを中止",
+    kitchenExcluded: "キッチンを除外",
+    kitchenStale: "キッチン（古い情報）",
+    stale: " · 古い情報",
+    origin: { saved: "保存済み", business: "業務データ", file: "ファイル" },
+    revision: (revision) => `リビジョン ${revision}`,
+    digest: (digest, time) => `ダイジェスト ${digest} · ${time}に取得`,
+    kitchenLoads: "必要なときにキッチンを読み込みます",
+    kitchenExcludedNext:
+      "次のメッセージには、キッチンのコンテキストを含めません",
+    projectPending:
+      "プロジェクトのコンテキストは、次のメッセージで更新されます。",
+    projectPreparing: "プロジェクトのコンテキストを準備しています…",
+    projectFailed:
+      "プロジェクトのコンテキストの準備が完了しませんでした。メッセージを再試行してください。",
+    nextWorkspace:
+      "次のメッセージでは、ワークスペースのコンテキストを使います。",
+    nextProject:
+      "次のメッセージでは、このプロジェクトの概要と参考資料を使います。",
+    projectReady: "最新のメッセージのコンテキストは準備できています。",
+    projectContext: "プロジェクトのコンテキスト",
+    projectName: (name) => `プロジェクト: ${name}`,
+    referencesUnavailable: "プロジェクトの参考資料の一部を利用できません。",
+    stopPrevious:
+      "次のメッセージからは、前のプロジェクトの概要と参考資料を使いません。",
+    useInstead: (name) =>
+      `次のメッセージでは、前のプロジェクトのコンテキストの代わりに、${name}の概要と参考資料を使います。`,
+    staysWithChat:
+      "メッセージ、添付ファイル、調べた内容はこのチャットに残ります。",
+  },
+});
+
+type ContextText = (typeof CONTEXT_MESSAGES)["en"];
+type SourceOrigin = Variant<ChatContextDetails, "observed">["source"]["origin"];
 
 export type ChatWorkspaceContext = Readonly<{
   organisation: string;
   workspace: string;
   area: WorkspaceNavigationGroupName;
   view: string;
+  /** The page of the view, which names it in the Portal's language. */
+  page?: PortalPage;
 }>;
 
 /**
@@ -45,6 +139,9 @@ export function ChatContextChip({
   conversation,
   projects,
 }: Props): React.ReactNode {
+  const language = useLanguage();
+  const chat = CHAT_MESSAGES[language];
+  const text = CONTEXT_MESSAGES[language];
   const chip = useScreenChipDecision(conversation);
   const bakery: ChatBakeryContext =
     chip.screen?.page === KITCHEN_SURFACE && !chip.attached
@@ -52,17 +149,29 @@ export function ChatContextChip({
       : "included";
   const observations = confirmedContexts(conversation);
   const active = activeConfirmedContext(observations, conversation);
-  const label = confirmedContextLabel(active, organisationId, bakery);
+  const label = confirmedContextLabel(
+    active,
+    organisationId,
+    bakery,
+    language,
+    text,
+  );
   const projectState = projectContextState(conversation, projects);
   const projectLabel =
     projectState.kind === "pending"
-      ? "Context updates with the next message"
+      ? text.contextPending
       : projectState.desired?.name;
+  const view =
+    context.page === undefined
+      ? context.view
+      : workspacePageText(context.page, language).navigationLabel;
   return (
     <Popover.Root>
       <Popover.Trigger
         className="chat-context-chip"
-        aria-label={`Chat context: ${projectLabel === undefined ? label : `${label} · ${projectLabel}`}`}
+        aria-label={text.chipLabel(
+          projectLabel === undefined ? label : `${label} · ${projectLabel}`,
+        )}
       >
         <span>
           {projectLabel === undefined ? label : `${label} · ${projectLabel}`}
@@ -79,8 +188,8 @@ export function ChatContextChip({
         >
           <Popover.Popup className="chat-context-popup">
             <div className="chat-context-heading">
-              <Popover.Title>Chat context</Popover.Title>
-              <Popover.Close aria-label="Close chat context">
+              <Popover.Title>{text.chatContext}</Popover.Title>
+              <Popover.Close aria-label={text.closeChatContext}>
                 <X size={15} aria-hidden="true" />
               </Popover.Close>
             </div>
@@ -88,32 +197,32 @@ export function ChatContextChip({
               {context.organisation} · {context.workspace}
             </p>
             <dl>
-              <dt>Current view</dt>
+              <dt>{text.currentView}</dt>
               <dd>
-                {navigationGroupTitle(context.area)} · {context.view}
+                {workspaceAreaLabel(context.area, language)} · {view}
               </dd>
             </dl>
             {active !== null ? (
               <dl aria-live="polite">
-                <dt>Active work</dt>
+                <dt>{text.activeWork}</dt>
                 <dd>{label}</dd>
               </dl>
             ) : null}
             {observations
               .filter(isSourceObservation)
               .slice(-8)
-              .map(renderSourceObservation)}
+              .map(renderSourceObservation.bind(null, language, text))}
             {active?.kind === "failed" || active?.kind === "cancelled" ? (
               <p role="status">{active.message}</p>
             ) : null}
             <p className="chat-context-source">
               <Box size={14} aria-hidden="true" />
-              <span>{bakeryContextDescription(bakery)}</span>
+              <span>{bakeryContextDescription(bakery, text)}</span>
             </p>
-            {renderProjectContext(conversation, projects)}
+            {renderProjectContext(conversation, projects, chat, text)}
             <p className="chat-context-source">
               <ShieldCheck size={14} aria-hidden="true" />
-              <span>Workspace permissions apply</span>
+              <span>{text.permissionsApply}</span>
             </p>
           </Popover.Popup>
         </Popover.Positioner>
@@ -193,25 +302,27 @@ function confirmedContextLabel(
   context: ChatContextDetails | null,
   organisationId: string,
   bakery: ChatBakeryContext,
+  language: Language,
+  text: ContextText,
 ): string {
-  if (context === null) return "Workspace";
+  if (context === null) return workspaceAreaLabel("Workspace", language);
   switch (context.kind) {
     case "preparing":
-      return "Loading Kitchen…";
+      return text.loadingKitchen;
     case "failed":
-      return "Kitchen unavailable";
+      return text.kitchenUnavailable;
     case "cancelled":
-      return "Kitchen cancelled";
+      return text.kitchenCancelled;
     case "observed":
-      return navigationGroupTitle(context.area);
+      return workspaceAreaLabel(context.area, language);
     case "ready": {
-      if (bakery === "excluded") return "Kitchen excluded";
+      if (bakery === "excluded") return text.kitchenExcluded;
       const surface = bakerySurfaceForOrganisation(organisationId);
       return surface !== null &&
         surface.surfaceSessionId() === context.surfaceSessionId &&
         surface.surfaceEpoch() === context.surfaceEpoch
-        ? "Kitchen"
-        : "Kitchen stale";
+        ? workspaceAreaLabel("kitchen", language)
+        : text.kitchenStale;
     }
     default:
       return assertNever(context);
@@ -225,6 +336,8 @@ function isSourceObservation(
 }
 
 function renderSourceObservation(
+  language: Language,
+  text: ContextText,
   context: Variant<ChatContextDetails, "observed">,
 ): React.ReactNode {
   const source = context.source;
@@ -233,27 +346,33 @@ function renderSourceObservation(
   return (
     <dl key={`${source.id}:${source.digest}`}>
       <dt>
-        {navigationGroupTitle(context.area)} · {source.origin}
-        {stale ? " · stale" : ""}
+        {workspaceAreaLabel(context.area, language)} ·{" "}
+        {text.origin[source.origin]}
+        {stale ? text.stale : ""}
       </dt>
       <dd>
         {source.id}
         <br />
-        Revision {source.revision}
+        {text.revision(source.revision)}
         <br />
-        Digest {source.digest.slice(0, 12)} · observed{" "}
-        {new Date(source.observedAt).toLocaleTimeString()}
+        {text.digest(
+          source.digest.slice(0, 12),
+          new Date(source.observedAt).toLocaleTimeString(portalLocale()),
+        )}
       </dd>
     </dl>
   );
 }
 
-function bakeryContextDescription(context: ChatBakeryContext): string {
+function bakeryContextDescription(
+  context: ChatBakeryContext,
+  text: ContextText,
+): string {
   switch (context) {
     case "included":
-      return "Kitchen loads when needed";
+      return text.kitchenLoads;
     case "excluded":
-      return "Kitchen context excluded from your next message";
+      return text.kitchenExcludedNext;
     default:
       return assertNever(context, "Unknown Kitchen attachment state");
   }
@@ -302,20 +421,21 @@ function projectContextState(
   if (snapshot === null) return { kind: "next_message", desired, snapshot };
   return { kind: "accepted", desired, snapshot };
 }
-function projectStateDescription(state: ProjectContextState): string {
+function projectStateDescription(
+  state: ProjectContextState,
+  text: ContextText,
+): string {
   switch (state.kind) {
     case "pending":
-      return "Project context updates with the next message.";
+      return text.projectPending;
     case "preparing":
-      return "Preparing project context…";
+      return text.projectPreparing;
     case "failed":
-      return "Project context preparation did not finish. Retry the message.";
+      return text.projectFailed;
     case "next_message":
-      return state.desired === null
-        ? "Your next message will use workspace context."
-        : "Your next message will use this project’s brief and references.";
+      return state.desired === null ? text.nextWorkspace : text.nextProject;
     case "accepted":
-      return "Context for the latest message is ready.";
+      return text.projectReady;
     default:
       return assertNever(state);
   }
@@ -323,26 +443,30 @@ function projectStateDescription(state: ProjectContextState): string {
 function renderProjectContext(
   conversation: Chat | null,
   projects: ProjectDirectory | null,
+  chat: ChatText,
+  text: ContextText,
 ): React.ReactNode {
   if (conversation === null) return null;
   const state = projectContextState(conversation, projects);
   const applied = state.snapshot?.layer;
   return (
-    <section className="project-context" aria-label="Project context">
-      <strong>Project: {state.desired?.name ?? "Default project"}</strong>
-      <p role="status">{projectStateDescription(state)}</p>
+    <section className="project-context" aria-label={text.projectContext}>
+      <strong>
+        {text.projectName(state.desired?.name ?? chat.defaultProject)}
+      </strong>
+      <p role="status">{projectStateDescription(state, text)}</p>
       {applied?.kind === "project" &&
       applied.references.some(isUnavailableReference) ? (
-        <p role="note">Some project references are unavailable.</p>
+        <p role="note">{text.referencesUnavailable}</p>
       ) : null}
       {state.kind === "pending" ? (
         <p>
           {state.desired === null
-            ? "Your next message will stop using the previous project’s brief and references."
-            : `Your next message will use ${state.desired.name}’s brief and references in place of the previous project’s context.`}
+            ? text.stopPrevious
+            : text.useInstead(state.desired.name)}
         </p>
       ) : null}
-      <p>Messages, attachments and findings stay with this chat.</p>
+      <p>{text.staysWithChat}</p>
     </section>
   );
 }

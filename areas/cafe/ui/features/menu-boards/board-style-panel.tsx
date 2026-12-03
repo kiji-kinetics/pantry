@@ -10,12 +10,14 @@ import {
   contrastRatio,
   type MenuBoardColorToken,
   type MenuBoardFontFamily,
-  type MenuBoardItemRow,
   type MenuBoardStyle,
   type MenuBoardTypeRatio,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardClient } from "./board-client";
 import { boardColors } from "./board-view";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./board-style-panel.css";
 
 /**
@@ -29,50 +31,126 @@ import "./board-style-panel.css";
  * read shows in both.
  */
 
+const MESSAGES = defineMessages({
+  en: {
+    menuStyle: "Menu style",
+    style: "Style",
+    useDefault: "Use the default",
+    presets: "Presets",
+    colours: "Colours",
+    /** The colour tokens, in the order of the panel. */
+    colors: {
+      background: "Background",
+      surface: "Cards",
+      ink: "Text",
+      accent: "Accent",
+    } satisfies Record<MenuBoardColorToken, string>,
+    textOnBackground: "Text on the background",
+    textOnCards: "Text on cards",
+    accentOnBackground: "Accent on the background",
+    hardToRead: (ratio: number) =>
+      `Hard to read from across the shop. Use at least ${ratio} : 1.`,
+    headings: "Headings",
+    /** The body text: its font, and its step of the type scale. */
+    body: "Text",
+    fonts: {
+      serif: "Serif",
+      sans: "Sans serif",
+      rounded: "Rounded",
+      mono: "Monospace",
+    } satisfies Record<MenuBoardFontFamily, string>,
+    textSize: "Text size",
+    /** The three text sizes of the simple panel. */
+    textSizes: { small: "Small", medium: "Medium", large: "Large" },
+    scale: "Scale",
+    ratios: {
+      "1.125": "1.125 · gentle",
+      "1.2": "1.2 · calm",
+      "1.25": "1.25 · balanced",
+      "1.333": "1.333 · clear",
+      "1.414": "1.414 · strong",
+      "1.5": "1.5 · bold",
+    } satisfies Record<MenuBoardTypeRatio, string>,
+    typeScale: "Type scale",
+    steps: {
+      display: "Large display",
+      menuTitle: "Menu title",
+      featured: "Featured item",
+      itemName: "Item name",
+      small: "Small text",
+    },
+    units: "Sizes are menu units: a landscape menu is 1600 wide.",
+    designTools: "Design tools",
+    designToolsHint: "Rulers, alignment, layout, exact colours and sizes",
+  },
+  ja: {
+    menuStyle: "メニューのスタイル",
+    style: "スタイル",
+    useDefault: "既定に戻す",
+    presets: "プリセット",
+    colours: "色",
+    colors: {
+      background: "背景",
+      surface: "カード",
+      ink: "文字",
+      accent: "アクセント",
+    },
+    textOnBackground: "背景の上の文字",
+    textOnCards: "カードの上の文字",
+    accentOnBackground: "背景の上のアクセント",
+    hardToRead: (ratio) =>
+      `店内の離れた場所からは読みにくい配色です。${ratio} : 1 以上にしてください。`,
+    headings: "見出し",
+    body: "本文",
+    fonts: {
+      serif: "明朝体",
+      sans: "ゴシック体",
+      rounded: "丸ゴシック体",
+      mono: "等幅",
+    },
+    textSize: "文字サイズ",
+    textSizes: { small: "小", medium: "中", large: "大" },
+    scale: "比率",
+    ratios: {
+      "1.125": "1.125 · ゆるやか",
+      "1.2": "1.2 · おだやか",
+      "1.25": "1.25 · バランス",
+      "1.333": "1.333 · くっきり",
+      "1.414": "1.414 · 強め",
+      "1.5": "1.5 · 大胆",
+    },
+    typeScale: "文字サイズの段階",
+    steps: {
+      display: "特大の表示",
+      menuTitle: "メニュー名",
+      featured: "おすすめ商品",
+      itemName: "商品名",
+      small: "小さな文字",
+    },
+    units: "サイズはメニューの単位です。横向きのメニューは幅1600です。",
+    designTools: "デザインツール",
+    designToolsHint: "定規、整列、レイアウト、正確な色とサイズ",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
 /** The three text sizes of the simple panel, as the base of the type scale. */
-const TEXT_SIZES: readonly Readonly<{ name: string; base: number; upTo: number }>[] = [
-  { name: "Small", base: 16, upTo: 16 },
-  { name: "Medium", base: 18, upTo: 20 },
-  { name: "Large", base: 22, upTo: Number.POSITIVE_INFINITY },
+const TEXT_SIZES: readonly Readonly<{ name: keyof Messages["textSizes"]; base: number; upTo: number }>[] = [
+  { name: "small", base: 16, upTo: 16 },
+  { name: "medium", base: 18, upTo: 20 },
+  { name: "large", base: 22, upTo: Number.POSITIVE_INFINITY },
 ];
 
-const COLOR_NAMES: Readonly<Record<MenuBoardColorToken, string>> = {
-  background: "Background",
-  surface: "Cards",
-  ink: "Text",
-  accent: "Accent",
-};
-
-/** The names of the item-row variants, for the board and each section. */
-export const ITEM_ROW_NAMES: Readonly<Record<MenuBoardItemRow, string>> = {
-  line: "Name and price",
-  leader: "Dot leaders to the price",
-  stacked: "Description under the name",
-  price_first: "Price first",
-  tiles: "Tiles",
-  poster: "Photo cards",
-  catalogue: "Photos with numbers",
-  gallery: "Photos on the ground",
-  thumbnail: "Small round photos",
-  round: "Round photos",
-  compact: "Short list in columns",
-};
-
-const FONT_NAMES: Readonly<Record<MenuBoardFontFamily, string>> = {
-  serif: "Serif",
-  sans: "Sans serif",
-  rounded: "Rounded",
-  mono: "Monospace",
-};
-
-const RATIO_NAMES: Readonly<Record<MenuBoardTypeRatio, string>> = {
-  "1.125": "1.125 · gentle",
-  "1.2": "1.2 · calm",
-  "1.25": "1.25 · balanced",
-  "1.333": "1.333 · clear",
-  "1.414": "1.414 · strong",
-  "1.5": "1.5 · bold",
-};
+/** The steps of the type scale that the design tools list, with their names. */
+const SCALE_STEPS: readonly Readonly<{ step: number; name: keyof Messages["steps"] | "body" }>[] = [
+  { step: 7, name: "display" },
+  { step: 6, name: "menuTitle" },
+  { step: 3, name: "featured" },
+  { step: 1, name: "itemName" },
+  { step: 0, name: "body" },
+  { step: -1, name: "small" },
+];
 
 /** WCAG AA for normal text; a menu read from across a shop needs at least this. */
 const READABLE_CONTRAST = 4.5;
@@ -99,19 +177,21 @@ export function BoardStylePanel(props: Readonly<{
   const preset = presetOf(style);
   const toolsName = React.useId();
   const toolsHint = React.useId();
-  return <aside className="menu-boards-drawer menu-board-style" aria-label="Menu style">
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
+  return <aside className="menu-boards-drawer menu-board-style" aria-label={messages.menuStyle}>
     <header>
-      <h3>Style</h3>
+      <h3>{messages.style}</h3>
       {designTools ? <button
         type="button"
         className="secondary"
         disabled={!props.editable || Object.keys(style).length === 0}
         onClick={() => set(Object.fromEntries(MENU_BOARD_STYLE_TOKENS.map((token) => [token, null])))}
       >
-        Use the default
+        {messages.useDefault}
       </button> : null}
     </header>
-    <div className="menu-board-style-presets" role="group" aria-label="Presets">
+    <div className="menu-board-style-presets" role="group" aria-label={messages.presets}>
       {(Object.keys(MENU_BOARD_STYLE_PRESETS) as (keyof typeof MENU_BOARD_STYLE_PRESETS)[]).map((key) => {
         const candidate = MENU_BOARD_STYLE_PRESETS[key];
         return <button
@@ -131,37 +211,37 @@ export function BoardStylePanel(props: Readonly<{
       })}
     </div>
     {designTools ? <fieldset className="menu-board-style-colors">
-      <legend>Colours</legend>
-      {(Object.keys(COLOR_NAMES) as MenuBoardColorToken[]).map((token) => <label key={token}>
+      <legend>{messages.colours}</legend>
+      {(Object.keys(messages.colors) as MenuBoardColorToken[]).map((token) => <label key={token}>
         <input
           type="color"
           value={resolved[token]}
           disabled={!props.editable}
           onChange={(event) => set({ [token]: event.target.value.toLowerCase() })}
         />
-        <span>{COLOR_NAMES[token]}</span>
+        <span>{messages.colors[token]}</span>
         <code>{resolved[token]}</code>
       </label>)}
     </fieldset> : null}
-    <ContrastLine label="Text on the background" ratio={textContrast} always={designTools} />
-    <ContrastLine label="Text on cards" ratio={cardContrast} always={designTools} />
-    <ContrastLine label="Accent on the background" ratio={accentContrast} always={designTools} />
+    <ContrastLine label={messages.textOnBackground} ratio={textContrast} always={designTools} />
+    <ContrastLine label={messages.textOnCards} ratio={cardContrast} always={designTools} />
+    <ContrastLine label={messages.accentOnBackground} ratio={accentContrast} always={designTools} />
     <label>
-      <span>Headings</span>
-      <Select.Root items={FONT_NAMES} value={resolved.fontDisplay} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ fontDisplay: value }); }}>
+      <span>{messages.headings}</span>
+      <Select.Root items={messages.fonts} value={resolved.fontDisplay} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ fontDisplay: value }); }}>
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{(Object.keys(FONT_NAMES) as MenuBoardFontFamily[]).map((family) => <Select.Item key={family} value={family}>{FONT_NAMES[family]}</Select.Item>)}</Select.Popup>
+        <Select.Popup>{(Object.keys(messages.fonts) as MenuBoardFontFamily[]).map((family) => <Select.Item key={family} value={family}>{messages.fonts[family]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
     <label>
-      <span>Text</span>
-      <Select.Root items={FONT_NAMES} value={resolved.fontBody} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ fontBody: value }); }}>
+      <span>{messages.body}</span>
+      <Select.Root items={messages.fonts} value={resolved.fontBody} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ fontBody: value }); }}>
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{(Object.keys(FONT_NAMES) as MenuBoardFontFamily[]).map((family) => <Select.Item key={family} value={family}>{FONT_NAMES[family]}</Select.Item>)}</Select.Popup>
+        <Select.Popup>{(Object.keys(messages.fonts) as MenuBoardFontFamily[]).map((family) => <Select.Item key={family} value={family}>{messages.fonts[family]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
     {designTools ? null : <div className="menu-board-style-size">
-      <span id="menu-board-text-size">Text size</span>
+      <span id="menu-board-text-size">{messages.textSize}</span>
       <div className="menu-board-looks" role="group" aria-labelledby="menu-board-text-size">
         {TEXT_SIZES.map((size, index) => <button
           key={size.name}
@@ -170,13 +250,13 @@ export function BoardStylePanel(props: Readonly<{
           disabled={!props.editable}
           onClick={() => set({ typeBase: size.base })}
         >
-          {size.name}
+          {messages.textSizes[size.name]}
         </button>)}
       </div>
     </div>}
     {designTools ? <><div className="menu-board-style-type">
       <label>
-        <span>Text size</span>
+        <span>{messages.textSize}</span>
         <input
           type="number"
           min={MENU_BOARD_TYPE_BASE_LIMITS.min}
@@ -190,26 +270,26 @@ export function BoardStylePanel(props: Readonly<{
         />
       </label>
       <label>
-        <span>Scale</span>
-        <Select.Root items={RATIO_NAMES} value={resolved.typeRatio} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ typeRatio: value }); }}>
+        <span>{messages.scale}</span>
+        <Select.Root items={messages.ratios} value={resolved.typeRatio} disabled={!props.editable} onValueChange={(value) => { if (value !== null) set({ typeRatio: value }); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
-          <Select.Popup>{MENU_BOARD_TYPE_RATIOS.map((value) => <Select.Item key={value} value={value}>{RATIO_NAMES[value]}</Select.Item>)}</Select.Popup>
+          <Select.Popup>{MENU_BOARD_TYPE_RATIOS.map((value) => <Select.Item key={value} value={value}>{messages.ratios[value]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
     </div>
-    <ol className="menu-board-style-scale" aria-label="Type scale">
-      {[7, 6, 3, 1, 0, -1].map((step) => {
+    <ol className="menu-board-style-scale" aria-label={messages.typeScale}>
+      {SCALE_STEPS.map(({ step, name }) => {
         const size = Math.round(base * ratio ** step);
         return <li key={step}>
-          <span className="menu-board-style-scale-name">{STEP_NAMES[step] ?? `Step ${step}`}</span>
+          <span className="menu-board-style-scale-name">{name === "body" ? messages.body : messages.steps[name]}</span>
           <span>{size}</span>
         </li>;
       })}
     </ol>
     <label>
-      <span>Item rows</span>
+      <span>{shared.itemRows}</span>
       <Select.Root
-        items={ITEM_ROW_NAMES}
+        items={shared.itemRowNames}
         value={style.itemRow ?? "line"}
         disabled={!props.editable}
         onValueChange={(value) => {
@@ -217,36 +297,28 @@ export function BoardStylePanel(props: Readonly<{
         }}
       >
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{ITEM_ROW_NAMES[row]}</Select.Item>)}</Select.Popup>
+        <Select.Popup>{MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{shared.itemRowNames[row]}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
-    <p className="menu-boards-drawer-note">Sizes are menu units: a landscape menu is 1600 wide.</p></> : null}
+    <p className="menu-boards-drawer-note">{messages.units}</p></> : null}
     <div className="menu-board-style-tools">
       <span>
-        <strong id={toolsName}>Design tools</strong>
-        <span id={toolsHint}>Rulers, alignment, layout, exact colours and sizes</span>
+        <strong id={toolsName}>{messages.designTools}</strong>
+        <span id={toolsHint}>{messages.designToolsHint}</span>
       </span>
       <Switch checked={designTools} onCheckedChange={props.onDesignTools} aria-labelledby={toolsName} aria-describedby={toolsHint} />
     </div>
   </aside>;
 }
 
-const STEP_NAMES: Readonly<Record<number, string>> = {
-  7: "Large display",
-  6: "Menu title",
-  3: "Featured item",
-  1: "Item name",
-  0: "Text",
-  [-1]: "Small text",
-};
-
 function ContrastLine(props: Readonly<{ label: string; ratio: number; always: boolean }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const readable = props.ratio >= READABLE_CONTRAST;
   if (readable && !props.always) return null;
   return <p className="menu-board-style-contrast" data-readable={readable ? "true" : "false"} role={readable ? undefined : "status"}>
     <span>{props.label}</span>
     <strong>{props.ratio.toFixed(1)} : 1</strong>
-    {readable ? null : <span>Hard to read from across the shop. Use at least {READABLE_CONTRAST} : 1.</span>}
+    {readable ? null : <span>{messages.hardToRead(READABLE_CONTRAST)}</span>}
   </p>;
 }
 

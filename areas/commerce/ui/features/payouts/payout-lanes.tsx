@@ -19,24 +19,29 @@ import {
   type TimeLanesStep,
   type TimeLanesTone,
 } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   needsOperator,
   payoutGuidance,
   readPayoutsInWindow,
   supplierPayoutAuditPath,
 } from "./api";
+import { PAYOUT_MESSAGES, type PayoutText } from "./payout-messages";
 import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
 
 // Money paid to suppliers over time: a bar from when each payout was proposed to
 // its last change, or to now while its outcome is still open. Payouts are few,
 // so the timeline opens on the month.
 
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "person", name: "Needs a person", emphasis: true },
-  { key: "problem", name: "Not paid", emphasis: true },
-  { key: "moving", name: "On its way", emphasis: false },
-  { key: "sent", name: "Sent", emphasis: false },
-];
+function sections(messages: PayoutText): readonly TimeLanesSection[] {
+  const text = messages.supplier.lanes;
+  return [
+    { key: "person", name: text.needsPerson, emphasis: true },
+    { key: "problem", name: messages.notPaid, emphasis: true },
+    { key: "moving", name: messages.onItsWay, emphasis: false },
+    { key: "sent", name: text.sent, emphasis: false },
+  ];
+}
 
 type Section = "person" | "problem" | "moving" | "sent";
 
@@ -66,7 +71,9 @@ function payoutItem(
   payout: DatedSupplierPayout,
   now: number | null,
   organisationId: string,
+  messages: PayoutText,
 ): TimeLanesItem {
+  const text = messages.supplier.lanes;
   const section = sectionOf(payout);
   const tone = SECTION_TONE[section];
   const open = section === "person" || section === "moving";
@@ -74,12 +81,12 @@ function payoutItem(
     ? Math.max(now ?? payout.updatedAt, payout.updatedAt)
     : payout.updatedAt;
   const steps: TimeLanesStep[] = [
-    { at: payout.createdAt, text: "Proposed", tone: "info" },
+    { at: payout.createdAt, text: text.proposed, tone: "info" },
     open
-      ? { at: null, text: "Outcome not known yet", tone: "wait" }
+      ? { at: null, text: text.outcomeUnknown, tone: "wait" }
       : {
           at: payout.updatedAt,
-          text: section === "sent" ? "Sent and confirmed" : "Ended unpaid",
+          text: section === "sent" ? text.sentConfirmed : text.endedUnpaid,
           tone: section === "sent" ? "done" : "failed",
         },
   ];
@@ -101,11 +108,11 @@ function payoutItem(
     parent: null,
     muted: section === "sent",
     card: {
-      meta: `${payout.rail === "gmo_aozora_private" ? "GMO Aozora" : "Wise"} · payable ${payout.payableId}`,
+      meta: `${payout.rail === "gmo_aozora_private" ? "GMO Aozora" : "Wise"} · ${messages.payable(payout.payableId)}`,
       steps,
       note: payoutGuidance(payout),
       action: {
-        label: "Download audit",
+        label: messages.downloadAudit,
         run: () =>
           window.location.assign(
             supplierPayoutAuditPath(organisationId, payout.payoutId),
@@ -123,12 +130,14 @@ function PayoutLanes(props: {
   readonly truncated: boolean;
   readonly status?: TimeLanesStatus;
 }): React.ReactNode {
+  const messages = useMessages(PAYOUT_MESSAGES);
+  const text = messages.supplier.lanes;
   const { control, payouts } = props;
   const { period } = control;
   const [range, setRange] = usePeriodRange(period);
   const now = nowIn(period, props.clock);
   const items = payouts.map((payout) =>
-    payoutItem(payout, now ?? props.clock, props.organisationId),
+    payoutItem(payout, now ?? props.clock, props.organisationId, messages),
   );
   const sent = payouts.filter((payout) => sectionOf(payout) === "sent");
   const currencies = new Set(sent.map((payout) => payout.currency));
@@ -143,26 +152,23 @@ function PayoutLanes(props: {
       onFit={() => setRange(null)}
       summary={
         <>
-          <span>
-            <b>{sent.length}</b> sent
-          </span>
+          <span>{text.sentCount(sent.length)}</span>
           {onlyCurrency === undefined ? null : (
             <span>
-              <b>
-                {formatMoneyMinor(
+              {text.paid(
+                formatMoneyMinor(
                   sent.reduce(
                     (sum, payout) => sum + payout.recipientAmountMinor,
                     0,
                   ),
                   onlyCurrency,
-                )}
-              </b>{" "}
-              paid
+                ),
+              )}
             </span>
           )}
           {waiting > 0 ? (
             <span className="time-lanes-summary-wait">
-              <b>{waiting}</b> {waiting === 1 ? "waits" : "wait"} for a person
+              {text.waiting(waiting)}
             </span>
           ) : null}
         </>
@@ -170,23 +176,22 @@ function PayoutLanes(props: {
       notes={
         props.truncated ? (
           <TimeLanesNote>
-            The view shows the most recent payouts {periodWords(period)}. There
-            are more.
+            {messages.truncated(periodWords(period))}
           </TimeLanesNote>
         ) : null
       }
       empty={
         items.length === 0
           ? {
-              title: `No supplier payouts ${periodWords(period)}`,
-              detail: "A payout shows here from the time that it is proposed.",
+              title: text.empty(periodWords(period)),
+              detail: text.emptyDetail,
             }
           : null
       }
     >
       <TimeLanes
-        label="Supplier payouts from proposal to their last change"
-        sections={SECTIONS}
+        label={text.label}
+        sections={sections(messages)}
         items={items}
         bounds={[period.from, period.to]}
         now={now}
@@ -197,7 +202,7 @@ function PayoutLanes(props: {
             owners={[
               { tone: "green", letter: "W", name: "Wise" },
               { tone: "green", letter: "G", name: "GMO Aozora" },
-              { tone: "coral", letter: "!", name: "A person acts" },
+              { tone: "coral", letter: "!", name: text.personActs },
             ]}
             link={null}
           />
@@ -212,6 +217,7 @@ export function PayoutTimeline(props: {
   readonly organisationId: string;
 }): React.ReactNode {
   const { organisationId } = props;
+  const messages = useMessages(PAYOUT_MESSAGES);
   const control = usePeriod(Date.now(), "month");
   const reader = React.useCallback(
     (window: Readonly<{ from: number; to: number }>) =>
@@ -220,8 +226,8 @@ export function PayoutTimeline(props: {
   );
   const read = usePeriodRead(control, reader, {
     record: `supplier-payouts:${organisationId}`,
-    loading: "Loading the payouts",
-    failed: "The payout timeline could not be read.",
+    loading: messages.loading,
+    failed: messages.supplier.lanes.failed,
     empty: (window) => window.payouts.length === 0,
   });
   return (

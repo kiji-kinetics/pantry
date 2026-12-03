@@ -8,7 +8,12 @@ import { SlidersHorizontal } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
 import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
 import type { ChatTimelineInsert } from "./activity";
-import type { ConfigurationDraftActions } from "./configuration-drafts";
+import {
+  CONFIGURATION_MESSAGES,
+  type ConfigurationDraftActions,
+} from "./configuration-drafts";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHAT_MESSAGES } from "./chat-messages";
 import type { ConfigurationDraftView } from "@kiji-kinetics/control-api/portal/configuration-drafts";
 import "@kiji-kinetics/ui/draft-message-card.css";
 import "./side-case-card.css";
@@ -43,6 +48,8 @@ function ChatConfigurationDraftCard(
   }>,
 ): React.ReactNode {
   const { context } = props;
+  const text = useMessages(CONFIGURATION_MESSAGES);
+  const chat = useMessages(CHAT_MESSAGES);
   const titleId = React.useId();
   const [answered, setAnswered] = React.useState<ConfigurationDraftView | null>(
     null,
@@ -50,7 +57,7 @@ function ChatConfigurationDraftCard(
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const draft = answered ?? props.draft;
-  const status = statusOf(draft, busy);
+  const status = statusOf(draft, busy, text);
   // A change whose end nobody knows takes the same confirmation again, which
   // finishes it. It can no longer be discarded.
   const unfinished = draft.state === "confirmed";
@@ -73,7 +80,7 @@ function ChatConfigurationDraftCard(
       failure =
         caught instanceof Error && caught.message.length > 0
           ? caught.message
-          : "Pantry could not make this change. Nothing changed. Try again.";
+          : text.refusal.failed;
       setError(failure);
     }
     setBusy(false);
@@ -93,7 +100,7 @@ function ChatConfigurationDraftCard(
           <SlidersHorizontal size={18} strokeWidth={1.75} />
         </span>
         <h3 id={titleId} className="draft-message-title">
-          {draft.staffMayConfirm ? "Change to confirm" : "Setup change"}
+          {draft.staffMayConfirm ? text.changeToConfirm : text.setupChange}
         </h3>
         <span className="draft-message-status" role="status">
           <span className="draft-message-dot" aria-hidden="true" />
@@ -106,9 +113,7 @@ function ChatConfigurationDraftCard(
       ) : null}
       {draft.state === "pending" && !mayDecide ? (
         <p className="side-case-card-lead">
-          {draft.staffMayConfirm
-            ? "The person who asked for this must confirm it, as an operator, an admin or the owner."
-            : "The person who asked for this change must confirm it, as an owner or an admin."}
+          {draft.staffMayConfirm ? text.staffConfirm : text.adminConfirm}
         </p>
       ) : null}
       {mayDecide ? (
@@ -120,7 +125,7 @@ function ChatConfigurationDraftCard(
             aria-disabled={busy}
             onClick={() => void decide(context.actions.confirm)}
           >
-            {unfinished ? "Try again" : draft.actionLabel}
+            {unfinished ? chat.tryAgain : draft.actionLabel}
           </button>
           {unfinished ? null : (
             <button
@@ -130,7 +135,7 @@ function ChatConfigurationDraftCard(
               aria-disabled={busy}
               onClick={() => void decide(context.actions.cancel)}
             >
-              Discard
+              {text.discard}
             </button>
           )}
         </div>
@@ -153,27 +158,28 @@ function ChatConfigurationDraftCard(
 function statusOf(
   draft: ConfigurationDraftView,
   busy: boolean,
+  text: (typeof CONFIGURATION_MESSAGES)["en"],
 ): Readonly<{ tone: string; label: string }> {
   switch (draft.state) {
     case "pending":
       return {
         tone: "ready",
         label: draft.requestedByViewer
-          ? "Waiting for you"
-          : "Waiting for the person who asked",
+          ? text.waitingForYou
+          : text.waitingForRequester,
       };
     case "confirmed":
       return busy || !draft.requestedByViewer
-        ? { tone: "sending", label: "Saving" }
-        : { tone: "sending", label: "Not finished" };
+        ? { tone: "sending", label: text.saving }
+        : { tone: "sending", label: text.notFinished };
     case "settled":
       return draft.receiptCode === "accepted"
-        ? { tone: "sent", label: "Saved" }
-        : { tone: "unavailable", label: "Not changed" };
+        ? { tone: "sent", label: text.saved }
+        : { tone: "unavailable", label: text.notChanged };
     case "cancelled":
-      return { tone: "discarded", label: "Discarded" };
+      return { tone: "discarded", label: text.discarded };
     case "expired":
-      return { tone: "expired", label: "Timed out" };
+      return { tone: "expired", label: text.timedOut };
     default:
       return assertNever(draft.state, "Unknown setup change state");
   }

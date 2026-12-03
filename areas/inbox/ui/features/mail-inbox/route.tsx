@@ -6,6 +6,17 @@ import { formatListDate, formatMailDate, senderParts } from "./thread";
 import React from "react";
 import { toast } from "sonner";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import {
+  INBOX_TEXT,
+  inboxText,
+  outcomeText,
+  ROUTE_TEXT,
+  routeText,
+  type InboxText,
+  type RouteText,
+} from "./inbox-messages";
 import { forgetWithControlReads } from "@kiji-kinetics/control/portal/control-client";
 import { mailRuleLabel } from "./rule-label";
 import type {
@@ -94,20 +105,26 @@ type InboxFilter =
  */
 type InboxScope = "inbox" | "done" | "all" | "spam";
 type InboxChannel = "all" | "email" | "whatsapp";
-const MAIL_CHANNELS = [
-  { value: "all", label: "All channels" },
-  { value: "email", label: "Email" },
-  { value: "whatsapp", label: "WhatsApp" },
-];
-const MAIL_CORRECTION_OUTCOMES = [
-  { value: "matched", label: "Matches" },
-  { value: "not_matched", label: "Does not match" },
-  { value: "needs_review", label: "Needs review" },
-];
+type SelectItem = Readonly<{ value: string; label: string }>;
 
-function renderMailSelectItem(
-  item: Readonly<{ value: string; label: string }>,
-): React.ReactNode {
+function mailChannels(language: Language): readonly SelectItem[] {
+  return [
+    { value: "all", label: ROUTE_TEXT[language].allChannels },
+    { value: "email", label: INBOX_TEXT[language].email },
+    { value: "whatsapp", label: "WhatsApp" },
+  ];
+}
+
+function correctionOutcomes(language: Language): readonly SelectItem[] {
+  const labels = ROUTE_TEXT[language].correction;
+  return [
+    { value: "matched", label: labels.matched },
+    { value: "not_matched", label: labels.not_matched },
+    { value: "needs_review", label: labels.needs_review },
+  ];
+}
+
+function renderMailSelectItem(item: SelectItem): React.ReactNode {
   return (
     <Select.Item key={item.value} value={item.value}>
       {item.label}
@@ -173,6 +190,7 @@ type InboxProps = Readonly<{
   /** The Suppliers page, for a sender that no supplier exists for yet. */
   suppliersPath: string;
 }>;
+type InboxViewProps = InboxProps & Readonly<{ language: Language }>;
 /** The conversation that the address of the page names. */
 type Selection =
   | Readonly<{ kind: "proposal"; id: string }>
@@ -187,13 +205,19 @@ type Selection =
 const LAST_ACCOUNTS = new Map<string, readonly MailInboxAccount[]>();
 forgetWithControlReads(LAST_ACCOUNTS.clear.bind(LAST_ACCOUNTS));
 
+/** The Inbox in the Portal's language. A new language renders it again. */
+export function MailInboxRoute(props: InboxProps): React.ReactNode {
+  const language = useLanguage();
+  return <MailInbox {...props} language={language} />;
+}
+
 /**
  * The Inbox: one list of email and WhatsApp in sections. What waits for the
  * person comes first, the longest wait at the top. A row opens its
  * conversation in the pane beside the list. After a reply, the next one
  * opens. Done, All mail and Spam are views.
  */
-export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
+class MailInbox extends React.Component<InboxViewProps, InboxState> {
   state: InboxState = {
     accounts: { kind: "loading" },
     accountId: null,
@@ -251,6 +275,13 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
    */
   private openOrder: readonly string[] = [];
 
+  private get text(): RouteText {
+    return ROUTE_TEXT[this.props.language];
+  }
+  private get words(): InboxText {
+    return INBOX_TEXT[this.props.language];
+  }
+
   componentDidMount(): void {
     void this.loadAccounts();
     window.addEventListener("popstate", this.addressChanged);
@@ -280,7 +311,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       const result = await readMailInbox(organisationId, null, request.signal);
       if (request.signal.aborted) return;
       if (result.kind !== "accounts")
-        throw new Error("Mailbox list unavailable.");
+        throw new Error(this.text.mailboxListUnavailable);
       LAST_ACCOUNTS.set(organisationId, result.accounts);
       this.showAccounts(result.accounts, last ?? null);
     } catch (error) {
@@ -499,7 +530,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         request.signal,
       );
       if (request.signal.aborted) return;
-      if (result.kind !== "page") throw new Error("Inbox unavailable.");
+      if (result.kind !== "page") throw new Error(this.text.inboxUnavailable);
       this.setState({
         page: {
           kind: "ready",
@@ -564,7 +595,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       );
       if (request.signal.aborted) return;
       if (result.kind !== "thread")
-        throw new Error("Conversation unavailable.");
+        throw new Error(this.text.conversationUnavailable);
       this.setState({
         thread: { kind: "ready", threadId, messages: result.messages },
       });
@@ -624,7 +655,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
   };
   /** A reply went. The next conversation that needs a person opens. */
   private whatsappSent = (caseId: string): void => {
-    toast.success("Reply sent.", { id: `whatsapp-sent-${caseId}` });
+    toast.success(this.words.replySent, { id: `whatsapp-sent-${caseId}` });
     const next = this.whatsappRows("needs").find(
       (conversation) => conversation.caseId !== caseId,
     );
@@ -647,7 +678,9 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
   }
   /** The person's reply went. The next mail with no reply opens. */
   private personReplied = (threadId: string): void => {
-    toast.success("Reply sent.", { id: `mail-person-reply-${threadId}` });
+    toast.success(this.words.replySent, {
+      id: `mail-person-reply-${threadId}`,
+    });
     const next = this.unansweredRows().find(
       (thread) => thread.threadId !== threadId,
     );
@@ -1001,7 +1034,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         request.signal,
       );
       if (request.signal.aborted) return;
-      if (result.kind !== "page") throw new Error("Spam unavailable.");
+      if (result.kind !== "page") throw new Error(this.text.spamUnavailable);
       this.setState({
         spam: {
           kind: "ready",
@@ -1249,9 +1282,10 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     let subject: string | null = null;
     for (const message of this.state.thread.messages)
       if (message.messageId === result.messageId)
-        subject = message.subject || "No subject";
+        subject = message.subject || this.words.noSubject;
     if (subject === null) return null;
-    let name = "Priority";
+    const outcomes = correctionOutcomes(this.props.language);
+    let name = this.words.priority;
     for (const rule of mailProcessingView(this.state.processing)?.rules.rules ??
       [])
       if (rule.ruleId === result.ruleId && rule.kind === "categorize")
@@ -1269,10 +1303,12 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         </p>
         <label>
           {name} ·{" "}
-          {result.source === "operator" ? "Your correction" : "JEV result"}
+          {result.source === "operator"
+            ? this.text.yourCorrection
+            : this.text.jevResult}
           {this.props.canManage ? (
             <Select.Root
-              items={MAIL_CORRECTION_OUTCOMES}
+              items={outcomes}
               value={result.outcome}
               onValueChange={(outcome) => {
                 void this.correctClassification(
@@ -1289,12 +1325,10 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               >
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>
-                {MAIL_CORRECTION_OUTCOMES.map(renderMailSelectItem)}
-              </Select.Popup>
+              <Select.Popup>{outcomes.map(renderMailSelectItem)}</Select.Popup>
             </Select.Root>
           ) : (
-            <span>{result.outcome.replaceAll("_", " ")}</span>
+            <span>{outcomeText(result.outcome)}</span>
           )}
         </label>
         <button
@@ -1302,9 +1336,9 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           data-message-id={result.messageId}
           data-rule-id={result.ruleId}
           onClick={this.readDecision}
-          aria-label={`Decision details for ${name}: ${subject}`}
+          aria-label={this.text.decisionDetailsLabel(name, subject)}
         >
-          Decision details for {name}
+          {this.text.decisionDetailsFor(name)}
         </button>
       </div>
     );
@@ -1321,10 +1355,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     if (results.length === 0) return null;
     return (
       <section className="mail-details-section">
-        <h4>Classification and corrections</h4>
-        <p className="mail-inbox-note">
-          Corrections apply to these messages and this rule revision.
-        </p>
+        <h4>{this.text.classificationAndCorrections}</h4>
+        <p className="mail-inbox-note">{this.text.correctionsApply}</p>
         {results.map(this.renderCorrection)}
         {renderDecision(this.state.decision, this.state.thread)}
       </section>
@@ -1385,7 +1417,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       );
       if (request.signal.aborted) return;
       if (result.kind !== "decision")
-        throw new Error("Decision details unavailable.");
+        throw new Error(this.text.decisionUnavailable);
       this.setState({ decision: { kind: "ready", value: result.decision } });
     } catch (error) {
       if (!request.signal.aborted)
@@ -1451,31 +1483,31 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     if (accounts.kind === "loading")
       return (
         <p role="status" className="mail-inbox-loading">
-          Loading mailboxes…
+          {this.text.loadingMailboxes}
         </p>
       );
     if (accounts.kind === "failed")
       return (
         <section className="mail-inbox mail-inbox-empty">
-          <h1>Inbox</h1>
+          <h1>{this.words.inbox}</h1>
           <p role="alert">{accounts.message}</p>
-          <Button onClick={this.loadAccounts}>Try again</Button>
+          <Button onClick={this.loadAccounts}>{this.words.tryAgain}</Button>
         </section>
       );
     if (accounts.value.length === 0 && this.state.whatsapp.kind !== "read")
       return (
         <section className="mail-inbox mail-inbox-empty">
-          <h1>Inbox</h1>
+          <h1>{this.words.inbox}</h1>
           <EmptyState
-            title="Connect your mailbox"
-            description="Connect a Gmail mailbox that Kiji Pantry may read. Send-only accounts stay available for operational email."
+            title={this.text.connectMailbox}
+            description={this.text.connectMailboxDetail}
             icon={<Mails size={20} aria-hidden="true" />}
             actions={
               <ButtonLink
                 variant="primary"
                 to={`${this.props.integrationsPath}?integration=gmail`}
               >
-                Connect Gmail
+                {this.text.connectGmail}
               </ButtonLink>
             }
           />
@@ -1492,7 +1524,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         <section
           ref={this.root}
           className="mail-inbox"
-          aria-label="Mail inbox"
+          aria-label={this.text.mailInbox}
           data-drawer={drawerOpen ? "open" : "closed"}
         >
           {this.renderPage(items)}
@@ -1506,8 +1538,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
                 <Mails size={28} aria-hidden="true" />
                 <p>
                   {this.state.whatsapp.kind === "read"
-                    ? "Choose a conversation."
-                    : "Choose an email."}
+                    ? this.text.chooseConversation
+                    : this.text.chooseEmail}
                 </p>
               </div>
             )}
@@ -1567,8 +1599,9 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           <PermissionRequiredPrompt
             organisationId={this.props.organisationId}
             permission={this.state.whatsapp.refused}
-            action="Read WhatsApp conversations"
-            grantScope="for this WhatsApp number only"
+            action={this.words.whatsappAccess.readConversations}
+            grantScope={this.words.whatsappAccess.numberOnly}
+            language={this.props.language}
             onAllowed={this.whatsappAllowed}
             onClose={this.closeWhatsAppPrompt}
           />
@@ -1623,30 +1656,30 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       <>
         {emailFailed ? (
           <SourceFailed
-            text="Email could not load. Other channels still show here."
+            text={this.text.emailFailed}
             onRetry={this.loadReplies}
           />
         ) : null}
         {whatsapp.kind === "failed" ? (
           <SourceFailed
-            text="WhatsApp could not load. Other channels still show here."
+            text={this.text.whatsappFailed}
             onRetry={this.loadReplies}
           />
         ) : null}
         {whatsapp.kind === "read" && whatsapp.truncated ? (
           <p className="mail-pane-notice mail-inbox-note">
-            More WhatsApp conversations exist than this list shows.
+            {this.text.whatsappTruncated}
           </p>
         ) : null}
         {whatsapp.kind === "read" && whatsapp.refused !== null ? (
           <div
             className="mail-agent-strip"
             role="group"
-            aria-label="WhatsApp access"
+            aria-label={this.text.whatsappAccess}
           >
-            <p>You cannot read this WhatsApp number yet.</p>
+            <p>{this.text.whatsappRefused}</p>
             <button type="button" onClick={this.openWhatsAppPrompt}>
-              Request access
+              {this.text.requestAccess}
             </button>
           </div>
         ) : null}
@@ -1665,12 +1698,13 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     const busy =
       this.state.processing.kind === "loading" ||
       this.state.processing.kind === "updating";
+    const channels = mailChannels(this.props.language);
     return (
       <div className="mail-page">
         <header className="mail-page-head">
           <div className="mail-page-title">
             <h1 tabIndex={-1} ref={this.listHeading}>
-              Inbox
+              {this.words.inbox}
             </h1>
             <p className="mail-page-summary" role="status">
               {summaryLine(
@@ -1704,7 +1738,9 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               title={
                 this.state.mailCheckAt === null
                   ? undefined
-                  : `Reads new mail at ${formatMailCheckTime(this.state.mailCheckAt)}`
+                  : this.words.readsNewMailAt(
+                      formatMailCheckTime(this.state.mailCheckAt),
+                    )
               }
             >
               {busy || this.state.mailCheckAt !== null ? (
@@ -1717,8 +1753,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               {busy ? (
                 <span className="visually-hidden">
                   {this.state.processing.kind === "loading"
-                    ? "Loading processing settings"
-                    : "Updating processing settings"}
+                    ? this.text.loadingProcessing
+                    : this.text.updatingProcessing}
                 </span>
               ) : null}
             </span>
@@ -1726,8 +1762,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               <button
                 type="button"
                 className="mail-icon-button"
-                aria-label="Agent setting"
-                title="Agent setting"
+                aria-label={this.text.agentSetting}
+                title={this.text.agentSetting}
                 onClick={this.openAgentSheet}
               >
                 <Bot size={18} aria-hidden="true" />
@@ -1774,12 +1810,12 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         <div className="mail-page-bar">
           <form className="mail-search" onSubmit={this.search} role="search">
             <label htmlFor="mail-inbox-search" className="visually-hidden">
-              Search mail
+              {this.text.searchMail}
             </label>
             <button
               type="submit"
               className="mail-icon-button"
-              aria-label="Search"
+              aria-label={this.text.search}
               disabled={
                 accountId === null ||
                 this.state.page.kind === "loading" ||
@@ -1794,15 +1830,15 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               value={this.state.searchInput}
               maxLength={256}
               onChange={this.changeSearch}
-              placeholder="Search mail"
+              placeholder={this.text.searchMail}
               disabled={accountId === null || this.state.filter.kind !== "all"}
             />
           </form>
           {this.state.whatsapp.kind === "read" ? (
             <label className="mail-channel-filter">
-              <span className="visually-hidden">Channel</span>
+              <span className="visually-hidden">{this.words.channel}</span>
               <Select.Root
-                items={MAIL_CHANNELS}
+                items={channels}
                 value={this.state.channel}
                 onValueChange={this.changeChannel}
               >
@@ -1810,7 +1846,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {MAIL_CHANNELS.map(renderMailSelectItem)}
+                  {channels.map(renderMailSelectItem)}
                 </Select.Popup>
               </Select.Root>
             </label>
@@ -1855,14 +1891,14 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       <>
         <section className="mail-section" aria-labelledby="mail-waiting">
           <h2 id="mail-waiting" className="mail-section-head">
-            Waiting for you
+            {this.words.waitingForYou}
             {replies === null || waitCount === 0 ? null : (
               <span className="mail-section-count">{waitCount}</span>
             )}
           </h2>
           {replies === null ? (
             <p className="mail-inbox-status" role="status">
-              Loading what waits…
+              {this.text.loadingWaits}
             </p>
           ) : (
             <MailNeedsYouList
@@ -1879,11 +1915,11 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         {agent.length === 0 ? null : (
           <section className="mail-section" aria-labelledby="mail-agent">
             <h2 id="mail-agent" className="mail-section-head">
-              The agent answered
+              {this.text.agentAnswered}
               <span className="mail-section-count">{agent.length}</span>
             </h2>
             <InboxWhatsAppList
-              label="The agent answered"
+              label={this.text.agentAnswered}
               conversations={agent}
               openCaseId={this.state.whatsappCaseId}
               onOpen={this.openWhatsApp}
@@ -1893,7 +1929,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         {showMail ? (
           <section className="mail-section" aria-labelledby="mail-other">
             <h2 id="mail-other" className="mail-section-head">
-              Other mail
+              {this.words.otherMail}
               {page.kind === "ready" && other.length > 0 ? (
                 <span className="mail-section-count">{other.length}</span>
               ) : null}
@@ -1902,7 +1938,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               this.renderReconnect()
             ) : page.kind === "loading" ? (
               <p className="mail-inbox-status" role="status">
-                Loading mail…
+                {this.text.loadingMail}
               </p>
             ) : page.kind === "failed" ? (
               <SourceFailed text={page.message} onRetry={this.firstPage} />
@@ -1915,14 +1951,18 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
             )}
           </section>
         ) : null}
-        <div className="mail-view-links" role="group" aria-label="Other views">
+        <div
+          className="mail-view-links"
+          role="group"
+          aria-label={this.text.otherViews}
+        >
           <button
             type="button"
             className="mail-view-link"
             onClick={this.showDone}
           >
             <Check size={16} aria-hidden="true" />
-            Done
+            {this.text.done}
           </button>
           {accountId === null ? null : (
             <>
@@ -1932,7 +1972,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
                 onClick={this.showView.bind(this, "all")}
               >
                 <Mails size={16} aria-hidden="true" />
-                All mail
+                {this.words.allMail}
               </button>
               <button
                 type="button"
@@ -1940,7 +1980,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
                 onClick={this.showView.bind(this, "spam")}
               >
                 <OctagonAlert size={16} aria-hidden="true" />
-                Spam
+                {this.words.spam}
               </button>
             </>
           )}
@@ -1958,7 +1998,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         <div className="mail-section-bar">
           <button type="button" className="mail-back" onClick={this.closeView}>
             <ChevronLeft size={16} aria-hidden="true" />
-            Inbox
+            {this.words.inbox}
           </button>
         </div>
         <h2
@@ -1967,17 +2007,17 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           tabIndex={-1}
           ref={this.viewHeading}
         >
-          Done
+          {this.text.done}
         </h2>
         <InboxWhatsAppList
-          label="WhatsApp conversations that are done"
+          label={this.text.whatsappDone}
           conversations={this.whatsappRows("handled")}
           openCaseId={this.state.whatsappCaseId}
           onOpen={this.openWhatsApp}
         />
         {replies === null ? (
           <p className="mail-inbox-status" role="status">
-            Loading decisions…
+            {this.text.loadingDecisions}
           </p>
         ) : this.state.channel === "whatsapp" ? null : (
           <MailHandledList
@@ -2025,9 +2065,9 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         <div className="mail-list-bar">
           <div className="mail-inbox-status" role="status">
             {loading
-              ? "Loading messages…"
+              ? this.text.loadingMessages
               : shown?.kind === "ready"
-                ? `${shown.value.messages.length} ${shown.value.messages.length === 1 ? "message" : "messages"} on this page`
+                ? this.text.messagesOnPage(shown.value.messages.length)
                 : null}
           </div>
           {shown?.kind === "ready" ? (
@@ -2035,8 +2075,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               <button
                 type="button"
                 className="mail-icon-button"
-                aria-label="First page"
-                title="First page"
+                aria-label={this.text.firstPage}
+                title={this.text.firstPage}
                 onClick={scope === "spam" ? this.firstSpamPage : this.firstPage}
               >
                 <ChevronsLeft size={18} aria-hidden="true" />
@@ -2044,8 +2084,8 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
               <button
                 type="button"
                 className="mail-icon-button"
-                aria-label="Next page"
-                title="Next page"
+                aria-label={this.text.nextPage}
+                title={this.text.nextPage}
                 onClick={scope === "spam" ? this.nextSpamPage : this.next}
                 disabled={shown.value.nextCursor === null}
               >
@@ -2060,7 +2100,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
             <Button
               onClick={scope === "spam" ? this.firstSpamPage : this.firstPage}
             >
-              Try again
+              {this.words.tryAgain}
             </Button>
           </div>
         ) : null}
@@ -2073,15 +2113,18 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           page.value.messages.length === 0 ? (
             <EmptyState
               className="mail-inbox-empty-state"
-              title="No messages match this view"
+              title={this.text.noMatches}
               description={
                 page.value.nextCursor === null
-                  ? "Try another search or another view."
-                  : "No available messages on this page. Continue to the next page."
+                  ? this.text.tryAnotherSearch
+                  : this.text.nextPageHasMore
               }
             />
           ) : (
-            <ul className="mail-inbox-messages" aria-label="Email messages">
+            <ul
+              className="mail-inbox-messages"
+              aria-label={this.text.emailMessages}
+            >
               {page.value.messages.map(this.renderMessage.bind(this, drafts))}
             </ul>
           )
@@ -2096,16 +2139,16 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
       <div className="mail-view-head">
         <h2 id="mail-view-title" tabIndex={-1} ref={this.viewHeading}>
           {scope === "spam"
-            ? "Spam"
+            ? this.words.spam
             : this.state.query === ""
-              ? "All mail"
-              : "Search results"}
+              ? this.words.allMail
+              : this.text.searchResults}
         </h2>
         <button
           type="button"
           className="mail-icon-button"
-          aria-label="Close this view"
-          title="Close this view"
+          aria-label={this.text.closeView}
+          title={this.text.closeView}
           onClick={this.closeView}
         >
           <X size={18} aria-hidden="true" />
@@ -2122,7 +2165,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         address={
           accounts.kind === "ready"
             ? mailboxAddress(accounts.value, accountId ?? "", this.state.agent)
-            : "This mailbox"
+            : this.text.thisMailbox
         }
         canManage={this.props.canManage}
         integrationsPath={this.props.integrationsPath}
@@ -2134,7 +2177,11 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
     const page = this.state.page;
     return (
       <div className="mail-nav-views">
-        <div className="mail-nav-group" role="group" aria-label="Inbox views">
+        <div
+          className="mail-nav-group"
+          role="group"
+          aria-label={this.text.inboxViews}
+        >
           <button
             type="button"
             className="mail-nav-item"
@@ -2143,7 +2190,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
             disabled={page.kind === "loading"}
             onClick={this.selectFilter}
           >
-            <span className="mail-nav-label">All</span>
+            <span className="mail-nav-label">{this.text.all}</span>
           </button>
           <button
             type="button"
@@ -2153,7 +2200,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
             disabled={page.kind === "loading"}
             onClick={this.selectFilter}
           >
-            <span className="mail-nav-label">Important</span>
+            <span className="mail-nav-label">{this.words.important}</span>
           </button>
           {organization.rules.rules.map(this.renderCategoryFilter)}
         </div>
@@ -2229,7 +2276,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           <button
             type="button"
             className="mail-icon-button"
-            aria-label="Close JEV"
+            aria-label={this.text.closeJev}
             onClick={this.closeJev}
           >
             <X size={18} aria-hidden="true" />
@@ -2237,7 +2284,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
         </div>
         {thread.kind === "ready" ? (
           <p className="mail-jev-context">
-            {thread.messages[0]?.subject || "Selected conversation"}
+            {thread.messages[0]?.subject || this.text.selectedConversation}
           </p>
         ) : null}
         {accountId !== null &&
@@ -2302,7 +2349,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           <span className="mail-inbox-sender" title={message.from}>
             {/* Heavier text shows unread mail. A screen reader needs the word. */}
             {message.unread ? (
-              <span className="visually-hidden">Unread: </span>
+              <span className="visually-hidden">{this.text.unread}</span>
             ) : null}
             {mailMessageSender(message)}
           </span>
@@ -2316,7 +2363,7 @@ export class MailInboxRoute extends React.Component<InboxProps, InboxState> {
           </span>
           <span className="mail-inbox-row-end">
             {waits ? (
-              <span className="mail-inbox-kind">Reply waits</span>
+              <span className="mail-inbox-kind">{this.text.replyWaits}</span>
             ) : null}
             <time dateTime={mailMessageReceived(message)}>
               {formatListDate(message.receivedAt)}
@@ -2339,18 +2386,16 @@ function MailboxReconnect(
     integrationsPath: string;
   }>,
 ): React.ReactNode {
+  const text = ROUTE_TEXT[useLanguage()];
   return (
     <div className="mail-agent-strip" data-tone="danger">
-      <p role="alert">
-        Google refused the Gmail sign-in for {props.address}. Kiji Pantry cannot
-        read this mailbox until it is connected again. Your mail stays in Gmail.
-      </p>
+      <p role="alert">{text.reconnectRefused(props.address)}</p>
       {props.canManage ? (
         <a href={`${props.integrationsPath}?integration=gmail`}>
-          Reconnect Gmail
+          {text.reconnectGmail}
         </a>
       ) : (
-        <p>Ask an owner or an admin of this workspace to reconnect Gmail.</p>
+        <p>{text.askToReconnect}</p>
       )}
     </div>
   );
@@ -2381,11 +2426,12 @@ function awaitingReconnect(
 function SourceFailed(
   props: Readonly<{ text: string; onRetry: () => Promise<void> | void }>,
 ): React.ReactNode {
+  const words = INBOX_TEXT[useLanguage()];
   return (
     <div className="mail-agent-strip" data-tone="danger">
       <p role="alert">{props.text}</p>
       <button type="button" onClick={() => void props.onRetry()}>
-        Try again
+        {words.tryAgain}
       </button>
     </div>
   );
@@ -2419,41 +2465,38 @@ function summaryLine(
   replies: readonly EmailReplyQueueItem[] | null,
   canManage: boolean,
 ): string {
-  if (replies === null) return "Reading what needs you…";
+  const text = routeText();
+  if (replies === null) return text.readingWhatNeedsYou;
   const count = items.length + whatsapp.length + unanswered.length;
-  if (count === 0) return "No decisions wait for you.";
+  if (count === 0) return text.noDecisions;
   // A member cannot decide: the count names what waits for an owner or an
   // admin, also the WhatsApp conversations and the mail with no reply.
-  if (!canManage)
-    return count === 1
-      ? "1 conversation waits for an owner or an admin."
-      : `${count} conversations wait for an owner or an admin.`;
+  if (!canManage) return text.waitForManager(count);
   let oldest = Date.now();
   for (const item of items) oldest = Math.min(oldest, item.since);
   for (const conversation of whatsapp)
     oldest = Math.min(oldest, conversation.waitingSince);
   for (const thread of unanswered) oldest = Math.min(oldest, thread.receivedAt);
-  const waited = formatWaited(Date.now() - oldest);
-  return count === 1
-    ? `1 decision needs you. It has waited ${waited}.`
-    : `${count} decisions need you. The oldest has waited ${waited}.`;
+  return text.decisionsNeedYou(count, formatWaited(Date.now() - oldest));
 }
 
 function receiptText(
   decision: MailDraftDecision,
   sender: string | null,
 ): string {
+  const text = routeText();
+  const words = inboxText();
   switch (decision.outcome) {
     case "sent":
-      return sender === null ? "Reply sent." : `Reply sent to ${sender}.`;
+      return sender === null ? words.replySent : text.replySentTo(sender);
     case "approved":
       return sender === null
-        ? "Reply approved."
-        : `Reply to ${sender} approved.`;
+        ? words.replyApproved
+        : text.replyApprovedFor(sender);
     case "rejected":
       return sender === null
-        ? "Draft rejected."
-        : `Draft for ${sender} rejected.`;
+        ? words.draftRejected
+        : text.draftRejectedFor(sender);
     default:
       return assertNever(decision.outcome);
   }
@@ -2473,17 +2516,18 @@ function caseTitle(
   page: Load<Page>,
   drafts: readonly EmailReplyQueueItem[],
 ): string {
+  const words = inboxText();
   if (thread.kind === "ready" && thread.messages[0] !== undefined)
-    return thread.messages[0].subject || "No subject";
-  if (thread.kind === "closed") return "Conversation";
+    return thread.messages[0].subject || words.noSubject;
+  if (thread.kind === "closed") return words.conversation;
   for (const draft of drafts)
     if (draft.gmailThreadId === thread.threadId && draft.headline !== null)
-      return draft.headline.subject || "No subject";
+      return draft.headline.subject || words.noSubject;
   if (page.kind === "ready")
     for (const message of page.value.messages)
       if (message.threadId === thread.threadId)
-        return message.subject || "No subject";
-  return "Conversation";
+        return message.subject || words.noSubject;
+  return words.conversation;
 }
 
 /**
@@ -2492,24 +2536,22 @@ function caseTitle(
  */
 function renderSpam(spam: Load<Page> | null, address: string): React.ReactNode {
   if (spam?.kind !== "ready") return null;
+  const text = routeText();
   return (
     <>
-      <p className="mail-spam-note">
-        The agent does not read Spam. Open a message in Gmail and mark it “Not
-        spam”: the agent then answers it, if it arrived in the last 3 days.
-      </p>
+      <p className="mail-spam-note">{text.spamNote}</p>
       {spam.value.messages.length === 0 ? (
         <EmptyState
           className="mail-inbox-empty-state"
-          title="No spam"
+          title={text.noSpam}
           description={
             spam.value.nextCursor === null
-              ? "Gmail holds no spam for this mailbox."
-              : "No spam on this page. Continue to the next page."
+              ? text.gmailHoldsNoSpam
+              : text.noSpamOnPage
           }
         />
       ) : (
-        <ul className="mail-inbox-messages" aria-label="Spam messages">
+        <ul className="mail-inbox-messages" aria-label={text.spamMessages}>
           {spam.value.messages.map(renderSpamMessage.bind(null, address))}
         </ul>
       )}
@@ -2521,6 +2563,7 @@ function renderSpamMessage(
   address: string,
   message: MailInboxMessage,
 ): React.ReactNode {
+  const text = routeText();
   return (
     <li key={message.messageId}>
       <a
@@ -2532,7 +2575,7 @@ function renderSpamMessage(
       >
         <span className="mail-inbox-sender" title={message.from}>
           {message.unread ? (
-            <span className="visually-hidden">Unread: </span>
+            <span className="visually-hidden">{text.unread}</span>
           ) : null}
           {mailMessageSender(message)}
         </span>
@@ -2544,7 +2587,7 @@ function renderSpamMessage(
         <time dateTime={mailMessageReceived(message)}>
           {formatListDate(message.receivedAt)}
         </time>
-        <span className="visually-hidden">, opens in Gmail</span>
+        <span className="visually-hidden">{text.opensInGmail}</span>
         <ExternalLink className="mail-spam-open" size={16} aria-hidden="true" />
       </a>
     </li>
@@ -2560,7 +2603,7 @@ function gmailSpamLink(address: string, threadId: string): string {
 }
 
 function mailMessageSubject(message: MailInboxMessage): string {
-  return message.subject || "No subject";
+  return message.subject || inboxText().noSubject;
 }
 
 /** A list row names the sender as Gmail does: the name, not the address. */
@@ -2573,9 +2616,7 @@ function mailMessageReceived(message: MailInboxMessage): string {
 }
 
 function messageForError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Mail could not be loaded. Try again.";
+  return error instanceof Error ? error.message : routeText().mailNotLoaded;
 }
 
 function classifiesOneOf(
@@ -2616,7 +2657,7 @@ function mailboxAddress(
   if (agent !== null) return agent.address;
   for (const account of accounts)
     if (account.integrationAccountId === accountId) return account.displayName;
-  return "This mailbox";
+  return routeText().thisMailbox;
 }
 
 /** The addresses that the selected mailbox sends from, as far as known. */
@@ -2655,39 +2696,38 @@ function renderDecision(
   thread: Thread,
 ): React.ReactNode {
   if (decision.kind === "closed") return null;
+  const text = routeText();
   if (decision.kind === "loading")
-    return <p role="status">Checking classification evidence…</p>;
+    return <p role="status">{text.checkingEvidence}</p>;
   if (decision.kind === "failed") return <p role="alert">{decision.message}</p>;
   const result = decision.value;
-  let subject = "No subject";
+  const noSubject = inboxText().noSubject;
+  let subject = noSubject;
   if (thread.kind === "ready")
     for (const message of thread.messages)
       if (message.messageId === result.classification.messageId)
-        subject = message.subject || "No subject";
+        subject = message.subject || noSubject;
   return (
-    <section className="mail-decision" aria-label="Decision details">
+    <section className="mail-decision" aria-label={text.decisionDetails}>
       <h5>{mailRuleLabel(result.rule)}</h5>
       <p>{subject}</p>
       <p>
-        <strong>Criterion:</strong> {result.rule.instruction}
+        <strong>{text.criterion}</strong> {result.rule.instruction}
       </p>
       <p>
         {result.classification.source === "operator"
-          ? "Your correction"
-          : "JEV result"}
-        : {result.classification.outcome.replaceAll("_", " ")}
+          ? text.yourCorrection
+          : text.jevResult}
+        : {outcomeText(result.classification.outcome)}
         {" · "}
         {formatMailDate(result.classification.evaluatedAt)}
       </p>
       <p role="status">
         {result.evidence === "current"
-          ? "Email matches the evidence used for classification."
-          : "Email changed since classification. This result may be out of date."}
+          ? text.evidenceCurrent
+          : text.evidenceChanged}
       </p>
-      <p className="mail-inbox-note">
-        Decision details show the saved result and criterion. JEV does not
-        return a written rationale.
-      </p>
+      <p className="mail-inbox-note">{text.decisionNote}</p>
     </section>
   );
 }
@@ -2709,41 +2749,41 @@ function classificationLabel(
   view: MailOrganizationView | null,
 ): string | null {
   if (view === null || view.rules.kind === "empty") return null;
+  const text = routeText();
+  const needsReview = text.correction.needs_review;
   const labels: string[] = [];
   let classified = false;
   for (const result of view.classifications) {
     if (result.messageId !== message.messageId) continue;
     classified = true;
-    if (result.outcome === "needs_review" && !labels.includes("Needs review"))
-      labels.push("Needs review");
+    if (result.outcome === "needs_review" && !labels.includes(needsReview))
+      labels.push(needsReview);
     if (result.outcome !== "matched") continue;
     for (const rule of view.rules.rules)
       if (rule.ruleId === result.ruleId) labels.push(mailRuleLabel(rule));
   }
   if (!classified) return null;
-  return labels.length === 0 ? "Classified" : labels.join(" · ");
+  return labels.length === 0 ? text.classified : labels.join(" · ");
 }
 
 function coverageStatus(processing: MailProcessingState): string {
-  if (processing.kind === "unavailable")
-    return "JEV status unavailable. Refresh the Inbox to retry.";
+  const text = routeText().coverage;
+  if (processing.kind === "unavailable") return text.unavailable;
   const view = mailProcessingView(processing);
-  if (view === null) return "Checking JEV availability…";
+  if (view === null) return text.checking;
   switch (view.readiness) {
     case "eligibility_required":
-      return "JEV needs processing approval. Open JEV for details.";
+      return text.eligibility;
     case "typesafe_unavailable":
-      return "Classification unavailable. Connect TypeSafe in Integrations.";
+      return text.typesafe;
     case "history_expired":
-      return "Gmail history expired. Review coverage in JEV before resuming.";
+      return text.history;
     case "ready":
       break;
     default:
       return assertNever(view.readiness);
   }
-  if (view.rules.kind === "paused")
-    return "Rules paused. Browsing is available.";
-  if (view.rules.kind === "empty")
-    return "Open JEV to set up categories and priorities.";
-  return `${view.pending} pending · ${view.failed} unavailable · ${view.budgetPaused} waiting for budget`;
+  if (view.rules.kind === "paused") return text.paused;
+  if (view.rules.kind === "empty") return text.empty;
+  return text.counts(view.pending, view.failed, view.budgetPaused);
 }

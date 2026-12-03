@@ -25,6 +25,37 @@ import {
   compileNativeCycleInput,
   compileWorkcellInput,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const BROWSER_TEXT = defineMessages({
+  en: {
+    changedBeforeStart:
+      "The production run changed. Browser execution stopped before starting.",
+    complete: (message: string) => `Browser run complete. ${message}`,
+    stopped: (message: string) => `Browser run stopped. ${message}`,
+    differentStep:
+      "The rehearsal awaits a different step. The result was not run.",
+    failed: "The browser run failed.",
+    changedBeforeApply:
+      "The production run changed. Browser execution stopped before applying its result.",
+  },
+  ja: {
+    changedBeforeStart:
+      "製造の実行が変わりました。ブラウザーでの実行は始まる前に止まりました。",
+    complete: (message) => `ブラウザーでの実行が完了しました。${message}`,
+    stopped: (message) => `ブラウザーでの実行が止まりました。${message}`,
+    differentStep:
+      "リハーサルは別のステップを待っています。結果は実行していません。",
+    failed: "ブラウザーでの実行に失敗しました。",
+    changedBeforeApply:
+      "製造の実行が変わりました。ブラウザーでの実行は結果を適用する前に止まりました。",
+  },
+});
+
+function browserText(): (typeof BROWSER_TEXT)["en"] {
+  return BROWSER_TEXT[portalLanguage()];
+}
 
 type Physics = Pick<EngineJobs, "execute" | "stop" | "running">;
 type Handlers = Readonly<{
@@ -111,10 +142,7 @@ export class BrowserProductionRun {
             cleared.plan,
           );
           if (this.active !== execution) return;
-          if (!accepted)
-            throw new Error(
-              "The production run changed. Browser execution stopped before starting.",
-            );
+          if (!accepted) throw new Error(browserText().changedBeforeStart);
           execution.plan = cleared.plan;
           ran = true;
           continue;
@@ -124,17 +152,15 @@ export class BrowserProductionRun {
           this.active = null;
           execution.handlers.finished(
             next.kind === "complete"
-              ? `Browser run complete. ${next.message}`
-              : `Browser run stopped. ${next.message}`,
+              ? browserText().complete(next.message)
+              : browserText().stopped(next.message),
           );
           return;
         }
         ran = true;
         const operation = next.operation;
         if (execution.review !== null && execution.review !== operation.id)
-          throw new Error(
-            "The rehearsal awaits a different step. The result was not run.",
-          );
+          throw new Error(browserText().differentStep);
         const outcome = await this.physics.execute(
           next.task,
           this.prepared.bind(this, execution, operation),
@@ -173,7 +199,7 @@ export class BrowserProductionRun {
       if (this.active !== execution) return;
       this.active = null;
       execution.handlers.failed(
-        error instanceof Error ? error.message : "The browser run failed.",
+        error instanceof Error ? error.message : browserText().failed,
       );
     }
   }
@@ -232,10 +258,7 @@ export class BrowserProductionRun {
       operationId,
     );
     if (this.active !== execution) return false;
-    if (!committed)
-      throw new Error(
-        "The production run changed. Browser execution stopped before applying its result.",
-      );
+    if (!committed) throw new Error(browserText().changedBeforeApply);
     execution.plan = result.plan;
     return true;
   }

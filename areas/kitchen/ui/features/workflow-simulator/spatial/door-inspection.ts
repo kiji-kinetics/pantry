@@ -1,4 +1,28 @@
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { PhysicsModel } from "./physics-model";
+
+const MESSAGES = defineMessages({
+  en: {
+    summary: "Inspect oven door",
+    angle: "Preview door angle (degrees)",
+    restore: "Return to recorded door pose",
+    recorded: "Recorded door pose. Moving the slider pauses playback.",
+    note: "Preview only. The dashed envelope shows the modeled door-opening space. An envelope overlap alone is unchecked; red findings require intersecting solids at an identified angle. Access space and manufacturer clearances remain unknown. This pose cannot become simulation evidence.",
+    restored: "Recorded door pose restored.",
+    preview: (degrees: number) =>
+      `Door preview · ${degrees}° · Playback paused`,
+  },
+  ja: {
+    summary: "オーブンの扉を確認",
+    angle: "扉の角度をプレビュー（度）",
+    restore: "記録された扉の位置に戻す",
+    recorded: "記録された扉の位置です。スライダーを動かすと再生が止まります。",
+    note: "プレビューだけです。破線の範囲は、モデルにある扉の開閉スペースです。範囲が重なるだけでは未確認です。赤い結果は、特定の角度で形状がぶつかる場合だけです。作業スペースとメーカーの必要な間隔はわかりません。この位置はシミュレーションの根拠にできません。",
+    restored: "記録された扉の位置に戻しました。",
+    preview: (degrees) => `扉のプレビュー · ${degrees}° · 再生を一時停止中`,
+  },
+});
 
 /** Presentation-only articulation. The recorded model is restored on every exit. */
 export class DoorInspection {
@@ -15,11 +39,12 @@ export class DoorInspection {
     private readonly changed: () => void,
     private readonly control: ((degrees: number | null) => void) | null,
   ) {
+    const text = MESSAGES[portalLanguage()];
     this.element.className = "spatial-door-inspection";
     const summary = document.createElement("summary");
-    summary.textContent = "Inspect oven door";
+    summary.textContent = text.summary;
     const label = document.createElement("label");
-    label.append("Preview door angle (degrees)");
+    label.append(text.angle);
     this.angle.type = "range";
     this.angle.min = "0";
     this.angle.max = "110";
@@ -30,15 +55,13 @@ export class DoorInspection {
     this.angle.addEventListener("input", this.preview.bind(this));
     label.append(this.angle);
     this.restore.type = "button";
-    this.restore.textContent = "Return to recorded door pose";
+    this.restore.textContent = text.restore;
     this.restore.disabled = true;
     this.restore.addEventListener("click", this.restorePose.bind(this));
     this.status.setAttribute("role", "status");
-    this.status.textContent =
-      "Recorded door pose. Moving the slider pauses playback.";
+    this.status.textContent = text.recorded;
     const note = document.createElement("p");
-    note.textContent =
-      "Preview only. The dashed envelope shows the modeled door-opening space. An envelope overlap alone is unchecked; red findings require intersecting solids at an identified angle. Access space and manufacturer clearances remain unknown. This pose cannot become simulation evidence.";
+    note.textContent = text.note;
     this.element.append(
       summary,
       this.opening,
@@ -80,11 +103,11 @@ export class DoorInspection {
       this.angle.value = String(
         Math.round(((this.model.recordedDoorAngle() ?? 0) * 180) / Math.PI),
       );
-      this.status.textContent = "Recorded door pose restored.";
+      this.status.textContent = MESSAGES[portalLanguage()].restored;
     } else {
       this.element.open = true;
       this.angle.value = String(degrees);
-      this.status.textContent = `Door preview · ${degrees}° · Playback paused`;
+      this.status.textContent = MESSAGES[portalLanguage()].preview(degrees);
     }
     this.restore.disabled = degrees === null;
     return true;

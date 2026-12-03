@@ -22,6 +22,7 @@ import { ChartCard, Ring } from "@kiji-kinetics/ui/charts";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { BAKES_MESSAGES } from "./bakes-messages";
 import { decideBake, readBakes, refusalText } from "./requests";
 import { runStateWords } from "./run-words";
 import "./today-bakes.css";
@@ -60,9 +61,9 @@ const MESSAGES = defineMessages({
     name: "Bakes",
     title: "On the counter",
     loading: "Loading…",
-    failed: "The bakes could not be read.",
+    failed: BAKES_MESSAGES.en.failed,
     noLevel: "No product has a stock level.",
-    setLevels: "Set stock levels",
+    setLevels: BAKES_MESSAGES.en.levels.set,
     /** The pieces baked today, and the products below their level. */
     counter: (pieces: number, below: number) =>
       `${piecesEnglish(pieces)} baked today. ${
@@ -96,8 +97,8 @@ const MESSAGES = defineMessages({
       approve: "Approve",
     },
     approvedNoRun: "Approved. No run yet.",
-    shadowRun: "Shadow run",
-    bakeRun: "Bake run",
+    shadowRun: BAKES_MESSAGES.en.run.shadowRun,
+    bakeRun: BAKES_MESSAGES.en.run.bakeRun,
     run: (name: string, words: string) => `${name}: ${words.toLowerCase()}.`,
     withProblem: (words: string, problem: string) => `${words} ${problem}`,
   },
@@ -106,9 +107,9 @@ const MESSAGES = defineMessages({
     name: "焼成の情報",
     title: "店頭の商品",
     loading: "読み込み中…",
-    failed: "焼成の情報を読み込めませんでした。",
+    failed: BAKES_MESSAGES.ja.failed,
     noLevel: "店頭在庫の目安がある商品がありません。",
-    setLevels: "目安を設定",
+    setLevels: BAKES_MESSAGES.ja.levels.set,
     counter: (pieces, below) =>
       `今日は${pieces}個を焼成しました。${
         below === 0
@@ -139,8 +140,8 @@ const MESSAGES = defineMessages({
       approve: "承認",
     },
     approvedNoRun: "承認済みです。焼成はまだ始まっていません。",
-    shadowRun: "シャドー実行",
-    bakeRun: "焼成",
+    shadowRun: BAKES_MESSAGES.ja.run.shadowRun,
+    bakeRun: BAKES_MESSAGES.ja.run.bakeRun,
     run: (name, words) => `${name}: ${words}。`,
     withProblem: (words, problem) => `${words}${problem}`,
   },

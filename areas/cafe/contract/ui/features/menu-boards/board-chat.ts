@@ -1,6 +1,7 @@
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
 import type { PageBrowserContext } from "@kiji-kinetics/contracts";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 /** A message that the prompt edit sends to the Portal chat. */
 type BoardChatMessage = Readonly<{
@@ -32,12 +33,22 @@ export function registerBoardChat(chat: BoardChat): void {
   registered = chat;
 }
 
-const UNAVAILABLE: BoardChat = {
-  read: () => Promise.reject(new Error("The chat is not available on this page.")),
-  send: () => Promise.reject(new Error("The chat is not available on this page.")),
-};
+const MESSAGES = defineMessages({
+  en: { unavailable: "The chat is not available on this page." },
+  ja: { unavailable: "このページではチャットを使えません。" },
+});
 
-/** The chat that the shell registered. */
-export function boardChat(): BoardChat {
-  return registered ?? UNAVAILABLE;
+/** A chat that refuses each call, where the shell registered none. */
+function unavailable(language: Language): BoardChat {
+  const refuse = (): Promise<never> =>
+    Promise.reject(new Error(MESSAGES[language].unavailable));
+  return { read: refuse, send: refuse };
+}
+
+/**
+ * The chat that the shell registered. The caller passes `useLanguage()` for
+ * the text of a refusal: a contract reads no Portal state itself.
+ */
+export function boardChat(language: Language): BoardChat {
+  return registered ?? unavailable(language);
 }

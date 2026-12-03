@@ -37,20 +37,18 @@ import {
   minorToMajorString,
   type ProjectedCostsSheet,
 } from "./costs-sheet-draft";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 
 export type CostFormulaBarColumn = CostFormulaColumn | "taxFee";
 
-const COLUMN_LABELS: Readonly<Record<CostFormulaBarColumn, string>> = {
-  units: "Units / d",
-  spoil: "Spoil %",
-  price: "Price",
-  cogs: "COGS",
-  waste: "Waste",
-  taxFee: "Tax & fee",
-  unitNet: "Unit net",
-  margin: "Margin %",
-  netDay: "Net / day",
-};
+/** The name of a column in the formula bar: the sheet's, with "%" on rates. */
+function columnLabel(column: CostFormulaBarColumn, text: CostsText): string {
+  if (column === "spoil") return text.formula.spoilPct;
+  if (column === "margin") return text.formula.marginPct;
+  return text.column[column];
+}
 
 export function selectionKeyForProductColumn(
   productId: string,
@@ -286,6 +284,8 @@ export function commitEditableProductCell(
 ): CellCommitOutcome {
   const { overview, projected, row, rowNumber1Based, allRows, column, raw } =
     input;
+  const text = COSTS_MESSAGES[portalLanguage()];
+  const words = text.formula;
   const trimmed = raw.trim();
   const digits = currencyDigits(row.currency);
   const scale = 10 ** digits;
@@ -380,14 +380,14 @@ export function commitEditableProductCell(
   if (!Number.isFinite(numeric)) {
     return {
       ok: false,
-      error: `Enter a number or a formula starting with '=' for ${COLUMN_LABELS[column]}.`,
+      error: words.enterNumber(columnLabel(column, text)),
     };
   }
 
   switch (column) {
     case "units": {
       if (numeric < 0) {
-        return { ok: false, error: "Daily units cannot be negative." };
+        return { ok: false, error: words.negativeUnits };
       }
       return {
         ok: true,
@@ -404,10 +404,7 @@ export function commitEditableProductCell(
     }
     case "spoil": {
       if (numeric < 0 || numeric > 95) {
-        return {
-          ok: false,
-          error: "Spoilage percent must be between 0% and 95%.",
-        };
+        return { ok: false, error: words.spoilRange };
       }
       const clampedBps = Math.max(
         0,
@@ -420,7 +417,7 @@ export function commitEditableProductCell(
     }
     case "price": {
       if (numeric < 0) {
-        return { ok: false, error: "Offer price cannot be negative." };
+        return { ok: false, error: words.negativePrice };
       }
       const priceMinor = Math.max(0, Math.round(numeric * scale));
       return {
@@ -434,7 +431,7 @@ export function commitEditableProductCell(
     }
     case "cogs": {
       if (numeric < 0) {
-        return { ok: false, error: "COGS cannot be negative." };
+        return { ok: false, error: words.negativeCogs };
       }
       const cogsMinor = Math.max(0, Math.round(numeric * scale));
       const bomRounded = Math.round(row.bomUnitCostMinor);
@@ -449,7 +446,7 @@ export function commitEditableProductCell(
     }
     case "waste": {
       if (numeric < 0) {
-        return { ok: false, error: "Waste cannot be negative." };
+        return { ok: false, error: words.negativeWaste };
       }
       const wasteMinor = Math.max(0, Math.round(numeric * scale));
       const formulaRounded = Math.round(row.formulaWasteUnitMinor);
@@ -479,11 +476,7 @@ export function commitEditableProductCell(
         targetUnitNetMinor,
       });
       if (solvedPriceMinor === null) {
-        return {
-          ok: false,
-          error:
-            "Could not solve an offer price for that target unit net after tax and fees.",
-        };
+        return { ok: false, error: words.noUnitNetPrice };
       }
       return {
         ok: true,
@@ -512,11 +505,7 @@ export function commitEditableProductCell(
         targetNetMarginPct: numeric,
       });
       if (solvedPriceMinor === null) {
-        return {
-          ok: false,
-          error:
-            "That target margin exceeds 100% after included tax and payment fees.",
-        };
+        return { ok: false, error: words.marginOver };
       }
       return {
         ok: true,
@@ -544,11 +533,7 @@ export function commitEditableProductCell(
         unitNetContributionMinor: row.netContributionUnitMinor,
       });
       if (solvedUnits === null) {
-        return {
-          ok: false,
-          error:
-            "Raise the unit price above unit cost before solving daily units from net profit.",
-        };
+        return { ok: false, error: words.raisePrice };
       }
       return {
         ok: true,
@@ -584,6 +569,8 @@ export function CostsFormulaBar(props: {
   readonly onOpenBom: () => void;
 }): React.ReactNode {
   const skipBlurCommitRef = React.useRef(false);
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.formula;
   const {
     row,
     rowNumber1Based,
@@ -629,7 +616,9 @@ export function CostsFormulaBar(props: {
     assumptions,
     isEditing ? draftValue : null,
     formatMoney,
+    text,
   );
+  const label = columnLabel(column, text);
 
   const variableTokens: readonly Readonly<{
     token: string;
@@ -680,20 +669,16 @@ export function CostsFormulaBar(props: {
   };
 
   return (
-    <div
-      className="costs-fx-bar"
-      role="region"
-      aria-label="Spreadsheet formula bar"
-    >
+    <div className="costs-fx-bar" role="region" aria-label={words.bar}>
       <div className="costs-fx-top">
         <div
           className="costs-fx-coord"
-          title={`${row.productTitle} · ${COLUMN_LABELS[column]}`}
+          title={`${row.productTitle} · ${label}`}
         >
           <span className="costs-fx-coord-cell">{cellCoord}</span>
           <span className="costs-fx-coord-product">{row.productTitle}</span>
           <span className="costs-fx-coord-sep">·</span>
-          <span className="costs-fx-coord-col">{COLUMN_LABELS[column]}</span>
+          <span className="costs-fx-coord-col">{label}</span>
         </div>
 
         <label className="costs-fx-input-wrap">
@@ -704,8 +689,8 @@ export function CostsFormulaBar(props: {
             type="text"
             className="costs-fx-input"
             disabled={!canEdit || isReadOnlyBarColumn}
-            aria-label={`Formula or value for ${row.productTitle} ${COLUMN_LABELS[column]}`}
-            placeholder={`${defaultFormula} or enter a target value…`}
+            aria-label={words.valueFor(row.productTitle, label)}
+            placeholder={words.placeholder(defaultFormula)}
             value={displayedFormula}
             onFocus={() => {
               skipBlurCommitRef.current = false;
@@ -749,7 +734,7 @@ export function CostsFormulaBar(props: {
               title={liveEval.ok ? undefined : liveEval.message}
             >
               {liveEval.ok
-                ? `= ${formatEvaluatedPreview(column, liveEval.value, formatMoney, row.currency)}`
+                ? `= ${formatEvaluatedPreview(column, liveEval.value, formatMoney, row.currency, text)}`
                 : liveEval.message}
             </span>
           ) : null}
@@ -759,10 +744,10 @@ export function CostsFormulaBar(props: {
               type="button"
               className="costs-fx-btn is-reset"
               onClick={props.onResetColumn}
-              title="Reset cell back to its default recipe/spoilage formula"
+              title={words.resetTitle}
             >
               <RotateCcw size={12} aria-hidden="true" />
-              Reset to default
+              {words.reset}
             </button>
           ) : null}
 
@@ -773,15 +758,15 @@ export function CostsFormulaBar(props: {
               onClick={props.onOpenBom}
             >
               <TableProperties size={12} aria-hidden="true" />
-              Recipe BOM ({formatMoney(Math.round(row.bomUnitCostMinor))})
+              {words.recipeBom(formatMoney(Math.round(row.bomUnitCostMinor)))}
             </button>
           ) : null}
         </div>
       </div>
 
       {isEditing && isFormulaExpression(draftValue) ? (
-        <div className="costs-fx-vars" aria-label="Row formula variables">
-          <span className="costs-fx-vars-label">Variables:</span>
+        <div className="costs-fx-vars" aria-label={words.variables}>
+          <span className="costs-fx-vars-label">{words.variablesLabel}</span>
           {variableTokens.map((item) => (
             <button
               key={item.token}
@@ -793,7 +778,7 @@ export function CostsFormulaBar(props: {
                 event.preventDefault();
                 handleInsertToken(item.token);
               }}
-              title={`Insert ${item.token} into formula`}
+              title={words.insert(item.token)}
             >
               {item.label}
             </button>
@@ -809,11 +794,12 @@ function formatEvaluatedPreview(
   value: number,
   formatMoney: (minor: number) => string,
   currency: string,
+  text: CostsText,
 ): string {
   const scale = 10 ** currencyDigits(currency);
   switch (column) {
     case "units":
-      return `${Math.round(value)} u/d`;
+      return text.perDay(Math.round(value));
     case "spoil":
     case "margin":
       return `${value.toFixed(1)}%`;
@@ -833,7 +819,9 @@ function getSolverHint(
   assumptions: CostScenarioAssumptions,
   rawDraft: string | null,
   formatMoney: (minor: number) => string,
+  text: CostsText,
 ): string | null {
+  const words = text.formula;
   const digits = currencyDigits(row.currency);
   const scale = 10 ** digits;
 
@@ -849,8 +837,8 @@ function getSolverHint(
           targetNetMarginPct: num,
         });
         return solved !== null
-          ? `Solves Price → ${formatMoney(solved)}`
-          : "Margin exceeds 100% after tax & fee";
+          ? words.solvesPrice(formatMoney(solved))
+          : words.marginOverShort;
       }
       if (column === "unitNet") {
         const solved = backSolveGrossPriceMinorForUnitNet({
@@ -860,39 +848,51 @@ function getSolverHint(
           channelFeeBps: assumptions.channelFeeBps,
           targetUnitNetMinor: Math.round(num * scale),
         });
-        return solved !== null ? `Solves Price → ${formatMoney(solved)}` : null;
+        return solved !== null ? words.solvesPrice(formatMoney(solved)) : null;
       }
       if (column === "netDay") {
         const solved = backSolveDailyUnitsForNetDay({
           targetDailyNetMinor: Math.round(num * scale),
           unitNetContributionMinor: row.netContributionUnitMinor,
         });
-        return solved !== null ? `Solves Units / d → ${solved} u/d` : null;
+        return solved !== null ? words.solvesUnits(solved) : null;
       }
     }
   }
 
   switch (column) {
     case "margin":
-      return `Type % to back-solve Price (${formatMoney(row.grossPriceMinor)}) or = formula`;
+      return words.typeMargin(formatMoney(row.grossPriceMinor));
     case "unitNet":
-      return `Type target net to back-solve Price (${formatMoney(row.grossPriceMinor)}) or = formula`;
+      return words.typeUnitNet(formatMoney(row.grossPriceMinor));
     case "netDay":
-      return `Type daily net to back-solve Units / d (${row.dailyTargetUnits}) or = formula`;
+      return words.typeNetDay(row.dailyTargetUnits);
     case "cogs":
       return row.hasCogsOverride
-        ? `Override active (Recipe BOM is ${formatMoney(Math.round(row.bomUnitCostMinor))})`
-        : `Recipe BOM · ${row.bomLines.length} ${row.bomLines.length === 1 ? "line" : "lines"} (${formatMoney(Math.round(row.ingredientUnitCostMinor))} ingr + ${formatMoney(Math.round(row.packagingUnitCostMinor))} pack)`;
+        ? words.cogsOverride(formatMoney(Math.round(row.bomUnitCostMinor)))
+        : words.cogsBom(
+            row.bomLines.length,
+            formatMoney(Math.round(row.ingredientUnitCostMinor)),
+            formatMoney(Math.round(row.packagingUnitCostMinor)),
+          );
     case "waste":
       return row.hasWasteOverride
-        ? `Override active (Formula waste is ${formatMoney(Math.round(row.formulaWasteUnitMinor))})`
-        : `Spoil ${row.effectiveSpoilagePct.toFixed(1)}% + Reject ${assumptions.prepRejectPct.toFixed(1)}%`;
+        ? words.wasteOverride(
+            formatMoney(Math.round(row.formulaWasteUnitMinor)),
+          )
+        : words.wasteParts(
+            row.effectiveSpoilagePct.toFixed(1),
+            assumptions.prepRejectPct.toFixed(1),
+          );
     case "taxFee":
-      return `Tax ${(assumptions.includedTaxBps / 100).toFixed(1)}% (${formatMoney(Math.round(row.includedTaxMinor))}) + Fee ${(assumptions.channelFeeBps / 100).toFixed(1)}% (${formatMoney(Math.round(row.channelFeeMinor))})`;
+      return words.taxFeeParts(
+        (assumptions.includedTaxBps / 100).toFixed(1),
+        formatMoney(Math.round(row.includedTaxMinor)),
+        (assumptions.channelFeeBps / 100).toFixed(1),
+        formatMoney(Math.round(row.channelFeeMinor)),
+      );
     case "spoil":
-      return row.fulfillmentKind !== "stocked"
-        ? "Prep to order (no shelf spoilage)"
-        : null;
+      return row.fulfillmentKind !== "stocked" ? words.prepNoSpoil : null;
     default:
       return null;
   }

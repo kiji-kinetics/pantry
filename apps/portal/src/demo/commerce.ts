@@ -5,6 +5,7 @@ import type {
   PaymentStep,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import {
   isRead,
@@ -17,11 +18,19 @@ import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
 import { collection, publishedResources, supplierPayouts } from "./purchasing";
 import type { Sale } from "./generate/orders";
+import { demoText } from "./language";
 import { salesBetween, salesTimeline } from "./sales";
-import { DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
+import { DEMO_BAKER, DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
 /* Orders, payments, payouts and the commerce graph of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: { order: (code: string) => `Order ${code}` },
+    ja: { order: (code) => `注文 ${code}` },
+  }),
+);
 
 /** The order reads give the 200 newest orders, as the engine does. */
 const ORDER_LIMIT = 200;
@@ -201,7 +210,7 @@ function entity(
 
 function orderEntity(shop: DemoShop, sale: Sale): object {
   const finished = shop.stageOf(sale).stage === "finished";
-  return entity("order", sale.orderId, `Order ${sale.code}`, sale.at, [
+  return entity("order", sale.orderId, TEXT.order(sale.code), sale.at, [
     {
       attributeId: "placed_at",
       value: { kind: "timestamp", value: iso(sale.at) },
@@ -466,11 +475,11 @@ export const commerceArea: DemoArea = (request) => {
           },
           {
             kind: "active",
-            userId: "user_demo_baker",
+            userId: DEMO_BAKER.userId,
             personId: "person_demo_baker",
             role: "operator",
-            email: "baker@demo.example",
-            displayName: "Demo baker",
+            email: DEMO_BAKER.email,
+            displayName: DEMO_BAKER.displayName,
             createdAt: Date.now() - 120 * DAY,
           },
         ],

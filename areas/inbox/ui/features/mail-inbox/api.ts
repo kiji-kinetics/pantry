@@ -14,6 +14,8 @@ import {
   type MailSenderLinkRequest,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   SUPPLIER_DIRECTORY_LIST_ID,
   SUPPLIER_ENTITY_TYPE_ID,
@@ -35,6 +37,84 @@ import {
   type MailAgentState,
   parseMailAgentState,
 } from "@kiji-kinetics/control-api/portal/mail-agent";
+import { inboxText } from "./inbox-messages";
+
+/** The problems that the Inbox's requests name, in the person's words. */
+const API_TEXT = defineMessages({
+  en: {
+    agentUnexpected: "The mailbox agent returned an unexpected response.",
+    checkUnexpected: "The mailbox check returned an unexpected response.",
+    sessionExpired: "Your session expired. Sign in again.",
+    invalidList: "The server returned an invalid Inbox list.",
+    reconnect:
+      "Google refused the Gmail sign-in. Reconnect Gmail to read this mail.",
+    pageExpired: "This page has expired. Refresh the inbox to continue.",
+    rulesChanged: "These rules changed. Refresh the inbox to continue.",
+    replyChanged:
+      "This reply changed or became unavailable. Refresh conversation work before previewing again.",
+    notAvailable: "This mailbox or conversation is no longer available to you.",
+    mailFailed:
+      "Mail could not be loaded. Check your connection and try again.",
+    mailUnexpected: "Mail returned an unexpected response.",
+    rulesChangedPublish: "These rules changed. Refresh them before publishing.",
+    republish:
+      "This mailbox or JEV connection changed. Review and publish your rules again.",
+    typeSafe: "Connect TypeSafe in Integrations to use JEV classification.",
+    mailboxInactive:
+      "Enable this mailbox’s assigned agent and email processing in Integrations before publishing a reply rule.",
+    organizationFailed:
+      "Email organization is unavailable. Refresh and try again.",
+    budget:
+      "The mailbox's daily agent budget has been used. Try again tomorrow.",
+    evidenceChanged:
+      "This email or decision changed during processing. Refresh and try again.",
+    assistantEligibility:
+      "Inbox assistance needs current processing approval for this mailbox and model.",
+    assistantFailed:
+      "Inbox assistance is unavailable. Refresh the inbox and try again.",
+  },
+  ja: {
+    agentUnexpected:
+      "メールボックスのエージェントから、予期しない応答がありました。",
+    checkUnexpected: "メールボックスの確認で、予期しない応答がありました。",
+    sessionExpired:
+      "セッションの期限が切れました。もう一度ログインしてください。",
+    invalidList: "サーバーから、無効な受信トレイの一覧が返されました。",
+    reconnect:
+      "Google が Gmail のログインを拒否しました。このメールを読むには、Gmail を再接続してください。",
+    pageExpired:
+      "このページの期限が切れました。続けるには、受信トレイを更新してください。",
+    rulesChanged:
+      "ルールが変更されました。続けるには、受信トレイを更新してください。",
+    replyChanged:
+      "この返信は変更されたか、使えなくなりました。もう一度プレビューする前に、会話の作業を更新してください。",
+    notAvailable: "このメールボックスまたは会話は、もう使えません。",
+    mailFailed:
+      "メールを読み込めませんでした。接続を確認して、もう一度お試しください。",
+    mailUnexpected: "メールの読み込みで、予期しない応答がありました。",
+    rulesChangedPublish:
+      "ルールが変更されました。公開する前に、ルールを更新してください。",
+    republish:
+      "メールボックスか JEV の接続が変わりました。ルールを確認して、もう一度公開してください。",
+    typeSafe: "JEV の分類を使うには、連携で TypeSafe を接続してください。",
+    mailboxInactive:
+      "返信のルールを公開する前に、連携でこのメールボックスに割り当てたエージェントとメール処理を有効にしてください。",
+    organizationFailed:
+      "メールの整理を使えません。更新して、もう一度お試しください。",
+    budget:
+      "メールボックスの1日のエージェント予算を使い切りました。明日もう一度お試しください。",
+    evidenceChanged:
+      "処理中に、このメールか判定が変わりました。更新して、もう一度お試しください。",
+    assistantEligibility:
+      "受信トレイのアシスタントには、このメールボックスとモデルについて、最新の処理の承認が必要です。",
+    assistantFailed:
+      "受信トレイのアシスタントを使えません。受信トレイを更新して、もう一度お試しください。",
+  },
+});
+
+function apiText(): (typeof API_TEXT)["en"] {
+  return API_TEXT[portalLanguage()];
+}
 
 export async function readMailAgent(
   organisationId: string,
@@ -43,8 +123,7 @@ export async function readMailAgent(
   const state = parseMailAgentState(
     await controlRead(mailAgentPath(organisationId, accountId)),
   );
-  if (state === null)
-    throw new Error("The mailbox agent returned an unexpected response.");
+  if (state === null) throw new Error(apiText().agentUnexpected);
   return state;
 }
 
@@ -83,7 +162,7 @@ export async function checkMailAgent(
   )
     return { kind: "scheduled", at: raw.at };
   if (isRecord(raw) && raw.kind === "observed") return { kind: "observed" };
-  throw new Error("The mailbox check returned an unexpected response.");
+  throw new Error(apiText().checkUnexpected);
 }
 
 /** The supplier that one sender address of the mailbox is linked to. */
@@ -97,8 +176,7 @@ export async function readMailSenderLink(
     .split("; ")
     .find(isCsrfCookie)
     ?.slice("pantry_csrf=".length);
-  if (csrf === undefined)
-    throw new Error("Your session expired. Sign in again.");
+  if (csrf === undefined) throw new Error(apiText().sessionExpired);
   // The address goes in the body, so that no URL log keeps it.
   return parseMailSenderLinkResponse(
     await controlSignal(
@@ -199,8 +277,7 @@ export async function readInbox(
       signal,
     ),
   );
-  if (read === null)
-    throw new Error("The server returned an invalid Inbox list.");
+  if (read === null) throw new Error(apiText().invalidList);
   let whatsapp: InboxWhatsAppSource;
   if (read.whatsapp.kind === "read")
     whatsapp = {
@@ -278,9 +355,7 @@ function mailAgentPath(organisationId: string, accountId: string): string {
  */
 export class MailReconnectRequired extends Error {
   constructor() {
-    super(
-      "Google refused the Gmail sign-in. Reconnect Gmail to read this mail.",
-    );
+    super(apiText().reconnect);
     this.name = "MailReconnectRequired";
   }
 }
@@ -301,24 +376,18 @@ export async function readMailInbox(
   if (!response.ok) {
     if (isRecord(raw) && raw.error === "mail_authorization_expired")
       throw new MailReconnectRequired();
+    const text = apiText();
     if (isRecord(raw) && raw.error === "mail_inbox_cursor_invalid")
-      throw new Error("This page has expired. Refresh the inbox to continue.");
+      throw new Error(text.pageExpired);
     if (isRecord(raw) && raw.error === "mail_rule_revision_conflict")
-      throw new Error("These rules changed. Refresh the inbox to continue.");
+      throw new Error(text.rulesChanged);
     if (isRecord(raw) && raw.error === "mail_reply_changed")
-      throw new Error(
-        "This reply changed or became unavailable. Refresh conversation work before previewing again.",
-      );
-    if (response.status === 404)
-      throw new Error(
-        "This mailbox or conversation is no longer available to you.",
-      );
-    throw new Error(
-      "Mail could not be loaded. Check your connection and try again.",
-    );
+      throw new Error(text.replyChanged);
+    if (response.status === 404) throw new Error(text.notAvailable);
+    throw new Error(text.mailFailed);
   }
   const result = parseMailInboxResult(raw);
-  if (result === null) throw new Error("Mail returned an unexpected response.");
+  if (result === null) throw new Error(apiText().mailUnexpected);
   return result;
 }
 
@@ -329,7 +398,7 @@ function isCsrfCookie(cookie: string): boolean {
 /** A write needs the session's CSRF cookie: without one the person signs in again. */
 function requireSession(): void {
   if (!document.cookie.split("; ").some(isCsrfCookie))
-    throw new Error("Your session expired. Sign in again.");
+    throw new Error(apiText().sessionExpired);
 }
 
 /**
@@ -369,27 +438,18 @@ export async function mailOrganizationRequest(
   );
   const raw = response.raw;
   if (!response.ok) {
+    const text = apiText();
     if (isRecord(raw) && raw.error === "mail_rule_revision_conflict")
-      throw new Error("These rules changed. Refresh them before publishing.");
+      throw new Error(text.rulesChangedPublish);
     if (isRecord(raw) && raw.error === "mail_rules_republish_required")
-      throw new Error(
-        "This mailbox or JEV connection changed. Review and publish your rules again.",
-      );
+      throw new Error(text.republish);
     if (isRecord(raw) && raw.error === "mail_classification_ineligible")
-      throw new Error(
-        "This mailbox needs current approval for TypeSafe email processing.",
-      );
+      throw new Error(inboxText().typeSafeApproval);
     if (isRecord(raw) && raw.error === "mail_typesafe_unavailable")
-      throw new Error(
-        "Connect TypeSafe in Integrations to use JEV classification.",
-      );
+      throw new Error(text.typeSafe);
     if (isRecord(raw) && raw.error === "mail_action_mailbox_inactive")
-      throw new Error(
-        "Enable this mailbox’s assigned agent and email processing in Integrations before publishing a reply rule.",
-      );
-    throw new Error(
-      "Email organization is unavailable. Refresh and try again.",
-    );
+      throw new Error(text.mailboxInactive);
+    throw new Error(text.organizationFailed);
   }
   return raw;
 }
@@ -409,21 +469,14 @@ export async function mailAssistantRequest(
   );
   const raw = response.raw;
   if (!response.ok) {
+    const text = apiText();
     if (isRecord(raw) && raw.error === "mail_assistant_budget_exhausted")
-      throw new Error(
-        "The mailbox's daily agent budget has been used. Try again tomorrow.",
-      );
+      throw new Error(text.budget);
     if (isRecord(raw) && raw.error === "mail_assistant_evidence_changed")
-      throw new Error(
-        "This email or decision changed during processing. Refresh and try again.",
-      );
+      throw new Error(text.evidenceChanged);
     if (isRecord(raw) && raw.error === "mail_assistant_eligibility_required")
-      throw new Error(
-        "Inbox assistance needs current processing approval for this mailbox and model.",
-      );
-    throw new Error(
-      "Inbox assistance is unavailable. Refresh the inbox and try again.",
-    );
+      throw new Error(text.assistantEligibility);
+    throw new Error(text.assistantFailed);
   }
   return raw;
 }

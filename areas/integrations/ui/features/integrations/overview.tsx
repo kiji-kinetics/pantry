@@ -8,7 +8,73 @@ import {
   type ProviderTileName,
   type StatusChipStatus,
 } from "@kiji-kinetics/ui/page-components";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  INTEGRATIONS_MESSAGES,
+  nameBeforeParticle,
+  type IntegrationsMessages,
+} from "./integrations-messages";
+import { CUSTOM_CONNECTOR_MESSAGES } from "./custom-connector-messages";
 import "./catalog.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    searchApps: "Search apps",
+    noMatch: (query: string) => `No apps match “${query}”.`,
+    clearSearch: "Clear search",
+    finishSettingUp: "Finish setting up",
+    coreSetup: "Core setup",
+    addAnApp: "Add an app",
+    dontSeeYourApp: "Don’t see your app? An agent can help you connect it.",
+    appGroups: {
+      sell: "Sell and take payments",
+      talk: "Talk to customers and your team",
+      files: "Files, records and passwords",
+      other: "Other apps",
+    },
+    notFinished: "Not finished",
+    untitledApp: "Untitled app",
+    noAppsConnected:
+      "No apps are connected yet. Choose one below to get started.",
+    /** The name of a link that acts on an app: "Connect Slack". */
+    appAction: (action: string, app: string) => `${action} ${app}`,
+    accountAction: (action: string, app: string, account: string) =>
+      `${action} ${app}: ${account}`,
+  },
+  ja: {
+    searchApps: "アプリを検索",
+    noMatch: (query) => `「${query}」に一致するアプリはありません。`,
+    clearSearch: "検索をクリア",
+    finishSettingUp: "設定の途中",
+    coreSetup: "基本の設定",
+    addAnApp: "アプリを追加",
+    dontSeeYourApp:
+      "使いたいアプリが見つかりませんか？エージェントが接続をお手伝いします。",
+    appGroups: {
+      sell: "販売と決済",
+      talk: "お客様やチームとの連絡",
+      files: "ファイル、記録、パスワード",
+      other: "その他のアプリ",
+    },
+    notFinished: "未完了",
+    untitledApp: "名前のないアプリ",
+    noAppsConnected:
+      "まだアプリを接続していません。下のアプリから選んで始めてください。",
+    appAction: (action, app) => `${nameBeforeParticle(app)}を${action}`,
+    accountAction: (action, app, account) =>
+      `${app}: ${nameBeforeParticle(account)}を${action}`,
+  },
+});
+
+type OverviewMessages = (typeof MESSAGES)["en"] & IntegrationsMessages;
+
+/** The overview text in the Portal's language, for its render helpers. */
+function overviewMessages(): OverviewMessages {
+  const language = portalLanguage();
+  return { ...INTEGRATIONS_MESSAGES[language], ...MESSAGES[language] };
+}
 
 type CustomConnectorCatalogState =
   | { readonly kind: "loading" }
@@ -54,19 +120,18 @@ export type ConnectedAppItem = {
 
 /** The apps a person can add, by what the app does for the shop. */
 const APP_GROUPS: readonly Readonly<{
-  title: string;
+  id: Exclude<AppGroupId, "other">;
   ids: readonly string[];
 }>[] = [
-  { title: "Sell and take payments", ids: ["shopify", "stripe", "square"] },
+  { id: "sell", ids: ["shopify", "stripe", "square"] },
+  { id: "talk", ids: ["gmail", "whatsapp", "slack"] },
   {
-    title: "Talk to customers and your team",
-    ids: ["gmail", "whatsapp", "slack"],
-  },
-  {
-    title: "Files, records and passwords",
+    id: "files",
     ids: ["google_drive", "dropbox", "notion", "airtable", "onepassword"],
   },
 ];
+
+type AppGroupId = keyof OverviewMessages["appGroups"];
 
 /**
  * One page, top to bottom: what is connected, the setup every shop needs, and
@@ -79,19 +144,21 @@ export function IntegrationsOverview(props: {
   readonly basePath: string;
   readonly canManage: boolean;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const custom = useMessages(CUSTOM_CONNECTOR_MESSAGES);
   const [search, setSearch] = React.useState(props.query);
   React.useEffect(setSearch.bind(null, props.query), [props.query]);
   const filtering = search.trim().length > 0;
   const connected = props.content.connectedApps.filter(
     matchesConnectedQuery.bind(null, search),
   );
-  const custom =
+  const customConnectors =
     props.customCatalog.kind === "ready"
       ? props.customCatalog.value.filter(
           matchesCustomDirectory.bind(null, search),
         )
       : [];
-  const unfinished = custom.filter(customConnectorNeedsSetup);
+  const unfinished = customConnectors.filter(customConnectorNeedsSetup);
   const available = props.content.apps
     .filter(isAvailableApp)
     .filter(matchesAppQuery.bind(null, search));
@@ -104,31 +171,33 @@ export function IntegrationsOverview(props: {
   const nothingMatches =
     filtering &&
     connected.length === 0 &&
-    custom.length === 0 &&
+    customConnectors.length === 0 &&
     available.length === 0 &&
     core.length === 0;
   return (
     <div className="integrations-overview connector-directory">
       <label className="integration-search-field">
         <Search className="command-search-icon" size={18} aria-hidden="true" />
-        <span className="visually-hidden">Search apps</span>
+        <span className="visually-hidden">{messages.searchApps}</span>
         <input
           type="search"
           autoComplete="off"
-          placeholder="Search apps"
+          placeholder={messages.searchApps}
           value={search}
           onChange={changeSearch.bind(null, setSearch)}
         />
       </label>
       {nothingMatches ? (
         <div className="integration-overview-empty" role="status">
-          <p>No apps match “{search.trim()}”.</p>
-          <Button onClick={setSearch.bind(null, "")}>Clear search</Button>
+          <p>{messages.noMatch(search.trim())}</p>
+          <Button onClick={setSearch.bind(null, "")}>
+            {messages.clearSearch}
+          </Button>
         </div>
       ) : null}
       <ConnectedApps
         items={connected}
-        customConnectors={custom}
+        customConnectors={customConnectors}
         basePath={props.basePath}
         canManage={props.canManage}
         filtering={filtering}
@@ -142,7 +211,7 @@ export function IntegrationsOverview(props: {
           aria-labelledby="custom-connections-title"
         >
           <div className="integration-overview-section-heading">
-            <h3 id="custom-connections-title">Finish setting up</h3>
+            <h3 id="custom-connections-title">{messages.finishSettingUp}</h3>
           </div>
           <div className="connected-app-list">
             {unfinished.map(
@@ -157,14 +226,14 @@ export function IntegrationsOverview(props: {
       )}
       <CatalogSection
         id="workspace-setup-title"
-        title="Core setup"
+        title={messages.coreSetup}
         items={core}
       />
       <div id="integration-catalog" className="integration-catalog-sections">
         {available.length === 0 ? null : (
           <div className="integration-overview-section-heading">
             <h3 id="browse-apps-title" tabIndex={-1}>
-              Add an app
+              {messages.addAnApp}
             </h3>
           </div>
         )}
@@ -176,8 +245,8 @@ export function IntegrationsOverview(props: {
             <Plus size={18} />
           </span>
           <span className="connected-app-identity">
-            <strong>Connect another app</strong>
-            <span>Don’t see your app? An agent can help you connect it.</span>
+            <strong>{custom.connectAnotherApp}</strong>
+            <span>{messages.dontSeeYourApp}</span>
           </span>
           <ChevronRight size={16} aria-hidden="true" />
         </a>
@@ -199,7 +268,7 @@ function isAvailableApp(item: IntegrationCatalogItem): boolean {
 }
 
 type AppGroup = Readonly<{
-  title: string;
+  id: AppGroupId;
   items: readonly IntegrationCatalogItem[];
 }>;
 
@@ -208,11 +277,11 @@ function appGroups(
 ): readonly AppGroup[] {
   const grouped = new Set(APP_GROUPS.flatMap(appGroupIds));
   const groups: AppGroup[] = APP_GROUPS.map((group) => ({
-    title: group.title,
+    id: group.id,
     items: items.filter((item) => group.ids.includes(item.id)),
   }));
   groups.push({
-    title: "Other apps",
+    id: "other",
     items: items.filter((item) => !grouped.has(item.id)),
   });
   return groups.filter(appGroupHasItems);
@@ -227,13 +296,14 @@ function appGroupHasItems(group: AppGroup): boolean {
 }
 
 function renderAppGroup(group: AppGroup): React.ReactNode {
+  const title = overviewMessages().appGroups[group.id];
   return (
     <section
-      key={group.title}
+      key={group.id}
       className="integration-app-group"
-      aria-label={group.title}
+      aria-label={title}
     >
-      <h4>{group.title}</h4>
+      <h4>{title}</h4>
       <ul className="integration-catalog">
         {group.items.map(renderCatalogItem)}
       </ul>
@@ -272,9 +342,12 @@ function searchTermAppearsIn(text: string, term: string): boolean {
   return text.includes(term);
 }
 
-function customDirectoryStatus(item: CustomConnectorSummary): string {
-  if (item.lifecycle === "disabled") return "Turned off";
-  return "Not finished";
+function customDirectoryStatus(
+  messages: OverviewMessages,
+  item: CustomConnectorSummary,
+): string {
+  if (item.lifecycle === "disabled") return messages.turnedOff;
+  return messages.notFinished;
 }
 
 function renderCustomDirectoryItem(
@@ -282,6 +355,8 @@ function renderCustomDirectoryItem(
   canManage: boolean,
   item: CustomConnectorSummary,
 ): React.ReactNode {
+  const messages = overviewMessages();
+  const custom = CUSTOM_CONNECTOR_MESSAGES[portalLanguage()];
   return (
     <a
       key={item.connectorId}
@@ -290,18 +365,18 @@ function renderCustomDirectoryItem(
     >
       <CustomConnectorMark />
       <span className="connected-app-identity">
-        <strong>{item.name ?? "Untitled app"}</strong>
-        <span>{item.description ?? item.origin ?? "Another app"}</span>
+        <strong>{item.name ?? messages.untitledApp}</strong>
+        <span>{item.description ?? item.origin ?? custom.anotherApp}</span>
       </span>
       <span className="custom-connector-state">
-        {customDirectoryStatus(item)}
+        {customDirectoryStatus(messages, item)}
       </span>
       <span className="connected-app-action">
         {canManage
           ? item.lifecycle === "draft"
-            ? "Continue"
-            : "Manage"
-          : "View"}
+            ? messages.continue
+            : messages.manage
+          : messages.view}
         <ChevronRight size={16} aria-hidden="true" />
       </span>
     </a>
@@ -335,6 +410,8 @@ function ConnectedApps(props: {
   readonly canManage: boolean;
   readonly filtering: boolean;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   const customRows: React.ReactNode[] = [];
   for (const connector of props.customConnectors) {
     for (const account of connector.accounts)
@@ -355,12 +432,10 @@ function ConnectedApps(props: {
       aria-labelledby="connected-apps-title"
     >
       <div className="integration-overview-section-heading">
-        <h3 id="connected-apps-title">Connected</h3>
+        <h3 id="connected-apps-title">{shared.connected}</h3>
       </div>
       {count === 0 ? (
-        <p className="integration-overview-empty">
-          No apps are connected yet. Choose one below to get started.
-        </p>
+        <p className="integration-overview-empty">{messages.noAppsConnected}</p>
       ) : (
         <div className="connected-app-list">
           {props.items.map(renderConnectedApp.bind(null, props.items))}
@@ -383,13 +458,18 @@ function renderConnectedApp(
   const showDefault =
     item.isDefaultForProvider &&
     items.filter(hasSameProvider.bind(null, item.providerLabel)).length > 1;
+  const messages = overviewMessages();
   return (
     <a
       className="connected-app-row"
       id={`integration-overview-account-${item.integrationAccountId}`}
       href={item.href}
       key={item.integrationAccountId}
-      aria-label={`${item.actionLabel} ${item.providerLabel}: ${item.displayName}`}
+      aria-label={messages.accountAction(
+        item.actionLabel,
+        item.providerLabel,
+        item.displayName,
+      )}
     >
       <ProviderTile provider={item.tile} label={item.providerLabel} />
       <span className="connected-app-identity">
@@ -397,7 +477,9 @@ function renderConnectedApp(
         <span title={item.displayName}>{item.displayName}</span>
       </span>
       {showDefault ? (
-        <span className="connection-default-tag">Default</span>
+        <span className="connection-default-tag">
+          {messages.defaultAccount}
+        </span>
       ) : null}
       {item.status.kind === "success" ? null : (
         <StatusChip status={item.status} />
@@ -433,12 +515,13 @@ function CatalogSection(props: {
 
 /** One row: the app, what it does for the shop, its state and its action. */
 function renderCatalogItem(item: IntegrationCatalogItem): React.ReactNode {
-  const action = catalogAction(item);
+  const messages = overviewMessages();
+  const action = catalogAction(messages, item);
   const status =
     item.status.kind !== "idle"
       ? item.status.label
       : item.optional
-        ? "Optional"
+        ? messages.optional
         : null;
   return (
     <li key={item.id}>
@@ -447,7 +530,7 @@ function renderCatalogItem(item: IntegrationCatalogItem): React.ReactNode {
         id={`integration-overview-app-${item.id}`}
         data-status={item.status.kind}
         href={item.href}
-        aria-label={`${action} ${item.label}`}
+        aria-label={messages.appAction(action, item.label)}
       >
         <ProviderTile provider={item.tile} label={item.label} />
         <span className="integration-catalog-text">
@@ -471,10 +554,13 @@ function renderCatalogItem(item: IntegrationCatalogItem): React.ReactNode {
   );
 }
 
-function catalogAction(item: IntegrationCatalogItem): string {
+function catalogAction(
+  messages: OverviewMessages,
+  item: IntegrationCatalogItem,
+): string {
   if (item.kind === "workspace_setup")
-    return item.status.kind === "idle" ? "Set up" : "Manage";
-  return "Connect";
+    return item.status.kind === "idle" ? messages.setUp : messages.manage;
+  return messages.connect;
 }
 
 function customConnectorNeedsSetup(item: CustomConnectorSummary): boolean {
@@ -489,6 +575,7 @@ function renderCustomConnectedAccount(
 ): React.ReactNode {
   const connected =
     connector.lifecycle === "active" && account.lifecycle === "active";
+  const messages = overviewMessages();
   return (
     <a
       key={account.integrationAccountId}
@@ -497,14 +584,17 @@ function renderCustomConnectedAccount(
     >
       <CustomConnectorMark />
       <span className="connected-app-identity">
-        <strong>{connector.name ?? "Another app"}</strong>
+        <strong>
+          {connector.name ??
+            CUSTOM_CONNECTOR_MESSAGES[portalLanguage()].anotherApp}
+        </strong>
         <span>{account.displayName}</span>
       </span>
       {connected ? null : (
-        <StatusChip status={{ kind: "warning", label: "Turned off" }} />
+        <StatusChip status={{ kind: "warning", label: messages.turnedOff }} />
       )}
       <span className="connected-app-action">
-        {canManage ? "Manage" : "View"}
+        {canManage ? messages.manage : messages.view}
         <ChevronRight size={16} aria-hidden="true" />
       </span>
     </a>

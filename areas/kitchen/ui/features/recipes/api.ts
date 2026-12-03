@@ -1,5 +1,7 @@
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPES_MESSAGES } from "./recipes-messages";
 export type RecipeMutation = (
   path: string,
   body: unknown,
@@ -14,5 +16,5 @@ export function quantityText(quantity: Quantity): string {
 export function recipeError(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "Recipes are unavailable. Try again.";
+    : RECIPES_MESSAGES[portalLanguage()].unavailable;
 }

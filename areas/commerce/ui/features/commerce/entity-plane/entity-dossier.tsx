@@ -1,11 +1,13 @@
 import React from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { workspacePageDescriptor } from "@kiji-kinetics/ui/route";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { ProductDescriptionDraftControl } from "../description-draft/control";
 import { ProductSaleDetails } from "./product-sale-details";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import { Link } from "react-router";
 import type {
+  AttributeValue,
   CommerceEntity,
   CommerceEntityRef,
   CommerceGraphQueryResult,
@@ -48,6 +50,7 @@ import {
 } from "./entity-plane-shared";
 import { OrderCancellationControl } from "./order-cancellation";
 import { OrderPaymentsSection } from "./order-payments";
+import { ENTITY_PLANE_MESSAGES } from "./entity-plane-messages";
 
 export function CommerceEntityDossier(
   props: Readonly<{
@@ -57,6 +60,7 @@ export function CommerceEntityDossier(
     activity: CommerceActivityRouteState;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).dossier;
   const typeId =
     props.page === "products"
       ? "product"
@@ -72,8 +76,8 @@ export function CommerceEntityDossier(
   if (entity === undefined) {
     return (
       <EmptyState
-        title="Record not found"
-        detail="This commerce record is no longer available."
+        title={text.notFoundTitle}
+        detail={text.notFoundDetail}
         action={
           <button
             type="button"
@@ -83,7 +87,7 @@ export function CommerceEntityDossier(
               props.page,
             )}
           >
-            Back
+            {text.back}
           </button>
         }
       />
@@ -96,7 +100,7 @@ export function CommerceEntityDossier(
   if (!dossier.ok)
     return (
       <Notice tone="warning" announcement="polite">
-        The commerce dossier could not be assembled.
+        {text.notAssembled}
       </Notice>
     );
   return (
@@ -140,6 +144,9 @@ function CommerceEntityDossierView(
     actionBusy: boolean;
   }>,
 ): React.ReactNode {
+  const language = useLanguage();
+  const messages = ENTITY_PLANE_MESSAGES[language];
+  const text = messages.dossier;
   const label = commerceEntityName(props.model.entity);
   useDossierSurface(props.page, props.model, label);
   const noAttributes = props.model.entity.attributes.length === 0;
@@ -148,6 +155,7 @@ function CommerceEntityDossierView(
   // be that of a linked item.
   const supplier = props.page === "suppliers";
   const source = supplier ? null : commerceDossierSource(props.model);
+  const from = source === null ? null : text.from(source);
   const relationships = seedIncidentRelationships(props.model);
   // A section with nothing in it is left out.
   const items =
@@ -157,7 +165,7 @@ function CommerceEntityDossierView(
         aria-labelledby="commerce-relationships-title"
       >
         <h3 id="commerce-relationships-title">
-          {supplier ? "Items they supply" : "Related records"}
+          {supplier ? messages.itemsTheySupply : text.relatedRecords}
         </h3>
         <ul className="commerce-relationship-list">
           {relationships.map(
@@ -179,7 +187,7 @@ function CommerceEntityDossierView(
           className="commerce-dossier-section"
           aria-labelledby="commerce-list-context-title"
         >
-          <h3 id="commerce-list-context-title">Operational details</h3>
+          <h3 id="commerce-list-context-title">{text.operationalDetails}</h3>
           <dl className="commerce-facts">
             {props.model.contextualListEntries.flatMap(
               renderContextualListEntry,
@@ -198,13 +206,13 @@ function CommerceEntityDossierView(
     >
       <button type="button" className="commerce-back" onClick={props.onBack}>
         <ArrowLeft size={16} aria-hidden="true" />
-        Back to {workspacePageDescriptor(props.page).navigationLabel}
+        {text.backTo(workspacePageText(props.page, language).navigationLabel)}
       </button>
       <div className="section-heading">
         <h1 id="portal-page-title" tabIndex={-1}>
           {label}
         </h1>
-        {source === null ? null : <p>{source}</p>}
+        {from === null ? null : <p>{from}</p>}
       </div>
       <DossierFreshnessNotice entity={props.model.entity} />
       <OrderCancellationControl
@@ -230,7 +238,7 @@ function CommerceEntityDossierView(
             className="commerce-dossier-section"
             aria-labelledby="commerce-attributes-title"
           >
-            <h3 id="commerce-attributes-title">Details</h3>
+            <h3 id="commerce-attributes-title">{text.details}</h3>
             {props.page === "products" ? (
               <ProductSaleDetails
                 organisationId={props.organisationId}
@@ -240,15 +248,13 @@ function CommerceEntityDossierView(
             ) : null}
             {props.page === "products" && noAttributes ? null : noAttributes &&
               labelIsDisplayName ? (
-              <p className="empty-state commerce-empty">
-                This record has no details yet.
-              </p>
+              <p className="empty-state commerce-empty">{text.noDetails}</p>
             ) : (
               <dl className="commerce-facts">
                 {props.model.entity.attributes.map(renderEntityAttribute)}
                 {labelIsDisplayName ? null : (
                   <div className="commerce-fact-prose">
-                    <dt>ID</dt>
+                    <dt>{text.id}</dt>
                     <dd>{props.model.entity.displayName}</dd>
                   </div>
                 )}
@@ -287,6 +293,7 @@ function CommerceEntityDossierView(
 function DossierFreshnessNotice(props: {
   readonly entity: CommerceEntity;
 }): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).dossier;
   const freshness =
     "freshness" in props.entity ? props.entity.freshness : undefined;
   if (freshness === undefined) return null;
@@ -296,14 +303,13 @@ function DossierFreshnessNotice(props: {
     case "stale":
       return (
         <Notice tone="warning" announcement="none">
-          This record may be out of date. Last checked{" "}
-          {formatCommerceTimestamp(freshness.observedAt)}.
+          {text.stale(formatCommerceTimestamp(freshness.observedAt))}
         </Notice>
       );
     case "unavailable":
       return (
         <Notice tone="warning" announcement="none">
-          Kiji Pantry cannot confirm that this record is current.
+          {text.unconfirmed}
         </Notice>
       );
     default:
@@ -359,33 +365,10 @@ function renderRelationship(
 function renderEntityAttribute(
   attribute: CommerceEntity["attributes"][number],
 ): React.ReactNode {
-  // System entity attributes arrive without their definitions, so the label is
-  // humanized from the identifier and a status renders as humanized text.
-  const chip = commerceStatusChip(attribute.value, undefined);
-  return (
-    <div
-      key={attribute.attributeId}
-      className={
-        attribute.value.kind === "long_text" ? "commerce-fact-prose" : undefined
-      }
-    >
-      <dt>
-        {commerceAttributeLabel(String(attribute.attributeId), undefined)}
-      </dt>
-      <dd
-        className={
-          isNumericCommerceValue(attribute.value)
-            ? "commerce-numeric"
-            : undefined
-        }
-      >
-        {chip === null ? (
-          formatCommerceAttributeValue(attribute.value, undefined)
-        ) : (
-          <StatusChip status={chip} />
-        )}
-      </dd>
-    </div>
+  return renderAttributeFact(
+    String(attribute.attributeId),
+    attribute,
+    attribute.value.kind === "long_text" ? "commerce-fact-prose" : undefined,
   );
 }
 
@@ -401,12 +384,27 @@ function renderContextualListAttribute(
   entry: CommerceListEntry,
   attribute: CommerceListEntry["attributeValues"][number],
 ): React.ReactNode {
+  return renderAttributeFact(
+    `${entry.listId}:${entry.entryId}:${attribute.attributeId}`,
+    attribute,
+    undefined,
+  );
+}
+
+/**
+ * One attribute as its label and its value. The attributes of a system record
+ * and of a list entry arrive without their definitions, so the label comes
+ * from the identifier and a status shows as a chip of its option.
+ */
+function renderAttributeFact(
+  key: string,
+  attribute: Readonly<{ attributeId: string; value: AttributeValue }>,
+  className: string | undefined,
+): React.ReactNode {
   const chip = commerceStatusChip(attribute.value, undefined);
   return (
-    <div key={`${entry.listId}:${entry.entryId}:${attribute.attributeId}`}>
-      <dt>
-        {commerceAttributeLabel(String(attribute.attributeId), undefined)}
-      </dt>
+    <div key={key} className={className}>
+      <dt>{commerceAttributeLabel(attribute.attributeId, undefined)}</dt>
       <dd
         className={
           isNumericCommerceValue(attribute.value)
@@ -469,7 +467,7 @@ function commerceDossierSource(
   const provenance = model.provenance[0];
   return provenance === undefined
     ? null
-    : `From ${commerceSourceLabel(String(provenance.source))}`;
+    : commerceSourceLabel(String(provenance.source));
 }
 
 function sameEntityRef(

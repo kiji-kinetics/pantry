@@ -7,7 +7,13 @@ import {
   type AgentOperationsTransport,
   type ScheduleBinding,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
-import { scheduleTriggerLabel } from "../../pages/agent-console";
+import {
+  AGENT_MESSAGES,
+  scheduleTriggerLabel,
+} from "../../pages/agent-console-parts";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   nowIn,
   periodWords,
@@ -28,6 +34,31 @@ import {
 } from "./schedule-lanes";
 import { scheduleWindows } from "./windows";
 
+const MESSAGES = defineMessages({
+  en: {
+    loading: "Loading the scheduled runs",
+    withheld: (count: number, period: string) =>
+      count === 1
+        ? `1 run ${period} opened a Case that you cannot read.`
+        : `${String(count)} runs ${period} opened Cases that you cannot read.`,
+    truncated: (period: string) =>
+      `The view shows the most recent runs ${period}. There are more.`,
+    agent: "Agent",
+    schedule: "Schedule",
+    scheduledRun: "Scheduled run",
+  },
+  ja: {
+    loading: "予定された実行を読み込んでいます",
+    withheld: (count, period) =>
+      `${period}の実行のうち${String(count)}件は、あなたが読めないケースを開きました。`,
+    truncated: (period) =>
+      `${period}の最新の実行を表示しています。ほかにもあります。`,
+    agent: "エージェント",
+    schedule: "スケジュール",
+    scheduledRun: "スケジュールの実行",
+  },
+});
+
 /**
  * The Schedules tab of the Agents page: one lane for each agent with a
  * schedule, with the day's runs and the windows still to come today. Each
@@ -40,6 +71,8 @@ export function AgentSchedulesPanel(props: {
   readonly onOpenCase: (caseId: string) => void;
 }): React.ReactNode {
   const { organisationId, operations, transport } = props;
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const control = usePeriod();
   const reader = React.useCallback(
     async (window: Readonly<{ from: number; to: number }>) => {
@@ -53,8 +86,8 @@ export function AgentSchedulesPanel(props: {
   );
   const read = usePeriodRead(control, reader, {
     record: `agent-schedules:${organisationId}`,
-    loading: "Loading the scheduled runs",
-    failed: executionErrorMessage,
+    loading: messages.loading,
+    failed: (cause) => executionErrorMessage(cause, language),
     empty: (value, period) =>
       scheduleLanes(
         value.snapshot,
@@ -78,7 +111,7 @@ export function AgentSchedulesPanel(props: {
     <section className="agent-schedules" aria-labelledby="agent-schedules">
       {/* The tab names the view, so the heading is for a screen reader. */}
       <h2 className="visually-hidden" id="agent-schedules" tabIndex={-1}>
-        Schedules
+        {AGENT_MESSAGES[language].schedules}
       </h2>
       <ScheduleLanes
         control={control}
@@ -91,15 +124,12 @@ export function AgentSchedulesPanel(props: {
           <>
             {withheld > 0 ? (
               <TimeLanesNote>
-                {withheld === 1
-                  ? `1 run ${periodWords(control.period)} opened a Case that you cannot read.`
-                  : `${String(withheld)} runs ${periodWords(control.period)} opened Cases that you cannot read.`}
+                {messages.withheld(withheld, periodWords(control.period))}
               </TimeLanesNote>
             ) : null}
             {read.value?.runs.truncated === true ? (
               <TimeLanesNote>
-                The view shows the most recent runs{" "}
-                {periodWords(control.period)}. There are more.
+                {messages.truncated(periodWords(control.period))}
               </TimeLanesNote>
             ) : null}
           </>
@@ -125,6 +155,7 @@ function scheduleLanes(
   const bindings = new Map(
     snapshot.scheduleBindings.map((binding) => [binding.bindingId, binding]),
   );
+  const messages = MESSAGES[portalLanguage()];
   const agents = new Map<string, ScheduledAgent>();
   const agentOf = (installationId: string): ScheduledAgent => {
     const known = agents.get(installationId);
@@ -139,7 +170,7 @@ function scheduleLanes(
     const role = definition?.role;
     const agent: ScheduledAgent = {
       agentId: installationId,
-      name: definition?.displayName ?? "Agent",
+      name: definition?.displayName ?? messages.agent,
       role: role === "specialist" ? role : "coordinator",
     };
     agents.set(installationId, agent);
@@ -152,8 +183,10 @@ function scheduleLanes(
       runId: `${run.bindingId}:${run.windowKey}`,
       agentId: run.installationId,
       schedule:
-        binding === undefined ? "Schedule" : scheduleTriggerLabel(binding),
-      title: binding === undefined ? "Scheduled run" : runTitle(binding),
+        binding === undefined
+          ? messages.schedule
+          : scheduleTriggerLabel(binding),
+      title: binding === undefined ? messages.scheduledRun : runTitle(binding),
       at: run.dispatchedAt,
       ...runState(run.case),
       startedBy: null,
@@ -185,7 +218,7 @@ function scheduleLanes(
 /** A schedule's name: the first line of its instruction, kept short. */
 function runTitle(binding: ScheduleBinding): string {
   const line = binding.instructionBody?.split("\n")[0]?.trim() ?? "";
-  if (line.length === 0) return "Scheduled run";
+  if (line.length === 0) return MESSAGES[portalLanguage()].scheduledRun;
   return line.length > 40 ? `${line.slice(0, 39).trimEnd()}…` : line;
 }
 

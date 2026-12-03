@@ -2,6 +2,23 @@ import { toast } from "sonner";
 
 import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import type { SupportDiagnostics } from "@kiji-kinetics/control-api/portal/settings";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    activationNeedsSupport: (reference: string) =>
+      `Activation needs support. Quote reference ${reference} — it stays visible above the setup checklist.`,
+    providerNotConnected: (provider: string, reference: string) =>
+      `${provider} could not be connected. Support reference ${reference}.`,
+  },
+  ja: {
+    activationNeedsSupport: (reference) =>
+      `有効化にはサポートが必要です。参照番号 ${reference} をお伝えください。この番号は設定チェックリストの上に表示されたままです。`,
+    providerNotConnected: (provider, reference) =>
+      `${provider} を接続できませんでした。サポート参照番号: ${reference}`,
+  },
+});
 
 /**
  * Every integration dialog reads the organisation's newest open support
@@ -38,9 +55,13 @@ export function announceSupportDiagnostics(
     webhooks: diagnostics.webhookHealth,
     projectionRevision: diagnostics.projectionRevision,
   });
+  const messages = MESSAGES[portalLanguage()];
   toast.error(
     diagnostics.provider === null
-      ? `Activation needs support. Quote reference ${diagnostics.supportReference} — it stays visible above the setup checklist.`
-      : `${providerLabel(diagnostics.provider)} could not be connected. Support reference ${diagnostics.supportReference}.`,
+      ? messages.activationNeedsSupport(diagnostics.supportReference)
+      : messages.providerNotConnected(
+          providerLabel(diagnostics.provider),
+          diagnostics.supportReference,
+        ),
   );
 }

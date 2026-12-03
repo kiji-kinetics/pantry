@@ -10,6 +10,7 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 import { isConversationId } from "@kiji-kinetics/control-api";
+import { chatText } from "./chat-messages";
 import type { ConversationId, ProjectId } from "@kiji-kinetics/control-api";
 import {
   parseChatSideCaseSource,
@@ -52,7 +53,7 @@ export class ChatDraftConflictError extends Error {
     serverRevision: number,
     serverUpdatedAt: number | null,
   ) {
-    super("This draft changed in another window.");
+    super(chatText().request.draftChanged);
     this.name = "ChatDraftConflictError";
     this.serverDraft = serverDraft;
     this.serverRevision = serverRevision;
@@ -89,7 +90,7 @@ export async function readChat(
     !Number.isSafeInteger(raw.unreadCount) ||
     raw.unreadCount < 0
   )
-    throw new Error("Could not read the conversation.");
+    throw new Error(chatText().request.readConversation);
   const conversations: ChatPageData["conversations"][number][] = [];
   for (const item of raw.conversations) {
     const summary = parseChatSummary(item);
@@ -125,10 +126,10 @@ export async function readChat(
     typeof raw.model.message === "string"
   )
     model = { kind: "unavailable", message: raw.model.message };
-  else throw new Error("Could not read the AI connection.");
+  else throw new Error(chatText().request.readConnection);
   const projectDirectory = parseProjectDirectory(raw.projectDirectory);
   if (projectDirectory === null)
-    throw new Error("Could not read chat projects.");
+    throw new Error(chatText().request.readProjects);
   return {
     model,
     configurationVersion: raw.configurationVersion,
@@ -188,7 +189,7 @@ export async function updateChatConversation(
       },
 ): Promise<ChatConversationSummary> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to update this chat.");
+  if (csrf === null) throw new Error(chatText().signInAgain.updateChat);
   const raw = await chatRequest(
     chatConversationPath(organisationId, conversationId),
     {
@@ -213,7 +214,7 @@ export async function rateChatResponse(
   rating: "good" | "bad" | null,
 ): Promise<void> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to save feedback.");
+  if (csrf === null) throw new Error(chatText().signInAgain.saveFeedback);
   const raw = await chatRequest(
     chatConversationPath(organisationId, conversationId),
     {
@@ -222,7 +223,7 @@ export async function rateChatResponse(
     },
   );
   if (raw.rating !== rating)
-    throw new Error("Could not save response feedback.");
+    throw new Error(chatText().request.saveFeedback);
 }
 
 export async function saveChatDraft(
@@ -236,7 +237,7 @@ export async function saveChatDraft(
   readonly updatedAt: number | null;
 }> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to save this draft.");
+  if (csrf === null) throw new Error(chatText().signInAgain.saveDraft);
   const raw = await chatRequest(chatDraftPath(organisationId, conversationId), {
     method: "PUT",
     json: { draft, expectedUpdatedAt },
@@ -247,7 +248,7 @@ export async function saveChatDraft(
     typeof raw.draft.draft !== "string" ||
     (raw.draft.updatedAt !== null && typeof raw.draft.updatedAt !== "number")
   )
-    throw new Error("Could not save the draft.");
+    throw new Error(chatText().request.saveDraft);
   return {
     revision: raw.draft.revision,
     draft: raw.draft.draft,
@@ -261,7 +262,7 @@ export async function markChatRead(
   sequence: number,
 ): Promise<void> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to mark chat read.");
+  if (csrf === null) throw new Error(chatText().signInAgain.markRead);
   await chatRequest(chatReadPath(organisationId, conversationId), {
     method: "POST",
     json: { sequence },
@@ -279,7 +280,7 @@ export async function cancelChat(
   },
 ): Promise<Chat> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to stop this response.");
+  if (csrf === null) throw new Error(chatText().signInAgain.stopResponse);
   const raw = await chatRequest(chatCancelPath(organisationId), {
     method: "POST",
     json: input,
@@ -295,7 +296,7 @@ export async function decideChatPermission(
   decision: ChatPermissionDecision,
 ): Promise<Chat> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to answer this request.");
+  if (csrf === null) throw new Error(chatText().signInAgain.answerRequest);
   const raw = await chatRequest(
     `${chatConversationPath(organisationId, conversationId)}/permission`,
     {
@@ -374,7 +375,7 @@ export async function postChatCommand(
 ): Promise<Chat> {
   const csrf = readCookie("pantry_csrf");
   if (csrf === null)
-    throw new Error("Sign in again to continue this conversation.");
+    throw new Error(chatText().signInAgain.continueConversation);
   const form = new FormData();
   form.set("command", JSON.stringify(body));
   for (const file of files) form.append("files", file, file.name);
@@ -433,16 +434,20 @@ async function chatRequest(
     if (error.details === null)
       throw new Error(
         error.status === null
-          ? "The server returned an unreadable chat response. Refresh to check the saved conversation."
-          : `The chat request was interrupted (HTTP ${error.status}). Checking the saved conversation; retry the response when available.`,
+          ? chatText().request.unreadableResponse
+          : chatText().request.interrupted(error.status),
       );
     raw = error.details;
     status = error.status;
   }
-  if (!isRecord(raw)) throw new Error("Could not read the chat response.");
+  if (!isRecord(raw)) throw new Error(chatText().request.readResponse);
   if (status !== null) {
     if (status === 401 || status === 403 || status === 404)
-      throw new ChatAccessError(typeof raw.message === "string" ? raw.message : "This chat is no longer available to your account.");
+      throw new ChatAccessError(
+        typeof raw.message === "string"
+          ? raw.message
+          : chatText().request.noLongerAvailable,
+      );
     if (
       raw.error === "chat_revision_conflict" &&
       typeof raw.draft === "string" &&
@@ -455,7 +460,10 @@ async function chatRequest(
     throw new Error(
       typeof raw.message === "string"
         ? raw.message
-        : `Could not load chat (HTTP ${status}${typeof raw.error === "string" ? `: ${raw.error}` : ""}). Try again.`,
+        : chatText().request.loadFailed(
+            status,
+            typeof raw.error === "string" ? raw.error : null,
+          ),
     );
   }
   return raw;
@@ -492,19 +500,15 @@ export async function mutateChatDirectory(
     command,
   );
   if (result.kind === "accepted") return;
+  const text = chatText().request;
   throw new Error(
     result.code === "chat_running"
-      ? "A turn is running. Move this chat after it finishes."
+      ? text.turnRunning
       : result.code === "chat_work_unfinished"
-        ? UNFINISHED_WORK_MESSAGE
-        : "The chat order changed in another window. Refresh and try again.",
+        ? text.blockedWork
+        : text.orderChanged,
   );
 }
-
-// A failed turn and a queued message keep the project context they were
-// accepted with, so the chat stays where it is until they are dealt with.
-export const UNFINISHED_WORK_MESSAGE =
-  "This chat has a failed response or queued messages. Retry the response or remove the queued messages, then move it.";
 
 function projectsPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/projects`;
@@ -517,7 +521,7 @@ async function projectCommand(
   command: unknown,
 ): Promise<Record<string, unknown>> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to change projects.");
+  if (csrf === null) throw new Error(chatText().signInAgain.changeProjects);
   let raw: unknown = null;
   let status = 200;
   try {
@@ -531,9 +535,7 @@ async function projectCommand(
       raw = null;
   }
   if (isRecord(raw)) return raw;
-  throw new Error(
-    `The project request did not finish (HTTP ${status}). Refresh and try again.`,
-  );
+  throw new Error(chatText().request.projectRequestFailed(status));
 }
 
 // Project content, deletion and the default Project, for every surface.
@@ -555,7 +557,7 @@ export async function makeDefaultProject(
     await chatRequest(projectsPath(organisationId), {
     }),
   );
-  if (catalogue === null) throw new Error("Could not read the projects.");
+  if (catalogue === null) throw new Error(chatText().request.readProjectList);
   await mutateProject(organisationId, {
     kind: "set_default_project",
     operationId: crypto.randomUUID(),
@@ -573,7 +575,7 @@ export async function readProjectCases(
     `${projectsPath(organisationId)}/${encodeURIComponent(projectId)}/cases`,
   );
   const cases = parseProjectCaseEntries(raw.cases);
-  if (cases === null) throw new Error("Could not read this project's work.");
+  if (cases === null) throw new Error(chatText().request.readProjectWork);
   return cases;
 }
 
@@ -592,29 +594,31 @@ export async function moveCaseToProject(
     },
   );
   if (result.kind === "accepted") return;
+  const text = chatText().request;
   throw new Error(
     result.code === "case_destination_unavailable"
-      ? "This work can only move to a shared project you can edit, or to the default project."
+      ? text.moveNotAllowed
       : result.code === "case_running"
-        ? "This chat is running. Move it when the response finishes."
+        ? text.chatRunning
         : result.code === "case_work_unfinished"
-          ? UNFINISHED_WORK_MESSAGE
-          : "This work changed in another window, so it was not moved.",
+          ? text.blockedWork
+          : text.workChanged,
   );
 }
 
 function projectRejectionMessage(code: unknown): string {
+  const text = chatText().request;
   switch (code) {
     case "project_is_default":
-      return "This is the default project. Make another project the default before deleting it.";
+      return text.defaultProjectDelete;
     case "project_contains_shared_chats":
-      return "Move or delete the shared chats in this project first.";
+      return text.sharedChatsFirst;
     case "project_contains_cases":
-      return "Move the Slack, email and other work filed in this project first.";
+      return text.filedWorkFirst;
     case "default_project_ineligible":
-      return "Only a shared project you own can be the default, and only an administrator can choose it.";
+      return text.defaultProjectRule;
     default:
-      return "This project changed in another window. Refresh and try again.";
+      return text.projectChanged;
   }
 }
 
@@ -625,7 +629,7 @@ export async function permanentlyDeleteChat(
   operationId: string,
 ): Promise<void> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to delete chats.");
+  if (csrf === null) throw new Error(chatText().signInAgain.deleteChats);
   await chatRequest(chatConversationPath(organisationId, conversationId), {
     method: "PATCH",
     json: { action: "delete", expectedRevision, operationId },
@@ -644,7 +648,7 @@ export async function readProjectReferences(
     brief: "",
     references: raw.references,
   });
-  if (parsed === null) throw new Error("Could not read workspace references.");
+  if (parsed === null) throw new Error(chatText().request.readReferences);
   return parsed.references;
 }
 
@@ -654,20 +658,21 @@ export async function createProjectChat(
   conversationId: ConversationId,
 ): Promise<ConversationId> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to start a project chat.");
+  if (csrf === null)
+    throw new Error(chatText().signInAgain.startProjectChat);
   const raw = await chatRequest(`${chatPath(organisationId)}/projects/chats`, {
     method: "POST",
     json: { projectId, conversationId },
   });
   if (raw.conversationId !== conversationId)
-    throw new Error("Could not start this chat.");
+    throw new Error(chatText().request.startChat);
   return conversationId;
 }
 
 export async function forkChatThread(organisationId: string, sourceId: ConversationId, messageId: string, operationId: string): Promise<ConversationId> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to fork this chat.");
+  if (csrf === null) throw new Error(chatText().signInAgain.forkChat);
   const raw = await chatRequest(chatConversationPath(organisationId, sourceId), { method: "PATCH", json: { action: "fork", messageId, operationId } });
-  if (raw.kind !== "ready" || !isConversationId(raw.conversationId)) throw new Error("The fork is still preparing. Retry to recover the same chat.");
+  if (raw.kind !== "ready" || !isConversationId(raw.conversationId)) throw new Error(chatText().request.forkPreparing);
   return raw.conversationId;
 }

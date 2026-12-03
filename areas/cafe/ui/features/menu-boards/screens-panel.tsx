@@ -12,6 +12,10 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { Button } from "@kiji-kinetics/ui/index";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
 import "./menu-boards.css";
 
 /**
@@ -32,7 +36,89 @@ type ScreensState =
 
 const REFRESH_MS = 15_000;
 
+const MESSAGES = defineMessages({
+  en: {
+    changeRole: "Only staff, admins and owners can change a screen.",
+    changeFailed: "The screen could not be changed. Try again.",
+    screens: "Screens",
+    addScreen: "Add a screen",
+    notLoaded: "The screens could not be loaded. Reload the page.",
+    menuFirst: "Make a menu first, then add the screen that plays it.",
+    noScreens: "No screens yet.",
+    menuFor: (screen: string) => `Menu for ${screen}`,
+    removeQuestion: (screen: string) =>
+      `Remove ${screen}? It goes back to its pairing code.`,
+    remove: "Remove",
+    /** The name that a new screen starts with. */
+    defaultName: "Counter TV",
+    openAddress: (address: React.ReactNode): React.ReactNode => (
+      <>
+        On the TV or tablet, open <strong>{address}</strong> in its browser. It
+        shows a six-letter code.
+      </>
+    ),
+    code: "Code from the screen",
+    menuForThisScreen: "Menu for this screen",
+    pairing: "Pairing…",
+    pair: "Pair screen",
+    pairFailure: {
+      unknown:
+        "No screen shows this code now. Check the code on the screen; a code lasts ten minutes.",
+      used: "This code paired a screen already. Open /tv again on the screen for a new code.",
+      role: "Only staff, admins and owners can add a screen.",
+      limit: "This shop has 40 screens. Remove one before you add another.",
+      boardMissing: "This menu no longer exists. Choose another menu.",
+      failed: "The screen could not be paired. Try again.",
+    },
+    live: "Live",
+    notConnected: "Not connected yet",
+    offlineSince: (time: string) =>
+      `Offline since ${time} · shows its saved copy`,
+  },
+  ja: {
+    changeRole: "画面を変更できるのはスタッフ、管理者、オーナーだけです。",
+    changeFailed: "画面を変更できませんでした。もう一度お試しください。",
+    screens: "画面",
+    addScreen: "画面を追加",
+    notLoaded: "画面を読み込めませんでした。ページを再読み込みしてください。",
+    menuFirst:
+      "先にメニューを作ってから、そのメニューを表示する画面を追加してください。",
+    noScreens: "画面はまだありません。",
+    menuFor: (screen) => `${screen}のメニュー`,
+    removeQuestion: (screen) =>
+      `${screen}を外しますか？ ペアリングコードの表示に戻ります。`,
+    remove: "外す",
+    defaultName: "カウンターのTV",
+    openAddress: (address) => (
+      <>
+        TVまたはタブレットのブラウザで<strong>{address}</strong>
+        を開いてください。6文字のコードが表示されます。
+      </>
+    ),
+    code: "画面に表示されたコード",
+    menuForThisScreen: "この画面のメニュー",
+    pairing: "ペアリング中…",
+    pair: "画面をペアリング",
+    pairFailure: {
+      unknown:
+        "このコードを表示している画面はありません。画面のコードを確認してください。コードの有効期間は10分です。",
+      used: "このコードはすでに画面とペアリング済みです。画面で /tv を開き直して、新しいコードを表示してください。",
+      role: "画面を追加できるのはスタッフ、管理者、オーナーだけです。",
+      limit: "このショップの画面は40台です。追加する前に、1台外してください。",
+      boardMissing:
+        "このメニューはもうありません。別のメニューを選んでください。",
+      failed: "画面をペアリングできませんでした。もう一度お試しください。",
+    },
+    live: "表示中",
+    notConnected: "まだ接続していません",
+    offlineSince: (time) => `${time}からオフライン · 保存済みのコピーを表示中`,
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
 export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const [state, setState] = React.useState<ScreensState>({ kind: "loading" });
   const [pairing, setPairing] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
@@ -53,12 +139,12 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
     setMessage(answer.ok
       ? null
       : answer.status === 404
-        ? "Only staff, admins and owners can change a screen."
-        : "The screen could not be changed. Try again.");
+        ? messages.changeRole
+        : messages.changeFailed);
     await reload();
   };
   // The sheet's title names the screens; each row says if it plays a saved copy.
-  return <section className="menu-screens" aria-label="Screens">
+  return <section className="menu-screens" aria-label={messages.screens}>
     <header className="menu-screens-header">
       <button
         type="button"
@@ -66,17 +152,17 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
         disabled={boards.length === 0}
         onClick={() => setPairing(true)}
       >
-        Add a screen
+        {messages.addScreen}
       </button>
     </header>
     {state.kind === "failed" ? <p className="description-draft-error" role="alert">
-      The screens could not be loaded. Reload the page.
+      {messages.notLoaded}
     </p> : null}
     {state.kind === "ready" && boards.length === 0 ? <p className="content-studio-menu-empty">
-      Make a menu first, then add the screen that plays it.
+      {messages.menuFirst}
     </p> : null}
     {state.kind === "ready" && boards.length > 0 && screens.length === 0 ? <p className="content-studio-menu-empty">
-      No screens yet.
+      {messages.noScreens}
     </p> : null}
     {message === null ? null : <p className="description-draft-error" role="alert">{message}</p>}
     {screens.length === 0 ? null : <ul className="menu-screens-list">
@@ -107,6 +193,8 @@ function ScreenRow(props: Readonly<{
   onAssign: (boardId: string) => void;
   onRemove: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const [confirming, setConfirming] = React.useState(false);
   const { screen } = props;
   return <li className="menu-screens-row">
@@ -114,7 +202,7 @@ function ScreenRow(props: Readonly<{
       <strong>{screen.name}</strong>
       <span className="menu-screens-status" data-live={screen.connected ? "true" : "false"}>
         {screen.connected ? null : <span aria-hidden="true" />}
-        {screenStatus(screen)}
+        {screenStatus(screen, messages)}
       </span>
     </div>
     <Select.Root
@@ -124,14 +212,14 @@ function ScreenRow(props: Readonly<{
         if (value !== null) props.onAssign(value);
       }}
     >
-      <Select.Trigger aria-label={`Menu for ${screen.name}`}><Select.Value /></Select.Trigger>
+      <Select.Trigger aria-label={messages.menuFor(screen.name)}><Select.Value /></Select.Trigger>
       <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
     </Select.Root>
     {confirming ? <div className="menu-screens-confirm">
-      <span>Remove {screen.name}? It goes back to its pairing code.</span>
-      <Button variant="secondary" onClick={() => setConfirming(false)}>Keep</Button>
-      <Button variant="danger" onClick={props.onRemove}>Remove</Button>
-    </div> : <Button variant="secondary" onClick={() => setConfirming(true)}>Remove</Button>}
+      <span>{messages.removeQuestion(screen.name)}</span>
+      <Button variant="secondary" onClick={() => setConfirming(false)}>{shared.keep}</Button>
+      <Button variant="danger" onClick={props.onRemove}>{messages.remove}</Button>
+    </div> : <Button variant="secondary" onClick={() => setConfirming(true)}>{messages.remove}</Button>}
   </li>;
 }
 
@@ -142,9 +230,12 @@ function PairDialog(props: Readonly<{
   onClose: () => void;
   onPaired: () => Promise<void>;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [code, setCode] = React.useState("");
-  const [name, setName] = React.useState("Counter TV");
+  const [name, setName] = React.useState(messages.defaultName);
   const [boardId, setBoardId] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -170,7 +261,7 @@ function PairDialog(props: Readonly<{
       await props.onPaired();
       return;
     }
-    setError(pairFailure(isRecord(raw) ? raw.error : undefined));
+    setError(messages.pairFailure[pairFailure(isRecord(raw) ? raw.error : undefined)]);
   };
   return <dialog
     ref={dialog}
@@ -178,11 +269,11 @@ function PairDialog(props: Readonly<{
     aria-labelledby="menu-screens-pair-title"
     onCancel={cancelDialog.bind(null, props.onClose)}
   >
-    <DialogHeading id="menu-screens-pair-title" title="Add a screen" close={props.onClose} />
+    <DialogHeading id="menu-screens-pair-title" title={messages.addScreen} close={props.onClose} />
     <form onSubmit={(event) => void submit(event)}>
-      <p>On the TV or tablet, open <strong>{window.location.origin}/tv</strong> in its browser. It shows a six-letter code.</p>
+      <p>{messages.openAddress(`${window.location.origin}/tv`)}</p>
       <label>
-        <span>Code from the screen</span>
+        <span>{messages.code}</span>
         <input
           className="menu-screens-code"
           value={code}
@@ -195,11 +286,11 @@ function PairDialog(props: Readonly<{
         />
       </label>
       <label>
-        <span>Name</span>
+        <span>{shared.name}</span>
         <input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} required />
       </label>
       <label>
-        <span>Menu for this screen</span>
+        <span>{messages.menuForThisScreen}</span>
         <Select.Root items={props.boards.map((board) => ({ value: board.boardId, label: board.title }))} value={boardId} onValueChange={(value) => { if (value !== null) setBoardId(value); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
@@ -207,46 +298,40 @@ function PairDialog(props: Readonly<{
       </label>
       {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
       <div className="menu-screens-dialog-actions">
-        <Button variant="secondary" onClick={props.onClose}>Cancel</Button>
+        <Button variant="secondary" onClick={props.onClose}>{common.cancel}</Button>
         <button
           type="submit"
           className="menu-boards-primary"
           disabled={busy || !isMenuScreenCode(normalized) || name.trim().length === 0 || boardId.length === 0}
         >
-          {busy ? "Pairing…" : "Pair screen"}
+          {busy ? messages.pairing : messages.pair}
         </button>
       </div>
     </form>
   </dialog>;
 }
 
-function pairFailure(code: unknown): string {
+function pairFailure(code: unknown): keyof Messages["pairFailure"] {
   switch (code) {
     case "menu_screen_code_unknown":
-      return "No screen shows this code now. Check the code on the screen; a code lasts ten minutes.";
+      return "unknown";
     case "menu_screen_code_used":
-      return "This code paired a screen already. Open /tv again on the screen for a new code.";
+      return "used";
     case "organisation_role_insufficient":
-      return "Only staff, admins and owners can add a screen.";
+      return "role";
     case "menu_screen_limit":
-      return "This shop has 40 screens. Remove one before you add another.";
+      return "limit";
     case "menu_board_missing":
-      return "This menu no longer exists. Choose another menu.";
+      return "boardMissing";
     default:
-      return "The screen could not be paired. Try again.";
+      return "failed";
   }
 }
 
-function screenStatus(screen: MenuScreenSummary): string {
-  if (screen.connected) return "Live";
-  if (screen.lastSeenAt === null) return "Not connected yet";
-  const time = new Date(screen.lastSeenAt).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `Offline since ${time} · shows its saved copy`;
+function screenStatus(screen: MenuScreenSummary, messages: Messages): string {
+  if (screen.connected) return messages.live;
+  if (screen.lastSeenAt === null) return messages.notConnected;
+  return messages.offlineSince(formatBoardTime(screen.lastSeenAt));
 }
 
 async function readScreens(organisationId: string): Promise<ScreensState> {

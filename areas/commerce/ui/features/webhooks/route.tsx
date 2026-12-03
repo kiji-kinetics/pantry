@@ -28,22 +28,15 @@ import {
 import { DrawerFailure, DrawerForm } from "../drawer-form";
 import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 import "./styles.css";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import {
+  EVENT_GROUP_TOPICS,
+  WEBHOOK_MESSAGES,
+  type WebhookText,
+} from "./webhook-messages";
 
 /** The events that the form offers. Sous Chef can also name one exact event. */
-const EVENT_GROUPS: readonly Readonly<{ topic: string; label: string }>[] = [
-  { topic: "order.*", label: "Orders" },
-  { topic: "checkout.*", label: "Checkouts and payments" },
-  { topic: "refund.*", label: "Refunds" },
-  { topic: "return.*", label: "Returns" },
-  { topic: "dispute.*", label: "Payment disputes" },
-  { topic: "fulfillment.*", label: "Pickup and fulfillment" },
-  { topic: "shipment.*", label: "Shipments" },
-  { topic: "product.*", label: "Products" },
-  { topic: "inventory.*", label: "Stock" },
-  { topic: "customer.*", label: "Customers" },
-  { topic: "discount.*", label: "Discounts" },
-  { topic: "gift_card.*", label: "Gift cards" },
-];
 const EVERY_EVENT = "*";
 
 /** What the drawer shows. A secret lives only in the `secret` state. */
@@ -73,11 +66,12 @@ type Write =
 export function WebhooksRoute(
   props: Readonly<{ organisationId: string; canManage: boolean }>,
 ): React.ReactNode {
+  const text = useMessages(WEBHOOK_MESSAGES);
   return props.canManage ? (
     <Webhooks organisationId={props.organisationId} />
   ) : (
     <div className="vault-page">
-      <EmptyState title="Webhooks are for owners and admins" />
+      <EmptyState title={text.ownersOnly} />
     </div>
   );
 }
@@ -86,6 +80,7 @@ function Webhooks(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
   const { organisationId } = props;
+  const text = useMessages(WEBHOOK_MESSAGES);
   const list = useLatestRead(
     React.useCallback(() => readWebhooks(organisationId), [organisationId]),
   );
@@ -158,7 +153,7 @@ function Webhooks(
       onClick={() => open({ kind: "add", url: "", topics: ["order.*"] })}
     >
       <Plus size={16} aria-hidden="true" />
-      Add webhook
+      {text.addWebhook}
     </Button>
   );
   return (
@@ -167,18 +162,18 @@ function Webhooks(
         {webhooks.length > 0 ? <div className="vault-add">{add}</div> : null}
       </div>
       {list.read.kind === "loading" ? (
-        <p className="vault-loading">Loading webhooks…</p>
+        <p className="vault-loading">{text.loading}</p>
       ) : list.read.kind === "failed" ? (
         <div className="vault-load-failed" role="alert">
           <p>{webhookErrorMessage(list.read.error)}</p>
           <Button variant="secondary" onClick={() => void list.retry()}>
-            Try again
+            {text.tryAgain}
           </Button>
         </div>
       ) : webhooks.length === 0 ? (
-        <EmptyState title="No webhooks" actions={add} />
+        <EmptyState title={text.none} actions={add} />
       ) : (
-        <ul className="vault-list" aria-label="Webhooks">
+        <ul className="vault-list" aria-label={text.listLabel}>
           {webhooks.map((webhook) => (
             <li key={webhook.id}>
               <button
@@ -192,11 +187,11 @@ function Webhooks(
                 <span className="vault-row-text">
                   <span className="vault-row-title">{webhook.url}</span>
                   <span className="vault-row-detail">
-                    {eventsText(webhook.topics)}
-                    {postsText(webhook)}
+                    {eventsText(text, webhook.topics)}
+                    {postsText(text, webhook)}
                   </span>
                 </span>
-                <WebhookState webhook={webhook} />
+                <WebhookState text={text} webhook={webhook} />
               </button>
             </li>
           ))}
@@ -204,24 +199,21 @@ function Webhooks(
       )}
       <SideDrawer
         open={drawer !== null}
-        title={drawerTitle(drawer)}
+        title={drawerTitle(text, drawer)}
         close={close}
         className="vault-drawer"
         dialogRef={dialog}
       >
         {drawer === null ? null : drawer.kind === "add" ? (
           <AddForm
+            text={text}
             draft={drawer}
             busy={busy}
             failure={failure}
             onChange={setDrawer}
             onSubmit={() => {
-              if (!isWebhookUrl(drawer.url.trim()))
-                setFailure(
-                  "Give the full https address, such as https://shop.example/hooks.",
-                );
-              else if (drawer.topics.length === 0)
-                setFailure("Choose at least one event.");
+              if (!isWebhookUrl(drawer.url.trim())) setFailure(text.urlInvalid);
+              else if (drawer.topics.length === 0) setFailure(text.chooseEvent);
               else
                 void submit({
                   kind: "add",
@@ -235,26 +227,25 @@ function Webhooks(
           <div className="side-drawer-body">
             <ShownOnceSecret
               secret={drawer.secret}
-              label="Webhook secret"
-              note="Copy this secret now, and put it in the system that gets the posts. Kiji Pantry cannot show it again."
-              gone="Somebody read this secret before, or the webhook changed. If nobody has it, make a new secret."
+              label={text.secretTitle}
+              note={text.secretNote}
+              gone={text.secretGone}
               onLeave={() => open(null)}
             />
             <div className="vault-actions">
               <Button variant="primary" onClick={() => open(null)}>
-                Done
+                {text.done}
               </Button>
             </div>
           </div>
         ) : shown === undefined ? (
           <div className="side-drawer-body">
             <DrawerFailure message={failure} />
-            {list.read.kind === "ready" ? (
-              <p>This webhook is no longer listed.</p>
-            ) : null}
+            {list.read.kind === "ready" ? <p>{text.notListed}</p> : null}
           </div>
         ) : drawer.kind === "rotate" ? (
           <RotateForm
+            text={text}
             url={shown.url}
             draft={drawer}
             busy={busy}
@@ -268,15 +259,13 @@ function Webhooks(
               })
             }
             onInvalid={() =>
-              setFailure(
-                `Give a whole number of hours from 0 to ${WEBHOOK_PREVIOUS_SECRET_HOURS}.`,
-              )
+              setFailure(text.hoursInvalid(WEBHOOK_PREVIOUS_SECRET_HOURS))
             }
             onCancel={() => open({ kind: "view", subscriptionId: shown.id })}
           />
         ) : (
           <div className="side-drawer-body">
-            <WebhookDetails webhook={shown} />
+            <WebhookDetails text={text} webhook={shown} />
             <DrawerFailure message={failure} />
             <div className="vault-actions">
               {shown.secretUnshown ? (
@@ -285,7 +274,7 @@ function Webhooks(
                   disabled={busy}
                   onClick={() => void show(target(shown))}
                 >
-                  Show the secret
+                  {text.showSecret}
                 </Button>
               ) : null}
               {shown.state === "failing" ? (
@@ -300,7 +289,7 @@ function Webhooks(
                     })
                   }
                 >
-                  Restart
+                  {text.restart}
                 </Button>
               ) : null}
               <Button
@@ -314,14 +303,14 @@ function Webhooks(
                   })
                 }
               >
-                New secret…
+                {text.newSecretMenu}
               </Button>
               <ConfirmInPlace
                 key={shown.id}
-                label="Delete…"
-                question="Delete this webhook?"
-                consequence="The system at this address gets no more posts. Its waiting posts go too."
-                confirmLabel="Delete webhook"
+                label={text.deleteMenu}
+                question={text.deleteQuestion}
+                consequence={text.deleteConsequence}
+                confirmLabel={text.deleteConfirm}
                 busy={busy}
                 onConfirm={() =>
                   submit({
@@ -341,6 +330,7 @@ function Webhooks(
 
 function AddForm(
   props: Readonly<{
+    text: WebhookText;
     draft: Variant<Drawer, "add">;
     busy: boolean;
     failure: string | null;
@@ -349,18 +339,18 @@ function AddForm(
     onCancel: () => void;
   }>,
 ): React.ReactNode {
-  const { draft, busy } = props;
+  const { draft, busy, text } = props;
   const every = draft.topics.includes(EVERY_EVENT);
   return (
     <DrawerForm
       busy={busy}
       failure={props.failure}
-      submitLabel={busy ? "Adding…" : "Add webhook"}
+      submitLabel={busy ? text.adding : text.addWebhook}
       onSubmit={props.onSubmit}
       onCancel={props.onCancel}
     >
       <div className="vault-field">
-        <label htmlFor="webhook-url">Address</label>
+        <label htmlFor="webhook-url">{text.address}</label>
         <input
           id="webhook-url"
           type="url"
@@ -375,23 +365,23 @@ function AddForm(
           }
         />
         <p className="vault-field-hint" id="webhook-url-hint">
-          The shop posts each event to this https address, with a signature.
+          {text.urlHint}
         </p>
       </div>
       <fieldset className="vault-field-group">
-        <legend>Events</legend>
+        <legend>{text.events}</legend>
         <div className="vault-checks">
           <EventChoice
-            label="Every event"
+            label={text.everyEvent}
             checked={every}
             onChange={(checked) =>
               props.onChange({ ...draft, topics: checked ? [EVERY_EVENT] : [] })
             }
           />
-          {EVENT_GROUPS.map(({ topic, label }) => (
+          {EVENT_GROUP_TOPICS.map((topic) => (
             <EventChoice
               key={topic}
-              label={label}
+              label={text.eventGroups[topic]}
               checked={every || draft.topics.includes(topic)}
               disabled={every}
               onChange={(checked) =>
@@ -433,6 +423,7 @@ function EventChoice(
 
 function RotateForm(
   props: Readonly<{
+    text: WebhookText;
     url: string;
     draft: Variant<Drawer, "rotate">;
     busy: boolean;
@@ -443,7 +434,7 @@ function RotateForm(
     onCancel: () => void;
   }>,
 ): React.ReactNode {
-  const { draft } = props;
+  const { draft, text } = props;
   const submit = (): void => {
     const hours = /^\d{1,2}$/u.test(draft.hours) ? Number(draft.hours) : NaN;
     if (hours <= WEBHOOK_PREVIOUS_SECRET_HOURS) props.onSubmit(hours);
@@ -453,15 +444,13 @@ function RotateForm(
     <DrawerForm
       busy={props.busy}
       failure={props.failure}
-      submitLabel={props.busy ? "Changing…" : "Make a new secret"}
+      submitLabel={props.busy ? text.changing : text.makeSecret}
       onSubmit={submit}
       onCancel={props.onCancel}
     >
       <p className="vault-secret-note">{props.url}</p>
       <div className="vault-field">
-        <label htmlFor="webhook-hours">
-          Hours that the old secret still signs
-        </label>
+        <label htmlFor="webhook-hours">{text.hoursLabel}</label>
         <input
           id="webhook-hours"
           type="number"
@@ -476,8 +465,7 @@ function RotateForm(
           }
         />
         <p className="vault-field-hint" id="webhook-hours-hint">
-          From 0 to 24. Until then, each post carries both signatures, so your
-          system can change its secret without losing a post.
+          {text.hoursHint}
         </p>
       </div>
     </DrawerForm>
@@ -485,50 +473,53 @@ function RotateForm(
 }
 
 function WebhookState(
-  props: Readonly<{ webhook: CommerceWebhookSubscriptionV1 }>,
+  props: Readonly<{
+    text: WebhookText;
+    webhook: CommerceWebhookSubscriptionV1;
+  }>,
 ): React.ReactNode {
-  const { webhook } = props;
+  const { webhook, text } = props;
   if (webhook.state === "failing")
-    return <span className="webhook-state webhook-state-failing">Failing</span>;
+    return (
+      <span className="webhook-state webhook-state-failing">
+        {text.failing}
+      </span>
+    );
   return webhook.secretUnshown ? (
-    <span className="webhook-state">Secret not read</span>
+    <span className="webhook-state">{text.secretNotRead}</span>
   ) : null;
 }
 
 function WebhookDetails(
-  props: Readonly<{ webhook: CommerceWebhookSubscriptionV1 }>,
+  props: Readonly<{
+    text: WebhookText;
+    webhook: CommerceWebhookSubscriptionV1;
+  }>,
 ): React.ReactNode {
-  const { webhook } = props;
+  const { webhook, text } = props;
   const rows: readonly (readonly [string, string])[] = [
-    ["Address", webhook.url],
-    ["Events", eventsText(webhook.topics)],
+    [text.address, webhook.url],
+    [text.events, eventsText(text, webhook.topics)],
     [
-      "State",
-      webhook.state === "failing"
-        ? "Failing. Posts failed for 48 hours, so it gets no more posts until you restart it."
-        : "Active",
+      text.state,
+      webhook.state === "failing" ? text.failingDetail : text.active,
     ],
     [
-      "Posts",
-      `${webhook.delivered} delivered, ${webhook.pending} waiting, ${webhook.failedEvents} failed`,
+      text.posts,
+      text.postCounts(webhook.delivered, webhook.pending, webhook.failedEvents),
     ],
     ...(webhook.secretUnshown
-      ? [
-          [
-            "Secret",
-            "Nobody has read it yet. Kiji Pantry shows it one time.",
-          ] as const,
-        ]
+      ? [[text.secret, text.secretUnread] as const]
       : []),
     ...(webhook.previousSecretExpiresAt === null
       ? []
       : [
           [
-            "Old secret",
-            `Still signs until ${formatMoment(webhook.previousSecretExpiresAt)}`,
+            text.oldSecret,
+            text.stillSigns(formatMoment(webhook.previousSecretExpiresAt)),
           ] as const,
         ]),
-    ["Added", formatMoment(webhook.createdAt)],
+    [text.added, formatMoment(webhook.createdAt)],
   ];
   return (
     <dl className="vault-details">
@@ -542,16 +533,16 @@ function WebhookDetails(
   );
 }
 
-function drawerTitle(drawer: Drawer | null): string {
+function drawerTitle(text: WebhookText, drawer: Drawer | null): string {
   switch (drawer?.kind) {
     case "add":
-      return "Add webhook";
+      return text.addWebhook;
     case "rotate":
-      return "New secret";
+      return text.newSecretTitle;
     case "secret":
-      return "Webhook secret";
+      return text.secretTitle;
     case "view":
-      return "Webhook";
+      return text.webhook;
     case undefined:
       return "";
   }
@@ -561,27 +552,26 @@ function target(webhook: CommerceWebhookSubscriptionV1): ChangedWebhook {
   return { subscriptionId: webhook.id, revision: webhook.revision };
 }
 
-function eventsText(topics: readonly string[]): string {
+function eventsText(text: WebhookText, topics: readonly string[]): string {
+  const groups: Readonly<Record<string, string | undefined>> = text.eventGroups;
   return topics.includes(EVERY_EVENT)
-    ? "Every event"
-    : topics
-        .map(
-          (topic) =>
-            EVENT_GROUPS.find((group) => group.topic === topic)?.label ?? topic,
-        )
-        .join(", ");
+    ? text.everyEvent
+    : text.list(topics.map((topic) => groups[topic] ?? topic));
 }
 
 /** The posts that did not arrive, for the list row. */
-function postsText(webhook: CommerceWebhookSubscriptionV1): string {
+function postsText(
+  text: WebhookText,
+  webhook: CommerceWebhookSubscriptionV1,
+): string {
   return [
-    webhook.pending === 0 ? "" : ` · ${webhook.pending} waiting`,
-    webhook.failedEvents === 0 ? "" : ` · ${webhook.failedEvents} failed`,
+    webhook.pending === 0 ? "" : text.waiting(webhook.pending),
+    webhook.failedEvents === 0 ? "" : text.failed(webhook.failedEvents),
   ].join("");
 }
 
 function formatMoment(at: string): string {
-  return new Date(at).toLocaleString(undefined, {
+  return new Date(at).toLocaleString(portalLocale(), {
     year: "numeric",
     month: "short",
     day: "numeric",

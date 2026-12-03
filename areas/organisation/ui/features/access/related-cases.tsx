@@ -6,6 +6,7 @@ import type {
 } from "@kiji-kinetics/control-api";
 import type { AccessControlOption, AccessRouteTransport } from "@kiji-kinetics/control-api/portal/access-models";
 import { CaseSelect } from "./case-select";
+import { accessMessages, type AccessMessages } from "./access-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -64,8 +65,7 @@ export class RelatedCases extends React.Component<Props, State> {
         this.setState({
           kind: "failed",
           caseRef,
-          message:
-            "Related Cases are unavailable. Refresh access and try again.",
+          message: accessMessages().related.unavailable,
         });
     }
   }
@@ -100,13 +100,13 @@ export class RelatedCases extends React.Component<Props, State> {
         this.setState({
           kind: "failed",
           caseRef,
-          message:
-            "The relationship could not be updated. Reload Related Cases before reviewing again.",
+          message: accessMessages().related.updateFailed,
         });
     }
   }
 
   private renderCaseContextCollection(
+    words: Words,
     caseContextCollection: CaseContextCollectionMetadataView,
   ): React.ReactNode {
     return (
@@ -116,12 +116,14 @@ export class RelatedCases extends React.Component<Props, State> {
           {caseContextCollection.issueInstance}
         </h3>
         <p>
-          {caseContextCollection.lifecycle} · Anchor Case:{" "}
-          {caseContextCollection.anchorCaseId}
+          {words.anchor(
+            words.lifecycle[caseContextCollection.lifecycle],
+            caseContextCollection.anchorCaseId,
+          )}
         </p>
         <ul>
           {caseContextCollection.relationships.map(
-            this.renderRelationship.bind(this, caseContextCollection),
+            this.renderRelationship.bind(this, words, caseContextCollection),
           )}
         </ul>
       </article>
@@ -129,13 +131,14 @@ export class RelatedCases extends React.Component<Props, State> {
   }
 
   private renderRelationship(
+    words: Words,
     caseContextCollection: CaseContextCollectionMetadataView,
     relationship: CaseContextCollectionRelationshipView,
   ): React.ReactNode {
     return (
       <li key={relationship.relationshipId}>
         <span>
-          {relationship.caseId} · {relationship.kind}
+          {relationship.caseId} · {words.kind[relationship.kind]}
         </span>{" "}
         {this.props.canReview &&
         caseContextCollection.lifecycle === "open" &&
@@ -150,7 +153,7 @@ export class RelatedCases extends React.Component<Props, State> {
                 "confirm",
               )}
             >
-              Confirm link
+              {words.confirm}
             </button>{" "}
             <button
               type="button"
@@ -161,7 +164,7 @@ export class RelatedCases extends React.Component<Props, State> {
                 "reject",
               )}
             >
-              Reject link
+              {words.reject}
             </button>
           </>
         ) : null}
@@ -177,7 +180,7 @@ export class RelatedCases extends React.Component<Props, State> {
               "detach",
             )}
           >
-            Detach link
+            {words.detach}
           </button>
         ) : null}
       </li>
@@ -186,14 +189,16 @@ export class RelatedCases extends React.Component<Props, State> {
 
   render(): React.ReactNode {
     const state = this.state;
+    // The page around it re-renders on a change of language.
+    const words = accessMessages().related;
     const busy = state.kind === "loading" || state.kind === "saving";
     return (
       <section
         className="portal-band access35-related-cases"
         aria-labelledby="related-cases-title"
       >
-        <h2 id="related-cases-title">Related Cases</h2>
-        <p>A confirmed link keeps the permissions of each source.</p>
+        <h2 id="related-cases-title">{words.title}</h2>
+        <p>{words.intro}</p>
         <div className="access35-related-controls">
           <CaseSelect
             id="related-cases-selection"
@@ -205,18 +210,18 @@ export class RelatedCases extends React.Component<Props, State> {
           />
           <button
             type="button"
-            aria-label="Reload Related Cases"
+            aria-label={words.reloadLabel}
             onClick={this.refresh.bind(this)}
             disabled={busy || state.caseRef === ""}
           >
-            Reload
+            {words.reload}
           </button>
         </div>
-        <p role="status">{relatedCasesStatus(state)}</p>
+        <p role="status">{relatedCasesStatus(words, state)}</p>
         {state.kind === "failed" ? <p role="alert">{state.message}</p> : null}
         {state.kind === "ready"
           ? state.caseContextCollections.map(
-              this.renderCaseContextCollection.bind(this),
+              this.renderCaseContextCollection.bind(this, words),
             )
           : null}
       </section>
@@ -224,11 +229,13 @@ export class RelatedCases extends React.Component<Props, State> {
   }
 }
 
-function relatedCasesStatus(state: State): string {
-  if (state.kind === "loading") return "Reading Related Cases…";
-  if (state.kind === "saving") return "Updating the relationship…";
+type Words = AccessMessages["related"];
+
+function relatedCasesStatus(words: Words, state: State): string {
+  if (state.kind === "loading") return words.reading;
+  if (state.kind === "saving") return words.updating;
   if (state.kind === "ready" && state.caseContextCollections.length === 0)
-    return "No related Cases are available to you for this Case.";
+    return words.none;
   return "";
 }
 

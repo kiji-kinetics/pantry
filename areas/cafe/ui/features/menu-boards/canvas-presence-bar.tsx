@@ -4,6 +4,9 @@ import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import type { MenuBoardRect } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuBoardPresenceView } from "./board-client";
 import type { CanvasAgentMark } from "./canvas-agents";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import "./canvas-presence-bar.css";
 
 /**
@@ -16,6 +19,35 @@ import "./canvas-presence-bar.css";
  * person's chat, and Stop, which cancels the request through the chat's
  * own Cancel. Other people see only the agent's action labels.
  */
+
+const MESSAGES = defineMessages({
+  en: {
+    label: "People and agents on this menu",
+    onThisMenu: "On this menu",
+    you: (name: string) => `${name} (you)`,
+    agentsActive: (count: number) =>
+      count === 1 ? "1 agent active" : `${count} agents active`,
+    changes: (name: string, count: number) =>
+      `${name}: ${count === 1 ? "1 change" : `${count} changes`}`,
+    stopFollowing: "Stop following the agent",
+    keepInView: "Keep the agent's target in view",
+    follow: "Follow",
+    stopping: "Stopping…",
+    stop: "Stop",
+  },
+  ja: {
+    label: "このメニューにいる人とエージェント",
+    onThisMenu: "このメニューにいる人",
+    you: (name) => `${name}（あなた）`,
+    agentsActive: (count) => `エージェント${count}件が作業中`,
+    changes: (name, count) => `${name}: 変更${count}件`,
+    stopFollowing: "エージェントの追従をやめる",
+    keepInView: "エージェントの作業対象を表示し続ける",
+    follow: "追従",
+    stopping: "停止中…",
+    stop: "停止",
+  },
+});
 
 /** What the person who asked an agent has of its request. */
 export type CanvasAgentRequest = Readonly<{
@@ -36,6 +68,8 @@ export function CanvasPresenceBar(props: Readonly<{
   request: CanvasAgentRequest | null;
   color: (userId: string) => string;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const agents = agentsOf(props.marks);
   const others = props.participants.filter((participant) => !participant.isSelf);
   if (others.length === 0 && agents.length === 0) return null;
@@ -43,46 +77,46 @@ export function CanvasPresenceBar(props: Readonly<{
     ? undefined
     : agents.find((agent) => agent.sessionId === props.request?.agentSessionId);
   const active = agents.length;
-  return <div className="menu-board-float menu-presence-bar" role="group" aria-label="People and agents on this menu">
-    <ul className="menu-presence-avatars" aria-label="On this menu">
+  return <div className="menu-board-float menu-presence-bar" role="group" aria-label={messages.label}>
+    <ul className="menu-presence-avatars" aria-label={messages.onThisMenu}>
       {props.participants.map((participant) => <li
         key={participant.sessionId}
         className="menu-presence-person"
-        title={participant.isSelf ? `${participant.displayName} (you)` : participant.displayName}
+        title={participant.isSelf ? messages.you(participant.displayName) : participant.displayName}
         style={{ "--participant": props.color(participant.userId) } as React.CSSProperties}
       >
         <span aria-hidden="true">{initials(participant.displayName)}</span>
-        <span className="visually-hidden">{participant.isSelf ? `${participant.displayName} (you)` : participant.displayName}</span>
+        <span className="visually-hidden">{participant.isSelf ? messages.you(participant.displayName) : participant.displayName}</span>
       </li>)}
       {agents.map((agent) => <li
         key={agent.sessionId}
         className="menu-presence-agent"
         data-agent-color={agent.color}
         data-agent={agent.name}
-        title={`${agent.name}, an AI agent, is ${agent.label}`}
+        title={shared.agentActs(agent.name, agent.label)}
       >
         <Sparkles size={12} aria-hidden="true" />
         <span>AI · {agent.name}</span>
       </li>)}
     </ul>
     {active === 0 ? null : <span className="menu-presence-count" data-count="agents">
-      {active === 1 ? "1 agent active" : `${active} agents active`}
+      {messages.agentsActive(active)}
     </span>}
     {agents.map((agent) => {
       const changes = props.changes.get(agent.sessionId) ?? 0;
       return changes === 0 ? null : <span key={agent.sessionId} className="menu-presence-count" data-count="changes" data-agent={agent.name}>
-        {agent.name}: {changes === 1 ? "1 change" : `${changes} changes`}
+        {messages.changes(agent.name, changes)}
       </span>;
     })}
     {active === 0 ? null : <button
       type="button"
       className="menu-board-text-button menu-presence-follow"
       aria-pressed={props.follow}
-      title={props.follow ? "Stop following the agent" : "Keep the agent's target in view"}
+      title={props.follow ? messages.stopFollowing : messages.keepInView}
       onClick={() => props.onFollow(!props.follow)}
     >
       <Crosshair size={14} aria-hidden="true" />
-      Follow
+      {messages.follow}
     </button>}
     {props.request === null || mine === undefined ? null : <>
       {props.request.latestLine === null ? null : <p className="menu-presence-words" data-agent-color={mine.color} aria-live="polite">
@@ -96,7 +130,7 @@ export function CanvasPresenceBar(props: Readonly<{
         onClick={props.request.stop}
       >
         <Square size={12} aria-hidden="true" />
-        {props.request.stopping ? "Stopping…" : "Stop"}
+        {props.request.stopping ? messages.stopping : messages.stop}
       </button>
     </>}
   </div>;

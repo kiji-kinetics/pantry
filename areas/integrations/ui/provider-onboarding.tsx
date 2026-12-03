@@ -2,6 +2,167 @@ import React from "react";
 
 import { formatRelativeTime } from "@kiji-kinetics/ui/formatting";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+/**
+ * The text of a provider sign-in. This file is public, so it reads no Portal
+ * state: the caller passes the language.
+ */
+export const PROVIDER_ONBOARDING_MESSAGES = defineMessages({
+  en: {
+    cancel: "Cancel",
+    opening: (service: string) => `Opening ${service}…`,
+    /** A sign-in window that is open: "Waiting for Google…". */
+    waitingFor: (service: string) => `Waiting for ${service}…`,
+    openingInWindow: (service: string) => `Opening ${service} in a new window…`,
+    lastAttempt: (when: string) => `Your last attempt (${when}) didn’t finish.`,
+    nothingStored: (summary: string) =>
+      `${summary} Nothing was stored, and anything already connected is unchanged.`,
+    supportReference: (nextStep: string) => `${nextStep} Support reference:`,
+    /** What went wrong at the provider, and what to do, by reason code. */
+    failures: {
+      authorization_cancelled: {
+        summary: (service: string) =>
+          `The ${service} sign-in was closed or declined before it finished.`,
+        nextStep: "Start again when you're ready.",
+      },
+      authorization_expired: {
+        summary: (service: string) =>
+          `The ${service} sign-in sat idle too long and expired.`,
+        nextStep: "Start again.",
+      },
+      provider_scope_missing: {
+        summary: (service: string) =>
+          `${service} didn't grant every permission that Kiji Pantry asked for.`,
+        nextStep:
+          "Try again. On the consent screen, tick every box before you continue.",
+      },
+      provider_account_already_claimed: {
+        summary: (service: string) =>
+          `This ${service} account is already connected to another Kiji Pantry organisation.`,
+        nextStep:
+          "Use a different account, or delete the other organisation first.",
+      },
+      provider_account_ineligible: {
+        summary: (service: string) =>
+          `${service} finished the sign-in without an account that Kiji Pantry can use.`,
+        nextStep: "Try again with a different account.",
+      },
+      provider_asset_missing: {
+        summary: (service: string) =>
+          `${service} finished the sign-in without sharing the business account that Kiji Pantry needs.`,
+        nextStep: "Try again and choose the account before finishing.",
+      },
+      provider_environment_mismatch: {
+        summary: (service: string) =>
+          `The ${service} account belongs to a different environment than this workspace.`,
+        nextStep: "Connect an account that matches this workspace.",
+      },
+      provider_distribution_disabled: {
+        summary: (service: string) =>
+          `This Kiji Pantry deployment isn't set up for ${service} connections yet.`,
+        nextStep:
+          "Nothing for you to fix. Contact support and quote the reference below.",
+      },
+      provider_state_invalid: {
+        summary: (service: string) =>
+          `Pantry couldn't verify what ${service} sent back.`,
+        nextStep: "Start a new connection.",
+      },
+      provider_unavailable: {
+        summary: (service: string) => `${service} didn't answer in time.`,
+        nextStep: "Try again in a few minutes.",
+      },
+      credential_verification_failed: {
+        summary: () => "Pantry couldn't store the connection securely.",
+        nextStep: "Try again. Contact support if it happens twice.",
+      },
+      other: {
+        summary: () => "The connection couldn't be completed.",
+        nextStep:
+          "Try again. If it keeps failing, contact support and quote the reference below.",
+      },
+    },
+  },
+  ja: {
+    cancel: "キャンセル",
+    opening: (service) => `${service} を開いています…`,
+    waitingFor: (service) => `${service} を待っています…`,
+    openingInWindow: (service) => `${service} を新しい画面で開いています…`,
+    lastAttempt: (when) => `前回の接続（${when}）は完了しませんでした。`,
+    nothingStored: (summary) =>
+      `${summary}何も保存していません。接続済みのものはそのままです。`,
+    supportReference: (nextStep) => `${nextStep}サポート用の参照番号:`,
+    failures: {
+      authorization_cancelled: {
+        summary: (service) =>
+          `${service} のログインは、終わる前に閉じられたか、拒否されました。`,
+        nextStep: "準備ができたら、もう一度始めてください。",
+      },
+      authorization_expired: {
+        summary: (service) =>
+          `${service} のログインが長い間操作されず、期限が切れました。`,
+        nextStep: "もう一度始めてください。",
+      },
+      provider_scope_missing: {
+        summary: (service) =>
+          `${service} が、Kiji Pantry の求めた権限の一部を許可しませんでした。`,
+        nextStep:
+          "もう一度お試しください。同意画面では、すべての項目にチェックを入れてから続けてください。",
+      },
+      provider_account_already_claimed: {
+        summary: (service) =>
+          `この ${service} アカウントは、すでに Kiji Pantry の別の組織に接続されています。`,
+        nextStep:
+          "別のアカウントを使うか、先にもう一方の組織を削除してください。",
+      },
+      provider_account_ineligible: {
+        summary: (service) =>
+          `${service} のログインは終わりましたが、Kiji Pantry が使えるアカウントがありませんでした。`,
+        nextStep: "別のアカウントでもう一度お試しください。",
+      },
+      provider_asset_missing: {
+        summary: (service) =>
+          `${service} のログインは終わりましたが、Kiji Pantry に必要なビジネスアカウントが共有されませんでした。`,
+        nextStep:
+          "もう一度お試しください。終える前にアカウントを選んでください。",
+      },
+      provider_environment_mismatch: {
+        summary: (service) =>
+          `この ${service} アカウントは、このワークスペースとは別の環境のものです。`,
+        nextStep: "このワークスペースに合うアカウントを接続してください。",
+      },
+      provider_distribution_disabled: {
+        summary: (service) =>
+          `この Kiji Pantry の環境では、${service} の接続をまだ設定していません。`,
+        nextStep:
+          "お客様側で直すものはありません。サポートに連絡し、下の参照番号を伝えてください。",
+      },
+      provider_state_invalid: {
+        summary: (service) =>
+          `${service} から返された内容を Pantry が確認できませんでした。`,
+        nextStep: "新しい接続を始めてください。",
+      },
+      provider_unavailable: {
+        summary: (service) => `${service} が時間内に応答しませんでした。`,
+        nextStep: "数分後にもう一度お試しください。",
+      },
+      credential_verification_failed: {
+        summary: () => "Pantry が接続を安全に保存できませんでした。",
+        nextStep:
+          "もう一度お試しください。2回続けて起きる場合は、サポートにお問い合わせください。",
+      },
+      other: {
+        summary: () => "接続を完了できませんでした。",
+        nextStep:
+          "もう一度お試しください。失敗が続く場合は、サポートに連絡し、下の参照番号を伝えてください。",
+      },
+    },
+  },
+});
+
+type OnboardingMessages = (typeof PROVIDER_ONBOARDING_MESSAGES)["en"];
+type FailureKey = keyof OnboardingMessages["failures"];
 
 /**
  * The pieces every provider onboarding card shares: the one primary action
@@ -58,7 +219,10 @@ export function ProviderConnectAction(props: {
   /** A line under the button; null when the card already says it. */
   readonly help: string | null;
   readonly waitingHint: string;
+  /** The caller passes `useLanguage()`. */
+  readonly language: Language;
 }): React.ReactNode {
+  const messages = PROVIDER_ONBOARDING_MESSAGES[props.language];
   const helpId = `${props.id}-help`;
   const errorId = `${props.id}-error`;
   const busy = props.state.kind === "opening" || props.state.kind === "waiting";
@@ -79,11 +243,16 @@ export function ProviderConnectAction(props: {
               .join(" ") || undefined
           }
         >
-          {providerConnectLabel(props.state, props.service, props.label)}
+          {providerConnectLabel(
+            messages,
+            props.state,
+            props.service,
+            props.label,
+          )}
         </button>
         {props.state.kind === "waiting" ? (
           <button type="button" onClick={props.cancel}>
-            Cancel
+            {messages.cancel}
           </button>
         ) : null}
         {props.help === null ? null : (
@@ -93,7 +262,12 @@ export function ProviderConnectAction(props: {
         )}
       </div>
       <p className="provider-onboarding-status" role="status">
-        {providerConnectProgress(props.state, props.service, props.waitingHint)}
+        {providerConnectProgress(
+          messages,
+          props.state,
+          props.service,
+          props.waitingHint,
+        )}
       </p>
       {props.state.kind === "failed" ? (
         <p id={errorId} className="error-text" role="alert">
@@ -109,15 +283,16 @@ function isPresent(value: string | null): value is string {
 }
 
 function providerConnectLabel(
+  messages: OnboardingMessages,
   state: ProviderConnectionState,
   service: string,
   label: string,
 ): string {
   switch (state.kind) {
     case "opening":
-      return `Opening ${service}…`;
+      return messages.opening(service);
     case "waiting":
-      return `Waiting for ${service}…`;
+      return messages.waitingFor(service);
     case "idle":
     case "failed":
       return label;
@@ -127,13 +302,14 @@ function providerConnectLabel(
 }
 
 function providerConnectProgress(
+  messages: OnboardingMessages,
   state: ProviderConnectionState,
   service: string,
   waitingHint: string,
 ): string {
   switch (state.kind) {
     case "opening":
-      return `Opening ${service} in a new window…`;
+      return messages.openingInWindow(service);
     case "waiting":
       return waitingHint;
     case "idle":
@@ -152,19 +328,20 @@ function providerConnectProgress(
 export function LastAttemptNotice(props: {
   readonly attempt: ProviderAttemptDiagnostics;
   readonly copy: ProviderAttemptFailureCopy;
+  /** The caller passes `useLanguage()`. */
+  readonly language: Language;
 }): React.ReactNode {
+  const messages = PROVIDER_ONBOARDING_MESSAGES[props.language];
   return (
     <div className="notice notice-warning provider-last-attempt">
       <p>
         <strong>
-          Your last attempt ({formatRelativeTime(props.attempt.occurredAt)})
-          didn&rsquo;t finish.
+          {messages.lastAttempt(formatRelativeTime(props.attempt.occurredAt))}
         </strong>{" "}
-        {props.copy.summary} Nothing was stored, and anything already connected
-        is unchanged.
+        {messages.nothingStored(props.copy.summary)}
       </p>
       <p>
-        {props.copy.nextStep} Support reference:{" "}
+        {messages.supportReference(props.copy.nextStep)}{" "}
         <code>{props.attempt.supportReference}</code>
       </p>
     </div>
@@ -179,72 +356,30 @@ export function LastAttemptNotice(props: {
 export function providerAttemptFailureCopy(
   service: string,
   reasonCode: string,
+  language: Language,
 ): ProviderAttemptFailureCopy {
+  const failure =
+    PROVIDER_ONBOARDING_MESSAGES[language].failures[failureKey(reasonCode)];
+  return { summary: failure.summary(service), nextStep: failure.nextStep };
+}
+
+function failureKey(reasonCode: string): FailureKey {
   switch (reasonCode) {
     case "authorization_cancelled":
-      return {
-        summary: `The ${service} sign-in was closed or declined before it finished.`,
-        nextStep: "Start again when you're ready.",
-      };
     case "authorization_expired":
-      return {
-        summary: `The ${service} sign-in sat idle too long and expired.`,
-        nextStep: "Start again.",
-      };
     case "provider_scope_missing":
-      return {
-        summary: `${service} didn't grant every permission that Kiji Pantry asked for.`,
-        nextStep:
-          "Try again. On the consent screen, tick every box before you continue.",
-      };
     case "provider_account_already_claimed":
-      return {
-        summary: `This ${service} account is already connected to another Kiji Pantry organisation.`,
-        nextStep:
-          "Use a different account, or delete the other organisation first.",
-      };
     case "provider_account_ineligible":
-      return {
-        summary: `${service} finished the sign-in without an account that Kiji Pantry can use.`,
-        nextStep: "Try again with a different account.",
-      };
     case "provider_asset_missing":
-      return {
-        summary: `${service} finished the sign-in without sharing the business account that Kiji Pantry needs.`,
-        nextStep: "Try again and choose the account before finishing.",
-      };
     case "provider_environment_mismatch":
-      return {
-        summary: `The ${service} account belongs to a different environment than this workspace.`,
-        nextStep: "Connect an account that matches this workspace.",
-      };
     case "provider_distribution_disabled":
-      return {
-        summary: `This Kiji Pantry deployment isn't set up for ${service} connections yet.`,
-        nextStep:
-          "Nothing for you to fix. Contact support and quote the reference below.",
-      };
     case "provider_state_invalid":
-      return {
-        summary: `Pantry couldn't verify what ${service} sent back.`,
-        nextStep: "Start a new connection.",
-      };
+    case "credential_verification_failed":
+      return reasonCode;
     case "provider_rate_limited":
     case "provider_temporarily_unavailable":
-      return {
-        summary: `${service} didn't answer in time.`,
-        nextStep: "Try again in a few minutes.",
-      };
-    case "credential_verification_failed":
-      return {
-        summary: "Pantry couldn't store the connection securely.",
-        nextStep: "Try again. Contact support if it happens twice.",
-      };
+      return "provider_unavailable";
     default:
-      return {
-        summary: "The connection couldn't be completed.",
-        nextStep:
-          "Try again. If it keeps failing, contact support and quote the reference below.",
-      };
+      return "other";
   }
 }

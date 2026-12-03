@@ -70,6 +70,7 @@ import type {
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 export type {
@@ -91,7 +92,6 @@ const MESSAGES = defineMessages({
     noRecords: "No automation records",
     roleCannotAccess: "Your role cannot access automation configuration.",
     loadFailed: "Automation work could not be loaded.",
-    tryAgain: "Try again",
     saveForbidden: "Your role can no longer change agent configuration.",
     saveConflict:
       "This changed in another session. The latest version has been loaded.",
@@ -155,6 +155,9 @@ const MESSAGES = defineMessages({
     creatingApprovals: "Creating approvals…",
     createApprovals: (count: number) =>
       `Create ${countLabel(count, "approval")}`,
+    /** The permission prompt's words for a refused batch of approvals. */
+    createApprovalsAction: "Create approvals",
+    forTheseShipments: "for these shipments only",
     readyToAttach: (tracking: string) =>
       `Ready to attach tracking ${tracking}.`,
     shipmentChanged:
@@ -190,7 +193,6 @@ const MESSAGES = defineMessages({
     noRecords: "自動化の記録はありません",
     roleCannotAccess: "あなたの役割では、自動化の設定にアクセスできません。",
     loadFailed: "自動化の作業を読み込めませんでした。",
-    tryAgain: "再試行",
     saveForbidden:
       "あなたの役割では、エージェントの設定を変更できなくなりました。",
     saveConflict:
@@ -251,6 +253,8 @@ const MESSAGES = defineMessages({
     back: "戻る",
     creatingApprovals: "承認を作成しています…",
     createApprovals: (count) => `承認を${count}件作成`,
+    createApprovalsAction: "承認を作成",
+    forTheseShipments: "これらの配送だけを対象に",
     readyToAttach: (tracking) => `追跡番号 ${tracking} を追加できます。`,
     shipmentChanged: "確認中にこの配送が変更されたため、対象から外しました。",
     shipmentGone: "この配送は一覧から外れました",
@@ -805,7 +809,7 @@ function agentOperationsFailureContent(
   return {
     kind: "failed",
     problem: messages.loadFailed,
-    recovery: { label: messages.tryAgain },
+    recovery: { label: COMMON_MESSAGES[portalLanguage()].tryAgain },
   };
 }
 
@@ -813,13 +817,13 @@ function RecoverableAutomationError(props: {
   readonly problem: string;
   readonly retry: () => void;
 }): React.ReactNode {
-  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   return (
     <RecoverableError
       message={props.problem}
       action={
         <button type="button" onClick={props.retry}>
-          {messages.tryAgain}
+          {common.tryAgain}
         </button>
       }
     />
@@ -1303,10 +1307,9 @@ function renderTrackingBatchPreview(
         <PermissionRequiredPrompt
           organisationId={props.organisationId}
           permission={props.state.permission}
-          // The prompt is English on each page until Access and data flow
-          // has its phase (Plan 101), so its sentence stays in one language.
-          action="Create approvals"
-          grantScope="for these shipments only"
+          action={messages.createApprovalsAction}
+          grantScope={messages.forTheseShipments}
+          language={portalLanguage()}
           onAllowed={submitTrackingBatch.bind(
             null,
             props.organisationId,
@@ -1553,9 +1556,9 @@ function OperationsQueue(props: {
                   props.loadAction.bind(null, item.action.nonce.value),
                 )}
               >
-                {commerceActionTitle(item.action.verb)}
+                {commerceActionTitle(item.action.verb, portalLanguage())}
               </Button>
-              <span>{commerceActionStateLabel(item.state)}</span>
+              <span>{commerceActionStateLabel(item.state, portalLanguage())}</span>
             </li>
           ))}
         </ul>
@@ -1594,7 +1597,7 @@ function buildActionLedgerItem(
   const requiresReview = actionLedgerNeedsAttention(item);
   return {
     id: item.action.nonce.value,
-    title: commerceActionTitle(item.action.verb),
+    title: commerceActionTitle(item.action.verb, portalLanguage()),
     summary: (
       <>
         <span>{commerceActionSummary(messages, item.action.verb)}</span>
@@ -1602,7 +1605,9 @@ function buildActionLedgerItem(
         {item.action.verb === "commerce.order.cancel" ? (
           <p>
             {messages.refundAmount}{" "}
-            <strong>{formatCommerceActionAmount(item.action.amount)}</strong>
+            <strong>
+              {formatCommerceActionAmount(item.action.amount, portalLanguage())}
+            </strong>
           </p>
         ) : null}
       </>
@@ -1633,22 +1638,20 @@ function buildActionLedgerItem(
 }
 
 function actionLedgerItemState(item: ActionLedgerActivity): WorkItemState {
+  const label = commerceActionStateLabel(item.state, portalLanguage());
   switch (item.state) {
     case "proposed":
     case "approval_requested":
     case "failed":
     case "indeterminate":
-      return { kind: "blocked", label: commerceActionStateLabel(item.state) };
+      return { kind: "blocked", label };
     case "signed":
     case "executing":
-      return {
-        kind: "in_progress",
-        label: commerceActionStateLabel(item.state),
-      };
+      return { kind: "in_progress", label };
     case "confirmed":
     case "rejected":
     case "expired":
-      return { kind: "complete", label: commerceActionStateLabel(item.state) };
+      return { kind: "complete", label };
     default:
       return assertNever(item.state, "Unhandled automation value");
   }

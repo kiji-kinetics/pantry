@@ -1,5 +1,11 @@
 import React from "react";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { registerBakeryWorkspaceReveal } from "./bakery-surface-registry";
+
+const MESSAGES = defineMessages({
+  en: { back: "Return to current page" },
+  ja: { back: "元のページに戻る" },
+});
 
 /**
  * The shell's gate for the console's tools: while `active` is false, the
@@ -10,6 +16,8 @@ type ConsoleToolsGatePort = React.ComponentType<
 >;
 
 type Props = Readonly<{
+  /** The Portal's language: the shell passes `useLanguage()`. */
+  language: Language;
   organisationId: string;
   currentPageIsBakery: boolean;
   chatOpen: boolean;
@@ -117,7 +125,7 @@ export class BakeryWorkspaceReveal extends React.Component<Props, State> {
               className="button subtle bakery-workspace-return"
               onClick={this.close.bind(this)}
             >
-              Return to current page
+              {MESSAGES[this.props.language].back}
             </button>
           ) : null}
           <Gate active={visible}>

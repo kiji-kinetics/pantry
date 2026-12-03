@@ -7,9 +7,16 @@ import {
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, useMutation } from "@kiji-kinetics/ui/index";
+import {
+  commerceSelectItems,
+  renderCommerceSelectParts,
+} from "../commerce/entity-plane/select-items";
+import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 import {
   proposeCaptureResolution,
   proposeProviderRefundRecord,
@@ -20,10 +27,7 @@ import {
 // The two Orders proposals of Plan 98. Each one asks an owner or admin to
 // approve it with a step-up sign-in; nothing changes before that.
 
-const RESOLUTIONS = [
-  { value: "refunded", label: "Refunded in the provider's dashboard" },
-  { value: "placed_by_hand", label: "Order made by hand" },
-] as const;
+const RESOLUTIONS = ["refunded", "placed_by_hand"] as const;
 
 /** What staff did for a payment that placed no order. */
 export function CaptureResolutionDialog(
@@ -35,6 +39,8 @@ export function CaptureResolutionDialog(
     onProposed: (action: CommerceActionRecord) => void;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ORDERS_MESSAGES);
+  const items = commerceSelectItems(RESOLUTIONS, text.resolution.choices);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const open = props.capture !== null;
   React.useEffect(syncDialog.bind(null, dialog, open), [open]);
@@ -74,18 +80,14 @@ export function CaptureResolutionDialog(
       <form aria-busy={state.kind === "running"} onSubmit={submit}>
         <DialogHeading
           id="orders-capture-resolution-title"
-          title="Resolve a payment with no order"
+          title={text.resolution.title}
           close={props.onClose}
         />
-        <p>
-          Refund the buyer or make the order in the provider's dashboard or on
-          the Register first. Then record what you did. An owner or admin
-          approves the record.
-        </p>
+        <p>{text.resolution.intro}</p>
         {capture === null ? null : (
           <dl className="access35-dialog-review">
             <div>
-              <dt>Payment</dt>
+              <dt>{text.payment}</dt>
               <dd>
                 {formatMoneyMinor(
                   capture.amount.amountMinor,
@@ -94,7 +96,7 @@ export function CaptureResolutionDialog(
               </dd>
             </div>
             <div>
-              <dt>Provider payment</dt>
+              <dt>{text.review.providerPayment}</dt>
               <dd>
                 <bdi>{capture.providerPaymentReference}</bdi>
               </dd>
@@ -102,26 +104,13 @@ export function CaptureResolutionDialog(
           </dl>
         )}
         <label>
-          <span>What staff did</span>
-          <Select.Root
-            name="resolution"
-            items={RESOLUTIONS}
-            defaultValue="refunded"
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>
-              {RESOLUTIONS.map((item) => (
-                <Select.Item key={item.value} value={item.value}>
-                  {item.label}
-                </Select.Item>
-              ))}
-            </Select.Popup>
+          <span>{text.resolution.whatStaffDid}</span>
+          <Select.Root name="resolution" items={items} defaultValue="refunded">
+            {renderCommerceSelectParts(items)}
           </Select.Root>
         </label>
         <label>
-          <span>Note (optional)</span>
+          <span>{text.resolution.note}</span>
           <textarea name="note" maxLength={500} />
         </label>
         <ProposalFooter state={state} onClose={props.onClose} />
@@ -144,6 +133,7 @@ export function ProviderRefundDialog(
     onProposed: (action: CommerceActionRecord) => void;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ORDERS_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
   const { organisationId } = props;
@@ -177,18 +167,15 @@ export function ProviderRefundDialog(
       <form aria-busy={state.kind === "running"} onSubmit={submit}>
         <DialogHeading
           id="orders-provider-refund-title"
-          title="Record a refund made in KOMOJU"
+          title={text.recordKomojuRefund}
           close={props.onClose}
         />
-        <p>
-          KOMOJU refunds a konbini, bank transfer or Pay-easy payment only in
-          its own dashboard. Make the refund there first, then record it here.
-          No money moves. An owner or admin approves the record.
-        </p>
+        <p>{text.providerRefund.intro}</p>
         <label>
           <span>
-            Amount refunded (at most{" "}
-            {formatMoneyMinor(props.refundableMinor, props.currency)})
+            {text.providerRefund.amount(
+              formatMoneyMinor(props.refundableMinor, props.currency),
+            )}
           </span>
           <input
             name="amount"
@@ -202,7 +189,7 @@ export function ProviderRefundDialog(
           />
         </label>
         <label>
-          <span>KOMOJU refund ID</span>
+          <span>{text.providerRefund.refundId}</span>
           <input
             name="reference"
             required
@@ -213,12 +200,12 @@ export function ProviderRefundDialog(
           />
         </label>
         <label>
-          <span>Reason</span>
+          <span>{text.reason}</span>
           <input
             name="reason"
             required
             maxLength={256}
-            defaultValue="Refunded in KOMOJU"
+            defaultValue={text.providerRefund.defaultReason}
           />
         </label>
         <ProposalFooter state={state} onClose={props.onClose} />
@@ -235,21 +222,23 @@ function ProposalFooter(
   }>,
 ): React.ReactNode {
   const { state } = props;
+  const text = useMessages(ORDERS_MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   return (
     <>
       {state.kind === "failed" ? (
         <p className="error-text" role="alert">
-          {proposalFailure(state.error)}
+          {proposalFailure(text, state.error)}
         </p>
       ) : null}
       <div className="access35-dialog-actions">
-        <Button onClick={props.onClose}>Cancel</Button>
+        <Button onClick={props.onClose}>{common.cancel}</Button>
         <Button
           type="submit"
           variant="primary"
           disabled={state.kind === "running"}
         >
-          {state.kind === "running" ? "Sending…" : "Send for approval"}
+          {state.kind === "running" ? text.sending : text.sendForApproval}
         </Button>
       </div>
     </>
@@ -257,7 +246,7 @@ function ProposalFooter(
 }
 
 /** The words of a refused proposal: the Platform's own sentence, if it gave one. */
-function proposalFailure(error: unknown): string {
+function proposalFailure(text: OrdersText, error: unknown): string {
   const details =
     error instanceof Error && "details" in error ? error.details : null;
   if (
@@ -267,5 +256,5 @@ function proposalFailure(error: unknown): string {
     typeof details.message === "string"
   )
     return details.message;
-  return "This could not be sent for approval. Read the page again and try again.";
+  return text.notSent;
 }

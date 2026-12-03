@@ -165,6 +165,7 @@ function sameFrame(a: SceneFrame | null, b: SceneFrame): boolean {
     a.selection === b.selection &&
     a.top === b.top &&
     a.labels === b.labels &&
+    a.language === b.language &&
     a.floorPlan?.open === b.floorPlan?.open &&
     a.floorPlan?.minimap === b.floorPlan?.minimap
   );

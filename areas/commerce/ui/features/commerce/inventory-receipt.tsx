@@ -23,6 +23,9 @@ import {
   StockDialogRetry,
 } from "./stock-dialog";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -74,8 +77,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         kind: "editing",
         context: this.state.context,
         draft: this.state.draft,
-        message:
-          "You have unsaved changes. Keep editing or discard the changes below.",
+        message: stockText().dialog.unsaved,
       });
       return;
     }
@@ -145,18 +147,12 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
           preserved === null
             ? {
                 kind: "unavailable",
-                message: errorMessage(
-                  error,
-                  "The delivery could not be recorded. Retry with the same receipt reference.",
-                ),
+                message: errorMessage(error, stockText().receipt.notRecorded),
               }
             : {
                 ...preserved,
                 kind: "editing",
-                message: errorMessage(
-                  error,
-                  "The delivery could not be recorded. Retry with the same receipt reference.",
-                ),
+                message: errorMessage(error, stockText().receipt.notRecorded),
               },
         );
       }
@@ -193,10 +189,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         kind: "editing",
         context,
         draft,
-        message: errorMessage(
-          error,
-          "The delivery could not be recorded. Retry with the same receipt reference.",
-        ),
+        message: errorMessage(error, stockText().receipt.notRecorded),
       });
       return;
     }
@@ -208,13 +201,11 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         `inventory.receive:${body.receiptId}:${body.receiptLineId}`,
       );
       if (!isRecord(response) || response.ok !== true) {
-        throw new Error(
-          "The receipt result is unavailable. Retry with the same receipt reference.",
-        );
+        throw new Error(stockText().receipt.resultUnavailable);
       }
       const result = parseMutationResult(response.result);
       if (result.outcome === "rejected") {
-        throw new Error("The delivery could not be recorded.");
+        throw new Error(stockText().receipt.rejected);
       }
       this.props.received();
       if (this.active) {
@@ -226,16 +217,17 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
           kind: "editing",
           context,
           draft,
-          message: errorMessage(
-            error,
-            "The delivery could not be recorded. Retry with the same receipt reference.",
-          ),
+          message: errorMessage(error, stockText().receipt.notRecorded),
         });
       }
     }
   }
   render(): React.ReactNode {
     const state = this.state;
+    const language = portalLanguage();
+    const text = STOCK_MESSAGES[language];
+    const words = text.receipt;
+    const commerce = COMMERCE_MESSAGES[language];
     return (
       <dialog
         ref={this.dialog}
@@ -245,12 +237,12 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
       >
         <DialogHeading
           id="stock-receipt-heading"
-          title="Receive supplies"
+          title={text.receiveSupplies}
           close={this.close.bind(this)}
         />
         {state.kind === "loading" && (
           <div className="stock-dialog-body" role="status">
-            Loading current stock…
+            {text.dialog.loadingStock}
           </div>
         )}
         {state.kind === "unavailable" && (
@@ -262,7 +254,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
         )}
         {state.kind === "received" && (
           <StockDialogDone close={this.close.bind(this)}>
-            <p role="status">Delivery recorded. Stock has been updated.</p>
+            <p role="status">{words.recorded}</p>
           </StockDialogDone>
         )}
         {(state.kind === "editing" ||
@@ -275,18 +267,22 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
           >
             <div className="stock-dialog-body">
               <StockDialogContext
-                label="Current stock"
+                label={text.dialog.currentStock}
                 name={state.context.itemName}
                 detail={state.context.locationName}
               >
                 <dl>
                   <div>
-                    <dt>On hand</dt>
-                    <dd>{state.context.onHand ?? "Not reported"}</dd>
+                    <dt>{text.columns.onHand}</dt>
+                    <dd>
+                      {state.context.onHand === null
+                        ? text.drawer.notReported
+                        : commerce.stockQuantity(state.context.onHand)}
+                    </dd>
                   </div>
                   <div>
-                    <dt>Available</dt>
-                    <dd>{state.context.available}</dd>
+                    <dt>{text.columns.available}</dt>
+                    <dd>{commerce.stockQuantity(state.context.available)}</dd>
                   </div>
                 </dl>
               </StockDialogContext>
@@ -295,7 +291,10 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                 disabled={state.kind !== "editing"}
               >
                 <label className="stock-dialog-full-width">
-                  Quantity received ({state.context.unit}) *
+                  {commerce.withUnit(
+                    words.quantityReceived,
+                    commerce.unitName(state.context.unit),
+                  )}
                   <input
                     name="quantity"
                     value={state.draft.quantity}
@@ -309,7 +308,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                   />
                 </label>
                 <label>
-                  Receipt reference *
+                  {words.receiptReference}
                   <input
                     name="receiptId"
                     value={state.draft.receiptId}
@@ -320,7 +319,7 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                   />
                 </label>
                 <label>
-                  Receipt line *
+                  {words.receiptLine}
                   <input
                     name="receiptLineId"
                     value={state.draft.receiptLineId}
@@ -331,24 +330,28 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                   />
                 </label>
                 {purchaseFields(
+                  words,
+                  commerce.stockQuantity,
                   state.context,
                   state.draft,
                   this.editPurchase.bind(this),
                 )}
-                {lotFields(state.context, state.draft, this.edit.bind(this))}
+                {lotFields(
+                  words,
+                  state.context,
+                  state.draft,
+                  this.edit.bind(this),
+                )}
               </fieldset>
               {state.kind === "editing" && state.message !== null && (
                 <div className="stock-dialog-notice">
                   <p role="alert">{state.message}</p>
                   <button type="button" onClick={this.load.bind(this)}>
-                    Refresh stock and review
+                    {text.dialog.refreshStock}
                   </button>
                 </div>
               )}
-              <p className="stock-footnote">
-                * Required. Record only the quantity delivered. The receipt
-                reference and line protect against duplicate deliveries.
-              </p>
+              <p className="stock-footnote">{words.footnote}</p>
             </div>
             <footer className="stock-dialog-actions">
               <StockDialogCancel
@@ -362,10 +365,10 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
                 disabled={state.kind !== "editing"}
               >
                 {state.kind === "refreshing"
-                  ? "Refreshing stock…"
+                  ? text.dialog.refreshingStock
                   : state.kind === "saving"
-                    ? "Record delivery…"
-                    : "Record delivery"}
+                    ? `${words.recordDelivery}…`
+                    : words.recordDelivery}
               </button>
             </footer>
           </form>
@@ -375,7 +378,14 @@ export class InventoryReceiptDialog extends React.Component<Props, State> {
   }
 }
 
+type ReceiptText = StockText["receipt"];
+
+function stockText(): StockText {
+  return STOCK_MESSAGES[portalLanguage()];
+}
+
 function lotFields(
+  words: ReceiptText,
   context: InventoryReceiptContext,
   draft: Draft,
   edit: (event: React.ChangeEvent<HTMLInputElement>) => void,
@@ -387,7 +397,7 @@ function lotFields(
   return (
     <>
       <label>
-        Lot code *
+        {words.lotCode}
         <input
           name="lotCode"
           value={draft.lotCode}
@@ -398,7 +408,7 @@ function lotFields(
         />
       </label>
       <label>
-        Expiry date and time{required ? " *" : " (optional)"}
+        {words.expiry(required)}
         <input
           name="expiry"
           value={draft.expiry}
@@ -424,7 +434,7 @@ function receiptLot(
     context.tracking.expiry === "required" &&
     (typeof expiry !== "string" || expiry.length === 0)
   ) {
-    throw new Error("Enter the lot expiry.");
+    throw new Error(stockText().receipt.enterExpiry);
   }
   return {
     kind: "tracked",
@@ -440,32 +450,31 @@ function receiptLot(
 function formText(form: FormData, name: string): string {
   const value = form.get(name);
   if (typeof value !== "string" || value.trim().length === 0) {
-    throw new Error("Complete the required receipt fields.");
+    throw new Error(stockText().receipt.completeFields);
   }
   return value.trim();
 }
 
 function purchaseFields(
+  words: ReceiptText,
+  stockQuantity: (text: string) => string,
   context: InventoryReceiptContext,
   draft: Draft,
   choose: (purchase: string | null) => void,
 ): React.ReactNode {
   if (context.purchases.kind === "unavailable") {
-    return (
-      <p className="stock-footnote">
-        Purchase requests could not be loaded. This delivery will be recorded
-        without a purchase link.
-      </p>
-    );
+    return <p className="stock-footnote">{words.purchasesUnavailable}</p>;
   }
   return (
     <label className="stock-dialog-full-width">
-      Purchase request
+      {words.purchaseRequest}
       <Select.Root
         name="purchase"
         items={[
-          { value: "", label: "Unlinked delivery" },
-          ...context.purchases.entries.map(purchaseItem),
+          { value: "", label: words.unlinked },
+          ...context.purchases.entries.map(
+            purchaseItem.bind(null, words, stockQuantity),
+          ),
         ]}
         value={draft.purchase}
         onValueChange={choose}
@@ -474,8 +483,10 @@ function purchaseFields(
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>
-          <Select.Item value="">Unlinked delivery</Select.Item>
-          {context.purchases.entries.map(purchaseOption)}
+          <Select.Item value="">{words.unlinked}</Select.Item>
+          {context.purchases.entries.map(
+            purchaseOption.bind(null, words, stockQuantity),
+          )}
         </Select.Popup>
       </Select.Root>
     </label>
@@ -487,17 +498,37 @@ type PurchaseEntry = Variant<
   "ready"
 >["entries"][number];
 
-function purchaseItem(entry: PurchaseEntry) {
+function purchaseLabel(
+  words: ReceiptText,
+  stockQuantity: (text: string) => string,
+  entry: PurchaseEntry,
+): string {
+  return words.purchase(
+    entry.supplier,
+    stockQuantity(entry.received),
+    stockQuantity(entry.required),
+  );
+}
+
+function purchaseItem(
+  words: ReceiptText,
+  stockQuantity: (text: string) => string,
+  entry: PurchaseEntry,
+) {
   return {
     value: entry.id,
-    label: `${entry.supplier} · ${entry.received} received / ${entry.required} requested`,
+    label: purchaseLabel(words, stockQuantity, entry),
   };
 }
 
-function purchaseOption(entry: PurchaseEntry) {
+function purchaseOption(
+  words: ReceiptText,
+  stockQuantity: (text: string) => string,
+  entry: PurchaseEntry,
+) {
   return (
     <Select.Item key={entry.id} value={entry.id}>
-      {entry.supplier} · {entry.received} received / {entry.required} requested
+      {purchaseLabel(words, stockQuantity, entry)}
     </Select.Item>
   );
 }
@@ -521,5 +552,5 @@ function receiptPurchase(
       }
     }
   }
-  throw new Error("Refresh purchase requests before receiving this delivery.");
+  throw new Error(stockText().receipt.refreshPurchases);
 }

@@ -9,6 +9,10 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import { Button, Select } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { INTEGRATIONS_MESSAGES } from "../integrations/integrations-messages";
+import { VAULT_MESSAGES, type VaultMessages } from "./vault-messages";
 
 type LoginView = Variant<VaultItemView, "website_login">;
 type ContactView = Variant<VaultItemView, "contact_profile">;
@@ -46,6 +50,7 @@ export type LoginFormPart = "all" | "details" | "sign_in";
 export function checkLoginDraft(
   draft: LoginDraft,
   part: LoginFormPart,
+  messages: VaultMessages,
 ): Checked<LoginDraft & Readonly<{ origins: string[] }>> {
   const errors: Record<string, string> = {};
   const origins: string[] = [];
@@ -53,18 +58,16 @@ export function checkLoginDraft(
     draft.origins.forEach((raw, index) => {
       if (raw.trim() === "") return;
       const origin = normalizeVaultOrigin(raw);
-      if (origin === null)
-        errors[`origin-${index}`] =
-          "Enter a website that starts with https, such as shop.example.com.";
+      if (origin === null) errors[`origin-${index}`] = messages.originInvalid;
       else if (!origins.includes(origin)) origins.push(origin);
     });
     if (origins.length === 0 && errors["origin-0"] === undefined)
-      errors["origin-0"] = "Enter the website where agents sign in.";
+      errors["origin-0"] = messages.originMissing;
   }
   const username = draft.username.trim();
   if (part !== "details") {
-    if (username === "") errors.username = "Enter the username or email.";
-    if (draft.password === "") errors.password = "Enter the password.";
+    if (username === "") errors.username = messages.usernameMissing;
+    if (draft.password === "") errors.password = messages.passwordMissing;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   const label = draft.label.trim() || hostOf(origins[0] ?? "");
@@ -87,6 +90,7 @@ export function LoginForm(props: {
   readonly change: (draft: LoginDraft) => void;
 }): React.ReactNode {
   const { draft, errors, idPrefix } = props;
+  const messages = useMessages(VAULT_MESSAGES);
   const [revealed, setRevealed] = React.useState(false);
   const firstOrigin = normalizeVaultOrigin(draft.origins[0] ?? "");
   const set = (patch: Partial<LoginDraft>): void =>
@@ -96,12 +100,12 @@ export function LoginForm(props: {
       {props.part === "sign_in" ? null : (
         <>
           <fieldset className="vault-field-group">
-            <legend>Websites</legend>
+            <legend>{messages.websites}</legend>
             {draft.origins.map((origin, index) => (
               <div className="vault-origin-row" key={index}>
                 <Field
                   id={`${idPrefix}-origin-${index}`}
-                  label={index === 0 ? "Website" : `Website ${index + 1}`}
+                  label={messages.numberedWebsite(index + 1)}
                   hiddenLabel
                   error={errors[`origin-${index}`]}
                 >
@@ -128,7 +132,7 @@ export function LoginForm(props: {
                   <button
                     type="button"
                     className="icon-button vault-origin-remove"
-                    aria-label={`Remove website ${index + 1}`}
+                    aria-label={messages.removeWebsite(index + 1)}
                     onClick={() =>
                       set({
                         origins: draft.origins.filter((_, at) => at !== index),
@@ -146,15 +150,15 @@ export function LoginForm(props: {
                 onClick={() => set({ origins: [...draft.origins, ""] })}
               >
                 <Plus size={16} aria-hidden="true" />
-                Add another website
+                {messages.addWebsite}
               </Button>
             ) : null}
           </fieldset>
           <Field
             id={`${idPrefix}-label`}
-            label="Name"
+            label={messages.name}
             optional
-            hint="Leave it empty to use the website."
+            hint={messages.nameFromWebsite}
             error={errors.label}
           >
             {(a11y) => (
@@ -175,7 +179,7 @@ export function LoginForm(props: {
         <>
           <Field
             id={`${idPrefix}-username`}
-            label="Username or email"
+            label={messages.usernameOrEmail}
             error={errors.username}
           >
             {(a11y) => (
@@ -194,7 +198,7 @@ export function LoginForm(props: {
           </Field>
           <Field
             id={`${idPrefix}-password`}
-            label="Password"
+            label={messages.password}
             error={errors.password}
           >
             {(a11y) => (
@@ -214,7 +218,9 @@ export function LoginForm(props: {
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={revealed ? "Hide password" : "Show password"}
+                  aria-label={
+                    revealed ? messages.hidePassword : messages.showPassword
+                  }
                   aria-pressed={revealed}
                   onClick={() => setRevealed(!revealed)}
                 >
@@ -228,10 +234,10 @@ export function LoginForm(props: {
             )}
           </Field>
           <p className="vault-secret-note">
-            Never shown to agents.{" "}
-            {firstOrigin === null
-              ? "Only filled on the websites above."
-              : `Only filled on ${hostOf(firstOrigin)}${draft.origins.filter((o) => o.trim() !== "").length > 1 ? " and the other websites" : ""}.`}
+            {messages.formSecretNote(
+              firstOrigin === null ? null : hostOf(firstOrigin),
+              draft.origins.filter((o) => o.trim() !== "").length > 1,
+            )}
           </p>
         </>
       )}
@@ -293,15 +299,16 @@ export function contactDraftOf(item: ContactView): ContactDraft {
 
 export function checkContactDraft(
   draft: ContactDraft,
+  messages: VaultMessages,
 ): Checked<Readonly<{ label: string; contact: VaultContact }>> {
   const errors: Record<string, string> = {};
   const label = draft.label.trim();
   const fullName = draft.fullName.trim();
-  if (label === "") errors.label = "Enter a name, such as Shop or Head office.";
-  if (fullName === "") errors.fullName = "Enter the full name.";
+  if (label === "") errors.label = messages.labelMissing;
+  if (fullName === "") errors.fullName = messages.fullNameMissing;
   const email = optional(draft.email);
   if (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    errors.email = "Enter an email address, such as name@example.com.";
+    errors.email = messages.emailInvalid;
   const addressParts = [
     draft.line1,
     draft.line2,
@@ -312,9 +319,9 @@ export function checkContactDraft(
   ];
   const hasAddress = addressParts.some((part) => part.trim() !== "");
   if (hasAddress) {
-    if (draft.line1.trim() === "") errors.line1 = "Enter the street address.";
-    if (draft.city.trim() === "") errors.city = "Enter the city.";
-    if (draft.country === "") errors.country = "Choose the country.";
+    if (draft.line1.trim() === "") errors.line1 = messages.line1Missing;
+    if (draft.city.trim() === "") errors.city = messages.cityMissing;
+    if (draft.country === "") errors.country = messages.countryMissing;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
@@ -369,18 +376,26 @@ const COUNTRY_CODES = [
   "CH",
 ] as const;
 
+/** The country's name in the Portal's language: "Japan" or "日本". */
 export function countryName(code: string): string {
   try {
-    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+    return (
+      new Intl.DisplayNames([portalLocale()], { type: "region" }).of(code) ??
+      code
+    );
   } catch {
     return code;
   }
 }
 
-const COUNTRY_ITEMS: readonly Readonly<{ value: string; label: string }>[] = [
-  { value: "", label: "Choose a country" },
-  ...COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code) })),
-];
+function countryItems(
+  messages: VaultMessages,
+): readonly Readonly<{ value: string; label: string }>[] {
+  return [
+    { value: "", label: messages.chooseCountry },
+    ...COUNTRY_CODES.map((code) => ({ value: code, label: countryName(code) })),
+  ];
+}
 
 export function ContactForm(props: {
   readonly idPrefix: string;
@@ -389,6 +404,8 @@ export function ContactForm(props: {
   readonly change: (draft: ContactDraft) => void;
 }): React.ReactNode {
   const { draft, errors, idPrefix } = props;
+  const messages = useMessages(VAULT_MESSAGES);
+  const countries = React.useMemo(() => countryItems(messages), [messages]);
   const text = (
     key: Exclude<keyof ContactDraft, "country">,
     label: string,
@@ -425,46 +442,59 @@ export function ContactForm(props: {
   return (
     <div className="vault-form-fields">
       <fieldset className="vault-field-group">
-        <legend className="visually-hidden">Identity</legend>
-        {text("label", "Name", {
-          hint: "Such as Shop or Head office.",
+        <legend className="visually-hidden">{messages.identity}</legend>
+        {text("label", messages.name, {
+          hint: messages.nameExample,
           maxLength: 80,
         })}
-        {text("fullName", "Full name", { maxLength: 120 })}
-        {text("company", "Company", { optional: true, maxLength: 120 })}
+        {text("fullName", messages.contact.fullName, { maxLength: 120 })}
+        {text("company", messages.contact.company, {
+          optional: true,
+          maxLength: 120,
+        })}
       </fieldset>
       <fieldset className="vault-field-group">
-        <legend className="visually-hidden">Contact details</legend>
-        {text("email", "Email", {
+        <legend className="visually-hidden">{messages.contactDetails}</legend>
+        {text("email", messages.contact.email, {
           optional: true,
           maxLength: 254,
           type: "email",
         })}
-        {text("phone", "Phone", { optional: true, maxLength: 40, type: "tel" })}
+        {text("phone", messages.contact.phone, {
+          optional: true,
+          maxLength: 40,
+          type: "tel",
+        })}
       </fieldset>
       <fieldset className="vault-field-group">
         <legend>
-          Address <span className="vault-optional">Optional</span>
+          {messages.contact.address} <OptionalMark />
         </legend>
-        {text("line1", "Street address", { maxLength: 200 })}
-        {text("line2", "Address line 2", { optional: true, maxLength: 200 })}
+        {text("line1", messages.streetAddress, { maxLength: 200 })}
+        {text("line2", messages.addressLine2, {
+          optional: true,
+          maxLength: 200,
+        })}
         <div className="vault-field-pair">
-          {text("city", "City", { maxLength: 120 })}
-          {text("region", "State or prefecture", {
+          {text("city", messages.city, { maxLength: 120 })}
+          {text("region", messages.region, {
             optional: true,
             maxLength: 120,
           })}
         </div>
         <div className="vault-field-pair">
-          {text("postalCode", "Postal code", { optional: true, maxLength: 20 })}
+          {text("postalCode", messages.postalCode, {
+            optional: true,
+            maxLength: 20,
+          })}
           <Field
             id={`${idPrefix}-country`}
-            label="Country"
+            label={messages.country}
             error={errors.country}
           >
             {(a11y) => (
               <Select.Root
-                items={COUNTRY_ITEMS}
+                items={countries}
                 value={draft.country}
                 onValueChange={(country) => {
                   if (country !== null) props.change({ ...draft, country });
@@ -474,7 +504,7 @@ export function ContactForm(props: {
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {COUNTRY_ITEMS.map((country) => (
+                  {countries.map((country) => (
                     <Select.Item key={country.value} value={country.value}>
                       {country.label}
                     </Select.Item>
@@ -485,9 +515,9 @@ export function ContactForm(props: {
           </Field>
         </div>
       </fieldset>
-      {text("taxRegistrationNumber", "Tax or invoice registration number", {
+      {text("taxRegistrationNumber", messages.contact.taxRegistrationNumber, {
         optional: true,
-        hint: "Such as T1234567890123.",
+        hint: messages.taxExample,
         maxLength: 40,
       })}
     </div>
@@ -522,9 +552,7 @@ function Field(props: {
         className={props.hiddenLabel ? "visually-hidden" : undefined}
       >
         {props.label}
-        {props.optional ? (
-          <span className="vault-optional">Optional</span>
-        ) : null}
+        {props.optional ? <OptionalMark /> : null}
       </label>
       {props.hint === undefined ? null : (
         <p className="vault-field-hint" id={hintId}>
@@ -542,6 +570,12 @@ function Field(props: {
       )}
     </div>
   );
+}
+
+/** The quiet "Optional" beside a field's label. */
+function OptionalMark(): React.ReactNode {
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  return <span className="vault-optional">{shared.optional}</span>;
 }
 
 function optional(value: string): string | null {

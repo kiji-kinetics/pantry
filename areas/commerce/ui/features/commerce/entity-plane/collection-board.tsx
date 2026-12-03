@@ -13,6 +13,8 @@ import {
   permissionRequiredOf,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-required-prompt";
 import { Notice, StatusChip } from "@kiji-kinetics/ui/page-components";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   CommerceCollectionRow,
   CommercePublishedCollectionModel,
@@ -60,32 +62,35 @@ import {
   incrementCommerceRefreshRevision,
   unchangedCommerceWatchCleanup,
 } from "./entity-plane-shared";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+  type EntityPlaneText,
+} from "./entity-plane-messages";
+import { commerceCollectionName, commerceOptionLabel } from "./presentation";
 
 export function renderCommerceCollectionBoard(
   model: CommercePublishedCollectionModel,
   resourceHref: CommerceEntityPlaneRouteProps["resourceHref"],
   interaction: CommerceBoardInteraction,
 ): React.ReactNode {
+  const text = entityPlaneText().board;
   const board = model.board;
   if (board === null)
-    return (
-      <p className="empty-state commerce-empty">
-        This published view has no board configuration.
-      </p>
-    );
+    return <p className="empty-state commerce-empty">{text.noConfiguration}</p>;
   const laneOptions = commerceBoardLaneOptions(model);
   if (laneOptions.length === 0)
-    return (
-      <p className="empty-state commerce-empty">
-        This board lane is not a published status field.
-      </p>
-    );
+    return <p className="empty-state commerce-empty">{text.laneNotStatus}</p>;
   const cardAttributeIds = board.configuration.cardAttributeIds;
   return (
     <>
       <CommerceBoardPresence model={model} interaction={interaction} />
       <CommerceBoardList
-        label={model.view?.name ?? "Commerce board"}
+        label={
+          model.view === null
+            ? text.fallbackLabel
+            : commerceCollectionName(String(model.view.viewId), model.view.name)
+        }
         lanes={laneOptions.map(commerceBoardListLane)}
         rows={laneOptions.flatMap(
           commerceBoardListRows.bind(
@@ -193,7 +198,11 @@ function renderCommerceBoardEntryDrawer(
           row.entity.displayName,
         )}
       >
-        <Select.Trigger aria-label={`Move ${row.entity.displayName} to lane`}>
+        <Select.Trigger
+          aria-label={entityPlaneText().board.moveToLane(
+            row.entity.displayName,
+          )}
+        >
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>{laneOptions.map(renderCommerceBoardLaneOption)}</Select.Popup>
@@ -245,6 +254,7 @@ function CommerceBoardPresence(
     interaction: CommerceBoardInteraction;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).board;
   const [entries, setEntries] = React.useState<
     readonly CommerceBoardPresenceEntry[]
   >([]);
@@ -266,9 +276,12 @@ function CommerceBoardPresence(
   if (props.interaction.presence === undefined || entries.length === 0)
     return null;
   return (
-    <aside className="commerce-board-presence" aria-label="Connected operators">
-      <span>Connected</span>
-      <ul>{entries.map(renderCommerceBoardPresenceEntry)}</ul>
+    <aside
+      className="commerce-board-presence"
+      aria-label={text.connectedOperators}
+    >
+      <span>{text.connected}</span>
+      <ul>{entries.map(renderCommerceBoardPresenceEntry.bind(null, text))}</ul>
     </aside>
   );
 }
@@ -385,10 +398,11 @@ function commerceBoardDragPreview(
 }
 
 function renderCommerceBoardPresenceEntry(
+  text: EntityPlaneText["board"],
   entry: CommerceBoardPresenceEntry,
 ): React.ReactNode {
   const activity =
-    entry.dragPreview.kind === "moving" ? "changing a lane" : "viewing";
+    entry.dragPreview.kind === "moving" ? text.changingLane : text.viewing;
   return (
     <li key={entry.userId}>
       <span aria-hidden="true">
@@ -415,7 +429,7 @@ function commerceStatusOptionLabel(
   );
   if (definition?.definition.kind.kind !== "status") return statusOptionId;
   for (const option of definition.definition.kind.options) {
-    if (option.id === statusOptionId) return option.label;
+    if (option.id === statusOptionId) return commerceOptionLabel(option);
   }
   return statusOptionId;
 }
@@ -516,7 +530,7 @@ async function moveCommerceListEntryStatus(
     switch (outcome.kind) {
       case "executed":
         interaction.setIntent({ kind: "saved", label, desiredStatusLabel });
-        toast.success(`${label} moved to ${desiredStatusLabel}.`);
+        toast.success(entityPlaneText().board.moved(label, desiredStatusLabel));
         interaction.refresh(incrementCommerceRefreshRevision);
         return;
       case "approval_requested":
@@ -556,15 +570,16 @@ async function moveCommerceListEntryStatus(
       return;
     }
     const permission = permissionRequiredOf(error);
+    const text = entityPlaneText().board;
     interaction.setIntent({
       kind: "failed",
       ...intent,
       message:
         permission !== null
-          ? `Moving ${label} needs a permission that was not allowed.`
+          ? text.movingNeedsPermission(label)
           : error instanceof Error
             ? error.message
-            : "The list entry could not be changed.",
+            : text.notChanged,
       permission,
     });
   }
@@ -575,85 +590,76 @@ export function renderCommerceListEntryStatusIntent(
   interaction: CommerceBoardInteraction,
 ): React.ReactNode {
   const intent = interaction.intent;
+  const { sentences, board: text } = entityPlaneText();
   if (intent.kind === "approval_requested") {
     return (
       <Notice tone="neutral" announcement="none">
-        Approval requested for {intent.label} to change to{" "}
-        {intent.desiredStatusLabel}. Review the change in Operations. The
-        connected commerce system has not changed.
+        {sentences(
+          text.approvalRequested(intent.label, intent.desiredStatusLabel),
+          text.reviewInOperations,
+        )}
       </Notice>
     );
   }
+  if (intent.kind !== "stale" && intent.kind !== "failed") return null;
+  const retry = retryCommerceListEntryStatus.bind(null, model, interaction);
+  const actions = renderCommerceIntentActions(
+    text.retry,
+    retry,
+    text.discard,
+    discardCommerceListEntryStatus.bind(null, interaction),
+  );
   if (intent.kind === "stale") {
     return (
       <Notice tone="warning" announcement="none">
-        {intent.label} changed in another session. Review its latest values,
-        then retry the change to {intent.desiredStatusLabel}.
-        <span className="commerce-board-intent-actions">
-          <button
-            type="button"
-            onClick={retryCommerceListEntryStatus.bind(
-              null,
-              model,
-              interaction,
-            )}
-          >
-            Retry change
-          </button>
-          <button
-            type="button"
-            onClick={discardCommerceListEntryStatus.bind(null, interaction)}
-          >
-            Discard change
-          </button>
-        </span>
-      </Notice>
-    );
-  }
-  if (intent.kind === "failed") {
-    return (
-      <Notice tone="warning" announcement="none">
-        {intent.message}
-        {intent.permission != null && (
-          <PermissionRequiredPrompt
-            organisationId={interaction.organisationId}
-            permission={intent.permission}
-            action={`Moving ${intent.label}`}
-            grantScope="for this entry only"
-            onAllowed={retryCommerceListEntryStatus.bind(
-              null,
-              model,
-              interaction,
-            )}
-            onClose={closeCommerceListEntryPermission.bind(
-              null,
-              interaction,
-              intent,
-            )}
-          />
+        {sentences(
+          text.changedElsewhere(intent.label),
+          text.reviewAndRetry(intent.desiredStatusLabel),
         )}
-        <span className="commerce-board-intent-actions">
-          <button
-            type="button"
-            onClick={retryCommerceListEntryStatus.bind(
-              null,
-              model,
-              interaction,
-            )}
-          >
-            Retry change
-          </button>
-          <button
-            type="button"
-            onClick={discardCommerceListEntryStatus.bind(null, interaction)}
-          >
-            Discard change
-          </button>
-        </span>
+        {actions}
       </Notice>
     );
   }
-  return null;
+  return (
+    <Notice tone="warning" announcement="none">
+      {intent.message}
+      {intent.permission != null && (
+        <PermissionRequiredPrompt
+          organisationId={interaction.organisationId}
+          permission={intent.permission}
+          action={text.moving(intent.label)}
+          grantScope={entityPlaneText().forThisEntry}
+          onAllowed={retry}
+          language={portalLanguage()}
+          onClose={closeCommerceListEntryPermission.bind(
+            null,
+            interaction,
+            intent,
+          )}
+        />
+      )}
+      {actions}
+    </Notice>
+  );
+}
+
+/** The two buttons of a change that did not apply: try it again, or drop it. */
+export function renderCommerceIntentActions(
+  retryLabel: string,
+  retry: () => void,
+  discardLabel: string,
+  discard: () => void,
+): React.ReactNode {
+  return (
+    <span className="commerce-board-intent-actions">
+      <button type="button" onClick={retry}>
+        {retryLabel}
+      </button>
+      <button type="button" onClick={discard}>
+        {discardLabel}
+      </button>
+    </span>
+  );
 }
 
 function retryCommerceListEntryStatus(
@@ -671,7 +677,7 @@ function retryCommerceListEntryStatus(
     interaction.setIntent({
       ...intent,
       kind: "failed",
-      message: "This list entry is no longer available.",
+      message: entityPlaneText().board.entryGone,
     });
     return;
   }
@@ -703,19 +709,23 @@ function closeCommerceListEntryPermission(
 export function commerceListEntryStatusAnnouncement(
   intent: CommerceBoardMoveIntent,
 ): string {
+  const { sentences, board: text } = entityPlaneText();
   switch (intent.kind) {
     case "idle":
       return "";
     case "saved":
-      return `${intent.label} changed to ${intent.desiredStatusLabel}.`;
+      return text.changed(intent.label, intent.desiredStatusLabel);
     case "dragging":
-      return `Moving ${intent.label}. Choose a destination lane.`;
+      return text.chooseLane(intent.label);
     case "saving":
-      return `Changing ${intent.label} to ${intent.desiredStatusLabel}.`;
+      return text.changing(intent.label, intent.desiredStatusLabel);
     case "approval_requested":
-      return `Approval requested for ${intent.label} to change to ${intent.desiredStatusLabel}.`;
+      return text.approvalRequested(intent.label, intent.desiredStatusLabel);
     case "stale":
-      return `${intent.label} changed in another session. The intended change to ${intent.desiredStatusLabel} is preserved.`;
+      return sentences(
+        text.changedElsewhere(intent.label),
+        text.changePreserved(intent.desiredStatusLabel),
+      );
     case "failed":
       return intent.message;
     default:

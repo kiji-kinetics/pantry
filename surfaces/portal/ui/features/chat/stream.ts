@@ -4,6 +4,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import { parseChatStreamRecord } from "@kiji-kinetics/control-api/portal/chat-stream";
 import { controlStream } from "@kiji-kinetics/control/portal/control-client";
+import { chatText } from "./chat-messages";
 
 export type { PortalChatStreamRecord as ChatStreamRecord } from "@kiji-kinetics/contracts";
 
@@ -26,8 +27,7 @@ export async function readChatStream(input: {
   );
   if (!response.ok) throw await streamResponseError(response);
   const reader = response.body?.getReader();
-  if (reader === undefined)
-    throw new Error("The response stream is unavailable.");
+  if (reader === undefined) throw new Error(chatText().parts.streamUnavailable);
   const decoder = new TextDecoder();
   let buffer = "";
   try {
@@ -37,7 +37,7 @@ export async function readChatStream(input: {
       const consumed = consumeLines(buffer, input.accept);
       buffer = consumed.remaining;
       if (consumed.terminal !== null) return consumed.terminal;
-      if (chunk.done) throw new Error("The response stream ended early.");
+      if (chunk.done) throw new Error(chatText().parts.streamEndedEarly);
     }
   } finally {
     reader.releaseLock();
@@ -80,7 +80,5 @@ async function streamResponseError(response: Response): Promise<Error> {
   } catch {
     // Fall through to the status-based message.
   }
-  return new Error(
-    `The response stream could not open (HTTP ${response.status}).`,
-  );
+  return new Error(chatText().parts.streamOpenFailed(response.status));
 }

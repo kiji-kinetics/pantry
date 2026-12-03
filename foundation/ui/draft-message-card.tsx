@@ -1,7 +1,66 @@
 import React from "react";
 import { ChevronDown, LoaderCircle, ShieldCheck } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "./common-messages";
+import { useMessages } from "./language";
+import { portalLanguage } from "./language-state";
 import "./draft-message-card.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    changedWhileEditing:
+      "This draft changed while you edited it. Copy your words, select Cancel, and edit the new version.",
+    stepFailed: "This step did not finish. Try again.",
+    message: "Message",
+    saveChanges: "Save changes",
+    send: "Send",
+    edit: "Edit",
+    discard: "Discard",
+    needsApproval: "Needs your approval",
+    loading: "Loading the draft…",
+    showLess: "Show less",
+    showMore: "Show more",
+    status: {
+      discardPending: "Discarding",
+      loading: "Preparing",
+      sending: "Sending",
+      ready: "Ready to send",
+      waiting: "Waiting for approval",
+      sent: "Sent",
+      discarded: "Discarded",
+      expired: "Expired",
+      unconfirmed: "Not confirmed",
+    },
+  },
+  ja: {
+    changedWhileEditing:
+      "編集中に、この下書きが変更されました。入力した文をコピーしてから「キャンセル」を選び、新しい版を編集してください。",
+    stepFailed: "この操作は完了しませんでした。もう一度お試しください。",
+    message: "メッセージ",
+    saveChanges: "変更を保存",
+    send: "送信",
+    edit: "編集",
+    discard: "破棄",
+    needsApproval: "あなたの承認が必要です",
+    loading: "下書きを読み込んでいます…",
+    showLess: "折りたたむ",
+    showMore: "続きを表示",
+    status: {
+      discardPending: "破棄中",
+      loading: "準備中",
+      sending: "送信中",
+      ready: "送信できます",
+      waiting: "承認待ち",
+      sent: "送信済み",
+      discarded: "破棄済み",
+      expired: "期限切れ",
+      unconfirmed: "未確認",
+    },
+  },
+});
+
+type DraftMessages = (typeof MESSAGES)["en"];
 
 export type DraftMessageField = {
   readonly label: string;
@@ -83,7 +142,7 @@ type Pending = "send" | "discard" | "save" | null;
 
 /** Someone saved a new version of the draft while this person edited it. */
 async function draftChangedWhileEditing(): Promise<string> {
-  return "This draft changed while you edited it. Copy your words, select Cancel, and edit the new version.";
+  return MESSAGES[portalLanguage()].changedWhileEditing;
 }
 
 /**
@@ -97,6 +156,8 @@ export function DraftMessageCard(
 ): React.ReactNode {
   const titleId = React.useId();
   const errorId = React.useId();
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   const [pending, setPending] = React.useState<Pending>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<string | null>(null);
@@ -160,7 +221,7 @@ export function DraftMessageCard(
       setError(
         caught instanceof Error && caught.message.length > 0
           ? caught.message
-          : "This step did not finish. Try again.",
+          : messages.stepFailed,
       );
     } finally {
       setPending(null);
@@ -189,7 +250,7 @@ export function DraftMessageCard(
         </h3>
         <span className="draft-message-status" role="status">
           <span className="draft-message-dot" aria-hidden="true" />
-          {statusLabel(props.status, pending)}
+          {statusLabel(messages, common, props.status, pending)}
         </span>
       </header>
       <div className="draft-message-sheet">
@@ -214,7 +275,7 @@ export function DraftMessageCard(
             }}
           >
             <label className="visually-hidden" htmlFor={`${titleId}-body`}>
-              Message
+              {messages.message}
             </label>
             <textarea
               ref={editor}
@@ -238,7 +299,7 @@ export function DraftMessageCard(
                   setError(null);
                 }}
               >
-                Cancel
+                {common.cancel}
               </button>
               <button
                 type="submit"
@@ -253,7 +314,7 @@ export function DraftMessageCard(
                     aria-hidden="true"
                   />
                 ) : null}
-                Save changes
+                {messages.saveChanges}
               </button>
             </div>
           </form>
@@ -308,7 +369,7 @@ export function DraftMessageCard(
                 aria-hidden="true"
               />
             ) : null}
-            {decision.sendLabel ?? "Send"}
+            {decision.sendLabel ?? messages.send}
           </button>
           {props.edit !== null && props.body !== null ? (
             <button
@@ -321,7 +382,7 @@ export function DraftMessageCard(
                 if (!busy) startEditing();
               }}
             >
-              Edit
+              {messages.edit}
             </button>
           ) : null}
           <button
@@ -338,11 +399,11 @@ export function DraftMessageCard(
                 aria-hidden="true"
               />
             ) : null}
-            {decision.discardLabel ?? "Discard"}
+            {decision.discardLabel ?? messages.discard}
           </button>
           <span className="draft-message-approval">
             <ShieldCheck size={14} aria-hidden="true" />
-            Needs your approval
+            {messages.needsApproval}
           </span>
         </div>
       )}
@@ -399,6 +460,7 @@ function DraftBody(
 ): React.ReactNode {
   const ref = React.useRef<HTMLDivElement>(null);
   const bodyId = React.useId();
+  const messages = useMessages(MESSAGES);
   const [expanded, setExpanded] = React.useState(false);
   const [overflows, setOverflows] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -414,7 +476,7 @@ function DraftBody(
   if (props.body === null) {
     return props.loading ? (
       <p className="draft-message-body" data-placeholder="">
-        Loading the draft…
+        {messages.loading}
       </p>
     ) : null;
   }
@@ -437,7 +499,7 @@ function DraftBody(
           aria-controls={bodyId}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? "Show less" : "Show more"}
+          {expanded ? messages.showLess : messages.showMore}
           <ChevronDown size={14} aria-hidden="true" />
         </button>
       ) : null}
@@ -445,28 +507,26 @@ function DraftBody(
   );
 }
 
-function statusLabel(status: DraftMessageStatus, pending: Pending): string {
-  if (pending === "send") return "Sending";
-  if (pending === "discard") return "Discarding";
+function statusLabel(
+  messages: DraftMessages,
+  common: (typeof COMMON_MESSAGES)["en"],
+  status: DraftMessageStatus,
+  pending: Pending,
+): string {
+  if (pending === "send") return messages.status.sending;
+  if (pending === "discard") return messages.status.discardPending;
   switch (status.kind) {
     case "loading":
-      return "Preparing";
     case "sending":
-      return "Sending";
     case "ready":
-      return "Ready to send";
     case "waiting":
-      return "Waiting for approval";
     case "sent":
-      return "Sent";
     case "discarded":
-      return "Discarded";
     case "expired":
-      return "Expired";
-    case "unavailable":
-      return "Unavailable";
     case "unconfirmed":
-      return "Not confirmed";
+      return messages.status[status.kind];
+    case "unavailable":
+      return common.unavailable;
     default:
       return assertNever(status, "Unknown draft status");
   }

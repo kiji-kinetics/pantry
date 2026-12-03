@@ -354,6 +354,7 @@ async function mountAutomaticContext() {
               React.createElement(
                 BakeryWorkspaceReveal,
                 {
+                  language: "en",
                   organisationId,
                   chatOpen: true,
                   currentPageIsBakery: false,

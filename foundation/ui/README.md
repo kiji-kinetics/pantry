@@ -117,8 +117,20 @@ const messages = useMessages(MESSAGES);
   `portalLanguage()` and `portalLocale()` from `language-state.ts`; pass
   `portalLocale()` to each `Intl` call that the person reads. The formatters of
   `formatting.ts` already follow the language.
-- `page-names.ts` names the pages, the sidebar entries and their groups in
-  Japanese. A new page needs its Japanese name there.
+- `page-names.ts` names the pages, the sidebar entries, their groups and the
+  surface areas (`workspaceAreaLabel`) in Japanese. A new page needs its
+  Japanese name there.
+- A function or a prop that words text takes a required `language`. A contract
+  file takes it from its caller; it imports no more of `foundation/ui`.
+- A fixed value from the server (a status, a unit, a reason) gets its label
+  from a client catalogue keyed by the value, with the server's label as the
+  fallback.
+- `common-messages.ts` holds the words that several shared parts show:
+  Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
+  step. Use it before you add one of these words to a catalogue.
+- The words of a timeline follow the language: `periodWords` gives "this
+  week" or "今週", a noun that a Japanese sentence follows with "の", and
+  `duration` gives "12 min" or "12分".
 - `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
   account menu.
 

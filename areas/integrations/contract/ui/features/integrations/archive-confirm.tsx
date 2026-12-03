@@ -1,9 +1,5 @@
 import React from "react";
-import {
-  DEFAULT_LANGUAGE,
-  defineMessages,
-  type Language,
-} from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 const MESSAGES = defineMessages({
   en: {
@@ -37,9 +33,9 @@ export function ArchiveConfirm(props: {
    * The language of the text: the caller passes `useLanguage()`. A contract
    * reads no Portal state, so the component does not read it itself.
    */
-  readonly language?: Language;
+  readonly language: Language;
 }): React.ReactNode {
-  const messages = MESSAGES[props.language ?? DEFAULT_LANGUAGE];
+  const messages = MESSAGES[props.language];
   const [open, setOpen] = React.useState(false);
   const [typed, setTyped] = React.useState("");
   const trigger = React.useRef<HTMLButtonElement>(null);
