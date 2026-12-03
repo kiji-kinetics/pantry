@@ -33,6 +33,12 @@ import {
   catalogName,
   type CatalogSection,
 } from "../workflow-catalog";
+import { FactoryComparison } from "../../production-run/factory-comparison";
+import {
+  RecipeFilePicker,
+  RecipeSetup,
+  type FloorRecipes,
+} from "../recipe-setup";
 import "./workflow-dock.css";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
@@ -181,33 +187,64 @@ type WorkflowStepContext = Readonly<{
   actions: Pick<WorkflowSimulatorActions, "observeOperation">;
 }>;
 
+/** What the panel shows beside the catalog: the shift's steps or a setup. */
+export type WorkflowDockDetail = "steps" | CatalogSection;
+
 type WorkflowProps = WorkflowStepContext &
   Readonly<{
     connection: SimulatorConnection;
     actions: Pick<WorkflowSimulatorActions, "closeDock">;
     open: boolean;
-    subview: "catalog" | "steps";
-    onSubviewChange(subview: "catalog" | "steps"): void;
+    page: "catalog" | "detail";
+    detail: WorkflowDockDetail;
+    /**
+     * False while a production shows: its own panel then holds the setups
+     * and the file field, and the page must not hold them two times.
+     */
+    live: boolean;
+    showCatalog(): void;
+    showSteps(): void;
     openCatalogSection(section: CatalogSection): void;
     selectBatch: WorkflowSimulatorActions["select"];
+    setup: Omit<React.ComponentProps<typeof RecipeSetup>, "section">;
+    floor: Pick<
+      FloorRecipes,
+      "comparisons" | "captureComparison" | "clearComparisons"
+    >;
+    fileNotice: string;
+    openFile(event: React.ChangeEvent<HTMLInputElement>): void;
   }>;
 
 /**
- * The Workflow panel of the floor plan: the catalog, and the steps of the
- * Financier morning shift with its vitrine and its mass balance.
+ * The Recipes panel of the floor plan: the catalog with its file field, the
+ * setup of one recipe, and the steps of the Financier morning shift with its
+ * vitrine and its mass balance. The floor stays in view behind each of them.
  */
 export function WorkflowDock(props: WorkflowProps): React.ReactNode {
   // A loaded procedure opens on its steps; Back still returns to the catalog.
-  const depth = props.subview === "steps" ? 1 : 0;
+  const depth = props.page === "detail" ? 1 : 0;
   const open = props.openCatalogSection;
   const messages = useMessages(MESSAGES);
   const language = useLanguage();
+  // The list keeps its place: a person who goes back finds the same rows.
+  const panel = React.useRef<HTMLElement>(null);
+  const listScroll = React.useRef(0);
+  const keepListScroll = (event: React.UIEvent<HTMLElement>): void => {
+    if (depth === 0) listScroll.current = event.currentTarget.scrollTop;
+  };
+  // A closed panel loses its scroll place, so an open panel gets it again.
+  React.useLayoutEffect(() => {
+    if (props.open && panel.current !== null)
+      panel.current.scrollTop = depth === 0 ? listScroll.current : 0;
+  }, [depth, props.detail, props.open]);
   return (
     <section
       id="workflow-dock-workflow"
+      ref={panel}
       className="workflow-dock workflow-dock-left workflow-overview"
       hidden={!props.open}
       aria-label={messages.workflow}
+      onScroll={keepListScroll}
     >
       <DockHeader
         id="workflow-heading-Workflow"
@@ -238,7 +275,7 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
                 })),
                 {
                   id: "financier-morning",
-                  open: props.onSubviewChange.bind(null, "steps"),
+                  open: props.showSteps,
                 },
                 {
                   id: "active-production",
@@ -255,40 +292,78 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
                   : []),
               ]}
             />
+            {props.live && (
+              <>
+                {props.floor.comparisons.length > 0 && (
+                  <FactoryComparison
+                    results={props.floor.comparisons}
+                    current={null}
+                    capture={props.floor.captureComparison}
+                    clear={props.floor.clearComparisons}
+                  />
+                )}
+                <RecipeFilePicker disabled={false} onChange={props.openFile} />
+                <p className="workflow-catalog-file-notice" role="status">
+                  {props.fileNotice}
+                </p>
+              </>
+            )}
           </div>
-          <div className="production-menu-page" data-active={depth === 1}>
+          <div
+            className="production-menu-page"
+            data-active={depth === 1}
+            data-detail={props.detail}
+          >
             <div className="production-section-header">
               <button
                 type="button"
                 className="production-menu-back"
-                onClick={props.onSubviewChange.bind(null, "catalog")}
+                onClick={props.showCatalog}
               >
                 {messages.back}
               </button>
-              <h3>{catalogName("financier-morning", language)}</h3>
+              <h3>
+                {catalogName(
+                  props.detail === "steps" ? "financier-morning" : props.detail,
+                  language,
+                )}
+              </h3>
             </div>
-            <SegmentedControl
-              ariaLabel={messages.selectBatch}
-              value={workflowBatch(props.state)}
-              options={scheduleForVariant(
-                props.state.shift,
-                props.state.variant,
-              ).batches.map((batch) => ({
-                value: batch.id,
-                label: batchName({ unit: "batch" }, batch.id),
-                onSelect: props.selectBatch.bind(null, {
-                  kind: "batch",
-                  id: batch.id,
-                }),
-              }))}
-            />
-            <ol className="workflow-step-list">
-              {financierOperations.map(
-                renderWorkflowStep.bind(null, props, messages),
-              )}
-            </ol>
-            <VitrineStock state={props.state} />
-            <MassBalance />
+            {props.detail === "steps" ? (
+              <>
+                <SegmentedControl
+                  ariaLabel={messages.selectBatch}
+                  value={workflowBatch(props.state)}
+                  options={scheduleForVariant(
+                    props.state.shift,
+                    props.state.variant,
+                  ).batches.map((batch) => ({
+                    value: batch.id,
+                    label: batchName({ unit: "batch" }, batch.id),
+                    onSelect: props.selectBatch.bind(null, {
+                      kind: "batch",
+                      id: batch.id,
+                    }),
+                  }))}
+                />
+                <ol className="workflow-step-list">
+                  {financierOperations.map(
+                    renderWorkflowStep.bind(null, props, messages),
+                  )}
+                </ol>
+                <VitrineStock state={props.state} />
+                <MassBalance />
+              </>
+            ) : (
+              props.live && (
+                <div
+                  className="production-menu-subview recipe-setup"
+                  key={props.detail}
+                >
+                  <RecipeSetup section={props.detail} {...props.setup} />
+                </div>
+              )
+            )}
           </div>
         </div>
       </div>

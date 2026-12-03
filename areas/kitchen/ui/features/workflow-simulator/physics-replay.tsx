@@ -87,6 +87,7 @@ import {
 import { readExample } from "./rehearsal-examples";
 import "./physics-replay.css";
 import { ProductionWorkspace } from "./production-workspace";
+import type { FloorRecipes } from "./recipe-setup";
 import type { CatalogSection } from "./workflow-catalog";
 import type { ProductionSession } from "./production-session";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
@@ -333,6 +334,8 @@ type Props = Readonly<{
   browserNotice: string;
   browserJob: SimulatorState["browserJob"];
   browser: BrowserRunActions;
+  /** The floor's link to the production workspace: its recipe, its results. */
+  floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
   openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
@@ -560,7 +563,8 @@ export class PhysicsReplay extends React.Component<Props, State> {
     if (isSpannerRobot(value)) this.setState({ spannerRobot: value });
   }
 
-  private launchSpanner(launch: SpannerLaunchRequest): void {
+  /** Runs the oven and cobot rehearsal in the recording viewer. */
+  launchSpanner(launch: SpannerLaunchRequest): void {
     this.setState({
       spannerRobot: launch.robot,
       setupOpen: true,
@@ -890,6 +894,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           runSpanner={this.launchSpanner.bind(this)}
           persistentOvenVisible={this.props.browser.persistentOvenVisible}
           close={this.closeProduction.bind(this)}
+          floor={this.props.floor}
           initialCatalogSection={this.props.initialCatalogSection}
           openFinancierMorning={this.props.openFinancierMorning}
           returnToCatalog={this.props.returnToCatalog}

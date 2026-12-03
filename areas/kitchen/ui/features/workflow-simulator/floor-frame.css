@@ -363,6 +363,34 @@
   border-top: 0;
 }
 
+/* ---- The change of page ---- */
+/* A recipe view or a production takes the place of the floor with a short
+   fade. The setup of a recipe is in the Recipes panel, so this is the one
+   change of page between the list and a prepared recipe. */
+@media (prefers-reduced-motion: no-preference) {
+  .workflow-simulator > :is(.production-workspace, .persistent-production) {
+    animation: workflow-page-enter 180ms ease-out;
+  }
+}
+@keyframes workflow-page-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- The Recipes panel: a setup and the file field ---- */
+#workflow-dock-workflow .production-menu-subview {
+  padding-block-end: 8px;
+}
+.workflow-catalog-file-notice {
+  margin: 6px 2px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.workflow-catalog-file-notice:empty {
+  display: none;
+}
+
 /* ---- A phone ---- */
 /* A panel is a sheet from the foot of the page, over the run bar. The scene
    keeps the whole width, and the bars leave while a panel is open. */

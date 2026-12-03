@@ -55,14 +55,17 @@ type Prepared<Source> =
   | Readonly<{ ok: false; error: string }>;
 
 /**
- * Prepares the recipe of an author form. A refusal or an error returns its
- * reason; an author that closed meanwhile shows nothing.
+ * Prepares the recipe of an author form. The form is ready again after each
+ * result, because it can stay open behind the recipe view: with no notice
+ * after a recipe, and with the reason after a refusal or an error. An author
+ * that closed meanwhile shows nothing.
  */
 export async function prepareRecipe<Source>(
   author: Readonly<{
     mounted(): boolean;
+    /** The form takes input again and shows this notice. */
+    ready(notice: string): void;
     prepared(source: Source): void;
-    failed(notice: string): void;
   }>,
   prepare: () => Promise<Prepared<Source>>,
   fallback = RECIPE_MESSAGES[portalLanguage()].form.notPrepared,
@@ -73,13 +76,14 @@ export async function prepareRecipe<Source>(
       return;
     }
     if (result.ok) {
+      author.ready("");
       author.prepared(result.value);
     } else {
-      author.failed(result.error);
+      author.ready(result.error);
     }
   } catch (error) {
     if (author.mounted()) {
-      author.failed(errorMessage(error, fallback));
+      author.ready(errorMessage(error, fallback));
     }
   }
 }

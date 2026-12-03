@@ -1,22 +1,6 @@
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
-import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
-import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/financier-bake-recipe-author";
 import type { FinancierHandoffRecoveryPreset } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import { FinancierBatterRecipeAuthor } from "../production-run/financier-batter/financier-batter-recipe-author";
-import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/financier-pack-recipe-author";
-import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
-import { BakeryShiftAuthor } from "../production-run/bakery-shift-author";
-import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
-import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
-import { BlackSesameRecipeAuthor } from "../production-run/black-sesame-recipe-author";
-import { BlackSesameCobotRecipeAuthor } from "../production-run/black-sesame/black-sesame-cobot-recipe-author";
-import { GingerTeaRecipeAuthor } from "../production-run/ginger-tea-recipe-author";
-import { GingerMilkTeaRecipeAuthor } from "../production-run/ginger-milk-tea-recipe-author";
-import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-tea-cobot-recipe-author";
-import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
-import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
-import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { RECIPE_TASKS, WorkflowCatalog } from "./workflow-catalog";
 import {
   batchWorkerFlow,
@@ -26,7 +10,6 @@ import {
   shortStationName,
   stationWaitForStep,
 } from "./production-workspace-helpers";
-import { SiphonRecipeAuthor } from "../production-run/siphon/siphon-recipe-author";
 import { FactoryComparison } from "../production-run/factory-comparison";
 import { acceptedProductionResults } from "./production-draft";
 import React from "react";
@@ -67,6 +50,7 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
+import { RecipeFilePicker, RecipeSetup } from "./recipe-setup";
 
 const SURFACE_TEXT = defineMessages({
   en: {
@@ -81,21 +65,9 @@ const SURFACE_TEXT = defineMessages({
     browserExecution: "Browser execution",
     stop: "Stop simulation",
     runInBrowser: "Run in browser",
-    cafeRehearsals: "Café appliance rehearsals",
-    lineaHeading: "Linea Classic S · two groups",
-    lineaNote:
-      "Rehearse doses, cup handling and recovery with the shared Rust/MuJoCo runner. Physical values remain uncalibrated.",
-    openLinea: "Open Linea rehearsal",
-    eagleRehearsal: "Eagle One appliance rehearsal",
-    eagleHeading: "Eagle One · two groups",
-    eagleNote:
-      "Rehearse heating, extraction, guided portafilter handling and water-loss recovery. Save locally or to the current workspace.",
-    openEagle: "Open Eagle One rehearsal",
     rackHandoff: (batches: string) => `${batches} · rack handoff`,
     robotHandoffs: (batches: string, steps: number) =>
       `${batches} · ${steps} steps · robot handoffs`,
-    openFile: "Open recipe, oven route or saved production run",
-    openFileHint: "Import a .json definition or recorded run file",
     workflow: "Workflow",
     exportLegend: "Export",
     nativeOperation: "Native operation",
@@ -177,21 +149,9 @@ const SURFACE_TEXT = defineMessages({
     browserExecution: "ブラウザーでの実行",
     stop: "シミュレーションを停止",
     runInBrowser: "ブラウザーで実行",
-    cafeRehearsals: "カフェ機器のリハーサル",
-    lineaHeading: "Linea Classic S · 2グループ",
-    lineaNote:
-      "共有の Rust/MuJoCo ランナーで、粉量、カップの扱い、復旧をリハーサルします。物理値は未校正です。",
-    openLinea: "Linea のリハーサルを開く",
-    eagleRehearsal: "Eagle One のリハーサル",
-    eagleHeading: "Eagle One · 2グループ",
-    eagleNote:
-      "加熱、抽出、ガイド付きのポルタフィルター操作、水の損失からの復旧をリハーサルします。この端末か現在のワークスペースに保存します。",
-    openEagle: "Eagle One のリハーサルを開く",
     rackHandoff: (batches) => `${batches} · ラックへの引き渡し`,
     robotHandoffs: (batches, steps) =>
       `${batches} · ${steps}ステップ · ロボットへの引き渡し`,
-    openFile: "レシピ、オーブンのルート、保存した製造の実行を開く",
-    openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
     workflow: "ワークフロー",
     exportLegend: "書き出し",
     nativeOperation: "ネイティブ操作",
@@ -359,126 +319,20 @@ export const productionSurfaceViews = {
   },
 
   catalogSectionContent(this: ProductionWorkspace): React.ReactNode {
-    const text = surfaceText();
-    switch (this.state.catalogSection) {
-      case null:
-      case "active-production":
-      case "rehearsal-production":
-        return null;
-      case "spanner-oven-cobot":
-        return (
-          <SpannerOvenCobotAuthor
-            settings={this.props.settings}
-            procedure={this.props.procedure}
-            runInViewer={this.props.runSpanner}
-            preparedOven={this.showOven.bind(this)}
-          />
-        );
-      case "siphon":
-        return <SiphonRecipeAuthor prepared={this.showSiphon.bind(this)} />;
-      case "espresso":
-        return <EspressoRecipeAuthor prepared={this.showOven.bind(this)} />;
-      case "latte":
-        return <LatteRecipeAuthor prepared={this.showLatte.bind(this)} />;
-      case "black-sesame":
-        return (
-          <div className="production-subview-stack">
-            <BlackSesameCobotRecipeAuthor
-              prepared={this.showBlackSesame.bind(this)}
-            />
-            <BlackSesameRecipeAuthor prepared={this.showOven.bind(this)} />
-          </div>
-        );
-      case "ginger-tea":
-        return (
-          <div className="production-subview-stack">
-            <GingerTeaCobotRecipeAuthor
-              prepared={this.showGingerTea.bind(this)}
-            />
-            <GingerTeaRecipeAuthor prepared={this.showOven.bind(this)} />
-            <GingerMilkTeaRecipeAuthor prepared={this.showOven.bind(this)} />
-          </div>
-        );
-      case "financier-batter":
-        return (
-          <FinancierBatterRecipeAuthor
-            prepared={this.showFinancierBatter.bind(this)}
-          />
-        );
-      case "financier-bake":
-        return (
-          <FinancierBakeRecipeAuthor
-            prepared={this.showFinancierBake.bind(this)}
-          />
-        );
-      case "financier-pack":
-        return (
-          <FinancierPackRecipeAuthor
-            prepared={this.showFinancierPack.bind(this)}
-          />
-        );
-      case "pastry-bench":
-        return (
-          <PastryBenchRecipeAuthor prepared={this.showPastryBench.bind(this)} />
-        );
-      case "cafe-shift":
-        return (
-          <div className="production-subview-stack">
-            <BakeryShiftAuthor prepared={this.showOven.bind(this)} />
-            <CafeShiftRecipeAuthor prepared={this.showCafeShift.bind(this)} />
-            <ColdCellRouteAuthor prepared={this.showOven.bind(this)} />
-          </div>
-        );
-      case "pour-over":
-        return <PourOverRecipeAuthor prepared={this.showOven.bind(this)} />;
-      case "appliance-rehearsals":
-        return (
-          <div className="production-subview-stack">
-            <section aria-label={text.cafeRehearsals}>
-              <h3>{text.lineaHeading}</h3>
-              <p>{text.lineaNote}</p>
-              <a
-                href={
-                  this.props.connection.kind === "workspace"
-                    ? `/linea-rehearsal.html?organisation=${encodeURIComponent(this.props.connection.organisationId)}`
-                    : "/linea-rehearsal.html"
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {text.openLinea}
-              </a>
-            </section>
-            <section aria-label={text.eagleRehearsal}>
-              <h3>{text.eagleHeading}</h3>
-              <p>{text.eagleNote}</p>
-              <a
-                href={
-                  this.props.connection.kind === "workspace"
-                    ? `/eagle-rehearsal.html?organisation=${encodeURIComponent(this.props.connection.organisationId)}`
-                    : "/eagle-rehearsal.html"
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {text.openEagle}
-              </a>
-            </section>
-          </div>
-        );
-      case "shared-runs":
-        return this.props.connection.kind === "workspace" ? (
-          <WorkspaceRunsPanel
-            connection={this.props.connection}
-            kind="persistent-production"
-            source={null}
-            proposal={null}
-            saveStatus={this.props.persistentSaveStatus}
-            saveChanged={this.props.saveChanged}
-            open={this.openSharedProduction.bind(this)}
-          />
-        ) : null;
-    }
+    const section = this.state.catalogSection;
+    return section === null ? null : (
+      <RecipeSetup
+        section={section}
+        connection={this.props.connection}
+        settings={this.props.settings}
+        procedure={this.props.procedure}
+        persistentSaveStatus={this.props.persistentSaveStatus}
+        saveChanged={this.props.saveChanged}
+        prepared={this.showRecipe.bind(this)}
+        runSpanner={this.props.runSpanner}
+        openSharedRun={this.openSharedProduction.bind(this)}
+      />
+    );
   },
 
   catalogMenuList(this: ProductionWorkspace, data: Ready): React.ReactNode {
@@ -543,29 +397,21 @@ export const productionSurfaceViews = {
               : []),
           ]}
         />
-        {this.state.comparisons.length > 0 && (
+        {this.props.floor.comparisons.length > 0 && (
           <FactoryComparison
-            results={this.state.comparisons}
+            results={this.props.floor.comparisons}
             current={null}
-            capture={this.captureComparison.bind(this)}
-            clear={this.clearComparisons.bind(this)}
+            capture={this.props.floor.captureComparison}
+            clear={this.props.floor.clearComparisons}
           />
         )}
-        <label className="production-file-picker">
-          <span className="production-file-picker-title">{text.openFile}</span>
-          <span className="production-file-picker-hint">
-            {text.openFileHint}
-          </span>
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={
-              this.props.session.openingDefinition ||
-              this.props.session.savingDefinition
-            }
-            onChange={this.openOvenFile.bind(this)}
-          />
-        </label>
+        <RecipeFilePicker
+          disabled={
+            this.props.session.openingDefinition ||
+            this.props.session.savingDefinition
+          }
+          onChange={this.openOvenFile.bind(this)}
+        />
       </>
     );
   },

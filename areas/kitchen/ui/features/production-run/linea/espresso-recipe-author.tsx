@@ -84,8 +84,8 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
     await prepareRecipe<OvenRunSource>(
       {
         mounted: () => this.mounted,
+        ready: (notice) => this.setState({ kind: "editing", notice }),
         prepared: (source) => this.props.prepared(source),
-        failed: (notice) => this.setState({ kind: "editing", notice }),
       },
       () => {
         const espresso = {

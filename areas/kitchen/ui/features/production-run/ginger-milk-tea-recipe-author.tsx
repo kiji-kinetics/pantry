@@ -99,8 +99,8 @@ export class GingerMilkTeaRecipeAuthor extends React.Component<Props, State> {
     await prepareRecipe<OvenRunSource>(
       {
         mounted: () => this.mounted,
+        ready: (notice) => this.setState({ activity: "editing", notice }),
         prepared: (source) => this.props.prepared(source),
-        failed: (notice) => this.setState({ activity: "editing", notice }),
       },
       () =>
         prepareNativeRecipe({

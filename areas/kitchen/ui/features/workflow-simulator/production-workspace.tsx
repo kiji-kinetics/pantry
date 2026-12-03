@@ -7,31 +7,16 @@ import { SimulatorHistoryControls } from "./docks/history-controls";
 import { ChevronDown, LocateFixed, Map as MapIcon } from "lucide-react";
 import type {
   FinancierBakeOutcome,
-  FinancierBakeRecipeConfig,
   FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBatterOutcome,
-  FinancierBatterRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierPackOutcome,
-  FinancierPackRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import { workspaceTitle, type CatalogSection } from "./workflow-catalog";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { downloadBakeryFile } from "./file-download";
-import type { FactoryResult } from "../production-run/factory-comparison";
 import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
-import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import {
   prepareProductionFile,
@@ -118,6 +103,7 @@ import {
 } from "./production-workspace-queries";
 import {
   productionDefinitionFiles,
+  leaveForRecipe,
   productionRecipeViews,
 } from "./production-recipe-files";
 import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
@@ -126,6 +112,7 @@ import { productionAuthorViews } from "./production-author-views";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
+import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
 import { SIMULATOR_WORDS } from "./simulator-words";
 
 const WORKSPACE_TEXT = defineMessages({
@@ -259,6 +246,8 @@ type Props = Readonly<{
   runSpanner(launch: SpannerLaunchRequest): void;
   persistentOvenVisible(visible: boolean): void;
   close(): void;
+  /** The floor that opened this workspace: its recipe and its comparisons. */
+  floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
   openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
@@ -273,19 +262,12 @@ type MenuSnapshot = Readonly<{
 }>;
 
 type RehearsalAuthoring = Readonly<{
-  comparisons: readonly FactoryResult[];
   rackCase: "nominal" | "slip";
   preset: RehearsalPreset;
-  oven: OvenRunSource | null;
-  siphon: SiphonRecipeConfig | null;
-  latte: LatteRecipeConfig | null;
-  blackSesame: BlackSesameCobotRecipeConfig | null;
-  gingerTea: GingerTeaCobotRecipeConfig | null;
-  financierBatter: FinancierBatterRecipeConfig | null;
-  financierBake: FinancierBakeRecipeConfig | null;
-  financierPack: FinancierPackRecipeConfig | null;
-  pastryBench: PastryBenchRecipeConfig | null;
-  cafeShift: CafeShiftRecipeConfig | null;
+  /** The recipe view that takes the place of the production. */
+  recipe: PreparedRecipe | null;
+  /** The floor prepared that recipe; "Back to recipes" returns there. */
+  recipeFromFloor: boolean;
   calibratedBatter: Variant<FinancierBatterOutcome, "completed"> | null;
   calibratedBake: Variant<FinancierBakeOutcome, "completed"> | null;
   calibratedPack: Variant<FinancierPackOutcome, "completed"> | null;
@@ -306,19 +288,10 @@ export class ProductionWorkspace extends React.Component<
   RehearsalAuthoring
 > {
   state: RehearsalAuthoring = {
-    comparisons: [],
     rackCase: "nominal",
     preset: "two-trays",
-    oven: null,
-    siphon: null,
-    latte: null,
-    blackSesame: null,
-    gingerTea: null,
-    financierBatter: null,
-    financierBake: null,
-    financierPack: null,
-    pastryBench: null,
-    cafeShift: null,
+    recipe: this.props.floor.prepared,
+    recipeFromFloor: this.props.floor.prepared !== null,
     calibratedBatter: null,
     calibratedBake: null,
     calibratedPack: null,
@@ -347,6 +320,7 @@ export class ProductionWorkspace extends React.Component<
   sceneMounted = false;
   generation = 0;
   private restoringMenu = false;
+  private definitionRequested = false;
 
   componentDidMount(): void {
     this.mounted = true;
@@ -354,10 +328,24 @@ export class ProductionWorkspace extends React.Component<
     // The scene follows the live playback time, outside React state.
     this.unsubscribeTime = this.context.subscribe(this.updateScene.bind(this));
     this.updateScene();
-    if (this.props.session.data.kind === "loading")
-      void (this.props.session.procedure === "rehearsal"
-        ? this.prepareRehearsal("two-trays")
-        : this.prepare());
+    if (this.state.recipe !== null) leaveForRecipe(this);
+    this.ensurePrepared();
+  }
+  /**
+   * Compiles the production one time. A recipe view of the floor needs no
+   * production, so the compile waits until the production itself shows.
+   */
+  private ensurePrepared(): void {
+    if (
+      this.definitionRequested ||
+      this.state.recipe !== null ||
+      this.props.session.data.kind !== "loading"
+    )
+      return;
+    this.definitionRequested = true;
+    void (this.props.session.procedure === "rehearsal"
+      ? this.prepareRehearsal("two-trays")
+      : this.prepare());
   }
   componentDidUpdate(previous: Props): void {
     if (
@@ -372,6 +360,12 @@ export class ProductionWorkspace extends React.Component<
         menuHistory: [],
         transitionDirection: "forward",
       });
+    }
+    // The floor prepared a recipe while this workspace was open.
+    const prepared = this.props.floor.prepared;
+    if (prepared !== null && prepared !== previous.floor.prepared) {
+      leaveForRecipe(this);
+      this.setState({ recipe: prepared, recipeFromFloor: true });
     }
     // An agent-prepared save opens Files so the operator can review it.
     if (
@@ -417,6 +411,7 @@ export class ProductionWorkspace extends React.Component<
       this.props.session.pending.kind === "run"
     )
       this.runReviewHeading.current?.focus();
+    this.ensurePrepared();
     this.updateScene();
     if (
       previous.cameraView.cameraResetRevision !==
@@ -685,6 +680,7 @@ export class ProductionWorkspace extends React.Component<
     draft: readonly ProductionAssignment[],
     notice = PRODUCTION_TEXT[portalLanguage()].productionPrepared,
   ): Promise<void> {
+    this.definitionRequested = true;
     const generation = ++this.generation;
     try {
       const procedure =
@@ -903,6 +899,9 @@ export class ProductionWorkspace extends React.Component<
     if (preview !== null)
       this.props.authored({ kind: "productionPreviewed", preview });
   }
+  showRecipe(...args: Parameters<typeof productionRecipeViews.showRecipe>) {
+    return productionRecipeViews.showRecipe.apply(this, args);
+  }
   showOven(...args: Parameters<typeof productionRecipeViews.showOven>) {
     return productionRecipeViews.showOven.apply(this, args);
   }
@@ -911,96 +910,15 @@ export class ProductionWorkspace extends React.Component<
   ) {
     return productionRecipeViews.openSharedProduction.apply(this, args);
   }
-  private closeOven(
-    ...args: Parameters<typeof productionRecipeViews.closeOven>
+  private closeRecipe(
+    ...args: Parameters<typeof productionRecipeViews.closeRecipe>
   ) {
-    return productionRecipeViews.closeOven.apply(this, args);
+    return productionRecipeViews.closeRecipe.apply(this, args);
   }
-  showSiphon(...args: Parameters<typeof productionRecipeViews.showSiphon>) {
-    return productionRecipeViews.showSiphon.apply(this, args);
-  }
-  private closeSiphon(
-    ...args: Parameters<typeof productionRecipeViews.closeSiphon>
+  showProduction(
+    ...args: Parameters<typeof productionRecipeViews.showProduction>
   ) {
-    return productionRecipeViews.closeSiphon.apply(this, args);
-  }
-  showLatte(...args: Parameters<typeof productionRecipeViews.showLatte>) {
-    return productionRecipeViews.showLatte.apply(this, args);
-  }
-  private closeLatte(
-    ...args: Parameters<typeof productionRecipeViews.closeLatte>
-  ) {
-    return productionRecipeViews.closeLatte.apply(this, args);
-  }
-  showBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.showBlackSesame>
-  ) {
-    return productionRecipeViews.showBlackSesame.apply(this, args);
-  }
-  private closeBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.closeBlackSesame>
-  ) {
-    return productionRecipeViews.closeBlackSesame.apply(this, args);
-  }
-  showGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.showGingerTea>
-  ) {
-    return productionRecipeViews.showGingerTea.apply(this, args);
-  }
-  private closeGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.closeGingerTea>
-  ) {
-    return productionRecipeViews.closeGingerTea.apply(this, args);
-  }
-  showFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBatter>
-  ) {
-    return productionRecipeViews.showFinancierBatter.apply(this, args);
-  }
-  private closeFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBatter>
-  ) {
-    return productionRecipeViews.closeFinancierBatter.apply(this, args);
-  }
-  showFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBake>
-  ) {
-    return productionRecipeViews.showFinancierBake.apply(this, args);
-  }
-  private closeFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBake>
-  ) {
-    return productionRecipeViews.closeFinancierBake.apply(this, args);
-  }
-  showFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierPack>
-  ) {
-    return productionRecipeViews.showFinancierPack.apply(this, args);
-  }
-  private closeFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierPack>
-  ) {
-    return productionRecipeViews.closeFinancierPack.apply(this, args);
-  }
-  showPastryBench(
-    ...args: Parameters<typeof productionRecipeViews.showPastryBench>
-  ) {
-    return productionRecipeViews.showPastryBench.apply(this, args);
-  }
-  private closePastryBench(
-    ...args: Parameters<typeof productionRecipeViews.closePastryBench>
-  ) {
-    return productionRecipeViews.closePastryBench.apply(this, args);
-  }
-  showCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.showCafeShift>
-  ) {
-    return productionRecipeViews.showCafeShift.apply(this, args);
-  }
-  private closeCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.closeCafeShift>
-  ) {
-    return productionRecipeViews.closeCafeShift.apply(this, args);
+    return productionRecipeViews.showProduction.apply(this, args);
   }
   private applyCafeShiftToSchedule(
     ...args: Parameters<typeof productionRecipeViews.applyCafeShiftToSchedule>
@@ -1427,16 +1345,6 @@ export class ProductionWorkspace extends React.Component<
     });
     this.fileInput.current?.focus();
   }
-  captureComparison(result: FactoryResult): void {
-    const comparisons: FactoryResult[] = [];
-    for (const previous of this.state.comparisons)
-      if (previous.identity !== result.identity) comparisons.push(previous);
-    comparisons.push(result);
-    this.setState({ comparisons });
-  }
-  clearComparisons(): void {
-    this.setState({ comparisons: [] });
-  }
   private recipeWorkspaceFor = {
     connection: null as SimulatorConnection | null,
     value: null as RecipeWorkspace | null,
@@ -1466,92 +1374,81 @@ export class ProductionWorkspace extends React.Component<
       </RecipeWorkspaceContext.Provider>
     );
   }
+  private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
+    const close = this.closeRecipe.bind(this);
+    switch (recipe.kind) {
+      case "siphon":
+        return <Views.SiphonWorkspace recipe={recipe.value} close={close} />;
+      case "latte":
+        return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
+      case "blackSesame":
+        return (
+          <Views.BlackSesameWorkspace recipe={recipe.value} close={close} />
+        );
+      case "gingerTea":
+        return <Views.GingerTeaWorkspace recipe={recipe.value} close={close} />;
+      case "financierBatter":
+        return (
+          <Views.FinancierBatterWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
+          />
+        );
+      case "financierBake":
+        return (
+          <Views.FinancierBakeWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
+          />
+        );
+      case "financierPack":
+        return (
+          <Views.FinancierPackWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
+          />
+        );
+      case "pastryBench":
+        return (
+          <Views.PastryBenchWorkspace
+            organisationId={
+              this.props.connection.kind === "workspace"
+                ? this.props.connection.organisationId
+                : undefined
+            }
+            recipe={recipe.value}
+            close={close}
+          />
+        );
+      case "cafeShift":
+        return (
+          <Views.CafeShiftWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
+          />
+        );
+      case "oven":
+        return (
+          <Views.OvenWorkspace
+            source={recipe.value}
+            comparisons={this.props.floor.comparisons}
+            captureComparison={this.props.floor.captureComparison}
+            clearComparisons={this.props.floor.clearComparisons}
+            connection={this.props.connection}
+            saveStatus={this.props.persistentSaveStatus}
+            saveChanged={this.props.saveChanged}
+            close={close}
+          />
+        );
+    }
+  }
   private renderSurface(): React.ReactNode {
-    if (this.state.siphon !== null)
-      return (
-        <Views.SiphonWorkspace
-          recipe={this.state.siphon}
-          close={this.closeSiphon.bind(this)}
-        />
-      );
-    if (this.state.latte !== null)
-      return (
-        <Views.LatteWorkspace
-          recipe={this.state.latte}
-          close={this.closeLatte.bind(this)}
-        />
-      );
-    if (this.state.blackSesame !== null)
-      return (
-        <Views.BlackSesameWorkspace
-          recipe={this.state.blackSesame}
-          close={this.closeBlackSesame.bind(this)}
-        />
-      );
-    if (this.state.gingerTea !== null)
-      return (
-        <Views.GingerTeaWorkspace
-          recipe={this.state.gingerTea}
-          close={this.closeGingerTea.bind(this)}
-        />
-      );
-    if (this.state.financierBatter !== null)
-      return (
-        <Views.FinancierBatterWorkspace
-          recipe={this.state.financierBatter}
-          close={this.closeFinancierBatter.bind(this)}
-          applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierBake !== null)
-      return (
-        <Views.FinancierBakeWorkspace
-          recipe={this.state.financierBake}
-          close={this.closeFinancierBake.bind(this)}
-          applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierPack !== null)
-      return (
-        <Views.FinancierPackWorkspace
-          recipe={this.state.financierPack}
-          close={this.closeFinancierPack.bind(this)}
-          applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
-        />
-      );
-    if (this.state.pastryBench !== null)
-      return (
-        <Views.PastryBenchWorkspace
-          organisationId={
-            this.props.connection.kind === "workspace"
-              ? this.props.connection.organisationId
-              : undefined
-          }
-          recipe={this.state.pastryBench}
-          close={this.closePastryBench.bind(this)}
-        />
-      );
-    if (this.state.cafeShift !== null)
-      return (
-        <Views.CafeShiftWorkspace
-          recipe={this.state.cafeShift}
-          close={this.closeCafeShift.bind(this)}
-          applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
-        />
-      );
-    if (this.state.oven !== null)
-      return (
-        <Views.OvenWorkspace
-          source={this.state.oven}
-          comparisons={this.state.comparisons}
-          captureComparison={this.captureComparison.bind(this)}
-          clearComparisons={this.clearComparisons.bind(this)}
-          connection={this.props.connection}
-          saveStatus={this.props.persistentSaveStatus}
-          saveChanged={this.props.saveChanged}
-          close={this.closeOven.bind(this)}
-        />
-      );
+    const recipe = this.state.recipe;
+    if (recipe !== null) return this.renderRecipe(recipe);
     const data = this.props.session.data;
     const activePanel =
       this.props.session.panel === "timeline"

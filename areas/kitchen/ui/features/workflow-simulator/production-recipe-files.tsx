@@ -2,27 +2,12 @@ import { Select } from "@kiji-kinetics/ui/select";
 import {
   buildFinancierHandoffRecovery,
   type FinancierBakeOutcome,
-  type FinancierBakeRecipeConfig,
   type FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBatterOutcome,
-  FinancierBatterRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierPackOutcome,
-  FinancierPackRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type {
-  CafeShiftOutcome,
-  CafeShiftRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import type { CafeShiftOutcome } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import { calibratedHandoffAssignments } from "./production-workspace-helpers";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import {
   prepareOvenDefinition,
@@ -48,6 +33,7 @@ import { readyProduction } from "./scheduled-rehearsal";
 import { productionChoices, renderItem } from "./production-workspace-choices";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
+import type { PreparedRecipe } from "./recipe-setup";
 import {
   currentDraft,
   identityAfterSave,
@@ -141,12 +127,12 @@ const FILES_TEXT = defineMessages({
   },
 });
 
-function filesText(): (typeof FILES_TEXT)["en"] {
+export function filesText(): (typeof FILES_TEXT)["en"] {
   return FILES_TEXT[portalLanguage()];
 }
 
-/** A recipe or oven workspace takes the place of the production. */
-function leaveForWorkspace(workspace: ProductionWorkspace): void {
+/** A recipe view takes the place of the production. */
+export function leaveForRecipe(workspace: ProductionWorkspace): void {
   workspace.props.playback.pause();
   workspace.props.stopSimulation();
   workspace.props.persistentOvenVisible(true);
@@ -154,9 +140,15 @@ function leaveForWorkspace(workspace: ProductionWorkspace): void {
 }
 
 export const productionRecipeViews = {
+  /** A setup form or a file of this workspace prepared the recipe. */
+  showRecipe(this: ProductionWorkspace, recipe: PreparedRecipe): void {
+    leaveForRecipe(this);
+    if (this.state.recipeFromFloor) this.props.floor.released();
+    this.setState({ recipe, recipeFromFloor: false });
+  },
+
   showOven(this: ProductionWorkspace, source: OvenRunSource): void {
-    leaveForWorkspace(this);
-    this.setState({ oven: source });
+    this.showRecipe({ kind: "oven", value: source });
   },
 
   async openSharedProduction(
@@ -182,120 +174,20 @@ export const productionRecipeViews = {
     this.showOven(source);
   },
 
-  closeOven(this: ProductionWorkspace): void {
+  /** "Back to recipes": to the panel that prepared the recipe. */
+  closeRecipe(this: ProductionWorkspace): void {
     this.props.persistentOvenVisible(false);
-    this.setState({ oven: null });
+    if (this.state.recipeFromFloor) {
+      this.props.floor.back();
+      return;
+    }
+    this.setState({ recipe: null });
   },
 
-  showSiphon(this: ProductionWorkspace, recipe: SiphonRecipeConfig): void {
-    leaveForWorkspace(this);
-    this.setState({ siphon: recipe });
-  },
-
-  closeSiphon(this: ProductionWorkspace): void {
+  /** A recipe result goes to the schedule: the production shows. */
+  showProduction(this: ProductionWorkspace): void {
     this.props.persistentOvenVisible(false);
-    this.setState({ siphon: null });
-  },
-
-  showLatte(this: ProductionWorkspace, recipe: LatteRecipeConfig): void {
-    leaveForWorkspace(this);
-    this.setState({ latte: recipe });
-  },
-
-  closeLatte(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ latte: null });
-  },
-
-  showBlackSesame(
-    this: ProductionWorkspace,
-    recipe: BlackSesameCobotRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ blackSesame: recipe });
-  },
-
-  closeBlackSesame(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ blackSesame: null });
-  },
-
-  showGingerTea(
-    this: ProductionWorkspace,
-    recipe: GingerTeaCobotRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ gingerTea: recipe });
-  },
-
-  closeGingerTea(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ gingerTea: null });
-  },
-
-  showFinancierBatter(
-    this: ProductionWorkspace,
-    recipe: FinancierBatterRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierBatter: recipe });
-  },
-
-  closeFinancierBatter(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierBatter: null });
-  },
-
-  showFinancierBake(
-    this: ProductionWorkspace,
-    recipe: FinancierBakeRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierBake: recipe });
-  },
-
-  closeFinancierBake(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierBake: null });
-  },
-
-  showFinancierPack(
-    this: ProductionWorkspace,
-    recipe: FinancierPackRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierPack: recipe });
-  },
-
-  closeFinancierPack(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierPack: null });
-  },
-
-  showPastryBench(
-    this: ProductionWorkspace,
-    recipe: PastryBenchRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ pastryBench: recipe });
-  },
-
-  closePastryBench(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ pastryBench: null });
-  },
-
-  showCafeShift(
-    this: ProductionWorkspace,
-    recipe: CafeShiftRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ cafeShift: recipe });
-  },
-
-  closeCafeShift(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ cafeShift: null });
+    if (this.state.recipeFromFloor) this.props.floor.released();
   },
 
   applyCafeShiftToSchedule(
@@ -315,9 +207,10 @@ export const productionRecipeViews = {
       bakers,
       piecesPerTray,
     });
-    this.props.persistentOvenVisible(false);
+    this.showProduction();
     this.setState({
-      cafeShift: null,
+      recipe: null,
+      recipeFromFloor: false,
       menuHistory: [
         {
           panel: "workflow",
@@ -361,9 +254,10 @@ export const productionRecipeViews = {
       stage,
       traysPerBatch,
     });
-    this.props.persistentOvenVisible(false);
+    this.showProduction();
     this.setState({
-      financierBatter: null,
+      recipe: null,
+      recipeFromFloor: false,
       calibratedBatter: outcome,
       menuHistory: [
         {
@@ -417,9 +311,10 @@ export const productionRecipeViews = {
       bake,
       cool,
     });
-    this.props.persistentOvenVisible(false);
+    this.showProduction();
     this.setState({
-      financierBake: null,
+      recipe: null,
+      recipeFromFloor: false,
       calibratedBake: outcome,
       handoffRecoveryPreset: handoffPreset,
       rackCase: handoffPreset === "nominal-handoff" ? "nominal" : "slip",
@@ -505,9 +400,10 @@ export const productionRecipeViews = {
       finishCooling,
       pack,
     });
-    this.props.persistentOvenVisible(false);
+    this.showProduction();
     this.setState({
-      financierPack: null,
+      recipe: null,
+      recipeFromFloor: false,
       calibratedPack: outcome,
       menuHistory: [
         {

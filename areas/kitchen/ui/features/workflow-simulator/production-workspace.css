@@ -8,10 +8,9 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template: var(--frame-header, 52px) minmax(0, 1fr) auto / auto minmax(
-      0,
-      1fr
-    ) auto;
+  grid-template:
+    var(--frame-header, 52px) minmax(0, 1fr) auto / auto minmax(0, 1fr)
+    auto;
   overflow: hidden;
 }
 .production-workspace [hidden] {
@@ -554,7 +553,9 @@
   margin: 2px 0;
   font-size: 0.76rem;
 }
-.production-panel label,
+/* The fields of a panel. The Recipes panel of the floor shows the same
+   setups in .recipe-setup, so the two panels share these rules. */
+:is(.production-panel, .recipe-setup) label,
 .production-workspace footer label {
   display: grid;
   gap: 4px;
@@ -562,9 +563,10 @@
   font-size: 0.8rem;
   min-width: 0;
 }
-.production-panel button:where(.pantry-select-trigger),
-.production-panel input:not([type="checkbox"]):not([type="range"]),
-.production-panel textarea {
+:is(.production-panel, .recipe-setup) button:where(.pantry-select-trigger),
+:is(.production-panel, .recipe-setup)
+  input:not([type="checkbox"]):not([type="range"]),
+:is(.production-panel, .recipe-setup) textarea {
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -582,15 +584,19 @@
     border-color 140ms ease,
     box-shadow 140ms ease;
 }
-.production-panel button:where(.pantry-select-trigger):focus-visible,
-.production-panel
+:is(.production-panel, .recipe-setup)
+  button:where(.pantry-select-trigger):focus-visible,
+:is(.production-panel, .recipe-setup)
   input:not([type="checkbox"]):not([type="range"]):focus-visible,
-.production-panel textarea:focus-visible {
+:is(.production-panel, .recipe-setup) textarea:focus-visible {
   outline: none;
   border-color: var(--pantry-link);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--pantry-link) 22%, transparent);
 }
 .production-file-picker {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
   margin-top: 12px !important;
   padding: 10px 12px;
   border: 1px dashed var(--border);
@@ -612,6 +618,8 @@
   color: var(--ink-2, var(--muted));
 }
 .production-file-picker input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 4px;
   font-size: 0.72rem;
 }

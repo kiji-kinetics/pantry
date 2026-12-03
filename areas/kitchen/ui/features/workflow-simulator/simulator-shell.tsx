@@ -27,7 +27,16 @@ import { PlaybackDock } from "./docks/playback";
 import { SceneViewControls } from "./docks/scene-view";
 import { ScenariosDock } from "./docks/scenarios";
 import { InputsDock } from "./docks/workflow-inputs";
-import { WorkflowDock } from "./docks/workflow-dock";
+import { WorkflowDock, type WorkflowDockDetail } from "./docks/workflow-dock";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import type { FactoryResult } from "../production-run/factory-comparison";
+import { readOvenRunFile } from "../production-run/oven-recipe-file";
+import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
+import { filesText } from "./production-recipe-files";
+import { message } from "./production-workspace-queries";
+import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
+import { openPersistentWorkspaceRun } from "./shared-production-run";
 import {
   clock,
   metrics,
@@ -118,26 +127,61 @@ type Props = Readonly<{
 }>;
 
 type ShellState = Readonly<{
-  workflowDockSubview: "catalog" | "steps";
+  workflowDockPage: "catalog" | "detail";
+  workflowDockDetail: WorkflowDockDetail;
   initialCatalogSection: CatalogSection | null;
+  /** The recipe that the Recipes panel prepared, while its view shows. */
+  preparedRecipe: PreparedRecipe | null;
+  /** The results that a person keeps to compare, across recipe views. */
+  comparisons: readonly FactoryResult[];
+  fileNotice: string;
 }>;
+
+/** A setup of these recipes moves the camera to the station of the recipe. */
+const SETUP_STATIONS: Partial<Record<CatalogSection, StationId>> = {
+  "financier-batter": "stage",
+  "financier-bake": "bake",
+  "financier-pack": "pack",
+};
 
 export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   state: ShellState = {
-    workflowDockSubview: "catalog",
+    workflowDockPage: "catalog",
+    workflowDockDetail: "steps",
     initialCatalogSection: null,
+    preparedRecipe: null,
+    comparisons: [],
+    fileNotice: "",
   };
   private readonly recording = React.createRef<PhysicsReplay>();
+  private mounted = false;
+  private fileGeneration = 0;
   cameraAvailable(camera: BakeryRecordingCameraView["camera"]): boolean {
     return this.recording.current?.cameraAvailable(camera) === true;
   }
   get doorInspectionAvailable(): boolean {
     return this.recording.current?.doorInspectionAvailable === true;
   }
+  componentDidMount(): void {
+    this.mounted = true;
+  }
+  componentWillUnmount(): void {
+    this.mounted = false;
+    this.fileGeneration++;
+  }
   componentDidUpdate(previous: Props): void {
     if (previous.view.recording.open && !this.props.view.recording.open) {
       focusPhysicsTrigger();
     }
+    // The recipe of the floor ends with its view: the next production opens
+    // on its own page.
+    if (
+      this.state.preparedRecipe !== null &&
+      ((previous.view.recording.open && !this.props.view.recording.open) ||
+        (previous.view.workspace.kind === "production" &&
+          this.props.view.workspace.kind !== "production"))
+    )
+      this.setState({ preparedRecipe: null });
     // A newly loaded procedure shows its steps in the Workflow panel.
     const shift = this.props.view.scenario.shift;
     const before = previous.view.scenario.shift;
@@ -146,40 +190,143 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       (before.kind !== "procedure" ||
         before.normal.source !== shift.normal.source)
     )
-      this.setState({ workflowDockSubview: "steps" });
+      this.showWorkflowSteps();
   }
   private toggleWorkflowDock(): void {
     if (
       this.props.view.dock === "workflow" &&
-      this.state.workflowDockSubview === "steps"
+      this.state.workflowDockPage === "detail"
     ) {
-      this.setState({ workflowDockSubview: "catalog" });
+      this.showWorkflowCatalog();
       return;
     }
-    this.setState({ workflowDockSubview: "catalog" });
+    this.showWorkflowCatalog();
     this.props.actions.shell.toggleDock("workflow");
   }
-  private setWorkflowDockSubview(
-    workflowDockSubview: "catalog" | "steps",
-  ): void {
-    this.setState({ workflowDockSubview });
+  private showWorkflowCatalog(): void {
+    this.setState({ workflowDockPage: "catalog" });
   }
+  private showWorkflowSteps(): void {
+    this.setState({ workflowDockPage: "detail", workflowDockDetail: "steps" });
+  }
+  /**
+   * A production opens its own page. Each other entry shows its setup in the
+   * Recipes panel, and the floor stays in view until a person prepares it.
+   */
   private openCatalogSection(section: CatalogSection): void {
-    const procedure =
-      section === "rehearsal-production" ? "rehearsal" : "financier";
-    const targetSection =
-      section === "rehearsal-production" ? "active-production" : section;
-    this.setState({ initialCatalogSection: targetSection });
+    if (section === "active-production" || section === "rehearsal-production") {
+      this.setState({
+        initialCatalogSection: "active-production",
+        preparedRecipe: null,
+      });
+      this.props.actions.shell.openRecording();
+      this.props.actions.workspace({
+        kind: "openProduction",
+        procedure:
+          section === "rehearsal-production" ? "rehearsal" : "financier",
+      });
+      return;
+    }
+    this.setState({
+      workflowDockPage: "detail",
+      workflowDockDetail: section,
+      fileNotice: "",
+    });
+    this.props.actions.shell.openDock("workflow");
+    const station = SETUP_STATIONS[section];
+    if (station !== undefined)
+      this.props.actions.sceneView.focusStation(station);
+  }
+  /** The recipe view takes the place of the floor. */
+  private prepareRecipe(recipe: PreparedRecipe): void {
+    const detail = this.state.workflowDockDetail;
+    this.setState({
+      preparedRecipe: recipe,
+      initialCatalogSection:
+        this.state.workflowDockPage === "detail" && detail !== "steps"
+          ? detail
+          : null,
+    });
     this.props.actions.shell.openRecording();
     this.props.actions.workspace({
       kind: "openProduction",
-      procedure,
+      procedure: "financier",
     });
+  }
+  /** "Back to recipes" of that view: the floor, with its panel as it was. */
+  private returnToSetup(): void {
+    this.setState({ preparedRecipe: null });
+    this.props.actions.workspace({ kind: "closeProduction" });
+    this.props.actions.recording.close();
+    this.props.actions.shell.openDock("workflow");
+  }
+  private releaseRecipe(): void {
+    this.setState({ preparedRecipe: null });
+  }
+  private async openRecipeFile(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ): Promise<void> {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file === undefined) return;
+    const generation = ++this.fileGeneration;
+    this.setState({ fileNotice: filesText().checkingRoute });
+    try {
+      const source = await readOvenRunFile(file);
+      if (generation !== this.fileGeneration) return;
+      if (!source.ok) {
+        this.setState({ fileNotice: source.error });
+        return;
+      }
+      this.setState({ fileNotice: "" });
+      this.prepareRecipe({ kind: "oven", value: source.value });
+    } catch (error) {
+      if (generation === this.fileGeneration)
+        this.setState({ fileNotice: message(error) });
+    }
+  }
+  private async openSharedRun(id: string): Promise<void> {
+    const connection = this.props.connection;
+    if (connection.kind !== "workspace") return;
+    const source = await openPersistentWorkspaceRun(
+      connection.organisationId,
+      id,
+      controlRead,
+    );
+    if (this.mounted) this.prepareRecipe({ kind: "oven", value: source });
+  }
+  private runSpanner(launch: SpannerLaunchRequest): void {
+    this.props.actions.shell.openRecording();
+    this.recording.current?.launchSpanner(launch);
+  }
+  private captureComparison(result: FactoryResult): void {
+    const comparisons: FactoryResult[] = [];
+    for (const previous of this.state.comparisons)
+      if (previous.identity !== result.identity) comparisons.push(previous);
+    comparisons.push(result);
+    this.setState({ comparisons });
+  }
+  private clearComparisons(): void {
+    this.setState({ comparisons: [] });
+  }
+  private readonly floorActions = {
+    back: this.returnToSetup.bind(this),
+    released: this.releaseRecipe.bind(this),
+    captureComparison: this.captureComparison.bind(this),
+    clearComparisons: this.clearComparisons.bind(this),
+  };
+  private floor(): FloorRecipes {
+    return {
+      prepared: this.state.preparedRecipe,
+      comparisons: this.state.comparisons,
+      ...this.floorActions,
+    };
   }
   private returnToCatalog(): void {
     this.setState({
-      workflowDockSubview: "catalog",
+      workflowDockPage: "catalog",
       initialCatalogSection: null,
+      preparedRecipe: null,
     });
     this.props.actions.workspace({ kind: "closeProduction" });
     this.props.actions.recording.close();
@@ -187,8 +334,10 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   }
   private openFinancierMorning(): void {
     this.setState({
-      workflowDockSubview: "steps",
+      workflowDockPage: "detail",
+      workflowDockDetail: "steps",
       initialCatalogSection: null,
+      preparedRecipe: null,
     });
     this.props.actions.workspace({ kind: "closeProduction" });
     this.props.actions.recording.close();
@@ -242,6 +391,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     const run = this.props.view.run;
     const result = metrics(run);
     const dock = this.props.view.dock;
+    const floor = this.floor();
 
     return (
       <div
@@ -276,10 +426,33 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               state={this.props.view.workflowInput}
               actions={this.props.actions.workflowInput}
               open={dock === "workflow"}
-              subview={this.state.workflowDockSubview}
-              onSubviewChange={this.setWorkflowDockSubview.bind(this)}
+              page={this.state.workflowDockPage}
+              detail={this.state.workflowDockDetail}
+              live={
+                !this.props.view.recording.open ||
+                this.state.preparedRecipe !== null
+              }
+              showCatalog={this.showWorkflowCatalog.bind(this)}
+              showSteps={this.showWorkflowSteps.bind(this)}
               openCatalogSection={this.openCatalogSection.bind(this)}
               selectBatch={this.props.actions.inspector.select}
+              setup={{
+                connection: this.props.connection,
+                settings: run.settings,
+                procedure:
+                  this.props.view.scenario.shift.kind === "procedure"
+                    ? this.props.view.scenario.shift.normal.source
+                    : null,
+                persistentSaveStatus:
+                  this.props.view.workspace.runSaves["persistent-production"],
+                saveChanged: this.props.actions.workspace,
+                prepared: this.prepareRecipe.bind(this),
+                runSpanner: this.runSpanner.bind(this),
+                openSharedRun: this.openSharedRun.bind(this),
+              }}
+              floor={floor}
+              fileNotice={this.state.fileNotice}
+              openFile={this.openRecipeFile.bind(this)}
             />
             <InputsDock
               state={this.props.view.workflowInput}
@@ -357,6 +530,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
           browserNotice={this.props.view.workcellNotice}
           browserJob={this.props.view.browserJob}
           browser={this.props.actions.browser}
+          floor={floor}
           initialCatalogSection={this.state.initialCatalogSection}
           openFinancierMorning={this.openFinancierMorning.bind(this)}
           returnToCatalog={this.returnToCatalog.bind(this)}

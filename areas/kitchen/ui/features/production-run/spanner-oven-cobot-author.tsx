@@ -174,13 +174,8 @@ export class SpannerOvenCobotAuthor extends React.Component<Props, State> {
     await prepareRecipe(
       {
         mounted: () => this.mounted,
-        prepared: (source) => {
-          this.setState({ preparing: false, notice: "" });
-          this.props.preparedOven(source);
-        },
-        failed: (notice) => {
-          this.setState({ preparing: false, notice });
-        },
+        ready: (notice) => this.setState({ preparing: false, notice }),
+        prepared: (source) => this.props.preparedOven(source),
       },
       () =>
         preparePersistentOvenRoute({

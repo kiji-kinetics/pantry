@@ -10,7 +10,7 @@
   max-width: 960px;
 }
 /* In a panel of the Simulator, the panel is the card. */
-.production-panel .bakery-shift-author {
+:is(.production-panel, .recipe-setup) .bakery-shift-author {
   padding: 0;
   border-radius: 0;
   background: transparent;

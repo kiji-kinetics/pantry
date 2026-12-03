@@ -186,13 +186,16 @@ export class ColdCellRouteAuthor extends React.Component<Props, State> {
         [physicalCell(source), physicalCell(receiving)],
         selected.comparison,
       );
-      if (this.mounted)
+      if (this.mounted) {
+        // The form can stay open behind the recipe view: it is ready again.
+        this.setState({ notice: "" });
         this.props.prepared({
           kind: "logistics",
           name: text.cases[selected.id],
           scenario,
           cells: [source, receiving],
         });
+      }
     } catch (error) {
       if (this.mounted)
         this.setState({

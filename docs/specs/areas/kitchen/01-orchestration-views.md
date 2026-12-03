@@ -62,10 +62,23 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   group; a filter shows the group of its kind. The row of the workflow on screen
   has the mark "Showing". A row of "Shifts" has a tag (Loop, Shift or Saved),
   because the group holds more than one
-  kind. The floor plan's panel and the production workspace share the catalog. A row
-  opens its view. The production
-  workspace's top bar shows the name of the view that its panel shows (a recipe form,
-  the café shift or the saved runs), or the production's name.
+  kind. The floor plan's panel and the production workspace share the catalog. The
+  production workspace's top bar shows the name of the view that its panel shows (a
+  recipe form, the café shift or the saved runs), or the production's name.
+- A row of the catalog shows its setup in the panel (`recipe-setup.tsx`): the forms
+  of a recipe, the links of the appliance rehearsals or the saved runs. The floor,
+  the header and the run bar stay in view, and "← Back" returns to the list at the
+  place, the search and the filter that the person left. The setup of a financier
+  station moves the camera to that station. Only the two productions ("Robot tray
+  rehearsal" and "Financier batches with robot") open their own page from a row.
+- The prepare button of a setup opens the recipe view, with a short fade. This is
+  the one change of page between the list and a prepared recipe. "Back to recipes"
+  of the recipe view returns to the panel that prepared it, and the setup keeps the
+  values that the person entered. A recipe that a production's own panel prepared
+  returns to that production.
+- The catalog of the floor ends with the file field "Open recipe, oven route or
+  saved production run" and with the results that a person kept to compare. The
+  results stay while the Simulator page is open, across recipe views.
 - Details › Inputs: the Scenario and Orders presets, the auto-scale switch, the four
   main fields, and two rows that open a side drawer each: "Order arrivals" (the order
   editor and its JSON) and "More settings" (the other fields of the shift).
