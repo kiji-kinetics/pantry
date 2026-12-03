@@ -17,6 +17,7 @@ The pivot plan is not in this folder. Its source of truth is the [Pivot Plan Goo
 | [`build_appliances_deck.py`](build_appliances_deck.py) | Headless Chrome `16in × 9in` PDF generator for the appliances deck | Yes |
 | `kiji_storyboard.pdf` / `kiji_storyboard_ja.pdf` | Built 15-page English & Japanese storyboard PDF decks | No (`.gitignore`) |
 | `kiji_appliances.pdf` | Built 13-page bilingual bakery cafe appliances PDF deck | No (`.gitignore`) |
+| [`screenshots/`](screenshots/) | Kiji Pantry screenshots from the pitch deck (demo data), English and Japanese (`.ja.png`), for the kiji.sh front page | Yes |
 | `images/`, `references/`, `appliances-images/` | 11 pastel illustrations, style references, and 9 cafe appliance photos | No (`.gitignore`) |
 
 ## Rebuild commands
