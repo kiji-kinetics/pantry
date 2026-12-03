@@ -6,7 +6,9 @@
 // link to a file that is not in the tree is a fault. Links to a web address
 // and links inside one page are not checked. Text in a code block or in code
 // marks is not a link. A file of repo-binaries.json is in R2 and counts as in
-// the tree. A link that starts with "/" in apps/docs is a route of that site.
+// the tree. So does a file in a folder of LOCAL_FOLDERS: a build makes it on
+// the author's computer, and .gitignore keeps it out of git and out of R2.
+// A link that starts with "/" in apps/docs is a route of that site.
 //
 // scripts/doc-links-ratchet.json lists the links that were broken when the
 // check started. A new broken link is refused. Correct a listed link, then run
@@ -48,11 +50,22 @@ const binaries = JSON.parse(
 const binaryFiles = new Set(Object.keys(binaries.files));
 // A folder key ends with "/".
 const binaryFolders = Object.keys(binaries.folders);
+/**
+ * Folders whose files stay on the author's computer. The brand decks keep
+ * their slide images, style references and built PDFs there (.gitignore).
+ */
+const LOCAL_FOLDERS = [
+  "docs/brand/kiji/images/",
+  "docs/brand/kiji/references/",
+  "docs/brand/kiji/appliances-images/",
+];
 const DOCS_SITE = "apps/docs/src/";
 
 function exists(path) {
   if (existsSync(join(root, path)) || binaryFiles.has(path)) return true;
-  return binaryFolders.some((folder) => path.startsWith(folder));
+  return [...binaryFolders, ...LOCAL_FOLDERS].some((folder) =>
+    path.startsWith(folder),
+  );
 }
 
 const LINK = /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
