@@ -57,7 +57,6 @@ const MESSAGES = defineMessages({
     execution: {
       advancing: "In progress",
       paused: "Paused",
-      "pause-requested": "Pause requested",
       blocked: "Blocked",
       "awaiting-inspection": "Awaiting inspection",
       "stopped-at-limit": "Execution limit reached",
@@ -102,7 +101,6 @@ const MESSAGES = defineMessages({
     execution: {
       advancing: "進行中",
       paused: "一時停止中",
-      "pause-requested": "一時停止を待っています",
       blocked: "停止中",
       "awaiting-inspection": "検品待ち",
       "stopped-at-limit": "実行の上限に到達",
@@ -235,7 +233,6 @@ function executionLabel(view: HostView): string {
     case "awaiting-execution":
       return words.advancing;
     case "paused":
-    case "pause-requested":
     case "blocked":
     case "awaiting-inspection":
     case "stopped-at-limit":

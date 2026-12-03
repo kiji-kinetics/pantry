@@ -31,7 +31,7 @@ import type {
 import type { ExecutionManifest, RetainedFile } from "./execution-bundle.ts";
 import type { HostReply, HostRequest } from "./execution-host.ts";
 import { submitCommand } from "./engine-commands.ts";
-import { acceptSegment, supplyBoundary } from "./engine-physics.ts";
+import { supplyBoundary } from "./engine-physics.ts";
 import { advanceRun, startRun } from "./engine.ts";
 import {
   storeIdleRecording,
@@ -51,7 +51,6 @@ import type {
   WorkflowInstanceId,
 } from "./identity.ts";
 import {
-  admitSegment,
   type AttemptAddress,
   type AttemptLifecycle,
   type BoundaryRequest,
@@ -66,9 +65,7 @@ import {
   type OperationDispatch,
   type HoldState,
   type StartOutcome,
-  type Preview,
   type Segment,
-  type SegmentCursor,
   type Terminal,
 } from "./physics.ts";
 import type { MaterialQuantity } from "./quantity.ts";
@@ -127,8 +124,6 @@ declare const taskDefinition: TaskDefinition;
 declare const checkpoint: CheckpointRef;
 declare const bundle: ExecutionBundle;
 declare const state: RunState;
-declare const cursor: SegmentCursor;
-declare const preview: Preview;
 declare const segment: Segment;
 declare const waiting: Variant<TaskState, "waiting">;
 declare const executing: Variant<TaskState, "executing">;
@@ -336,21 +331,6 @@ export const blockedAndComplete: RunStatus = {
 
 // Physics outputs and attempt lifecycles
 
-// @ts-expect-error A preview is not an accepted segment and cannot advance a run.
-export const previewAsSegment = admitSegment(cursor, preview, digest);
-
-export const previewWithCheckpoint: Preview = {
-  ...preview,
-  // @ts-expect-error A preview carries no checkpoint to resume from.
-  checkpoint,
-};
-
-// @ts-expect-error A paused attempt requires its validated checkpoint.
-export const pausedWithoutCheckpoint: AttemptLifecycle = { kind: "paused" };
-
-// @ts-expect-error An abort states its recoverable boundary or its absence.
-export const abortedSilently: AttemptLifecycle = { kind: "aborted" };
-
 // @ts-expect-error Running work has no settled checkpoint.
 export const runningWithCheckpoint: AttemptLifecycle = {
   kind: "running",
@@ -450,30 +430,6 @@ export const resumableWithoutBundle: RunDocument = {
   state,
 };
 
-// @ts-expect-error Evidence cannot become resumable through an added field.
-export const evidenceWithState: RunDocument = {
-  schemaVersion: 1,
-  snapshot: snapshotId,
-  artifacts: [],
-  kind: "evidence",
-  identity: state.identity,
-  scenario,
-  events: state.events,
-  state,
-};
-
-// @ts-expect-error An evidence save resumes through no bundle.
-export const evidenceWithBundle: RunDocument = {
-  schemaVersion: 1,
-  snapshot: snapshotId,
-  artifacts: [],
-  kind: "evidence",
-  identity: state.identity,
-  scenario,
-  events: state.events,
-  bundle,
-};
-
 declare const address: AttemptAddress;
 declare const boundaryRequest: BoundaryRequest;
 declare const idleRecording: Variant<CellRecording, "idle">;
@@ -556,9 +512,6 @@ export const restAddressedToAnAttempt: ExecutionNeed = {
 
 // @ts-expect-error A boundary request cannot stand in for its candidate.
 export const requestAsCandidate = supplyBoundary(state, boundaryRequest);
-
-// @ts-expect-error A preview is no segment and cannot extend accepted history.
-export const previewAccepted = acceptSegment(state, preview, digest);
 
 // @ts-expect-error A restored world needs the content its checkpoint names.
 export const restoreByReferenceAlone: CellStart = {

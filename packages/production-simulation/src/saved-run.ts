@@ -11,7 +11,6 @@ import { parseExecutionBundle } from "./execution-bundle.ts";
 import { readScenario } from "./scenario-document.ts";
 import { readState } from "./state-document.ts";
 import { validateState } from "./state-invariants.ts";
-import type { AcceptedEvent } from "./events.ts";
 import {
   parseId,
   type AttemptId,
@@ -26,8 +25,7 @@ import {
   type ResumeSupport,
 } from "./physics.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { CompiledScenario } from "./scenario.ts";
-import type { ExecutionIdentity, RunState } from "./state.ts";
+import type { RunState } from "./state.ts";
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
@@ -45,10 +43,7 @@ export const MAX_REFERENCED_BYTES = 512 * 1024 * 1024;
 
 /** What an artifact is for. Only checkpoints can make a run resumable. */
 export type ArtifactRole =
-  | "recording-segment"
-  | "cell-checkpoint"
-  | "pending-checkpoint"
-  | "native-request";
+  "recording-segment" | "cell-checkpoint" | "native-request";
 
 /**
  * A digest is an integrity check, never an access grant: reads go through a
@@ -64,32 +59,17 @@ export type ArtifactEntry = Readonly<{
 
 /**
  * A resumable document holds everything a compatible host needs to continue.
- * An evidence document can be inspected and replayed, and nothing in it can
- * become executable through a missing-field default.
  */
 export type RunDocument = Readonly<{
   schemaVersion: typeof RUN_DOCUMENT_SCHEMA_VERSION;
   snapshot: SnapshotId;
   artifacts: readonly ArtifactEntry[];
 }> &
-  (
-    | Readonly<{
-        kind: "resumable";
-        state: RunState;
-        bundle: ExecutionBundle;
-        identity?: never;
-        scenario?: never;
-        events?: never;
-      }>
-    | Readonly<{
-        kind: "evidence";
-        identity: ExecutionIdentity;
-        scenario: CompiledScenario;
-        events: readonly AcceptedEvent[];
-        state?: never;
-        bundle?: never;
-      }>
-  );
+  Readonly<{
+    kind: "resumable";
+    state: RunState;
+    bundle: ExecutionBundle;
+  }>;
 
 export type ArtifactIndexProblem =
   | Readonly<{ code: "too_many_artifacts"; count: number }>
@@ -158,15 +138,6 @@ export function checkArtifactIndex(
         entry.binding.attempt !== (cell.attempt?.id ?? null)
       )
         problems.push({ code: "missing_checkpoint", cell: cell.id, digest });
-      if (
-        cell.pending !== null &&
-        seen.get(cell.pending.checkpoint.digest)?.role !== "pending-checkpoint"
-      )
-        problems.push({
-          code: "missing_checkpoint",
-          cell: cell.id,
-          digest: cell.pending.checkpoint.digest,
-        });
     }
   return problems.length === 0 ? ok(total) : err(problems);
 }
@@ -324,7 +295,6 @@ function readArtifact(raw: unknown): ArtifactEntry {
       r.role,
       "recording-segment",
       "cell-checkpoint",
-      "pending-checkpoint",
       "native-request",
     ),
     digest: d.digest(r.digest),

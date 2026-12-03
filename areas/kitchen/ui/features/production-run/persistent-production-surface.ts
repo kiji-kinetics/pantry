@@ -326,8 +326,6 @@ function surfaceStatus(view: HostView): BakeryPersistentSurface["status"] {
     case "advancing":
     case "awaiting-execution":
       return "running";
-    case "pause-requested":
-      return "busy";
     default:
       return view.status.kind;
   }

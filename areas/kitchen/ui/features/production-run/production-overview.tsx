@@ -26,8 +26,6 @@ const MESSAGES = defineMessages({
       "stopped-at-limit":
         "The run reached its execution limit. Save the run and review unfinished tasks before preparing another shift.",
       ready: "The bakery shift is ready.",
-      "pause-requested":
-        "Production is stopping at a safe simulation boundary. Wait for the pause before saving.",
       advancing:
         "Production is advancing. Shared equipment queues are expected. Pause before saving or leaving this run.",
     },
@@ -50,8 +48,6 @@ const MESSAGES = defineMessages({
       "stopped-at-limit":
         "実行が上限に達しました。次のシフトを準備する前に、実行を保存して未完了の作業を確認してください。",
       ready: "ベーカリーのシフトの準備ができました。",
-      "pause-requested":
-        "製造はシミュレーションの安全な区切りで止まるところです。保存する前に一時停止を待ってください。",
       advancing:
         "製造が進んでいます。共有の設備には待ち行列ができます。保存する前やこの実行を離れる前に、一時停止してください。",
     },
@@ -98,7 +94,6 @@ function nextAction(view: HostView): string {
     case "blocked":
     case "stopped-at-limit":
     case "ready":
-    case "pause-requested":
     case "advancing":
       return messages.status[kind];
     case "awaiting-execution":

@@ -42,7 +42,6 @@ import type {
   ExecutionNeed,
   HoldState,
   NativeEvent,
-  PendingProgress,
   Terminal,
 } from "./physics.ts";
 import type { MaterialQuantity } from "./quantity.ts";
@@ -356,14 +355,15 @@ export type ArrivalSourceState = Readonly<{
   >;
 
 /**
- * One physical world. `committed` is real state at the accepted boundary;
- * `pending` is later computed progress that has not been applied.
+ * One physical world. `committed` is real state at the accepted boundary.
+ * `pending` is always null: no code computes progress that it does not apply.
+ * The key stays, so that a saved run keeps its shape and its digest.
  */
 export type CellState = Readonly<{
   id: CellId;
   slot: CarrierSlot;
   committed: CommittedCell;
-  pending: PendingProgress | null;
+  pending: null;
   hold: HoldState;
   attempt: Readonly<{
     id: AttemptId;
@@ -410,7 +410,6 @@ export type RunStatus = StrictUnion<
   | Readonly<{ kind: "awaiting-inspection"; task: TaskId }>
   /** Logical time waits on this exact evidence from physics. */
   | Readonly<{ kind: "awaiting-execution"; need: ExecutionNeed }>
-  | Readonly<{ kind: "pause-requested"; command: CommandId }>
   | Readonly<{ kind: "paused"; command: CommandId; boundary: LogicalTime }>
   /** Unfinished work with no scheduled event able to release it. */
   | Readonly<{ kind: "blocked"; tasks: readonly [TaskId, ...TaskId[]] }>

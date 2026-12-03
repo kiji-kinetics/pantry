@@ -4,6 +4,7 @@
     "ci": ["@ci-1", "@ci-2", "@ci-3"],
     "ci-1": [
       "two-cell",
+      "pause-after-start",
       "batch-cycles",
       "oven-engine",
       "financier",
@@ -75,6 +76,24 @@
         "seconds": 48.5,
         "date": "2026-11-19",
         "commit": "2e48dac6e"
+      }
+    },
+    {
+      "id": "pause-after-start",
+      "file": "scripts/production-simulation/verify-pause-after-start-journey.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "dir": "pause-after-start",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 15.6,
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -597,8 +616,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 3.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -613,9 +632,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 9.3,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 10.1,
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -715,9 +734,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 26.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 27.6,
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -944,9 +963,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 84.2,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 82.7,
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -963,9 +982,9 @@
       "sharesOutputOf": "recurring-recovery",
       "status": "passes",
       "lastRun": {
-        "seconds": 66.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 64.3,
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {
@@ -982,8 +1001,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-03",
+        "commit": "b3d9624ce"
       }
     },
     {

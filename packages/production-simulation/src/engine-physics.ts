@@ -485,9 +485,7 @@ export function continueRun(
     identity,
     cells,
     status:
-      status === "paused" ||
-      status === "pause-requested" ||
-      status === "awaiting-execution"
+      status === "paused" || status === "awaiting-execution"
         ? { kind: "advancing" }
         : saved.status,
   });

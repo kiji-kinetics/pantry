@@ -136,18 +136,6 @@ export type NativeEvent = Readonly<{
   );
 
 /**
- * Disposable progress from an executing attempt. It carries no checkpoint and
- * no events, so it cannot settle work, move custody or release a resource.
- */
-export type Preview = AttemptAddress &
-  Readonly<{
-    kind: "preview";
-    sequence: number;
-    step: StepCount;
-    phase: string;
-  }>;
-
-/**
  * Validated observations and events over one contiguous step interval, bound
  * to the state it started from. Accepting it does not complete its task.
  */
@@ -199,9 +187,7 @@ export type Terminal = AttemptAddress &
       }>
   );
 
-export type PhysicsOutput = Preview | Segment | Terminal;
-
-/** Why the last recoverable state of an aborted attempt is what it is. */
+/** Why the last recoverable state of a failed attempt is what it is. */
 export type RecoveryBoundary =
   | Readonly<{ kind: "checkpoint"; checkpoint: CheckpointRef }>
   | Readonly<{ kind: "none"; checkpoint?: never }>;
@@ -211,8 +197,6 @@ export type AttemptLifecycle = StrictUnion<
   /** Bound to its starting state; the controller has not accepted a plan. */
   | Readonly<{ kind: "dispatched" }>
   | Readonly<{ kind: "running" }>
-  | Readonly<{ kind: "pause-requested" }>
-  | Readonly<{ kind: "paused"; checkpoint: CheckpointRef }>
   | Readonly<{ kind: "completed"; checkpoint: CheckpointRef; steps: StepCount }>
   | Readonly<{
       kind: "failed";
@@ -220,7 +204,6 @@ export type AttemptLifecycle = StrictUnion<
       disposition: CarrierDisposition;
       retained: RecoveryBoundary;
     }>
-  | Readonly<{ kind: "aborted"; recoverable: RecoveryBoundary }>
 >;
 
 /**
@@ -262,18 +245,6 @@ export type CommittedCell = Readonly<{
   checkpoint: CheckpointRef;
   boundary: LogicalTime;
   clock: CellClock;
-}>;
-
-/**
- * Progress computed beyond the accepted boundary. It stays separate until its
- * events commit, and is discarded if an earlier event changes its inputs.
- */
-export type PendingProgress = Readonly<{
-  attemptId: AttemptId;
-  dispatchedAt: LogicalTime;
-  predecessor: Sha256Hex;
-  segments: readonly Segment[];
-  checkpoint: CheckpointRef;
 }>;
 
 /** Whether an attempt began in this execution or continues a saved one. */

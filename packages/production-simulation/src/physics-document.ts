@@ -120,13 +120,6 @@ export function lifecycle(raw: unknown): P.AttemptLifecycle {
     case "running":
       d.record(raw, ["kind"]);
       return { kind: "running" };
-    case "pause-requested":
-      d.record(raw, ["kind"]);
-      return { kind: "pause-requested" };
-    case "paused": {
-      const r = d.record(raw, ["kind", "checkpoint"]);
-      return { kind: "paused", checkpoint: checkpoint(r.checkpoint) };
-    }
     case "completed": {
       const r = d.record(raw, ["kind", "checkpoint", "steps"]);
       return {
@@ -143,10 +136,6 @@ export function lifecycle(raw: unknown): P.AttemptLifecycle {
         disposition: disposition(r.disposition),
         retained: recovery(r.retained),
       };
-    }
-    case "aborted": {
-      const r = d.record(raw, ["kind", "recoverable"]);
-      return { kind: "aborted", recoverable: recovery(r.recoverable) };
     }
     default:
       throw new d.InvalidDocument();

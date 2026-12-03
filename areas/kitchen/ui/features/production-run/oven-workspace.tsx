@@ -288,7 +288,6 @@ function canAdvance(view: HostView): boolean {
     case "awaiting-execution":
       return true;
     case "awaiting-inspection":
-    case "pause-requested":
     case "paused":
     case "blocked":
     case "completed":

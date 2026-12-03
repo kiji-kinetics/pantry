@@ -7,6 +7,7 @@ import {
 } from "@kiji-kinetics/std";
 import type { ExecutionAdapter } from "./adapters.ts";
 import { admitScenario } from "./admission.ts";
+import { unsettledCell } from "./cell-settled.ts";
 import { InvalidDocument } from "./document-values.ts";
 import { readScenario } from "./scenario-document.ts";
 import type { ControlCommand } from "./commands.ts";
@@ -725,6 +726,8 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
       status !== "stopped-at-limit"
     )
       return refused("not_settled", status);
+    const unsettled = unsettledCell(state.run);
+    if (unsettled !== null) return refused("boundary_unsettled", unsettled);
     const closed = await closePack(state);
     if (closed !== null) return closed;
     const index = [...state.index];

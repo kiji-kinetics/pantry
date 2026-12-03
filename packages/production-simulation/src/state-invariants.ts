@@ -1,4 +1,5 @@
 import { assertNever, sameJson } from "@kiji-kinetics/std";
+import { cellSettledAt } from "./cell-settled.ts";
 import { requireValue } from "./document-values.ts";
 import {
   instanceLotId,
@@ -579,12 +580,7 @@ export function validateState(run: RunState): void {
             committed.clock.held +
             committed.clock.steps * TICK_MICROSECONDS,
     );
-    requireValue(
-      committed.boundary === now ||
-        (cell.hold.kind === "settled" &&
-          committed.boundary <= now &&
-          cell.hold.until >= now),
-    );
+    requireValue(cellSettledAt(cell, now));
     if (cell.slot.kind === "active") {
       get(carriers, cell.slot.carrier);
       requireValue(!slotted.has(cell.slot.carrier));

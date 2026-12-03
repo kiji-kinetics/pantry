@@ -52,16 +52,7 @@ export class SceneController {
     const generation = ++this.generation;
     void this.loadFactory()
       .then(
-        this.attach.bind(
-          this,
-          generation,
-          host,
-          frame,
-          select,
-          status,
-          view,
-          details,
-        ),
+        this.attach.bind(this, generation, host, select, status, view, details),
       )
       .catch(this.failed.bind(this, generation, status));
   }
@@ -91,22 +82,25 @@ export class SceneController {
     this.scene = null;
   }
 
+  /**
+   * Builds the scene from the latest frame. An update that arrived while the
+   * scene module loaded is in `last`, not in the frame of the mount.
+   */
   private attach(
     generation: number,
     host: HTMLDivElement,
-    frame: SceneFrame,
     select: (selection: Selection, focus: "inspector" | "unchanged") => void,
     status: SceneStatusListener,
     view: SceneViewListener | undefined,
     details: HTMLElement | undefined,
     factory: SceneFactory,
   ): void {
-    if (!this.active(generation)) {
+    if (!this.active(generation) || this.last === null) {
       return;
     }
     const scene = factory(
       host,
-      frame,
+      this.last,
       select,
       view,
       details,

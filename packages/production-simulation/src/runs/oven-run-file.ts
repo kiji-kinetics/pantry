@@ -96,8 +96,7 @@ export async function ovenCheckpointContents(
 ): Promise<readonly Readonly<{ digest: string; content: string }>[]> {
   const contents = [];
   for (const entry of save.document.artifacts) {
-    if (entry.role !== "cell-checkpoint" && entry.role !== "pending-checkpoint")
-      continue;
+    if (entry.role !== "cell-checkpoint") continue;
     for (const artifact of save.artifacts)
       if (artifact.digest === entry.digest)
         contents.push({

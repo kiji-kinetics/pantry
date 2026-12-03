@@ -355,7 +355,6 @@ export function parseHostView(raw: unknown) {
         kind: d.choice(
           status.kind,
           "ready",
-          "pause-requested",
           "advancing",
           "awaiting-execution",
           "awaiting-inspection",

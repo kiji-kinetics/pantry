@@ -1,3 +1,4 @@
+import { unsettledCell } from "./cell-settled.ts";
 import { setStorage } from "./engine-storage.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { rejectRecoveredBatchMember } from "./engine-batches.ts";
@@ -62,14 +63,7 @@ export function recoveryRefusal(
       other.kind !== "skipped"
     )
       return "recovery_unavailable";
-  for (const world of run.cells)
-    if (
-      world.prepared.length > 0 ||
-      world.committed.boundary > run.position.time ||
-      (world.hold.kind !== "settled" &&
-        world.committed.boundary !== run.position.time)
-    )
-      return "boundary_unsettled";
+  if (unsettledCell(run) !== null) return "boundary_unsettled";
   const resource = run.resources.find(matchesTask.bind(null, command.resource));
   if (resource === undefined) return "unknown_target";
   if (resource.batch !== null) return "recovery_unavailable";

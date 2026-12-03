@@ -1,7 +1,9 @@
 # Refactor 18 — Kitchen simulation: explicit state machines, one scene lifecycle, fewer copies
 
 Date: 2026-12-03.
-Status: proposed. No step is started. The owner has not accepted a decision yet.
+Status: in progress. The owner accepted the recommendation of each decision (D1 to
+D6) on 2026-12-03. The first part is phases 1 to 3. Step 1 is done on the branch
+`refactor-18`, and it is not on `dev` yet.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -87,8 +89,14 @@ Each finding has a number, and each step names the findings that it closes.
 - **F2. The rule "each cell is at the run time" has three copies, and `save` uses
   none.** Checked. The copies are `engine-commands.ts:87-94`,
   `engine-recovery.ts:65-72` and `state-invariants.ts:582-587`. `save` checks only
-  the run status (`execution-host.ts:717-727`). A save can then be written that
-  `openSaved` refuses (`saved-run.ts:285`).
+  the run status (`execution-host.ts:717-727`). The review expected a save that
+  `openSaved` refuses (`saved-run.ts:285`). A probe in step 1 did not find one.
+  It found a different fault: no copy of the rule knows the state between a
+  `start` and the first segment of an operation. The controller loads the
+  operation at `start`, and the engine keeps the checkpoint from before it. A
+  pause in that state was accepted, and the save after it failed with
+  `checkpoint_differs`. The Portal pause loop drives one turn at a time, so it can
+  stop in that state.
 - **F3. The host session is two variables and a queue.** `live` and `faulted`
   (`execution-host.ts:441-442`) with `pending` and `acknowledged` (`:261-284`). A
   faulted host refuses `dispose`, because the fault test comes first (`:756`, then
@@ -100,8 +108,11 @@ Each finding has a number, and each step names the findings that it closes.
 - **F5. The run status has writes in five files, and the unions hold states that
   nothing makes.** `pause-requested` (`state.ts:413`), the task and allocation
   state `reserved` with the event `task-reserved`, `CellState.pending` (always
-  null), the attempt lifecycles `paused` and `aborted`, the `RunDocument` variant
-  `evidence`, and the types `Preview` and `PhysicsOutput`.
+  null), the attempt lifecycles `pause-requested`, `paused` and `aborted`, the
+  `RunDocument` variant `evidence`, and the types `Preview` and `PhysicsOutput`.
+  Step 1 removed all of them except `reserved` and `task-reserved`. Those reach six
+  Portal files, a CSS phase, two view readers and a column of resource history, so
+  step 2 removes them with the task phases.
 
 **Engine (Rust)**
 
@@ -313,8 +324,8 @@ about 80 days.
 
 | Phase | Step | Scope                                                              | Closes                  | Estimate | Waits for | Status   |
 | ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | --------- | -------- |
-| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2        | Proposed |
-| 2     | 2    | One cell phase                                                     | F1                      | 5–6 days | D3        | Proposed |
+| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2        | Done     |
+| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3        | Proposed |
 | 2     | 3    | One host session                                                   | F3                      | 2–3 days | —         | Proposed |
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1        | Proposed |
 | 3     | 5    | One run job, and a worker that ends with its job                   | F12, F21                | 5 days   | —         | Proposed |
@@ -347,10 +358,43 @@ about 80 days.
 Done when: a browser journey changes a label during the scene import and the scene
 shows it. A journey with two cells saves at an inspection and opens the save again.
 
+Done on 2026-12-03 ([evidence](evidence/refactor-18/step-1.md)):
+
+- `scene-controller.ts` builds the scene from the latest frame. A probe delays the
+  scene import and changes the language during it. Before: the scene kept the old
+  language. After: it shows the new one. The probe tests the controller with a
+  delayed loader, not a browser, because the window is a few hundred
+  milliseconds.
+- `cell-settled.ts` holds the one rule: `cellSettledAt(cell, time)` and
+  `unsettledCell(run)`. It returns a cell id, not a `Result`, because each caller
+  maps it to its own refusal. Pause, recovery, the invariant and `save` use it.
+  The rule also refuses the state between a `start` and the first segment (F2).
+  A `save` in an unsettled state now refuses with `boundary_unsettled` and the
+  cell id.
+- The engine, the view reader and four Portal files lose the states of F5 that
+  nothing makes, except `reserved` and `task-reserved` (see F5). `CellState.pending`
+  is the type `null`: the key stays, so a saved run keeps its shape and its
+  digest (D3).
+- The engine change makes a new execution bundle. No Rust file changed, so the
+  runtime bundle stays.
+
+What step 1 did not fix: a run that stops at its event limit or its horizon right
+after a `start` cannot be saved. Before, `save` refused it with
+`checkpoint_differs`; now it refuses with `boundary_unsettled`. Step 2 fixes it:
+the start becomes an explicit phase, and the engine commits the checkpoint that
+the controller has after the start.
+
 ### Step 2 — One cell phase (F1)
 
-- Make `CellPhase`: idle, held, dispatched, running, ended, faulted and recovering.
-  Each variant holds only its values.
+- Make `CellPhase`: idle, held, dispatched, started, running, ended, faulted and
+  recovering. Each variant holds only its values. `started` is the state between
+  a `start` and the first segment. The engine records the checkpoint that the
+  controller has after the start, so a run that stops there can be saved. The
+  adapter can export it after the start, or the `started` reply can carry it (a
+  Rust change for step 12). Take care: the first segment names the checkpoint
+  from before the start as its predecessor (`cell.rs`, `start_operation`).
+- Remove the task state `reserved`, the allocation `reserved` and the event
+  `task-reserved` with their Portal labels, CSS phase and view readers.
 - Make one function, `cellStep(cell, event)`. The four engine files call it and
   write no cell field.
 - The adapters read the phase from the engine. They keep no copy of the attempt.
@@ -612,6 +656,8 @@ and can run beside phase 3, because it touches other files. The steps of phase 5
 are independent, except where the table names a step.
 
 ## Decisions
+
+The owner accepted the recommendation of each decision on 2026-12-03.
 
 - **D1. A failed recovery (step 4).**
   - Recommendation: a person can start the recovery again. The task goes from
