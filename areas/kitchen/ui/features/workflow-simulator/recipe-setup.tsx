@@ -29,6 +29,7 @@ import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-au
 import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
 import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
+import { RecipeSetupForms } from "../production-run/shared/recipe-form";
 import { SiphonRecipeAuthor } from "../production-run/siphon/siphon-recipe-author";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
@@ -128,6 +129,14 @@ type SetupProps = Readonly<{
  * same setup. A production itself has no setup here.
  */
 export function RecipeSetup(props: SetupProps): React.ReactNode {
+  return (
+    <RecipeSetupForms>
+      <SetupOfSection {...props} />
+    </RecipeSetupForms>
+  );
+}
+
+function SetupOfSection(props: SetupProps): React.ReactNode {
   const text = useMessages(MESSAGES);
   const { prepared } = props;
   const oven = (value: OvenRunSource): void =>

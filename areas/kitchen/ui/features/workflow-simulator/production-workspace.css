@@ -209,9 +209,19 @@
   fieldset
   > label:has(button:where(.pantry-select-trigger)),
 .production-menu-subview fieldset > label:has(input[type="checkbox"]),
+.production-menu-subview fieldset > .pantry-choice-cards,
 .production-menu-subview fieldset > p,
 .production-menu-subview fieldset > button:not(:where(.pantry-select-trigger)) {
   grid-column: 1 / -1;
+}
+/* A choice as cards has the label of the other fields of its form. */
+.production-menu-subview .pantry-choice-cards {
+  margin-block: 2px;
+}
+.production-menu-subview .pantry-choice-cards-label {
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--ink-2, var(--ink));
 }
 .production-menu-subview fieldset > label:has(input[type="checkbox"]) {
   display: flex;
@@ -555,7 +565,7 @@
 }
 /* The fields of a panel. The Recipes panel of the floor shows the same
    setups in .recipe-setup, so the two panels share these rules. */
-:is(.production-panel, .recipe-setup) label,
+:is(.production-panel, .recipe-setup) label:where(:not(.pantry-choice-card)),
 .production-workspace footer label {
   display: grid;
   gap: 4px;
@@ -565,7 +575,7 @@
 }
 :is(.production-panel, .recipe-setup) button:where(.pantry-select-trigger),
 :is(.production-panel, .recipe-setup)
-  input:not([type="checkbox"]):not([type="range"]),
+  input:not([type="checkbox"]):not([type="range"]):not([type="radio"]),
 :is(.production-panel, .recipe-setup) textarea {
   width: 100%;
   max-width: 100%;
@@ -587,7 +597,9 @@
 :is(.production-panel, .recipe-setup)
   button:where(.pantry-select-trigger):focus-visible,
 :is(.production-panel, .recipe-setup)
-  input:not([type="checkbox"]):not([type="range"]):focus-visible,
+  input:not([type="checkbox"]):not([type="range"]):not(
+    [type="radio"]
+  ):focus-visible,
 :is(.production-panel, .recipe-setup) textarea:focus-visible {
   outline: none;
   border-color: var(--pantry-link);

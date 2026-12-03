@@ -13,7 +13,7 @@ async function verifyGingerMilkTeaBrowser(page) {
     .fill("360");
   await chooseOption(
     page,
-    page.getByRole("combobox", { name: "Tea orders", exact: true }),
+    page.getByRole("radiogroup", { name: "Tea orders", exact: true }),
     { value: "mixed-tea" },
   );
   await page

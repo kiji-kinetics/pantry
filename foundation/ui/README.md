@@ -93,6 +93,15 @@ pill of native radios. Its `label` names the choice for a screen reader. Use
 `Select` for more options, and `ViewTabs` for the views of a page. An option
 with `lang` marks a label in another language, such as `日本語`.
 
+### ChoiceCards
+
+`ChoiceCards` is one choice of two to four options that need more words than
+a segment holds: a name and an optional second line on each card, as native
+radios. Its `label` is the visible name of the choice. Two options sit side
+by side, and more are one column. An option with `name` gives the card
+another name for a screen reader. Use `SegmentedChoice` for short words and
+`Select` for more options. Import it from `@kiji-kinetics/ui/choice-cards`.
+
 ### Languages
 
 The Portal speaks English and Japanese

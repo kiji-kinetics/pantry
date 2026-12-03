@@ -1,5 +1,9 @@
 import React from "react";
 import { errorMessage } from "@kiji-kinetics/std";
+import {
+  ChoiceCards,
+  type ChoiceCardOption,
+} from "@kiji-kinetics/ui/choice-cards";
 import { Select } from "@kiji-kinetics/ui/select";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -18,7 +22,43 @@ function renderChoice(item: Choice<string>): React.ReactNode {
   );
 }
 
-/** A labelled dropdown of a recipe author or a scenario form. */
+/** The most options that a setup form shows as cards. */
+const CARD_OPTIONS = 4;
+
+const SetupForm = React.createContext(false);
+
+/**
+ * The forms of a recipe setup. Inside, a choice of up to four options shows
+ * as cards; a scenario form of a recipe view keeps its dropdowns.
+ */
+export function RecipeSetupForms(
+  props: Readonly<{ children: React.ReactNode }>,
+): React.ReactNode {
+  return <SetupForm.Provider value>{props.children}</SetupForm.Provider>;
+}
+
+/**
+ * A card of one item. A label that ends with a part in brackets shows that
+ * part as the second line; the whole label stays the card's name.
+ */
+function cardOption<Value extends string>(
+  item: Choice<Value>,
+): ChoiceCardOption<Value> {
+  const parts = /^(.+?)\s*[(（]([^()（）]+)[)）]$/u.exec(item.label);
+  return parts === null
+    ? item
+    : {
+        value: item.value,
+        label: parts[1] ?? item.label,
+        detail: parts[2],
+        name: item.label,
+      };
+}
+
+/**
+ * A labelled choice of a recipe author or a scenario form: cards in a setup
+ * form for up to four options, a dropdown otherwise.
+ */
 export function RecipeChoice<Value extends string>(
   props: Readonly<{
     label: React.ReactNode;
@@ -29,6 +69,18 @@ export function RecipeChoice<Value extends string>(
     triggerLabel?: string;
   }>,
 ): React.ReactNode {
+  const cards = React.useContext(SetupForm);
+  if (cards && props.items.length <= CARD_OPTIONS) {
+    return (
+      <ChoiceCards
+        label={props.label}
+        name={props.triggerLabel}
+        options={props.items.map(cardOption)}
+        value={props.value}
+        onChange={props.choose}
+      />
+    );
+  }
   return (
     <label>
       {props.label}

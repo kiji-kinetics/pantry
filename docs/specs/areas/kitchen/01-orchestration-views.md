@@ -71,6 +71,12 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   place, the search and the filter that the person left. The setup of a financier
   station moves the camera to that station. Only the two productions ("Robot tray
   rehearsal" and "Financier batches with robot") open their own page from a row.
+- In a setup form, a choice of up to four options shows as cards (`ChoiceCards` in
+  `foundation/ui`): one card for each option, with the part of its label in brackets
+  as a second line, and a filled mark on the chosen card. Two options sit side by
+  side. A choice of more options stays a dropdown, as does each choice of a scenario
+  form in a recipe view. A journey chooses a card or a dropdown item with the same
+  `chooseOption` helper.
 - The prepare button of a setup opens the recipe view, with a short fade. This is
   the one change of page between the list and a prepared recipe. "Back to recipes"
   of the recipe view returns to the panel that prepared it, and the setup keeps the
