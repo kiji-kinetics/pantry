@@ -14,10 +14,11 @@
   --pantry-agent-gold-line: #ecca7e;
   --pantry-agent-gold-ink: #6b4a00;
 
-  /* The main colour of a chart: lavender for a filled bar or tile, and a
-     stronger step for a line. */
-  --pantry-chart-accent: #b9aef2;
-  --pantry-chart-accent-line: #8676d9;
+  /* The main colour of a chart: apricot for a filled bar or tile, and a
+     stronger step for a line. It is not a state: green stays the colour of
+     success (owner, 3 December 2026). */
+  --pantry-chart-accent: #f2c3a2;
+  --pantry-chart-accent-line: #b4582a;
 
   /* A state: a pastel for a filled segment, a stronger step of the same hue
      for a thin line or a dot, and a step dark enough for a word. Mint, sky,
@@ -36,8 +37,10 @@
   --pantry-state-bad-text: #c2564d;
 }
 
-/* On a dark page the pastel itself is the word. */
+/* On a dark page the pastel itself is the word, and a chart line takes a
+   lighter apricot. */
 :root[data-portal-theme="dark"] {
+  --pantry-chart-accent-line: #e8a77c;
   --pantry-state-ok-text: var(--pantry-state-ok);
   --pantry-state-busy-text: var(--pantry-state-busy);
   --pantry-state-warn-text: var(--pantry-state-warn);
