@@ -85,8 +85,17 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   unit as a quiet mark at its end. The unit is the part in brackets at the end of
   the label ("Coffee dose (g)" shows "Coffee dose" and "g"), so a label of a time
   or a mass names its unit there. The whole label stays the name of the field for
-  a screen reader and a journey. A count has no unit and no mark. The bakery shift,
-  the cold-cell route and the oven route have their own fields.
+  a screen reader and a journey. A count names the thing that it counts: "Milk tea
+  (batches)" shows "Milk tea" and "batches". A unit is one word of up to four
+  characters, or of up to seven plain letters; a longer note in brackets stays in
+  the label. Words after " · " in the brackets stay in the label too ("Earliest
+  task start (s · after 06:00)"). The bakery shift uses this field for its seven
+  counts, and the route forms of a production use it for each earliest start. In
+  the bakery shift and in a production's panel the box has the look of the fields
+  beside it. The cold-cell route and the spanner-oven forms have no number field.
+- The sections of the bakery shift form are one column, so a dropdown shows its
+  value in a narrow panel. A checkbox of a panel sits beside its words at its own
+  size.
 - The prepare button of a setup opens the recipe view. This is the one change of
   page between the list and a prepared recipe. The header of the recipe view starts
   with the button "← Back" (its name is "Back to recipes"), where the floor has its

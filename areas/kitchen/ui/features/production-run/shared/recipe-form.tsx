@@ -59,24 +59,29 @@ function cardOption<Value extends string>(
     : { value: item.value, label, detail, name: item.label };
 }
 
-/** A unit of a number field: "g", "°C", "min", "分". It holds no space. */
-const UNIT = /^\S{1,4}$/u;
+/**
+ * A unit of a number field: "g", "°C", "min", "分", or the thing that a count
+ * counts: "trays", "batches", "枚". It is one short word. A word of more than
+ * four characters is a unit only in plain letters: Japanese text has no
+ * spaces, so a longer note in brackets there is a note.
+ */
+const UNIT = /^(?:\S{1,4}|[a-z]{5,7})$/u;
 
 /**
  * A number field of a recipe author. A label that ends with a unit in
  * brackets shows the unit as a mark in the box, and the words after the unit
- * ("g · 75–80% depth") stay in the label. The whole label stays the field's
- * name.
+ * ("g · 75–80% depth") stay in the label. The whole label is the field's
+ * name, unless `name` gives one.
  */
 export function RecipeNumber(
   props: Readonly<
-    { label: string } & Pick<
+    { label: string; name?: string } & Pick<
       React.ComponentProps<"input">,
       "min" | "max" | "step" | "value" | "onChange"
     >
   >,
 ): React.ReactNode {
-  const { label, ...field } = props;
+  const { label, name: fieldName = label, ...field } = props;
   const [name, bracket] = bracketPart(label);
   const [first = "", ...rest] = bracket === null ? [] : bracket.split(" · ");
   const unit = UNIT.test(first) ? first : null;
@@ -84,7 +89,7 @@ export function RecipeNumber(
     <label className="recipe-number">
       {unit === null ? label : [name, ...rest].join(" · ")}
       <span className="recipe-number-box">
-        <input type="number" aria-label={label} {...field} />
+        <input type="number" aria-label={fieldName} {...field} />
         {unit !== null && <span aria-hidden="true">{unit}</span>}
       </span>
     </label>

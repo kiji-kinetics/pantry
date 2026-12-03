@@ -68,6 +68,9 @@
   border: 0;
   background: transparent;
   display: grid;
+  /* One column of sections: a panel has no room for two, and a dropdown
+     there cut its value. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }
@@ -115,8 +118,7 @@
 .bakery-shift-grid > label.bakery-shift-span-2 {
   grid-column: 1 / -1;
 }
-.bakery-shift-grid button:where(.pantry-select-trigger),
-.bakery-shift-grid input[type="number"] {
+.bakery-shift-grid button:where(.pantry-select-trigger) {
   width: 100%;
   min-height: 36px;
   padding: 6px 10px;
@@ -130,14 +132,24 @@
     border-color 140ms ease,
     box-shadow 140ms ease;
 }
-.bakery-shift-grid button:where(.pantry-select-trigger):hover:not(:disabled),
-.bakery-shift-grid input[type="number"]:hover:not(:disabled) {
+.bakery-shift-grid button:where(.pantry-select-trigger):hover:not(:disabled) {
   border-color: var(--ink-3);
 }
-.bakery-shift-grid button:where(.pantry-select-trigger):focus-visible,
-.bakery-shift-grid input[type="number"]:focus-visible {
+.bakery-shift-grid button:where(.pantry-select-trigger):focus-visible {
   outline: 2px solid var(--pantry-link);
   outline-offset: 1px;
+}
+/* A count has the box and the text of the dropdowns beside it. */
+.bakery-shift-section .bakery-shift-grid .recipe-number-box {
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 8px;
+}
+.bakery-shift-section .bakery-shift-grid .recipe-number-box input {
+  /* The box gives the height. */
+  min-height: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 .bakery-shift-submit {
   width: 100%;

@@ -78,7 +78,7 @@ async function verifyOvenAuthoringBrowser(page) {
     { value: "2" },
   );
   await author
-    .getByLabel("Earliest task start (seconds after 06:00)", { exact: true })
+    .getByLabel("Earliest task start (s · after 06:00)", { exact: true })
     .fill("150");
   await author.getByLabel("A · Place on oven rack", { exact: true }).check();
   await author

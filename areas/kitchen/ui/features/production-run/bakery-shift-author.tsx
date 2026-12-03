@@ -11,6 +11,7 @@ import { prepareNativeRecipe } from "./oven-recipe-file";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { buildShiftFloorPlanTravel } from "./floor-plan-shift-travel";
 import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
+import { RecipeNumber } from "./shared/recipe-form";
 import "./bakery-shift-author.css";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -209,23 +210,23 @@ const MESSAGES = defineMessages({
     walkSpeedTrigger: "Operator walk speed and aisle congestion",
     walkRoute: "Station walk routing",
     patisserie: "Pâtisserie & stock replenishment",
-    flavourTrays: "Financier trays of each flavour",
-    hazelnutTrayCount: "Hazelnut financier trays",
+    flavourTrays: "Financiers of each flavour (trays)",
+    hazelnutTrayCount: "Hazelnut financiers (trays)",
     trays: "Financier trays",
     waves: "Financier production waves",
     cadence: "Wave cadence (minutes)",
-    reorder: "Financier reorder threshold (units per flavour)",
+    reorder: "Financier reorder threshold (units · per flavour)",
     moulds: "Silicone mould count",
     grids: "Cooling rack grids",
     beverages: "Café beverage bar & appliances",
-    milkTea: "Milk tea batches",
-    blackTea: "Black tea batches",
-    sesameBatches: "Sesame concentrate batches",
+    milkTea: "Milk tea (batches)",
+    blackTea: "Black tea (batches)",
+    sesameBatches: "Sesame concentrate (batches)",
     sesamePreparation: "Sesame preparation timing",
     sesameRoast: "Sesame oven roast",
-    espressoOrders: "Espresso orders",
+    espressoOrders: "Espresso (orders)",
     espressoMachine: "Espresso machine",
-    pourOverOrders: "Pour-over orders",
+    pourOverOrders: "Pour-over (orders)",
     grinder: "Coffee grinder",
     capacity: "Staffing & shared kitchen capacity",
     staffing: "Staffing comparison",
@@ -349,23 +350,23 @@ const MESSAGES = defineMessages({
     walkSpeedTrigger: "作業者の歩行速度と通路の混雑",
     walkRoute: "ステーション間の歩行経路",
     patisserie: "製菓と在庫の補充",
-    flavourTrays: "フィナンシェの天板 (1種あたり)",
-    hazelnutTrayCount: "ヘーゼルナッツのフィナンシェの天板",
+    flavourTrays: "フィナンシェの天板 (枚 · 1種あたり)",
+    hazelnutTrayCount: "ヘーゼルナッツのフィナンシェの天板 (枚)",
     trays: "フィナンシェの天板",
     waves: "フィナンシェの製造回数",
     cadence: "製造の間隔 (分)",
-    reorder: "フィナンシェの補充しきい値 (1種あたりの個数)",
+    reorder: "フィナンシェの補充しきい値 (個 · 1種あたり)",
     moulds: "シリコン型の数",
     grids: "冷却ラックの網",
     beverages: "カフェのドリンクバーと機器",
-    milkTea: "ミルクティーのバッチ数",
-    blackTea: "紅茶のバッチ数",
-    sesameBatches: "ごまペーストのバッチ数",
+    milkTea: "ミルクティー (バッチ)",
+    blackTea: "紅茶 (バッチ)",
+    sesameBatches: "ごまペースト (バッチ)",
     sesamePreparation: "ごまの準備のタイミング",
     sesameRoast: "ごまのオーブン焙煎",
-    espressoOrders: "エスプレッソの注文数",
+    espressoOrders: "エスプレッソ (件)",
     espressoMachine: "エスプレッソマシン",
-    pourOverOrders: "ハンドドリップの注文数",
+    pourOverOrders: "ハンドドリップ (件)",
     grinder: "コーヒーグラインダー",
     capacity: "人員と共有の厨房設備",
     staffing: "人員の比較",
@@ -792,22 +793,19 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               {messages.patisserie}
             </span>
             <div className="bakery-shift-grid">
-              <label>
-                <span>
-                  {isExtended
+              <RecipeNumber
+                label={
+                  isExtended
                     ? messages.flavourTrays
-                    : messages.hazelnutTrayCount}
-                </span>
-                <input
-                  aria-label={messages.trays}
-                  type="number"
-                  min={1}
-                  max={3}
-                  step={1}
-                  value={this.state.loads}
-                  onChange={this.loads.bind(this)}
-                />
-              </label>
+                    : messages.hazelnutTrayCount
+                }
+                name={messages.trays}
+                min={1}
+                max={3}
+                step={1}
+                value={this.state.loads}
+                onChange={this.loads.bind(this)}
+              />
               {isExtended ? (
                 <>
                   <label>
@@ -840,18 +838,14 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                       </Select.Popup>
                     </Select.Root>
                   </label>
-                  <label>
-                    <span>{messages.reorder}</span>
-                    <input
-                      aria-label={messages.reorder}
-                      type="number"
-                      min={0}
-                      max={16}
-                      step={1}
-                      value={this.state.reorderThresholdUnits}
-                      onChange={this.reorderThresholdUnits.bind(this)}
-                    />
-                  </label>
+                  <RecipeNumber
+                    label={messages.reorder}
+                    min={0}
+                    max={16}
+                    step={1}
+                    value={this.state.reorderThresholdUnits}
+                    onChange={this.reorderThresholdUnits.bind(this)}
+                  />
                   <label>
                     <span>{messages.moulds}</span>
                     <Select.Root
@@ -892,44 +886,32 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
               {messages.beverages}
             </span>
             <div className="bakery-shift-grid">
-              <label>
-                <span>{messages.milkTea}</span>
-                <input
-                  aria-label={messages.milkTea}
-                  type="number"
-                  min={1}
-                  max={this.state.scope === "six-hour-shift" ? 3 : 2}
-                  step={1}
-                  value={this.state.tea}
-                  onChange={this.tea.bind(this)}
-                />
-              </label>
+              <RecipeNumber
+                label={messages.milkTea}
+                min={1}
+                max={this.state.scope === "six-hour-shift" ? 3 : 2}
+                step={1}
+                value={this.state.tea}
+                onChange={this.tea.bind(this)}
+              />
               {isExtended ? (
                 <>
-                  <label>
-                    <span>{messages.blackTea}</span>
-                    <input
-                      aria-label={messages.blackTea}
-                      type="number"
-                      min={1}
-                      max={this.state.scope === "six-hour-shift" ? 3 : 2}
-                      step={1}
-                      value={this.state.blackTea}
-                      onChange={this.blackTea.bind(this)}
-                    />
-                  </label>
-                  <label>
-                    <span>{messages.sesameBatches}</span>
-                    <input
-                      aria-label={messages.sesameBatches}
-                      type="number"
-                      min={1}
-                      max={2}
-                      step={1}
-                      value={this.state.sesameBatches}
-                      onChange={this.sesameBatches.bind(this)}
-                    />
-                  </label>
+                  <RecipeNumber
+                    label={messages.blackTea}
+                    min={1}
+                    max={this.state.scope === "six-hour-shift" ? 3 : 2}
+                    step={1}
+                    value={this.state.blackTea}
+                    onChange={this.blackTea.bind(this)}
+                  />
+                  <RecipeNumber
+                    label={messages.sesameBatches}
+                    min={1}
+                    max={2}
+                    step={1}
+                    value={this.state.sesameBatches}
+                    onChange={this.sesameBatches.bind(this)}
+                  />
                   <label>
                     <span>{messages.sesamePreparation}</span>
                     <Select.Root
@@ -960,18 +942,14 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                       </Select.Popup>
                     </Select.Root>
                   </label>
-                  <label>
-                    <span>{messages.espressoOrders}</span>
-                    <input
-                      aria-label={messages.espressoOrders}
-                      type="number"
-                      min={0}
-                      max={4}
-                      step={1}
-                      value={this.state.espressoOrders}
-                      onChange={this.espressoOrders.bind(this)}
-                    />
-                  </label>
+                  <RecipeNumber
+                    label={messages.espressoOrders}
+                    min={0}
+                    max={4}
+                    step={1}
+                    value={this.state.espressoOrders}
+                    onChange={this.espressoOrders.bind(this)}
+                  />
                   <label>
                     <span>{messages.espressoMachine}</span>
                     <Select.Root
@@ -987,18 +965,14 @@ export class BakeryShiftAuthor extends React.Component<Props, State> {
                       </Select.Popup>
                     </Select.Root>
                   </label>
-                  <label>
-                    <span>{messages.pourOverOrders}</span>
-                    <input
-                      aria-label={messages.pourOverOrders}
-                      type="number"
-                      min={0}
-                      max={2}
-                      step={1}
-                      value={this.state.pourOverOrders}
-                      onChange={this.pourOverOrders.bind(this)}
-                    />
-                  </label>
+                  <RecipeNumber
+                    label={messages.pourOverOrders}
+                    min={0}
+                    max={2}
+                    step={1}
+                    value={this.state.pourOverOrders}
+                    onChange={this.pourOverOrders.bind(this)}
+                  />
                   <label>
                     <span>{messages.grinder}</span>
                     <Select.Root

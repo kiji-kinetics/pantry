@@ -4,6 +4,7 @@ import { SegmentedControl } from "./docks/shared";
 import { PRODUCTION_SCENARIO_PICKER, ScenarioPicker } from "./scenario-picker";
 import type { BatchWaitSummary } from "./production-workspace-helpers";
 import { OvenRouteAuthor } from "../production-run/oven-route-author";
+import { RecipeNumber } from "../production-run/shared/recipe-form";
 import React from "react";
 import { productionMaterialAt } from "@kiji-kinetics/production-simulation/recipes/bakery/production-material";
 import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
@@ -66,7 +67,7 @@ const AUTHOR_TEXT = defineMessages({
   en: {
     manual: "Manual operations and transfers",
     task: "Task",
-    earliestTask: "Earliest task start (seconds after 06:00)",
+    earliestTask: "Earliest task start (s · after 06:00)",
     prerequisites: (count: number) =>
       `Additional task prerequisites (${count})`,
     editScenario: "Edit production scenario",
@@ -75,7 +76,7 @@ const AUTHOR_TEXT = defineMessages({
     stagingBaker: "Staging and clearance baker",
     afterTasks: (count: number) => `After completed tasks (${count})`,
     afterCooling: "Starts after this batch cools.",
-    earliestStaging: "Earliest staging time (seconds after 06:00)",
+    earliestStaging: "Earliest staging time (s · after 06:00)",
     ovenAvailability: "Oven availability",
     preview: (
       transfers: number,
@@ -126,7 +127,7 @@ const AUTHOR_TEXT = defineMessages({
   ja: {
     manual: "手作業の操作と搬送",
     task: "作業",
-    earliestTask: "作業の最早開始 (06:00 からの秒数)",
+    earliestTask: "作業の最早開始 (秒 · 06:00 から)",
     prerequisites: (count) => `追加の前提作業 (${count})`,
     editScenario: "製造のシナリオを編集",
     loadProcedure: "オーブンのルートを作るには、共有の手順を読み込みます。",
@@ -134,7 +135,7 @@ const AUTHOR_TEXT = defineMessages({
     stagingBaker: "準備と片付けの作業者",
     afterTasks: (count) => `完了した作業のあと (${count})`,
     afterCooling: "このバッチの冷却後に始まります。",
-    earliestStaging: "準備の最早時刻 (06:00 からの秒数)",
+    earliestStaging: "準備の最早時刻 (秒 · 06:00 から)",
     ovenAvailability: "オーブンの稼働",
     preview: (transfers, batches, gated, end, unfinished) =>
       `有効なプレビュー: ${batches}バッチでロボット搬送${transfers}件。前提作業を設定したもの${gated}件。仮の実行は${end}秒で終わり、未完了のバッチは${unfinished}件です。`,
@@ -191,10 +192,7 @@ export const productionAuthorViews = {
     if (value !== null) this.update({ manualTaskId: value });
   },
 
-  editManualTask(
-    this: ProductionWorkspace,
-    task: ProductionManualTask,
-  ): void {
+  editManualTask(this: ProductionWorkspace, task: ProductionManualTask): void {
     this.editDraft({ kind: "manual", task });
   },
 
@@ -312,17 +310,14 @@ export const productionAuthorViews = {
             <Select.Popup>{bakers.map(renderItem)}</Select.Popup>
           </Select.Root>
         </label>
-        <label>
-          {text.earliestTask}
-          <input
-            type="number"
-            min={0}
-            max={settings.horizonMinutes * 60 - 1}
-            step={1}
-            value={task.earliestStartSeconds}
-            onChange={this.manualStart.bind(this, task)}
-          />
-        </label>
+        <RecipeNumber
+          label={text.earliestTask}
+          min={0}
+          max={settings.horizonMinutes * 60 - 1}
+          step={1}
+          value={task.earliestStartSeconds}
+          onChange={this.manualStart.bind(this, task)}
+        />
         <details>
           <summary>{text.prerequisites(task.dependsOn.length)}</summary>
           <div className="production-predecessors">
@@ -427,17 +422,14 @@ export const productionAuthorViews = {
                     )}
                   </div>
                 </details>
-                <label>
-                  {text.earliestStaging}
-                  <input
-                    type="number"
-                    min={0}
-                    max={settings.horizonMinutes * 60 - 1}
-                    step={1}
-                    value={assignment.earliestStartSeconds}
-                    onChange={this.changeEarliestStart.bind(this, id)}
-                  />
-                </label>
+                <RecipeNumber
+                  label={text.earliestStaging}
+                  min={0}
+                  max={settings.horizonMinutes * 60 - 1}
+                  step={1}
+                  value={assignment.earliestStartSeconds}
+                  onChange={this.changeEarliestStart.bind(this, id)}
+                />
               </>
             )}
           </fieldset>,

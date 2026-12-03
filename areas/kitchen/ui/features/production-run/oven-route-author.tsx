@@ -16,6 +16,7 @@ import { saveProductionScenario } from "../workflow-simulator/production-scenari
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RecipeNumber } from "./shared/recipe-form";
 import {
   SPANNER_ROBOT_ITEMS,
   isSpannerRobot,
@@ -61,7 +62,7 @@ const MESSAGES = defineMessages({
     availability: "Oven availability",
     manualTask: "Oven route manual task",
     assignedBaker: "Assigned baker",
-    earliest: "Earliest task start (seconds after 06:00)",
+    earliest: "Earliest task start (s · after 06:00)",
     prerequisites: (count: number) =>
       `Additional task prerequisites (${count})`,
     reviewRoute: "Review oven route",
@@ -102,7 +103,7 @@ const MESSAGES = defineMessages({
     availability: "オーブンの稼働",
     manualTask: "オーブンの経路の手作業",
     assignedBaker: "担当のベーカー",
-    earliest: "作業の最も早い開始 (06:00 からの秒数)",
+    earliest: "作業の最も早い開始 (秒 · 06:00 から)",
     prerequisites: (count) => `追加の前提の作業 (${count})`,
     reviewRoute: "オーブンの経路を確認",
     saveCopy: "オーブンのシナリオのコピーを保存",
@@ -520,17 +521,14 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
               <Select.Popup>{workers.map(choiceItem)}</Select.Popup>
             </Select.Root>
           </label>
-          <label>
-            {words.earliest}
-            <input
-              type="number"
-              min={0}
-              max={settings.horizonMinutes * 60 - 1}
-              step={1}
-              value={rule.earliestStartSeconds}
-              onChange={this.earliest.bind(this)}
-            />
-          </label>
+          <RecipeNumber
+            label={words.earliest}
+            min={0}
+            max={settings.horizonMinutes * 60 - 1}
+            step={1}
+            value={rule.earliestStartSeconds}
+            onChange={this.earliest.bind(this)}
+          />
           <details>
             <summary>{words.prerequisites(rule.dependsOn.length)}</summary>
             <div className="production-predecessors">

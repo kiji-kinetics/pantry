@@ -93,7 +93,7 @@ async function verifyMorningShiftBrowser(page) {
   );
   // The default threshold, as the old showcase-wide "12" was.
   await shiftForm
-    .getByLabel("Financier reorder threshold (units per flavour)", {
+    .getByLabel("Financier reorder threshold (units · per flavour)", {
       exact: true,
     })
     .fill("4");
@@ -107,10 +107,10 @@ async function verifyMorningShiftBrowser(page) {
     shiftForm.getByLabel("Operator walk speed and aisle congestion", { exact: true }),
     { value: "standard" },
   );
-  await shiftForm.getByLabel("Milk tea batches", { exact: true }).fill("2");
-  await shiftForm.getByLabel("Black tea batches", { exact: true }).fill("2");
+  await shiftForm.getByLabel("Milk tea (batches)", { exact: true }).fill("2");
+  await shiftForm.getByLabel("Black tea (batches)", { exact: true }).fill("2");
   await shiftForm
-    .getByLabel("Sesame concentrate batches", { exact: true })
+    .getByLabel("Sesame concentrate (batches)", { exact: true })
     .fill("2");
   await chooseOption(
     page,
@@ -137,13 +137,13 @@ async function verifyMorningShiftBrowser(page) {
     shiftForm.getByLabel("Sesame preparation timing", { exact: true }),
     { value: "baseline" },
   );
-  await shiftForm.getByLabel("Espresso orders", { exact: true }).fill("2");
+  await shiftForm.getByLabel("Espresso (orders)", { exact: true }).fill("2");
   await chooseOption(
     page,
     shiftForm.getByLabel("Espresso machine", { exact: true }),
     { value: "linea" },
   );
-  await shiftForm.getByLabel("Pour-over orders", { exact: true }).fill("1");
+  await shiftForm.getByLabel("Pour-over (orders)", { exact: true }).fill("1");
   await chooseOption(
     page,
     shiftForm.getByLabel("Coffee grinder", { exact: true }),
