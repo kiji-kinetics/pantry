@@ -1,26 +1,29 @@
 import React from "react";
 import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
 import { cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
-import { Button, ProductThumb, ViewSwitch } from "@kiji-kinetics/ui/index";
+import { Button, ViewSwitch } from "@kiji-kinetics/ui/index";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import { useArrivals, useTapGuard } from "./kitchen-arrivals";
 import { useKitchenDevice } from "./kitchen-device";
 import { useKitchenMoves } from "./kitchen-moves";
+import { LATE_AFTER, useLateAfter } from "./late-after";
 import {
   ORDER_QUEUE_MESSAGES,
   type OrderQueueMessages,
 } from "./order-queue-messages";
-import { clockTime, orderTime } from "./order-times";
+import { OrderTicket, ticketLabel } from "./order-ticket";
+import { clockTime, orderTime, type OrderTime } from "./order-times";
 import type { OrderQueue } from "./use-order-queue";
 import "./kitchen-screen.css";
 
 /**
- * The kitchen screen (Plan 97): the order queue as tickets, for a tablet where
+ * The full screen of the order queue (Plan 97): the tickets for a tablet where
  * staff make the orders. The oldest order is at the top left, and each ticket
  * has one button. It is a modal dialog over the page, so that nothing behind it
- * takes a tap or the focus.
+ * takes a tap or the focus. It shows the orders at once: the tap that opened
+ * it lets the browser give the full screen and the sound.
  */
 export function KitchenScreen(
   props: Readonly<{ queue: OrderQueue; close: () => void }>,
@@ -28,8 +31,7 @@ export function KitchenScreen(
   const { queue, close } = props;
   const dialog = React.useRef<HTMLDialogElement>(null);
   const screen = React.useRef<HTMLDivElement>(null);
-  const [started, setStarted] = React.useState(false);
-  const [lateAfter, setLateAfter] = React.useState(readLateAfter);
+  const late = useLateAfter();
   const device = useKitchenDevice();
   const moves = useKitchenMoves(queue);
   const entries = queue.read.kind === "ready" ? queue.read.value : null;
@@ -41,12 +43,16 @@ export function KitchenScreen(
     return () => syncDialog(dialog, false);
   }, []);
 
-  // A started screen sounds for a new order, also behind another tab.
+  // A browser gives no full screen to a dialog, so the screen inside takes it.
+  const { start } = device;
+  React.useEffect(() => start(screen.current), [start]);
+
+  // The screen sounds for a new order, also behind another tab.
   const { listenWhileHidden } = queue;
   React.useEffect(() => {
-    listenWhileHidden(started);
+    listenWhileHidden(true);
     return () => listenWhileHidden(false);
-  }, [listenWhileHidden, started]);
+  }, [listenWhileHidden]);
 
   const leave = (): void => {
     moves.send();
@@ -61,92 +67,15 @@ export function KitchenScreen(
       onPointerDown={device.touched}
     >
       <div ref={screen} className="kitchen-screen">
-        {started ? (
-          <Orders
-            queue={queue}
-            moves={moves}
-            arrivals={arrivals}
-            lateAfterMs={Number(lateAfter) * 60_000}
-            setUp={() => {
-              moves.send();
-              setStarted(false);
-            }}
-          />
-        ) : (
-          <Start
-            lateAfter={lateAfter}
-            chooseLate={(choice) => {
-              setLateAfter(choice);
-              writeLateAfter(choice);
-            }}
-            start={() => {
-              device.start(screen.current);
-              setStarted(true);
-            }}
-            leave={leave}
-          />
-        )}
-      </div>
-    </dialog>
-  );
-}
-
-const LATE_AFTER = ["5", "8", "12"] as const;
-type LateAfter = (typeof LATE_AFTER)[number];
-
-/** The choice stays on this tablet: two screens of a shop can differ. */
-const LATE_AFTER_KEY = "pantry:kitchen-late-after";
-
-function readLateAfter(): LateAfter {
-  let stored: string | null = null;
-  try {
-    stored = window.localStorage.getItem(LATE_AFTER_KEY);
-  } catch {
-    // A browser that blocks storage keeps the default.
-  }
-  return LATE_AFTER.find((choice) => choice === stored) ?? "8";
-}
-
-function writeLateAfter(choice: LateAfter): void {
-  try {
-    window.localStorage.setItem(LATE_AFTER_KEY, choice);
-  } catch {
-    // The choice then holds until the page closes.
-  }
-}
-
-function Start(
-  props: Readonly<{
-    lateAfter: LateAfter;
-    chooseLate: (choice: LateAfter) => void;
-    start: () => void;
-    leave: () => void;
-  }>,
-): React.ReactNode {
-  const messages = useMessages(ORDER_QUEUE_MESSAGES);
-  const words = messages.kitchen;
-  return (
-    <section className="kitchen-start" aria-label={words.startThisScreen}>
-      <h1>{words.orders}</h1>
-      <div className="kitchen-choice">
-        <span>{words.lateAfter}</span>
-        <ViewSwitch
-          label={words.lateAfter}
-          value={props.lateAfter}
-          views={LATE_AFTER.map((view) => ({
-            view,
-            name: words.minutes(view),
-          }))}
-          onChange={props.chooseLate}
+        <Orders
+          queue={queue}
+          moves={moves}
+          arrivals={arrivals}
+          late={late}
+          leave={leave}
         />
       </div>
-      <Button variant="primary" onClick={props.start}>
-        {messages.start}
-      </Button>
-      <Button variant="link" onClick={props.leave}>
-        {words.backToQueue}
-      </Button>
-    </section>
+    </dialog>
   );
 }
 
@@ -155,8 +84,8 @@ function Orders(
     queue: OrderQueue;
     moves: ReturnType<typeof useKitchenMoves>;
     arrivals: ReturnType<typeof useArrivals>;
-    lateAfterMs: number;
-    setUp: () => void;
+    late: ReturnType<typeof useLateAfter>;
+    leave: () => void;
   }>,
 ): React.ReactNode {
   const { queue, moves, arrivals } = props;
@@ -177,7 +106,19 @@ function Orders(
       <header className="kitchen-header">
         <h1>{words.orders}</h1>
         <HeaderStatus queue={queue} count={making.length} />
-        <Button onClick={props.setUp}>{words.setUp}</Button>
+        <span className="kitchen-late">
+          {messages.lateAfter}
+          <ViewSwitch
+            label={words.lateAfter}
+            value={props.late.choice}
+            views={LATE_AFTER.map((view) => ({
+              view,
+              name: messages.time.minutes(Number(view)),
+            }))}
+            onChange={props.late.choose}
+          />
+        </span>
+        <Button onClick={props.leave}>{words.exit}</Button>
       </header>
       {moves.refusal === null ? null : (
         <p className="kitchen-alert" role="alert">
@@ -195,7 +136,7 @@ function Orders(
             <Ticket
               key={entry.fulfillmentId}
               entry={entry}
-              time={orderTime(entry, queue.now, props.lateAfterMs)}
+              time={orderTime(entry, queue.now, props.late.ms)}
               isNew={arrivals.isNew(entry, queue.now)}
               disabled={lost}
               touch={() => arrivals.touch(entry)}
@@ -290,7 +231,7 @@ const MOST_ROWS = 4;
 function Ticket(
   props: Readonly<{
     entry: OrderQueueEntry;
-    time: Readonly<{ label: string; late: boolean }>;
+    time: OrderTime;
     isNew: boolean;
     disabled: boolean;
     touch: () => void;
@@ -312,41 +253,17 @@ function Ticket(
   }, [entry.lines]);
   const words = useMessages(ORDER_QUEUE_MESSAGES).kitchen;
   const cafe = useMessages(CAFE_MESSAGES);
-  const label = ticketLabel(words, time, props.isNew, entry.pickupChosen);
   return (
-    <li
+    <OrderTicket
       ref={ticket}
-      className="kitchen-ticket"
+      entry={entry}
+      time={time}
+      label={ticketLabel(words, time, props.isNew, entry.pickupChosen)}
+      isNew={props.isNew}
+      thumb="row"
       style={{ gridRow: `span ${rows}` }}
-      data-code={entry.code}
-      data-late={time.late ? "" : undefined}
-      data-new={props.isNew ? "" : undefined}
       onPointerDown={props.touch}
     >
-      <div className="kitchen-ticket-head">
-        <strong>{entry.code}</strong>
-        <span>{label}</span>
-      </div>
-      <ul className="kitchen-lines">
-        {entry.lines.map((line, index) => (
-          <li key={index}>
-            <span>{line.quantity}</span>
-            {line.image === null ? null : (
-              <ProductThumb
-                title={line.title}
-                imageUrl={line.image.url}
-                size="row"
-              />
-            )}
-            <span>
-              {line.title}
-              {line.modifiers.length === 0 ? null : (
-                <b>{line.modifiers.join(", ")}</b>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
       <Button
         variant="primary"
         disabled={props.disabled}
@@ -355,25 +272,13 @@ function Ticket(
       >
         {cafe.ready}
       </Button>
-    </li>
+    </OrderTicket>
   );
-}
-
-/** "9 min, late", "New", "4 min". A time that the buyer chose always shows. */
-function ticketLabel(
-  words: OrderQueueMessages["kitchen"],
-  time: Readonly<{ label: string; late: boolean }>,
-  isNew: boolean,
-  chosen: boolean,
-): string {
-  if (time.late) return words.late(time.label);
-  if (!isNew) return time.label;
-  return chosen ? words.newWithTime(time.label) : words.new;
 }
 
 /** The rows that a ticket needs, measured while it takes `rows` rows. */
 function rowsNeeded(ticket: HTMLElement, rows: number): number {
-  const list = ticket.querySelector(".kitchen-lines");
+  const list = ticket.querySelector(".order-ticket-lines");
   const grid = ticket.parentElement;
   const last = list?.lastElementChild;
   if (list === null || grid === null || last == null) return 1;

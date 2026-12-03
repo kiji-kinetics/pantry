@@ -8,6 +8,9 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 export const ORDER_QUEUE_MESSAGES = defineMessages({
   en: {
     kitchenScreen: "Kitchen screen",
+    fullScreen: "Full screen",
+    lateAfter: "Late after",
+    handOverRefused: (code: string, reason: string) => `${code}: ${reason}`,
     readingOrders: "Reading the open orders…",
     ordersUnreadPage:
       "The open orders could not be read. This page tries again.",
@@ -15,7 +18,7 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
       "The open orders could not be read. This screen tries again.",
     noConnectionSince: (time: string) =>
       `No connection since ${time}. New orders do not show here.`,
-    toPrepare: "To prepare",
+    toPrepare: "To make",
     noOrderWaits: "No order waits.",
     readyToCollect: "Ready to collect",
     noOrderReady: "No order is ready.",
@@ -36,12 +39,10 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
       days: (count: number) => `${count} d`,
     },
     kitchen: {
-      startThisScreen: "Start this screen",
       orders: "Orders",
       lateAfter: "An order is late after",
       minutes: (count: string) => `${count} minutes`,
-      backToQueue: "Back to the order queue",
-      setUp: "Set up",
+      exit: "Exit",
       toMakeList: "Orders to make, the oldest first",
       handOverCode: (code: string) => `Hand over ${code}`,
       isReady: (code: string) => `${code} is ready`,
@@ -69,6 +70,9 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
   },
   ja: {
     kitchenScreen: "キッチン画面",
+    fullScreen: "全画面",
+    lateAfter: "遅れの基準",
+    handOverRefused: (code, reason) => `${code}：${reason}`,
     readingOrders: "未完了の注文を読み込み中…",
     ordersUnreadPage:
       "未完了の注文を読み込めませんでした。このページで自動的に再試行します。",
@@ -98,12 +102,10 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
       days: (count) => `${count}日`,
     },
     kitchen: {
-      startThisScreen: "この画面を開始",
       orders: "注文",
       lateAfter: "遅れとみなすまでの時間",
       minutes: (count) => `${count}分`,
-      backToQueue: "注文キューに戻る",
-      setUp: "設定",
+      exit: "終了",
       toMakeList: "作る注文（古い順）",
       handOverCode: (code) => `${code}をお渡し`,
       isReady: (code) => `${code} 準備完了`,
