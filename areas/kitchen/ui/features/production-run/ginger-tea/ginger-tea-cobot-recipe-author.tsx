@@ -11,6 +11,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   AuthorHobChoice,
+  RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -158,32 +159,26 @@ export class GingerTeaCobotRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <label>
-          {m.simmer}
-          <input
-            type="number"
-            min={360}
-            max={480}
-            step={10}
-            value={this.state.simmerSeconds}
-            onChange={(e) =>
-              this.setState({ simmerSeconds: e.currentTarget.value })
-            }
-          />
-        </label>
-        <label>
-          {m.steep}
-          <input
-            type="number"
-            min={120}
-            max={240}
-            step={10}
-            value={this.state.steepSeconds}
-            onChange={(e) =>
-              this.setState({ steepSeconds: e.currentTarget.value })
-            }
-          />
-        </label>
+        <RecipeNumber
+          label={m.simmer}
+          min={360}
+          max={480}
+          step={10}
+          value={this.state.simmerSeconds}
+          onChange={(e) =>
+            this.setState({ simmerSeconds: e.currentTarget.value })
+          }
+        />
+        <RecipeNumber
+          label={m.steep}
+          min={120}
+          max={240}
+          step={10}
+          value={this.state.steepSeconds}
+          onChange={(e) =>
+            this.setState({ steepSeconds: e.currentTarget.value })
+          }
+        />
         <label className="checkbox-label">
           <input
             type="checkbox"

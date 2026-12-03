@@ -71,17 +71,35 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   place, the search and the filter that the person left. The setup of a financier
   station moves the camera to that station. Only the two productions ("Robot tray
   rehearsal" and "Financier batches with robot") open their own page from a row.
+- The page of a row starts with a head (`CatalogHead`): the picture of the row at
+  64px, the name, and one line with the main equipment, or with what the workflow
+  does when the row names no equipment. The setup page of a production's own panel
+  has the same head.
 - In a setup form, a choice of up to four options shows as cards (`ChoiceCards` in
   `foundation/ui`): one card for each option, with the part of its label in brackets
   as a second line, and a filled mark on the chosen card. Two options sit side by
   side. A choice of more options stays a dropdown, as does each choice of a scenario
   form in a recipe view. A journey chooses a card or a dropdown item with the same
   `chooseOption` helper.
-- The prepare button of a setup opens the recipe view, with a short fade. This is
-  the one change of page between the list and a prepared recipe. "Back to recipes"
-  of the recipe view returns to the panel that prepared it, and the setup keeps the
-  values that the person entered. A recipe that a production's own panel prepared
-  returns to that production.
+- A number field of a recipe form (`RecipeNumber`) is a box with the value and the
+  unit as a quiet mark at its end. The unit is the part in brackets at the end of
+  the label ("Coffee dose (g)" shows "Coffee dose" and "g"), so a label of a time
+  or a mass names its unit there. The whole label stays the name of the field for
+  a screen reader and a journey. A count has no unit and no mark. The bakery shift,
+  the cold-cell route and the oven route have their own fields.
+- The prepare button of a setup opens the recipe view. This is the one change of
+  page between the list and a prepared recipe. The header of the recipe view starts
+  with the button "← Back" (its name is "Back to recipes"), where the floor has its
+  "Recipes" button. It returns to the panel that prepared the recipe, and the setup
+  keeps the values that the person entered. A recipe that a production's own panel
+  prepared returns to that production.
+- Each change between the floor, a recipe view and a production is one cross-fade
+  of 220ms (`changeView` in `foundation/ui`, a view transition of the browser): the
+  old page stays on screen until the new page is ready. The page that a person
+  opens grows from 98.5% as it appears, and the page that a person leaves with
+  "Back" shrinks to 98.5% as it fades. The rest of the Portal does not move.
+  Reduced motion, a browser without view transitions and a page that draws no
+  frame for 200ms (a covered window) change the page with no fade.
 - The catalog of the floor ends with the file field "Open recipe, oven route or
   saved production run" and with the results that a person kept to compare. The
   results stay while the Simulator page is open, across recipe views.

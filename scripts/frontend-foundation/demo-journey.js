@@ -325,9 +325,12 @@ async function demoJourney(page) {
   await tab
     .getByRole("button", { name: "Prepare caffe latte", exact: true })
     .click();
+  // The floor has a button with the name "Workflow" too, and it stays on
+  // the page until the recipe view shows. The Back button is the recipe view.
   await tab
-    .getByRole("button", { name: "Workflow", exact: true })
-    .click({ timeout: 240_000 });
+    .getByRole("button", { name: "Back to recipes", exact: true })
+    .waitFor({ timeout: 240_000 });
+  await tab.getByRole("button", { name: "Workflow", exact: true }).click();
   const graph = await tab
     .locator('.recipe-graph[data-graph="ready"] [data-graph-node]')
     .first()

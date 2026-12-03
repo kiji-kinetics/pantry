@@ -3,7 +3,11 @@ import type {
   SiphonProcessCheck,
   SiphonRecipeConfig,
 } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
-import { RecipeChoice, RecipeAuthorForm } from "../shared/recipe-form";
+import {
+  RecipeChoice,
+  RecipeAuthorForm,
+  RecipeNumber,
+} from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
@@ -124,39 +128,30 @@ export class SiphonRecipeAuthor extends React.Component<Props, State> {
         notice={this.state.notice}
         submit={this.prepare.bind(this)}
       >
-        <label>
-          {m.water}{" "}
-          <input
-            type="number"
-            min="280"
-            max="400"
-            step="5"
-            value={this.state.waterG}
-            onChange={this.changeWater.bind(this)}
-          />
-        </label>
-        <label>
-          {m.coffee}{" "}
-          <input
-            type="number"
-            min="18"
-            max="32"
-            step="1"
-            value={this.state.coffeeG}
-            onChange={this.changeCoffee.bind(this)}
-          />
-        </label>
-        <label>
-          {m.steep}{" "}
-          <input
-            type="number"
-            min="45"
-            max="90"
-            step="5"
-            value={this.state.steepSeconds}
-            onChange={this.changeSteep.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.water}
+          min="280"
+          max="400"
+          step="5"
+          value={this.state.waterG}
+          onChange={this.changeWater.bind(this)}
+        />
+        <RecipeNumber
+          label={m.coffee}
+          min="18"
+          max="32"
+          step="1"
+          value={this.state.coffeeG}
+          onChange={this.changeCoffee.bind(this)}
+        />
+        <RecipeNumber
+          label={m.steep}
+          min="45"
+          max="90"
+          step="5"
+          value={this.state.steepSeconds}
+          onChange={this.changeSteep.bind(this)}
+        />
         <RecipeChoice
           label={`${words.processCheck} `}
           items={[

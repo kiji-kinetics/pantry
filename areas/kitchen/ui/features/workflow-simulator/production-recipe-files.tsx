@@ -1,3 +1,4 @@
+import { changeView } from "@kiji-kinetics/ui/view-change";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   buildFinancierHandoffRecovery,
@@ -142,9 +143,11 @@ export function leaveForRecipe(workspace: ProductionWorkspace): void {
 export const productionRecipeViews = {
   /** A setup form or a file of this workspace prepared the recipe. */
   showRecipe(this: ProductionWorkspace, recipe: PreparedRecipe): void {
-    leaveForRecipe(this);
-    if (this.state.recipeFromFloor) this.props.floor.released();
-    this.setState({ recipe, recipeFromFloor: false });
+    changeView("forward", () => {
+      leaveForRecipe(this);
+      if (this.state.recipeFromFloor) this.props.floor.released();
+      this.setState({ recipe, recipeFromFloor: false });
+    });
   },
 
   showOven(this: ProductionWorkspace, source: OvenRunSource): void {
@@ -174,14 +177,13 @@ export const productionRecipeViews = {
     this.showOven(source);
   },
 
-  /** "Back to recipes": to the panel that prepared the recipe. */
+  /** "Back" of a recipe view: to the panel that prepared the recipe. */
   closeRecipe(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    if (this.state.recipeFromFloor) {
-      this.props.floor.back();
-      return;
-    }
-    this.setState({ recipe: null });
+    changeView("back", () => {
+      this.props.persistentOvenVisible(false);
+      if (this.state.recipeFromFloor) this.props.floor.back();
+      else this.setState({ recipe: null });
+    });
   },
 
   /** A recipe result goes to the schedule: the production shows. */

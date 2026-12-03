@@ -10,6 +10,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   type AuthorText,
+  RecipeNumber,
 } from "./shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -30,7 +31,7 @@ const MESSAGES = defineMessages({
       prepare: "Prepare ginger black tea",
     } as AuthorText,
     teaType: "Black tea type",
-    steep: "Tea steep seconds",
+    steep: "Tea steep time (s)",
     staging: "Clean pan staging",
     stagings: {
       manual: "Manual pan staging",
@@ -137,17 +138,14 @@ export class GingerTeaRecipeAuthor extends React.Component<Props, State> {
           value={this.state.tea}
           choose={this.tea.bind(this)}
         />
-        <label>
-          {m.steep}
-          <input
-            type="number"
-            min={this.state.tea === "assam" ? 180 : 120}
-            max={this.state.tea === "assam" ? 240 : 180}
-            step={1}
-            value={this.state.steepSeconds}
-            onChange={this.steep.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.steep}
+          min={this.state.tea === "assam" ? 180 : 120}
+          max={this.state.tea === "assam" ? 240 : 180}
+          step={1}
+          value={this.state.steepSeconds}
+          onChange={this.steep.bind(this)}
+        />
         <RecipeChoice
           label={m.staging}
           items={[

@@ -28,9 +28,9 @@ import {
   taskStatusLabel,
 } from "./shared";
 import {
+  CatalogHead,
   RECIPE_TASKS,
   WorkflowCatalog,
-  catalogName,
   type CatalogSection,
 } from "../workflow-catalog";
 import { FactoryComparison } from "../../production-run/factory-comparison";
@@ -41,7 +41,7 @@ import {
 } from "../recipe-setup";
 import "./workflow-dock.css";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   batchName,
   stationName,
@@ -225,7 +225,6 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
   const depth = props.page === "detail" ? 1 : 0;
   const open = props.openCatalogSection;
   const messages = useMessages(MESSAGES);
-  const language = useLanguage();
   // The list keeps its place: a person who goes back finds the same rows.
   const panel = React.useRef<HTMLElement>(null);
   const listScroll = React.useRef(0);
@@ -326,13 +325,10 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
               >
                 {messages.back}
               </button>
-              <h3>
-                {catalogName(
-                  props.detail === "steps" ? "financier-morning" : props.detail,
-                  language,
-                )}
-              </h3>
             </div>
+            <CatalogHead
+              id={props.detail === "steps" ? "financier-morning" : props.detail}
+            />
             {props.detail === "steps" ? (
               <>
                 <SegmentedControl

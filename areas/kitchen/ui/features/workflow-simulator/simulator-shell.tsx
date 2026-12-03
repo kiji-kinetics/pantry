@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { SimulatorCanvasChrome } from "./canvas-chrome";
 import { PhysicsReplay } from "./physics-replay";
+import { changeView } from "@kiji-kinetics/ui/view-change";
 import { catalogName, type CatalogSection } from "./workflow-catalog";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -215,15 +216,17 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
    */
   private openCatalogSection(section: CatalogSection): void {
     if (section === "active-production" || section === "rehearsal-production") {
-      this.setState({
-        initialCatalogSection: "active-production",
-        preparedRecipe: null,
-      });
-      this.props.actions.shell.openRecording();
-      this.props.actions.workspace({
-        kind: "openProduction",
-        procedure:
-          section === "rehearsal-production" ? "rehearsal" : "financier",
+      changeView("forward", () => {
+        this.setState({
+          initialCatalogSection: "active-production",
+          preparedRecipe: null,
+        });
+        this.props.actions.shell.openRecording();
+        this.props.actions.workspace({
+          kind: "openProduction",
+          procedure:
+            section === "rehearsal-production" ? "rehearsal" : "financier",
+        });
       });
       return;
     }
@@ -239,26 +242,30 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   }
   /** The recipe view takes the place of the floor. */
   private prepareRecipe(recipe: PreparedRecipe): void {
-    const detail = this.state.workflowDockDetail;
-    this.setState({
-      preparedRecipe: recipe,
-      initialCatalogSection:
-        this.state.workflowDockPage === "detail" && detail !== "steps"
-          ? detail
-          : null,
-    });
-    this.props.actions.shell.openRecording();
-    this.props.actions.workspace({
-      kind: "openProduction",
-      procedure: "financier",
+    changeView("forward", () => {
+      const detail = this.state.workflowDockDetail;
+      this.setState({
+        preparedRecipe: recipe,
+        initialCatalogSection:
+          this.state.workflowDockPage === "detail" && detail !== "steps"
+            ? detail
+            : null,
+      });
+      this.props.actions.shell.openRecording();
+      this.props.actions.workspace({
+        kind: "openProduction",
+        procedure: "financier",
+      });
     });
   }
-  /** "Back to recipes" of that view: the floor, with its panel as it was. */
+  /** "Back" of that view: the floor, with its panel as it was. */
   private returnToSetup(): void {
-    this.setState({ preparedRecipe: null });
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
-    this.props.actions.shell.openDock("workflow");
+    changeView("back", () => {
+      this.setState({ preparedRecipe: null });
+      this.props.actions.workspace({ kind: "closeProduction" });
+      this.props.actions.recording.close();
+      this.props.actions.shell.openDock("workflow");
+    });
   }
   private releaseRecipe(): void {
     this.setState({ preparedRecipe: null });
@@ -323,25 +330,29 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     };
   }
   private returnToCatalog(): void {
-    this.setState({
-      workflowDockPage: "catalog",
-      initialCatalogSection: null,
-      preparedRecipe: null,
+    changeView("back", () => {
+      this.setState({
+        workflowDockPage: "catalog",
+        initialCatalogSection: null,
+        preparedRecipe: null,
+      });
+      this.props.actions.workspace({ kind: "closeProduction" });
+      this.props.actions.recording.close();
+      this.props.actions.shell.openDock("workflow");
     });
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
-    this.props.actions.shell.openDock("workflow");
   }
   private openFinancierMorning(): void {
-    this.setState({
-      workflowDockPage: "detail",
-      workflowDockDetail: "steps",
-      initialCatalogSection: null,
-      preparedRecipe: null,
+    changeView("back", () => {
+      this.setState({
+        workflowDockPage: "detail",
+        workflowDockDetail: "steps",
+        initialCatalogSection: null,
+        preparedRecipe: null,
+      });
+      this.props.actions.workspace({ kind: "closeProduction" });
+      this.props.actions.recording.close();
+      this.props.actions.shell.openDock("workflow");
     });
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
-    this.props.actions.shell.openDock("workflow");
   }
   private toggleInspectorDock(): void {
     if (

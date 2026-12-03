@@ -9,7 +9,7 @@ async function verifyGingerMilkTeaBrowser(page) {
   // The tea card holds the ginger tea, black tea and mixed tea forms.
   await openWorkflowCard(page, /^Ginger tea and milk tea/);
   await page
-    .getByLabel("Milk tea ginger simmer seconds", { exact: true })
+    .getByLabel("Milk tea ginger simmer time (s)", { exact: true })
     .fill("360");
   await chooseOption(
     page,

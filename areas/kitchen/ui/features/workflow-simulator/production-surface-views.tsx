@@ -1,7 +1,7 @@
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
 import type { FinancierHandoffRecoveryPreset } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import { RECIPE_TASKS, WorkflowCatalog } from "./workflow-catalog";
+import { CatalogHead, RECIPE_TASKS, WorkflowCatalog } from "./workflow-catalog";
 import {
   batchWorkerFlow,
   compactNativeTrayStatus,
@@ -321,17 +321,22 @@ export const productionSurfaceViews = {
   catalogSectionContent(this: ProductionWorkspace): React.ReactNode {
     const section = this.state.catalogSection;
     return section === null ? null : (
-      <RecipeSetup
-        section={section}
-        connection={this.props.connection}
-        settings={this.props.settings}
-        procedure={this.props.procedure}
-        persistentSaveStatus={this.props.persistentSaveStatus}
-        saveChanged={this.props.saveChanged}
-        prepared={this.showRecipe.bind(this)}
-        runSpanner={this.props.runSpanner}
-        openSharedRun={this.openSharedProduction.bind(this)}
-      />
+      <>
+        <CatalogHead id={section} />
+        <div className="production-menu-subview">
+          <RecipeSetup
+            section={section}
+            connection={this.props.connection}
+            settings={this.props.settings}
+            procedure={this.props.procedure}
+            persistentSaveStatus={this.props.persistentSaveStatus}
+            saveChanged={this.props.saveChanged}
+            prepared={this.showRecipe.bind(this)}
+            runSpanner={this.props.runSpanner}
+            openSharedRun={this.openSharedProduction.bind(this)}
+          />
+        </div>
+      </>
     );
   },
 
@@ -464,13 +469,9 @@ export const productionSurfaceViews = {
                     {shared.back}
                   </button>
                 </div>
-                {showActiveProduction ? (
-                  this.hybridBatchChain(data)
-                ) : (
-                  <div className="production-menu-subview">
-                    {this.catalogSectionContent()}
-                  </div>
-                )}
+                {showActiveProduction
+                  ? this.hybridBatchChain(data)
+                  : this.catalogSectionContent()}
               </div>
               <div className="production-menu-page" data-active={depth === 2}>
                 <div className="production-section-header">

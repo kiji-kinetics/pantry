@@ -9,7 +9,7 @@ async function verifyBlackSesameBrowser(page) {
   await page.getByRole("button", { name: "Workflow", exact: true }).click();
   await page.getByText("Black sesame milk", { exact: true }).click();
   await page
-    .getByLabel("Cooling minutes per sesame batch", { exact: true })
+    .getByLabel("Cooling per sesame batch (min)", { exact: true })
     .fill("30");
   await page
     .getByRole("button", { name: "Prepare black sesame milk", exact: true })

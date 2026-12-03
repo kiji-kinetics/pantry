@@ -10,6 +10,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   AuthorHobChoice,
+  RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -158,43 +159,34 @@ export class BlackSesameCobotRecipeAuthor extends React.Component<
             });
           }}
         />
-        <label>
-          {m.seeds}
-          <input
-            type="number"
-            min={180}
-            max={260}
-            step={5}
-            value={this.state.sesameG}
-            onChange={(e) => this.setState({ sesameG: e.currentTarget.value })}
-          />
-        </label>
-        <label>
-          {m.concentrate}
-          <input
-            type="number"
-            min={50}
-            max={110}
-            step={2}
-            value={this.state.concentratePerDrinkG}
-            onChange={(e) =>
-              this.setState({ concentratePerDrinkG: e.currentTarget.value })
-            }
-          />
-        </label>
-        <label>
-          {m.milk}
-          <input
-            type="number"
-            min={160}
-            max={260}
-            step={5}
-            value={this.state.milkPerDrinkG}
-            onChange={(e) =>
-              this.setState({ milkPerDrinkG: e.currentTarget.value })
-            }
-          />
-        </label>
+        <RecipeNumber
+          label={m.seeds}
+          min={180}
+          max={260}
+          step={5}
+          value={this.state.sesameG}
+          onChange={(e) => this.setState({ sesameG: e.currentTarget.value })}
+        />
+        <RecipeNumber
+          label={m.concentrate}
+          min={50}
+          max={110}
+          step={2}
+          value={this.state.concentratePerDrinkG}
+          onChange={(e) =>
+            this.setState({ concentratePerDrinkG: e.currentTarget.value })
+          }
+        />
+        <RecipeNumber
+          label={m.milk}
+          min={160}
+          max={260}
+          step={5}
+          value={this.state.milkPerDrinkG}
+          onChange={(e) =>
+            this.setState({ milkPerDrinkG: e.currentTarget.value })
+          }
+        />
         <RecipeChoice
           label={words.processCheck}
           items={[

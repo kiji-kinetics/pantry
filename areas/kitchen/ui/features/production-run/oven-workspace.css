@@ -482,29 +482,37 @@
 .factory-back > span {
   display: none;
 }
+/* In the header of the Simulator the way back is a button with its word. It
+   stands where the floor has its "Recipes" button, after "Simulator /". */
 .workflow-simulator:has(> .workflow-canvas-menu) .factory-back {
+  gap: 6px;
   min-width: 0;
-  padding: 0 8px;
-  color: var(--ink-2);
+  height: 32px;
+  margin-inline-start: 14px;
+  padding: 0 11px 0 8px;
+  border-radius: 9px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--border);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 550;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 .workflow-simulator:has(> .workflow-canvas-menu) .factory-back > svg {
-  display: none;
+  inline-size: 16px;
+  block-size: 16px;
 }
 .workflow-simulator:has(> .workflow-canvas-menu) .factory-back > span {
   display: inline;
 }
 .workflow-simulator:has(> .workflow-canvas-menu)
   .factory-toolbar-start
-  > :is(.factory-back, .factory-title)::before {
+  > .factory-title::before {
   content: "/";
   margin-inline-end: 8px;
   color: var(--ink-3);
   font-weight: 400;
-}
-.workflow-simulator:has(> .workflow-canvas-menu) .factory-back::before {
-  margin-inline: -8px 16px;
 }
 @media (hover: hover) {
   .persistent-production .factory-back:hover {

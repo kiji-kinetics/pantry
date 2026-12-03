@@ -7,6 +7,7 @@ import {
   prepareRecipe,
   RecipeChoice,
   RecipeAuthorForm,
+  RecipeNumber,
 } from "./shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -29,7 +30,7 @@ const MESSAGES = defineMessages({
     },
     mixedNote:
       "Mixed orders share the same two pans, hob, strainer, scale and worker. Black tea also uses a serving receiver.",
-    simmer: "Milk tea ginger simmer seconds",
+    simmer: "Milk tea ginger simmer time (s)",
     preparing: "Preparing tea…",
     prepareMixed: "Prepare mixed tea",
     prepare: "Prepare ginger milk tea",
@@ -136,17 +137,14 @@ export class GingerMilkTeaRecipeAuthor extends React.Component<Props, State> {
           choose={this.recipe.bind(this)}
         />
         <p>{m.mixedNote}</p>
-        <label>
-          {m.simmer}
-          <input
-            type="number"
-            min={360}
-            max={480}
-            step={1}
-            value={this.state.simmerSeconds}
-            onChange={this.simmer.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.simmer}
+          min={360}
+          max={480}
+          step={1}
+          value={this.state.simmerSeconds}
+          onChange={this.simmer.bind(this)}
+        />
       </RecipeAuthorForm>
     );
   }

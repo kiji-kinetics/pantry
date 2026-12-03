@@ -8,6 +8,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   type AuthorText,
+  RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -118,16 +119,13 @@ export class EspressoRecipeAuthor extends React.Component<Props, State> {
           value={this.state.appliance}
           choose={this.machine.bind(this)}
         />
-        <label>
-          {m.orders}{" "}
-          <input
-            type="number"
-            min="1"
-            max="4"
-            value={this.state.orders}
-            onChange={this.orders.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.orders}
+          min="1"
+          max="4"
+          value={this.state.orders}
+          onChange={this.orders.bind(this)}
+        />
       </RecipeAuthorForm>
     );
   }

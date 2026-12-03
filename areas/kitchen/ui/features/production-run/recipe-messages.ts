@@ -47,7 +47,7 @@ export const RECIPE_MESSAGES = defineMessages({
       resize: "Resize workflow pane",
     },
     back: "Back to recipes",
-    recipes: "Recipes",
+    backWord: "Back",
     timeline: "Timeline",
     control: {
       pause: "Pause production run",
@@ -118,7 +118,7 @@ export const RECIPE_MESSAGES = defineMessages({
       resize: "ワークフロー欄の幅を変更",
     },
     back: "レシピ一覧に戻る",
-    recipes: "レシピ",
+    backWord: "戻る",
     timeline: "タイムライン",
     control: {
       pause: "製造を一時停止",

@@ -38,21 +38,57 @@ export function RecipeSetupForms(
 }
 
 /**
+ * A label and the part in brackets at its end: "Coffee dose (g)" gives
+ * "Coffee dose" and "g". A label with no such part gives null for it.
+ */
+function bracketPart(label: string): readonly [string, string | null] {
+  const parts = /^(.+?)\s*[(（]([^()（）]+)[)）]$/u.exec(label);
+  return parts === null ? [label, null] : [parts[1] ?? label, parts[2] ?? null];
+}
+
+/**
  * A card of one item. A label that ends with a part in brackets shows that
  * part as the second line; the whole label stays the card's name.
  */
 function cardOption<Value extends string>(
   item: Choice<Value>,
 ): ChoiceCardOption<Value> {
-  const parts = /^(.+?)\s*[(（]([^()（）]+)[)）]$/u.exec(item.label);
-  return parts === null
+  const [label, detail] = bracketPart(item.label);
+  return detail === null
     ? item
-    : {
-        value: item.value,
-        label: parts[1] ?? item.label,
-        detail: parts[2],
-        name: item.label,
-      };
+    : { value: item.value, label, detail, name: item.label };
+}
+
+/** A unit of a number field: "g", "°C", "min", "分". It holds no space. */
+const UNIT = /^\S{1,4}$/u;
+
+/**
+ * A number field of a recipe author. A label that ends with a unit in
+ * brackets shows the unit as a mark in the box, and the words after the unit
+ * ("g · 75–80% depth") stay in the label. The whole label stays the field's
+ * name.
+ */
+export function RecipeNumber(
+  props: Readonly<
+    { label: string } & Pick<
+      React.ComponentProps<"input">,
+      "min" | "max" | "step" | "value" | "onChange"
+    >
+  >,
+): React.ReactNode {
+  const { label, ...field } = props;
+  const [name, bracket] = bracketPart(label);
+  const [first = "", ...rest] = bracket === null ? [] : bracket.split(" · ");
+  const unit = UNIT.test(first) ? first : null;
+  return (
+    <label className="recipe-number">
+      {unit === null ? label : [name, ...rest].join(" · ")}
+      <span className="recipe-number-box">
+        <input type="number" aria-label={label} {...field} />
+        {unit !== null && <span aria-hidden="true">{unit}</span>}
+      </span>
+    </label>
+  );
 }
 
 /**

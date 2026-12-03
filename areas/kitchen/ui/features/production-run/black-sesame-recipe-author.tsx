@@ -10,6 +10,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   type AuthorText,
+  RecipeNumber,
 } from "./shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -37,8 +38,8 @@ const MESSAGES = defineMessages({
       legend: "Batch assumptions",
       prepare: "Prepare black sesame milk",
     } as AuthorText,
-    cooling: "Cooling minutes per sesame batch",
-    secondBatch: "Second sesame batch starts after minutes",
+    cooling: "Cooling per sesame batch (min)",
+    secondBatch: "Second sesame batch starts after (min)",
     refresh: "Refresh the sesame roast",
     handling: "Cold container carrier handling",
     handlings: {
@@ -136,28 +137,22 @@ export class BlackSesameRecipeAuthor extends React.Component<Props, State> {
         notice={this.state.notice}
         submit={this.prepare.bind(this)}
       >
-        <label>
-          {m.cooling}
-          <input
-            type="number"
-            min={1}
-            max={120}
-            step={1}
-            value={this.state.coolingMinutes}
-            onChange={this.cooling.bind(this)}
-          />
-        </label>
-        <label>
-          {m.secondBatch}
-          <input
-            type="number"
-            min={0}
-            max={300}
-            step={1}
-            value={this.state.secondBatchMinutes}
-            onChange={this.arrival.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.cooling}
+          min={1}
+          max={120}
+          step={1}
+          value={this.state.coolingMinutes}
+          onChange={this.cooling.bind(this)}
+        />
+        <RecipeNumber
+          label={m.secondBatch}
+          min={0}
+          max={300}
+          step={1}
+          value={this.state.secondBatchMinutes}
+          onChange={this.arrival.bind(this)}
+        />
         <label className="checkbox-label">
           <input
             type="checkbox"

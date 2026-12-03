@@ -602,7 +602,28 @@ function CatalogRows(
 }
 
 /**
- * The picture of a row: the photo of the shop product that the workflow
+ * The head of a workflow's page: its picture, its name and one line. The line
+ * is the main equipment, or what the workflow does when it names none.
+ */
+export function CatalogHead(
+  props: Readonly<{ id: CatalogEntryId }>,
+): React.ReactNode {
+  const entries: Readonly<Record<CatalogEntryId, EntryText>> =
+    useMessages(MESSAGES).entries;
+  const text = entries[props.id];
+  return (
+    <header className="workflow-catalog-head">
+      <CatalogPicture entry={CATALOG[props.id]} />
+      <div>
+        <h3>{text.name}</h3>
+        <p>{text.kit ?? text.does}</p>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * The picture of a workflow: the photo of the shop product that the workflow
  * makes, or the icon of the workflow when the shop has no such photo or the
  * photo does not load.
  */

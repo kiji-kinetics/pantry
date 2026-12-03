@@ -844,6 +844,15 @@ on the `--motion-smooth` spring, so a change inside any child resizes it.
 A sheet that opens inside another sheet takes its place and grows from its
 size; the outer sheet grows back when the inner one closes.
 
+`changeView(direction, change)` in `view-change.ts` changes one view for
+another with a cross-fade of the browser (a view transition): the old view
+stays on screen while `change` applies, then fades to the new one. During the
+fade the root element has `data-view-change="forward"` or `"back"`. The page
+gives its moving part a `view-transition-name` under that attribute and sets
+the motion of each direction in its own CSS. `change` runs a moment later.
+Reduced motion, a page that draws no frame and a browser without view
+transitions get the change at once.
+
 `GlideHighlight` draws one highlight for a whole menu or list. Render it as the
 first child of the container with a `target` selector, such as
 `[data-highlighted]` for Radix menu items or `[aria-current="page"]` for

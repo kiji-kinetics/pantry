@@ -6,7 +6,7 @@ import {
   type FinancierPackLoadPreset,
   type FinancierPackRecipeConfig,
 } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import { RecipeChoice } from "../shared/recipe-form";
+import { RecipeChoice, RecipeNumber } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
@@ -46,7 +46,7 @@ const MESSAGES = defineMessages({
       one: "Sample 1 × 23.5 g piece for honeycombed crumb inspection",
       none: "Skip destructive crumb sample (pack all accepted pieces)",
     },
-    cooling: "Wire-grid cooling duration before packaging (minutes)",
+    cooling: "Wire-grid cooling duration before packaging (min)",
     checks: {
       none: "Normal demould, 23.5 g crumb sample & verified gift-box release",
       warmDemould:
@@ -175,19 +175,16 @@ export class FinancierPackRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <label>
-          {m.cooling}
-          <input
-            type="number"
-            min={2}
-            max={20}
-            step={1}
-            value={this.state.coolingMinutes}
-            onChange={(e) =>
-              this.setState({ coolingMinutes: e.currentTarget.value })
-            }
-          />
-        </label>
+        <RecipeNumber
+          label={m.cooling}
+          min={2}
+          max={20}
+          step={1}
+          value={this.state.coolingMinutes}
+          onChange={(e) =>
+            this.setState({ coolingMinutes: e.currentTarget.value })
+          }
+        />
         <RecipeChoice
           label={words.processCheck}
           items={[

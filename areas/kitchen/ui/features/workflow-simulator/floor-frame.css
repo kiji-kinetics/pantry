@@ -364,20 +364,55 @@
 }
 
 /* ---- The change of page ---- */
-/* A recipe view or a production takes the place of the floor with a short
-   fade. The setup of a recipe is in the Recipes panel, so this is the one
-   change of page between the list and a prepared recipe. */
-@media (prefers-reduced-motion: no-preference) {
-  .workflow-simulator > :is(.production-workspace, .persistent-production) {
-    animation: workflow-page-enter 180ms ease-out;
+/* A recipe view or a production takes the place of the floor, and "Back"
+   returns to the floor, with one cross-fade of 220ms (`changeView`). The
+   setup of a recipe is in the Recipes panel, so this is the one change of
+   page between the list and a prepared recipe. The page that a person goes
+   into grows a little as it appears; the page that a person leaves steps
+   back a little as it fades. The rest of the Portal stays still. */
+html[data-view-change] .workflow-simulator {
+  view-transition-name: simulator-page;
+}
+::view-transition-group(simulator-page) {
+  animation-duration: 220ms;
+}
+::view-transition-old(simulator-page),
+::view-transition-new(simulator-page) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(simulator-page) {
+  animation-name: simulator-page-out;
+}
+::view-transition-new(simulator-page) {
+  animation-name: simulator-page-in;
+}
+html[data-view-change="forward"]::view-transition-new(simulator-page) {
+  animation-name: simulator-page-in, simulator-page-near;
+}
+html[data-view-change="back"]::view-transition-old(simulator-page) {
+  animation-name: simulator-page-out, simulator-page-far;
+}
+@keyframes simulator-page-out {
+  to {
+    opacity: 0;
   }
 }
-@keyframes workflow-page-enter {
+@keyframes simulator-page-in {
   from {
     opacity: 0;
   }
 }
-
+@keyframes simulator-page-near {
+  from {
+    transform: scale(0.985);
+  }
+}
+@keyframes simulator-page-far {
+  to {
+    transform: scale(0.985);
+  }
+}
 /* ---- The Recipes panel: a setup and the file field ---- */
 #workflow-dock-workflow .production-menu-subview {
   padding-block-end: 8px;

@@ -6,6 +6,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   type AuthorText,
+  RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -113,17 +114,14 @@ export class PourOverRecipeAuthor extends React.Component<Props, State> {
         notice={this.state.notice}
         submit={this.prepare.bind(this)}
       >
-        <label>
-          {m.kettle}{" "}
-          <input
-            type="number"
-            min="420"
-            max="700"
-            step="1"
-            value={this.state.kettleWaterG}
-            onChange={this.water.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.kettle}
+          min="420"
+          max="700"
+          step="1"
+          value={this.state.kettleWaterG}
+          onChange={this.water.bind(this)}
+        />
         <RecipeChoice
           label={`${words.processCheck} `}
           items={[

@@ -7,7 +7,7 @@ import {
   type FinancierMouldCount,
   type FinancierRackSlot,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import { RecipeChoice } from "../shared/recipe-form";
+import { RecipeChoice, RecipeNumber } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
@@ -260,30 +260,24 @@ export class FinancierBakeRecipeAuthor extends React.Component<Props, State> {
             this.setState({ rackSlot: v === 2 ? 2 : v === 4 ? 4 : 3 });
           }}
         />
-        <label>
-          {m.setpoint}
-          <input
-            type="number"
-            min={160}
-            max={195}
-            step={1}
-            value={this.state.targetOvenTempC}
-            onChange={(e) =>
-              this.setState({ targetOvenTempC: e.currentTarget.value })
-            }
-          />
-        </label>
-        <label>
-          {m.portion}
-          <input
-            type="number"
-            min={20}
-            max={30}
-            step={1}
-            value={this.state.portionG}
-            onChange={(e) => this.setState({ portionG: e.currentTarget.value })}
-          />
-        </label>
+        <RecipeNumber
+          label={m.setpoint}
+          min={160}
+          max={195}
+          step={1}
+          value={this.state.targetOvenTempC}
+          onChange={(e) =>
+            this.setState({ targetOvenTempC: e.currentTarget.value })
+          }
+        />
+        <RecipeNumber
+          label={m.portion}
+          min={20}
+          max={30}
+          step={1}
+          value={this.state.portionG}
+          onChange={(e) => this.setState({ portionG: e.currentTarget.value })}
+        />
         <RecipeChoice
           label={words.processCheck}
           items={[

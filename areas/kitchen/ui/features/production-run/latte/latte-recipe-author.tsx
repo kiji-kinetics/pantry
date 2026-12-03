@@ -5,7 +5,11 @@ import type {
   LatteProcessCheck,
   LatteRecipeConfig,
 } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import { RecipeChoice, RecipeAuthorForm } from "../shared/recipe-form";
+import {
+  RecipeChoice,
+  RecipeAuthorForm,
+  RecipeNumber,
+} from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
@@ -141,28 +145,22 @@ export class LatteRecipeAuthor extends React.Component<Props, State> {
           value={this.state.appliance}
           choose={this.changeMachine.bind(this)}
         />
-        <label>
-          {m.milk}{" "}
-          <input
-            type="number"
-            min="120"
-            max="240"
-            step="5"
-            value={this.state.milkG}
-            onChange={this.changeMilk.bind(this)}
-          />
-        </label>
-        <label>
-          {m.milkTemp}{" "}
-          <input
-            type="number"
-            min="56"
-            max="70"
-            step="1"
-            value={this.state.targetMilkC}
-            onChange={this.changeTemp.bind(this)}
-          />
-        </label>
+        <RecipeNumber
+          label={m.milk}
+          min="120"
+          max="240"
+          step="5"
+          value={this.state.milkG}
+          onChange={this.changeMilk.bind(this)}
+        />
+        <RecipeNumber
+          label={m.milkTemp}
+          min="56"
+          max="70"
+          step="1"
+          value={this.state.targetMilkC}
+          onChange={this.changeTemp.bind(this)}
+        />
         <RecipeChoice
           label={`${words.processCheck} `}
           items={[

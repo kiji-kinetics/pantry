@@ -294,7 +294,11 @@ function rememberSplitPercent(value: number): void {
   }
 }
 
-/** The way back to the recipe list, at the start of the workspace header. */
+/**
+ * The way back at the start of the workspace header: to the setup or the
+ * list that opened the recipe. In the header of the Simulator it is a button
+ * with the word "Back"; in a workspace with its own header it is the arrow.
+ */
 export function RecipeBackButton(
   props: Readonly<{ close: () => void }>,
 ): React.ReactNode {
@@ -308,7 +312,7 @@ export function RecipeBackButton(
       onClick={props.close}
     >
       <ArrowLeft size={18} aria-hidden="true" />
-      <span>{messages.recipes}</span>
+      <span>{messages.backWord}</span>
     </button>
   );
 }

@@ -96,6 +96,7 @@ import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/run
 import { ActionMenu } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { changeView } from "@kiji-kinetics/ui/view-change";
 import { SIMULATOR_WORDS } from "./simulator-words";
 import { PRODUCTION_TEXT } from "./production-messages";
 
@@ -820,16 +821,11 @@ export class PhysicsReplay extends React.Component<Props, State> {
   }
 
   private openProduction(): void {
-    this.disposeScene();
-    this.props.workspaceAction({
-      kind: "openProduction",
-      procedure: "financier",
-    });
+    this.showProduction({ kind: "openProduction", procedure: "financier" });
   }
 
   private openFinancierRobot(): void {
-    this.disposeScene();
-    this.props.workspaceAction({
+    this.showProduction({
       kind: "openProduction",
       procedure: "financier",
       financierPreset: "one-batch",
@@ -837,15 +833,26 @@ export class PhysicsReplay extends React.Component<Props, State> {
   }
 
   private openRehearsal(): void {
-    this.disposeScene();
-    this.props.workspaceAction({
-      kind: "openProduction",
-      procedure: "rehearsal",
+    this.showProduction({ kind: "openProduction", procedure: "rehearsal" });
+  }
+
+  /** A production takes the place of the recording viewer. */
+  private showProduction(
+    action: Variant<BakeryWorkspaceAction, "openProduction">,
+  ): void {
+    changeView("forward", () => {
+      this.disposeScene();
+      this.props.workspaceAction(action);
     });
   }
 
   private closeProduction(): void {
     this.props.workspaceAction({ kind: "closeProduction" });
+  }
+
+  /** The close control of a production: back to the recording viewer. */
+  private leaveProduction(): void {
+    changeView("back", this.closeProduction.bind(this));
   }
 
   private productionChanged(patch: Partial<ProductionSession>): void {
@@ -893,7 +900,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           stopSimulation={this.props.browser.stopSimulation}
           runSpanner={this.launchSpanner.bind(this)}
           persistentOvenVisible={this.props.browser.persistentOvenVisible}
-          close={this.closeProduction.bind(this)}
+          close={this.leaveProduction.bind(this)}
           floor={this.props.floor}
           initialCatalogSection={this.props.initialCatalogSection}
           openFinancierMorning={this.props.openFinancierMorning}

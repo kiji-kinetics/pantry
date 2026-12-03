@@ -10,6 +10,7 @@ import {
   RecipeChoice,
   RecipeAuthorForm,
   AuthorHobChoice,
+  RecipeNumber,
 } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -139,30 +140,24 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <label>
-          {m.butter}
-          <input
-            type="number"
-            min={140}
-            max={220}
-            step={5}
-            value={this.state.butterG}
-            onChange={(e) => this.setState({ butterG: e.currentTarget.value })}
-          />
-        </label>
-        <label>
-          {m.peak}
-          <input
-            type="number"
-            min={142}
-            max={160}
-            step={1}
-            value={this.state.targetButterC}
-            onChange={(e) =>
-              this.setState({ targetButterC: e.currentTarget.value })
-            }
-          />
-        </label>
+        <RecipeNumber
+          label={m.butter}
+          min={140}
+          max={220}
+          step={5}
+          value={this.state.butterG}
+          onChange={(e) => this.setState({ butterG: e.currentTarget.value })}
+        />
+        <RecipeNumber
+          label={m.peak}
+          min={142}
+          max={160}
+          step={1}
+          value={this.state.targetButterC}
+          onChange={(e) =>
+            this.setState({ targetButterC: e.currentTarget.value })
+          }
+        />
         <RecipeChoice
           label={words.processCheck}
           items={[
