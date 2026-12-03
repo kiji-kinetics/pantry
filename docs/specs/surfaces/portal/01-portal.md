@@ -496,6 +496,11 @@ guidance.
 - A status always has a label or an icon. Colour alone never carries the meaning.
 - Text uses sentence case, with no exclamation marks and no raw `snake_case` code.
 
+Each field and each button has a minimum height of 44 px, the size of a touch target
+(`styles-shell.css`). A checkbox or a radio keeps its own width in every label layout
+(`styles-base.css`): without that rule, a label as a grid or a column stretched the box to a
+44 px square. A page that wants a larger box sets its size.
+
 The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
 most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 1040 px.
