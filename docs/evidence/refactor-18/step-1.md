@@ -120,9 +120,8 @@ written, so the expected count is zero. The count is not read yet.
   `apps/portal` and `workers/platform`.
 - `pnpm lint:source`, `pnpm lint:appliance-registry` and the journey index check
   pass.
-- `node scripts/check-physics-bundle.mjs` needs the new execution bundle in R2.
-  It passes when the bundle is uploaded with `node scripts/repo-binaries.mjs
-upload`.
+- `node scripts/check-physics-bundle.mjs` passes. The new execution bundle went
+  to R2 with `node scripts/repo-binaries.mjs upload` on 2026-12-04.
 - The journeys of section 5 ran on the step 1 code with the new execution bundle.
 
 ## 5. Journeys
