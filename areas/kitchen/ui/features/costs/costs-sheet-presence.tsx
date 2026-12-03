@@ -348,7 +348,7 @@ function peerColorStyle(
   }
   return {
     ["--peer-color" as string]: color,
-    ["--peer-tint" as string]: `${agent.fill}66`,
+    ["--peer-tint" as string]: `color-mix(in srgb, ${agent.fill} 40%, transparent)`,
     ["--peer-fill" as string]: agent.fill,
     ["--peer-ink" as string]: agent.ink,
   };

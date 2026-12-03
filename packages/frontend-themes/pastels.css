@@ -1,0 +1,40 @@
+/* The pastel colours that every theme shares: the colours of agents and the
+   colours of a state. These are the defaults. A theme changes one with the
+   same variable in its own block, which has the higher specificity. */
+:root {
+  /* An agent: the fill of its tags, the line around what it edits, and the
+     ink of the text on the fill. Lavender, mint and butter. */
+  --pantry-agent-violet-fill: #dcd6fa;
+  --pantry-agent-violet-line: #b9aef2;
+  --pantry-agent-violet-ink: #3d2c8f;
+  --pantry-agent-teal-fill: #cdebdd;
+  --pantry-agent-teal-line: #93d2b7;
+  --pantry-agent-teal-ink: #0b5a45;
+  --pantry-agent-gold-fill: #f8e3b4;
+  --pantry-agent-gold-line: #ecca7e;
+  --pantry-agent-gold-ink: #6b4a00;
+
+  /* A state: a pastel for a filled segment, a stronger step of the same hue
+     for a thin line or a dot, and a step dark enough for a word. Mint, sky,
+     butter and coral. */
+  --pantry-state-ok: #93d2b7;
+  --pantry-state-busy: #a6c8ec;
+  --pantry-state-warn: #ecca7e;
+  --pantry-state-bad: #efa9a3;
+  --pantry-state-ok-line: #4fae8a;
+  --pantry-state-busy-line: #6a9fd6;
+  --pantry-state-warn-line: #cfa23f;
+  --pantry-state-bad-line: #dd7a72;
+  --pantry-state-ok-text: #2b7f61;
+  --pantry-state-busy-text: #3f78b5;
+  --pantry-state-warn-text: #94690f;
+  --pantry-state-bad-text: #c2564d;
+}
+
+/* On a dark page the pastel itself is the word. */
+:root[data-portal-theme="dark"] {
+  --pantry-state-ok-text: var(--pantry-state-ok);
+  --pantry-state-busy-text: var(--pantry-state-busy);
+  --pantry-state-warn-text: var(--pantry-state-warn);
+  --pantry-state-bad-text: var(--pantry-state-bad);
+}

@@ -17,6 +17,7 @@ export type CollaborationAgentColorKey =
 /**
  * One agent colour is a pastel set: the fill of a tag, the line around what
  * the agent edits, and the dark ink of the same hue for text on the fill.
+ * Each value is a CSS `var()` of a theme variable, so a theme can change it.
  */
 export type CollaborationAgentColor = Readonly<{
   fill: string;
@@ -24,16 +25,24 @@ export type CollaborationAgentColor = Readonly<{
   ink: string;
 }>;
 
+function agentColor(key: CollaborationAgentColorKey): CollaborationAgentColor {
+  return {
+    fill: `var(--pantry-agent-${key}-fill)`,
+    line: `var(--pantry-agent-${key}-line)`,
+    ink: `var(--pantry-agent-${key}-ink)`,
+  };
+}
+
 /**
- * The colours of each key: lavender, mint and butter. The board canvas draws
- * the same values in areas/cafe/ui/features/menu-boards/canvas-agents.css.
+ * The colours of each key: lavender, mint and butter by default. The values
+ * are in packages/frontend-themes/pastels.css.
  */
 export const COLLABORATION_AGENT_COLORS: Readonly<
   Record<CollaborationAgentColorKey, CollaborationAgentColor>
 > = {
-  violet: { fill: "#dcd6fa", line: "#b9aef2", ink: "#3d2c8f" },
-  teal: { fill: "#cdebdd", line: "#93d2b7", ink: "#0b5a45" },
-  gold: { fill: "#f8e3b4", line: "#ecca7e", ink: "#6b4a00" },
+  violet: agentColor("violet"),
+  teal: agentColor("teal"),
+  gold: agentColor("gold"),
 };
 
 export type CollaborationAgent = Readonly<{

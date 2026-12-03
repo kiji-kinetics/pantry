@@ -3,11 +3,13 @@
    attribute, slate-coral applies. data-portal-theme selects the appearance.
    The account palette preference (PORTAL_PALETTES in @kiji-kinetics/control-api)
    lists the themes that people can choose; its default is Paper, and the
-   Portal sets it on <html> at startup. */
+   Portal sets it on <html> at startup. pastels.css has the agent and state
+   colours that the themes share; a theme may set its own. */
 @import "./frontend-themes/slate-coral.css";
 @import "./frontend-themes/espresso.css";
 @import "./frontend-themes/paper.css";
 @import "./frontend-themes/sageberry.css";
+@import "./frontend-themes/pastels.css";
 
 :root {
   color-scheme: light;

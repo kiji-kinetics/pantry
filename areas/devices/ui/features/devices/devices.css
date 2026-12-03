@@ -148,15 +148,18 @@
 }
 
 .devices-state[data-tone="ok"] {
-  color: var(--pantry-success-text);
+  --devices-dot: var(--pantry-state-ok-line);
+  color: var(--pantry-state-ok-text);
 }
 
 .devices-state[data-tone="warn"] {
-  color: var(--pantry-warning-text);
+  --devices-dot: var(--pantry-state-warn-line);
+  color: var(--pantry-state-warn-text);
 }
 
 .devices-state[data-tone="bad"] {
-  color: var(--pantry-danger-text);
+  --devices-dot: var(--pantry-state-bad-line);
+  color: var(--pantry-state-bad-text);
 }
 
 .devices-state[data-tone="muted"] {
@@ -168,13 +171,14 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: currentColor;
+  /* The dot is one step softer than its word. */
+  background: var(--devices-dot, currentColor);
 }
 
 .devices-state[data-tone="warn"] .devices-dot,
 .devices-state[data-tone="muted"] .devices-dot {
   background: transparent;
-  box-shadow: 0 0 0 2px currentColor inset;
+  box-shadow: 0 0 0 2px var(--devices-dot, currentColor) inset;
 }
 
 .devices-reason {
@@ -301,7 +305,8 @@
 }
 
 .devices-state[data-tone="busy"] {
-  color: var(--pantry-info-text);
+  --devices-dot: var(--pantry-state-busy-line);
+  color: var(--pantry-state-busy-text);
 }
 
 .devices-answer p {

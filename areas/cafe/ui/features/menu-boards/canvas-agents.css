@@ -1,8 +1,9 @@
 /* Plan 40B phase 7, slice 2: agents on the free canvas. The overlay uses
    board units; a cursor and its tag scale back to screen size. Agents have
    their own colours, apart from the six colours of people. This file has the
-   one definition of each agent colour, also for the presence bar: the line
-   (--agent), the fill of a tag and the ink of the text on that fill. */
+   one mapping of each agent colour, also for the presence bar: the line
+   (--agent), the fill of a tag and the ink of the text on that fill. The
+   values are theme variables (packages/frontend-themes/pastels.css). */
 
 .menu-canvas-agent,
 .menu-canvas-agent-mark,
@@ -13,21 +14,21 @@
 .menu-canvas-ruler-range,
 .menu-presence-agent,
 .menu-presence-words {
-  --agent: #b9aef2;
-  --agent-fill: #dcd6fa;
-  --agent-ink: #3d2c8f;
+  --agent: var(--pantry-agent-violet-line);
+  --agent-fill: var(--pantry-agent-violet-fill);
+  --agent-ink: var(--pantry-agent-violet-ink);
 }
 
 [data-agent-color="teal"] {
-  --agent: #93d2b7;
-  --agent-fill: #cdebdd;
-  --agent-ink: #0b5a45;
+  --agent: var(--pantry-agent-teal-line);
+  --agent-fill: var(--pantry-agent-teal-fill);
+  --agent-ink: var(--pantry-agent-teal-ink);
 }
 
 [data-agent-color="gold"] {
-  --agent: #ecca7e;
-  --agent-fill: #f8e3b4;
-  --agent-ink: #6b4a00;
+  --agent: var(--pantry-agent-gold-line);
+  --agent-fill: var(--pantry-agent-gold-fill);
+  --agent-ink: var(--pantry-agent-gold-ink);
 }
 
 .menu-canvas-agent-outline {
