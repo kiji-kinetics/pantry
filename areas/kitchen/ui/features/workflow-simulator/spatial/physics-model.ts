@@ -33,7 +33,7 @@ import {
   type DoorSweep,
 } from "./door-sweep.ts";
 import { buildSpannerGroup } from "./physics-spanner-visuals.ts";
-import { floorPlanText } from "./floor-plan-messages";
+import { floorPlanText } from "./floor-plan-messages.ts";
 
 // The Robot cell's instances, by their role in its two skills.
 const RACK = COLD_CELL.skills["table-to-rack"];
