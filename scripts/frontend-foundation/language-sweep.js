@@ -28,6 +28,7 @@ async function languageSweep(page) {
     "",
     "orders",
     "order-queue",
+    "shop-hours",
     "payments",
     "payouts",
     "register",

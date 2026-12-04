@@ -11,6 +11,7 @@ import {
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
+import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
 import type {
@@ -245,6 +246,23 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe") return;
     if (context.basket.kind !== "cafe") return;
+    // Outside the shop's hours no cart and no checkout is sent (Plan 102),
+    // unless the buyer chose a later pickup time (Plan 104): the engine
+    // checks the hours at that time.
+    const hours = shopHoursNotice(
+      context.catalog.shopHours,
+      Date.now(),
+      this.cafeLanguage,
+    );
+    if (hours?.open === false && this.heldPickupAt(context) === undefined) {
+      this.setState({
+        kind: "catalog",
+        context,
+        continuation: { kind: "new" },
+        feedback: { kind: "error", message: hours.text },
+      });
+      return;
+    }
     this.setState({ kind: "quoting", context });
     const lines = cafeCheckoutLines(context.basket, selection);
     const prepared = await this.prepareBuyerCart(context, lines);
@@ -287,6 +305,12 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message:
             pickupTimeError(result.error, this.cafeLanguage) ??
+            shopClosedError(
+              result.error,
+              prepared.context.catalog.shopHours,
+              Date.now(),
+              this.cafeLanguage,
+            ) ??
             buyerClientError(result.error),
         },
       });

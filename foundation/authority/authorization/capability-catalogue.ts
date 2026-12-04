@@ -74,6 +74,8 @@ export const CAPABILITY_KEYS = {
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
   kitchenScheduleRun: "kitchen.schedule.run",
+  shopHoursRead: "organisation.shop_hours.read",
+  shopHoursPropose: "organisation.shop_hours.propose",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -501,6 +503,26 @@ const CAPABILITY_SEEDS = {
       "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.",
     category: "agent_operations",
     risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.shopHoursRead]: {
+    label: "Read the shop hours",
+    description:
+      "Read when the shop is open, as on the Shop hours page: the week, the special days such as holidays, and if the shop is open now.",
+    category: "agent_operations",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.shopHoursPropose]: {
+    label: "Propose a change of the shop hours",
+    description:
+      "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.",
+    category: "agent_operations",
+    risk: "propose",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",

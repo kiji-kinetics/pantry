@@ -146,6 +146,12 @@ export type CommerceMutationErrorV1 =
       expiresAt: CommerceEngineTimestamp;
     }>
   | Readonly<{ code: "idempotency_conflict"; idempotencyKey: string }>
+  | Readonly<{
+      /** The shop is closed now (Plan 102). */
+      code: "shop_closed";
+      /** On the shop's clock; null when it opens in none of the next 60 days. */
+      nextOpening: Readonly<{ date: string; minute: number }> | null;
+    }>
   | CommerceInvalidTransition;
 
 export type CommerceMutationResultV1 =

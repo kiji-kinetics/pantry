@@ -33,6 +33,7 @@ import {
   PaymentsRoute,
   RecipesPage,
   RegisterRoute,
+  ShopHoursRoute,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
   TodayBakeBoard,
@@ -122,6 +123,7 @@ export const PAGES: Record<WorkspaceDetailPage, PageEntry> = {
   menus: { render: (page) => renderMenus(page) },
   "order-queue": { render: (page) => renderOrderQueue(page) },
   register: { render: (page) => renderRegister(page) },
+  "shop-hours": { render: (page) => renderShopHours(page) },
   terminals: { render: (page) => renderTerminals(page) },
   recipes: { render: (page) => renderRecipes(page) },
   costs: { render: (page) => renderCosts(page) },
@@ -341,6 +343,16 @@ function renderPayouts(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "integrations",
       )}
+    />
+  );
+}
+
+function renderShopHours(page: PageContext): React.ReactNode {
+  const { state } = page;
+  return (
+    <ShopHoursRoute
+      key={state.organisation.organisation.organisationId}
+      organisationId={state.organisation.organisation.organisationId}
     />
   );
 }

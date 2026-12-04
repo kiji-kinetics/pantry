@@ -5,6 +5,7 @@
 import React from "react";
 import { QuantityStepper } from "./storefront-basket.tsx";
 import { SectionBar, useShopFonts } from "./shop-parts.tsx";
+import type { ShopHoursNotice } from "./shop-hours-status.ts";
 import type { CafeInterfaceCopy } from "./storefront-types.ts";
 
 type OrderMenuItem = Readonly<{
@@ -35,6 +36,8 @@ type ItemControls = Readonly<{
 type OrderMenuProps = ItemControls &
   Readonly<{
     shopName: string;
+    /** The shop's hours today, or closed until its next opening (Plan 102). */
+    hours: ShopHoursNotice | undefined;
     sections: readonly OrderMenuSection[];
     orderStatus?: Readonly<{ href: string; label: string }>;
     cart: Readonly<{
@@ -58,9 +61,12 @@ export function OrderMenu(props: OrderMenuProps): React.ReactNode {
         <h1 id="cafe-order-heading" tabIndex={-1}>
           {props.shopName}
         </h1>
-        <p className="order-menu-status">
+        <p
+          className="order-menu-status"
+          data-closed={props.hours?.open === false ? "" : undefined}
+        >
           <span aria-hidden="true" />
-          {copy.pickupOpen}
+          {props.hours?.text ?? copy.pickupOpen}
         </p>
       </header>
       <SectionBar

@@ -54,23 +54,24 @@ gives each page its segment, navigation label, title, description, surface area 
 and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
 puts 29 of them in the twelve entries of the sidebar, in four groups:
 
-| Group     | Entry     | Pages, with the segment                                                                                                                                                                                                                |
-| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today     | Today (none)                                                                                                                                                                                                                           |
-| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
-| Pantry    | Register  | Register `register`                                                                                                                                                                                                                    |
-| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                                          |
-| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                                          |
-| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
-| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
-| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                                         |
-| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                                      |
-| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                                          |
-| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
-| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry      | Pages, with the segment                                                                                                                                                                                                                |
+| --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today      | Today (none)                                                                                                                                                                                                                           |
+| Pantry    | Orders     | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
+| Pantry    | Register   | Register `register`                                                                                                                                                                                                                    |
+| Pantry    | Shop hours | Shop hours `shop-hours`                                                                                                                                                                                                                |
+| Pantry    | Bakes      | Bakes `bakes`                                                                                                                                                                                                                          |
+| Pantry    | Menus      | Menus `menus`                                                                                                                                                                                                                          |
+| Pantry    | Products   | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
+| Pantry    | Stock      | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
+| Gantry    | Simulator  | Simulator `workflow-simulator`                                                                                                                                                                                                         |
+| Gantry    | Devices    | Devices `devices`                                                                                                                                                                                                                      |
+| Workspace | Inbox      | Inbox `inbox`                                                                                                                                                                                                                          |
+| Workspace | Agents     | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
+| Workspace | Settings   | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
-sets: Orders, Register and Bakes (what people order and what the shop still makes), Menus
+sets: Orders, Register, Shop hours and Bakes (what people order, when the shop is open and what the shop still makes), Menus
 (the design of the menu), and Products and Stock (products, recipes, margins, supplies and
 the requests that fill the stock). A production request asks for a batch of a product
 for stock, so it is a tab of Stock beside Purchasing.
@@ -172,10 +173,10 @@ type check refuses a page without one. Page code loads on demand.
 ### Page search
 
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
-(`surfaces/portal/ui/workspace-search.tsx`). It searches the 29 pages of the navigation
+(`surfaces/portal/ui/workspace-search.tsx`). It searches the 30 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
-time, as a heading over its pages; the entries with one page (Today, Register, Menus,
-Simulator, Devices and Inbox) share the heading "Pages".
+time, as a heading over its pages; the entries with one page (Today, Register, Shop hours,
+Menus, Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc

@@ -245,6 +245,8 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.bakePropose
   | typeof CAPABILITY_KEYS.bakeRunPause
   | typeof CAPABILITY_KEYS.kitchenScheduleRun
+  | typeof CAPABILITY_KEYS.shopHoursRead
+  | typeof CAPABILITY_KEYS.shopHoursPropose
   | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
   | typeof CAPABILITY_KEYS.commerceActionPropose
   | typeof CAPABILITY_KEYS.fileRead

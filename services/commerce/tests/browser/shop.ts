@@ -161,6 +161,9 @@ export async function openShop(
         return stripeAnswer(route, url);
       case "https://komoju.com":
         return komojuAnswer(route);
+      case "https://fonts.googleapis.com":
+        // A shop's own pages load their fonts; the journey has none.
+        return answer(route, "", "text/css");
       case "https://web.squarecdn.com":
         shop.scripts.push({ address: url.href, by: request.frame().url() });
         return answer(route, FAKE_SQUARE, "text/javascript");
@@ -409,6 +412,25 @@ export async function pay(
       presentation,
     },
   );
+}
+
+/**
+ * Opens a page of Kiji's storefront with the shop's clock, so that its quotes
+ * are not old and its shop hours read the shop's time.
+ */
+export async function openStorefrontPage(
+  shop: Shop,
+  path: string,
+): Promise<void> {
+  const offset = Date.parse(shop.cafe.now()) - Date.now();
+  await shop.context.addInitScript(`{
+    const Real = Date;
+    window.Date = class extends Real {
+      constructor(...given) { given.length === 0 ? super(Real.now() + ${offset}) : super(...given); }
+      static now() { return Real.now() + ${offset}; }
+    };
+  }`);
+  await shop.page.goto(`${KIJI_PAGE}${path}`);
 }
 
 /** The payment frame, as the buyer sees it. */

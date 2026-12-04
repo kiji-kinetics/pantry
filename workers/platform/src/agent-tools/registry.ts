@@ -94,6 +94,10 @@ import {
   jevFeaturesManage,
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
+import {
+  shopHoursPropose,
+  shopHoursRead,
+} from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
 import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
@@ -244,6 +248,8 @@ export const TOOLS = [
   orderAheadRead,
   orderAheadSet,
   googleProfileRead,
+  shopHoursRead,
+  shopHoursPropose,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

@@ -136,16 +136,16 @@ Regional D1, with one patch script,
 
 Each action of the page is also an action of the Portal chat agent.
 
-| Tool               | Does                                         | Capability                     |
-| ------------------ | -------------------------------------------- | ------------------------------ |
-| `shop_hours_read`  | The hours of a date range, with special days | `organisation.shop_hours.read` |
-| `shop_hours_set`   | Sets a weekday or a special day              | `organisation.shop_hours.save` |
-| `roster_read`      | The shifts of a week, and each gap           | `cafe.roster.read`             |
-| `roster_shift_set` | Adds, changes or removes one shift           | `cafe.roster.save`             |
-| `roster_view_open` | Opens the page at a week                     | `cafe.roster.read`             |
+| Tool                 | Does                                          | Capability                        |
+| -------------------- | --------------------------------------------- | --------------------------------- |
+| `shop_hours_read`    | The hours of a date range, with special days  | `organisation.shop_hours.read`    |
+| `shop_hours_propose` | Proposes a weekday or a special day on a card | `organisation.shop_hours.propose` |
+| `roster_read`        | The shifts of a week, and each gap            | `cafe.roster.read`                |
+| `roster_shift_set`   | Adds, changes or removes one shift            | `cafe.roster.save`                |
+| `roster_view_open`   | Opens the page at a week                      | `cafe.roster.read`                |
 
-The four capabilities go into `capability-catalogue.ts`, with the policy backfill
-before the release. An operator or higher saves. A viewer reads the shop hours.
+The capabilities go into `capability-catalogue.ts`, with the policy backfill before
+the release. Phase 1 adds the two of the shop hours. An operator or higher saves. A viewer reads the shop hours.
 
 ### Personal data
 
@@ -175,7 +175,18 @@ its present budget.
 1. **Shop hours.** The two hours records, the page with the hours row, the special
    days, the device alerts and the QR order page on the same function, and the two
    hours tools. The application to Google starts in this phase, because the approval
-   takes time.
+   takes time. Built on the branch `plan-102` (4 December 2026): the
+   page is **Shop hours** (`shop-hours`) in the Pantry sidebar, beside Register; phase 2
+   names it **Hours & roster**. The routes are `GET` and `PUT
+/v1/control/organisations/:id/shop-hours` (a viewer reads, an operator saves). The
+   change of one day is `ShopHoursChange` in `@kiji-kinetics/control-api`; the page and
+   the agent's card make the same change. The agent proposes on a card
+   (`shop_hours_propose`, a configuration draft of the family `shop_hours`), because a
+   change reaches the public order page; the person who asked confirms it. With order
+   ahead (Plan 104), the order page takes an order while the shop is closed for a
+   pickup time when it is open, and it offers no pickup time on a closed day. Plan 105
+   still compares the Google hours with the serving hours of the menu; it should
+   compare them with these shop hours.
 2. **Roster.** The staff list, the shifts, the gap notes, **Copy last week** and the
    roster tools.
 3. **Google Maps.** The adapter, the update on a save, the receipt and the check for a

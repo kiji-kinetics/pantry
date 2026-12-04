@@ -9,8 +9,15 @@ import type {
   CommerceInventoryMovementV1,
   CommerceMerchantCatalogV1,
   CommerceResourcesV1,
+  CommerceShopHoursChangeV1,
+  CommerceShopHoursV1,
   CommerceStockSnapshot,
+  SetCommerceShopHoursV1,
 } from "@kiji-kinetics/commerce-client";
+import {
+  readShopHours,
+  setShopHours,
+} from "../../plugins/food-service/index.ts";
 import { inventoryItemWithId } from "../inventory-items.ts";
 import { IntegrationFamily } from "./integrations.ts";
 
@@ -49,6 +56,18 @@ export abstract class InventoryFamily extends IntegrationFamily {
 
   recordSellOutAsk(rawCommand: unknown): CommerceMutationResultV1 {
     return this.kitchen().recordSellOutAsk(rawCommand);
+  }
+
+  /** The shop's opening hours (Plan 102); the caller checks the merchant. */
+  readShopHours(merchantId: string): CommerceShopHoursV1 {
+    return readShopHours(this.database, merchantId, this.now());
+  }
+
+  setShopHours(
+    merchantId: string,
+    input: SetCommerceShopHoursV1,
+  ): CommerceShopHoursChangeV1 {
+    return setShopHours(this.database, merchantId, input, this.now());
   }
 
   managePreparationTicket(rawCommand: unknown): CommerceMutationResultV1 {

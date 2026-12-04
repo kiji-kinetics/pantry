@@ -5,6 +5,7 @@ import {
   Brain,
   CakeSlice,
   Calculator,
+  Clock,
   ConciergeBell,
   Cpu,
   CreditCard,
@@ -54,6 +55,8 @@ export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
       return ConciergeBell;
     case "register":
       return CreditCard;
+    case "shop-hours":
+      return Clock;
     case "inventory":
       return Warehouse;
     case "orders":

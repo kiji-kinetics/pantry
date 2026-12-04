@@ -13,7 +13,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 140 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 142 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
@@ -23,7 +23,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 88                                                                                    |
+| `capability` | The turn holds the capability. The call claims it                              | 90                                                                                    |
 | `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1 |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `pending_decisions_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                              |
@@ -172,6 +172,13 @@ approval and the receipt of the person's own action on that page.
   purchase requests with one action kind, `stock_operation`.
 - `configuration_propose` works in a Portal chat: the draft shows as a card, and the
   person who asked confirms it.
+- `shop_hours_read` (capability `organisation.shop_hours.read`, the family `hours`)
+  answers what the Shop hours page shows (Plan 102): the week, the hours of each date of
+  a range with its special days, and if the shop is open now. Every member may read it,
+  under the source label `shop_hours`. `shop_hours_propose` (capability
+  `organisation.shop_hours.propose`) stages a card with the exact hours of one date or
+  one weekday, or the end of a special day. The person who asked confirms it; an
+  operator may (`isStaffDraft`). The confirmation saves through the save of the page.
 
 ### The screen observation
 

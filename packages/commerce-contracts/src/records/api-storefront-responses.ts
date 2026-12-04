@@ -32,6 +32,7 @@ import {
   wireCheckoutStoredValueSchema,
 } from "./api-stored-value.ts";
 import { commerceShippingCountrySchema } from "./api-international-addresses.ts";
+import { commerceShopHoursSchema } from "./api-shop-hours.ts";
 import {
   convertMarketAmount,
   marketCurrencySchema,
@@ -215,6 +216,8 @@ const commerceBuyerCatalogV1Schema = ReadonlyStrictObject({
   ]),
   listings: ImmutableArray(buyerCatalogListingSchema),
   menus: ImmutableArray(buyerMenuSchema),
+  /** The shop's opening hours (Plan 102); absent until the shop sets them. */
+  shopHours: Type.Optional(commerceShopHoursSchema),
 });
 
 const buyerCart = {

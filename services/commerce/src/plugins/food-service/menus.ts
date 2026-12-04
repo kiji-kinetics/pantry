@@ -40,6 +40,7 @@ import {
   variantIsMarkedSoldOut,
   variantsMarkedSoldOut,
 } from "./sold-out-marks.ts";
+import { shopHoursOf } from "./shop-hours.ts";
 import { readInventoryPositionForItemLocation } from "../../inventory-persistence.ts";
 
 /** One menu line of a checkout, planned against the menu and its recipe. */
@@ -205,6 +206,7 @@ export const foodServiceMenus: FoodServiceMenus = {
     ),
   variantSoldOut: variantIsMarkedSoldOut,
   soldOutVariants: variantsMarkedSoldOut,
+  shopHours: shopHoursOf,
 };
 
 function preparationForPlan(

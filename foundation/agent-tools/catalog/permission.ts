@@ -133,6 +133,12 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.jevFeaturesManage)
         ? ` When the work turns a Jev switch on or off, ask for ${CAPABILITY_KEYS.jevFeaturesManage}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.shopHoursRead)
+        ? ` When the work reads when the shop is open, ask for ${CAPABILITY_KEYS.shopHoursRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.shopHoursPropose)
+        ? ` When the work changes the shop hours of a date or a weekday, ask for ${CAPABILITY_KEYS.shopHoursPropose}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.billingAccountRead)
         ? ` When the work reads the plan, the payment state, the Jev use of the month or the spending limit, ask for ${CAPABILITY_KEYS.billingAccountRead}.`
         : ""),

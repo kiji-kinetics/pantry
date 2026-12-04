@@ -3,6 +3,7 @@ import type {
   CommerceMenuEntryTranslationV1,
   CommerceMenuNameTranslationV1,
 } from "./menu-language.ts";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import type {
   CheckoutProfileReference,
   CheckoutStoredValue,
@@ -202,6 +203,12 @@ export type CommerceBuyerCatalogV1 = Readonly<{
         }>);
   listings: readonly CommerceBuyerCatalogListingV1[];
   menus: readonly CommerceBuyerMenuV1[];
+  /**
+   * The shop's opening hours (Plan 102), with the special days from the
+   * shop's today on. Absent until the shop sets them; a pickup checkout
+   * outside them is refused with `shop_closed`.
+   */
+  shopHours?: ShopHours;
 }>;
 
 export type CommerceBuyerMenuV1 = Readonly<{

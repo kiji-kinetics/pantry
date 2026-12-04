@@ -459,6 +459,11 @@ Status: **Built**.
   50 at most.
 - The Worker serves an image without a session only while the storefront's
   catalog shows it, with an ETag and a one-hour cache.
+- The catalog of a pickup storefront carries `shopHours`, the shop's opening
+  hours from the shop's today on, when the shop set them and its food
+  service plugin runs (section 21). An older client that reads the catalog
+  as a closed object refuses the field, so a storefront page that reads it
+  deploys before a shop sets its hours.
 
 Proof: `flash-sale-journey.test.ts` (in workerd), `catalog-search-journey.test.ts`.
 
@@ -653,6 +658,13 @@ Rules:
    catalog keeps a menu that does not serve now, with `serving: "later"`.
    The count takes placed orders, so two buyers who pay at the same moment
    can pass the capacity by one. Proof: `order-ahead-journey.test.ts`.
+8. A buyer's new pickup checkout outside the shop's opening hours is
+   refused with `shop_closed`, which names the next opening on the shop's
+   clock after the chosen pickup time (rule 7), or after now for a pickup as
+   soon as possible, or null when the shop opens in none of the next 60 days (section
+   21). A repeat of a checkout that the shop took while it was open answers
+   as before. A staff pickup checkout, a draft invoice and a shipping
+   checkout are not refused, and a shop with no hours takes every pickup.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -661,7 +673,8 @@ more than half the time (Plan 76 phase 7 decision).
 Proof: `checkout-persistence.test.ts`, `punter-acceptance.test.ts`,
 `plan33-core-acceptance.test.ts`, `flash-sale-journey.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
-`merchant-plugin-journey.test.ts` (chosen pickup times).
+`merchant-plugin-journey.test.ts` (chosen pickup times),
+`shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
 
@@ -1572,6 +1585,21 @@ who paused the plugin ships nothing either.
   merchant has one location. `ordersWithoutLocation` counts the orders with no
   location and no fulfillment. The window is at most 57 days.
   The read writes nothing. Proof: `sell-out-journey.test.ts`.
+- Shop hours (Plan 102): `PUT …/food-service/shop-hours` replaces the
+  opening hours of the merchant's shop: an IANA time zone, seven days from
+  Monday (each `closed`, or an opening and a closing minute of the day), and
+  special days that change one date, such as a holiday, with a reason.
+  Pantry owns the hours and sends them after each save, so the last set
+  wins. The merchant keeps the special days from the shop's today on; the
+  same hours again write nothing and answer `unchanged`, and a change
+  answers `set` with the next revision. `GET …/food-service/shop-hours`
+  reads them (revision 0 and null hours: never set). The buyer catalog
+  carries them, and a buyer's pickup checkout outside them is refused with
+  `shop_closed` (section 11): at the chosen pickup time under order ahead,
+  else now. Order ahead offers no pickup time when the shop is closed, for
+  example on a holiday. The table is `food_service_shop_hours` (schema 98).
+  The hours are not in the feed. A paused plugin
+  shows no hours and refuses no checkout. Proof: `shop-hours-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot
@@ -2068,6 +2096,8 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/pickup-queue`                                                  | `read_pickup_queue`                        | orders:read        |                                                  | §21     |
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/sold-out-marks`                                                | `read_sold_out_marks`                      | catalog:read       |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/sold-out-marks`                                                | `mark_sold_out`                            | inventory:write    | `commerce.mark-sold-out.v1`                      | §21     |
+| `GET`    | `/v1/admin/merchants/:merchantId/food-service/shop-hours`                                                    | `read_shop_hours`                          | settings:read      |                                                  | §21     |
+| `PUT`    | `/v1/admin/merchants/:merchantId/food-service/shop-hours`                                                    | `set_shop_hours`                           | settings:write     |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/sell-out-asks`                                                 | `record_sell_out_ask`                      | inventory:write    | `commerce.record-sell-out-ask.v1`                | §21     |
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/reports/sell-outs`                                             | `read_sell_out_report`                     | orders:read        |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/preparation-tickets`                                           | `manage_preparation_ticket`                | orders:write       | `commerce.manage-preparation-ticket.v1`          | §21     |
@@ -2121,8 +2151,8 @@ route table.
 | `discounts:write`    | Create and turn off discounts.                                                                                                  |
 | `stored_value:read`  | Read gift card and store credit accounts and the liability report.                                                              |
 | `stored_value:write` | Issue gift cards, credit store credit and disable accounts.                                                                     |
-| `settings:read`      | Read storefronts, checkout profiles, markets, counter configurations and payment accounts.                                      |
-| `settings:write`     | Change locations, storefronts, checkout profiles, markets, counter configurations and payment accounts.                         |
+| `settings:read`      | Read storefronts, checkout profiles, markets, counter configurations, payment accounts and shop hours.                          |
+| `settings:write`     | Change locations, storefronts, checkout profiles, markets, counter configurations, payment accounts and shop hours.             |
 | `events:read`        | Read the event feed, keep a feed cursor, list webhook subscriptions; acknowledge deliveries (Pantry only, section 18).          |
 | `webhooks:write`     | Create, restart and delete webhook subscriptions, rotate and show their secrets; not Pantry's own (section 18).                 |
 | `entity_plane:read`  | Query the entity plane and read its changes.                                                                                    |

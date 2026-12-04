@@ -5,16 +5,15 @@ import {
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import {
-  readShopHoursView,
-  saveShopHours,
-} from "@kiji-kinetics/tenancy/data/shop-hours";
+import { readShopHoursView } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { saveShopHoursWithOrderPage } from "../../shop-hours-save";
 
 /**
  * The opening hours of the shop (Plan 102):
  *
  *   GET  …/shop-hours   the week and the special days (viewer)
- *   PUT  …/shop-hours   replaces them (operator)
+ *   PUT  …/shop-hours   replaces them (operator), and sends them to the QR
+ *                       order page; the answer says how that went
  *
  * A save of the stored hours writes nothing, so a repeat of a request is safe.
  */
@@ -69,18 +68,18 @@ export async function handleShopHoursControlRoute(
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("shop_hours_invalid", 422);
   const now = Date.now();
-  const saved = await saveShopHours(authorized.executionScope.database, {
-    organisationId: authorized.organisationId,
+  const saved = await saveShopHoursWithOrderPage({
+    env,
+    scope: authorized.executionScope,
     save: body.value,
     userId: authorized.authenticated.session.userId,
     now,
   });
   if (!saved.ok) return controlError(saved.error, 422);
-  return controlJson(
-    await readShopHoursView(
-      authorized.executionScope.database,
-      authorized.organisationId,
-      now,
-    ),
+  const view = await readShopHoursView(
+    authorized.executionScope.database,
+    authorized.organisationId,
+    now,
   );
+  return controlJson({ ...view, orderPage: saved.value.orderPage });
 }

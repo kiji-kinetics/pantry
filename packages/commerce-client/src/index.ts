@@ -92,7 +92,19 @@ export type {
   MarkSoldOutCommand,
   RecordSellOutAskCommand,
   CommerceSoldOutMarksV1,
+  CommerceShopHoursV1,
+  SetCommerceShopHoursV1,
+  CommerceShopHoursChangeV1,
 } from "./food-service.ts";
+// The opening hours that a buyer catalog carries, and the clock that reads
+// them (Plan 102): the order page shows them as the engine applies them.
+export {
+  addShopDays,
+  shopMinuteText,
+  shopOpenState,
+  type ShopHours,
+  type ShopMoment,
+} from "@kiji-kinetics/contract-schema/shop-hours";
 export {
   CommerceEntityPlaneClient,
   parseEntityRef,

@@ -50,6 +50,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       roleInsufficient:
         "Only an operator, an admin or the owner records a bake. Nothing changed.",
       requesterOnly: "Only the person who asked can confirm this change.",
+      shopHoursNotSet:
+        "The shop has no saved hours yet. Set the week on the Shop hours page first.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
   },
@@ -91,6 +93,8 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       roleInsufficient:
         "焼成を記録できるのは、オペレーター、管理者、オーナーだけです。何も変わっていません。",
       requesterOnly: "この変更を確認できるのは、依頼した本人だけです。",
+      shopHoursNotSet:
+        "お店の営業時間がまだ保存されていません。先に「営業時間」ページで1週間の時間を設定してください。",
       failed:
         "Pantry はこの変更を行えませんでした。何も変わっていません。もう一度お試しください。",
     },
@@ -166,6 +170,8 @@ function configurationRefusalText(code: unknown): string {
       return text.roleInsufficient;
     case "configuration_draft_waits_on_requester":
       return text.requesterOnly;
+    case "shop_hours_not_set":
+      return text.shopHoursNotSet;
     default:
       return text.failed;
   }

@@ -42,6 +42,13 @@ import {
   parseCommerceFoodServiceObservationV1 as parseCommerceFoodServiceObservationV1Record,
   parseCommerceFoodServiceSnapshotV1 as parseCommerceFoodServiceSnapshotV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
+import {
+  parseCommerceShopHoursChangeV1,
+  parseCommerceShopHoursV1,
+  type CommerceShopHoursChangeV1 as apiCommerceShopHoursChangeV1,
+  type CommerceShopHoursV1 as apiCommerceShopHoursV1,
+  type SetCommerceShopHoursV1 as apiSetCommerceShopHoursV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-hours";
 export type CommerceFoodServiceResourcesV1 = Readonly<{
   menus: readonly Menu[];
   modifierGroupRevisions: readonly ModifierGroupRevision[];
@@ -99,6 +106,9 @@ export type ConfigureStockPolicyCommand = CommandBase &
 export type MarkSoldOutCommand = apiMarkSoldOutCommand;
 export type RecordSellOutAskCommand = apiRecordSellOutAskCommand;
 export type CommerceSoldOutMarksV1 = apiCommerceSoldOutMarksV1;
+export type CommerceShopHoursV1 = apiCommerceShopHoursV1;
+export type SetCommerceShopHoursV1 = apiSetCommerceShopHoursV1;
+export type CommerceShopHoursChangeV1 = apiCommerceShopHoursChangeV1;
 
 export type PublishMenuCommand = CommandBase &
   Readonly<{
@@ -238,6 +248,16 @@ export function parseConfigureStockPolicyCommand(
 }
 export function parseSoldOutMarks(value: unknown): CommerceSoldOutMarksV1 {
   return decodeRecord(parseCommerceSoldOutMarksV1Record, value);
+}
+
+export function parseShopHours(value: unknown): CommerceShopHoursV1 {
+  return decodeRecord(parseCommerceShopHoursV1, value);
+}
+
+export function parseShopHoursChange(
+  value: unknown,
+): CommerceShopHoursChangeV1 {
+  return decodeRecord(parseCommerceShopHoursChangeV1, value);
 }
 
 export function parseMarkSoldOutCommand(value: unknown): MarkSoldOutCommand {

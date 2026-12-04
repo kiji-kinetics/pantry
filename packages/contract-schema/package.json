@@ -14,6 +14,10 @@
     "./sorted-unions": {
       "types": "./src/sorted-unions.ts",
       "default": "./src/sorted-unions.ts"
+    },
+    "./shop-hours": {
+      "types": "./src/shop-hours.ts",
+      "default": "./src/shop-hours.ts"
     }
   },
   "scripts": {

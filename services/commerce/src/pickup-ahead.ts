@@ -17,14 +17,18 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CommerceDatabase } from "./database.ts";
 import {
   clockMinutes,
-  isKnownTimeZone,
   localDate,
   localDayStart,
   localInstant,
   menuScheduleIsOpen,
   menuScheduleSlotsOn,
   nextLocalMidnight,
+  shopHoursOf,
 } from "./plugins/food-service/index.ts";
+import {
+  isKnownTimeZone,
+  isShopOpenAt,
+} from "@kiji-kinetics/contract-schema/shop-hours";
 
 type PickupStorefront = Storefront &
   Readonly<{ fulfillment: Variant<Storefront["fulfillment"], "pickup"> }>;
@@ -268,10 +272,13 @@ export function readPickupTimes(
   const earliest =
     instant + storefront.fulfillment.readyLeadTimeSeconds * 1_000;
   const chosen = chosenPickupTimes(database, merchantId);
+  // A slot when the shop is closed, such as a holiday, is not offered (Plan 102).
+  const hours = shopHoursOf(database, merchantId, now);
   const days: CommercePickupTimesV1["days"][number][] = [];
   for (const dayStart of offeredDays(open, instant)) {
     const slots = daySlots(open, dayStart)
       .filter((slot) => slot >= earliest)
+      .filter((slot) => hours === undefined || isShopOpenAt(hours, slot))
       .map((slot) => ({
         at: new Date(slot).toISOString(),
         state: slotIsFull(open.policy, chosen, slot)

@@ -1,3 +1,4 @@
+import { shopOpenState } from "@kiji-kinetics/contract-schema/shop-hours";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import { readCart, readCheckout } from "../../checkout-persistence.ts";
 import {
@@ -44,11 +45,41 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       input.claims,
       input.command.idempotencyKey,
     );
-    return this.createPickupCheckout({
-      ...input,
-      identityDigest,
-      checkoutId: `checkout_${identityDigest}`,
-    });
+    const checkoutId = `checkout_${identityDigest}`;
+    const closed = this.#shopClosed(
+      input.claims.merchantId,
+      checkoutId,
+      input.command.pickupAt ?? undefined,
+    );
+    if (closed !== undefined) return { kind: "rejected", error: closed };
+    return this.createPickupCheckout({ ...input, identityDigest, checkoutId });
+  }
+
+  /**
+   * A buyer's new pickup outside the shop's opening hours (Plan 102): at the
+   * chosen pickup time (Plan 104), or now for an order as soon as possible.
+   * A repeat of a checkout that the shop took while it was open answers as
+   * before. A draft order's invoice is the shop's own sale, so it does not
+   * come here.
+   */
+  #shopClosed(
+    merchantId: string,
+    checkoutId: string,
+    pickupAt: string | undefined,
+  ): CommerceMutationErrorV1 | undefined {
+    const hours = this.pickupShopHours(merchantId);
+    if (
+      hours === undefined ||
+      readCheckout(this.options.database, merchantId, checkoutId) !== undefined
+    )
+      return undefined;
+    const state = shopOpenState(
+      hours,
+      Date.parse(pickupAt ?? this.options.now()),
+    );
+    return state.open
+      ? undefined
+      : { code: "shop_closed", nextOpening: state.nextOpening };
   }
 
   /**

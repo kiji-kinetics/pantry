@@ -40,6 +40,8 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.bakePropose,
   CAPABILITY_KEYS.bakeRunPause,
   CAPABILITY_KEYS.kitchenScheduleRun,
+  CAPABILITY_KEYS.shopHoursRead,
+  CAPABILITY_KEYS.shopHoursPropose,
 ] as const;
 
 export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];

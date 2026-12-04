@@ -1,10 +1,13 @@
 import {
   addShopDays,
+  applyShopHoursChange,
   parseShopHours,
   parseShopHoursSave,
   shopLocalTime,
   shopWeekStart,
   type ShopHours,
+  type ShopHoursChange,
+  type ShopHoursSave,
   type ShopHoursView,
   type ShopSpecialDay,
   type ShopWeekdayHours,
@@ -201,7 +204,13 @@ export async function saveShopHours(
              updated_by_user_id = excluded.updated_by_user_id,
              updated_at = excluded.updated_at`,
         )
-        .bind(organisationId, hours.timeZone, weekJson, input.userId, input.now),
+        .bind(
+          organisationId,
+          hours.timeZone,
+          weekJson,
+          input.userId,
+          input.now,
+        ),
     );
   const before = new Map(
     (stored?.specialDays ?? []).map((day) => [day.date, day]),
@@ -243,4 +252,30 @@ export async function saveShopHours(
     );
   if (statements.length > 0) await db.batch(statements);
   return { ok: true, value: { hours, changed: statements.length > 0 } };
+}
+
+/**
+ * The save that one change makes: the stored hours with the change, and the
+ * special days from the shop's today on. An agent's card saves it.
+ */
+export async function shopHoursSaveOf(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  change: ShopHoursChange,
+  now: number,
+): Promise<Result<ShopHoursSave, "shop_hours_not_set">> {
+  const hours = await readShopHoursAt(db, organisationId, now);
+  if (hours === null) return { ok: false, error: "shop_hours_not_set" };
+  const today = shopLocalTime(hours.timeZone, now).date;
+  const changed = applyShopHoursChange(hours, change);
+  return {
+    ok: true,
+    value: {
+      hours: {
+        ...changed,
+        specialDays: changed.specialDays.filter((day) => day.date >= today),
+      },
+      specialDaysFrom: today,
+    },
+  };
 }

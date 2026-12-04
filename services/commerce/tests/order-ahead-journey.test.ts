@@ -6,7 +6,6 @@
 // on sale for Monday. A pause stops every later time. Set
 // ORDER_AHEAD_ARTIFACT_DIR to keep the run's evidence; the file repeats byte
 // for byte for the same commit.
-import type { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
 import type { CommercePickupAheadPolicyV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import { expect, it } from "vitest";
 
@@ -16,6 +15,7 @@ import {
   STOREFRONT,
   catalogFor,
   merchantId,
+  pickupTimes,
   republishCafeMenu,
   required,
   startBackend,
@@ -280,14 +280,4 @@ async function orderAheadJourney(): Promise<void> {
     writeEvidence("ORDER_AHEAD_ARTIFACT_DIR", "order-ahead", evidence);
     backend.close();
   }
-}
-
-async function pickupTimes(buyer: CommerceStorefrontClient) {
-  const session = await required(
-    buyer.createSession(merchantId, STOREFRONT, {
-      schemaVersion: "commerce.create-buyer-session.v1",
-      buyer: { kind: "guest" },
-    }),
-  );
-  return required(buyer.readPickupTimes(merchantId, STOREFRONT, session.token));
 }

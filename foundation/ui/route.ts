@@ -40,6 +40,7 @@ export type NavigationEntryId =
   | "today"
   | "orders"
   | "register"
+  | "hours"
   | "bakes"
   | "menus"
   | "products"
@@ -165,6 +166,17 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     title: "Register",
     description:
       "Ring up counter orders from the published menu and take cash or terminal payments.",
+    titleOnly: true,
+    group: "cafe",
+    resource: { kind: "none" },
+  },
+  "shop-hours": {
+    page: "shop-hours",
+    segment: "shop-hours",
+    navigationLabel: PORTAL_PAGE_LABELS["shop-hours"],
+    title: "Shop hours",
+    description:
+      "Set when the shop is open, with the holidays and other special days.",
     titleOnly: true,
     group: "cafe",
     resource: { kind: "none" },
@@ -497,6 +509,12 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           label: "Register",
           icon: "register",
           pages: ["register"],
+        },
+        {
+          id: "hours",
+          label: "Shop hours",
+          icon: "shop-hours",
+          pages: ["shop-hours"],
         },
         { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
       ],

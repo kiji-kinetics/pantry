@@ -64,7 +64,8 @@ import {
   type PreparationTicketPlan,
 } from "./preparation-ticket-planning.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isKnownTimeZone, nextLocalMidnight } from "./menu-schedule.ts";
+import { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
+import { nextLocalMidnight } from "./menu-schedule.ts";
 import {
   readSoldOutMarkRevision,
   type writeSoldOutMark,

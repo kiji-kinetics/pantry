@@ -232,6 +232,8 @@ function refusalText(
       return "Something else changed first, so I did not apply this. Ask again to see where it stands now.";
     case "bake_stock_unavailable":
       return `I do not know yet if the stock changed. Reply again: the bake counts one time. ${portalUrl}`;
+    case "shop_hours_not_set":
+      return `The shop has no saved hours yet. Set the week on the Shop hours page first. ${portalUrl}`;
     case "agent_operation_not_found":
       return "What that change pointed at is no longer there.";
     default:

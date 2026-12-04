@@ -59,6 +59,9 @@
   border-radius: 50%;
   background: #2f6b46;
 }
+.order-menu-status[data-closed] span {
+  background: var(--pat-muted);
+}
 
 /* Section bar: plain links, the current one underlined. The bar at the
    bottom of a phone holds the cart, so the bar has none there. */

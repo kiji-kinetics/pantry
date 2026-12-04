@@ -16,6 +16,8 @@ export type FoodServiceRoute =
   | Readonly<{ kind: "mark_sold_out"; merchantId: string }>
   | Readonly<{ kind: "record_sell_out_ask"; merchantId: string }>
   | Readonly<{ kind: "read_sell_out_report"; merchantId: string }>
+  | Readonly<{ kind: "read_shop_hours"; merchantId: string }>
+  | Readonly<{ kind: "set_shop_hours"; merchantId: string }>
   | Readonly<{ kind: "create_preparation_station"; merchantId: string }>
   | Readonly<{ kind: "create_modifier_group_revision"; merchantId: string }>
   | Readonly<{ kind: "create_recipe_revision"; merchantId: string }>
@@ -85,6 +87,16 @@ export const FOOD_SERVICE_ROUTES: readonly RouteDefinition<FoodServiceRoute>[] =
       "commerce.mark-sold-out.v1",
     ),
     route(
+      "GET",
+      "/v1/admin/merchants/:merchantId/food-service/shop-hours",
+      "read_shop_hours",
+    ),
+    route(
+      "PUT",
+      "/v1/admin/merchants/:merchantId/food-service/shop-hours",
+      "set_shop_hours",
+    ),
+    route(
       "POST",
       "/v1/admin/merchants/:merchantId/food-service/sell-out-asks",
       "record_sell_out_ask",
@@ -140,4 +152,6 @@ export const FOOD_SERVICE_ROUTE_ACCESS: Readonly<
   mark_sold_out: "inventory:write",
   record_sell_out_ask: "inventory:write",
   read_sell_out_report: "orders:read",
+  read_shop_hours: "settings:read",
+  set_shop_hours: "settings:write",
 };

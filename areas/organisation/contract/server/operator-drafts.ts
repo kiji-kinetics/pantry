@@ -1,5 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
   ControlSessionId,
   OrganisationId,
@@ -82,14 +83,20 @@ export type OperatorDraftCommand =
   /** A bake stock level that the chat agent proposed (Plan 24 S1). */
   | Readonly<{ family: "bake_stock_level"; level: BakeStockLevelInput }>
   /** A bake that a person made by hand and the chat agent records for them. */
-  | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>;
+  | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>
+  /** A change of the shop hours that the chat agent proposed (Plan 102). */
+  | Readonly<{ family: "shop_hours"; change: ShopHoursChange }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft
  * changes the setup of the shop, and an admin or the owner confirms it.
  */
 export function isStaffDraft(command: OperatorDraftCommand): boolean {
-  return command.family === "device_command" || command.family === "hand_bake";
+  return (
+    command.family === "device_command" ||
+    command.family === "hand_bake" ||
+    command.family === "shop_hours"
+  );
 }
 
 /** A change to a shop device that an agent proposed and a person confirms. */
@@ -136,7 +143,9 @@ export type OperatorDraftError =
    * Nobody knows if the hand bake changed the stock. The draft stays claimed,
    * and the next confirmation finishes it: it counts one time.
    */
-  | Readonly<{ code: "bake_stock_unavailable" }>;
+  | Readonly<{ code: "bake_stock_unavailable" }>
+  /** The shop has no saved hours, so a change of one day has no week to go into. */
+  | Readonly<{ code: "shop_hours_not_set" }>;
 
 const HAND_BAKE_REFUSALS = [
   "bake_level_missing",

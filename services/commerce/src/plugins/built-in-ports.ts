@@ -30,6 +30,7 @@ import type {
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
 } from "@kiji-kinetics/commerce-client";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import type { CommerceDatabase } from "../database.ts";
 import type { CommerceLists } from "../entity-plane/commerce-lists.ts";
 import type { EntityPlanePresetBundle } from "../entity-plane/presets.ts";
@@ -194,6 +195,15 @@ export type FoodServiceMenus = Readonly<{
     locationId: string,
     now: string,
   ) => ReadonlySet<string>;
+  /**
+   * The shop's opening hours from today on (Plan 102), or undefined when the
+   * shop never set them.
+   */
+  shopHours: (
+    database: CommerceDatabase,
+    merchantId: string,
+    now: string,
+  ) => ShopHours | undefined;
 }>;
 
 /** Food service and production of a café or pâtisserie. */

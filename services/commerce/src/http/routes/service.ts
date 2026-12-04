@@ -120,6 +120,7 @@ import {
   readSoldOutMarksRoute,
   readStockSnapshotRoute,
 } from "./reports.ts";
+import { shopHoursRoute } from "./shop-hours.ts";
 import {
   discountCommandRoute,
   listDiscountsRoute,
@@ -263,6 +264,9 @@ export async function handleServiceRoute(
       return readSoldOutMarksRoute(ctx, route);
     case "read_sell_out_report":
       return readSellOutReportRoute(ctx, url, route);
+    case "read_shop_hours":
+    case "set_shop_hours":
+      return shopHoursRoute(ctx, request, route);
     case "read_preparation_ticket":
       return readPreparationTicketRoute(ctx, route);
     case "provision_merchant":

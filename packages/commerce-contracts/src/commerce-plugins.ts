@@ -244,6 +244,8 @@ export const BUILT_IN_PLUGINS: readonly (PluginDefinition & {
         "mark_sold_out",
         "record_sell_out_ask",
         "read_sell_out_report",
+        "read_shop_hours",
+        "set_shop_hours",
         "manage_preparation_ticket",
         "complete_production_batch",
       ],

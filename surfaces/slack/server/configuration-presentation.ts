@@ -19,6 +19,11 @@ import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-co
 import { presentJevDraftCommand } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import {
+  shopMinuteText,
+  type ShopDayHours,
+  type ShopHoursChange,
+} from "@kiji-kinetics/control-api";
 
 /**
  * How one configuration command is presented to an operator.
@@ -55,6 +60,7 @@ export function presentConfigurationCommand(
   if (draft.family === "bake_stock_level")
     return presentBakeStockLevel(draft.level);
   if (draft.family === "hand_bake") return presentHandBake(draft.bake);
+  if (draft.family === "shop_hours") return presentShopHours(draft.change);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -83,6 +89,65 @@ function presentBakeStockLevel(
 }
 
 /** A hand bake names the product of the stock level and the pieces. */
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+function shopDateText(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function shopDayText(day: ShopDayHours): string {
+  return day.closed
+    ? "closed"
+    : `open from ${shopMinuteText(day.opensAtMinute)} to ${shopMinuteText(day.closesAtMinute)}`;
+}
+
+/** A change of the shop hours names the day and the exact hours (Plan 102). */
+function presentShopHours(
+  change: ShopHoursChange,
+): ConfigurationCommandPresentation {
+  const consequence =
+    "The Shop hours page, the QR order page and the device alerts use the new hours. A person can change them again on the Shop hours page.";
+  switch (change.kind) {
+    case "date": {
+      const reason = change.reason.length > 0 ? ` (${change.reason})` : "";
+      return {
+        summary: `On ${shopDateText(change.date)}${reason}, the shop is ${shopDayText(change.day)}.`,
+        actionLabel: "Change shop hours",
+        consequence,
+        portalSection: "overview",
+      };
+    }
+    case "date_cleared":
+      return {
+        summary: `${shopDateText(change.date)} is no longer a special day: the hours of its weekday apply.`,
+        actionLabel: "Change shop hours",
+        consequence,
+        portalSection: "overview",
+      };
+    case "weekday":
+      return {
+        summary: `Each ${WEEKDAYS[change.weekday] ?? "day"}, the shop is ${shopDayText(change.day)}. A special day keeps its own hours.`,
+        actionLabel: "Change shop hours",
+        consequence,
+        portalSection: "overview",
+      };
+  }
+}
+
 function presentHandBake(
   bake: HandBakeDraft,
 ): ConfigurationCommandPresentation {

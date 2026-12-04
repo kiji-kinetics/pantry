@@ -14,7 +14,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 97;
+const SCHEMA_VERSION = 98;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1837,7 +1837,8 @@ export function initializeCommerceSchema(
       if (from < 94) applySchemaV94(database, appliedAt);
       if (from < 95) applySchemaV95(database, appliedAt);
       if (from < 96) applySchemaV96(database, appliedAt);
-      applySchemaV97(database, appliedAt);
+      if (from < 97) applySchemaV97(database, appliedAt);
+      applySchemaV98(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -2266,6 +2267,25 @@ function applySchemaV97(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(97, appliedAt);
+}
+
+// Schema 98 (Plan 102) only adds the opening hours of a shop, which the food
+// service plugin keeps (src/plugins/food-service/schema.ts), so no row moves.
+// Frozen DDL.
+const SHOP_HOURS_SCHEMA_V98 = `
+CREATE TABLE food_service_shop_hours (
+  merchant_id TEXT NOT NULL PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  hours_json TEXT NOT NULL CHECK (json_valid(hours_json)),
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
+) STRICT;`;
+
+function applySchemaV98(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(SHOP_HOURS_SCHEMA_V98);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(98, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

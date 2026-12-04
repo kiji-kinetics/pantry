@@ -364,6 +364,29 @@ decides each time (COM-02): the order page, an agent and an API key get the same
   buyer whose phone holds a last order. The order queue shows a chosen time as "For
   15:00".
 
+### Shop hours
+
+The page **Shop hours** (`shop-hours`, Plan 102) sets when the shop is open, one week at
+a time. **Week** is a table with one column for each day; **Day** puts the hours of one
+date on a time line. A person selects the hours of a day and changes the opening, the
+closing or **Close the shop**. The change applies to **Only <date>** (a special day, with
+an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
+special day of that date. A list shows the special days to come. A shop with no saved
+hours sees suggested hours, 10:00 to 19:00 each day, in the time zone of the browser.
+
+- The records are the regional tables `shop_hours` (the time zone and the seven days,
+  Monday first) and `shop_special_day` (one date), owned by `foundation/tenancy`
+  (`data/shop-hours.ts`). `shopHoursOn` gives the hours of a date: its special day, or
+  else its weekday. `shopOpenState` says if the shop is open at an instant and when it
+  opens next. Both are in `@kiji-kinetics/contract-schema/shop-hours`.
+- `GET …/shop-hours` answers the week and the special days from the Monday of last week.
+  A viewer reads it. `PUT …/shop-hours` replaces them from that date on; an operator or
+  higher saves. A save of the stored hours writes no row.
+- The device alerts read the same hours (DEV-01). The QR order page gets them on each
+  save (see "The QR order page").
+- A change of one day is `ShopHoursChange` (`@kiji-kinetics/control-api`): a date, the
+  end of a special day, or a weekday. The page and the agent's card make the same change.
+
 ### Prices and deals
 
 A board never changes a price. A new price or a deal is the governed action
@@ -397,6 +420,25 @@ and the page keys its browser storage by merchant and storefront. An owner or an
 sets the shop name through `PUT …/commerce/shop-name`. The commerce engine keeps the
 names (COM-02).
 
+The page shows the shop hours of Plan 102. Under the shop's name it says "Open today
+08:00–18:00" while the shop is open, and "Closed now. Opens Monday at 08:00." outside
+the hours, with "today", "tomorrow", a weekday of the next week, or a date after it. The
+Japanese page says the same. While the shop is closed, the checkout button stays off and
+the page sends no cart, unless the buyer chose a later pickup time under Order ahead: the
+engine then checks the hours at that time, and it offers no pickup time while the shop
+is closed, for example on a holiday. The engine refuses a pickup checkout outside the hours with
+`shop_closed`, also from an older page, and the page shows the same sentence. A buyer who
+got a quote before the closing time still pays. A shop that saved no hours shows "Open
+for pickup" and takes every order, as before.
+
+Each save of the Shop hours page (`PUT …/shop-hours`) also sends the hours to the shop's
+merchant in the engine (`PUT …/food-service/shop-hours`, COM-02 section 21), and the
+answer names what the order page got: `updated`, `unchanged` (the engine had these
+hours), `no_shop` (no merchant), or `failed`. A failed send keeps the saved hours; the
+page then says so and keeps **Save** on, and a save again sends them. A read sends
+nothing, and no timer sends. A configuration draft that a person confirms saves the hours
+through the same function (`shopHoursSave` of the Café contract).
+
 ### Agents
 
 The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
@@ -404,6 +446,11 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 `agent-tools/commerce/proposals.ts`. A turn
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
+
+`shop_hours_read` and `shop_hours_propose` (the family `hours`,
+`areas/cafe/server/agent-tools/hours/`) read the shop hours and propose a change of one
+day on a card. The person who asked confirms it; an operator may. The capabilities are
+`organisation.shop_hours.read` and `organisation.shop_hours.propose` (FND-09).
 
 | Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                       |
 | ----------------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -571,8 +618,9 @@ comments and the releases, and no person asked for that.
   counter orders appear in the order queue as "Counter". CAFE-01 does not describe the
   Register, the terminals or the counter receipt.
 - **COM-02** owns the commerce engine: the menu, its `validity`, the pickup queue, the
-  preparation tickets, the sold-out marks (`checkout.soldOut`), the shop names and the MCP
-  server for operators' own sites (`services/commerce/docs/mcp.md`).
+  preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
+  order page (`shop_closed`), the shop names and the MCP server for operators' own sites
+  (`services/commerce/docs/mcp.md`).
 - **FND-10** owns the shared draft rooms. **FND-09** owns the page view that prompt to
   edit sends. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
@@ -592,7 +640,11 @@ comments and the releases, and no person asked for that.
   `shop.purin.io/shops/<merchant>` after one redirect (checked in production on
   2026-11-23). A QR code that names the order page itself needs the order page origin.
 - A board shows no stock count ("3 left"). The sold-out mark uses the device's time
-  zone, because the commerce engine has no shop time zone.
+  zone. The engine knows the shop's time zone only from the shop hours, when the shop
+  saved them.
+- The shop hours and the menu's serving hours (`validity`) are two settings. A menu
+  outside its hours is gone from the page; a shop outside its hours shows its menu and
+  takes no order.
 - The Portal edits one menu. A second menu, for example a morning menu, needs the commerce
   engine API.
 - Not built: shop domains through Cloudflare for SaaS, printed table cards, offline

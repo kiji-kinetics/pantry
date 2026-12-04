@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 import {
   parseDeviceActivity,
   parseDeviceHistory,
-  type DeviceAlertSetting,
   type DeviceHistoryEntry,
 } from "@kiji-kinetics/control-api";
 
@@ -396,17 +395,31 @@ async function faultJourney(): Promise<void> {
       bar.gatewayId,
     );
   });
-  const minute = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
-  const closed: DeviceAlertSetting = {
-    timeZone: "UTC",
-    opensAtMinute: (minute + 60) % 1440,
-    closesAtMinute: (minute + 120) % 1440,
-    offlineDelayMinutes: 5,
-  };
-  expect(
-    (await send(`${base}/devices/alert-settings`, session, "PUT", closed))
-      .status,
-  ).toBe(200);
+  // The shop hours of the Shop hours page (Plan 102) decide when an alert
+  // goes out: today is a closed special day, so the alert waits.
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const week = Array.from({ length: 7 }, () => ({
+    closed: false,
+    opensAtMinute: 0,
+    closesAtMinute: 1440,
+  }));
+  const hours = (special: Readonly<Record<string, unknown>>) => ({
+    hours: {
+      timeZone: "UTC",
+      week,
+      specialDays: [{ date: today, reason: "Stocktaking", ...special }],
+    },
+    specialDaysFrom: today,
+  });
+  const closed = await send(
+    `${base}/shop-hours`,
+    session,
+    "PUT",
+    hours({ closed: true, opensAtMinute: 0, closesAtMinute: 1440 }),
+  );
+  expect(closed.status, JSON.stringify(closed.body)).toBe(200);
   await runAlarmHandler(stub);
   await expect
     .poll(async () =>
@@ -421,12 +434,17 @@ async function faultJourney(): Promise<void> {
     (await readHistory(organisationId, session, bar.gatewayId)).spans.at(-1)
       ?.state,
   ).toBe("offline");
-  const open: DeviceAlertSetting = {
-    ...closed,
-    opensAtMinute: minute,
-    closesAtMinute: (minute + 120) % 1440,
-  };
-  await send(`${base}/devices/alert-settings`, session, "PUT", open);
+  // The same date opens now: one card goes out.
+  await send(
+    `${base}/shop-hours`,
+    session,
+    "PUT",
+    hours({
+      closed: false,
+      opensAtMinute: minute,
+      closesAtMinute: Math.min(1440, minute + 120),
+    }),
+  );
   await runInDurableObject(stub, () => undefined);
   await runAlarmHandler(stub);
   await expect

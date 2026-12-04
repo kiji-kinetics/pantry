@@ -112,9 +112,14 @@ import {
   type ManagePreparationTicketCommand,
   type PublishMenuCommand,
   parseSoldOutMarks,
+  parseShopHours,
+  parseShopHoursChange,
   type MarkSoldOutCommand,
   type RecordSellOutAskCommand,
   type CommerceSoldOutMarksV1,
+  type CommerceShopHoursChangeV1,
+  type CommerceShopHoursV1,
+  type SetCommerceShopHoursV1,
   type CommerceFoodServiceSnapshotV1,
 } from "./food-service.ts";
 import {
@@ -2485,6 +2490,28 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The shop's opening hours (Plan 102), with the special days from today on. */
+  async readShopHours(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceShopHoursV1>> {
+    return this.#read(shopHoursPath(merchantId), parseShopHours);
+  }
+
+  /**
+   * Replaces the shop's opening hours. The same hours again write nothing
+   * and answer `unchanged`, so a repeat is safe.
+   */
+  async setShopHours(
+    merchantId: string,
+    input: SetCommerceShopHoursV1,
+  ): Promise<CommerceClientResult<CommerceShopHoursChangeV1>> {
+    return this.#request(
+      shopHoursPath(merchantId),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseShopHoursChange,
+    );
+  }
+
   async readPreparationTicket(
     merchantId: string,
     ticketId: string,
@@ -2916,6 +2943,10 @@ export class CommerceAdminClient {
       };
     }
   }
+}
+
+function shopHoursPath(merchantId: string): string {
+  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/shop-hours`;
 }
 
 export function parseCommerceDemoProfile(value: unknown): CommerceDemoProfile {

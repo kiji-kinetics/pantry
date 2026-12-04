@@ -99,6 +99,12 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
+      /** The shop hours of the Shop hours page, which every member may read. */
+      kind: "shop_hours";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
       /** The billing state of Settings › Billing, which the owner and an admin may read. */
       kind: "billing_account";
       db: OrganisationDatabase;
@@ -157,6 +163,7 @@ export async function createCurrentSourceFlowLabel(
     case "recipe_workflow":
     case "bake_board":
     case "jev_settings":
+    case "shop_hours":
       return createSavedBakeryRunLabel(input);
     case "billing_account":
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
@@ -937,6 +944,7 @@ type OrganisationRecordInput = Variant<
   | "recipe_workflow"
   | "bake_board"
   | "jev_settings"
+  | "shop_hours"
   | "billing_account"
 >;
 

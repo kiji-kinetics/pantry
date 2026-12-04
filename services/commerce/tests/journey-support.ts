@@ -820,6 +820,17 @@ export async function startBackend(
   };
 }
 
+/** The pickup times that a new buyer session is offered (Plan 104). */
+export async function pickupTimes(buyer: CommerceStorefrontClient) {
+  const session = await required(
+    buyer.createSession(merchantId, STOREFRONT, {
+      schemaVersion: "commerce.create-buyer-session.v1",
+      buyer: { kind: "guest" },
+    }),
+  );
+  return required(buyer.readPickupTimes(merchantId, STOREFRONT, session.token));
+}
+
 export async function catalogFor(client: CommerceStorefrontClient) {
   const session = await required(
     client.createSession(merchantId, STOREFRONT, {

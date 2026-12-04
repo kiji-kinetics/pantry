@@ -49,7 +49,6 @@ export * from "./food-service-store.ts";
 export { readPickupQueue } from "./pickup-queue.ts";
 export {
   clockMinutes,
-  isKnownTimeZone,
   localDate,
   localDayStart,
   localInstant,
@@ -71,6 +70,7 @@ export {
   readSellOutReport,
   type SellOutQuery,
 } from "./sell-out-report.ts";
+export { readShopHours, setShopHours, shopHoursOf } from "./shop-hours.ts";
 export * from "./entity-plane.ts";
 export { FOOD_SERVICE_SCHEMA } from "./schema.ts";
 export {

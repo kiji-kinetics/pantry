@@ -208,6 +208,7 @@ async function demoJourney(page) {
     "",
     "orders",
     "order-queue",
+    "shop-hours",
     "payments",
     "payouts",
     "register",

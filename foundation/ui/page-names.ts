@@ -75,6 +75,11 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     description:
       "公開中のメニューから店頭の注文を入力し、現金または決済端末で受け取ります。",
   },
+  "shop-hours": {
+    navigationLabel: "営業時間",
+    title: "営業時間",
+    description: "お店の営業時間と、祝日などの特別な日を設定します。",
+  },
   terminals: {
     navigationLabel: "カウンターと決済",
     title: "カウンターと決済",
@@ -224,6 +229,7 @@ const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   today: "今日",
   orders: "注文",
   register: "レジ",
+  hours: "営業時間",
   bakes: "焼成",
   menus: "メニュー",
   products: "商品",

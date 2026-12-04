@@ -2,6 +2,7 @@ import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
 } from "@kiji-kinetics/commerce-client";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import { readStorefront } from "../../checkout-persistence.ts";
 import {
   listOffers,
@@ -204,11 +205,31 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       this.options.checkoutCapabilityHealthProvider,
     );
     if (buyerStorefront === undefined) return undefined;
+    const shopHours =
+      context.storefront.fulfillment.kind === "pickup"
+        ? this.pickupShopHours(merchantId)
+        : undefined;
     return {
       schemaVersion: "commerce.buyer-catalog.v1",
       storefront: buyerStorefront,
       listings,
       menus,
+      ...(shopHours === undefined ? {} : { shopHours }),
     };
+  }
+
+  /**
+   * The opening hours of the shop for a pickup (Plan 102): undefined when the
+   * shop never set them, or its food service plugin is paused. A ship-to
+   * order does not wait for the shop to open.
+   */
+  protected pickupShopHours(merchantId: string): ShopHours | undefined {
+    return pluginActive(this.options.database, merchantId, "food_service")
+      ? this.options.foodService?.menus.shopHours(
+          this.options.database,
+          merchantId,
+          this.options.now(),
+        )
+      : undefined;
   }
 }

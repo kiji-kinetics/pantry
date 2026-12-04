@@ -79,6 +79,14 @@ export type CafeInterfaceCopy = Readonly<{
   introduction: string;
   pickupOpen: string;
   pickupDetail: string;
+  /** The shop's hours today (Plan 102): `{opens}` and `{closes}`. */
+  openToday: string;
+  /** The shop is closed now and opens `{day}` at `{time}`. */
+  closedUntil: string;
+  /** The shop is closed now, with no opening in the next 60 days. */
+  closedNow: string;
+  openingToday: string;
+  openingTomorrow: string;
   menuEyebrow: string;
   menuHeading: string;
   madeToOrder: string;
