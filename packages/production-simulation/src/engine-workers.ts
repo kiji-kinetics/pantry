@@ -1,7 +1,7 @@
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { emit, held, type Draft } from "./engine-draft.ts";
 import { claimResource, releaseResource } from "./engine-resources.ts";
-import type { TaskId } from "./identity.ts";
+import type { LocationId, TaskId } from "./identity.ts";
 import type { TaskExecutor } from "./scenario.ts";
 import type { ResourceState, WorkerAssignment } from "./state.ts";
 import { advance, intervalContains, type LogicalTime } from "./time.ts";
@@ -99,6 +99,35 @@ export function finishWorker(
   time: LogicalTime,
   task: TaskId,
 ): void {
+  releaseWorker(draft, time, task, finishOf);
+}
+
+/**
+ * A worker whose task ended before its work: at the task's start if the worker
+ * arrived there, else where the worker came from.
+ */
+export function cancelWorker(
+  draft: Draft,
+  time: LogicalTime,
+  task: TaskId,
+): void {
+  releaseWorker(draft, time, task, stopOf.bind(null, time));
+}
+
+function finishOf(assignment: WorkerAssignment): LocationId {
+  return assignment.finish;
+}
+function stopOf(time: LogicalTime, assignment: WorkerAssignment): LocationId {
+  return time >= assignment.arrivesAt ? assignment.start : assignment.from;
+}
+
+/** Ends the assignment of the worker of `task`; the worker waits at `place`. */
+function releaseWorker(
+  draft: Draft,
+  time: LogicalTime,
+  task: TaskId,
+  place: (assignment: WorkerAssignment) => LocationId,
+): void {
   for (const worker of draft.resources.values()) {
     if (worker.position.kind !== "assigned" || worker.position.task !== task)
       continue;
@@ -106,7 +135,7 @@ export function finishWorker(
     draft.resources.set(worker.id, {
       id: worker.id,
       batch: null,
-      position: { kind: "idle", at: worker.position.finish },
+      position: { kind: "idle", at: place(worker.position) },
       configuration: null,
       changeovers: 0,
       allocations: [],

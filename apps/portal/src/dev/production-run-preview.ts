@@ -612,9 +612,16 @@ function recoveryControls(recoveries: readonly RecoveryView[]): HTMLElement {
   panel.setAttribute("aria-label", "Failed transfer recovery");
   for (const recovery of recoveries) {
     const description = document.createElement("p");
-    if (recovery.kind === "recovery-required") {
+    // A failed recovery with its tray still in the cell can start again.
+    if (
+      recovery.kind === "recovery-required" ||
+      (recovery.kind === "recovery-failed" &&
+        recovery.contents.kind === "available")
+    ) {
       description.textContent =
-        "Transfer stopped. The operator will reject the tray contents and return the arm. Handling assumes 5 seconds. The original order stays failed.";
+        recovery.kind === "recovery-failed"
+          ? "Recovery failed before the tray left the cell. Start it again. Handling assumes 5 seconds."
+          : "Transfer stopped. The operator will reject the tray contents and return the arm. Handling assumes 5 seconds. The original order stays failed.";
       const label = document.createElement("label");
       label.textContent = "Recovery destination ";
       label.append(
@@ -638,7 +645,7 @@ function recoveryControls(recoveries: readonly RecoveryView[]): HTMLElement {
     } else {
       description.textContent =
         recovery.kind === "recovery-failed"
-          ? "Recovery failed. The cell and resources remain held."
+          ? "Recovery failed after the tray left the cell. The arm did not return."
           : recovery.phase === "handling"
             ? "The operator is handling the failed tray."
             : "The tray is on the reject shelf. The arm is returning.";

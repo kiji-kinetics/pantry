@@ -414,10 +414,12 @@ export function validateState(run: RunState): void {
             allocation.units === 1
           )
             heldHuman = true;
+        // A failed recovery released its human (Refactor 18, D1).
         requireValue(
           heldHuman ===
-            (recovery.attendance.kind === "in-place" ||
-              recovery.phase === "handling"),
+            (task.kind === "recovering" &&
+              (recovery.attendance.kind === "in-place" ||
+                recovery.phase === "handling")),
         );
         requireValue(
           recovery.arrivesAt >= recovery.startedAt &&
@@ -427,16 +429,17 @@ export function validateState(run: RunState): void {
         if (recovery.attendance.kind === "in-place")
           requireValue(recovery.arrivesAt === recovery.startedAt);
         const storage = get(storages, recovery.storage);
-        if (recovery.phase === "handling") {
-          let reserved = false;
-          for (const reservation of storage.reservations)
-            if (
-              reservation.task === task.id &&
-              reservation.carrier === recovery.carrier
-            )
-              reserved = true;
-          requireValue(reserved);
-        }
+        let reserved = false;
+        for (const reservation of storage.reservations)
+          if (
+            reservation.task === task.id &&
+            reservation.carrier === recovery.carrier
+          )
+            reserved = true;
+        requireValue(
+          reserved ===
+            (task.kind === "recovering" && recovery.phase === "handling"),
+        );
         const carrier = get(carriers, recovery.carrier);
         if (recovery.phase === "returning")
           requireValue(

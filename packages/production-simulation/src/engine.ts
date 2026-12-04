@@ -49,8 +49,8 @@ import {
   finishWorker,
 } from "./engine-workers.ts";
 import {
-  attemptId,
   changeoverTaskId,
+  firstAttemptId,
   instanceLotId,
   taskId,
   workflowInstanceId,
@@ -1340,8 +1340,8 @@ function dispatchNative(
   const cell = held(draft.cells, operation.cell, "cell");
   if (cell.phase.kind !== "idle" || cell.committed.boundary !== time)
     throw new Error(`Cell ${cell.id} cannot take ${task.id} now`);
-  // A retry would take the next number; this increment issues the first.
-  const attempt = attemptId(task.id, 1);
+  // A task starts once. A recovery takes the attempt after the failed one.
+  const attempt = firstAttemptId(task.id);
   stepCell(draft, cell, {
     kind: "dispatched",
     attempt: {

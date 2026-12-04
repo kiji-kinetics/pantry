@@ -34,6 +34,8 @@ const MESSAGES = defineMessages({
     unavailable: (task: string) =>
       `Recovery bindings for ${task} are unavailable in this retained build.`,
     review: (task: string) => `Review recovery for ${task}`,
+    failed: (task: string) =>
+      `The recovery of ${task} failed before the carrier left the cell. Start the recovery again.`,
     remove: (carrier: string) =>
       `Remove ${carrier}, reject its contents, and return the arm from its failed state. Handling time is an explicit assumption.`,
     form: (task: string) => `Recovery for ${task}`,
@@ -68,6 +70,8 @@ const MESSAGES = defineMessages({
     unavailable: (task) =>
       `この保存済みビルドでは、${task}の復旧の割り当てを利用できません。`,
     review: (task) => `${task}の復旧を確認`,
+    failed: (task) =>
+      `${task}の復旧は、容器がセルから出る前に失敗しました。もう一度復旧を始めてください。`,
     remove: (carrier) =>
       `${carrier}を取り出して中身を不合格にし、アームを故障の状態から戻します。取り扱い時間は明示した仮定です。`,
     form: (task) => `${task}の復旧`,
@@ -95,7 +99,11 @@ export type ReviewedRecovery = Variant<
   "recover" | "recover-with-worker"
 > &
   Readonly<{ expectedControlRevision: number }>;
-type RequiredRecovery = Variant<RecoveryView, "recovery-required">;
+/** A failure that a person can recover: a new one, or a failed recovery. */
+type RequiredRecovery = Variant<
+  RecoveryView,
+  "recovery-required" | "recovery-failed"
+>;
 type Props = Readonly<{
   scenario: CompiledScenario;
   view: HostView;
@@ -185,7 +193,10 @@ export class ProductionRecoveryControls extends ReviewedControl<
 
   private row(task: RecoveryView): React.ReactNode {
     const messages = MESSAGES[portalLanguage()];
-    if (task.kind !== "recovery-required")
+    if (
+      task.kind === "recovering" ||
+      (task.kind === "recovery-failed" && task.contents.kind !== "available")
+    )
       return (
         <p key={task.task}>
           {messages.state(
@@ -205,6 +216,7 @@ export class ProductionRecoveryControls extends ReviewedControl<
     return (
       <section key={task.task} aria-label={messages.review(task.task)}>
         <h4>{messages.review(task.task)}</h4>
+        {task.kind === "recovery-failed" && <p>{messages.failed(task.task)}</p>}
         <p>{messages.remove(task.contents.carrier)}</p>
         <form
           aria-label={messages.form(task.task)}

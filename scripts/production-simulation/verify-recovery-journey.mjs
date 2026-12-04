@@ -6,6 +6,10 @@ import { collectingExecutionHost } from "./collecting-execution-host.mjs";
 // The inputs of the continued run then play again in one fresh host
 // (Refactor 16, step 8): each recovery waits for its failure, each pause that
 // a fresh host continued from is released, and the run ends in the same state.
+// Last, the controller refuses the first recovery once. The failed recovery
+// releases the baker and the shelf place, a person starts it again, and the run
+// ends with the same orders, trays and material as the reference
+// (Refactor 18, D1).
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -231,12 +235,33 @@ function encode(text) {
 function decode(bytes) {
   return this.decoder.decode(bytes);
 }
-async function createHost(name) {
+/**
+ * A controller with a host over it. `refusals` recovery starts are answered as
+ * a controller that cannot plan the arm's return: the reply only stands in
+ * for the controller, and the engine decides what the refusal does.
+ */
+async function createHost(name, refusals = 0) {
   const physics =
     runtime === undefined
       ? new NativeHost(name)
       : new WasmHost(await runtimeModule(runtime));
-  return { physics, engine: collectingExecutionHost(E, physics) };
+  let left = refusals;
+  const transport = {
+    send(command) {
+      if (command.op !== "recover" || left === 0) return physics.send(command);
+      left -= 1;
+      return Promise.resolve({
+        kind: "refused",
+        attemptId: command.attemptId,
+        outcome: {
+          kind: "failed",
+          trayDisposition: "source",
+          reason: "The return from the failed pose has no plan.",
+        },
+      });
+    },
+  };
+  return { physics, engine: collectingExecutionHost(E, transport) };
 }
 async function reply(host, request, kind) {
   const result = await host.engine.handle(request);
@@ -533,6 +558,100 @@ function isOpenOrder(order) {
 function hasUnresolvedContents(stock) {
   return stock.product === "portioned-tray" && stock.remaining === 1;
 }
+/**
+ * The first recovery fails before the baker removes the tray. The baker and
+ * the shelf place are free again, and the same command id does not start a
+ * second recovery. A new command starts the next attempt, and the run ends as
+ * the reference with one more failed recovery in its history.
+ */
+async function retriedRecovery(reference) {
+  const host = await createHost("retried-0", 1);
+  try {
+    await reply(
+      host,
+      {
+        kind: "begin",
+        bundle,
+        cells: [native],
+        identity: identity(10, null),
+        origin: { kind: "scenario", scenario },
+      },
+      "began",
+    );
+    let state = await drive(host, 30_000_000);
+    const failed = state.tasks.find(isFailedTransfer);
+    const first = recoveryCommand(failed, 1);
+    await commanded(host, first, "accepted");
+    state = await drive(host, 30_000_000);
+    const failure = state.tasks.find((task) => task.id === failed.id);
+    assert.equal(failure.kind, "recovery-failed", JSON.stringify(failure));
+    assert.equal(failure.recovery.phase, "handling");
+    assert.equal(failure.recovery.attempt, `${failed.id}@2`);
+    assert.equal(state.events.filter(isRecoveryFailed).length, 1);
+    assert.equal(state.cells[0].slot.carrier, failure.recovery.carrier);
+    assert.equal(state.cells[0].hold.kind, "unresolved");
+    const baker = state.resources.find((resource) => resource.id === "baker");
+    assert.deepEqual(baker.allocations, [], "the baker is free again");
+    // The failed transfer keeps its own place on the rack until a recovery
+    // ends; the failed recovery gave back its place on the shelf.
+    assert.ok(
+      noReservations(state.storages.find(isRejectShelf)),
+      "no shelf place is held",
+    );
+    const view = (await reply(host, { kind: "state" }, "state")).view;
+    assert.ok(E.parseHostView(view).ok);
+    assert.equal(view.recoveries[0].kind, "recovery-failed");
+    assert.equal(view.recoveries[0].contents.kind, "available");
+    // The failed recovery opens from a save, and the save can retry it.
+    await checkpoint(host, "retried-failed");
+    // The command of the failed recovery stays one command.
+    await commanded(host, first, "accepted");
+    assert.equal(
+      (await runState(host)).tasks.find((task) => task.id === failed.id).kind,
+      "recovery-failed",
+    );
+    await commanded(
+      host,
+      { ...first, commandId: "recover-1-again", storage: "full-shelf" },
+      "rejected",
+      "recovery_destination_full",
+    );
+    await commanded(
+      host,
+      { ...first, commandId: "recover-1-again" },
+      "accepted",
+    );
+    state = await runState(host);
+    const again = state.tasks.find((task) => task.id === failed.id);
+    assert.equal(again.kind, "recovering");
+    assert.equal(again.recovery.attempt, `${failed.id}@3`);
+    state = await drive(host);
+    assert.equal(state.status.kind, "blocked", "the second order failed");
+    const second = state.tasks.find(isFailedTransfer);
+    await commanded(host, recoveryCommand(second, 2), "accepted");
+    state = await drive(host);
+    assert.equal(state.status.kind, "completed");
+    assert.equal(state.events.filter(isRecoveryCompleted).length, 2);
+    assert.equal(state.events.filter(isRecoveryFailed).length, 1);
+    for (const key of ["instances", "carriers", "lots", "storages", "status"])
+      assert.deepEqual(state[key], reference[key], `retried ${key}`);
+    assert.deepEqual(
+      E.runResults(state, { after: null, through: state.position.time }),
+      E.runResults(reference, {
+        after: null,
+        through: reference.position.time,
+      }),
+    );
+    save("retried-state.json", state);
+    return {
+      failedAttempt: failure.recovery.attempt,
+      retriedAttempt: again.recovery.attempt,
+      completedAt: state.position.time,
+    };
+  } finally {
+    await host.physics.destroy();
+  }
+}
 /** The inputs of a saved run, played again in one fresh host. */
 async function replayed(document) {
   const host = await createHost("replayed");
@@ -587,6 +706,7 @@ for (const key of [
 const replay = await replayed(
   JSON.parse(readFileSync(join(output, "continued-final-save.json"), "utf8")),
 );
+const retried = await retriedRecovery(reference);
 assert.equal(replay.report.commands, 4, "Two recoveries and two pauses");
 assert.equal(replay.report.applied, 4);
 assert.deepEqual(replay.report.refused, []);
@@ -613,6 +733,7 @@ save("acceptance.json", {
   rejectedTrays: 2,
   automaticRetries: 0,
   replay: replay.report,
+  retried,
   checkpoint: reference.cells[0].committed.checkpoint,
   domainEvents: domainEvents(reference).length,
   reproduction: `node scripts/production-simulation/verify-recovery-journey.mjs NEW_OUTPUT_DIRECTORY`,
