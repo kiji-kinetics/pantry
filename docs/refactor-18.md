@@ -2,9 +2,8 @@
 
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
-D6) on 2026-12-03. The first part is phases 1 to 3. Step 1 is done and on `dev`
-since 2026-12-04. Step 2 is done on the branch `refactor-18`, and it is not on
-`dev` yet. Neither step is released.
+D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 and 2 are done and
+on `dev` since 2026-12-04. They are not released.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the

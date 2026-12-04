@@ -131,8 +131,8 @@ changeover task exists from its start.
 - `pnpm lint:source`, `pnpm lint:appliance-registry`, the journey index check and
   `git diff --check` pass.
 - `build-execution-bundle.mjs --check` says the pinned execution bundle
-  `0d7b611557dc…` is current. `check-physics-bundle` passes only after the bundle
-  is uploaded with `node scripts/repo-binaries.mjs upload`.
+  `0d7b611557dc…` is current. `check-physics-bundle` passes: the bundle went to R2
+  with `node scripts/repo-binaries.mjs upload` on 2026-12-04.
 - Two changed files fail Prettier on `dev` too
   (`recipe-workflow-graph.css`, `runs/oven-live-physics.ts`). The change keeps
   their lines as they are.

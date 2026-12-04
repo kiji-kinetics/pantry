@@ -779,6 +779,18 @@
         }
       }
     },
+    "apps/portal/public/bakery-physics/executions/0d7b611557dc652eab49f6f7db028b7c3145c5690a50cecb4272ae198dbd0e8f/": {
+      "files": {
+        "execution.json": {
+          "sha256": "eef3309a0b2f13740d22f02d324778e99603dc972c4667f5b1134bb9b0eb2965",
+          "bytes": 3299
+        },
+        "production-engine.mjs": {
+          "sha256": "573ba55f16c28c597322fde789abb122e259ac47c295cfa2bade7ae03bd88ae8",
+          "bytes": 837456
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/executions/0dfc48575c54c058c2bcea9e6527842397585a4cc40900836d2818fee8d85f3a/": {
       "files": {
         "execution.json": {
