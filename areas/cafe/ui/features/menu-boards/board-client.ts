@@ -12,6 +12,7 @@ import {
   type MenuBoardPlacement,
   type MenuBoardPresenceSelection,
   type MenuBoardPropChanges,
+  type MenuBoardTranslationWrite,
   type MenuBoardSnapshot,
   type MenuBoardStateVector,
   type MenuBoardStyleChanges,
@@ -25,6 +26,7 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/protocol";
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import { assertNever } from "@kiji-kinetics/std";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import {
   DocumentClient,
   webSocketUrl,
@@ -348,6 +350,19 @@ export class MenuBoardClient {
       [{ kind: "props", elementId, changes }],
       `props:${elementId}:${Object.keys(changes).sort().join(",")}`,
     );
+  }
+
+  /**
+   * Plan 103: a person's translation of a text prop. It is not in the undo
+   * history: a translation is undone by writing it again.
+   */
+  translate(write: MenuBoardTranslationWrite): void {
+    this.#edit(this.#client.replica.translate([write], "person"));
+  }
+
+  /** A person checked a translation, such as one that Sous Chef wrote. */
+  confirmTranslation(elementId: string, prop: string, language: MenuLanguage): void {
+    this.#edit(this.#client.replica.confirmTranslation(elementId, prop, language));
   }
 
   moveElement(elementId: string, placement: MenuBoardPlacement): void {

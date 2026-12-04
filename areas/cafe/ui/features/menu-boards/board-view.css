@@ -84,7 +84,7 @@
 
 .menu-board h1 {
   margin: 0;
-  font-family: var(--board-font-display, Fraunces, Georgia, "Times New Roman", serif);
+  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
   font-weight: 300;
   font-size: var(--board-step-6, 76px);
   line-height: 1;
@@ -230,7 +230,7 @@
 }
 
 .menu-board-featured-name {
-  font-family: var(--board-font-display, Fraunces, Georgia, "Times New Roman", serif);
+  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
   font-size: var(--board-step-3, 36px);
   line-height: 1.1;
 }
@@ -479,7 +479,7 @@
 }
 
 .menu-board-product-price-name {
-  font-family: var(--board-font-display, Fraunces, Georgia, "Times New Roman", serif);
+  font-family: var(--board-font-display, Fraunces, Georgia, "Noto Serif JP", "Times New Roman", serif);
   font-size: var(--board-step-3, 35px);
   font-weight: 600;
   line-height: 1.1;
@@ -894,7 +894,7 @@
    before its name and notes. A row with no photo keeps the names in line. */
 .menu-board[data-item-row="thumbnail"] h1,
 .menu-board-element-section:has(> .menu-board-items[data-row="thumbnail"]) > .menu-board-section-title {
-  font-family: "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, var(--board-font-display, sans-serif);
+  font-family: "DIN Condensed", "Roboto Condensed", "Arial Narrow", "Noto Sans JP", sans-serif-condensed, var(--board-font-display, sans-serif);
   font-stretch: condensed;
   font-weight: 700;
   text-transform: uppercase;
@@ -1040,4 +1040,14 @@
   .menu-board-item:is([data-row="poster"], [data-row="catalogue"], [data-row="gallery"]) .menu-board-item-label > :is(.menu-board-item-copy, .menu-board-price, .menu-board-sold-out) {
     flex-basis: 100%;
   }
+}
+
+/* Plan 103: a second language under a section title or an item name, in a
+   smaller and lighter line. The `lang` attribute picks Japanese glyphs. */
+.menu-board-second {
+  display: block;
+  font-size: 0.62em;
+  font-weight: 400;
+  letter-spacing: 0;
+  opacity: 0.78;
 }

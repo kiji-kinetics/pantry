@@ -124,6 +124,10 @@ async function runCommand(
       return parts.screens.assign(command.screenId, command.boardId)
         ? { ok: true, value: { screenId: command.screenId } }
         : { ok: false, error: { code: "menu_screen_missing" } };
+    case "set_screen_languages":
+      return parts.screens.setLanguages(command.screenId, command.languages)
+        ? { ok: true, value: { screenId: command.screenId } }
+        : { ok: false, error: { code: "menu_screen_missing" } };
     case "remove_screen":
       return parts.screens.remove(command.screenId, now)
         ? { ok: true, value: { screenId: command.screenId } }
@@ -139,7 +143,11 @@ async function runCommand(
       return {
         ok: true,
         value: {
-          screen: { screenId: screen.screenId, name: screen.name },
+          screen: {
+            screenId: screen.screenId,
+            name: screen.name,
+            languages: screen.languages,
+          },
           release: parts.boards.latestRelease(screen.boardId),
         },
       };

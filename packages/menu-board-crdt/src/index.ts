@@ -9,6 +9,17 @@ import {
   type SharedDocResult,
 } from "@kiji-kinetics/collaboration";
 import * as Y from "yjs";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
+import {
+  newTranslation,
+  parseMenuTranslation,
+  parseTranslationKey,
+  readTranslations,
+  translationKey,
+  writeTranslation,
+  type MenuTranslationAuthor,
+} from "@kiji-kinetics/menu-draft-crdt/translations";
+import { MENU_LANGUAGES } from "@kiji-kinetics/std/language";
 
 import {
   MENU_BOARD_ELEMENT_LIMIT,
@@ -152,6 +163,15 @@ export type MenuBoardCrdtResult<T> = SharedDocResult<
 export type MenuBoardElementPlacement = Readonly<{
   elementId: string;
   placement: MenuBoardPlacement;
+}>;
+
+/** Plan 103: one translation of one element's text prop. */
+export type MenuBoardTranslationWrite = Readonly<{
+  elementId: string;
+  prop: string;
+  language: MenuLanguage;
+  /** An empty text deletes the translation. */
+  text: string;
 }>;
 
 /** The props that one edit changes: any subset of one kind's props. */
@@ -366,6 +386,78 @@ export class MenuBoardDoc extends menuBoardDocument.Doc {
   restoreTo(target: MenuBoardSnapshot): MenuBoardCrdtResult<MenuBoardUpdate> {
     return this.mutate(replaceBoard.bind(null, target));
   }
+
+  /**
+   * Writes translations of text props in one update (Plan 103). It never
+   * changes a source text.
+   */
+  translate(
+    writes: readonly MenuBoardTranslationWrite[],
+    by: MenuTranslationAuthor,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate(writeBoardTranslations.bind(null, writes, by));
+  }
+
+  /** A person checked a translation: it counts as current and as theirs. */
+  confirmTranslation(
+    elementId: string,
+    prop: string,
+    language: MenuLanguage,
+  ): MenuBoardCrdtResult<MenuBoardUpdate> {
+    return this.mutate((doc) => {
+      const target = translatableProp(doc, elementId, prop);
+      if (target === null) return failure("record_conflict");
+      const key = translationKey(prop, language);
+      const translation = parseMenuTranslation(target.get(key), isMenuBoardText);
+      if (translation === null) return failure("record_conflict");
+      target.set(
+        key,
+        newTranslation(String(target.get(prop) ?? ""), translation.text, "person"),
+      );
+      return success(null);
+    });
+  }
+}
+
+/** The element map whose kind has `prop` as a text prop, or null. */
+function translatableProp(
+  doc: Y.Doc,
+  elementId: string,
+  prop: string,
+): Y.Map<unknown> | null {
+  const element = doc.getMap("elements").get(elementId);
+  if (!(element instanceof Y.Map)) return null;
+  const kind = element.get("kind");
+  return isMenuBoardElementKind(kind) && MENU_BOARD_TEXT_PROPS[kind].includes(prop)
+    ? element
+    : null;
+}
+
+function writeBoardTranslations(
+  writes: readonly MenuBoardTranslationWrite[],
+  by: MenuTranslationAuthor,
+  doc: Y.Doc,
+): MenuBoardCrdtResult<null> {
+  const resolved: { element: Y.Map<unknown>; write: MenuBoardTranslationWrite; text: string }[] = [];
+  for (const write of writes) {
+    const element = translatableProp(doc, write.elementId, write.prop);
+    if (element === null) return failure("record_conflict");
+    const text = normalizePlainText(write.text);
+    if (!isMenuBoardText(text)) return failure("text_too_long");
+    resolved.push({ element, write, text });
+  }
+  doc.transact(() => {
+    for (const { element, write, text } of resolved)
+      writeTranslation(
+        element,
+        write.prop,
+        write.language,
+        String(element.get(write.prop) ?? ""),
+        text,
+        by,
+      );
+  });
+  return success(null);
 }
 
 function setBoardValue(
@@ -585,9 +677,22 @@ function readElement(
   const optional = MENU_BOARD_OPTIONAL_PROPS[kind].filter((key) =>
     element.has(key),
   );
+  // Plan 103: a translation key of a text prop is not a prop of its own.
+  let translationKeys = 0;
+  for (const [key, value] of element) {
+    const parsed = parseTranslationKey(key);
+    if (parsed === null) continue;
+    if (
+      !text.includes(parsed.field) ||
+      parseMenuTranslation(value, isMenuBoardText) === null
+    )
+      return null;
+    translationKeys += 1;
+  }
   if (
     placement === null ||
-    element.size !== 2 + text.length + ids.length + optional.length
+    element.size !==
+      2 + text.length + ids.length + optional.length + translationKeys
   )
     return null;
   for (const key of optional)
@@ -608,7 +713,17 @@ function readElement(
   if (kind === "stack" && !isMenuBoardStackProps(props)) return null;
   if (kind === "image" && !isMenuBoardImageProps(props)) return null;
   for (const key of optional) props[key] = String(element.get(key));
-  return { id, kind, placement, ...props } as MenuBoardElement;
+  const translations =
+    translationKeys === 0
+      ? undefined
+      : readTranslations(element, text, MENU_LANGUAGES, isMenuBoardText);
+  return {
+    id,
+    kind,
+    placement,
+    ...props,
+    ...(translations === undefined ? {} : { translations }),
+  } as MenuBoardElement;
 }
 
 /**

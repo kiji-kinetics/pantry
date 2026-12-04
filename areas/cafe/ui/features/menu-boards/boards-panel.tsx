@@ -49,7 +49,9 @@ import { restack, toCanvas, toFrames, toShape } from "./canvas-geometry";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { readMenuDraft } from "./menu-board-requests";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { localizeBoardContent } from "./board-languages";
+import { BoardLanguageSwitch, TranslationField, shownLanguage } from "./board-language-fields";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 import { CAFE_MESSAGES, type CafeMessages } from "../cafe-messages";
@@ -531,6 +533,10 @@ function BoardEditor(props: Readonly<{
   const client = React.useRef<MenuBoardClient | null>(null);
   const [view, setView] = React.useState<MenuBoardView>(INITIAL_VIEW);
   const [selection, setSelection] = React.useState<readonly string[]>([]);
+  // Plan 103: the language that the canvas shows and that text fields edit.
+  const [showing, setShowing] = React.useState<MenuLanguage | null>(null);
+  const language = shownLanguage(props.menu, showing);
+  const languageSwitch = <BoardLanguageSwitch menu={props.menu} showing={showing} onShow={setShowing} />;
   const selected = selection.length === 1 ? (selection[0] ?? null) : null;
   const [publish, setPublish] = React.useState<PublishState>({ kind: "idle" });
   const preview = React.useRef<HTMLDivElement>(null);
@@ -689,7 +695,10 @@ function BoardEditor(props: Readonly<{
       onAdd={(product) => void addProduct(product, null)}
     /> : null}
   </div>, props.layersHost);
-  const content = draftBoardContent(board, props.menu, shopImages.mediaBase);
+  const content = localizeBoardContent(
+    draftBoardContent(board, props.menu, shopImages.mediaBase),
+    language === null ? [] : [language],
+  );
   const boardFacts = { facts: props.facts, verified: true, pickup: SAMPLE_PICKUP };
   const pins = <CommentPins area={boardArea} threads={comments.threads} revision={board} onOpen={select} />;
   const others = view.participants.filter((participant) => !participant.isSelf);
@@ -700,6 +709,7 @@ function BoardEditor(props: Readonly<{
     documentRevision={view.documentRevision}
     onClose={() => setHistoryOpen(false)}
   /> : element === null ? <div className="menu-boards-side">
+    {languageSwitch}
     {prompt}
     <BoardCommentList
       comments={comments}
@@ -717,6 +727,8 @@ function BoardEditor(props: Readonly<{
     client={client}
     comments={comments}
     prompt={prompt}
+    language={language}
+    languageSwitch={languageSwitch}
     designTools={designTools}
     elements={[...board.elements, ...board.unplaced]}
     onClose={() => select(null)}
@@ -962,6 +974,9 @@ function ElementDrawer(props: Readonly<{
   comments: BoardComments;
   /** Prompt to edit for the selected element (slice 9). */
   prompt: React.ReactNode;
+  /** Plan 103: a translation language, whose text fields edit translations. */
+  language: MenuLanguage | null;
+  languageSwitch: React.ReactNode;
   /** The exact position, size and constraints of a canvas element show. */
   designTools: boolean;
   /** Every element of the board, for the stack fields (slice 8). */
@@ -977,7 +992,15 @@ function ElementDrawer(props: Readonly<{
   const change = (key: string, value: string): void => {
     props.client.current?.updateElement(element.id, { [key]: value });
   };
-  const text = (key: string, label: string, value: string): React.ReactNode => <label key={key}>
+  const text = (key: string, label: string, value: string): React.ReactNode => props.language !== null ? <TranslationField
+    key={key}
+    element={element}
+    prop={key}
+    label={label}
+    language={props.language}
+    editable={props.editable}
+    client={props.client}
+  /> : <label key={key}>
     <span>{label}</span>
     <input
       value={value}
@@ -994,6 +1017,7 @@ function ElementDrawer(props: Readonly<{
       </div>
       <button type="button" className="secondary" onClick={props.onClose}>{shared.done}</button>
     </header>
+    {props.languageSwitch}
     {props.prompt}
     {element.kind === "heading" ? <>
       {text("eyebrow", messages.smallLineAbove, element.eyebrow)}

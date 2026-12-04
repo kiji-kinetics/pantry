@@ -1,13 +1,16 @@
 import qrcode from "qrcode-generator";
 import React from "react";
 import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
-import type {
-  MenuBoardReleaseItem,
-  MenuBoardReleaseSection,
-  MenuScreenEntry,
-  MenuScreenFacts,
-  MenuScreenPhoto,
+import {
+  releaseItem,
+  releaseSection,
+  type MenuBoardReleaseItem,
+  type MenuBoardReleaseSection,
+  type MenuScreenEntry,
+  type MenuScreenFacts,
+  type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
 import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
   MENU_BOARD_LAYOUTS,
@@ -49,7 +52,34 @@ export type BoardContent = Readonly<{
    * ending in "/"; absent on a board with no image.
    */
   mediaBase?: string;
+  /** Plan 103: the language of the menu's text, when the menu names one. */
+  sourceLanguage?: MenuLanguage;
+  /** The language that the texts show in (`localizeBoardContent`). */
+  language?: MenuLanguage;
+  /** A second language, as a smaller line under section titles and item names. */
+  second?: Readonly<{
+    language: MenuLanguage;
+    sections: Readonly<Record<string, string>>;
+    items: Readonly<Record<string, string>>;
+  }>;
 }>;
+
+/** The board's own words, in the language of its texts (Plan 103). */
+const BOARD_WORDS = defineMessages({
+  en: { soldOut: "Sold out", notServing: "Not serving now" },
+  ja: { soldOut: "売り切れ", notServing: "ただいま販売時間外です" },
+});
+
+function boardWords(content: BoardContent): (typeof BOARD_WORDS)["en"] {
+  return BOARD_WORDS[content.language ?? "en"];
+}
+
+/** The smaller line of a second language, or nothing. */
+function secondLine(content: BoardContent, text: string | undefined): React.ReactNode {
+  return text === undefined || content.second === undefined
+    ? null
+    : <small className="menu-board-second" lang={content.second.language}>{text}</small>;
+}
 
 export type BoardFactsView = Readonly<{
   facts: MenuScreenFacts | null;
@@ -185,12 +215,13 @@ function BoardSurface(props: Readonly<{
   // The board's own item row lets a design style its heading too.
   const itemRow = content.style?.itemRow;
   if (shape.canvas) return <div
+    lang={content.language}
     className={`menu-board menu-board-canvas menu-board-${shape.orientation}`}
     data-verified={props.facts.verified ? "true" : "false"}
     data-item-row={itemRow}
     style={{ ...variables, width: props.size.width, height: props.size.height }}
   >
-    {notServing ? <p className="menu-board-not-serving" role="status">Not serving now</p> : null}
+    {notServing ? <p className="menu-board-not-serving" role="status">{boardWords(content).notServing}</p> : null}
     {canvasElements(content.elements, props.design, props.size).map(renderCanvasElement.bind(null, context))}
     {props.facts.verified ? null : <p className="menu-board-unverified" role="status">
       {unverifiedText(props.facts.facts)}
@@ -198,6 +229,7 @@ function BoardSurface(props: Readonly<{
   </div>;
   const columns = shape.frames.filter(isColumnFrame);
   return <div
+    lang={content.language}
     className={`menu-board menu-board-${shape.orientation} menu-board-${content.layout}`}
     data-verified={props.facts.verified ? "true" : "false"}
     data-item-row={itemRow}
@@ -206,7 +238,7 @@ function BoardSurface(props: Readonly<{
     <header className="menu-board-header" data-frame="header">
       {frameElements(content, "header").map(renderElement.bind(null, context))}
     </header>
-    {notServing ? <p className="menu-board-not-serving" role="status">Not serving now</p> : null}
+    {notServing ? <p className="menu-board-not-serving" role="status">{boardWords(content).notServing}</p> : null}
     <div className="menu-board-columns" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
       {columns.map(renderColumn.bind(null, context))}
     </div>
@@ -420,7 +452,10 @@ function renderSection(context: RenderContext, sectionId: string, note: string, 
   // that every band has the same grid: the cells past its items are empty.
   const fillers = PHOTO_ROWS.has(row) ? Math.max(0, context.photoColumns - items.length) : 0;
   return <>
-    <h2 className="menu-board-section-title">{section.title}</h2>
+    <h2 className="menu-board-section-title">
+      {section.title}
+      {secondLine(context.content, context.content.second?.sections[section.sectionId])}
+    </h2>
     {note.length > 0 ? <span className="menu-board-note">{note}</span> : null}
     <ul className="menu-board-items" data-row={row}>
       {items.map(renderItem.bind(null, context, row))}
@@ -484,9 +519,12 @@ const COPY_ROWS: ReadonlySet<MenuBoardItemRow> = new Set(["stacked", "tiles", "t
 function renderItem(context: RenderContext, row: MenuBoardItemRow, item: MenuBoardReleaseItem): React.ReactNode {
   const entry = context.entries?.get(item.itemId);
   const soldOut = entry?.availability === "unavailable";
-  const name = <span className="menu-board-item-name">{item.name}</span>;
+  const name = <span className="menu-board-item-name">
+    {item.name}
+    {secondLine(context.content, context.content.second?.items[item.itemId])}
+  </span>;
   const price = soldOut
-    ? <span className="menu-board-sold-out">Sold out</span>
+    ? <span className="menu-board-sold-out">{boardWords(context.content).soldOut}</span>
     : entry === undefined
       ? null
       : renderPrice(context, entry);
@@ -546,9 +584,12 @@ function renderProduct(context: RenderContext, itemId: string, look: "row" | "ti
   }
   const soldOut = entry?.availability === "unavailable";
   return <div className="menu-board-product-price" data-sold-out={soldOut ? "true" : undefined}>
-    <span className="menu-board-product-price-name">{item.name}</span>
+    <span className="menu-board-product-price-name">
+      {item.name}
+      {secondLine(context.content, context.content.second?.items[item.itemId])}
+    </span>
     {soldOut
-      ? <span className="menu-board-sold-out">Sold out</span>
+      ? <span className="menu-board-sold-out">{boardWords(context.content).soldOut}</span>
       : entry === undefined
         ? null
         : renderPrice(context, entry)}
@@ -571,9 +612,12 @@ function renderFeatured(context: RenderContext, itemId: string, label: string, n
     {photo}
     {label.length > 0 ? <span className="menu-board-featured-label">{label}</span> : null}
     <div className="menu-board-featured-line">
-      <span className="menu-board-featured-name">{item.name}</span>
+      <span className="menu-board-featured-name">
+        {item.name}
+        {secondLine(context.content, context.content.second?.items[item.itemId])}
+      </span>
       {soldOut
-        ? <span className="menu-board-sold-out">Sold out</span>
+        ? <span className="menu-board-sold-out">{boardWords(context.content).soldOut}</span>
         : entry === undefined
           ? null
           : renderPrice(context, entry)}
@@ -661,16 +705,13 @@ export function draftBoardContent(
   menu: MenuDraftSnapshot,
   mediaBase: string | null = null,
 ): BoardContent {
-  const sections: MenuBoardReleaseSection[] = menu.sections.map((section) => ({
-    sectionId: section.id,
-    title: section.title,
-    itemIds: menu.items.filter((item) => item.placement.sectionId === section.id).map((item) => item.id),
-  }));
-  const items: MenuBoardReleaseItem[] = menu.items.map((item) => ({
-    itemId: item.id,
-    name: item.displayName,
-    description: item.description,
-  }));
+  const sections: MenuBoardReleaseSection[] = menu.sections.map((section) =>
+    releaseSection(
+      section,
+      menu.items.filter((item) => item.placement.sectionId === section.id).map((item) => item.id),
+    ),
+  );
+  const items: MenuBoardReleaseItem[] = menu.items.map(releaseItem);
   return {
     title: board.title,
     layout: board.layout,
@@ -679,6 +720,9 @@ export function draftBoardContent(
     sections,
     items,
     ...(mediaBase === null ? {} : { mediaBase }),
+    ...(menu.sourceLanguage === undefined || menu.sourceLanguage === null
+      ? {}
+      : { sourceLanguage: menu.sourceLanguage }),
   };
 }
 

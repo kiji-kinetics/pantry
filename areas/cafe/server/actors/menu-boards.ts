@@ -10,6 +10,10 @@ import type {
   MenuBoardSummary,
 } from "@kiji-kinetics/cafe-control-api";
 import {
+  releaseItem,
+  releaseSection,
+} from "@kiji-kinetics/cafe-control-api";
+import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
   isMenuBoardStyleValue,
@@ -933,6 +937,11 @@ export class MenuBoardRooms {
       sections: copy.value.sections,
       items: copy.value.items,
       ...(mediaBase === null ? {} : { mediaBase }),
+      // Plan 103: a screen in another language reads the translations.
+      ...(input.menu.sourceLanguage === undefined ||
+      input.menu.sourceLanguage === null
+        ? {}
+        : { sourceLanguage: input.menu.sourceLanguage }),
     };
     const release: MenuBoardRelease = {
       ...content,
@@ -1388,11 +1397,7 @@ function releaseCopy(
         .filter((item) => item.placement.sectionId === section.id)
         .map((item) => item.id);
       for (const id of ids) itemIds.add(id);
-      sections.push({
-        sectionId: section.id,
-        title: section.title,
-        itemIds: ids,
-      });
+      sections.push(releaseSection(section, ids));
     } else if (element.kind === "featured") {
       if (menu.items.some((item) => item.id === element.itemId))
         itemIds.add(element.itemId);
@@ -1406,11 +1411,7 @@ function releaseCopy(
     };
   const items = menu.items
     .filter((item) => itemIds.has(item.id))
-    .map((item) => ({
-      itemId: item.id,
-      name: item.displayName,
-      description: item.description,
-    }));
+    .map(releaseItem);
   return { ok: true, value: { sections, items } };
 }
 

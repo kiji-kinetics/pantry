@@ -19,6 +19,7 @@ import {
 import { backoffDelay } from "@kiji-kinetics/std";
 import { webSocketUrl } from "@kiji-kinetics/collaboration/portal/document-client";
 import { ScaledBoard } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
+import { localizeBoardContent } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-languages";
 
 /**
  * The shop screen's player at /tv (Plan 40B phase 1). A new screen shows a
@@ -90,7 +91,7 @@ export function TvPlayer(): React.ReactNode {
       }
       return (
         <ScaledBoard
-          content={release}
+          content={localizeBoardContent(release, state.feed.screen.languages)}
           facts={{
             facts: state.feed.facts,
             // A pickup board shows no menu facts, so only its codes count.

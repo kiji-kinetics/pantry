@@ -12,7 +12,12 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { Button } from "@kiji-kinetics/ui/index";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import {
+  defineMessages,
+  MENU_LANGUAGE_NAMES,
+  type MenuLanguage,
+} from "@kiji-kinetics/std/language";
+import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
@@ -31,6 +36,8 @@ type ScreensState =
       kind: "ready";
       screens: readonly MenuScreenSummary[];
       boards: readonly MenuBoardSummary[];
+      /** Plan 103: the menu's source language first, then its translations. */
+      languages: readonly MenuLanguage[];
     }>
   | Readonly<{ kind: "failed" }>;
 
@@ -46,6 +53,7 @@ const MESSAGES = defineMessages({
     menuFirst: "Make a menu first, then add the screen that plays it.",
     noScreens: "No screens yet.",
     menuFor: (screen: string) => `Menu for ${screen}`,
+    languagesFor: (screen: string) => `Language of ${screen}`,
     removeQuestion: (screen: string) =>
       `Remove ${screen}? It goes back to its pairing code.`,
     remove: "Remove",
@@ -85,6 +93,7 @@ const MESSAGES = defineMessages({
       "先にメニューを作ってから、そのメニューを表示する画面を追加してください。",
     noScreens: "画面はまだありません。",
     menuFor: (screen) => `${screen}のメニュー`,
+    languagesFor: (screen) => `${screen}の表示言語`,
     removeQuestion: (screen) =>
       `${screen}を外しますか？ ペアリングコードの表示に戻ります。`,
     remove: "外す",
@@ -132,6 +141,7 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
   }, [reload]);
   const boards = state.kind === "ready" ? state.boards : [];
   const screens = state.kind === "ready" ? state.screens : [];
+  const languages = state.kind === "ready" ? state.languages : [];
   const change = async (method: "PUT" | "DELETE", screenId: string, body?: unknown): Promise<void> => {
     const answer = await controlAnswer(
       controlWrite(controlPath(props.organisationId, `menu-screens/${encodeURIComponent(screenId)}`), method, body),
@@ -170,7 +180,9 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
         key={screen.screenId}
         screen={screen}
         boards={boards}
+        languages={languages}
         onAssign={(boardId) => void change("PUT", screen.screenId, { boardId })}
+        onLanguages={(chosen) => void change("PUT", screen.screenId, { languages: chosen })}
         onRemove={() => void change("DELETE", screen.screenId)}
       />)}
     </ul>}
@@ -190,7 +202,9 @@ export function MenuScreensPanel(props: Readonly<{ organisationId: string }>): R
 function ScreenRow(props: Readonly<{
   screen: MenuScreenSummary;
   boards: readonly MenuBoardSummary[];
+  languages: readonly MenuLanguage[];
   onAssign: (boardId: string) => void;
+  onLanguages: (languages: readonly MenuLanguage[]) => void;
   onRemove: () => void;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
@@ -215,6 +229,12 @@ function ScreenRow(props: Readonly<{
       <Select.Trigger aria-label={messages.menuFor(screen.name)}><Select.Value /></Select.Trigger>
       <Select.Popup>{props.boards.map((board) => <Select.Item key={board.boardId} value={board.boardId}>{board.title}</Select.Item>)}</Select.Popup>
     </Select.Root>
+    {props.languages.length > 1 ? <ScreenLanguages
+      screen={screen}
+      languages={props.languages}
+      label={messages.languagesFor(screen.name)}
+      onChange={props.onLanguages}
+    /> : null}
     {confirming ? <div className="menu-screens-confirm">
       <span>{messages.removeQuestion(screen.name)}</span>
       <Button variant="secondary" onClick={() => setConfirming(false)}>{shared.keep}</Button>
@@ -328,6 +348,47 @@ function pairFailure(code: unknown): keyof Messages["pairFailure"] {
   }
 }
 
+/**
+ * A screen's languages (Plan 103 D8): one language, or two, where the
+ * second shows under each item name and section title. The menu's own
+ * language is the empty list, so the screen follows a change of it.
+ */
+function ScreenLanguages(props: Readonly<{
+  screen: MenuScreenSummary;
+  languages: readonly MenuLanguage[];
+  label: string;
+  onChange: (languages: readonly MenuLanguage[]) => void;
+}>): React.ReactNode {
+  const [source] = props.languages;
+  const choices: (readonly MenuLanguage[])[] = [];
+  for (const first of props.languages) {
+    choices.push([first]);
+    for (const second of props.languages)
+      if (second !== first) choices.push([first, second]);
+  }
+  const key = (languages: readonly MenuLanguage[]): string => languages.join("+");
+  const items = choices.map((languages) => ({
+    value: key(languages),
+    label: languages.map((language) => MENU_LANGUAGE_NAMES[language]).join(" + "),
+  }));
+  const current =
+    props.screen.languages.length === 0 && source !== undefined
+      ? [source]
+      : props.screen.languages;
+  return <Select.Root
+    items={items}
+    value={key(current)}
+    onValueChange={(value) => {
+      const chosen = choices.find((languages) => key(languages) === value);
+      if (chosen === undefined) return;
+      props.onChange(chosen.length === 1 && chosen[0] === source ? [] : chosen);
+    }}
+  >
+    <Select.Trigger aria-label={props.label}><Select.Value /></Select.Trigger>
+    <Select.Popup>{items.map((item) => <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>)}</Select.Popup>
+  </Select.Root>;
+}
+
 function screenStatus(screen: MenuScreenSummary, messages: Messages): string {
   if (screen.connected) return messages.live;
   if (screen.lastSeenAt === null) return messages.notConnected;
@@ -336,13 +397,22 @@ function screenStatus(screen: MenuScreenSummary, messages: Messages): string {
 
 async function readScreens(organisationId: string): Promise<ScreensState> {
   // A refusal's body has no list either: each read is used as it came.
-  const [screensAnswer, boardsAnswer] = await Promise.all([
+  const [screensAnswer, boardsAnswer, menuAnswer] = await Promise.all([
     controlAnswer(controlRead(controlPath(organisationId, "menu-screens"))),
     controlAnswer(controlRead(controlPath(organisationId, "menu-boards"))),
+    controlAnswer(controlRead(controlPath(organisationId, "collaboration/menu-draft"))),
   ]);
   const screensRaw = screensAnswer.body;
   const boardsRaw = boardsAnswer.body;
   const screens = isRecord(screensRaw) ? parseMenuScreenSummaries(screensRaw.screens) : null;
   const boards = isRecord(boardsRaw) ? parseMenuBoardSummaries(boardsRaw.boards) : null;
-  return screens === null || boards === null ? { kind: "failed" } : { kind: "ready", screens, boards };
+  // A menu that the person cannot read leaves the screens in its own language.
+  const menuRaw = menuAnswer.body;
+  const menu = isRecord(menuRaw) && isRecord(menuRaw.value) ? parseMenuSnapshot(menuRaw.value.draft) : null;
+  const languages = menu?.sourceLanguage === undefined || menu.sourceLanguage === null
+    ? []
+    : [menu.sourceLanguage, ...(menu.languages ?? [])];
+  return screens === null || boards === null
+    ? { kind: "failed" }
+    : { kind: "ready", screens, boards, languages };
 }
