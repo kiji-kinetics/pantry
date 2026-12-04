@@ -1,6 +1,7 @@
 # Plan 103 — Menus in several languages
 
-Status: proposed on 4 December 2026. Nothing is built.
+Status: phase 1 built on branch `plan-103` (4 December 2026); phase 2 in
+progress; phase 3 not started. Nothing is released.
 
 ## Goal
 
@@ -69,14 +70,16 @@ has its interface text.
 
 Each café menu has one source language and zero to three translation
 languages. The source is the language in which people write the menu. The
-draft's root map keeps `sourceLanguage` and `languages`. A new draft takes the
-Portal language of the person who makes it as its source.
+draft's root map keeps `sourceLanguage` and `languages`. A menu has no source
+language until a person names it in the **Menu items** sheet; until then it
+works as before this plan.
 
 The source text is complete: every field has it. A translation can be
-missing. An owner or an admin changes the list in the **Menu items** sheet.
-A change of the source language does not move text: the old source becomes
-one of the translations, and the new source must be complete before a
-publication.
+missing. A person who can edit the menu changes the list. A change of the
+source language loses no text: a translation in the new source language
+becomes the source text, and the old source text becomes the translation in
+the old language. A removed language loses its translations, after a check
+in place.
 
 The limit of four languages keeps the largest possible board under its state
 limit: 48 elements × 3 text props × 280 characters × 3 bytes is about 121 KB
@@ -107,16 +110,19 @@ board and on the order page together.
 ### D5 — The stored shape of a translation
 
 A translation is a sibling key of its source prop: `title@ja` beside `title`,
-`displayName@en` beside `displayName`. Each translation key has the same type
-and limit as its source key. Each one also keeps:
+`displayName@en` beside `displayName`. Its value is one record, with the same
+text limit as its source:
 
+- the text,
 - the SHA-256 digest of the source text that it translated, and
 - who wrote it: a person or an agent.
 
+A write replaces the whole record, so the text and its digest always agree.
 Old documents stay valid, because a document with no translation key is a
-document in its source language. No migration is necessary. The document
-validators accept a translation key only for a language in the menu's
-`languages`.
+document in its source language. No migration is necessary. The validators
+accept a translation key of any menu language, because two people can change
+the languages and a translation at the same time; a read shows only the
+menu's languages.
 
 ### D6 — A missing or outdated translation shows the source text
 
@@ -173,16 +179,17 @@ The Shopify reference is the Storefront API's `@inContext(language:)`: the
 caller names a language, and the answer has the text in that language, with
 the shop's primary language as the fallback.
 
-The buyer catalog read takes `language`. Each menu in the answer has
-`sourceLanguage` and `languages`, and its names are already resolved by D6.
-The shape of a menu, a section and an entry stays the same, except the new
-entry `name` and `description` (D4). A language change on the order page
-reads the catalog again: one read, and no write.
+Pantry differs from Shopify here: one buyer catalog carries every language of
+a menu, and the order page chooses. Commerce serves the catalog from a cached
+snapshot, so one snapshot then serves every buyer, and a language change on
+the order page reads nothing. Each menu has `sourceLanguage`, `languages` and
+`translations`; each section and entry has its `translations`, and each entry
+its own `name` and `description` (D4). `localizeBuyerMenu` in
+`@kiji-kinetics/commerce-client` gives a menu in one language.
 
-The publication command carries the translations of the menu name, the
-section names and the entry names and descriptions, with their source
-digests. The Commerce spec lists the new fields and the fallback rule in the
-same commit (`pnpm lint:commerce-spec`).
+The publication sends only the translations of the current source text, so
+D6 holds before Commerce stores a menu. The Commerce spec lists the new
+fields and the fallback rule (§21).
 
 ### D10 — Sous Chef translates, and a person checks
 
