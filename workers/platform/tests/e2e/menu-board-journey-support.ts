@@ -220,7 +220,7 @@ export function addDraftSections(
  * One change of the shared menu draft through its socket, as a person's
  * editor sends it. The change reads the synced draft and returns its update.
  */
-async function changeDraft(
+export async function changeDraft(
   session: IssuedControlSession,
   updateId: string,
   change: (draft: MenuDraftDoc) => ReturnType<MenuDraftDoc["deleteItem"]>,
@@ -383,7 +383,7 @@ export function readHeaders(
 export async function send(
   url: string,
   session: IssuedControlSession,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const headers: Record<string, string> = readHeaders(session);
@@ -461,6 +461,7 @@ export async function publishBoard(
 export async function pairScreen(
   session: IssuedControlSession,
   boardId: string,
+  name = "Counter TV",
 ): Promise<string> {
   const started = await exports.default.fetch(`${ORIGIN}/v1/screens/pairings`, {
     method: "POST",
@@ -470,7 +471,7 @@ export async function pairScreen(
   if (pairing === null) throw new Error("No pairing");
   const paired = await send(`${BASE}/menu-screens`, session, "POST", {
     code: pairing.code,
-    name: "Counter TV",
+    name,
     boardId,
   });
   expect(paired.status, JSON.stringify(paired.body)).toBe(201);

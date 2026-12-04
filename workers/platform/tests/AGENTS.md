@@ -223,6 +223,10 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   setting, and a viewer is refused. The Portal chat agent reads tomorrow's
   product totals, pauses after one prompt and changes one setting, with one
   receipt for each change. The artifact is `output/plan-104/order-ahead.json`.
+- `e2e/pi-menu-languages.test.ts` and `e2e/pi-menu-board-languages.test.ts` are the
+  journeys of Plan 103 phases 1 and 2. In phase 2, Sous Chef translates a board heading
+  in one call after a refused write in the source language, and two paired TVs show the
+  board in English and in 日本語 + English, as the TV player localizes the feed.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and

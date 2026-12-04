@@ -230,7 +230,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/ui/features/terminals/`
 - Packages: `areas/cafe`, `packages/cafe-control-api`, `packages/menu-board-crdt`, `packages/menu-draft-crdt`
 - Tables (3): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`
-- Public files: `packages/cafe-control-api`
+- Public files: `areas/cafe/ui/features/menu-boards/board-languages.ts`, `packages/cafe-control-api`
 
 ## areas/cafe/contract
 

@@ -106,6 +106,7 @@
     "areas/organisation/server/contract/",
     "areas/organisation/ui/pages/account-invitation-link.ts",
     "areas/devices/server/contract/",
+    "areas/cafe/ui/features/menu-boards/board-languages.ts",
     "packages/commerce-client",
     "packages/commerce-control-api",
     "packages/kitchen-control-api",

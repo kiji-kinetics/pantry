@@ -6,6 +6,8 @@
 import {
   MENU_BOARD_TEXT_PROPS,
   type MenuBoardElement,
+  type MenuBoardLayout,
+  type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import { translatedText } from "@kiji-kinetics/menu-draft-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
@@ -13,7 +15,32 @@ import type {
   MenuBoardReleaseItem,
   MenuBoardReleaseSection,
 } from "@kiji-kinetics/cafe-control-api";
-import type { BoardContent } from "./board-view";
+
+/** One board's content, as `board-view` draws it. */
+export type BoardContent = Readonly<{
+  title: string;
+  layout: MenuBoardLayout;
+  /** Style tokens (Plan 40B phase 5); absent or empty for the default look. */
+  style?: MenuBoardStyle;
+  elements: readonly MenuBoardElement[];
+  sections: readonly MenuBoardReleaseSection[];
+  items: readonly MenuBoardReleaseItem[];
+  /**
+   * Where the shop serves its media library (Plan 40B, the image element),
+   * ending in "/"; absent on a board with no image.
+   */
+  mediaBase?: string;
+  /** Plan 103: the language of the menu's text, when the menu names one. */
+  sourceLanguage?: MenuLanguage;
+  /** The language that the texts show in (`localizeBoardContent`). */
+  language?: MenuLanguage;
+  /** A second language, as a smaller line under section titles and item names. */
+  second?: Readonly<{
+    language: MenuLanguage;
+    sections: Readonly<Record<string, string>>;
+    items: Readonly<Record<string, string>>;
+  }>;
+}>;
 
 /**
  * The content in `languages`: the first one, then an optional second one.

@@ -10,7 +10,7 @@ import {
   type MenuScreenFacts,
   type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
-import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 /** Plan 103: the TV shows a release in its screen's languages. */
 export { localizeBoardContent } from "./board-languages";
@@ -33,6 +33,7 @@ import {
   type MenuBoardStyle,
 } from "@kiji-kinetics/menu-board-crdt/board";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import type { BoardContent } from "./board-languages";
 import "./board-view.css";
 
 /**
@@ -42,30 +43,7 @@ import "./board-view.css";
  * this one renderer, so a person sees what the screen shows.
  */
 
-export type BoardContent = Readonly<{
-  title: string;
-  layout: MenuBoardLayout;
-  /** Style tokens (Plan 40B phase 5); absent or empty for the default look. */
-  style?: MenuBoardStyle;
-  elements: readonly MenuBoardElement[];
-  sections: readonly MenuBoardReleaseSection[];
-  items: readonly MenuBoardReleaseItem[];
-  /**
-   * Where the shop serves its media library (Plan 40B, the image element),
-   * ending in "/"; absent on a board with no image.
-   */
-  mediaBase?: string;
-  /** Plan 103: the language of the menu's text, when the menu names one. */
-  sourceLanguage?: MenuLanguage;
-  /** The language that the texts show in (`localizeBoardContent`). */
-  language?: MenuLanguage;
-  /** A second language, as a smaller line under section titles and item names. */
-  second?: Readonly<{
-    language: MenuLanguage;
-    sections: Readonly<Record<string, string>>;
-    items: Readonly<Record<string, string>>;
-  }>;
-}>;
+export type { BoardContent };
 
 /** The board's own words, in the language of its texts (Plan 103). */
 const BOARD_WORDS = defineMessages({
