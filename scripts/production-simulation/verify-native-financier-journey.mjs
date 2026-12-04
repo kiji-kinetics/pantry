@@ -414,7 +414,7 @@ async function refuseRecoveryTiming(saved) {
   const transfer = task(changed, "batch-A#0/native-1");
   transfer.recovery.arrivesAt += 2_000;
   transfer.recovery.removesAt += 2_000;
-  const altered = await E.resumableDocument(
+  const altered = await E.storedDocument(
     changed,
     bundle,
     saved.document.artifacts,

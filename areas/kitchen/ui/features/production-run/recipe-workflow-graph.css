@@ -869,7 +869,7 @@
   border-radius: 3px;
   box-shadow: inset 0 0 0 1px var(--port-wire);
 }
-.recipe-graph-bar:is([data-phase="waiting"], [data-phase="reserved"]) {
+.recipe-graph-bar[data-phase="waiting"] {
   background: transparent;
 }
 .recipe-graph-bar[data-phase="unresolved"] {

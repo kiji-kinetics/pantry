@@ -210,7 +210,6 @@ function activeTask(task: TaskView): boolean {
         if (blocker.kind === "prerequisite" || blocker.kind === "release")
           return false;
       return true;
-    case "reserved":
     case "executing":
     case "recovery-required":
     case "recovering":

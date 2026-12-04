@@ -1,4 +1,5 @@
 import { assertNever, sameJson } from "@kiji-kinetics/std";
+import { cellAttempt } from "./cell-phase.ts";
 import { cellSettledAt } from "./cell-settled.ts";
 import { requireValue } from "./document-values.ts";
 import {
@@ -56,7 +57,6 @@ function unique(values: readonly string[]): void {
 }
 function active(task: TaskState): boolean {
   return (
-    task.kind === "reserved" ||
     task.kind === "executing" ||
     task.kind === "recovery-required" ||
     task.kind === "recovering" ||
@@ -82,9 +82,6 @@ function validateTaskRelease(
       requireValue(waitingForRelease === now < releaseAt);
       return;
     }
-    case "reserved":
-      requireValue(task.reservedAt >= releaseAt);
-      return;
     case "skipped":
       requireValue(task.completedAt >= releaseAt);
       return;
@@ -122,9 +119,6 @@ function validatePrerequisites(
         );
       }
       return;
-    case "reserved":
-      startedAt = task.reservedAt;
-      break;
     case "skipped":
       startedAt = task.completedAt;
       break;
@@ -338,9 +332,7 @@ export function validateState(run: RunState): void {
           }
         } else if (
           guard !== null &&
-          (task.kind === "executing" ||
-            task.kind === "completed" ||
-            task.kind === "reserved")
+          (task.kind === "executing" || task.kind === "completed")
         )
           requireValue(
             decidedOutcome(run, workflow, instance, guard.inspection) ===
@@ -364,9 +356,6 @@ export function validateState(run: RunState): void {
     switch (task.kind) {
       case "waiting":
         requireValue(task.since <= now);
-        break;
-      case "reserved":
-        requireValue(task.reservedAt <= now);
         break;
       case "executing":
         requireValue(
@@ -483,7 +472,6 @@ export function validateState(run: RunState): void {
           (task.kind === "recovery-required" ||
             task.kind === "recovering" ||
             task.kind === "recovery-failed")) ||
-          (allocation.kind === "reserved" && task.kind === "reserved") ||
           (allocation.kind === "occupied" &&
             (task.kind === "executing" ||
               ((task.kind === "recovering" ||
@@ -586,12 +574,14 @@ export function validateState(run: RunState): void {
       requireValue(!slotted.has(cell.slot.carrier));
       slotted.add(cell.slot.carrier);
     }
-    if (cell.hold.kind === "settled")
+    if (cell.phase.kind === "held")
       requireValue(
-        cell.hold.enteredAt <= now && cell.hold.enteredAt <= cell.hold.until,
+        cell.phase.hold.enteredAt <= now &&
+          cell.phase.hold.enteredAt <= cell.phase.hold.until,
       );
-    if (cell.attempt !== null) {
-      const attempt = cell.attempt;
+    if (cell.phase.kind === "faulted") requireValue(cell.phase.since <= now);
+    const attempt = cellAttempt(cell);
+    if (attempt !== null) {
       const task = get(tasks, attempt.task);
       requireValue(
         attempt.dispatchedAt <= now &&

@@ -344,11 +344,7 @@ async function rejectAlteredRecovery(document, name) {
   ]) {
     // Recompute the document digest, so the state decoder must reject the
     // invalid claim or phase instead of only detecting changed bytes.
-    const altered = await E.resumableDocument(
-      state,
-      bundle,
-      document.artifacts,
-    );
+    const altered = await E.storedDocument(state, bundle, document.artifacts);
     const opened = await E.openResumable(altered, backend, [bundle]);
     assert.equal(opened.ok, false, "An altered recovery cannot resume");
     save(`${name}-refused-${suffix}.json`, {

@@ -31,7 +31,8 @@ import type {
   Terminal,
 } from "../physics.ts";
 import { err, ok, type Result } from "../result.ts";
-import type { CellState, RunState } from "../state.ts";
+import { cellAttempt } from "../cell-phase.ts";
+import type { CellAttempt, CellState, RunState } from "../state.ts";
 import {
   TICK_MICROSECONDS,
   ZERO_TIME,
@@ -388,7 +389,7 @@ function dispatchMessage(
 
 function terminal(
   address: AttemptAddress,
-  attempt: NonNullable<CellState["attempt"]>,
+  attempt: CellAttempt,
   cell: CellState,
   mark: NonNullable<Mark["terminal"]>,
 ): Terminal {
@@ -482,7 +483,7 @@ function answerAdvance(
 ): Answer {
   const run = physical.run;
   const cell = cellOf(run, need.attempt.cellId);
-  const attempt = cell.attempt;
+  const attempt = cellAttempt(cell);
   if (attempt === null) throw new Error("An advance needs an attempt");
   const step = stepOf(physical, attempt.task);
   const record = recordOf(physical, attempt.task);
@@ -606,7 +607,7 @@ function answerRest(
   const from = cell.committed.checkpoint.step;
   let steps = 1 as StepCount;
   let settled = true;
-  if (cell.hold.kind === "unresolved") {
+  if (cell.phase.kind === "faulted") {
     const reached = stepsSince(
       cell.committed.boundary,
       frontier(physical.ledger, sourceOf(physical, cell.id)),

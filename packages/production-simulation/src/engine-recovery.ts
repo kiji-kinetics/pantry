@@ -8,9 +8,11 @@ import {
   emit,
   held,
   isWorkflowTask,
+  stepCell,
   taskDefinition,
   type Draft,
 } from "./engine-draft.ts";
+import { cellAttempt } from "./cell-phase.ts";
 import { attemptId } from "./identity.ts";
 import type { CellState, RunState, TaskState } from "./state.ts";
 import type { Terminal } from "./physics.ts";
@@ -136,7 +138,7 @@ function matchesTask(id: string, record: Readonly<{ id: string }>): boolean {
   return record.id === id;
 }
 function ownsAttempt(attempt: string, cell: CellState): boolean {
-  return cell.attempt?.id === attempt && cell.hold.kind === "unresolved";
+  return cell.phase.kind === "faulted" && cell.phase.attempt.id === attempt;
 }
 function withheldNow(
   time: LogicalTime,
@@ -204,16 +206,14 @@ export function beginRecovery(draft: Draft, command: Recover): void {
       { task: task.id, carrier: cell.slot.carrier },
     ],
   });
-  draft.cells.set(cell.id, {
-    ...cell,
-    hold: { kind: "evolving" },
+  stepCell(draft, cell, {
+    kind: "dispatched",
     attempt: {
       id: attempt,
       task: task.id,
       dispatchedAt: draft.time,
       startingCheckpoint: cell.committed.checkpoint.digest,
       origin: { kind: "original" },
-      lifecycle: { kind: "dispatched" },
       steps: ZERO_STEPS,
       segments: [],
     },
@@ -285,11 +285,8 @@ export function removeRecoveredCarrier(
     });
   }
   for (const cell of draft.cells.values())
-    if (cell.attempt?.id === recovery.attempt)
-      draft.cells.set(cell.id, {
-        ...cell,
-        slot: { kind: "inactive", generation: cell.slot.generation },
-      });
+    if (cellAttempt(cell)?.id === recovery.attempt)
+      stepCell(draft, cell, { kind: "carrier-removed" });
   draft.tasks.set(task.id, {
     id: task.id,
     subject: task.subject,
@@ -341,10 +338,7 @@ export function settleRecovery(
       disposition: task.disposition,
       recovery: task.recovery,
     });
-    draft.cells.set(cell.id, {
-      ...cell,
-      hold: { kind: "unresolved", since: time },
-    });
+    stepCell(draft, cell, { kind: "settled", at: time });
     emit(draft, time, {
       kind: "recovery-failed",
       task: task.id,
@@ -398,7 +392,7 @@ export function settleRecovery(
     resolvedAt: time,
   };
   draft.tasks.set(task.id, failed);
-  draft.cells.set(cell.id, { ...cell, attempt: null });
+  stepCell(draft, cell, { kind: "settled", at: time });
   emit(draft, time, {
     kind: "carrier-released",
     carrier: carrier.id,

@@ -85,7 +85,7 @@ export type RunResults = Readonly<{
 
 export type ResourceInterval = Readonly<{
   task: TaskId;
-  kind: "reserved" | "occupied" | "held" | "travel" | "handling" | "changeover";
+  kind: "occupied" | "held" | "travel" | "handling" | "changeover";
   units: number;
   start: number;
   end: number;
@@ -98,6 +98,10 @@ export type ResourceUsage = Readonly<{
   capacity: number;
   capacityUnitSeconds: number;
   occupiedUnitSeconds: number;
+  /**
+   * Always 0: no claim reserves capacity before its task runs. The key stays
+   * because the Portal reads this view from older execution bundles too.
+   */
   reservedUnitSeconds: number;
   heldUnitSeconds: number;
   unallocatedUnitSeconds: number;
@@ -290,7 +294,6 @@ export function resourceUsage(
       closeClaim(ledger, interval, task, interval.through, true, changeovers);
     ledger.intervals.sort(compareIntervals);
     let occupied = 0;
-    let reserved = 0;
     let held = 0;
     let travel = 0;
     let handling = 0;
@@ -300,9 +303,6 @@ export function resourceUsage(
       switch (span.kind) {
         case "occupied":
           occupied += amount;
-          break;
-        case "reserved":
-          reserved += amount;
           break;
         case "held":
           held += amount;
@@ -325,13 +325,13 @@ export function resourceUsage(
     }
     const capacityTime =
       (definition.capacity * (interval.through - start)) / 1_000_000;
-    const claimed = occupied + reserved + held;
+    const claimed = occupied + held;
     resources.push({
       resource: definition.id,
       capacity: definition.capacity,
       capacityUnitSeconds: capacityTime,
       occupiedUnitSeconds: occupied,
-      reservedUnitSeconds: reserved,
+      reservedUnitSeconds: 0,
       heldUnitSeconds: held,
       unallocatedUnitSeconds: Math.max(0, capacityTime - claimed),
       withheldUnitSeconds:

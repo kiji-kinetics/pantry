@@ -7,6 +7,12 @@ import {
 } from "@kiji-kinetics/std";
 import type { ExecutionAdapter } from "./adapters.ts";
 import { admitScenario } from "./admission.ts";
+import {
+  cellAttempt,
+  loadedCell,
+  runFromStored,
+  storedRun,
+} from "./cell-phase.ts";
 import { unsettledCell } from "./cell-settled.ts";
 import { InvalidDocument } from "./document-values.ts";
 import { readScenario } from "./scenario-document.ts";
@@ -62,7 +68,7 @@ import {
   type ArtifactEntry,
 } from "./saved-run.ts";
 import type { CompiledScenario } from "./scenario.ts";
-import type { ExecutionIdentity, RunState } from "./state.ts";
+import type { CellState, ExecutionIdentity, RunState } from "./state.ts";
 import { err, ok, type Result } from "./result.ts";
 import { logicalTime, type LogicalTime } from "./time.ts";
 import { executionView, type HostView } from "./execution-view.ts";
@@ -509,7 +515,9 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
     if (origin.kind === "replay") {
       const saved = await openSaved(origin.document);
       if (!saved.ok) return refused("save_not_opened", saved.error);
-      const inputs = saved.value.state;
+      const read = runFromStored(saved.value.state);
+      if (!read.ok) return refused("save_not_opened", read.error);
+      const inputs = read.value;
       if (identity.runId !== inputs.identity.runId)
         return refused("run_not_continued", "run_differs");
       if (
@@ -552,7 +560,9 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
         typeof checkpoint.content === "string"
       )
         contents.set(checkpoint.digest, checkpoint.content);
-    const saved = document.value.state;
+    const read = runFromStored(document.value.state);
+    if (!read.ok) return refused("save_not_opened", read.error);
+    const saved = read.value;
     for (const cell of saved.cells) {
       const content = contents.get(cell.committed.checkpoint.digest);
       if (content === undefined)
@@ -562,11 +572,11 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
         checkpoint: cell.committed.checkpoint,
         content,
         operation:
-          cell.attempt === null || cell.attempt.lifecycle.kind !== "running"
+          cell.phase.kind !== "running"
             ? null
             : {
-                attempt: cell.attempt.id,
-                sequence: cell.attempt.segments.length,
+                attempt: cell.phase.attempt.id,
+                sequence: cell.phase.attempt.segments.length,
               },
       });
       if (!restored.ok) return refused("cell_not_restored", restored.error);
@@ -731,23 +741,38 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
     const closed = await closePack(state);
     if (closed !== null) return closed;
     const index = [...state.index];
+    const cells: CellState[] = [];
     for (const cell of state.run.cells) {
       const exported = await state.adapter.exportCheckpoint(cell.id);
       if (!exported.ok)
         return refused("checkpoint_not_exported", exported.error);
-      if (exported.value.checkpoint.digest !== cell.committed.checkpoint.digest)
-        return refused("checkpoint_differs", cell.id);
+      let saved = cell;
+      if (
+        exported.value.checkpoint.digest !== cell.committed.checkpoint.digest
+      ) {
+        // A started cell differs only by the operation it loaded at start.
+        const loaded = loadedCell(cell, exported.value.checkpoint);
+        if (!loaded.ok) return refused("checkpoint_differs", cell.id);
+        saved = loaded.value;
+      }
+      cells.push(saved);
       const entry: ArtifactEntry = {
         role: "cell-checkpoint",
         digest: exported.value.checkpoint.digest,
         byteLength: exported.value.checkpoint.byteLength,
         schemaVersion: state.bundle.checkpointSchemaVersion,
-        binding: { cell: cell.id, attempt: cell.attempt?.id ?? null },
+        binding: { cell: cell.id, attempt: cellAttempt(saved)?.id ?? null },
       };
       index.push(entry);
       state.pending.push({ ...entry, content: exported.value.content });
     }
-    const document = await resumableDocument(state.run, state.bundle, index);
+    // The live run keeps its cells: the first segment of a started
+    // operation still names the state before the start.
+    const document = await resumableDocument(
+      { ...state.run, cells },
+      state.bundle,
+      index,
+    );
     return { kind: "saved", document, artifacts: [] };
   }
 
@@ -803,7 +828,7 @@ export function createExecutionHost(transport: CellTransport): ExecutionHost {
           return {
             kind: "state",
             view: executionView(live.run),
-            run: live.run,
+            run: storedRun(live.run),
           };
         case "dispose": {
           for (const cell of live.run.cells)

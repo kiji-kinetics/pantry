@@ -8,6 +8,7 @@ import {
   supplyBoundary,
   type EvidenceRejection,
 } from "./engine-physics.ts";
+import { cellPrepared } from "./cell-phase.ts";
 import { advanceRun } from "./engine.ts";
 import {
   storeIdleRecording,
@@ -140,7 +141,7 @@ async function perform(
         return rejected(need.kind, supplied.error);
       }
       const candidates = [candidate];
-      for (const cell of run.cells) candidates.push(...cell.prepared);
+      for (const cell of run.cells) candidates.push(...cellPrepared(cell));
       for (const prepared of candidates) {
         if (
           committedBoundary(supplied.value, prepared.boundary) !==

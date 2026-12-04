@@ -3,7 +3,8 @@
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Step 1 is done and on `dev`
-since 2026-12-04. It is not released.
+since 2026-12-04. Step 2 is done on the branch `refactor-18`, and it is not on
+`dev` yet. Neither step is released.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -325,7 +326,7 @@ about 80 days.
 | Phase | Step | Scope                                                              | Closes                  | Estimate | Waits for | Status   |
 | ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | --------- | -------- |
 | 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2        | Done     |
-| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3        | Proposed |
+| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3        | Done     |
 | 2     | 3    | One host session                                                   | F3                      | 2–3 days | —         | Proposed |
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1        | Proposed |
 | 3     | 5    | One run job, and a worker that ends with its job                   | F12, F21                | 5 days   | —         | Proposed |
@@ -402,6 +403,39 @@ the controller has after the start.
 
 Done when: the two-cell journeys and the fault journeys give the same results. The
 artifact lists each old write site and its event.
+
+Done on 2026-12-04 ([evidence](evidence/refactor-18/step-2.md)):
+
+- `CellPhase` in `state.ts` has seven phases: `idle`, `held`, `dispatched`,
+  `started`, `running`, `ended` and `faulted`. Each phase holds only its own
+  values. A recovery is no phase of its own: the cell runs the recovery attempt
+  through the same phases, and the task records the recovery.
+- `cellStep` in `cell-phase.ts` is the one function that changes a cell. The four
+  engine files name an event (`stepCell`), and they write no cell field. The
+  evidence lists the 16 old write sites and their events.
+- D3 (a): a save, an opened save, the host reply `state` and the host view keep
+  the stored shape of a cell. `openSaved` reads each stored cell into its phase to
+  check it, and it returns the document as it was hashed: the Portal sends an
+  opened save to a worker again. `runFromStored` gives the run in memory. A reader
+  refuses a stored cell whose `hold` and `attempt` make no phase.
+- The save of a `started` cell takes the controller's export: the same step with
+  the operation loaded (`loadedCell`). It reads as `running` from that checkpoint,
+  and the restored controller names it as the predecessor of the next segment. So a
+  run that stops at its limit right after a start saves, and a pause there is taken
+  at once. This needs no extra export after each start and no Rust change.
+- The task state `reserved`, the allocation `reserved` and the event
+  `task-reserved` are removed, with their Portal labels, the CSS phase and the view
+  readers. The resource history keeps `reservedUnitSeconds` and the capacity
+  bucket `reserved`, always 0, because the Portal reads the views of older
+  execution bundles with its own reader, and those bundles send the keys.
+- A past observation now shows a changeover task. It looked for `task-reserved`,
+  which nothing emits, so it never found the start of a changeover.
+- The adapters keep their own attempt records. Each one is the controller side, not
+  a copy of the engine's phase: the native adapter mirrors the Rust controller, the
+  recorded executor plays its summary, and the result cache counts computed
+  advances. The engine checks each reply against the phase (address, sequence,
+  predecessor and steps) and refuses a reply that differs. Step 21 can pass the
+  phase to the adapters when it makes one contract for the host protocol.
 
 ### Step 3 — One host session (F3)
 
@@ -702,6 +736,8 @@ The owner accepted the recommendation of each decision on 2026-12-03.
 
 - **Step 1:** a change during the scene import shows. A save where a cell is not
   at the run time is refused with `boundary_unsettled`.
+- **Step 2:** a pause right after a start is taken at once, and a run that stops at
+  its limit right after a start saves. A past observation shows a changeover task.
 - **Step 3:** a faulted host accepts `dispose`.
 - **Step 4:** as D1 decides.
 - **Step 5:** Stop shows at once after Run. A job that times out starts a new

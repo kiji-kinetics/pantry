@@ -1,4 +1,4 @@
-import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import type { AdmittedScenario } from "./admission.ts";
 import type {
   CommandReceipt,
@@ -144,7 +144,6 @@ export type TaskState = Readonly<{
         since: LogicalTime;
         blockers: readonly Blocker[];
       }>
-    | Readonly<{ kind: "reserved"; reservedAt: LogicalTime }>
     | Readonly<{
         kind: "skipped";
         completedAt: LogicalTime;
@@ -210,13 +209,13 @@ export type RecoveryState = RecoveryRequest &
   }>;
 
 /**
- * One claim on a resource's capacity. A reservation precedes execution, an
- * occupation lasts while the task runs, and a hold survives a failure.
+ * One claim on a resource's capacity. An occupation lasts while the task
+ * runs, and a hold survives a failure.
  */
 export type Allocation = Readonly<{
   task: TaskId;
   units: number;
-  kind: "reserved" | "occupied" | "held";
+  kind: "occupied" | "held";
   since: LogicalTime;
 }>;
 
@@ -354,30 +353,90 @@ export type ArrivalSourceState = Readonly<{
     | Readonly<{ kind: "closed"; closedAt: LogicalTime; command: CommandId }>
   >;
 
+/** One native operation of a cell, bound to the state it was dispatched from. */
+export type CellAttempt = Readonly<{
+  id: AttemptId;
+  task: TaskId;
+  dispatchedAt: LogicalTime;
+  /** The exact state the attempt was dispatched from. */
+  startingCheckpoint: Sha256Hex;
+  origin: DispatchOrigin;
+  /** Accepted steps since dispatch, and accepted segments by sequence. */
+  steps: StepCount;
+  segments: readonly Sha256Hex[];
+}>;
+
+export type SettledHold = Variant<HoldState, "settled">;
+
+/** The end of an attempt that the engine accepted. */
+export type AttemptEnd = Variant<AttemptLifecycle, "completed" | "failed">;
+
 /**
- * One physical world. `committed` is real state at the accepted boundary.
- * `pending` is always null: no code computes progress that it does not apply.
- * The key stays, so that a saved run keeps its shape and its digest.
+ * Where a cell is in its lifecycle. Each phase holds only its own values.
+ * `cell-phase.ts` holds the one transition function, `cellStep`.
+ *
+ * A recovery is no phase of its own: the cell runs the recovery attempt
+ * through `dispatched`, `started`, `running` and `ended`, and the task
+ * records that the attempt recovers a failure.
  */
+export type CellPhase = StrictUnion<
+  /** The cell steps with the factory clock under its held servo targets. */
+  | Readonly<{ kind: "idle"; prepared: readonly BoundaryCandidate[] }>
+  /** A qualified hold keeps one state without steps. */
+  | Readonly<{
+      kind: "held";
+      hold: SettledHold;
+      prepared: readonly BoundaryCandidate[];
+    }>
+  /** Bound to its starting state; the controller has not accepted a plan. */
+  | Readonly<{ kind: "dispatched"; attempt: CellAttempt }>
+  /**
+   * The controller loaded the operation at `start`, and no segment is
+   * accepted yet. `committed` stays the state before the start, because the
+   * first segment names that state as its predecessor. A save takes the
+   * controller's state, which differs from it only by the loaded operation.
+   */
+  | Readonly<{ kind: "started"; attempt: CellAttempt }>
+  | Readonly<{ kind: "running"; attempt: CellAttempt }>
+  /** The end of the attempt is accepted and waits for its own logical time. */
+  | Readonly<{ kind: "ended"; attempt: CellAttempt; end: AttemptEnd }>
+  /**
+   * A failure is settled. The cell keeps stepping under its stopped servo
+   * targets until a recovery dispatches.
+   */
+  | Readonly<{
+      kind: "faulted";
+      attempt: CellAttempt;
+      failure: Variant<AttemptLifecycle, "failed">;
+      since: LogicalTime;
+    }>
+>;
+
+/** One physical world. `committed` is real state at the accepted boundary. */
 export type CellState = Readonly<{
+  id: CellId;
+  slot: CarrierSlot;
+  committed: CommittedCell;
+  phase: CellPhase;
+}>;
+
+/**
+ * The stored shape of a cell, in saves and host replies. A reader converts it
+ * to a `CellState` (`cell-phase.ts`), so the shape and the digests of a save
+ * stay. `pending` is always null and `prepared` is empty in a save.
+ */
+export type StoredCellState = Readonly<{
   id: CellId;
   slot: CarrierSlot;
   committed: CommittedCell;
   pending: null;
   hold: HoldState;
-  attempt: Readonly<{
-    id: AttemptId;
-    task: TaskId;
-    dispatchedAt: LogicalTime;
-    /** The exact state the attempt was dispatched from. */
-    startingCheckpoint: Sha256Hex;
-    origin: DispatchOrigin;
-    lifecycle: AttemptLifecycle;
-    /** Accepted steps since dispatch, and accepted segments by sequence. */
-    steps: StepCount;
-    segments: readonly Sha256Hex[];
-  }> | null;
-  /** Boundary changes prepared against this state and not yet committed. */
+  attempt:
+    | (CellAttempt &
+        Readonly<{
+          lifecycle: AttemptLifecycle;
+        }>)
+    | null;
   prepared: readonly BoundaryCandidate[];
 }>;
 
@@ -442,6 +501,11 @@ export type RunState = Readonly<{
   }>[];
   events: readonly AcceptedEvent[];
 }>;
+
+/** The stored shape of a run: its cells in the stored shape. */
+export type StoredRunState = Readonly<
+  Omit<RunState, "cells"> & { cells: readonly StoredCellState[] }
+>;
 
 /**
  * Whether production has drained. It has only when every source is closed or

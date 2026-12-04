@@ -47,7 +47,6 @@ const MESSAGES = defineMessages({
       `${task} — At risk: ${reason}`,
     phase: {
       waiting: "waiting",
-      reserved: "reserved",
       execution: "execution",
       unresolved: "unresolved",
       cancelled: "cancelled",
@@ -81,7 +80,6 @@ const MESSAGES = defineMessages({
     trackTitle: (task, reason) => `${task} — リスクあり: ${reason}`,
     phase: {
       waiting: "待ち",
-      reserved: "予約",
       execution: "実行",
       unresolved: "未解決",
       cancelled: "取り消し",
@@ -357,7 +355,7 @@ function graphCard(props: AvailableProps, node: GraphNode): React.ReactNode {
 }
 
 export type Span = Readonly<{
-  phase: "waiting" | "reserved" | "execution" | "unresolved" | "cancelled";
+  phase: "waiting" | "execution" | "unresolved" | "cancelled";
   start: number;
   end: number;
 }>;
@@ -367,8 +365,6 @@ export function taskSpans(task: TaskView, time: number): readonly Span[] {
   switch (task.kind) {
     case "waiting":
       return [{ phase: "waiting", start: task.since, end: time }];
-    case "reserved":
-      return [{ phase: "reserved", start: task.reservedAt, end: time }];
     case "skipped":
       return [];
     case "executing":

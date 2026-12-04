@@ -330,7 +330,8 @@ function verifySchedulingHistory(run) {
   assert.equal(result.kind, "available");
   assert.deepEqual(
     result,
-    value(parseHostView(E.executionView(run))).schedulingHistory,
+    value(parseHostView(E.executionView(value(E.runFromStored(run)))))
+      .schedulingHistory,
   );
   for (const resource of result.resources) {
     let total = 0;
@@ -1289,7 +1290,7 @@ async function verifyStorageHistoryRefusals(saved) {
   const changed = structuredClone(saved.document.state);
   const last = changed.events.findLast(storageEvent.bind(null, "dispatch"));
   last.occupants = [];
-  const contradictory = await E.resumableDocument(
+  const contradictory = await E.storedDocument(
     changed,
     bundle,
     saved.document.artifacts,
@@ -1306,7 +1307,7 @@ async function verifyStorageHistoryRefusals(saved) {
   for (const [index, event] of partial.events.entries())
     event.sequence = index + 1;
   partial.position.eventSequence = partial.events.length;
-  const incomplete = await E.resumableDocument(
+  const incomplete = await E.storedDocument(
     partial,
     bundle,
     saved.document.artifacts,
@@ -1331,7 +1332,7 @@ async function verifySchedulingHistoryRefusals(saved) {
   const firstWait = changed.events.find(nonemptyWaiting);
   const last = changed.events.findLast(waitingEvent);
   last.waiting = firstWait.waiting;
-  const document = await E.resumableDocument(
+  const document = await E.storedDocument(
     changed,
     bundle,
     saved.document.artifacts,
@@ -1342,7 +1343,7 @@ async function verifySchedulingHistoryRefusals(saved) {
     false,
     "A completed run cannot retain a waiting snapshot",
   );
-  const view = E.executionView(saved.document.state);
+  const view = E.executionView(value(E.runFromStored(saved.document.state)));
   const invalidVersion = structuredClone(view);
   invalidVersion.schedulingHistory.version = 99;
   assert.equal(parseHostView(invalidVersion).ok, false);

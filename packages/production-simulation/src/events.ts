@@ -63,7 +63,7 @@ export type DomainEvent =
       kind: "resource-claimed";
       resource: ResourceId;
       task: TaskId;
-      allocation: "reserved" | "occupied" | "held";
+      allocation: "occupied" | "held";
       units: number;
     }>
   | Readonly<{ kind: "resource-released"; resource: ResourceId; task: TaskId }>
@@ -115,7 +115,6 @@ export type DomainEvent =
       source: ArrivalSourceId;
       arrival: number;
     }>
-  | Readonly<{ kind: "task-reserved"; task: TaskId }>
   | Readonly<{ kind: "task-started"; task: TaskId; attempt: AttemptId | null }>
   | Readonly<{
       kind: "task-completed";

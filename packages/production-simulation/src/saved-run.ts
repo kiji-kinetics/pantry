@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { admitScenario } from "./admission.ts";
+import { storedRun } from "./cell-phase.ts";
 import * as d from "./document-values.ts";
 import { parseExecutionBundle } from "./execution-bundle.ts";
 import { readScenario } from "./scenario-document.ts";
@@ -25,7 +26,7 @@ import {
   type ResumeSupport,
 } from "./physics.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { RunState } from "./state.ts";
+import type { RunState, StoredRunState } from "./state.ts";
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
@@ -59,6 +60,8 @@ export type ArtifactEntry = Readonly<{
 
 /**
  * A resumable document holds everything a compatible host needs to continue.
+ * Its state keeps the stored shape: an opened document is the document that
+ * was hashed, and it can be sent again. `runFromStored` gives the run.
  */
 export type RunDocument = Readonly<{
   schemaVersion: typeof RUN_DOCUMENT_SCHEMA_VERSION;
@@ -67,7 +70,7 @@ export type RunDocument = Readonly<{
 }> &
   Readonly<{
     kind: "resumable";
-    state: RunState;
+    state: StoredRunState;
     bundle: ExecutionBundle;
   }>;
 
@@ -155,8 +158,17 @@ async function contentIdentity(content: unknown): Promise<SnapshotId> {
  * The document a host publishes to make a run resumable. Saving the same
  * state with the same artifacts and bundle yields the same snapshot.
  */
-export async function resumableDocument(
+export function resumableDocument(
   state: RunState,
+  bundle: ExecutionBundle,
+  artifacts: readonly ArtifactEntry[],
+): Promise<ResumableDocument> {
+  return storedDocument(storedRun(state), bundle, artifacts);
+}
+
+/** The document of a run state that is already in the stored shape. */
+export async function storedDocument(
+  state: StoredRunState,
   bundle: ExecutionBundle,
   artifacts: readonly ArtifactEntry[],
 ): Promise<ResumableDocument> {
@@ -252,8 +264,9 @@ export async function openSaved(
       return err({ code: "definition_differs" });
     const bundle = parseExecutionBundle(r.bundle);
     d.requireValue(bundle !== null);
-    const state = readState(r.state, admitted.value);
-    validateState(state);
+    const run = readState(r.state, admitted.value);
+    validateState(run);
+    const state = storedRun(run);
     // Every resumable run pins its engine, including declared-only recipes.
     d.requireValue(state.identity.bundle === bundle.id);
     document = {

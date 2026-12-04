@@ -14,6 +14,7 @@ export * from "./physics.ts";
 export * from "./events.ts";
 export type * from "./commands.ts";
 export * from "./state.ts";
+export * from "./cell-phase.ts";
 export * from "./engine.ts";
 export * from "./engine-commands.ts";
 export {

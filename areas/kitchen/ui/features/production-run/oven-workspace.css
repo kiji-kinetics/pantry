@@ -143,8 +143,7 @@
   font-size: 11px;
 }
 
-.oven-task-span[data-phase="waiting"],
-.oven-task-span[data-phase="reserved"] {
+.oven-task-span[data-phase="waiting"] {
   border-style: dashed;
   background: transparent;
   color: inherit;

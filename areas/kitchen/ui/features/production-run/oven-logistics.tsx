@@ -70,7 +70,6 @@ const MESSAGES = defineMessages({
     none: "None",
     taskState: {
       waiting: "waiting",
-      reserved: "reserved",
       skipped: "skipped",
       executing: "executing",
       completed: "completed",
@@ -81,7 +80,6 @@ const MESSAGES = defineMessages({
       cancelled: "cancelled",
     } satisfies Record<TaskView["kind"], string>,
     waitingSince: (since: string) => `Waiting since ${since}`,
-    reservedAt: (at: string) => `Reserved at ${at}`,
     skipped: (at: string, inspection: string, outcome: "accept" | "reject") =>
       `Skipped at ${at} after ${inspection}: ${outcome}`,
     awaitsPhysics: (start: string) => `Started ${start}; end awaits physics`,
@@ -162,7 +160,6 @@ const MESSAGES = defineMessages({
     none: "なし",
     taskState: {
       waiting: "待ち",
-      reserved: "予約済み",
       skipped: "省略",
       executing: "実行中",
       completed: "完了",
@@ -173,7 +170,6 @@ const MESSAGES = defineMessages({
       cancelled: "取り消し",
     },
     waitingSince: (since) => `${since} から待ち`,
-    reservedAt: (at) => `${at} に予約`,
     skipped: (at, inspection, outcome) =>
       `${inspection} の後、${at} に省略: ${outcome === "accept" ? "合格" : "不合格"}`,
     awaitsPhysics: (start) => `${start} に開始。終了は物理演算を待っています`,
@@ -207,7 +203,6 @@ const MESSAGES = defineMessages({
 });
 
 const ALLOCATION_JA: Readonly<Record<AllocationKind, string>> = {
-  reserved: "予約",
   occupied: "使用中",
   held: "保持",
 };
@@ -436,8 +431,6 @@ export function taskTime(task: TaskView): string {
   switch (task.kind) {
     case "waiting":
       return text.waitingSince(seconds(task.since));
-    case "reserved":
-      return text.reservedAt(seconds(task.reservedAt));
     case "skipped":
       return text.skipped(
         seconds(task.completedAt),

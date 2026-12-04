@@ -109,14 +109,20 @@ values come from a vendor simulation file, so they are not a rating.
   2 ms only. An idle cell offers a settled hold (`cold-cell-rest.1`) after it rests for
   one second (500 steps). The hold is qualified against four hours (7,200,000 steps) of
   ordinary advancement.
+- The engine keeps the phase of each cell in one union (`CellPhase` in `state.ts`):
+  `idle`, `held`, `dispatched`, `started`, `running`, `ended` and `faulted`.
+  `cellStep` (`cell-phase.ts`) is the one function that changes a cell. A save and a
+  host reply keep the stored shape of a cell (`hold`, `attempt`, `pending` and
+  `prepared`), so the digests of a save do not change.
 - A pause, a recovery and a save take the run only where each cell is settled
-  (`cell-settled.ts`): no boundary change is prepared, the cell is at the run time or
-  a settled hold keeps one state through it, and an operation that started has an
-  accepted segment. The controller loads an operation at `start`, and the first
-  segment names the checkpoint from before the start, so the engine has no checkpoint
-  of the state between them. An unsettled run refuses with `boundary_unsettled` and
-  the cell. A run that stops at its limit in that state cannot be saved yet
-  (Refactor 18, step 2).
+  (`cell-settled.ts`): no boundary change is prepared, and the cell is at the run time
+  or a settled hold keeps one state through it. An unsettled run refuses with
+  `boundary_unsettled` and the cell.
+- The controller loads an operation at `start`, and the first segment names the
+  checkpoint from before the start. Between the two the cell is `started`. A save
+  takes the controller's export there: the same step with the operation loaded
+  (`loadedCell`). The save reads as `running` from that checkpoint, and the restored
+  controller names it as the predecessor of the next segment.
 - A failed operation holds the cell. The cell refuses new work until an explicit
   `recover` command, which ends with the `recovered` outcome. A recovery records the
   events `carrier-removed` and `recovery-completed`.

@@ -45,7 +45,6 @@ const MESSAGES = defineMessages({
     task: {
       queued: "Queued",
       waiting: "Waiting",
-      reserved: "Reserved",
       completed: "Completed",
       skipped: "Skipped after inspection",
       recoveryRequired: "Recovery required",
@@ -89,7 +88,6 @@ const MESSAGES = defineMessages({
     task: {
       queued: "順番待ち",
       waiting: "待ち",
-      reserved: "予約済み",
       completed: "完了",
       skipped: "検品後にスキップ",
       recoveryRequired: "復旧が必要",
@@ -203,8 +201,6 @@ function taskLabel(task: TaskView, view: HostView): string {
   switch (task.kind) {
     case "waiting":
       return task.blockers.length === 0 ? words.queued : words.waiting;
-    case "reserved":
-      return words.reserved;
     case "executing":
       return executionLabel(view);
     case "completed":
@@ -261,7 +257,6 @@ function taskStatus(task: TaskView, view: HostView): TraceStatus {
     case "failed":
       return "error";
     case "waiting":
-    case "reserved":
     case "cancelled":
     case "skipped":
       return "pending";
@@ -273,7 +268,7 @@ function taskIcon(task: TaskView, status: TraceStatus): typeof Check {
   if (status === "error") return TriangleAlert;
   if (status === "running") return LoaderCircle;
   if (task.kind === "completed") return Check;
-  if (task.kind === "waiting" || task.kind === "reserved") return Clock;
+  if (task.kind === "waiting") return Clock;
   return Circle;
 }
 function taskTitle(task: TaskView): string {

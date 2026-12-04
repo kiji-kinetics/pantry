@@ -15,7 +15,6 @@ export type TaskView = Readonly<{
 }> &
   StrictUnion<
     | Readonly<{ kind: "waiting"; since: number; blockers: readonly Blocker[] }>
-    | Readonly<{ kind: "reserved"; reservedAt: number }>
     | Readonly<{
         kind: "skipped";
         completedAt: number;
@@ -58,7 +57,7 @@ export type ResourceView = Readonly<{
   batchPhase: "idle" | "loading" | "running" | "unloading" | null;
   allocations: readonly Readonly<{
     task: string;
-    kind: "reserved" | "occupied" | "held";
+    kind: "occupied" | "held";
     units: number;
     since: number;
   }>[];
@@ -134,8 +133,6 @@ function taskView(task: TaskState): TaskView {
         since: task.since,
         blockers: task.blockers,
       };
-    case "reserved":
-      return { ...identity, kind: task.kind, reservedAt: task.reservedAt };
     case "skipped":
       return {
         id: task.id,
@@ -330,7 +327,6 @@ function readTask(raw: unknown): TaskView {
   const kind = d.choice(
     r.kind,
     "waiting",
-    "reserved",
     "executing",
     "completed",
     "skipped",
@@ -348,8 +344,6 @@ function readTask(raw: unknown): TaskView {
         since: d.natural(r.since),
         blockers: d.array(r.blockers, readBlocker),
       };
-    case "reserved":
-      return { ...identity, kind, reservedAt: d.natural(r.reservedAt) };
     case "skipped":
       return {
         id: identity.id,
@@ -415,7 +409,7 @@ function readAllocation(raw: unknown): ResourceView["allocations"][number] {
   const r = object(raw);
   return {
     task: d.text(r.task),
-    kind: d.choice(r.kind, "reserved", "occupied", "held"),
+    kind: d.choice(r.kind, "occupied", "held"),
     units: d.positive(r.units),
     since: d.natural(r.since),
   };

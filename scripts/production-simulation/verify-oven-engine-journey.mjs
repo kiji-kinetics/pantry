@@ -297,7 +297,7 @@ async function refuseChangedCycle(saved) {
       .members[0].carrier === "tray-b"
   )
     resource.batch.members[0].carrier = "tray-a";
-  const altered = await E.resumableDocument(
+  const altered = await E.storedDocument(
     changed,
     bundle,
     saved.document.artifacts,
@@ -542,7 +542,7 @@ async function refuseChangedRejection(saved) {
     if (field === "carrier") event.carrier = "tray-b";
     if (field === "recovery") event.recovery = "tray-orders#1/oven-load";
     if (field === "time") event.time -= 2_000;
-    const changed = await E.resumableDocument(
+    const changed = await E.storedDocument(
       state,
       bundle,
       saved.document.artifacts,

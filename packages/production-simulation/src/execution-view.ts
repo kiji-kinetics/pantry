@@ -18,6 +18,7 @@ import {
   readLogisticsView,
   type LogisticsView,
 } from "./logistics-view.ts";
+import { cellAttempt, storedCell } from "./cell-phase.ts";
 import type { RunState } from "./state.ts";
 import type { TaskState } from "./state.ts";
 import { inspectionDecision, inspectionLots } from "./inspections.ts";
@@ -58,7 +59,7 @@ function recoveryContents(
   task: Variant<TaskState, "recovery-required">,
 ): RecoveryContents {
   for (const cell of run.cells) {
-    if (cell.attempt?.id !== task.attempt || cell.slot.kind !== "active")
+    if (cellAttempt(cell)?.id !== task.attempt || cell.slot.kind !== "active")
       continue;
     const products = new Set<string>();
     for (const lot of run.lots)
@@ -215,7 +216,7 @@ export type HostView = Readonly<{
 export function executionView(run: RunState): HostView {
   const results = runResults(run, { after: null, through: run.position.time });
   const cells: HostView["cells"][number][] = [];
-  for (const cell of run.cells)
+  for (const cell of run.cells.map(storedCell))
     cells.push({
       id: cell.id,
       carrier: cell.slot.kind === "active" ? cell.slot.carrier : null,

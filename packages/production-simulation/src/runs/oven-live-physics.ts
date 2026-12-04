@@ -135,7 +135,7 @@ function requireOvenSkill(skill: string): void {
 }
 
 export function ovenOperation(
-  run: RunState,
+  run: Pick<RunState, "tasks" | "instances" | "definition">,
   taskId: string,
 ): Readonly<{
   cell: string;

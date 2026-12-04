@@ -53,7 +53,7 @@ export function validWorkerTravelReplacement(
 }
 
 export function acceptedCommandsById(
-  run: RunState,
+  run: Pick<RunState, "commands">,
 ): ReadonlyMap<CommandId, ControlCommand> {
   const accepted = new Map<CommandId, ControlCommand>();
   for (const entry of run.commands)
@@ -71,8 +71,11 @@ export function admittedWorkerTravelCommand(
   return command?.kind === "update-worker-travel" ? command : null;
 }
 
+/** The run records that hold travel changes: its commands and events. */
+type TravelHistory = Pick<RunState, "commands" | "events">;
+
 export function activeWorkerTravelByResource(
-  run: RunState,
+  run: TravelHistory,
 ): Map<ResourceId, readonly TravelRoute[]> {
   const acceptedCommands = acceptedCommandsById(run);
   const workerTravel = new Map<ResourceId, readonly TravelRoute[]>();
@@ -89,7 +92,7 @@ export function activeWorkerTravelByResource(
 }
 
 export function activeWorkerRoutes(
-  run: RunState,
+  run: TravelHistory,
   worker: Variant<ResourceDefinition, "worker">,
 ): readonly TravelRoute[] {
   return activeWorkerTravelByResource(run).get(worker.id) ?? worker.travel;

@@ -22,6 +22,7 @@ export const incompleteBatchRejection: RejectedBatchMember = {
 };
 declare const rejectedBatchMember: RejectedBatchMember;
 import type { AdmittedScenario } from "./admission.ts";
+import { storedRun } from "./cell-phase.ts";
 import type {
   CommandReceipt,
   ControlCommand,
@@ -44,6 +45,7 @@ import type {
   CarrierId,
   CommandId,
   ExecutionId,
+  HoldModelId,
   RunId,
   Sha256Hex,
   SnapshotId,
@@ -300,8 +302,10 @@ export const changeoverInInstance: TaskState = {
     // @ts-expect-error A changeover task belongs to no workflow instance.
     instance: instanceId,
   },
-  kind: "reserved",
-  reservedAt: time,
+  kind: "executing",
+  startedAt: time,
+  attempt: null,
+  completesAt: time,
 };
 
 // @ts-expect-error A lifecycle cast cannot skip the transition.
@@ -427,7 +431,7 @@ export const resumableWithoutBundle: RunDocument = {
   snapshot: snapshotId,
   artifacts: [],
   kind: "resumable",
-  state,
+  state: storedRun(state),
 };
 
 declare const address: AttemptAddress;
@@ -562,10 +566,12 @@ export const unboundedDrive: HostRequest = { kind: "drive", until: 2000 };
 // @ts-expect-error A save hands over the artifacts it references.
 export const saveWithoutArtifacts: HostReply = { kind: "saved", document: {} };
 
+declare const holdModel: HoldModelId;
+
 // @ts-expect-error A settled hold states where its qualification ends.
 export const holdWithoutEnd: HoldState = {
   kind: "settled",
-  model: state.cells[0]!.hold.model!,
+  model: holdModel,
   enteredAt: time,
 };
 
