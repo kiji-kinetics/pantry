@@ -606,6 +606,14 @@ export class FoodServiceCommandAuthority {
         lifecycle: "active",
       })),
       lifecycle: { state: "published", publishedAt: committedAt },
+      // Plan 103: a menu in one language keeps none of these fields.
+      ...(command.menu.sourceLanguage === undefined
+        ? {}
+        : {
+            sourceLanguage: command.menu.sourceLanguage,
+            languages: [...(command.menu.languages ?? [])],
+            translations: [...(command.menu.translations ?? [])],
+          }),
     };
     return this.#options.commit({
       kind: "resource",

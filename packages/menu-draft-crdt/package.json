@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./translations": "./src/translations.ts"
   },
   "scripts": {
     "check:types": "tsrs --noEmit",

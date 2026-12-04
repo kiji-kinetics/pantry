@@ -7,6 +7,8 @@ import {
   type MenuItemPlacement,
   type MenuPresenceSelection,
   type MenuSection,
+  type MenuTextTarget,
+  type MenuTranslationWrite,
 } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
@@ -15,7 +17,7 @@ import {
   type MenuRoomMetadata,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import { assertNever } from "@kiji-kinetics/std";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   DocumentClient,
@@ -134,6 +136,21 @@ export class MenuDraftClient {
 
   deleteItem(itemId: string): void {
     this.#client.edit(this.#client.replica.deleteItem(itemId));
+  }
+
+  /** Plan 103: the source language and the translation languages. */
+  setLanguages(sourceLanguage: MenuLanguage, languages: readonly MenuLanguage[]): void {
+    this.#client.edit(this.#client.replica.setLanguages(sourceLanguage, languages));
+  }
+
+  /** A person's translation; an empty text deletes it. */
+  translate(write: MenuTranslationWrite): void {
+    this.#client.edit(this.#client.replica.translate([write], "person"));
+  }
+
+  /** A person checked a translation, such as one that Sous Chef wrote. */
+  confirmTranslation(target: MenuTextTarget, language: MenuLanguage): void {
+    this.#client.edit(this.#client.replica.confirmTranslation(target, language));
   }
 
   #emit(

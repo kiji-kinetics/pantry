@@ -1,3 +1,8 @@
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
+import type {
+  CommerceMenuEntryTranslationV1,
+  CommerceMenuNameTranslationV1,
+} from "./menu-language.ts";
 import type {
   CheckoutProfileReference,
   CheckoutStoredValue,
@@ -209,8 +214,13 @@ export type CommerceBuyerMenuV1 = Readonly<{
     sectionId: string;
     name: string;
     position: number;
+    translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
   entries: readonly CommerceBuyerMenuEntryV1[];
+  /** Plan 103: absent for a menu in one language. */
+  sourceLanguage?: MenuLanguage;
+  languages?: readonly MenuLanguage[];
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
 export type CommerceBuyerMenuEntryV1 = Readonly<{
@@ -228,6 +238,13 @@ export type CommerceBuyerMenuEntryV1 = Readonly<{
   consumptionPlanId: string;
   consumptionPlanRevision: number;
   modifierGroups: readonly CommerceBuyerModifierGroupV1[];
+  /**
+   * Plan 103: the menu's name and description of the item; absent for a
+   * menu published before Plan 103, where a buyer sees the product title.
+   */
+  name?: string;
+  description?: string;
+  translations?: readonly CommerceMenuEntryTranslationV1[];
 }>;
 
 export type CommerceBuyerModifierGroupV1 = Readonly<{

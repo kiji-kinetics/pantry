@@ -393,6 +393,53 @@ function quantityLessThan(left: Quantity, right: Quantity): boolean {
   );
 }
 
+/**
+ * Plan 103: a menu with translations names its source language; its
+ * translation languages are unique and not the source; each translation is
+ * in one of them, once for each name.
+ */
+function menuLanguagesError(
+  input: PublishMenuCommand["menu"],
+): CommerceMutationErrorV1 | undefined {
+  const languages = input.languages ?? [];
+  const named =
+    input.sourceLanguage !== undefined ||
+    languages.length > 0 ||
+    (input.translations ?? []).length > 0 ||
+    input.sections.some((section) => (section.translations ?? []).length > 0) ||
+    input.entries.some((entry) => (entry.translations ?? []).length > 0);
+  if (!named) return undefined;
+  if (
+    input.sourceLanguage === undefined ||
+    new Set(languages).size !== languages.length ||
+    languages.includes(input.sourceLanguage)
+  )
+    return { code: "resource_relationship_invalid", field: "menu.languages" };
+  const translationLists: readonly (
+    | readonly Readonly<{ language: string }>[]
+    | undefined
+  )[] = [
+    input.translations,
+    ...input.sections.map((section) => section.translations),
+    ...input.entries.map((entry) => entry.translations),
+  ];
+  for (const translations of translationLists) {
+    const seen = new Set<string>();
+    for (const translation of translations ?? []) {
+      if (
+        seen.has(translation.language) ||
+        !languages.some((language) => language === translation.language)
+      )
+        return {
+          code: "resource_relationship_invalid",
+          field: "menu.translations",
+        };
+      seen.add(translation.language);
+    }
+  }
+  return undefined;
+}
+
 export function validateMenuConfiguration(
   database: CommerceDatabase,
   input: PublishMenuCommand["menu"],
@@ -412,6 +459,8 @@ export function validateMenuConfiguration(
       };
     sectionIds.add(section.sectionId);
   }
+  const languageError = menuLanguagesError(input);
+  if (languageError !== undefined) return languageError;
   const entryIds = new Set<string>();
   for (const entry of input.entries) {
     if (entryIds.has(entry.menuEntryId))

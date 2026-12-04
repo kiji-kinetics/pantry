@@ -835,11 +835,16 @@ export function readKioskMode(shop: StorageShop, location: Location): boolean {
 }
 
 export function readCafeLanguage(): Language {
+  return readSavedCafeLanguage() ?? DEFAULT_LANGUAGE;
+}
+
+/** The language that the guest chose on this browser, if any (Plan 103 D7). */
+export function readSavedCafeLanguage(): Language | undefined {
   try {
     const stored = window.localStorage.getItem(CAFE_LANGUAGE_STORAGE_KEY);
-    return isLanguage(stored) ? stored : DEFAULT_LANGUAGE;
+    return isLanguage(stored) ? stored : undefined;
   } catch {
-    return DEFAULT_LANGUAGE;
+    return undefined;
   }
 }
 

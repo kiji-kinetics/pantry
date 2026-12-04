@@ -715,3 +715,11 @@ export {
   patisserieRecipeId,
   type PatisserieItem,
 } from "./patisserie-menu.ts";
+
+export {
+  buyerMenuLanguages,
+  localizeBuyerMenu,
+  type CommerceMenuEntryTranslationV1,
+  type CommerceMenuLanguageFieldsV1,
+  type CommerceMenuNameTranslationV1,
+} from "./menu-language.ts";

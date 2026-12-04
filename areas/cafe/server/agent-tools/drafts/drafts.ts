@@ -4,6 +4,7 @@ import {
   type MenuDraftRead,
 } from "../../actors/menu-draft";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import { menuDraftReadWithTranslations } from "./menu-draft-agent-read";
 import {
   isMenuBoardFrameId,
   isMenuBoardItemRow,
@@ -109,12 +110,13 @@ export type MenuToolServices = {
   readonly proposeMenuPrice: MenuPriceProposal;
 };
 
-const defineMenuTool = defineToolFamily<MenuToolServices>()("menu");
+export const defineMenuTool = defineToolFamily<MenuToolServices>()("menu");
 
 export const menuDraftRead = defineMenuTool({
   name: "menu_draft_read",
   description:
     "Read the current organisation shared menu, including item positions, document identity, revision, and observation time. " +
+    "It also gives the menu's sourceLanguage, its translation languages and, for each text, its translation in each language with its state (current, outdated or missing); menu_translation_write writes translations. " +
     "Use a fresh read after human edits or a conversation fork.",
   input: jsonSchema({
     type: "object",
@@ -132,7 +134,9 @@ export const menuDraftRead = defineMenuTool({
   },
   unavailable: "menu draft read is unavailable",
   handler: ({ readMenuDraft }) =>
-    readMenuDraft === undefined ? undefined : () => readMenuDraft(),
+    readMenuDraft === undefined
+      ? undefined
+      : () => readMenuDraft().then(menuDraftReadWithTranslations),
 });
 
 export const menuDraftEdit = defineMenuTool({

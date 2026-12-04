@@ -26,6 +26,11 @@ import {
   type DraftPresenceView,
 } from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { MenuDraftClient, type MenuDraftView } from "./menu-client";
+import {
+  MenuLanguageBar,
+  MenuSourceTextNote,
+  MenuTranslationSheet,
+} from "./menu-languages";
 import { OrderAheadPanel } from "./order-ahead-panel";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
@@ -43,7 +48,7 @@ import {
   parseMenuReview,
   parseMenuSnapshot,
 } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, isMenuLanguage, type MenuLanguage } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -293,7 +298,12 @@ export type CafeMenuProduct = Readonly<{
 type MenuPublishState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "publishing" }>
-  | Readonly<{ kind: "published"; revision: number; entries: number }>
+  | Readonly<{
+      kind: "published";
+      revision: number;
+      entries: number;
+      sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
+    }>
   | Readonly<{ kind: "failed"; message: string }>;
 
 const INITIAL_MENU_VIEW: MenuDraftView = {
@@ -400,6 +410,7 @@ function MenuDraftEditor(
   const [review, setReview] = React.useState<MenuReviewState>({ kind: "idle" });
   const [options, setOptions] = React.useState<CafeMenuOptions>({ kind: "loading" });
   const [publication, setPublication] = React.useState<MenuPublishState>({ kind: "idle" });
+  const [showing, setShowing] = React.useState<MenuLanguage | null>(null);
   React.useEffect(connectMenuEditor.bind(null, props.organisationId, surface, client, setView), [props.organisationId]);
   React.useEffect(loadCafeMenuOptions.bind(null, props.organisationId, setOptions), [props.organisationId]);
   const products = options.kind === "ready" ? options.products : [];
@@ -433,12 +444,17 @@ function MenuDraftEditor(
         {messages.addSection}
       </Button>
     </div>
+    <MenuLanguageBar draft={view.draft} readOnly={readOnly} client={client} showing={translationShown(view.draft, showing)} onShow={setShowing} />
     {view.draft.sections.length === 0 ? (
       <p className="content-studio-menu-empty">{messages.noSections}</p>
     ) : null}
-    <div className="content-studio-menu-board">
-      {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
-    </div>
+    {translationShown(view.draft, showing) === null ? (
+      <div className="content-studio-menu-board">
+        {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
+      </div>
+    ) : (
+      <MenuTranslationSheet draft={view.draft} language={translationShown(view.draft, showing) ?? "en"} readOnly={readOnly} client={client} />
+    )}
     {view.kind === "failed" ? <p className="description-draft-error">{view.message}</p> : null}
     <MenuPublishPanel
       options={options}
@@ -515,6 +531,7 @@ function MenuPublishPanel(props: Readonly<{
     {props.state.kind === "published" ? <p className="content-studio-published" role="status">
       {messages.published(props.state.revision, props.state.entries)}
     </p> : null}
+    {props.state.kind === "published" ? <MenuSourceTextNote counts={props.state.sourceTextCounts} /> : null}
     {props.state.kind === "failed" ? <p className="description-draft-error" role="alert">{props.state.message}</p> : null}
   </div>;
 }
@@ -736,7 +753,12 @@ async function publishCafeMenu(
     const raw = await controlWrite(cafeMenuPublicationPath(organisationId), "POST", { documentRevision, hours });
     if (isRecord(raw) && isRecord(raw.menu) && isPositiveInteger(raw.menu.revision) &&
       isNonNegativeInteger(raw.menu.entries)) {
-      setPublication({ kind: "published", revision: raw.menu.revision, entries: raw.menu.entries });
+      setPublication({
+        kind: "published",
+        revision: raw.menu.revision,
+        entries: raw.menu.entries,
+        sourceTextCounts: parseSourceTextCounts(raw.menu.sourceTextCounts),
+      });
       setOptions(await readCafeMenuOptions(organisationId));
       return;
     }
@@ -1102,3 +1124,21 @@ function refusedAsNull(error: unknown): null {
 }
 
 function noCleanup(): void {}
+
+/** The language that the sheet shows; null shows the menu in its source language. */
+function translationShown(
+  draft: MenuDraftSnapshot,
+  showing: MenuLanguage | null,
+): MenuLanguage | null {
+  return showing !== null && (draft.languages ?? []).includes(showing) ? showing : null;
+}
+
+/** The publication's count of texts in the source language, by language. */
+function parseSourceTextCounts(value: unknown): Readonly<Partial<Record<MenuLanguage, number>>> {
+  const counts: Partial<Record<MenuLanguage, number>> = {};
+  if (!isRecord(value)) return counts;
+  for (const [language, count] of Object.entries(value)) {
+    if (isMenuLanguage(language) && isNonNegativeInteger(count)) counts[language] = count;
+  }
+  return counts;
+}

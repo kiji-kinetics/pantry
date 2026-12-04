@@ -1461,6 +1461,21 @@ who paused the plugin ships nothing either.
   `price` and its `compareAtPrice` (null when the offer has none), so a
   price or a deal that `update_offer` sets shows on every menu without a new
   publication. A menu entry does not bind the offer revision.
+- Menu languages (Plan 103): a menu can name its `sourceLanguage` (`en` or
+  `ja`), up to three translation `languages`, and the `translations` of its
+  name. A section can carry the translations of its name, and a menu entry
+  its own `name` and `description` with their `translations`. Each
+  translation is in one of the menu's `languages`, once for each record; a
+  menu with translations names its source language, and the source language
+  is not a translation language. Any other menu is refused with
+  `resource_relationship_invalid`. The buyer catalog carries every
+  language of a menu: a buyer page shows each translation in the buyer's
+  language, and the source text for a field that has none. The publisher
+  sends only the translations of the current source text, so a buyer never
+  reads an old translation. A menu entry without `name` shows the product
+  title. Shopify reads one language for each request
+  (`@inContext(language:)`); here the buyer page chooses, so one cached
+  catalog serves every language and a change of language reads nothing.
 - Pickup queue: `GET …/food-service/pickup-queue` lists the open pickups,
   oldest first in each stage: `preparing` (`requested`) and `ready`
   (`ready_for_pickup`). Each entry has the order's pickup code, its lines and

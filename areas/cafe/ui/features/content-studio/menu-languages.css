@@ -1,0 +1,110 @@
+/* The languages of the shared menu (Plan 103): one row of language
+   controls, and the translation sheet: each text of the menu over its
+   translation, in one framed list. */
+
+.menu-language-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.menu-language-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+.menu-language-note {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.menu-language-bar .pantry-segmented {
+  margin-left: auto;
+}
+
+.menu-translation-sheet {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+/* One text: its label and state on top, then the source text beside its
+   translation. */
+.menu-translation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 16px;
+  padding: 10px 14px;
+}
+
+.menu-translation-row + .menu-translation-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.menu-translation-label {
+  grid-column: 1;
+  color: var(--ink-2);
+  font-size: var(--pantry-text-caption);
+}
+
+.menu-translation-state {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--ink-2);
+  font-size: var(--pantry-text-caption);
+}
+
+.menu-translation-row[data-state="missing"] .menu-translation-state,
+.menu-translation-row[data-state="outdated"] .menu-translation-state {
+  color: var(--pantry-warning-text);
+}
+
+.menu-translation-source {
+  grid-column: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.menu-translation-row input,
+.menu-translation-row textarea {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  padding: 6px 8px;
+  color: inherit;
+  font: inherit;
+}
+
+.menu-translation-row > .pantry-button {
+  grid-column: 2;
+  justify-self: start;
+}
+
+@media (max-width: 640px) {
+  .menu-translation-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .menu-translation-label,
+  .menu-translation-state,
+  .menu-translation-source,
+  .menu-translation-row input,
+  .menu-translation-row textarea,
+  .menu-translation-row > .pantry-button {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}

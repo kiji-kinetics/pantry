@@ -279,6 +279,7 @@ export const storefrontRecovery = {
       return;
     }
     this.applySessionPresentation(session.value);
+    this.chooseMenuLanguage(catalog.value);
     const context: BuyerContext = {
       session: session.value,
       catalog: catalog.value,
@@ -341,6 +342,7 @@ export const storefrontRecovery = {
           "This checkout profile does not allow this storefront's fulfillment.",
       };
     }
+    this.chooseMenuLanguage(catalog.value);
     if (stored.cart.kind === "submitted") {
       return this.recoverSubmittedCheckout(
         config,

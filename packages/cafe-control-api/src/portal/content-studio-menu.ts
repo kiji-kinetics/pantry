@@ -1,9 +1,11 @@
-import type {
-  MenuDraftSnapshot,
-  MenuItem,
-  MenuSection,
+import {
+  parseMenuTranslationsJson,
+  type MenuDraftSnapshot,
+  type MenuItem,
+  type MenuSection,
 } from "@kiji-kinetics/menu-draft-crdt";
 import { isNonNegativeInteger, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import { isMenuLanguage, type MenuLanguage } from "@kiji-kinetics/std/language";
 
 export type MenuDraftReview = Readonly<{
   reviewId: string;
@@ -45,24 +47,40 @@ export function parseMenuSnapshot(value: unknown): MenuDraftSnapshot | null {
   ) {
     return null;
   }
+  const named = Object.hasOwn(value, "sourceLanguage");
+  if (named && !isMenuLanguage(value.sourceLanguage)) return null;
+  const languages = parseLanguages(value.languages);
+  const translations = parseMenuTranslationsJson(value.translations, ["title"]);
+  if (languages === null || translations === null) return null;
   const sections: MenuSection[] = [];
   for (const section of value.sections) {
+    const sectionTranslations = isRecord(section)
+      ? parseMenuTranslationsJson(section.translations, ["title"])
+      : null;
     if (
       !isRecord(section) ||
       typeof section.id !== "string" ||
       typeof section.title !== "string" ||
-      !isNonNegativeInteger(section.order)
+      !isNonNegativeInteger(section.order) ||
+      sectionTranslations === null
     )
       return null;
     sections.push({
       id: section.id,
       title: section.title,
       order: section.order,
+      ...(Object.hasOwn(section, "translations")
+        ? { translations: sectionTranslations }
+        : {}),
     });
   }
   const items: MenuItem[] = [];
   for (const item of value.items) {
+    const itemTranslations = isRecord(item)
+      ? parseMenuTranslationsJson(item.translations, ["displayName", "description"])
+      : null;
     if (
+      itemTranslations === null ||
       !isRecord(item) ||
       typeof item.id !== "string" ||
       typeof item.productId !== "string" ||
@@ -82,7 +100,30 @@ export function parseMenuSnapshot(value: unknown): MenuDraftSnapshot | null {
         sectionId: item.placement.sectionId,
         order: item.placement.order,
       },
+      ...(Object.hasOwn(item, "translations")
+        ? { translations: itemTranslations }
+        : {}),
     });
   }
-  return { title: value.title, sections, items };
+  // The key order of `MenuDraftDoc.read`, so that two reads compare as JSON.
+  return {
+    title: value.title,
+    ...(named && isMenuLanguage(value.sourceLanguage)
+      ? { sourceLanguage: value.sourceLanguage, languages }
+      : {}),
+    ...(Object.hasOwn(value, "translations") ? { translations } : {}),
+    sections,
+    items,
+  };
+}
+
+function parseLanguages(value: unknown): readonly MenuLanguage[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const languages: MenuLanguage[] = [];
+  for (const language of value) {
+    if (!isMenuLanguage(language)) return null;
+    languages.push(language);
+  }
+  return languages;
 }

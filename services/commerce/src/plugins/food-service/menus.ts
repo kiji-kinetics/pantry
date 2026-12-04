@@ -561,6 +561,13 @@ function buyerMenus(
         consumptionPlanId: plan.consumptionPlanId,
         consumptionPlanRevision: plan.revision,
         modifierGroups: groups,
+        ...(entry.name === undefined ? {} : { name: entry.name }),
+        ...(entry.description === undefined
+          ? {}
+          : { description: entry.description }),
+        ...(entry.translations === undefined
+          ? {}
+          : { translations: entry.translations }),
       });
     }
     if (entries.length === 0) continue;
@@ -573,8 +580,20 @@ function buyerMenus(
         sectionId: section.sectionId,
         name: section.name,
         position: section.position,
+        ...(section.translations === undefined
+          ? {}
+          : { translations: section.translations }),
       })),
       entries,
+      // Plan 103: every language in one catalog, so one cached catalog
+      // serves each buyer; the order page chooses the language.
+      ...(menu.sourceLanguage === undefined
+        ? {}
+        : {
+            sourceLanguage: menu.sourceLanguage,
+            languages: menu.languages ?? [],
+            translations: menu.translations ?? [],
+          }),
     });
   }
   return visible;

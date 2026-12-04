@@ -1,3 +1,8 @@
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
+import type {
+  CommerceMenuEntryTranslationV1,
+  CommerceMenuNameTranslationV1,
+} from "./menu-language.ts";
 import type {
   InventoryReplenishmentPolicy,
   InventoryRequirement,
@@ -128,11 +133,16 @@ export type MenuInput = Readonly<{
   validity: MenuValidity;
   sections: readonly MenuSectionInput[];
   entries: readonly MenuEntryInput[];
+  /** Plan 103: the language of the names, and the translation languages. */
+  sourceLanguage?: MenuLanguage;
+  languages?: readonly MenuLanguage[];
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type MenuSectionInput = Readonly<{
   sectionId: string;
   name: string;
   position: number;
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type MenuEntryInput = Readonly<{
   menuEntryId: string;
@@ -145,6 +155,10 @@ export type MenuEntryInput = Readonly<{
     modifierGroupId: string;
     revision: number;
   }>[];
+  /** Plan 103: the item's name and description on this menu. */
+  name?: string;
+  description?: string;
+  translations?: readonly CommerceMenuEntryTranslationV1[];
 }>;
 export type ManagePreparationTicketCommand = CommandBase &
   Readonly<{

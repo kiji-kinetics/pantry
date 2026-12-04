@@ -77,6 +77,7 @@ import {
   menuDraftRead,
   menuPriceProposal,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
+import { menuTranslationWrite } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/menu-translations";
 import {
   fileRead,
   fileSearch,
@@ -202,6 +203,7 @@ export const TOOLS = [
   productDescriptionDraftEdit,
   menuDraftRead,
   menuDraftEdit,
+  menuTranslationWrite,
   menuBoardRead,
   menuBoardEdit,
   menuBoardComment,

@@ -7,12 +7,20 @@ import type {
   CommerceAdminClient,
   CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
-import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
+import {
+  sourceTextCounts,
+  translationState,
+  type MenuDraftSnapshot,
+  type MenuTranslations,
+} from "@kiji-kinetics/menu-draft-crdt";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import { cafeMediaBaseFor } from "./media";
 import { productPhotos } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 
 export type CafeMenuDefinition = PublishMenuCommand["menu"];
 type MenuEntryInput = CafeMenuDefinition["entries"][number];
+type NameTranslation = NonNullable<CafeMenuDefinition["translations"]>[number];
+type EntryTranslation = NonNullable<MenuEntryInput["translations"]>[number];
 type PublishedMenu =
   CommerceStockSnapshot["foodService"]["resources"]["menus"][number];
 type Cafe = Readonly<{ salesChannelId: string; locationId: string }>;
@@ -31,6 +39,12 @@ type CafeMenuPlan =
       removedNames: readonly string[];
       /** The entries that the published menu does not have yet. */
       addedEntryIds: readonly string[];
+      /**
+       * Plan 103: for each translation language, how many texts a buyer
+       * reads in the source language, because a translation is missing or
+       * outdated. The publication does not stop for them.
+       */
+      sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
     }>
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "not_sellable"; items: readonly string[] }>;
@@ -55,12 +69,13 @@ export function planCafeMenu(
 ): CafeMenuPlan {
   if (draft.items.length === 0) return { kind: "empty" };
   const published = publishedCafeMenu(stock);
+  const languages = menuLanguages(draft);
   const entries: MenuEntryInput[] = [];
   const unsellable: string[] = [];
   for (const item of draft.items) {
     const entry = cafeMenuEntry(stock, cafe, item, published);
     if (entry === null) unsellable.push(item.displayName);
-    else entries.push(entry);
+    else entries.push(withItemText(entry, item, languages));
   }
   if (unsellable.length > 0) return { kind: "not_sellable", items: unsellable };
   const sectionIds = new Set(entries.map((entry) => entry.sectionId));
@@ -70,6 +85,7 @@ export function planCafeMenu(
       sectionId: section.id,
       name: section.title.trim().length > 0 ? section.title.trim() : "Menu",
       position,
+      ...nameTranslations(section.title, section.translations, languages),
     }));
   const offers = new Set(entries.map((entry) => entry.offerId));
   const publishedOffers = new Set(
@@ -86,6 +102,15 @@ export function planCafeMenu(
       validity: published?.validity ?? { kind: "always" },
       sections,
       entries,
+      ...(draft.sourceLanguage === null || draft.sourceLanguage === undefined
+        ? {}
+        : {
+            sourceLanguage: draft.sourceLanguage,
+            languages,
+            translations:
+              nameTranslations(draft.title, draft.translations, languages)
+                .translations ?? [],
+          }),
     },
     expectedMenuRevision: published?.revision,
     merchantRevision: stock.commerce.merchantRevision,
@@ -95,6 +120,94 @@ export function planCafeMenu(
     addedEntryIds: entries
       .filter((entry) => !publishedOffers.has(entry.offerId))
       .map((entry) => entry.menuEntryId),
+    sourceTextCounts: sourceTextCounts(draft),
+  };
+}
+
+/** The translation languages of a draft that names its source language. */
+function menuLanguages(draft: MenuDraftSnapshot): readonly MenuLanguage[] {
+  return draft.sourceLanguage === null || draft.sourceLanguage === undefined
+    ? []
+    : (draft.languages ?? []);
+}
+
+/**
+ * The translation of a field that a buyer may read: it translates the
+ * source text as it is now (Plan 103 D6). An old translation stays in the
+ * draft, and a buyer reads the source text.
+ */
+function currentTranslation<Field extends string>(
+  source: string,
+  translations: MenuTranslations<Field> | undefined,
+  language: MenuLanguage,
+  field: Field,
+): string | undefined {
+  const translation = translations?.[language]?.[field];
+  if (
+    translation === undefined ||
+    source.trim().length === 0 ||
+    translationState(source, translation) !== "current"
+  )
+    return undefined;
+  const text = translation.text.trim();
+  return text.length > 0 ? text : undefined;
+}
+
+function nameTranslations(
+  source: string,
+  translations: MenuTranslations<"title"> | undefined,
+  languages: readonly MenuLanguage[],
+): Readonly<{ translations?: readonly NameTranslation[] }> {
+  const names: NameTranslation[] = [];
+  for (const language of languages) {
+    const name = currentTranslation(source, translations, language, "title");
+    if (name !== undefined) names.push({ language, name });
+  }
+  return names.length === 0 ? {} : { translations: names };
+}
+
+/**
+ * The menu's own name and description of an item, with their current
+ * translations (Plan 103 D4). The order page shows them, as the boards do;
+ * an empty name leaves the product title, and an empty description the
+ * product description.
+ */
+function withItemText(
+  entry: MenuEntryInput,
+  item: MenuDraftSnapshot["items"][number],
+  languages: readonly MenuLanguage[],
+): MenuEntryInput {
+  const name = item.displayName.trim();
+  const description = item.description.trim();
+  const translations: EntryTranslation[] = [];
+  for (const language of languages) {
+    const translatedName = currentTranslation(
+      item.displayName,
+      item.translations,
+      language,
+      "displayName",
+    );
+    const translatedDescription = currentTranslation(
+      item.description,
+      item.translations,
+      language,
+      "description",
+    );
+    if (translatedName === undefined && translatedDescription === undefined)
+      continue;
+    translations.push({
+      language,
+      ...(translatedName === undefined ? {} : { name: translatedName }),
+      ...(translatedDescription === undefined
+        ? {}
+        : { description: translatedDescription }),
+    });
+  }
+  return {
+    ...entry,
+    ...(name.length === 0 ? {} : { name }),
+    ...(description.length === 0 ? {} : { description }),
+    ...(translations.length === 0 ? {} : { translations }),
   };
 }
 

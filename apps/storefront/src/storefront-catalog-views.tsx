@@ -93,7 +93,7 @@ export const storefrontCatalogViews = {
     state: Variant<StorefrontState, "catalog">,
     config: CafeConfiguration,
   ): React.ReactNode {
-    const selection = cafeSelection(state.context.catalog, config);
+    const selection = cafeSelection(state.context.catalog, config, this.cafeLanguage);
     const basket =
       state.context.basket.kind === "cafe"
         ? state.context.basket

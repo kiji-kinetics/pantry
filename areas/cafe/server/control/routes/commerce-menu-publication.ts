@@ -199,6 +199,7 @@ export async function handleCommerceMenuPublicationControlRoute(
       revision: (expectedMenuRevision ?? 0) + 1,
       entries: plan.menu.entries.length,
       documentRevision,
+      sourceTextCounts: plan.sourceTextCounts,
     },
   });
 }

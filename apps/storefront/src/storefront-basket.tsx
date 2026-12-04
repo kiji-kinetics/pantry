@@ -1,6 +1,8 @@
 import React from "react";
 import {
+  buyerMenuLanguages,
   commerceAddressNeedsState,
+  localizeBuyerMenu,
   type CommerceInternationalShippingCountry,
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
@@ -16,7 +18,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
 import { patisserieProduct, type PatisserieProductId } from "./patisserie.tsx";
-import type { Language } from "@kiji-kinetics/std/language";
+import type { Language, MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   BuyerBasket,
   BuyerContactDraft,
@@ -184,10 +186,16 @@ export class QuantityStepper extends React.PureComponent<QuantityStepperProps> {
   }
 }
 
+/**
+ * The café's items. With a `language`, each menu shows its names in that
+ * language where it has them (Plan 103); without one, the source names.
+ */
 export function cafeSelection(
-  catalog: CommerceBuyerCatalogV1,
+  source: CommerceBuyerCatalogV1,
   config: CafeConfiguration,
+  language?: Language,
 ): CafeSelectionResult {
+  const catalog = language === undefined ? source : localizedCatalog(source, language);
   if (config.storefrontId !== catalog.storefront.storefrontId) {
     return {
       ok: false,
@@ -207,6 +215,34 @@ export function cafeSelection(
   if (first === undefined)
     return { ok: false, message: "The café menu is not serving now. Check the shop’s hours and try again." };
   return { ok: true, value: { products: [first, ...products.slice(1)] } };
+}
+
+/** The catalog with each menu's names in `language` (Plan 103 D6). */
+function localizedCatalog(
+  catalog: CommerceBuyerCatalogV1,
+  language: Language,
+): CommerceBuyerCatalogV1 {
+  return {
+    ...catalog,
+    menus: catalog.menus.map((menu) => localizeBuyerMenu(menu, language)),
+  };
+}
+
+/**
+ * The languages of the shop's menus, each source language first; empty
+ * when no menu names its language. The order page then offers every
+ * language of its own buttons.
+ */
+export function cafeMenuLanguages(
+  catalog: CommerceBuyerCatalogV1,
+): readonly MenuLanguage[] {
+  const languages: MenuLanguage[] = [];
+  for (const menu of catalog.menus) {
+    for (const language of buyerMenuLanguages(menu)) {
+      if (!languages.includes(language)) languages.push(language);
+    }
+  }
+  return languages;
 }
 
 type PublishedMenuSection = Readonly<{
@@ -254,8 +290,9 @@ export function publishedMenuSections(
 }
 
 /**
- * Every item of a shop's published menus, in menu order. An item shows its
- * listing's title, description and first image.
+ * Every item of a shop's published menus, in menu order. An item shows the
+ * menu's name and description of it (Plan 103 D4), or its listing's title
+ * and description on a menu that has none, and the listing's first image.
  */
 function publishedMenuProducts(
   catalog: CommerceBuyerCatalogV1,
@@ -280,7 +317,7 @@ function publishedMenuProducts(
 }
 
 function publishedMenuConfiguration(
-  entry: Readonly<{ menuEntryId: string }>,
+  entry: Readonly<{ menuEntryId: string; name?: string; description?: string }>,
   listing: CommerceBuyerCatalogListingV1,
 ): CafeProductConfiguration {
   const image = listing.media.find((item) => item.kind === "image");
@@ -292,8 +329,8 @@ function publishedMenuConfiguration(
     imageAlt: image?.altText ?? "",
     preparation: "unstated",
     copy: {
-      title: listing.title,
-      description: listing.description,
+      title: entry.name ?? listing.title,
+      description: entry.description ?? listing.description,
       allergens: "",
     },
   };
@@ -941,12 +978,18 @@ export function menuLineItem(
     };
   const listing = uniqueListing(catalog.listings, line.variantId);
   if (listing !== undefined) {
+    const entry = localizedCatalog(catalog, language)
+      .menus.flatMap((menu) => menu.entries)
+      .find((candidate) => candidate.menuEntryId === line.menuEntryId);
     const item = publishedMenuConfiguration(
-      { menuEntryId: line.menuEntryId },
+      {
+        menuEntryId: line.menuEntryId,
+        ...(entry?.name === undefined ? {} : { name: entry.name }),
+      },
       listing,
     );
     return {
-      title: listing.title,
+      title: item.copy?.title ?? listing.title,
       imageUrl: item.imageUrl,
       preparation: item.preparation,
     };

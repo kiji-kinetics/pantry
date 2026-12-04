@@ -27,6 +27,12 @@ import type {
 import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
 import {
+  menuEntryTranslationsSchema,
+  menuLanguageSchema,
+  menuLanguagesSchema,
+  menuNameTranslationsSchema,
+} from "./menu-translations.ts";
+import {
   ImmutableArray,
   ReadonlyOpenObject,
   wireRecordParser,
@@ -264,6 +270,7 @@ const menuSectionInputSchema = ReadonlyOpenObject({
   sectionId: text,
   name: text,
   position: NonNegativeInteger,
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuSectionInput = Static<typeof menuSectionInputSchema>;
 
@@ -280,6 +287,13 @@ const menuEntryInputSchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroupRevisions: ImmutableArray(modifierGroupReferenceSchema),
+  /**
+   * Plan 103: the item's name and description on this menu, in the menu's
+   * source language. Without them a buyer sees the product's title.
+   */
+  name: Type.Optional(text),
+  description: Type.Optional(Type.String()),
+  translations: Type.Optional(menuEntryTranslationsSchema),
 });
 export type MenuEntryInput = Static<typeof menuEntryInputSchema>;
 
@@ -291,6 +305,10 @@ const menuInputSchema = ReadonlyOpenObject({
   validity: menuValiditySchema,
   sections: ImmutableArray(menuSectionInputSchema),
   entries: ImmutableArray(menuEntryInputSchema),
+  /** Plan 103: the language of the names, and the translation languages. */
+  sourceLanguage: Type.Optional(menuLanguageSchema),
+  languages: Type.Optional(menuLanguagesSchema),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuInput = Static<typeof menuInputSchema>;
 
@@ -471,6 +489,7 @@ const menuResourceSchema = namedResource<Menu>(
         position: NonNegativeInteger,
         menuId: text,
         revision: PositiveInteger,
+        translations: Type.Optional(menuNameTranslationsSchema),
       }),
     ),
     entries: ImmutableArray(
@@ -484,6 +503,9 @@ const menuResourceSchema = namedResource<Menu>(
         modifierGroupRevisions: ImmutableArray(modifierGroupReferenceSchema),
         revision: PositiveInteger,
         lifecycle: activeOrInactive,
+        name: Type.Optional(text),
+        description: Type.Optional(Type.String()),
+        translations: Type.Optional(menuEntryTranslationsSchema),
       }),
     ),
     lifecycle: Type.Union([
@@ -497,6 +519,9 @@ const menuResourceSchema = namedResource<Menu>(
         archivedAt: timestampSchema,
       }),
     ]),
+    sourceLanguage: Type.Optional(menuLanguageSchema),
+    languages: Type.Optional(menuLanguagesSchema),
+    translations: Type.Optional(menuNameTranslationsSchema),
   }),
 );
 

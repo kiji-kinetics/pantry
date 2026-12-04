@@ -59,7 +59,7 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe" || current.context.basket.kind !== "cafe")
       return;
-    const selection = cafeSelection(current.context.catalog, config);
+    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
     if (!selection.ok) {
       this.setState({
         ...current,

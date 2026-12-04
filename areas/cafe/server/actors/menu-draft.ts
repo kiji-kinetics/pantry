@@ -8,6 +8,7 @@ import {
   type MenuDraftStateVector,
   type MenuDraftUpdate,
   type MenuPresenceSelection,
+  type MenuTranslationWrite,
 } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftServerMessage,
@@ -75,7 +76,12 @@ export type MenuDraftEdit =
       sectionId: string;
       order: number;
     }>
-  | Readonly<{ kind: "remove_item"; itemId: string }>;
+  | Readonly<{ kind: "remove_item"; itemId: string }>
+  /** Plan 103: translations that Sous Chef wrote; it never changes a source text. */
+  | Readonly<{
+      kind: "write_translations";
+      translations: readonly MenuTranslationWrite[];
+    }>;
 
 export type MenuDraftAgentEdit = Readonly<{
   agent: CollaborationAgent;
@@ -364,6 +370,7 @@ function menuEditTarget(edit: MenuDraftEdit): string {
   switch (edit.kind) {
     case "rename_menu":
     case "add_section":
+    case "write_translations":
       return "menu";
     case "add_item":
       return edit.sectionId;
@@ -449,6 +456,8 @@ function menuEditUpdate(
       });
     case "remove_item":
       return document.deleteItem(edit.itemId);
+    case "write_translations":
+      return document.translate(edit.translations, "agent");
     default:
       return assertNever(edit);
   }

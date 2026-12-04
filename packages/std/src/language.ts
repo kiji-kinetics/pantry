@@ -42,6 +42,45 @@ export function intlLocale(language: Language, deviceLocale?: string): string {
     : "en";
 }
 
+/*
+ * The languages of a shop's menu content (Plan 103): the menu, its sections,
+ * its items and the text of its boards. The list is separate from the Portal
+ * languages: a menu language needs only the order page's own interface text,
+ * not the whole Portal.
+ */
+export const MENU_LANGUAGES = ["en", "ja"] as const;
+
+export type MenuLanguage = (typeof MENU_LANGUAGES)[number];
+
+/** A menu has one source language and at most this many translations. */
+export const MENU_TRANSLATION_LIMIT = 3;
+
+/** The name of each menu language in its own script. */
+export const MENU_LANGUAGE_NAMES: Readonly<Record<MenuLanguage, string>> = {
+  en: "English",
+  ja: "日本語",
+};
+
+export function isMenuLanguage(raw: unknown): raw is MenuLanguage {
+  return MENU_LANGUAGES.some((language) => language === raw);
+}
+
+/**
+ * The first of a browser's locales (`navigator.languages`, best first) that
+ * names one of `available`, or undefined.
+ */
+export function menuLanguageFromLocales(
+  locales: readonly string[],
+  available: readonly MenuLanguage[],
+): MenuLanguage | undefined {
+  for (const locale of locales) {
+    const base = locale.toLowerCase().split("-")[0];
+    const match = available.find((language) => language === base);
+    if (match !== undefined) return match;
+  }
+  return undefined;
+}
+
 /** A message catalogue: one complete object for each language. */
 export type Messages<T> = Readonly<Record<Language, T>>;
 

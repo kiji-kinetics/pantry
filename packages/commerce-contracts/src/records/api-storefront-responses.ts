@@ -45,6 +45,12 @@ import {
   type CheckoutStoredValue,
 } from "./commerce-records.ts";
 import {
+  menuEntryTranslationsSchema,
+  menuLanguageSchema,
+  menuLanguagesSchema,
+  menuNameTranslationsSchema,
+} from "./menu-translations.ts";
+import {
   Absent,
   ImmutableArray,
   ReadonlyOpenObject,
@@ -149,6 +155,14 @@ const buyerMenuEntrySchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroups: ImmutableArray(buyerModifierGroupSchema),
+  /**
+   * Plan 103: the menu's name and description of the item, with their
+   * translations. An engine before Plan 103, or a menu published before it,
+   * sends none; a buyer then sees the product's title.
+   */
+  name: Type.Optional(displayText),
+  description: Type.Optional(displayText),
+  translations: Type.Optional(menuEntryTranslationsSchema),
 });
 
 const buyerMenuSchema = ReadonlyOpenObject({
@@ -167,9 +181,14 @@ const buyerMenuSchema = ReadonlyOpenObject({
       sectionId: text,
       name: displayText,
       position: NonNegativeInteger,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   ),
   entries: ImmutableArray(buyerMenuEntrySchema),
+  /** Plan 103: absent for a menu in one language. */
+  sourceLanguage: Type.Optional(menuLanguageSchema),
+  languages: Type.Optional(menuLanguagesSchema),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 
 const catalogStorefront = {
