@@ -191,6 +191,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 100    | A plan      | [plan-100-kiji-rename.md](../plan-100-kiji-rename.md)                                                                     |        0 |
 | Plan 101    | A plan      | [plan-101-portal-languages.md](../plan-101-portal-languages.md)                                                           |        9 |
 | Plan 104    | A plan      | [plan-104-order-ahead.md](../plan-104-order-ahead.md)                                                                     |       22 |
+| Plan 105    | A plan      | [plan-105-google-maps-agent.md](../plan-105-google-maps-agent.md)                                                         |       19 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |
