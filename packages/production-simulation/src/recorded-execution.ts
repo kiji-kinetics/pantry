@@ -1173,7 +1173,7 @@ function recordedExecutionAdapter(
 
     dispose(cellId) {
       cells.delete(cellId);
-      return Promise.resolve();
+      return Promise.resolve(ok(null));
     },
   };
 
@@ -1388,7 +1388,7 @@ export async function runRecordedSchedule(
         Promise.resolve(
           err({ code: "unknown_cell", detail: "Scenario has no cells" }),
         ),
-      dispose: () => Promise.resolve(),
+      dispose: () => Promise.resolve(ok(null)),
     } satisfies ExecutionAdapter);
 
   try {

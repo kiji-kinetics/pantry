@@ -1028,8 +1028,15 @@ export function cellAdapter(
     },
 
     async dispose(cell) {
-      if (!cells.delete(cell)) return;
-      await exchange({ op: "dispose", cell }, "disposed", "unresponsive");
+      if (!cells.has(cell)) return ok(null);
+      const closed = await exchange(
+        { op: "dispose", cell },
+        "disposed",
+        "unresponsive",
+      );
+      if (!closed.ok) return closed;
+      cells.delete(cell);
+      return ok(null);
     },
   };
 }

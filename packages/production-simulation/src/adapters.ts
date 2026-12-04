@@ -125,6 +125,9 @@ export type ExecutionAdapter = Readonly<{
       ExecutionFailure
     >
   >;
-  /** Releases the cell's runtime. Its saved checkpoints are unaffected. */
-  dispose(cell: CellId): Promise<void>;
+  /**
+   * Releases the cell's runtime. Its saved checkpoints are unaffected. A
+   * cell that is not open is released. A failure leaves the cell open.
+   */
+  dispose(cell: CellId): Promise<Result<null, ExecutionFailure>>;
 }>;

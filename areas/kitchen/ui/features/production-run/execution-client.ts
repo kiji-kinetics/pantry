@@ -83,7 +83,11 @@ type WorkerLifetime =
   | Readonly<{ kind: "active"; error?: never }>
   | Readonly<{ kind: "closed"; error: Error }>;
 
-/** Serial delivery prevents asynchronous host commands from sharing a turn. */
+/**
+ * One request at a time to the worker. The host has its own queue; this one
+ * also orders the jobs, and keeps the artifact transfer of a host request
+ * next to it.
+ */
 class WorkerConnection implements ExecutionWorker {
   readonly manifest: ExecutionManifest;
   readonly artifacts: RunArtifactStore;
@@ -92,7 +96,6 @@ class WorkerConnection implements ExecutionWorker {
   private lifetime: WorkerLifetime = { kind: "active" };
   private sequence = 0;
   private tail: Promise<void> = Promise.resolve();
-  private admission: "empty" | "begun" = "empty";
 
   constructor(manifest: ExecutionManifest, artifacts: RunArtifactStore) {
     this.manifest = manifest;
@@ -169,8 +172,11 @@ class WorkerConnection implements ExecutionWorker {
     return reply;
   }
 
+  /**
+   * Stores each artifact that the host offers. The host answers in each state
+   * of its session (Refactor 18, step 3), so the client keeps no copy of it.
+   */
   private async drainArtifacts(): Promise<void> {
-    if (this.admission === "empty") return;
     let acknowledged: string | null = null;
     for (;;) {
       const reply = await this.exchange({ kind: "artifact", acknowledged });
@@ -186,10 +192,10 @@ class WorkerConnection implements ExecutionWorker {
   private async execute(
     request: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
+    // Before the boot no host answers.
+    if (request.kind === "boot") return this.exchange(request);
     await this.drainArtifacts();
     const reply = await this.exchange(request);
-    if (isRecord(reply) && reply.kind === "began") this.admission = "begun";
-    if (isRecord(reply) && reply.kind === "disposed") this.admission = "empty";
     if (isRecord(reply) && reply.kind === "refused") return reply;
     await this.drainArtifacts();
     return reply;

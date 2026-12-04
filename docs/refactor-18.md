@@ -2,8 +2,8 @@
 
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
-D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 and 2 are done and
-on `dev` since 2026-12-04. They are not released. The [order](#order) of the
+D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1, 2 and 3 are done
+and on `dev` since 2026-12-04. They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04, and the decisions D7 and D8 are open.
 
 The findings come from a read-only review of the simulation code on `dev` at
@@ -352,7 +352,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | ----------- | -------- |
 | 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2          | Done     |
 | 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3          | Done     |
-| 2     | 3    | One host session                                                   | F3                      | 2–3 days | —           | Proposed |
+| 2     | 3    | One host session                                                   | F3                      | 2–3 days | —           | Done     |
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1          | Proposed |
 | 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days   | —           | Proposed |
 | 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days   | D8          | Proposed |
@@ -476,6 +476,10 @@ Done on 2026-12-04 ([evidence](evidence/refactor-18/step-2.md)):
 
 Done when: a journey makes the host fail and then disposes it, and no cell stays
 open.
+
+As built (2026-12-04, [evidence](evidence/refactor-18/step-3.md)): `Session` has
+three states, empty, live and faulted. "Busy" is the queue of the host, not a
+state. The journey `host-session` covers each refusal that the session adds.
 
 ### Step 4 — An exit for a failed recovery (F4)
 
@@ -854,7 +858,9 @@ not:
   at the run time is refused with `boundary_unsettled`.
 - **Step 2:** a pause right after a start is taken at once, and a run that stops at
   its limit right after a start saves. A past observation shows a changeover task.
-- **Step 3:** a faulted host accepts `dispose`.
+- **Step 3:** a faulted host accepts `dispose` and closes its cells. A refused
+  `begin` leaves no cell open. Requests that arrive together run one at a time. A
+  full artifact queue is a refusal, not a physics fault.
 - **Step 4:** as D1 decides.
 - **Step 5:** Stop shows at once after Run. A job that times out starts a new
   engine for the next job. A file candidate cannot open during a run. The page

@@ -168,7 +168,6 @@ class FileExecutionHost {
   #engine;
   #module;
   #artifacts;
-  #began = false;
   #busy = false;
   #advances;
   manifest;
@@ -272,14 +271,10 @@ class FileExecutionHost {
       throw new Error("An execution request is already in progress.");
     this.#busy = true;
     try {
-      if (this.#began && request.kind !== "dispose") await this.#drain();
+      // The host answers `artifact` in each state of its session.
+      if (request.kind !== "dispose") await this.#drain();
       const reply = await this.#host.handle(request);
-      if (reply.kind === "disposed") {
-        this.#began = false;
-        return reply;
-      }
-      if (reply.kind === "began") this.#began = true;
-      if (this.#began) await this.#drain();
+      if (reply.kind !== "disposed") await this.#drain();
       return reply;
     } finally {
       this.#busy = false;

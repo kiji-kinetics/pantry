@@ -123,6 +123,17 @@ values come from a vendor simulation file, so they are not a rating.
   takes the controller's export there: the same step with the operation loaded
   (`loadedCell`). The save reads as `running` from that checkpoint, and the restored
   controller names it as the predecessor of the next segment.
+- An execution host (`execution-host.ts`) holds one session (`host-session.ts`):
+  `empty`, `live` or `faulted`. `sessionStep` is the one function that takes a session
+  and a request. The host runs one request at a time in the order of arrival, on any
+  transport. `dispose` and `artifact` are valid in each state. A fault ends the run:
+  each later request except those two refuses with `host_faulted` and the fault, and
+  `dispose` closes the cells. A cell that does not close stays named
+  (`cells_not_closed`) until a later `dispose` closes it. A refused `begin` closes each
+  cell that it opened.
+- A recording pack that the artifact queue cannot take waits in the host. The drive
+  hands the run back, and the next drive or save refuses with `recording_queue_limit`
+  until the caller stores the queue. It is not a physics fault.
 - A failed operation holds the cell. The cell refuses new work until an explicit
   `recover` command, which ends with the `recovered` outcome. A recovery records the
   events `carrier-removed` and `recovery-completed`.
