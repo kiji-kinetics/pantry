@@ -8,7 +8,10 @@ import {
   type ShopHours,
   type ShopHoursView,
 } from "@kiji-kinetics/control-api";
-import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
+import {
+  ControlApiError,
+  refusalMessage,
+} from "@kiji-kinetics/control/portal/control-client";
 import {
   Button,
   SegmentedChoice,
@@ -80,11 +83,18 @@ function tagText(messages: Messages, day: ShopDay): string | null {
   return day.reason.length > 0 ? day.reason : messages.specialDay;
 }
 
+/**
+ * Why a save failed. A person without the right gets the page's own text; any
+ * other refusal (the example shop, hours that the server refuses) gives the
+ * server's text, because "try again" does not help there.
+ */
 function saveRefusal(messages: Messages, error: unknown): string {
-  return error instanceof ControlApiError &&
+  if (
+    error instanceof ControlApiError &&
     (error.status === 403 || error.status === 404)
-    ? messages.saveRefused
-    : messages.saveFailed;
+  )
+    return messages.saveRefused;
+  return refusalMessage(error) ?? messages.saveFailed;
 }
 
 export function ShopHoursRoute(

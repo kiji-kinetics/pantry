@@ -19,6 +19,7 @@ import {
   ControlApiError,
   controlMutation,
   controlRead,
+  refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -199,9 +200,5 @@ export function refusalText(
   error: unknown,
   general = BAKES_MESSAGES[portalLanguage()].notSavedTryAgain,
 ): string {
-  return error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.message === "string"
-    ? error.details.message
-    : general;
+  return refusalMessage(error) ?? general;
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import type { ReviewCapture } from "@kiji-kinetics/control-api";
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import { refusalMessage } from "@kiji-kinetics/control/portal/control-client";
 
 import {
   cancelDialog,
@@ -247,14 +248,5 @@ function ProposalFooter(
 
 /** The words of a refused proposal: the Platform's own sentence, if it gave one. */
 function proposalFailure(text: OrdersText, error: unknown): string {
-  const details =
-    error instanceof Error && "details" in error ? error.details : null;
-  if (
-    typeof details === "object" &&
-    details !== null &&
-    "message" in details &&
-    typeof details.message === "string"
-  )
-    return details.message;
-  return text.notSent;
+  return refusalMessage(error) ?? text.notSent;
 }

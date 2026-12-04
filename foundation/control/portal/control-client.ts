@@ -210,6 +210,16 @@ export function controlRefusal(
     : null;
 }
 
+/** The Platform's own sentence for a refused request, or null without one. */
+export function refusalMessage(error: unknown): string | null {
+  return error instanceof ControlApiError &&
+    isRecord(error.details) &&
+    typeof error.details.message === "string" &&
+    error.details.message.length > 0
+    ? error.details.message
+    : null;
+}
+
 /** The outcome of a control request as a value, for a page that reads it itself. */
 export type ControlAnswer = Readonly<{
   /** Pantry accepted the request. */

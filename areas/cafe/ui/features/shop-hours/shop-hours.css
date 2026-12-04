@@ -148,7 +148,7 @@
 }
 
 .shop-hours-days button[aria-pressed="true"] {
-  background: var(--pantry-hairline);
+  box-shadow: inset 0 0 0 2px var(--pantry-primary);
   font-weight: 600;
 }
 
