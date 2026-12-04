@@ -538,7 +538,11 @@ function scoreTool(
 ) {
   const name = tool.name.toLowerCase();
   const text = `${name} ${tool.description.toLowerCase()}`;
-  let score = name === query ? 1000 : name.includes(query) ? 100 : 0;
+  // A query can name several tools: each named tool comes before a tool
+  // whose description only repeats the words of the names.
+  const named = query.split(/[\s,]+/u).includes(name);
+  let score =
+    name === query ? 1000 : named ? 500 : name.includes(query) ? 100 : 0;
   for (const word of words) if (text.includes(word)) score += 1;
   return { tool, score };
 }
