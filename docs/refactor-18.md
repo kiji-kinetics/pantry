@@ -2,8 +2,8 @@
 
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
-D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1, 2 and 3 are done
-and on `dev` since 2026-12-04, and step 4 is done. They are not released. The [order](#order) of the
+D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 are done
+and on `dev` since 2026-12-04, and step 5A is done. They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -356,7 +356,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days  | D3          | Done     |
 | 2     | 3    | One host session                                                   | F3                      | 2–3 days  | —           | Done     |
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done     |
-| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Proposed |
+| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done     |
 | 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Proposed |
 | 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Proposed |
@@ -524,6 +524,15 @@ the planner, so 5B runs as written. The job does not depend on the planner.
 
 Done when: a browser journey presses Run and sees Stop before the first progress
 message. A journey with a hung worker starts the next job on a new worker.
+
+As built for 5A (2026-12-04, [evidence](evidence/refactor-18/step-5a.md)): each
+job names its owner, and `stop(owner)` ends only the job of that owner. A view
+gives its job back when it closes, starts a new import, unmounts, or when the
+production page replaces it. The route stops only its own production run. A job
+past its limit ends the worker that it waits on: the engine worker, the start
+of one, or the worker of an older appliance bundle. The journey
+`engine-jobs-browser` makes a worker stop answering, and the next job runs on a
+new worker.
 
 ### Step 6 — The production session as activity and review (F13)
 
@@ -918,9 +927,12 @@ not:
 - **Step 4:** a failed recovery gives back its human and its shelf place, and a
   person can start it again while the carrier is in the cell. A recovery that
   fails after the carrier left the cell still has no exit (see Deferred).
-- **Step 5:** Stop shows at once after Run. A job that times out starts a new
-  engine for the next job. A file candidate cannot open during a run. The page
-  warns before a reload during a run.
+- **Step 5A:** a job past its limit ends its worker, and the next job starts on
+  a new worker. A view stops only its own job. A new import in the replay view
+  ends the robot rehearsal of that view. Stop also ends the worker of an older
+  appliance bundle.
+- **Step 5B:** Stop shows at once after Run. A file candidate cannot open during
+  a run. The page warns before a reload during a run.
 - **Step 7:** a control that the page cannot apply gives a message. An expired
   proposal goes away.
 - **Step 8:** a new recipe starts a new run in every recipe view.

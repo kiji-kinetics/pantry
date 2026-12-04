@@ -224,9 +224,12 @@ function readArtifactTransfer(raw: unknown) {
 
 /**
  * Starts the worker of the execution bundle that this Portal pins, after a
- * check of each of its files.
+ * check of each of its files. An abort ends the worker that the start made,
+ * for example one that does not answer its boot.
  */
-export async function openExecutionWorker(): Promise<Opened> {
+export async function openExecutionWorker(
+  signal?: AbortSignal,
+): Promise<Opened> {
   const pinned = await parseExecutionManifest(PRODUCTION_EXECUTION_MANIFEST);
   if (!pinned.ok) return pinned;
   const manifest = pinned.value;
@@ -259,12 +262,16 @@ export async function openExecutionWorker(): Promise<Opened> {
     };
   }
   const worker = new WorkerConnection(resolved.value, artifacts);
+  const abandon = worker.terminate.bind(worker);
+  if (signal?.aborted === true) abandon();
+  signal?.addEventListener("abort", abandon, { once: true });
   const booted = await worker.request({
     kind: "boot",
     manifest: resolved.value,
     runtimeUrl: `${ROOT}/bundles/${resolved.value.runtime.id}`,
     files: Object.fromEntries(kept),
   });
+  signal?.removeEventListener("abort", abandon);
   if (!isRecord(booted) || booted.kind !== "booted") {
     worker.terminate();
     return { ok: false, error: { code: "worker_not_started", detail: booted } };

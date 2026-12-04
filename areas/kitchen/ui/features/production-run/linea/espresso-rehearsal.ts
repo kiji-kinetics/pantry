@@ -122,6 +122,8 @@ const recordingLink = download;
 let downloadUrl: string | null = null;
 let state: State = { kind: "ready", session: { kind: "fresh" } };
 const job = new EngineJobs();
+/** The one view of this page that runs jobs. */
+const page = Object.freeze({ view: "espresso rehearsal" });
 const runId = `espresso-${crypto.randomUUID()}`;
 let attempt = 0;
 const visual = new EspressoScene(element("view"), machine.model);
@@ -195,7 +197,12 @@ function progress(progress: JobProgress): void {
 }
 function beginRequest(request: ApplianceRequest): void {
   try {
-    job.beginAppliance(request, { prepared, completed, failed, progress });
+    job.beginAppliance(page, request, {
+      prepared,
+      completed,
+      failed,
+      progress,
+    });
   } catch (error) {
     failed(
       error instanceof Error

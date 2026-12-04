@@ -446,6 +446,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.attachedFile = null;
     this.attachmentGeneration++;
     this.stopBrowserPhysics();
+    this.browserPhysics.dispose();
     this.generation++;
     this.stopFrame();
     this.sceneController.dispose();
@@ -2279,7 +2280,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     if (running) {
       this.browserRunGeneration++;
       this.browserProduction.stop();
-      this.browserPhysics.stop();
       this.finishSurfaceSimulation(
         this.simulationRejected(
           "stale_surface",
@@ -2448,12 +2448,12 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       this.simulationRejected("simulation_failed", message),
     );
   }
+  // Stops the page's browser production run. The job of another view, such
+  // as the robot comparison, belongs to that view (Refactor 18, step 5A).
   private stopBrowserPhysics(): void {
     this.browserRunGeneration++;
-    const wasRunning =
-      this.browserPhysics.running || this.browserProduction.running;
+    const wasRunning = this.browserProduction.running;
     this.browserProduction.stop();
-    this.browserPhysics.stop();
     if (this.mounted)
       this.setState(applySimulatorBrowserStop.bind(null, wasRunning));
     this.finishSurfaceSimulation(

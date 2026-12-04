@@ -386,7 +386,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 33
+- Folders: 34
+  - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
   - `areas/kitchen/server/agent-tools/bakery/`

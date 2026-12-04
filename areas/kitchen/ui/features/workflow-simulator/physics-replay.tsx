@@ -407,6 +407,9 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   componentDidUpdate(previous: Props): void {
     if (this.props.workspace.kind === "production") {
+      // The production page replaces this view: its robot job ends.
+      if (previous.workspace.kind !== "production")
+        this.props.robotRunner.stop(this);
       this.disposeScene();
       return;
     }
@@ -416,7 +419,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
       this.heading.current?.focus();
       void this.mountScene();
     } else if (!this.props.view.open && previous.view.open) {
-      this.importGeneration++;
+      this.replaceImport();
       this.disposeScene();
       this.setState({
         importing: { kind: "idle" },
@@ -446,9 +449,18 @@ export class PhysicsReplay extends React.Component<Props, State> {
   componentWillUnmount(): void {
     this.mounted = false;
     this.unsubscribeTime?.();
-    this.importGeneration++;
+    this.replaceImport();
     this.disposeScene();
     this.sceneHost.dispose();
+  }
+
+  /**
+   * A new import, a closed view or an unmount replaces the import of this
+   * view, and ends its robot job (Refactor 18, step 5A).
+   */
+  private replaceImport(): number {
+    this.props.robotRunner.stop(this);
+    return ++this.importGeneration;
   }
 
   private disposeScene(): void {
@@ -582,7 +594,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
   ): Promise<void> {
     if (this.props.robotRunner.running) return;
     this.props.actions.pause();
-    const generation = ++this.importGeneration;
+    const generation = this.replaceImport();
     const shortName = spannerRobotShortLabel(robot);
     const text = replayText();
     this.setState({
@@ -597,6 +609,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     });
     try {
       const result = await this.props.robotRunner.execute(
+        this,
         {
           kind: "selection",
           robot,
@@ -658,7 +671,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
 
   private async readFile(text: Promise<string>): Promise<void> {
     this.props.actions.pause();
-    const generation = ++this.importGeneration;
+    const generation = this.replaceImport();
     this.setState({
       importing: { kind: "reading" },
       rehearsing: { kind: "idle" },
@@ -706,7 +719,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     const document = this.props.view.document;
     if (document.kind !== "ready") return;
     this.props.actions.pause();
-    const generation = ++this.importGeneration;
+    const generation = this.replaceImport();
     this.setState({ rehearsing: { kind: "reading" } });
     const message = await this.props.actions.rehearse(document.recording);
     if (!this.mounted || generation !== this.importGeneration) return;

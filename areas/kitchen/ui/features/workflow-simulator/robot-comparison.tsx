@@ -242,7 +242,7 @@ export class RobotComparison extends React.Component<Props, State> {
 
   private cancel(): void {
     this.generation++;
-    if (this.state.progress.kind === "running") this.props.runner.stop();
+    this.props.runner.stop(this);
   }
 
   private stop(): void {
@@ -391,6 +391,7 @@ export class RobotComparison extends React.Component<Props, State> {
             },
           });
           const result = await this.props.runner.execute(
+            this,
             { kind: "selection", robot, cell, task, scenario, ingredients },
             this.prepared.bind(this, robot, task, scenario, ingredients),
             this.progress.bind(this),

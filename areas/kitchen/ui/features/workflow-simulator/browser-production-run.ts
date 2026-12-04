@@ -87,8 +87,9 @@ type Execution = {
   review: string | null;
 };
 
-// The route owns this runner and the shared physics job. The production
-// scheduler chooses each native operation; only committed results survive Stop.
+// The route owns this runner. The runner owns its physics jobs, and its Stop
+// ends only them. The production scheduler chooses each native operation;
+// only committed results survive Stop.
 export class BrowserProductionRun {
   private active: Execution | null = null;
   private readonly physics: Physics;
@@ -116,7 +117,7 @@ export class BrowserProductionRun {
   stop(): void {
     if (!this.running) return;
     this.active = null;
-    this.physics.stop();
+    this.physics.stop(this);
   }
 
   private async advance(execution: Execution): Promise<void> {
@@ -162,6 +163,7 @@ export class BrowserProductionRun {
         if (execution.review !== null && execution.review !== operation.id)
           throw new Error(browserText().differentStep);
         const outcome = await this.physics.execute(
+          this,
           next.task,
           this.prepared.bind(this, execution, operation),
           execution.handlers.progress.bind(null, operation.id),
