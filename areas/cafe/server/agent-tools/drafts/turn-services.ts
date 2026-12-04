@@ -7,6 +7,7 @@ import {
   editMenuDraftForEmbeddedHarness,
   readMenuBoardsForEmbeddedHarness,
   readMenuDraftForEmbeddedHarness,
+  translateMenuBoardForEmbeddedHarness,
 } from "./handlers";
 
 /**
@@ -20,6 +21,7 @@ export function menuToolServices(turn: ToolTurnContext) {
     editMenuDraft: tool(editMenuDraftForEmbeddedHarness),
     readMenuBoards: tool(readMenuBoardsForEmbeddedHarness),
     editMenuBoard: tool(editMenuBoardForEmbeddedHarness),
+    translateMenuBoard: tool(translateMenuBoardForEmbeddedHarness),
     createMenuBoard: tool(createMenuBoardForEmbeddedHarness),
     archiveMenuBoard: tool(archiveMenuBoardForEmbeddedHarness),
   };

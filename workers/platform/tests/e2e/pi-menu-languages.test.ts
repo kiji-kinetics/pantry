@@ -260,17 +260,37 @@ async function respond(
       return openRouterToolCall(
         "menu_translation_write",
         {
+          boardId: null,
           translations: [
-            { target: "menu_title", id: null, language: "en", text: "Autumn menu" },
-            { target: "section_title", id: SECTION, language: "en", text: "Menu" },
+            {
+              target: "menu_title",
+              id: null,
+              prop: null,
+              language: "en",
+              text: "Autumn menu",
+            },
+            {
+              target: "section_title",
+              id: SECTION,
+              prop: null,
+              language: "en",
+              text: "Menu",
+            },
             ...ITEMS.flatMap((item) => [
-              { target: "item_name", id: item.id, language: "en", text: item.en },
+              {
+                target: "item_name",
+                id: item.id,
+                prop: null,
+                language: "en",
+                text: item.en,
+              },
               ...(item.description.length === 0
                 ? []
                 : [
                     {
                       target: "item_description",
                       id: item.id,
+                      prop: null,
                       language: "en",
                       text: item.enDescription,
                     },

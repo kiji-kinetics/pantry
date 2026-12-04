@@ -33,6 +33,7 @@ import {
   type MenuBoardStart,
   MENU_BOARD_PRODUCT_LOOKS,
   type MenuBoardProductLook,
+  type MenuBoardTranslationWrite,
 } from "@kiji-kinetics/menu-board-crdt";
 import type {
   MenuBoardEdit,
@@ -65,6 +66,16 @@ type MenuBoardReadTool = (
 
 type MenuBoardEditTool = (
   request: Readonly<{ boardId: string; edit: MenuBoardEdit }>,
+  operationId: string,
+  boundary: CatalogExecutionContext,
+) => Promise<PreparedEffect>;
+
+/** Plan 103 D10: translations of one board's text props, in one change. */
+type MenuBoardTranslateTool = (
+  request: Readonly<{
+    boardId: string;
+    translations: readonly MenuBoardTranslationWrite[];
+  }>,
   operationId: string,
   boundary: CatalogExecutionContext,
 ) => Promise<PreparedEffect>;
@@ -105,6 +116,7 @@ export type MenuToolServices = {
   readonly editMenuDraft: MenuDraftEditTool;
   readonly readMenuBoards: MenuBoardReadTool;
   readonly editMenuBoard: MenuBoardEditTool;
+  readonly translateMenuBoard: MenuBoardTranslateTool;
   readonly createMenuBoard: MenuBoardCreateTool;
   readonly archiveMenuBoard: MenuBoardArchiveTool;
   readonly proposeMenuPrice: MenuPriceProposal;
@@ -212,6 +224,7 @@ export const menuBoardRead = defineMenuTool({
     "Read the shop's menu boards, the Kiji Pantry screens on TVs and tablets: each board's draft (title, layout, elements and their frames), its documentRevision, its newest release and its screen count. " +
     "Give boardId null for every board; then archivedBoards lists the archived boards (boardId, title, archivedAt), which menu_board_archive can restore. The result lists the shop's images (mediaId and altText) for menu_board_edit add_image. It also lists the menu items: the items of the menu draft and every item on the published menu, also when the shop has no board, with each item's live price, wasPrice (the earlier price of a deal, or null) and availability, as the screens show them now. Use an item's itemId for menu_board_propose_price. " +
     "A board holds no price. Prices come from the shop's offers. " +
+    "When the menu has translation languages, each board's texts lists each text of its elements (elementId, prop, source) with its translation in each language: text, state (current, outdated or missing) and by (person or agent). To translate them, call menu_translation_write with the boardId. " +
     "The Portal names a board a menu: its page is Menus, with New menu, All menus and Deleted menus. When you write to a person, say menu for a board, and say menu items for the items of the café menu.",
   input: jsonSchema({
     type: "object",

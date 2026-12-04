@@ -2,8 +2,6 @@ import type {
   MenuBoardCommentThread,
   MenuBoardVersionSummary,
 } from "@kiji-kinetics/control-api";
-import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
-
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { MenuBoardRooms } from "./menu-boards";
@@ -78,7 +76,7 @@ async function runCommand(
         title: command.title,
         layout: command.layout,
         ...(command.start === undefined ? {} : { start: command.start }),
-        menu: menuSnapshot(parts.drafts),
+        menu: parts.drafts.currentDraft(),
         userId: command.userId,
         now,
       });
@@ -87,7 +85,7 @@ async function runCommand(
         boardId: command.boardId,
         documentRevision: command.documentRevision,
         expectedReleaseRevision: command.expectedReleaseRevision,
-        menu: menuSnapshot(parts.drafts),
+        menu: parts.drafts.currentDraft(),
         mediaBase: parts.mediaBase,
         userId: command.userId,
         now,
@@ -215,12 +213,4 @@ function threads(
   result: Result<readonly MenuBoardCommentThread[], MenuBoardEditError>,
 ): MenuBoardCommentsResult {
   return result.ok ? { ok: true, value: { threads: result.value } } : result;
-}
-
-/** The shop's menu draft, or an empty menu before anyone opened it. */
-function menuSnapshot(drafts: MenuDraftRooms): MenuDraftSnapshot {
-  const read = drafts.read();
-  return read.ok
-    ? read.value.draft
-    : { title: "Café menu", sections: [], items: [] };
 }

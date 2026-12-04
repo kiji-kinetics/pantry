@@ -149,6 +149,14 @@ export class MenuDraftRooms {
     }
   }
 
+  /** The shop's menu draft, or an empty menu before anyone opened it. */
+  currentDraft(): MenuDraftSnapshot {
+    const read = this.read();
+    return read.ok
+      ? read.value.draft
+      : { title: "Café menu", sections: [], items: [] };
+  }
+
   /**
    * An agent's change of the menu, in the room that people edit. Open pages
    * show it at once. A repeated operation applies one time.

@@ -208,6 +208,8 @@ export type MenuBoardEditError = Readonly<{
     | MenuBoardCommentError["code"]
     | "menu_board_version_missing"
     | "menu_board_version_invalid"
+    /** Plan 103: the language is not one of the menu's translation languages. */
+    | "menu_board_language_missing"
     | "organisation_placement_conflict"
     | "access_revoked"
     | "room_full"
