@@ -267,7 +267,7 @@ the agent's part of phase 2 (D8) is still open.
 | 5     | Stock: Ingredients & supplies, Purchasing, Production requests; the record pages                                                        | `areas/commerce/ui` (inventory, entity plane)                                       |
 | 6     | Inbox, Agents, Knowledge, Activity, Tests                                                                                               | `areas/inbox/ui`, `areas/brain/ui`, `areas/organisation/ui`                         |
 | 7     | The other Settings tabs: Integrations, Checkout, Counters, Vault, API keys, Webhooks, Jev, Billing, Access; sign-in, onboarding, errors | `areas/integrations/ui`, `areas/organisation/ui`, `surfaces/portal/ui`              |
-| 8     | Gantry: Simulator and Devices; the menu boards and the kitchen screen in the shop's language                                            | `areas/kitchen/ui/features/workflow-simulator`, `areas/devices/ui`, `areas/cafe/ui` |
+| 8     | Gantry: Simulator and Devices; the kitchen screen in the shop's language (the menu content and the boards moved to Plan 103)            | `areas/kitchen/ui/features/workflow-simulator`, `areas/devices/ui`, `areas/cafe/ui` |
 
 After phase 8, a ratchet (`pnpm lint:portal-text`) counts the English string
 literals in JSX outside a catalogue, as the other lints count debts, and
@@ -284,6 +284,8 @@ stops new ones.
   refused agent commands. Voice sentences that are spoken stay English.
 - A menu board shows the shop's content: its text and its prices
   (`formatMoneyMinorEnglish`) do not follow the Portal language.
+  [Plan 103](plan-103-menu-languages.md) owns the menu content in several
+  languages, for the order page and the screens.
 - The Simulator keeps worker names, equipment model names and the physics
   evidence in English. A canvas label keeps the language that was active when
   the scene drew it.
