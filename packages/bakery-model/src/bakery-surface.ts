@@ -1,5 +1,6 @@
 export {
   parseBakeryProductionControl,
+  type BakeryControlRefusal,
   type BakeryPersistentSurface,
   type BakeryProductionControl,
   type BakeryProductionReview,

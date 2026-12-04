@@ -1,6 +1,7 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { RECIPE_MESSAGES } from "./recipe-messages";
+import type { RunRefusal } from "./run-session";
 
 /*
  * The text of the persistent production workspace (`oven-workspace.tsx`)
@@ -43,6 +44,23 @@ const OVEN_MESSAGES = defineMessages({
       `Chat proposed fault recovery for ${appliance} (review ${review}).`,
     chatProposalFailed: "Could not prepare chat recovery proposal.",
     proposalNotApplied: "The production proposal could not be applied.",
+    runRefusal: {
+      "not-started": "The run has not started.",
+      failed: "The run failed. Start it again.",
+      running: "Pause the run before this control.",
+      "not-running": "The run is not running.",
+      "not-paused": "The run is not paused.",
+      commanding:
+        "The page is applying another change. Confirm again when it ends.",
+      saving: "The page is saving the run. Confirm again when the save ends.",
+      history: "The page shows the run history. Return to the live run first.",
+      replay:
+        "The page runs the saved inputs again. Confirm again when the replay ends.",
+      stale: "The run changed. Prepare a new proposal.",
+    } satisfies Record<RunRefusal, string>,
+    restoring: "Restoring the appliance from its checkpoint…",
+    noFault: (appliance: string) => `${appliance} has no fault to restore.`,
+    faultNeedsRun: "Start the run before you simulate an appliance fault.",
     runStatus: (status: string) => `Run status: ${status}.`,
     pausing: "Pausing at a committed physics boundary…",
     notAtBoundary:
@@ -182,6 +200,24 @@ const OVEN_MESSAGES = defineMessages({
       `チャットが ${appliance} の故障からの復旧を提案しました (確認 ${review})。`,
     chatProposalFailed: "チャットの復旧提案を準備できませんでした。",
     proposalNotApplied: "製造の提案を適用できませんでした。",
+    runRefusal: {
+      "not-started": "実行はまだ始まっていません。",
+      failed: "実行は失敗しました。もう一度開始してください。",
+      running: "この操作の前に実行を一時停止してください。",
+      "not-running": "実行中ではありません。",
+      "not-paused": "実行は一時停止していません。",
+      commanding:
+        "別の変更を適用しています。終わってから、もう一度確定してください。",
+      saving:
+        "実行を保存しています。保存が終わってから、もう一度確定してください。",
+      history: "実行の履歴を表示しています。先にライブの実行に戻ってください。",
+      replay:
+        "保存した入力をもう一度実行しています。終わってから、もう一度確定してください。",
+      stale: "実行が変わりました。新しい提案を準備してください。",
+    },
+    restoring: "チェックポイントから機器を復元しています…",
+    noFault: (appliance) => `${appliance} に復元する故障はありません。`,
+    faultNeedsRun: "機器の故障を試す前に、実行を開始してください。",
     runStatus: (status) => `実行の状態: ${RECIPE_MESSAGES.ja.status(status)}。`,
     pausing: "確定した物理演算の区切りで一時停止中…",
     notAtBoundary:

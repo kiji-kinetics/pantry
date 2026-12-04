@@ -349,9 +349,9 @@
       "dir": "oven-financier",
       "status": "passes",
       "lastRun": {
-        "seconds": 140.4,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 121,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -618,9 +618,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 0.6,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "seconds": 0.7,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -703,9 +703,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 20.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 21.3,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -1933,9 +1933,9 @@
       "status": "passes",
       "dir": "oven-workspace-browser",
       "lastRun": {
-        "seconds": 211.2,
-        "date": "2026-12-04",
-        "commit": "38920b516"
+        "seconds": 227,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -1961,9 +1961,9 @@
       "status": "passes",
       "dir": "oven-authoring-browser",
       "lastRun": {
-        "seconds": 61.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 65.5,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2069,9 +2069,9 @@
       "status": "passes",
       "dir": "factory-workspace",
       "lastRun": {
-        "seconds": 179.2,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 165.8,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2088,9 +2088,9 @@
       "status": "passes",
       "dir": "persistent-chat",
       "lastRun": {
-        "seconds": 34.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 48.5,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2139,9 +2139,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 13.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 14.1,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2156,9 +2156,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 15.9,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 14.1,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2173,9 +2173,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 17.3,
-        "date": "2026-11-28",
-        "commit": "0b8e6d418"
+        "seconds": 15.7,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2226,9 +2226,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 34.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 35,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2243,9 +2243,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 23.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 23.1,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2260,9 +2260,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 27.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 29.3,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2303,9 +2303,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 29.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 30.4,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2321,9 +2321,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 108.9,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 128.1,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2355,9 +2355,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 67,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 71.3,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2372,9 +2372,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 111.2,
-        "date": "2026-11-28",
-        "commit": "eaf889b1d"
+        "seconds": 98.4,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2390,9 +2390,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 162.8,
-        "date": "2026-11-28",
-        "commit": "eaf889b1d"
+        "seconds": 153.4,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2408,9 +2408,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 48.8,
-        "date": "2026-11-28",
-        "commit": "eaf889b1d"
+        "seconds": 70.6,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2434,9 +2434,9 @@
       "status": "passes",
       "notes": "The runner starts serve-archive-acceptance.mjs on port 8840.",
       "lastRun": {
-        "seconds": 20,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 24.6,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2451,9 +2451,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 38.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 38,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2504,9 +2504,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 52,
-        "date": "2026-11-28",
-        "commit": "eaf889b1d"
+        "seconds": 49.3,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2521,9 +2521,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 48,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 48.9,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2539,9 +2539,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 150.6,
-        "date": "2026-11-28",
-        "commit": "eaf889b1d"
+        "seconds": 139.4,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2610,9 +2610,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 20,
-        "date": "2026-11-27",
-        "commit": "a51078bb"
+        "seconds": 17.4,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     },
     {
@@ -2645,9 +2645,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 21,
-        "date": "2026-12-04",
-        "commit": "d8a2b01cd"
+        "seconds": 38.3,
+        "date": "2026-12-05",
+        "commit": "10edf95b6"
       }
     }
   ]

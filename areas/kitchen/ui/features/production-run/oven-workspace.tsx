@@ -17,6 +17,10 @@ import { FactoryPhysicsView } from "./factory-physics-view";
 import {
   PersistentProductionSurface,
   productionControlDescription,
+  refusedControl,
+  type ControlOutcome,
+  type ControlRefused,
+  type ControlStart,
 } from "./persistent-production-surface";
 import type { BakeryProductionControl } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { HostIdentity } from "@kiji-kinetics/production-simulation";
@@ -33,18 +37,16 @@ import {
 import React from "react";
 import { teaStrainTiming } from "@kiji-kinetics/production-simulation/recipes/bakery/tea-process";
 import {
-  parseHostView,
   parseObservationView,
   type ObservationView,
   readCellPhysicsViews,
-  TICK_MICROSECONDS,
   type HostView,
   type InspectionView,
   type ReplayReport,
 } from "@kiji-kinetics/production-simulation";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
-import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
-import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { ExecutionWorker } from "./execution-client";
 import {
   continuationOrigin,
   definedCells,
@@ -54,9 +56,7 @@ import {
   reviewNotice,
 } from "./saved-run-continuation";
 import {
-  readOvenSave,
   exportOvenSave,
-  type ArtifactContent,
   type OvenRunSource,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { downloadBakeryFile } from "../workflow-simulator/file-download";
@@ -136,21 +136,26 @@ import {
   runPortalApplianceReport,
   type ApplianceReportState,
 } from "./recipe-appliance-report";
-import { uploadRunPhysicsSummaries } from "./physics-summary-upload";
+import {
+  canAdvance,
+  pauseExecution,
+  readCommand,
+  readView,
+  RunSessionHost,
+  RUN_REFUSAL_FOR_AGENT,
+  type RunDisplay,
+  type RunEvent,
+  type RunNeed,
+  type RunRefusal,
+  type RunSession,
+  type RunStep,
+  type SavedSource,
+} from "./run-session";
 import { ovenText } from "./oven-messages";
 import { RECIPE_MESSAGES } from "./recipe-messages";
 import { SIMULATOR_WORDS } from "../workflow-simulator/simulator-words";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-type Session = StrictUnion<
-  | Readonly<{ kind: "review" | "opening" }>
-  | Readonly<{ kind: "failed"; message: string }>
-  | Readonly<{
-      kind: "running" | "commanding" | "settled" | "saving";
-      worker: ExecutionWorker;
-      view: HostView;
-    }>
->;
 type Props = Readonly<{
   source: OvenRunSource;
   comparisons: readonly FactoryResult[];
@@ -209,7 +214,7 @@ type State = Readonly<{
   timeline: boolean;
   observation: Observation;
   observationSeconds: string;
-  session: Session;
+  session: RunSession;
   notice: string;
   selectedTask: string | null;
   selectedCell: string | null;
@@ -221,74 +226,27 @@ type State = Readonly<{
   applianceFaults: Readonly<Record<string, ApplianceFaultRecord>>;
   applianceReport: ApplianceReportState;
 }>;
-type SavedSource = Variant<OvenRunSource, "snapshot">;
-type SavedBoundary = StrictUnion<
-  | Readonly<{ kind: "empty" }>
-  | Readonly<{ kind: "saved"; worker: ExecutionWorker; source: SavedSource }>
+/** A control or a save that the session started, or its refusal. */
+type Begun = StrictUnion<
+  | Readonly<{ kind: "begun"; worker: ExecutionWorker; view: HostView }>
+  | Readonly<{ kind: "refused"; refusal: RunRefusal }>
 >;
 
-function readView(reply: unknown, kind: string): HostView {
-  if (!isRecord(reply) || reply.kind !== kind)
-    throw new Error(
-      isRecord(reply) && typeof reply.reason === "string"
-        ? `The execution refused this action: ${reply.reason}.`
-        : "The execution returned an invalid reply.",
-    );
-  const parsed = parseHostView(reply.view);
-  if (!parsed.ok) throw new Error("The execution returned an invalid view.");
-  return parsed.value;
-}
+const APPLIED: ControlOutcome = { kind: "applied" };
+const CLOSED = refusedControl("The page closed before the control ended.");
 
-function canAdvance(view: HostView): boolean {
-  switch (view.status.kind) {
-    case "ready":
-    case "advancing":
-    case "awaiting-execution":
-      return true;
-    case "awaiting-inspection":
-    case "paused":
-    case "blocked":
-    case "completed":
-    case "stopped-at-limit":
-      return false;
-    default:
-      return assertNever(view.status.kind);
-  }
+function engineRefused(reason: string, notice: string): ControlRefused {
+  return refusedControl(`The engine refused the control: ${reason}.`, notice);
 }
-
-/**
- * Bring every cell to one committed time before retrying a refused pause.
- * One drive turn moves one cell, and a cell can compute ahead of the others
- * to the next point of the shared grid, so a turn toward the furthest cell
- * brings the others to it.
- */
-async function pauseExecution(worker: ExecutionWorker): Promise<unknown> {
-  let last: unknown = null;
-  for (let attempt = 0; attempt < 64; attempt++) {
-    const reply = await worker.request({
-      kind: "pause",
-      commandId: crypto.randomUUID(),
-    });
-    const view = readView(reply, "commanded");
-    if (!isRecord(reply) || !isRecord(reply.receipt))
-      throw new Error("The pause returned no receipt.");
-    if (
-      reply.receipt.status === "accepted" ||
-      reply.receipt.reason !== "boundary_unsettled"
-    )
-      return reply;
-    let until = view.time + TICK_MICROSECONDS;
-    for (const cell of view.cells)
-      if (cell.boundary > until) until = cell.boundary;
-    last = await worker.request({
-      kind: "drive",
-      turns: 1,
-      until: Math.min(until, view.horizon),
-    });
-    const advanced = readView(last, "drove");
-    if (!canAdvance(advanced)) return last;
-  }
-  return last;
+function controlFailed(notice: string): ControlRefused {
+  return refusedControl(`The control failed: ${notice}`, notice);
+}
+function finished(view: HostView): boolean {
+  return (
+    view.status.kind === "completed" ||
+    view.status.kind === "blocked" ||
+    view.status.kind === "stopped-at-limit"
+  );
 }
 
 function initialLivePhysics(source: OvenRunSource): LivePhysics {
@@ -327,15 +285,20 @@ export class OvenWorkspace extends React.Component<Props, State> {
     applianceFaults: {},
     applianceReport: { kind: "idle" },
   };
-  // This synchronous reference also guards requests before React paints a change.
-  private session: Session = this.state.session;
+  // The session, its worker and its save (run-session.ts). This synchronous
+  // reference also guards requests before React paints a change.
+  private readonly run = new RunSessionHost(
+    this.props.source,
+    () => this.props.connection,
+  );
+  private get session(): RunSession {
+    return this.run.session;
+  }
   private mounted = false;
   private readonly workspace = React.createRef<HTMLElement>();
   private agentSurface: PersistentProductionSurface | null = null;
-  private readonly artifacts = new Map<string, ArtifactContent>();
   private livePhysics: LivePhysics = this.state.livePhysics;
   private readonly recordings = new OvenRecordings();
-  private savedBoundary: SavedBoundary = { kind: "empty" };
   private lastPreviewAt = 0;
   private observationRequest = 0;
   private playbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -352,35 +315,31 @@ export class OvenWorkspace extends React.Component<Props, State> {
       (this.session.view.status.kind === "paused" ||
         this.session.view.status.kind === "ready" ||
         this.session.view.status.kind === "awaiting-inspection"),
-    onFlushSettled: () => void this.flushSettledFloorPlanSync(),
+    onFlushSettled: () => this.flushSettledFloorPlanSync(),
   });
 
-  private async flushSettledFloorPlanSync(
+  /** Sends the walk routes of a changed floor plan while the run rests. */
+  private flushSettledFloorPlanSync(): void {
+    if (this.session.kind !== "settled" || this.display() !== "live") return;
+    if (finished(this.session.view)) {
+      this.floorPlanSync.consumePendingSync();
+      return;
+    }
+    const begun = this.begin("command", "settled", ovenText().updatingRoutes);
+    if (begun.kind === "refused") return;
+    this.floorPlanSync.consumePendingSync();
+    void this.syncTravel(begun.worker, begun.view);
+  }
+
+  private async syncTravel(
+    worker: ExecutionWorker,
+    view: HostView,
     options?: Readonly<{
       forceFirstWorker?: boolean;
       expectedControlRevision?: number;
       label?: string;
     }>,
-  ): Promise<void> {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled"
-    )
-      return;
-    const { worker, view } = this.session;
-    if (
-      view.status.kind === "completed" ||
-      view.status.kind === "blocked" ||
-      view.status.kind === "stopped-at-limit"
-    ) {
-      this.floorPlanSync.consumePendingSync();
-      return;
-    }
-    this.floorPlanSync.consumePendingSync();
-    this.updateSession(
-      { kind: "commanding", worker, view },
-      ovenText().updatingRoutes,
-    );
+  ): Promise<ControlOutcome> {
     try {
       const synced = await this.floorPlanSync.syncWorkerTravel(
         this.props.source,
@@ -394,34 +353,34 @@ export class OvenWorkspace extends React.Component<Props, State> {
           ...(options?.label !== undefined ? { label: options.label } : {}),
         },
       );
-      if (!this.mounted) return;
+      if (!this.mounted) return CLOSED;
       if (synced === null) {
         this.updateSession(
-          { kind: "settled", worker, view },
+          { kind: "end", worker, view, next: "settled" },
           options?.label ?? ovenText().placementUpdated,
         );
-        return;
+        return APPLIED;
       }
       this.updateSession(
-        { kind: "settled", worker, view: synced.view },
+        { kind: "end", worker, view: synced.view, next: "settled" },
         synced.notice,
       );
       notifySurfaceListeners();
+      return APPLIED;
     } catch (error) {
-      if (this.mounted)
-        this.updateSession(
-          { kind: "settled", worker, view },
-          error instanceof Error ? error.message : ovenText().routesFailed,
-        );
+      const notice =
+        error instanceof Error ? error.message : ovenText().routesFailed;
+      this.updateSession(
+        { kind: "end", worker, view, next: "settled" },
+        notice,
+      );
+      return controlFailed(notice);
     }
   }
 
   componentDidMount(): void {
     this.mounted = true;
     this.floorPlanSync.connect();
-    if (this.props.source.kind === "snapshot")
-      for (const artifact of this.props.source.save.artifacts)
-        this.artifacts.set(artifact.digest, artifact);
     if (
       this.props.source.kind === "snapshot" &&
       this.props.connection.kind === "workspace"
@@ -450,7 +409,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.agentSurface?.close();
     this.agentSurface = null;
     this.clearPlaybackTimer();
-    this.currentWorker()?.terminate();
+    this.run.close();
   }
 
   private cancelApplianceReport(resetState = true): void {
@@ -554,41 +513,76 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.startApplianceReport(this.session.view, true);
   }
 
-  private currentWorker(): ExecutionWorker | null {
-    switch (this.session.kind) {
-      case "running":
-      case "commanding":
-      case "settled":
-      case "saving":
-        return this.session.worker;
-      case "review":
-      case "opening":
-      case "failed":
-        return null;
-      default:
-        return assertNever(this.session);
-    }
-  }
-
   /** The replay of a save of another build, while and after it runs. */
   private replay: ReplayReport | null = null;
   /** The cells as the engine defined them again, when it did. */
   private definedCells: readonly PersistentCell[] | null = null;
 
-  private updateSession(session: Session, notice: string): void {
-    if (!this.mounted) return;
-    this.session = session;
-    this.setState({ session, notice });
+  /** Each change of the session is an event; `notice` stays if it is absent. */
+  private updateSession(event: RunEvent, notice?: string): RunStep {
+    const step = this.run.send(event);
+    if (step.kind === "next" && this.mounted) {
+      if (notice === undefined) this.setState({ session: step.session });
+      else this.setState({ session: step.session, notice });
+    }
+    return step;
   }
 
-  private fail(error: unknown): void {
+  /** Starts a control or a save, if the session allows it now. */
+  private begin(
+    activity: "command" | "save",
+    need: RunNeed,
+    notice: string,
+  ): Begun {
+    const step = this.updateSession(
+      { kind: "begin", activity, need, display: this.display() },
+      notice,
+    );
+    if (step.kind === "refused") return step;
+    const session = step.session;
+    return session.kind === "commanding" || session.kind === "saving"
+      ? { kind: "begun", worker: session.worker, view: session.view }
+      : { kind: "refused", refusal: "stale" };
+  }
+
+  private display(): RunDisplay {
+    if (this.replay?.state === "replaying") return "replay";
+    return this.state.observation.kind === "live" ? "live" : "history";
+  }
+
+  /** The person and the agent each get the refusal. */
+  private refuseRun(refusal: RunRefusal): ControlRefused {
+    const notice = ovenText().runRefusal[refusal];
+    if (this.mounted) this.setState({ notice });
+    return refusedControl(RUN_REFUSAL_FOR_AGENT[refusal], notice);
+  }
+
+  /** The run goes on. A fault of the drive ends the session of this worker. */
+  private driveOn(worker: ExecutionWorker): void {
+    this.drive(worker).catch((error: unknown) => this.fail(error, worker));
+  }
+
+  /** A fault ends the session; with `worker`, only the session of that worker. */
+  private fail(error: unknown, worker?: ExecutionWorker): void {
+    const message =
+      error instanceof Error ? error.message : ovenText().executionFailed;
+    const step = this.run.send(
+      worker === undefined
+        ? { kind: "fail", message }
+        : { kind: "fail", message, worker },
+    );
+    if (step.kind === "refused") return;
     this.cancelApplianceReport();
     this.agentSurface?.close();
     this.agentSurface = null;
-    this.currentWorker()?.terminate();
-    const message =
+    if (this.mounted) this.setState({ session: step.session, notice: message });
+  }
+
+  private failControl(error: unknown, worker: ExecutionWorker): ControlRefused {
+    this.fail(error, worker);
+    const notice =
       error instanceof Error ? error.message : ovenText().executionFailed;
-    this.updateSession({ kind: "failed", message }, message);
+    return refusedControl(`The run failed: ${notice}`, notice);
   }
 
   private selectTask(task: string): void {
@@ -616,14 +610,32 @@ export class OvenWorkspace extends React.Component<Props, State> {
     });
   }
 
-  private injectApplianceFault(appliance: MorningShiftApplianceCode): void {
-    const timeUs =
-      this.state.session.kind === "running" ||
-      this.state.session.kind === "settled" ||
-      this.state.session.kind === "commanding" ||
-      this.state.session.kind === "saving"
-        ? this.state.session.view.time
-        : 0;
+  /**
+   * The time of the engine for an appliance fault record: the reply to a
+   * `state` request. The engine has no fault command (Refactor 18, F23).
+   */
+  private async engineTime(): Promise<number | null> {
+    const worker = this.run.worker();
+    if (worker === null) return null;
+    const view = readView(await worker.request({ kind: "state" }), "state");
+    return this.mounted && this.run.worker() === worker ? view.time : null;
+  }
+
+  private async injectApplianceFault(
+    appliance: MorningShiftApplianceCode,
+  ): Promise<void> {
+    let timeUs: number | null;
+    try {
+      timeUs = await this.engineTime();
+    } catch (error) {
+      this.showError(error, ovenText().executionFailed);
+      return;
+    }
+    if (!this.mounted) return;
+    if (timeUs === null) {
+      this.setState({ notice: ovenText().faultNeedsRun });
+      return;
+    }
     const record = createApplianceFaultRecord(appliance, timeUs);
     this.setState((prev) => ({
       applianceFaults: {
@@ -638,29 +650,36 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }));
   }
 
-  private restoreApplianceCheckpoint(
+  /** A person restores a faulted appliance on the page, without the chat. */
+  private async restoreApplianceCheckpoint(
     appliance: MorningShiftApplianceCode,
-  ): void {
-    const timeUs =
-      this.state.session.kind === "running" ||
-      this.state.session.kind === "settled" ||
-      this.state.session.kind === "commanding" ||
-      this.state.session.kind === "saving"
-        ? this.state.session.view.time
-        : 0;
+  ): Promise<void> {
+    const fault = this.state.applianceFaults[appliance];
+    if (fault === undefined || fault.restored) {
+      this.setState({ notice: ovenText().noFault(appliance) });
+      return;
+    }
+    let timeUs: number | null;
+    try {
+      timeUs = await this.engineTime();
+    } catch (error) {
+      this.showError(error, ovenText().executionFailed);
+      return;
+    }
+    if (!this.mounted) return;
+    if (timeUs === null) this.setState({ notice: ovenText().faultNeedsRun });
+    else this.markRestored(appliance, timeUs);
+  }
+
+  private markRestored(appliance: MorningShiftApplianceCode, timeUs: number) {
     const restoredAtSeconds = Number((timeUs / 1_000_000).toFixed(1));
     this.setState((prev) => {
-      const existing =
-        prev.applianceFaults[appliance] ??
-        createApplianceFaultRecord(appliance, timeUs);
+      const existing = prev.applianceFaults[appliance];
+      if (existing === undefined || existing.restored) return null;
       return {
         applianceFaults: {
           ...prev.applianceFaults,
-          [appliance]: {
-            ...existing,
-            restored: true,
-            restoredAtSeconds,
-          },
+          [appliance]: { ...existing, restored: true, restoredAtSeconds },
         },
         notice: ovenText().restored(
           appliance,
@@ -671,64 +690,48 @@ export class OvenWorkspace extends React.Component<Props, State> {
     });
   }
 
-  private rememberSave(source: SavedSource, worker: ExecutionWorker): void {
-    this.artifacts.clear();
-    for (const artifact of source.save.artifacts)
-      this.artifacts.set(artifact.digest, artifact);
-    this.savedBoundary = { kind: "saved", worker, source };
+  private showError(error: unknown, fallback: string): void {
+    if (this.mounted)
+      this.setState({
+        notice: error instanceof Error ? error.message : fallback,
+      });
   }
 
-  private async readSave(
-    worker: ExecutionWorker,
-    view: HostView,
-  ): Promise<SavedSource> {
-    const cached = this.savedBoundary;
-    if (cached.kind === "saved" && cached.worker === worker) {
-      const position = cached.source.save.document.state.position;
-      if (
-        position.time === view.time &&
-        position.controlRevision === view.controlRevision &&
-        position.eventSequence === view.events &&
-        position.horizon === view.horizon &&
-        cached.source.save.document.state.status.kind === view.status.kind
-      )
-        return cached.source;
-    }
-    const reply = await worker.request({ kind: "save" });
-    for (const [digest, artifact] of worker.artifacts.files)
-      this.artifacts.set(digest, artifact);
-    const checked = await readOvenSave(reply, this.artifacts);
-    if (!checked.ok) throw new Error(checked.error);
-    this.rememberSave(checked.value, worker);
-    return checked.value;
-  }
-
+  /**
+   * The source of a shared copy. It stays during a save of the same view:
+   * the panel drops its review when the identity changes, and its own
+   * preparation is such a save.
+   */
   private sharedSaveSource(): PersistentSaveSource | null {
+    const session = this.session;
     if (
       this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled"
+      (session.kind !== "settled" && session.kind !== "saving")
     )
       return null;
-    const view = this.session.view;
+    const view = session.view;
     return {
       identity: `${view.time}/${view.controlRevision}/${view.events}/${view.status.kind}`,
       prepare: this.prepareSharedSave.bind(this),
     };
   }
 
+  /** The session saves, so no control changes the run during the read. */
   private async prepareSharedSave(name: string) {
-    if (this.session.kind !== "settled")
-      throw new Error("Pause the run before saving a shared copy.");
-    const { worker, view } = this.session;
-    const saved = await this.readSave(worker, view);
-    if (
-      this.session.kind !== "settled" ||
-      this.session.worker !== worker ||
-      this.session.view !== view
-    )
-      throw new Error(
-        "The run changed while preparing the copy. Review it again.",
+    const before = this.state.notice;
+    const begun = this.begin("save", "settled", ovenText().collecting);
+    if (begun.kind === "refused")
+      throw new Error(this.refuseRun(begun.refusal).notice);
+    const { worker, view } = begun;
+    let saved: SavedSource;
+    try {
+      saved = await this.run.readSave(worker, view);
+    } finally {
+      this.updateSession(
+        { kind: "end", worker, view, next: "settled" },
+        before,
       );
+    }
     return preparePersistentWorkspaceRun(name, saved.save);
   }
 
@@ -964,24 +967,17 @@ export class OvenWorkspace extends React.Component<Props, State> {
   }
 
   private restart(): void {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled" ||
-      this.session.view.status.kind !== "completed"
-    )
-      return;
+    if (this.state.observation.kind !== "live") return;
+    if (this.run.send({ kind: "restart" }).kind === "refused") return;
     this.clearPlaybackTimer();
     this.cancelApplianceReport();
     this.observationRequest += 1;
-    this.currentWorker()?.terminate();
-    this.savedBoundary = { kind: "empty" };
     this.setState({
       observation: { kind: "live" },
       inspection: { kind: "empty" },
       selectedTask: null,
       selectedCell: null,
     });
-    this.session = { kind: "review" };
     void this.start();
   }
 
@@ -1001,7 +997,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       this.livePhysics.kind !== "observing"
     )
       return;
-    const { worker, view } = this.session;
+    const view = this.session.view;
     const requested =
       this.state.inspectionSeconds === ""
         ? view.time
@@ -1019,13 +1015,19 @@ export class OvenWorkspace extends React.Component<Props, State> {
       });
       return;
     }
-    this.setState({ inspection: { kind: "loading" } });
-    this.updateSession(
-      { kind: "saving", worker, view },
+    const begun = this.begin(
+      "save",
+      "settled",
       "Reading accepted cell recordings…",
     );
+    if (begun.kind === "refused") {
+      this.refuseRun(begun.refusal);
+      return;
+    }
+    const worker = begun.worker;
+    this.setState({ inspection: { kind: "loading" } });
     try {
-      const source = await this.readSave(worker, view);
+      const source = await this.run.readSave(worker, view);
       const scene = this.inspectionScene(this.state.inspectionCell);
       const playback = await this.recordings.latest(
         ovenRecordingArchive(source.save),
@@ -1049,7 +1051,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
         });
     }
     this.updateSession(
-      { kind: "settled", worker, view },
+      { kind: "end", worker, view, next: "settled" },
       "Cell inspection reads accepted recordings only.",
     );
   }
@@ -1062,18 +1064,22 @@ export class OvenWorkspace extends React.Component<Props, State> {
   }
 
   private async inspectPhysics(): Promise<void> {
-    if (this.session.kind !== "settled" || this.state.selectedTask === null)
-      return;
-    const { worker, view } = this.session;
     const task = this.state.selectedTask;
-    this.setState({ inspection: { kind: "loading" } });
-    this.updateSession(
-      { kind: "saving", worker, view },
+    if (task === null) return;
+    const begun = this.begin(
+      "save",
+      "settled",
       "Reading accepted physics recordings…",
     );
+    if (begun.kind === "refused") {
+      this.refuseRun(begun.refusal);
+      return;
+    }
+    const { worker, view } = begun;
+    this.setState({ inspection: { kind: "loading" } });
     let inspection: Inspection;
     try {
-      const source = await this.readSave(worker, view);
+      const source = await this.run.readSave(worker, view);
       if (!this.mounted) return;
       const operation = ovenOperation(source.save.document.state, task);
       const scene = this.inspectionScene(operation.cell);
@@ -1098,31 +1104,28 @@ export class OvenWorkspace extends React.Component<Props, State> {
         this.state.selectedTask === task ? inspection : { kind: "empty" },
     });
     this.updateSession(
-      { kind: "settled", worker, view },
+      { kind: "end", worker, view, next: "settled" },
       "Run state is unchanged. Save before closing to retain progress.",
     );
   }
 
   private async start(): Promise<void> {
-    if (this.session.kind !== "review") return;
+    if (
+      this.updateSession({ kind: "open" }, ovenText().openingEngine).kind ===
+      "refused"
+    )
+      return;
     this.agentSurface?.close();
     this.agentSurface = null;
-    this.updateSession({ kind: "opening" }, ovenText().openingEngine);
     this.replay = null;
     this.definedCells = null;
-    let worker: ExecutionWorker | null = null;
     try {
       const source = this.props.source;
       // One engine runs each source. It defines a cell of another build
       // again, and it runs the inputs of a save of another build again.
-      const opened = await openExecutionWorker();
-      if (!opened.ok)
-        throw new Error(`Cannot start this run: ${opened.error.code}.`);
-      worker = opened.value;
-      if (!this.mounted) {
-        worker.terminate();
-        return;
-      }
+      // The session owns the worker: a closed page or a fault ends it.
+      const worker = await this.run.openWorker();
+      if (worker === null) return;
       const executionId = crypto.randomUUID();
       const parent =
         source.kind !== "snapshot"
@@ -1150,28 +1153,20 @@ export class OvenWorkspace extends React.Component<Props, State> {
             ? { kind: "scenario", scenario: source.scenario }
             : await continuationOrigin(source.save, worker.manifest.bundle.id),
       });
-      if (!this.mounted) {
-        worker.terminate();
-        return;
-      }
+      if (!this.mounted) return;
       let view = readView(reply, "began");
       this.replay = replayOf(reply);
       this.definedCells = definedCells(reply);
       this.floorPlanSync.initializeBaseline(source);
       await this.openLivePhysics(worker);
-      if (!this.mounted) {
-        worker.terminate();
-        return;
-      }
+      if (!this.mounted) return;
       view = await this.floorPlanSync.syncInitialIfDirty(source, worker, view);
-      if (!this.mounted) {
-        worker.terminate();
-        return;
-      }
-      this.updateSession(
-        { kind: "running", worker, view },
+      if (!this.mounted) return;
+      const opened = this.updateSession(
+        { kind: "opened", worker, view },
         this.replay === null ? ovenText().running : replayNotice(this.replay),
       );
+      if (opened.kind === "refused") return;
       this.agentSurface = new PersistentProductionSurface({
         kind: "execution",
         organisationId:
@@ -1188,13 +1183,12 @@ export class OvenWorkspace extends React.Component<Props, State> {
       });
       await this.drive(worker);
     } catch (error) {
-      worker?.terminate();
       this.fail(error);
     }
   }
 
   private agentView(worker: ExecutionWorker): HostView | null {
-    if (this.currentWorker() !== worker || !this.mounted) return null;
+    if (this.run.worker() !== worker || !this.mounted) return null;
     return this.session.view ?? null;
   }
   private agentLive(): boolean {
@@ -1221,7 +1215,8 @@ export class OvenWorkspace extends React.Component<Props, State> {
     appliance: MorningShiftApplianceCode,
   ): Promise<void> {
     if (this.session.kind === "running") {
-      await this.pause();
+      const pausing = this.pause();
+      if (pausing.kind === "started") await pausing.done;
     }
     const fault = this.state.applianceFaults[appliance];
     if (fault === undefined || fault.restored) return;
@@ -1237,34 +1232,26 @@ export class OvenWorkspace extends React.Component<Props, State> {
         });
       }
     } catch (error) {
-      if (this.mounted)
-        this.setState({
-          notice:
-            error instanceof Error
-              ? error.message
-              : ovenText().chatProposalFailed,
-        });
+      this.showError(error, ovenText().chatProposalFailed);
     }
   }
+  /** A refusal keeps the proposal, and the person and the agent see it. */
   private async confirmAgentControl(): Promise<void> {
+    const surface = this.agentSurface;
+    if (surface === null) return;
     try {
-      await this.agentSurface?.confirm();
+      const outcome = await surface.confirm();
+      if (outcome.kind === "refused" && this.mounted)
+        this.setState({ notice: outcome.notice });
     } catch (error) {
-      if (this.mounted)
-        this.setState({
-          notice:
-            error instanceof Error
-              ? error.message
-              : ovenText().proposalNotApplied,
-        });
+      this.showError(error, ovenText().proposalNotApplied);
     }
   }
   private discardAgentControl(): void {
     this.agentSurface?.discard();
   }
-  private async applyAgentControl(
-    control: BakeryProductionControl,
-  ): Promise<void> {
+  /** The control that a person confirmed: refused at once, or started. */
+  private applyAgentControl(control: BakeryProductionControl): ControlStart {
     switch (control.kind) {
       case "pause":
         return this.pause();
@@ -1273,51 +1260,115 @@ export class OvenWorkspace extends React.Component<Props, State> {
       case "close-arrivals":
         return this.closeArrivals(control.source);
       case "recover-appliance-fault":
-        this.restoreApplianceCheckpoint(
+        return this.recoverAppliance(
           control.appliance as MorningShiftApplianceCode,
+          control.checkpointDigest,
         );
-        return;
       case "extend-horizon":
-      case "withhold-resource": {
-        if (this.session.kind !== "settled") return;
-        const commandId = crypto.randomUUID();
-        const expectedControlRevision = this.session.view.controlRevision;
-        return control.kind === "extend-horizon"
-          ? this.applyScenarioControl({
-              kind: "extend-horizon",
-              commandId,
-              expectedControlRevision,
-              horizon: control.horizon,
-            })
-          : this.applyScenarioControl({
-              kind: "withhold-resource",
-              commandId,
-              expectedControlRevision,
-              resource: control.resource,
-              interval: control.interval,
-            });
-      }
+        return this.scenarioControl((view) => ({
+          kind: "extend-horizon",
+          commandId: crypto.randomUUID(),
+          expectedControlRevision: view.controlRevision,
+          horizon: control.horizon,
+        }));
+      case "withhold-resource":
+        return this.scenarioControl((view) => ({
+          kind: "withhold-resource",
+          commandId: crypto.randomUUID(),
+          expectedControlRevision: view.controlRevision,
+          resource: control.resource,
+          interval: control.interval,
+        }));
       case "move-equipment":
       case "rotate-equipment": {
-        if (this.session.kind !== "settled") return;
-        const expectedControlRevision = this.session.view.controlRevision;
+        const begun = this.begin(
+          "command",
+          "settled",
+          ovenText().updatingRoutes,
+        );
+        if (begun.kind === "refused") return this.refuseRun(begun.refusal);
+        const { worker, view } = begun;
         const outcome = this.floorPlanSync.applyEquipmentPlacement(
           this.props.source,
           control,
         );
         if (outcome.kind === "blocked") {
-          this.setState({ notice: outcome.notice });
-          return;
+          this.updateSession(
+            { kind: "end", worker, view, next: "settled" },
+            outcome.notice,
+          );
+          return refusedControl(outcome.notice);
         }
-        await this.flushSettledFloorPlanSync({
-          forceFirstWorker: true,
-          expectedControlRevision,
-          label: outcome.label,
-        });
-        return;
+        return {
+          kind: "started",
+          done: this.syncTravel(worker, view, {
+            forceFirstWorker: true,
+            expectedControlRevision: view.controlRevision,
+            label: outcome.label,
+          }),
+        };
       }
       default:
         return assertNever(control);
+    }
+  }
+
+  /** A chat restore: the record changes only on the reply of the engine. */
+  private recoverAppliance(
+    appliance: MorningShiftApplianceCode,
+    checkpointDigest: string,
+  ): ControlStart {
+    const fault = this.state.applianceFaults[appliance];
+    if (
+      fault === undefined ||
+      fault.restored ||
+      fault.checkpointDigest !== checkpointDigest
+    ) {
+      const notice = ovenText().noFault(appliance);
+      this.setState({ notice });
+      return refusedControl(
+        `Appliance ${appliance} has no fault with this checkpoint to restore.`,
+        notice,
+      );
+    }
+    const begun = this.begin("command", "paused", ovenText().restoring);
+    if (begun.kind === "refused") return this.refuseRun(begun.refusal);
+    return {
+      kind: "started",
+      done: this.restoreFault(begun.worker, begun.view, appliance),
+    };
+  }
+
+  private async restoreFault(
+    worker: ExecutionWorker,
+    view: HostView,
+    appliance: MorningShiftApplianceCode,
+  ): Promise<ControlOutcome> {
+    try {
+      const reply = await worker.request({ kind: "state" });
+      if (!this.mounted) return CLOSED;
+      const confirmed = readView(reply, "state");
+      if (
+        confirmed.controlRevision !== view.controlRevision ||
+        confirmed.time !== view.time
+      ) {
+        const notice = ovenText().runRefusal.stale;
+        this.updateSession(
+          { kind: "end", worker, view: confirmed, next: "settled" },
+          notice,
+        );
+        return refusedControl(RUN_REFUSAL_FOR_AGENT.stale, notice);
+      }
+      this.updateSession({
+        kind: "end",
+        worker,
+        view: confirmed,
+        next: "settled",
+      });
+      this.markRestored(appliance, confirmed.time);
+      return APPLIED;
+    } catch (error) {
+      return this.failControl(error, worker);
     }
   }
 
@@ -1335,19 +1386,15 @@ export class OvenWorkspace extends React.Component<Props, State> {
           worker,
           this.session.view,
         );
-        if (
-          !this.mounted ||
-          this.session.kind !== "running" ||
-          this.session.worker !== worker
-        )
-          return;
         if (synced !== null) {
-          this.updateSession(
-            { kind: "running", worker, view: synced.view },
+          const step = this.updateSession(
+            { kind: "drove", worker, view: synced.view },
             synced.notice,
           );
+          if (step.kind === "refused") return;
           notifySurfaceListeners();
         }
+        continue;
       }
       const startedAt = performance.now();
       const station =
@@ -1378,28 +1425,22 @@ export class OvenWorkspace extends React.Component<Props, State> {
         canAdvance(view) &&
         now - this.lastPreviewAt < 100
       ) {
-        this.session = { kind: "running", worker, view };
+        if (this.run.send({ kind: "drove", worker, view }).kind === "refused")
+          return;
         continue;
       }
       this.lastPreviewAt = now;
       await this.observePhysics(reply, view);
-      if (
-        !this.mounted ||
-        this.session.kind !== "running" ||
-        this.session.worker !== worker
-      )
-        return;
-      this.updateSession(
-        { kind: canAdvance(view) ? "running" : "settled", worker, view },
+      const step = this.updateSession(
+        { kind: "drove", worker, view },
         notice ??
           (canAdvance(view)
             ? ovenText().running
             : ovenText().runStatus(view.status.kind)),
       );
-      if (!canAdvance(view) && view.status.kind === "completed") {
+      if (step.kind === "refused") return;
+      if (!canAdvance(view) && view.status.kind === "completed")
         this.startApplianceReport(view);
-        void uploadRunPhysicsSummaries(worker, this.props.connection);
-      }
       const minBatchMs =
         station !== null ? portalStationMinBatchMs(station) : 0;
       if (minBatchMs > 0 && canAdvance(view)) {
@@ -1410,84 +1451,87 @@ export class OvenWorkspace extends React.Component<Props, State> {
     }
   }
 
-  private async pause(): Promise<void> {
-    if (this.session.kind !== "running") return;
-    const { worker, view } = this.session;
-    this.updateSession(
-      { kind: "commanding", worker, view },
-      ovenText().pausing,
-    );
+  private pause(): ControlStart {
+    const begun = this.begin("command", "running", ovenText().pausing);
+    if (begun.kind === "refused") return this.refuseRun(begun.refusal);
+    return { kind: "started", done: this.pauseRun(begun.worker) };
+  }
+
+  private async pauseRun(worker: ExecutionWorker): Promise<ControlOutcome> {
     try {
       const reply = await pauseExecution(worker);
-      if (!this.mounted) return;
+      if (!this.mounted) return CLOSED;
       const paused = readView(
         reply,
         isRecord(reply) && reply.kind === "drove" ? "drove" : "commanded",
       );
       await this.observePhysics(reply, paused);
-      if (!this.mounted) return;
+      if (!this.mounted) return CLOSED;
       if (canAdvance(paused)) {
+        const notice = ovenText().notAtBoundary;
         this.updateSession(
-          { kind: "running", worker, view: paused },
-          ovenText().notAtBoundary,
+          { kind: "end", worker, view: paused, next: "running" },
+          notice,
         );
-        await this.drive(worker);
-        return;
+        this.driveOn(worker);
+        return refusedControl(
+          "The run did not reach a committed boundary and runs on. Pause it again.",
+          notice,
+        );
       }
       this.updateSession(
-        { kind: "settled", worker, view: paused },
+        { kind: "end", worker, view: paused, next: "settled" },
         ovenText().atBoundary,
       );
+      return APPLIED;
     } catch (error) {
-      this.fail(error);
+      return this.failControl(error, worker);
     }
   }
 
-  private async resume(): Promise<void> {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled" ||
-      this.session.view.status.kind !== "paused"
-    )
-      return;
-    const { worker, view } = this.session;
+  private resume(): ControlStart {
+    const begun = this.begin("command", "paused", ovenText().resuming);
+    if (begun.kind === "refused") return this.refuseRun(begun.refusal);
     this.cancelApplianceReport();
     this.setState({ inspection: { kind: "empty" } });
-    this.updateSession(
-      { kind: "commanding", worker, view },
-      ovenText().resuming,
-    );
+    return { kind: "started", done: this.resumeRun(begun.worker) };
+  }
+
+  private async resumeRun(worker: ExecutionWorker): Promise<ControlOutcome> {
     try {
       const reply = await worker.request({
         kind: "resume",
         commandId: crypto.randomUUID(),
       });
-      if (!this.mounted) return;
+      if (!this.mounted) return CLOSED;
       const resumed = readView(reply, "commanded");
       await this.observePhysics(reply, resumed);
-      if (!this.mounted) return;
+      if (!this.mounted) return CLOSED;
       this.updateSession(
-        { kind: "running", worker, view: resumed },
+        { kind: "end", worker, view: resumed, next: "running" },
         ovenText().running,
       );
-      await this.drive(worker);
+      this.driveOn(worker);
+      return APPLIED;
     } catch (error) {
-      this.fail(error);
+      return this.failControl(error, worker);
     }
   }
 
-  private async closeArrivals(source: string): Promise<void> {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled" ||
-      this.session.view.status.kind !== "paused"
-    )
-      return;
-    const { worker, view } = this.session;
-    this.updateSession(
-      { kind: "commanding", worker, view },
-      ovenText().closingArrivals,
-    );
+  private closeArrivals(source: string): ControlStart {
+    const begun = this.begin("command", "paused", ovenText().closingArrivals);
+    if (begun.kind === "refused") return this.refuseRun(begun.refusal);
+    return {
+      kind: "started",
+      done: this.closeArrivalsRun(begun.worker, begun.view, source),
+    };
+  }
+
+  private async closeArrivalsRun(
+    worker: ExecutionWorker,
+    view: HostView,
+    source: string,
+  ): Promise<ControlOutcome> {
     try {
       const reply = await worker.request({
         kind: "close-arrivals",
@@ -1495,21 +1539,25 @@ export class OvenWorkspace extends React.Component<Props, State> {
         expectedControlRevision: view.controlRevision,
         source,
       });
-      if (!this.mounted) return;
-      const updated = readView(reply, "commanded");
-      if (!isRecord(reply) || !isRecord(reply.receipt))
-        throw new Error("The command returned no receipt.");
+      if (!this.mounted) return CLOSED;
+      const { view: updated, refusal } = readCommand(reply);
       const notice =
-        reply.receipt.status === "accepted"
+        refusal === null
           ? ovenText().arrivalsClosed
-          : ovenText().arrivalsRefused(String(reply.receipt.reason));
-      this.updateSession({ kind: "settled", worker, view: updated }, notice);
+          : ovenText().arrivalsRefused(refusal);
+      this.updateSession(
+        { kind: "end", worker, view: updated, next: "settled" },
+        notice,
+      );
+      return refusal === null ? APPLIED : engineRefused(refusal, notice);
     } catch (error) {
-      if (this.mounted)
-        this.updateSession(
-          { kind: "settled", worker, view },
-          error instanceof Error ? error.message : ovenText().arrivalsFailed,
-        );
+      const notice =
+        error instanceof Error ? error.message : ovenText().arrivalsFailed;
+      this.updateSession(
+        { kind: "end", worker, view, next: "settled" },
+        notice,
+      );
+      return controlFailed(notice);
     }
   }
 
@@ -1519,44 +1567,61 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.setState({ observationSeconds: event.currentTarget.value });
   }
 
-  private async applyScenarioControl(
+  private applyScenarioControl(
     command: ReviewedScenarioControl | ReviewedRecovery,
-  ): Promise<void> {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled"
-    )
-      return;
-    const { worker, view } = this.session;
-    this.updateSession(
-      { kind: "commanding", worker, view },
-      ovenText().applyingScenario,
-    );
+  ): ControlStart {
+    return this.scenarioControl(() => command);
+  }
+
+  /** `build` makes the command from the view at the start of the control. */
+  private scenarioControl(
+    build: (view: HostView) => ReviewedScenarioControl | ReviewedRecovery,
+  ): ControlStart {
+    const begun = this.begin("command", "settled", ovenText().applyingScenario);
+    if (begun.kind === "refused") return this.refuseRun(begun.refusal);
+    return {
+      kind: "started",
+      done: this.runScenarioControl(
+        begun.worker,
+        begun.view,
+        build(begun.view),
+      ),
+    };
+  }
+
+  private async runScenarioControl(
+    worker: ExecutionWorker,
+    view: HostView,
+    command: ReviewedScenarioControl | ReviewedRecovery,
+  ): Promise<ControlOutcome> {
     try {
       const reply = await worker.request(command);
-      if (!this.mounted) return;
-      const updated = readView(reply, "commanded");
-      if (!isRecord(reply) || !isRecord(reply.receipt))
-        throw new Error("The command returned no receipt.");
+      if (!this.mounted) return CLOSED;
+      const { view: updated, refusal } = readCommand(reply);
       const notice =
-        reply.receipt.status === "accepted"
+        refusal === null
           ? ovenText().scenarioAccepted
-          : ovenText().scenarioRefused(String(reply.receipt.reason));
+          : ovenText().scenarioRefused(refusal);
+      const moves = canAdvance(updated);
       this.updateSession(
         {
-          kind: canAdvance(updated) ? "running" : "settled",
+          kind: "end",
           worker,
           view: updated,
+          next: moves ? "running" : "settled",
         },
         notice,
       );
-      if (canAdvance(updated)) await this.drive(worker);
+      if (moves) this.driveOn(worker);
+      return refusal === null ? APPLIED : engineRefused(refusal, notice);
     } catch (error) {
-      if (this.mounted)
-        this.updateSession(
-          { kind: "settled", worker, view },
-          error instanceof Error ? error.message : ovenText().scenarioFailed,
-        );
+      const notice =
+        error instanceof Error ? error.message : ovenText().scenarioFailed;
+      this.updateSession(
+        { kind: "end", worker, view, next: "settled" },
+        notice,
+      );
+      return controlFailed(notice);
     }
   }
 
@@ -1573,7 +1638,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
           this.floorPlanSync.hasReadyPendingSync() &&
           this.session.kind === "settled"
         ) {
-          void this.flushSettledFloorPlanSync();
+          this.flushSettledFloorPlanSync();
         }
       },
     );
@@ -1707,7 +1772,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
             }
           : { kind: "empty" };
       if (this.livePhysics.kind === "observing") {
-        const saved = await this.readSave(worker, view);
+        const saved = await this.run.readSave(worker, view);
         const cells = [];
         for (const cell of this.livePhysics.cells) {
           const frame = await this.recordings.latest(
@@ -1748,15 +1813,14 @@ export class OvenWorkspace extends React.Component<Props, State> {
   }
 
   private async save(): Promise<void> {
-    if (
-      this.state.observation.kind !== "live" ||
-      this.session.kind !== "settled"
-    )
+    const begun = this.begin("save", "settled", ovenText().collecting);
+    if (begun.kind === "refused") {
+      this.refuseRun(begun.refusal);
       return;
-    const { worker, view } = this.session;
-    this.updateSession({ kind: "saving", worker, view }, ovenText().collecting);
+    }
+    const { worker, view } = begun;
     try {
-      const checked = await this.readSave(worker, view);
+      const checked = await this.run.readSave(worker, view);
       if (!this.mounted) return;
       const saved = checked.save;
       downloadBakeryFile(
@@ -1764,11 +1828,11 @@ export class OvenWorkspace extends React.Component<Props, State> {
         exportOvenSave(saved),
       );
       this.updateSession(
-        { kind: "settled", worker, view },
+        { kind: "end", worker, view, next: "settled" },
         ovenText().downloaded,
       );
     } catch (error) {
-      this.fail(error);
+      this.fail(error, worker);
     }
   }
 
@@ -1782,17 +1846,18 @@ export class OvenWorkspace extends React.Component<Props, State> {
     item: InspectionView,
     outcome: "accept" | "reject",
   ): Promise<void> {
-    if (
-      this.session.kind !== "settled" ||
-      item.kind !== "pending" ||
-      this.state.inspectionNote.trim() === ""
-    )
+    if (item.kind !== "pending" || this.state.inspectionNote.trim() === "")
       return;
-    const { worker, view } = this.session;
-    this.updateSession(
-      { kind: "commanding", worker, view },
+    const begun = this.begin(
+      "command",
+      "settled",
       ovenText().recordingInspection,
     );
+    if (begun.kind === "refused") {
+      this.refuseRun(begun.refusal);
+      return;
+    }
+    const { worker, view } = begun;
     try {
       const reply = await worker.request({
         kind: "inspect",
@@ -1804,26 +1869,22 @@ export class OvenWorkspace extends React.Component<Props, State> {
         outcome,
         note: this.state.inspectionNote,
       });
-      const observed = readView(reply, "commanded");
-      if (
-        !isRecord(reply) ||
-        !isRecord(reply.receipt) ||
-        reply.receipt.status !== "accepted"
-      ) {
+      const { view: observed, refusal } = readCommand(reply);
+      if (refusal !== null) {
         this.updateSession(
-          { kind: "settled", worker, view: observed },
+          { kind: "end", worker, view: observed, next: "settled" },
           ovenText().inspectionRefused,
         );
         return;
       }
       this.setState({ inspectionNote: "" });
       this.updateSession(
-        { kind: "running", worker, view: observed },
+        { kind: "end", worker, view: observed, next: "running" },
         ovenText().inspectionRecorded,
       );
       await this.drive(worker);
     } catch (error) {
-      this.fail(error);
+      this.fail(error, worker);
     }
   }
 
@@ -1950,7 +2011,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       source.kind === "snapshot"
         ? source.save.document.state.definition.scenario
         : source.scenario;
-    const worker = this.currentWorker();
+    const worker = this.run.worker();
     const result =
       !live || view === undefined || worker === null
         ? null

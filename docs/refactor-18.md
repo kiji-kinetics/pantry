@@ -2,8 +2,8 @@
 
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
-D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 are done
-and on `dev` since 2026-12-04, and step 5A is done. They are not released. The [order](#order) of the
+D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
+done and on `dev` since 2026-12-04, and step 7 is done. They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -359,7 +359,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done     |
 | 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Proposed |
 | 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
-| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Proposed |
+| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Proposed |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Proposed |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Proposed |
@@ -564,6 +564,15 @@ during a file read, and Run works after the read ends.
 
 Done when: a chat journey confirms a control while the page saves, and the agent
 gets the refusal. A person without the right stays refused.
+
+As built for 7 (2026-12-05, [evidence](evidence/refactor-18/step-7.md)):
+`run-session.ts` holds the session, one transition function and the owner of
+the worker, the save and the upload. A control returns at once, refused or
+started. A refusal keeps the proposal, and the agent reads it in the new
+surface field `controlRefusal`. A proposal expires at its deadline. A fault
+record changes after the reply to an engine `state` request, because the
+engine has no fault command. The journey `persistent-chat-browser` confirms
+during a held save and lets a proposal expire.
 
 ### Step 8 — One recipe run for every recipe view (F20, F25)
 

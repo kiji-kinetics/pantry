@@ -25,6 +25,7 @@ async function verifyPersistentChatBrowser(page) {
     .click();
   await waitPersistentState(page, { status: "paused" });
   const paused = await page.evaluate(persistentChatCapture);
+  const expired = await expireProposal(page, paused);
   const start = Math.ceil(paused.active.time / 1e6) + 30;
   const control = {
     kind: "withhold-resource",
@@ -38,6 +39,7 @@ async function verifyPersistentChatBrowser(page) {
     paused.active.target.controlRevision
   )
     throw new Error("Preparing a proposal changed the run.");
+  const savingRefusal = await confirmWhileSaving(page, before);
   await page.evaluate(persistentChatDeny, true);
   await page
     .getByRole("button", {
@@ -49,6 +51,11 @@ async function verifyPersistentChatBrowser(page) {
     .getByRole("status")
     .filter({ hasText: "authority could not be verified" })
     .waitFor();
+  const deniedRefusal = keptProposal(
+    before,
+    await page.evaluate(persistentChatCapture),
+    "Current workspace and chat authority could not be verified.",
+  );
   await page.evaluate(persistentChatDeny, false);
   await page.evaluate(persistentChatSwitch, "plan70-fork");
   await page
@@ -73,6 +80,8 @@ async function verifyPersistentChatBrowser(page) {
     revision: before.active.target.controlRevision + 1,
   });
   const applied = await page.evaluate(persistentChatCapture);
+  if (applied.active.controlRefusal !== null)
+    throw new Error("An applied control kept the refusal of its proposal.");
   const duplicate = await page.evaluate(
     persistentChatRedeliver,
     proposed.effect,
@@ -201,10 +210,127 @@ async function verifyPersistentChatBrowser(page) {
     snapshotInspection: inspectionReceipt,
     snapshotControlRefusal: snapshotRefusal,
     currentAccessRechecked: true,
+    expiredProposal: expired,
+    savingRefusal,
+    deniedRefusal,
     forkReviewRejected: true,
     duplicateReceiptPreserved: true,
   };
 }
+// Refactor 18, step 7: a proposal that nobody confirms goes away at its
+// deadline, and the agent reads why. The next proposal is then accepted.
+async function expireProposal(page, paused) {
+  const effect = await page.evaluate(persistentChatEnqueue, {
+    control: { kind: "extend-horizon", horizon: paused.active.horizon + 60e6 },
+    deadlineMs: 12000,
+  });
+  const receipt = await waitPersistentReceipt(page, effect.effectId);
+  if (receipt.outcome.result?.kind !== "succeeded")
+    throw new Error(
+      `The short proposal was refused: ${JSON.stringify(receipt)}`,
+    );
+  const section = page.getByRole("region", {
+    name: "Reviewed chat production control",
+    exact: true,
+  });
+  await section.waitFor();
+  await section.waitFor({ state: "hidden", timeout: 30000 });
+  const context = await page.evaluate(persistentChatCapture);
+  if (
+    context.active.pendingControl !== null ||
+    context.active.controlRefusal?.message !==
+      "The proposal expired before a person confirmed it." ||
+    context.active.target.controlRevision !==
+      paused.active.target.controlRevision
+  )
+    throw new Error(
+      `The expired proposal did not go away: ${JSON.stringify(context.active)}`,
+    );
+  return context.active.controlRefusal;
+}
+
+// Refactor 18, step 7: a person confirms a proposal while the page saves the
+// run. The page refuses the control and keeps the proposal, and the agent
+// reads the refusal. The engine gets the save request only after the
+// confirm: the page holds it, as a slow save would.
+async function confirmWhileSaving(page, before) {
+  await page.evaluate(holdEngineSaves);
+  const download = downloadFactorySave(page);
+  await page.waitForFunction(engineSaveHeld);
+  await openFactoryPanel(page, "Scenario");
+  await page
+    .getByRole("button", {
+      name: "Confirm chat production control",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "The page is saving the run." })
+    .waitFor();
+  const refusal = keptProposal(
+    before,
+    await page.evaluate(persistentChatCapture),
+    "The page is saving the run. Confirm again when the save ends.",
+  );
+  await page.evaluate(releaseEngineSaves);
+  await (
+    await download
+  ).saveAs(`${globalThis.bakeryEvidence}/saved-during-refusal.json`);
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Saved run downloaded." })
+    .waitFor();
+  await openFactoryPanel(page, "Scenario");
+  return refusal;
+}
+
+/** The refused proposal stays, the run is unchanged, and the agent reads why. */
+function keptProposal(before, context, message) {
+  const digest = before.active.pendingControl.digest;
+  if (
+    context.active.pendingControl?.digest !== digest ||
+    context.active.controlRefusal?.digest !== digest ||
+    context.active.controlRefusal.message !== message ||
+    context.active.target.controlRevision !==
+      before.active.target.controlRevision
+  )
+    throw new Error(
+      `Expected the refusal "${message}": ${JSON.stringify(context.active)}`,
+    );
+  return context.active.controlRefusal;
+}
+
+/** The page counts the engine workers and can hold their save requests. */
+function watchEngineSaves() {
+  const saves = { hold: false, held: [] };
+  window.engineSaves = saves;
+  const engines = new WeakSet();
+  const Original = window.Worker;
+  window.Worker = class SaveHeldWorker extends Original {
+    constructor(url, options) {
+      super(url, options);
+      if (String(url).includes("/bakery-physics/executions/"))
+        engines.add(this);
+    }
+    postMessage(message, transfer) {
+      if (saves.hold && engines.has(this) && message?.request?.kind === "save")
+        saves.held.push(() => super.postMessage(message, transfer));
+      else super.postMessage(message, transfer);
+    }
+  };
+}
+function holdEngineSaves() {
+  window.engineSaves.hold = true;
+}
+function engineSaveHeld() {
+  return window.engineSaves.held.length > 0;
+}
+function releaseEngineSaves() {
+  window.engineSaves.hold = false;
+  for (const send of window.engineSaves.held.splice(0)) send();
+}
+
 async function persistentChatStyles(route) {
   await route.fulfill({
     contentType: "application/javascript",
@@ -224,8 +350,13 @@ async function installPersistentChat(page) {
     persistentChatMutation,
     persistentChatReveal,
     persistentEffectUnsettled,
+    watchEngineSaves,
+    holdEngineSaves,
+    engineSaveHeld,
+    releaseEngineSaves,
   ])
     await page.addScriptTag({ content: helper.toString() });
+  await page.evaluate(watchEngineSaves);
   await page.evaluate(mountPersistentChat);
 }
 async function mountPersistentChat() {
@@ -306,7 +437,7 @@ async function persistentChatEnqueue(input) {
   const effect = await createBakerySurfaceEffect({
     effectId: `surface_effect_${crypto.randomUUID().replaceAll("-", "")}aaaaaaaa`,
     dispatchId: crypto.randomUUID(),
-    deadlineAt: Date.now() + 60000,
+    deadlineAt: Date.now() + (input.deadlineMs ?? 60000),
     command:
       input.kind === "inspect_surface"
         ? {
