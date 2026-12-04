@@ -348,9 +348,9 @@
       "dir": "oven-financier",
       "status": "passes",
       "lastRun": {
-        "seconds": 132.3,
+        "seconds": 117.6,
         "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "commit": "38920b516"
       }
     },
     {
@@ -1932,9 +1932,9 @@
       "status": "passes",
       "dir": "oven-workspace-browser",
       "lastRun": {
-        "seconds": 204.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 211.2,
+        "date": "2026-12-04",
+        "commit": "38920b516"
       }
     },
     {

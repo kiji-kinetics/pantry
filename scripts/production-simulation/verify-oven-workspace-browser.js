@@ -1597,7 +1597,7 @@ async function checkIndexedRecordingAccess(paths) {
   content.digest = digest;
   packEntry.digest = digest;
   packEntry.byteLength = bytes.byteLength;
-  edited.document = await engine.resumableDocument(
+  edited.document = await engine.storedDocument(
     edited.document.state,
     edited.document.bundle,
     edited.document.artifacts,
@@ -1692,7 +1692,9 @@ async function exerciseFinancierOperator(page) {
   });
   if ((await confirm.count()) > 0 && (await confirm.isEnabled()))
     throw new Error("An uncertain save permits another submission.");
-  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
+  await shared
+    .getByRole("button", { name: "Check the saved run", exact: true })
+    .click();
   await shared
     .getByRole("status")
     .filter({ hasText: "verified by exact readback" })
