@@ -33,6 +33,7 @@ import { RegisterModifierDrawer } from "./modifier-drawer";
 import { QuantityStepper } from "./quantity-stepper";
 import { ReceiptPrintControl } from "./receipt-print";
 import { RegisterPageViewSource } from "./register-surface";
+import { SoldOutAskPopover } from "./sold-out-ask";
 import { REGISTER_MESSAGES, type RegisterMessages } from "./register-messages";
 import { CAFE_MESSAGES } from "../cafe-messages";
 import {
@@ -562,38 +563,41 @@ export function RegisterRoute(
                 className="register-tile"
                 data-surface-target={`register:item:${entry.menuEntryId}`}
               >
-                <button
-                  type="button"
-                  className="register-tile-add"
-                  disabled={!entry.available || activeSale !== null}
-                  onClick={() => onTileClick(entry)}
-                >
-                  <span className="register-tile-head">
-                    <span className="register-tile-title">{entry.title}</span>
-                    {entry.image === null ? null : (
-                      <ProductThumb
-                        title={entry.title}
-                        imageUrl={entry.image.url}
-                        size="row"
-                      />
-                    )}
-                  </span>
-                  <span className="register-tile-meta">
-                    <span className="register-tile-price">
-                      {formatMoney(
-                        entry.unitPrice.amountMinor,
-                        entry.unitPrice.currency,
-                      )}
-                    </span>
-                    {!entry.available ? (
-                      <span className="register-sold-out-badge">
-                        {messages.soldOut}
-                      </span>
-                    ) : entry.modifierGroups.length > 0 && count === 0 ? (
-                      <span>{messages.options}</span>
-                    ) : null}
-                  </span>
-                </button>
+                {entry.available ? (
+                  <button
+                    type="button"
+                    className="register-tile-add"
+                    disabled={activeSale !== null}
+                    onClick={() => onTileClick(entry)}
+                  >
+                    <RegisterTileFace
+                      entry={entry}
+                      note={
+                        entry.modifierGroups.length > 0 && count === 0 ? (
+                          <span>{messages.options}</span>
+                        ) : null
+                      }
+                    />
+                  </button>
+                ) : (
+                  // Plan 106: a sold-out key records the customers who ask.
+                  <SoldOutAskPopover
+                    organisationId={props.organisationId}
+                    variantId={entry.variantId}
+                    title={entry.title}
+                    disabled={activeSale !== null}
+                    messages={messages.sellOutAsks}
+                  >
+                    <RegisterTileFace
+                      entry={entry}
+                      note={
+                        <span className="register-sold-out-badge">
+                          {messages.soldOut}
+                        </span>
+                      }
+                    />
+                  </SoldOutAskPopover>
+                )}
                 {count === 0 ? null : (
                   <button
                     type="button"
@@ -1075,4 +1079,38 @@ function errorText(error: unknown): string {
   return error instanceof Error
     ? error.message
     : REGISTER_MESSAGES[portalLanguage()].actionFailed;
+}
+
+/** The face of a menu key: its title, photo, price and one note. */
+function RegisterTileFace(
+  props: Readonly<{
+    entry: Readonly<{
+      title: string;
+      image: Readonly<{ url: string }> | null;
+      unitPrice: Readonly<{ amountMinor: number; currency: string }>;
+    }>;
+    note: React.ReactNode;
+  }>,
+): React.ReactNode {
+  const { entry } = props;
+  return (
+    <>
+      <span className="register-tile-head">
+        <span className="register-tile-title">{entry.title}</span>
+        {entry.image === null ? null : (
+          <ProductThumb
+            title={entry.title}
+            imageUrl={entry.image.url}
+            size="row"
+          />
+        )}
+      </span>
+      <span className="register-tile-meta">
+        <span className="register-tile-price">
+          {formatMoney(entry.unitPrice.amountMinor, entry.unitPrice.currency)}
+        </span>
+        {props.note}
+      </span>
+    </>
+  );
 }

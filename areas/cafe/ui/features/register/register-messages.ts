@@ -33,6 +33,23 @@ export const REGISTER_MESSAGES = defineMessages({
     },
     menuSections: "Menu sections",
     soldOut: "Sold out",
+    /** Plan 106: the popover of a sold-out key. */
+    sellOutAsks: {
+      open: (title: string) =>
+        `${title} is sold out. Record a customer who asks.`,
+      title: (title: string) => `${title} · Sold out`,
+      count: (asks: number | null) =>
+        asks === null
+          ? "Reading the asks of today…"
+          : asks === 0
+            ? "No customer asked today."
+            : `${asks} ${asks === 1 ? "customer" : "customers"} asked today.`,
+      customerAsked: "Customer asked",
+      recorded: "Recorded.",
+      undo: "Undo",
+      onSale: "It is on sale again. Nothing was recorded.",
+      failed: "The ask was not recorded. Try again.",
+    },
     options: "Options",
     takeOne: (title: string, count: number) =>
       `Take one ${title} out, ${count} in the basket`,
@@ -131,6 +148,22 @@ export const REGISTER_MESSAGES = defineMessages({
     },
     menuSections: "メニューのセクション",
     soldOut: "売り切れ",
+    sellOutAsks: {
+      open: (title) =>
+        `${title}は売り切れです。欲しいと言ったお客様を記録します。`,
+      title: (title) => `${title} · 売り切れ`,
+      count: (asks) =>
+        asks === null
+          ? "今日の記録を読み込み中…"
+          : asks === 0
+            ? "今日はまだ記録がありません。"
+            : `今日 ${asks}人のお客様が欲しいと言いました。`,
+      customerAsked: "お客様が欲しいと言った",
+      recorded: "記録しました。",
+      undo: "取り消す",
+      onSale: "販売中に戻りました。記録していません。",
+      failed: "記録できませんでした。もう一度お試しください。",
+    },
     options: "オプション",
     takeOne: (title, count) => `${title}を1個減らす（カートに${count}個）`,
     basketAndPayment: "店頭のカートと支払い",

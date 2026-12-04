@@ -1176,6 +1176,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-cafe-contract':
+        specifier: workspace:*
+        version: link:../cafe/contract
       '@kiji-kinetics/area-commerce-contract':
         specifier: workspace:*
         version: link:../commerce/contract

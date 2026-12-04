@@ -30,12 +30,15 @@ import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import { BakeAuthorityList } from "./authority";
 import { BakeTab } from "./bake-tab";
 import { BakeRunPanel } from "./run-panel";
+import { SellOutsView } from "./sell-outs";
 import "./bakes.css";
 
 /**
- * The Bakes page of Kitchen (Plan 24), with three views. Bake says how many
+ * The Bakes page of Kitchen (Plan 24), with four views. Bake says how many
  * pieces to bake and records the bakes that a person makes by hand. Stock
- * levels holds the level of each fresh product, which an admin sets. Robot
+ * levels holds the level of each fresh product, which an admin sets.
+ * Sell-outs (Plan 106) gives what the sell-outs and the waste of the last 7
+ * days cost, and an operator closes the day there. Robot
  * bakes holds the proposals that a fall of the counter stock opens, and the
  * authority of each kitchen; a shop with no robot kitchen does not see it. An
  * operator, an admin or the owner approves or rejects an open proposal in its
@@ -51,7 +54,7 @@ const ROBOTS_REFRESH_MS = 15_000;
  */
 const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
-type BakesView = "bake" | "levels" | "robots";
+type BakesView = "bake" | "levels" | "sellOuts" | "robots";
 
 export function BakesRoute(
   props: Readonly<{ organisationId: string }>,
@@ -109,6 +112,7 @@ export function BakesRoute(
           tabs={[
             tab("bake"),
             tab("levels"),
+            tab("sellOuts"),
             ...(robots ? [tab("robots")] : []),
           ]}
         />
@@ -150,6 +154,14 @@ export function BakesRoute(
             }
           />
         </section>
+      ) : null}
+      {view === "sellOuts" ? (
+        <SellOutsView
+          organisationId={organisationId}
+          board={board}
+          mayCloseDay={mayDecide}
+          reloadBoard={() => void reload()}
+        />
       ) : null}
       {view === "robots" ? (
         <>

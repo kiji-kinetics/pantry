@@ -69,6 +69,7 @@ export function parseSellOutQuery(
 }
 
 type OrderRow = Readonly<{
+  orderId: string;
   placedAt: string;
   state: string;
   originKind: string;
@@ -128,14 +129,21 @@ export function readSellOutReport(
   const clock = localClockReader(query.timeZone);
   const start = Date.parse(query.start);
   const end = Date.parse(query.end);
-  // An order that is not a Register sale names no location. It belongs to
-  // the location when the merchant has no other.
+  // A Register sale names its location. Another order, such as a QR pickup
+  // order, belongs to the location of its fulfillment, or to the only
+  // location of the merchant.
   const onlyLocation = resources.locations.length === 1;
+  const fulfilledAt = fulfillmentLocations(
+    database,
+    merchantId,
+    Math.min(start, end - CURVE_WEEKS * 7 * DAY_MS),
+  );
   const atLocation = (row: OrderRow): boolean =>
     row.originKind === "point_of_sale"
       ? row.originLocationId === query.locationId
-      : onlyLocation;
-  const orderColumns = `${ORDER_PLACED_AT_SQL} AS placedAt,
+      : onlyLocation ||
+        (fulfilledAt.get(row.orderId)?.has(query.locationId) ?? false);
+  const orderColumns = `o.resource_id AS orderId, ${ORDER_PLACED_AT_SQL} AS placedAt,
     o.lifecycle_state AS state, o.origin_kind AS originKind,
     json_extract(o.order_snapshot_json, '$.origin.locationId') AS originLocationId`;
 
@@ -193,7 +201,12 @@ export function readSellOutReport(
     if (row.state === "cancelled") continue;
     const at = Date.parse(row.placedAt);
     const inWindow = at < end;
-    if (inWindow && row.originKind !== "point_of_sale" && !onlyLocation)
+    if (
+      inWindow &&
+      row.originKind !== "point_of_sale" &&
+      !onlyLocation &&
+      !fulfilledAt.has(row.orderId)
+    )
       ordersWithoutLocation += 1;
     if (!atLocation(row)) continue;
     const localDate = clock(at).date;
@@ -411,6 +424,36 @@ function orderLines(
     result.push({ variantId, pieces: Math.round(amount / 10 ** scale) });
   }
   return result;
+}
+
+/**
+ * The locations of each order's fulfillments that changed since `since`. A
+ * fulfillment starts with its order, so an order placed since then has its
+ * fulfillments here. The fulfillment table has no index by order, so the read
+ * takes the merchant's rows once.
+ */
+function fulfillmentLocations(
+  database: CommerceDatabase,
+  merchantId: string,
+  since: number,
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const locations = new Map<string, Set<string>>();
+  for (const row of database
+    .prepare(
+      `SELECT order_id AS orderId, location_id AS locationId
+       FROM fulfillment
+       WHERE merchant_id = ? AND occurred_at >= ?`,
+    )
+    .all<Readonly<{ orderId: string; locationId: string }>>(
+      merchantId,
+      new Date(since).toISOString(),
+    )) {
+    const known = locations.get(row.orderId);
+    if (known === undefined)
+      locations.set(row.orderId, new Set([row.locationId]));
+    else known.add(row.locationId);
+  }
+  return locations;
 }
 
 /**

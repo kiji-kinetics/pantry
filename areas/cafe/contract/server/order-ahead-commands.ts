@@ -5,6 +5,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import { CAFE_MENU_ID, CAFE_STOREFRONT_ID } from "./menu-publication";
+import { localDate, nextLocalMidnight } from "./shop-clock";
 
 /**
  * Order ahead (Plan 104): the rule of the café for a pickup time that the
@@ -317,44 +318,4 @@ export function orderAheadIsPaused(
   now: number,
 ): boolean {
   return pauseThatStands(policy.pausedUntil, now) !== null;
-}
-
-type LocalClock = Readonly<{ date: string; asUtc: number }>;
-
-/** The clock of a time zone at an instant, also read as if it were UTC. */
-function localClock(instant: number, timeZone: string): LocalClock {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((candidate) => candidate.type === type)?.value ?? "00";
-  const date = `${part("year")}-${part("month")}-${part("day")}`;
-  return {
-    date,
-    asUtc: Date.parse(
-      `${date}T${part("hour")}:${part("minute")}:${part("second")}.000Z`,
-    ),
-  };
-}
-
-function localDate(instant: number, timeZone: string): string {
-  return localClock(instant, timeZone).date;
-}
-
-/** The next midnight on the clock of a time zone. */
-function nextLocalMidnight(now: number, timeZone: string): string {
-  const second = Math.floor(now / 1000) * 1000;
-  const clock = localClock(second, timeZone);
-  const midnightAsUtc = Date.parse(`${clock.date}T00:00:00.000Z`) + 86_400_000;
-  const first = midnightAsUtc - (clock.asUtc - second);
-  // The offset of the zone at that midnight, for a night when the clock changes.
-  const there = localClock(first, timeZone);
-  return new Date(midnightAsUtc - (there.asUtc - first)).toISOString();
 }

@@ -25,6 +25,7 @@ import type {
   CounterRegisterTerminal,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 // prettier-ignore
@@ -949,6 +950,40 @@ function resolveRegisterLocationId(
 
 type ProductPhotoMap = ReturnType<typeof cafeProductPhotos>;
 
+/**
+ * A product with counted stock (a direct plan) is on sale while the usable
+ * count of each of its items covers one piece, as the engine's menu checks it.
+ * Without this the key of a tray that ran out stays on sale, and the sale
+ * fails only at checkout. A recipe product counts no stock here.
+ */
+function stockCovers(
+  stock: CommerceStockSnapshot,
+  variantId: string,
+  locationId: string,
+): boolean {
+  const plan = selectInventoryConsumptionPlan(
+    stock.consumptionPlans,
+    variantId,
+    locationId,
+  );
+  if (plan?.mode.kind !== "direct") return true;
+  return plan.mode.components.every((component) => {
+    const position = stock.commerce.resources.inventoryPositions.find(
+      (candidate) =>
+        candidate.inventoryItemId === component.inventoryItemId &&
+        candidate.locationId === locationId,
+    );
+    if (position?.balance.kind !== "accounted") return false;
+    const usable =
+      stock.usable.find((entry) => entry.positionId === position.id)
+        ?.quantity ?? position.balance.available;
+    return (
+      usable.amount * 10 ** component.quantity.scale >=
+      component.quantity.amount * 10 ** usable.scale
+    );
+  });
+}
+
 function buildRegisterMenu(
   stock: CommerceStockSnapshot,
   marks: CommerceSoldOutMarksV1,
@@ -1020,7 +1055,10 @@ function buildRegisterMenu(
         currency: offer.price.currency,
       },
       soldOutUntil,
-      available: soldOutUntil === null && offer.lifecycle.state === "listed",
+      available:
+        soldOutUntil === null &&
+        offer.lifecycle.state === "listed" &&
+        stockCovers(stock, variant.id, locationId),
       modifierGroups,
     };
     const bucket = entriesBySection.get(entry.sectionId) ?? [];

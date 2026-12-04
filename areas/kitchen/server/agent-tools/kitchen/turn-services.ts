@@ -23,6 +23,7 @@ import {
   proposeBakeForEmbeddedHarness,
   readBakeRunForEmbeddedHarness,
   readBakesForEmbeddedHarness,
+  readSellOutsForEmbeddedHarness,
 } from "./bake-handlers";
 import {
   embeddedHarnessCostsTools,
@@ -141,6 +142,7 @@ export function kitchenToolServices(
       stageConfigurationDraft,
     ),
     readBakes: tool(readBakesForEmbeddedHarness),
+    readSellOuts: tool(readSellOutsForEmbeddedHarness),
     proposeBake: tool(proposeBakeForEmbeddedHarness),
     proposeBakeStockLevel: proposeBakeStockLevelForEmbeddedHarness.bind(
       null,

@@ -73,7 +73,7 @@ const commerceSellOutReportV1Schema = ReadonlyStrictObject({
   curveWeeks: PositiveInteger,
   /** True when the window held more records than this read looked at. */
   truncated: Type.Boolean(),
-  /** The orders that are not Register sales and that no location claims. */
+  /** The orders that name no location and have no fulfillment. */
   ordersWithoutLocation: NonNegativeInteger,
   orderCurves: ImmutableArray(orderCurveV1Schema),
   days: ImmutableArray(sellOutDayV1Schema),

@@ -22,6 +22,7 @@ import type {
   BakeStockLevelInput,
   HandBakeDraft,
   RecipeItem,
+  SellOutWindowDays,
 } from "@kiji-kinetics/kitchen-control-api";
 import type {
   AgentRunSaveVerification,
@@ -329,6 +330,12 @@ export type BakeProposeRequest = Readonly<{
 }>;
 
 type BakeReadTool = () => Promise<unknown>;
+/** Plan 106: the sell-outs of the last days of the café, with lost pieces and waste. */
+export type SellOutReadRequest = Readonly<{
+  days: SellOutWindowDays;
+  timeZone: string;
+}>;
+type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 type BakeStockLevelProposeTool = (
   request: BakeStockLevelInput,
@@ -403,6 +410,7 @@ export type KitchenToolServices = {
   readonly readWorkflowCanvas: WorkflowCanvasReadTool;
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;
+  readonly readSellOuts: SellOutReadTool;
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;

@@ -1526,9 +1526,10 @@ who paused the plugin ships nothing either.
   is placed, every other movement except a sale moves the count when it
   occurs. So a sell-out writes no row. It also gives, for each weekday, the orders of
   each local half hour from the 8 weeks that end at `end` (`orderCurves`). An
-  order counts at the location when it is a Register sale there, or when it
-  is not a Register sale and the merchant has one location
-  (`ordersWithoutLocation` counts the others). The window is at most 57 days.
+  order counts at the location when it is a Register sale there, when another
+  order, such as a QR pickup order, has a fulfillment there, or when the
+  merchant has one location. `ordersWithoutLocation` counts the orders with no
+  location and no fulfillment. The window is at most 57 days.
   The read writes nothing. Proof: `sell-out-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and

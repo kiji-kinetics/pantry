@@ -57,6 +57,7 @@
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/ui": "workspace:*",
     "@kiji-kinetics/workflow-canvas-crdt": "workspace:*",
+    "@kiji-kinetics/area-cafe-contract": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/area-devices-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",

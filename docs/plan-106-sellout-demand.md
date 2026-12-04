@@ -1,8 +1,9 @@
 # Plan 106 — Sell-outs, the demand after them, and the bake level
 
-Status: proposed on 4 December 2026, measured on `origin/dev` `d8a2b01cd`. Nothing is
-built. The owner approves this plan before any code. Each decision below has a default,
-and the build uses it if the owner does not answer.
+Status: proposed on 4 December 2026, measured on `origin/dev` `d8a2b01cd`. The owner
+approved the defaults of D1–D5 and phase 1 on 5 December 2026. Phase 1 is built on the
+branch `plan-106-sellout-demand`; it is not released. "As built" below gives each change
+from this design.
 
 Owner: Kitchen (the Bakes page, the levels and the report), Café (the ask on the
 Register) and Commerce (the records in the engine).
@@ -199,7 +200,7 @@ suggestion's reason in the receipt.
 
 ### The agent
 
-- `sell_out_read` (Kitchen family): the last 7 days, or a window up to 8 weeks. It gives
+- `sell_out_read` (built as `sell_out_report_read`, Kitchen family): the last 7 days, or a window up to 8 weeks. It gives
   the sell-outs, the asks, the lost pieces, the leftovers, and in phase 2 the open
   suggestions with their reasons. Selection: `kitchen.bake.read`. The yen fields follow
   the same rule as the page. It answers "What sold out this week, and what do I bake
@@ -209,6 +210,39 @@ suggestion's reason in the receipt.
   staff who mark a product as sold out. No new capability.
 - Phase 2: `bake_stock_level_propose` gets an optional `weekday`. The agent proposes the
   suggested level, and an admin or the owner confirms it on the card, as today.
+
+### As built (phase 1)
+
+- **No `sell_out_day` table.** The engine keeps the periods of a mark in
+  `sold_out_mark_period` (a mark opens one, a clear closes it) and the asks in
+  `sell_out_ask` (schema 97). A stock sell-out writes no row: the read walks back from the
+  available count now. An order takes its pieces when it is placed; every other movement
+  except a sale moves the count when it occurs. A period starts when an order takes the
+  count below one piece and ends at the next change that brings it back on the same day.
+  So a day can have several periods, and nothing runs at checkout.
+- **The read** (`GET …/food-service/reports/sell-outs`) takes a location, a time zone and
+  a window of at most 57 days. An order counts at the location when it is a Register sale
+  there, when it has a fulfillment there (a QR pickup order), or when the merchant has one
+  location. The counted items are the menu variants at the location with a direct plan of
+  one `each` component.
+- **The close.** Shop hours are not built, so a period that does not end on its day ends
+  at the end of the day (`s = 1`), or at the time of the read for today.
+- **The shared scan.** `scanNewestFirst` reads a window newest first, 500 rows a page, and
+  stops at the first row before the window. The sales timeline, the order times, the
+  product sales and the sell-out read use it. The product sales read has no 1,000-order
+  limit now; it keeps its cap of 10,000 lines.
+- **Yen for every member.** Every member reads Costs & margins, so every member sees the
+  yen columns. A product without a price shows pieces only.
+- **Tools.** The Kitchen read is `sell_out_report_read` (days 7, 14, 28 or 56, and the
+  shop's time zone). `sell_out_ask_record` is as designed.
+- **Register.** A key showed "Sold out" only for a mark. It now also shows it when the
+  counted stock cannot cover one piece, so a tap opens the ask.
+- **Close the day in lots.** The Bakes stock change took only a whole position, so Commerce
+  refused it for a product in lots. A discard now takes the lots that expire first, one
+  command for each lot with its own key. A rise (a hand bake) still sends one command on
+  the whole position; this plan does not change it.
+- **Whole yen.** Costs & margins keeps fractions of a yen for a unit cost. The board rounds
+  the price and the cost of one piece, and the sums use those whole numbers.
 
 ## Cost for one shop for 30 days
 
@@ -246,23 +280,29 @@ read, not a message.
 ## Proof
 
 - **Engine journey** (`services/commerce/tests/sell-out-journey.test.ts`): a shop with a
-  counted croissant and an uncounted pie, and 5 weeks of orders (more than 1,000, so the
-  old limit would refuse). On a Saturday the croissants sell out at 10:00 through real
-  Register sales, staff record 3 asks, the pie is marked sold out at 13:00, and a bake at
-  11:30 brings the croissant back. The read gives both sell-out times, `back_at`, the
-  asks and the sales before the sell-out. An ask for a product on sale is refused. The
-  artifact is the read as JSON.
-- **Platform journey** (`workers/platform/tests/e2e/sell-outs.test.ts`): four Saturdays
-  of sales built through the production commands. An operator records an ask on the
-  Register and discards the leftovers at close. The Bakes page read gives the lost profit
-  and the waste. In phase 2 it gives the Saturday suggestion with its reason, the owner
-  accepts it, and the Saturday level changes while the Monday level stays. The chat agent
-  answers "What sold out this week?" with `sell_out_read`. A viewer cannot record an ask,
-  and a person without the Costs & margins right gets no yen. The artifact is
-  `output/plan-106/sell-outs.json`. The file joins a group in
-  `workers/platform/tests/e2e-journeys.json`.
-- **Browser journey:** the counter Register journey gets one step: a tap on a sold-out
-  key, **Customer asked**, and the count shows 1.
+  counted matcha cookie, a latte and a tea, and 34 days of orders (more than 1,000, so the
+  old limit would refuse). On a Saturday the cookies sell out at 10:00 through real
+  Register sales, staff record 3 asks (a wrong tap is withdrawn), the latte is marked sold
+  out at 13:00, new stock at 11:30 brings the cookies back, and 4 leave as waste. The read
+  gives both periods, the asks, the sales before the sell-out, the waste and the Saturday
+  curve. An ask for a product on sale, a repeated ask and a second withdrawal are refused.
+  The artifact is the read as JSON.
+- **Platform journey** (`workers/platform/tests/e2e/sell-outs.test.ts`): the pâtisserie
+  of the Costs journeys (24 items with recipes and supply prices, products in lots) with a
+  second location for its online orders. Two QR orders take the six hotcake financiers.
+  Staff record asks on the Register; a repeated request counts once, Undo takes a wrong
+  tap back, a viewer records nothing and an item on sale is refused. The Portal chat agent
+  records an ask for a pie that staff marked sold out, with one receipt. Staff close the
+  day with the 24 houjicha financiers left: a count that changed is refused, a viewer
+  cannot, and the discard takes the lots that expire first. Every member reads the same
+  Last 7 days in yen (lost profit ¥2,066, waste ¥2,832 in the artifact), and the agent
+  reads it with `sell_out_report_read`. The artifact is `output/plan-106/sell-outs.json`.
+  The journey is in the groups `cafe` and `kitchen` of
+  `workers/platform/tests/e2e-journeys.json`. Phase 2 adds the suggestion steps.
+- **Browser:** the repository has no Register browser journey. The `/demo` shop answers
+  the asks, Last 7 days and Close the day. In the built-in browser a discard of the
+  matcha financiers turned their Register key to Sold out, Customer asked showed 1, and
+  Undo showed 0. `pnpm frontend:journeys --demo` passes.
 
 ## Decisions for the owner
 

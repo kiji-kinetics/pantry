@@ -97,6 +97,8 @@ export type CounterStockWrite = Readonly<{
   key: string;
   reason: string;
   changedBy: string;
+  /** The stock movement's reason: a correction, or waste at close (Plan 106). */
+  movement?: "correction" | "waste";
 }>;
 
 export type BakeRunAction =

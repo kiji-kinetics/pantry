@@ -6,6 +6,7 @@ import type {
 import type {
   CommerceAdminClient,
   CommerceClientResult,
+  CommerceMutationErrorV1,
   CommerceMutationResultV1,
   CommercePickupQueueEntryV2,
   CommerceSoldOutMarksV1,
@@ -29,7 +30,7 @@ import {
  * again, so that a sale that moved the merchant's revision costs a repeat and
  * not a refusal.
  */
-type OrderQueueContext = Readonly<{
+export type OrderQueueContext = Readonly<{
   client: CommerceAdminClient;
   merchantId: string;
 }>;
@@ -281,23 +282,62 @@ export async function setSoldOutMark(
   if (menu === null) return { ok: false, code: "commerce_unavailable" };
   if (!menu.items.some((item) => item.variantId === variantId))
     return { ok: false, code: "sold_out_item_not_on_menu" };
-  for (let attempt = 0; attempt < MARK_ATTEMPT_LIMIT; attempt += 1) {
-    const marks = await context.client.readSoldOutMarks(context.merchantId);
-    if (!marks.ok) return { ok: false, code: "commerce_unavailable" };
-    const result = await context.client.markSoldOut({
-      merchantId: context.merchantId,
-      expectedMerchantRevision: marks.value.merchantRevision,
-      idempotencyKey: `${idempotencyKey}_${attempt}`,
+  const marked = await runAtMerchantRevision(context, idempotencyKey, (base) =>
+    context.client.markSoldOut({
+      ...base,
       locationId: menu.locationId,
       variantId,
       mark,
-    });
-    if (!result.ok) return { ok: false, code: "commerce_unavailable" };
-    if (result.value.outcome !== "rejected") return { ok: true };
-    if (result.value.error.code !== "stale_merchant_revision")
+    }),
+  );
+  switch (marked.kind) {
+    case "applied":
+      return { ok: true };
+    case "unavailable":
+      return { ok: false, code: "commerce_unavailable" };
+    case "rejected":
       return { ok: false, code: "sold_out_refused" };
+    case "busy":
+      return { ok: false, code: "sold_out_busy" };
   }
-  return { ok: false, code: "sold_out_busy" };
+}
+
+type MerchantRevisionRun =
+  | Readonly<{ kind: "applied" }>
+  | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>
+  | Readonly<{ kind: "unavailable" }>
+  | Readonly<{ kind: "busy" }>;
+
+/**
+ * Runs one merchant command at the merchant's revision of now. The marks read
+ * gives that revision without the merchant's orders. A sale that moves the
+ * revision in between costs a repeat, not a refusal.
+ */
+export async function runAtMerchantRevision(
+  context: OrderQueueContext,
+  idempotencyKey: string,
+  run: (
+    base: Readonly<{
+      merchantId: string;
+      expectedMerchantRevision: number;
+      idempotencyKey: string;
+    }>,
+  ) => Promise<CommerceClientResult<CommerceMutationResultV1>>,
+): Promise<MerchantRevisionRun> {
+  for (let attempt = 0; attempt < MARK_ATTEMPT_LIMIT; attempt += 1) {
+    const marks = await context.client.readSoldOutMarks(context.merchantId);
+    if (!marks.ok) return { kind: "unavailable" };
+    const result = await run({
+      merchantId: context.merchantId,
+      expectedMerchantRevision: marks.value.merchantRevision,
+      idempotencyKey: `${idempotencyKey}_${attempt}`,
+    });
+    if (!result.ok) return { kind: "unavailable" };
+    if (result.value.outcome !== "rejected") return { kind: "applied" };
+    if (result.value.error.code !== "stale_merchant_revision")
+      return { kind: "rejected", error: result.value.error };
+  }
+  return { kind: "busy" };
 }
 
 export async function readCafeSoldOutMenu(

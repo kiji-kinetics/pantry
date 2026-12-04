@@ -126,7 +126,8 @@
         "portal-order-cancel",
         "chat-agent-order-*",
         "google-profile",
-        "pi-menu-languages"
+        "pi-menu-languages",
+        "sell-outs"
       ]
     },
     "kitchen": {
@@ -160,7 +161,8 @@
         "inventory-operations",
         "chat-agent-recipes-suppliers",
         "chat-agent-stock-report",
-        "pi-stock-actions"
+        "pi-stock-actions",
+        "sell-outs"
       ]
     },
     "commerce": {

@@ -25,5 +25,6 @@ export {
   bakeRunRead,
   bakeStockLevelProposal,
   handBakeProposal,
+  sellOutReportRead,
 } from "./bakes";
 export { kitchenScheduleRun } from "./schedule-run";

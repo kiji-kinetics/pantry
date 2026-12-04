@@ -1,6 +1,8 @@
 import {
   parseBakeBoard,
   parseBakeRunRead,
+  parseSellOutBoard,
+  type SellOutBoard,
   parseHandBakeAnswer,
   type BakeAuthorityInput,
   type BakeBoard,
@@ -34,6 +36,40 @@ export async function readBakes(
 ): Promise<BakeBoard> {
   return parseBakeBoard(
     await controlRead(controlPath(organisationId, "bakes"), signal),
+  );
+}
+
+/** Plan 106: the sell-outs of the last days, in the shop's time zone. */
+export async function readSellOuts(
+  organisationId: string,
+  days: number,
+  signal: AbortSignal,
+): Promise<SellOutBoard> {
+  const query = new URLSearchParams({
+    days: String(days),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  return parseSellOutBoard(
+    await controlRead(
+      `${controlPath(organisationId, "bakes/sell-outs")}?${query.toString()}`,
+      signal,
+    ),
+  );
+}
+
+/** Plan 106: Close the day discards the pieces left on the counter as waste. */
+export async function discardLeftovers(
+  organisationId: string,
+  inventoryItemId: string,
+  pieces: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(organisationId, "bakes/close-day"),
+    "POST",
+    { inventoryItemId, pieces },
+    undefined,
+    { kind: "prepared", idempotencyKey },
   );
 }
 

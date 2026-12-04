@@ -24,7 +24,45 @@ export const BAKES_MESSAGES = defineMessages({
     view: {
       bake: "Bake",
       levels: "Stock levels",
+      sellOuts: "Sell-outs",
       robots: "Robot bakes",
+    },
+    sellOuts: {
+      title: "Last 7 days",
+      loading: "Loading the sell-outs",
+      failed: "The sell-outs could not be read.",
+      noMenu: "The café has no published menu, so it has no sell-outs yet.",
+      totals: (lost: string, waste: string) =>
+        `Lost profit ${lost} · Waste ${waste}`,
+      totalsPieces: (lost: number, waste: number) =>
+        `About ${lost} pieces not sold after a sell-out · ${waste} pieces wasted`,
+      noMoney:
+        "Add the recipe costs in Costs & margins to see the amounts in money.",
+      none: "No sell-outs and no waste",
+      noneDetail:
+        "A product shows here when it sells out, when a customer asks for it on the Register, or when pieces are discarded at close.",
+      table: "Sell-outs and waste of the last 7 days",
+      column: {
+        product: "Product",
+        soldOut: "Sold out",
+        asks: "Asked",
+        lost: "Lost",
+        waste: "Waste",
+      },
+      asksOnly: "Asked, not marked",
+      until: (from: string, to: string) => `${from}–${to}`,
+      allDay: (from: string) => `${from}, to close`,
+      pieces: (count: number) => (count === 1 ? "1 piece" : `${count} pieces`),
+      averageCost: "Shop average cost",
+      closeDay: "Close the day",
+      closeDayTitle: "Close the day",
+      closeDayIntro:
+        "Discard what is left on the counter. Each discard records the pieces as waste, as Adjust stock does.",
+      left: (name: string, count: number) => `${name} · ${count} left`,
+      discard: (count: number) => `Discard ${count}`,
+      keep: "Keep",
+      nothingLeft: "Nothing is left on the counter.",
+      discarded: (name: string, count: number) => `${count} ${name} discarded.`,
     },
     levels: {
       title: "Stock levels",
@@ -251,7 +289,45 @@ export const BAKES_MESSAGES = defineMessages({
     view: {
       bake: "焼成",
       levels: "店頭在庫の目安",
+      sellOuts: "売り切れ",
       robots: "ロボット焼成",
+    },
+    sellOuts: {
+      title: "過去7日間",
+      loading: "売り切れを読み込み中",
+      failed: "売り切れの情報を読み込めませんでした。",
+      noMenu:
+        "カフェのメニューが公開されていないため、売り切れはまだありません。",
+      totals: (lost, waste) => `売り逃した利益 ${lost} · 廃棄 ${waste}`,
+      totalsPieces: (lost, waste) =>
+        `売り切れ後に売り逃した数 約${lost}個 · 廃棄 ${waste}個`,
+      noMoney:
+        "金額で見るには、コストと利益率でレシピの原価を入力してください。",
+      none: "売り切れも廃棄もありません",
+      noneDetail:
+        "売り切れたとき、レジでお客様が欲しいと言ったとき、閉店時に廃棄したときに、商品がここに表示されます。",
+      table: "過去7日間の売り切れと廃棄",
+      column: {
+        product: "商品",
+        soldOut: "売り切れ",
+        asks: "希望",
+        lost: "売り逃し",
+        waste: "廃棄",
+      },
+      asksOnly: "希望あり（売り切れ記録なし）",
+      until: (from, to) => `${from}–${to}`,
+      allDay: (from) => `${from}から閉店まで`,
+      pieces: (count) => `${count}個`,
+      averageCost: "店の平均原価",
+      closeDay: "閉店処理",
+      closeDayTitle: "閉店処理",
+      closeDayIntro:
+        "店頭に残った商品を廃棄します。廃棄した数は、在庫の調整と同じく廃棄として記録されます。",
+      left: (name, count) => `${name} · 残り${count}個`,
+      discard: (count) => `${count}個を廃棄`,
+      keep: "残す",
+      nothingLeft: "店頭に残っている商品はありません。",
+      discarded: (name, count) => `${name}を${count}個廃棄しました。`,
     },
     levels: {
       title: "店頭在庫の目安",

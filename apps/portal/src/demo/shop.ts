@@ -40,6 +40,8 @@ export class DemoShop {
   /** The shop holds the pieces of an unpaid checkout until its time ends. */
   readonly unpaid: UnpaidCheckout[] = [];
   readonly soldOut = new Map<string, number>();
+  /** The asks of today on the Register's sold-out keys, by variant (Plan 106). */
+  readonly sellOutAsks = new Map<string, readonly string[]>();
   readonly proposals: BakeProposalView[] = [];
   readonly handRecords: BakeHandRecordView[] = [];
   readonly runStarts = new Map<string, number>();

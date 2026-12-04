@@ -463,6 +463,8 @@ export type Script = Readonly<{
   tool: string;
   args: () => Record<string, unknown>;
   ask?: readonly string[];
+  /** The record reads that the ask names with its capabilities. */
+  reads?: readonly string[];
 }>;
 
 export function toolValue(raw: string): Record<string, unknown> {
@@ -532,7 +534,7 @@ export async function chatDirect(
 let replies = 0;
 
 /**
- * The fake model of an agent journey (bakes, costs): it calls each word's tool, asks
+ * The fake model of an agent journey (bakes, costs, sell-outs): it calls each word's tool, asks
  * for the tool's capability when the turn does not offer it, and keeps each
  * tool output. It only answers; the tools produce every outcome.
  */
@@ -549,10 +551,23 @@ export async function replyToModel(
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   for (const name of offeredToolNames(body)) journey.offered.add(name);
   const all = scripts();
-  const word = messageWord(body, Object.keys(all));
+  const word = messageWord(body, ["GETREADY", ...Object.keys(all)]);
+  const called = lastCalledTool(body);
+  // A commerce tool needs the shop's commerce context: the person allows it
+  // once in a chat of its own.
+  if (word === "GETREADY")
+    return called === null
+      ? openRouterToolCall(
+          "request_permission",
+          {
+            capabilityIds: ["commerce.entity_plane.context"],
+            entityTypeReads: [],
+          },
+          `call_${id}`,
+        )
+      : reply("Ready.");
   const script = all[word];
   if (script === undefined) throw new Error(`No script for ${word}`);
-  const called = lastCalledTool(body);
   const callTool = (): Response =>
     openRouterToolCall(script.tool, script.args(), `call_${id}`);
   if (called === null)
@@ -571,7 +586,7 @@ export async function replyToModel(
         throw new Error(`${word} found no ${script.tool}: ${output}`);
       return openRouterToolCall(
         "request_permission",
-        { capabilityIds: script.ask, entityTypeReads: [] },
+        { capabilityIds: script.ask, entityTypeReads: script.reads ?? [] },
         `call_${id}`,
       );
     case "request_permission":

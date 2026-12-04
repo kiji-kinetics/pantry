@@ -14,7 +14,9 @@ import {
   BakeRequestError,
   type BakeProposeRequest,
   type BakeRunRequest,
+  type SellOutReadRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import { readSellOutBoard } from "../../bakes/sell-outs";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The read admits the
@@ -44,6 +46,45 @@ export function readBakesForEmbeddedHarness(
         organisationId: scope.organisationId,
       });
       if (!board.ok) throw new Error("The bakes are unavailable.");
+      const { ok: _ok, ...value } = board.value;
+      return value;
+    },
+  });
+}
+
+/**
+ * Plan 106: the sell-outs of the Bakes page, through the same boundary as the
+ * board. The engine records the person who asked as the reader.
+ */
+export function readSellOutsForEmbeddedHarness(
+  context: SessionToolContext,
+  request: SellOutReadRequest,
+): Promise<unknown> {
+  const { scope } = context.execution;
+  return readMemberRecord(context, {
+    source: "bake_board",
+    recordId: "sell-outs",
+    refusal: () =>
+      new BakeRequestError(
+        "Only a member of this workspace can read its sell-outs. Nothing was read. Tell the person.",
+      ),
+    read: async (member) => {
+      const board = await readSellOutBoard({
+        env: context.env,
+        scope,
+        actor: String(member.personId),
+        timeZone: request.timeZone,
+        days: request.days,
+        now: Date.now(),
+      });
+      if (!board.ok)
+        throw new BakeRequestError(
+          board.error === "cafe_menu_missing"
+            ? "The café has no published menu yet, so it has no sell-outs. Tell the person."
+            : board.error === "commerce_not_connected"
+              ? "The shop has no commerce connection, so it has no sell-outs. Tell the person."
+              : "The sell-outs are unavailable now. Try again.",
+        );
       const { ok: _ok, ...value } = board.value;
       return value;
     },

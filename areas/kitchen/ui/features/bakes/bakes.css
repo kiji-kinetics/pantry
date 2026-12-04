@@ -135,3 +135,52 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Plan 106: the Sell-outs view and Close the day. */
+.bakes-sell-out-totals {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.bakes-sell-out-note,
+.bakes-close-day-intro,
+.bakes-close-day-empty {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+.bakes-close-day-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One line for each product: the name shortens, the two buttons stay. */
+.bakes-close-day-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.bakes-close-day-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bakes-close-day-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.bakes-close-day-notice {
+  margin: 0 0 12px;
+}
+
+.bakes-close-day-error {
+  grid-column: 1 / -1;
+  color: var(--danger-text);
+}

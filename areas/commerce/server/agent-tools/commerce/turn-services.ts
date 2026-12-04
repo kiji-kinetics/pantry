@@ -36,6 +36,7 @@ import {
 import {
   advanceOrderQueueForEmbeddedHarness,
   markSoldOutForEmbeddedHarness,
+  recordSellOutAskForEmbeddedHarness,
   prepareCommerceReadForEmbeddedHarness,
   readCounterSaleForEmbeddedHarness,
   readEntityContextForEmbeddedHarness,
@@ -128,6 +129,7 @@ export function commerceToolServices(
       advanceOrderQueue: tool(advanceOrderQueueForEmbeddedHarness),
       readSoldOut: tool(readSoldOutForEmbeddedHarness),
       markSoldOut: tool(markSoldOutForEmbeddedHarness),
+      recordSellOutAsk: tool(recordSellOutAskForEmbeddedHarness),
       readOrderAhead: tool(readOrderAheadForEmbeddedHarness),
       setOrderAhead: tool(setOrderAheadForEmbeddedHarness),
     },
