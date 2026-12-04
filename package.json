@@ -11,6 +11,7 @@
     "bakery:browser": "node scripts/bakery-robots/browser-acceptance.mjs",
     "frontend:journeys": "node scripts/frontend-foundation/browser-journeys.mjs",
     "portal:build": "pnpm --filter @kiji-kinetics/portal build",
+    "portal:deploy": "pnpm --filter @kiji-kinetics/platform run deploy:portal",
     "docs:dev": "pnpm --filter @kiji-kinetics/docs dev",
     "docs:build": "pnpm --filter @kiji-kinetics/docs build",
     "docs:check": "pnpm --filter @kiji-kinetics/docs type-check && pnpm --filter @kiji-kinetics/docs check:links && pnpm --filter @kiji-kinetics/docs check:fences",

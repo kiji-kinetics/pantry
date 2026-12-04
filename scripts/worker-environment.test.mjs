@@ -1,13 +1,32 @@
 import { strict as assert } from "node:assert";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import {
   readWorkerEnvironment,
   requireLocalWorkerSecrets,
+  validateContainersRolloutOption,
   validateWorkerOrigins,
+  workerDeployArguments,
 } from "./worker-environment.mjs";
+import {
+  parseDeployPortalArgs,
+  portalDeployCommands,
+} from "./deploy-portal.mjs";
+import { GATEWAY_TARGETS } from "../services/shop-gateway/check-pack.mjs";
+import {
+  ensureShopGatewayBinaries,
+  parseGatewayDigests,
+} from "../services/shop-gateway/reuse-deployed.mjs";
 
 test("local startup requires its own secrets file; unavailable targets fail", function explicitTargets() {
   const directory = mkdtempSync(resolve(tmpdir(), "pantry-startup-"));
@@ -67,5 +86,203 @@ test("local platform startup does not require Slack configuration", function opt
     );
   } finally {
     rmSync(directory, { recursive: true });
+  }
+});
+
+test("containers rollout option is validated for deploy targets only", function containersRolloutGuards() {
+  const platform = readWorkerEnvironment("platform", "production");
+  const commerce = readWorkerEnvironment("commerce", "production");
+
+  assert.deepEqual(workerDeployArguments("production"), [
+    "deploy",
+    "--env",
+    "production",
+    "--experimental-provision=false",
+  ]);
+  assert.deepEqual(
+    workerDeployArguments("production", { containersRollout: "none" }),
+    [
+      "deploy",
+      "--env",
+      "production",
+      "--experimental-provision=false",
+      "--containers-rollout",
+      "none",
+    ],
+  );
+  assert.throws(
+    workerDeployArguments.bind(null, "production", {
+      containersRollout: "skip",
+    }),
+    /Invalid containers rollout mode/u,
+  );
+
+  assert.doesNotThrow(
+    validateContainersRolloutOption.bind(null, "deploy", platform, [
+      "--containers-rollout=none",
+    ]),
+  );
+  assert.doesNotThrow(
+    validateContainersRolloutOption.bind(null, "deploy", platform, [
+      "--containers-rollout",
+      "gradual",
+    ]),
+  );
+  assert.throws(
+    validateContainersRolloutOption.bind(null, "dev", platform, [
+      "--containers-rollout=none",
+    ]),
+    /deployment option/u,
+  );
+  assert.throws(
+    validateContainersRolloutOption.bind(null, "deploy", commerce, [
+      "--containers-rollout=none",
+    ]),
+    /requires a Worker profile with containers/u,
+  );
+  assert.throws(
+    validateContainersRolloutOption.bind(null, "deploy", platform, [
+      "--containers-rollout",
+    ]),
+    /Invalid containers rollout mode/u,
+  );
+  assert.throws(
+    validateContainersRolloutOption.bind(null, "deploy", platform, [
+      "--containers-rollout=invalid",
+    ]),
+    /Invalid containers rollout mode/u,
+  );
+});
+
+test("deploy:portal CLI parsing and command plan enforce container-skip and schema check", function deployPortalPlan() {
+  assert.deepEqual(parseDeployPortalArgs([]), { dryRun: false });
+  assert.deepEqual(parseDeployPortalArgs(["--dry-run"]), { dryRun: true });
+  assert.deepEqual(parseDeployPortalArgs(["--", "--dry-run"]), {
+    dryRun: true,
+  });
+  for (const forbidden of [
+    ["--env", "local"],
+    ["--config", "wrangler.jsonc"],
+    ["--experimental-provision=true"],
+    ["--unknown"],
+  ]) {
+    assert.throws(
+      parseDeployPortalArgs.bind(null, forbidden),
+      /Unsupported deploy:portal option/u,
+    );
+  }
+
+  const live = portalDeployCommands({ dryRun: false });
+  assert.equal(live.length, 5);
+  assert.ok(
+    live[3].args.includes("schema") && live[3].args.includes("production"),
+  );
+  assert.ok(live[4].args.includes("--containers-rollout=none"));
+  assert.ok(!live[4].args.includes("--dry-run"));
+
+  const dry = portalDeployCommands({ dryRun: true });
+  assert.ok(dry[4].args.includes("--containers-rollout=none"));
+  assert.ok(dry[4].args.includes("--dry-run"));
+});
+
+test("shop-gateway reuse verifies SHA-256 digests and avoids partial local skew", async function shopGatewayReuse() {
+  const payloads = new Map(
+    GATEWAY_TARGETS.map((target) => [
+      target,
+      Buffer.from(`binary-for-${target}`),
+    ]),
+  );
+  const digests = Object.fromEntries(
+    GATEWAY_TARGETS.map((target) => [
+      target,
+      createHash("sha256").update(payloads.get(target)).digest("hex"),
+    ]),
+  );
+  const installScript = GATEWAY_TARGETS.map(
+    (target) => `  *) TARGET=${target}; WANT='${digests[target]}' ;;`,
+  ).join("\n");
+
+  assert.deepEqual(parseGatewayDigests(installScript), digests);
+  assert.throws(
+    parseGatewayDigests.bind(
+      null,
+      `TARGET=${GATEWAY_TARGETS[0]}; WANT='__DIGEST_${GATEWAY_TARGETS[0]}__'`,
+    ),
+    /lacks a valid SHA-256 digest/u,
+  );
+
+  const directory = mkdtempSync(resolve(tmpdir(), "pantry-gateway-reuse-"));
+  try {
+    // Seed a single stale target to ensure partial local state triggers a full coherent fetch.
+    const partialTarget = GATEWAY_TARGETS[0];
+    mkdirSync(join(directory, partialTarget), { recursive: true });
+    writeFileSync(join(directory, partialTarget, "shop-gateway"), "stale");
+
+    const requested = [];
+    const mockFetch = async (url) => {
+      requested.push(url);
+      if (url.endsWith("/shop-gateway/install.sh")) {
+        return new Response(installScript, { status: 200 });
+      }
+      const target = GATEWAY_TARGETS.find((item) =>
+        url.endsWith(`/shop-gateway/${item}/shop-gateway`),
+      );
+      if (target) return new Response(payloads.get(target), { status: 200 });
+      return new Response("not found", { status: 404 });
+    };
+
+    const fetched = await ensureShopGatewayBinaries({
+      distDirectory: directory,
+      origin: "https://pantry.example",
+      fetchImpl: mockFetch,
+    });
+    assert.equal(fetched.source, "production");
+    assert.equal(requested.length, 4);
+    for (const target of GATEWAY_TARGETS) {
+      assert.deepEqual(
+        readFileSync(join(directory, target, "shop-gateway")),
+        payloads.get(target),
+      );
+    }
+
+    // Complete local set skips network fetch completely.
+    const reused = await ensureShopGatewayBinaries({
+      distDirectory: directory,
+      origin: "https://pantry.example",
+      fetchImpl: async () => {
+        throw new Error("should not fetch when all targets exist locally");
+      },
+    });
+    assert.equal(reused.source, "local");
+
+    // Corrupted download is refused without writing the target binary.
+    const corruptDir = join(directory, "corrupt");
+    await assert.rejects(
+      ensureShopGatewayBinaries({
+        distDirectory: corruptDir,
+        origin: "https://pantry.example",
+        fetchImpl: async (url) => {
+          if (url.endsWith("/install.sh"))
+            return new Response(installScript, { status: 200 });
+          return new Response("tampered-bytes", { status: 200 });
+        },
+      }),
+      /SHA-256 mismatch/u,
+    );
+    assert.equal(
+      existsSync(join(corruptDir, GATEWAY_TARGETS[0], "shop-gateway")),
+      false,
+    );
+
+    await assert.rejects(
+      ensureShopGatewayBinaries({
+        distDirectory: corruptDir,
+        origin: "http://pantry.example",
+        fetchImpl: mockFetch,
+      }),
+      /requires an HTTPS origin/u,
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });

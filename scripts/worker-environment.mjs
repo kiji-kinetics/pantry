@@ -582,6 +582,8 @@ function isConnectorBinding(binding) {
   return binding.name === "CONNECTOR";
 }
 
+const CONTAINERS_ROLLOUT_MODES = new Set(["immediate", "gradual", "none"]);
+
 /**
  * The Wrangler arguments of a deployment.
  *
@@ -590,8 +592,51 @@ function isConnectorBinding(binding) {
  * resource. A profile that names a deleted bucket would give production an
  * empty archive. With this option the deployment fails instead.
  */
-export function workerDeployArguments(environment) {
-  return ["deploy", "--env", environment, "--experimental-provision=false"];
+export function workerDeployArguments(environment, { containersRollout } = {}) {
+  const args = [
+    "deploy",
+    "--env",
+    environment,
+    "--experimental-provision=false",
+  ];
+  if (containersRollout !== undefined) {
+    if (!CONTAINERS_ROLLOUT_MODES.has(containersRollout)) {
+      throw new Error(
+        `Invalid containers rollout mode: ${containersRollout}; select immediate, gradual or none`,
+      );
+    }
+    args.push("--containers-rollout", containersRollout);
+  }
+  return args;
+}
+
+/**
+ * Validates any `--containers-rollout` option passed through to Wrangler.
+ * Only deployments of a Worker with configured containers accept it, and only
+ * with Wrangler's three supported rollout modes.
+ */
+export function validateContainersRolloutOption(operation, config, extra) {
+  for (let index = 0; index < extra.length; index += 1) {
+    const argument = extra[index];
+    if (!/^--containers-rollout(=|$)/u.test(argument)) continue;
+    if (operation !== "deploy") {
+      throw new Error("Containers rollout is a deployment option");
+    }
+    if ((config.containers ?? []).length === 0) {
+      throw new Error(
+        `${config.name}: containers rollout requires a Worker profile with containers`,
+      );
+    }
+    const mode = argument.includes("=")
+      ? argument.slice(argument.indexOf("=") + 1)
+      : extra[index + 1];
+    if (!CONTAINERS_ROLLOUT_MODES.has(mode)) {
+      throw new Error(
+        `Invalid containers rollout mode: ${mode ?? "(missing)"}; select immediate, gradual or none`,
+      );
+    }
+    if (!argument.includes("=")) index += 1;
+  }
 }
 
 export function isResourceCreationOption(argument) {
