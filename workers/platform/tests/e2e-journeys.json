@@ -124,7 +124,8 @@
         "kitchen-order-*",
         "paid-receipt-outbox",
         "portal-order-cancel",
-        "chat-agent-order-*"
+        "chat-agent-order-*",
+        "google-profile"
       ]
     },
     "kitchen": {
@@ -243,7 +244,8 @@
         "message-link-*",
         "chat-agent-message-link",
         "chat-documentation-link",
-        "outside-written-*"
+        "outside-written-*",
+        "google-profile"
       ]
     },
     "devices": {
