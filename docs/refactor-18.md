@@ -4,8 +4,9 @@ Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1, 2 and 3 are done
 and on `dev` since 2026-12-04, and step 4 is done. They are not released. The [order](#order) of the
-other steps was revised on 2026-12-04, and the decisions D7 and D8 are open.
-The [D8 sizing](refactor-18-d8-sizing.md) is done; D8 waits for the owner.
+other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
+after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
+engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -349,30 +350,31 @@ The estimates come from the size of the code. They are not measured. The sum is
 about 80 days. Steps 1 and 2 took about one day each, against estimates of 2 days
 and 6 to 7 days, so read each estimate as an upper limit.
 
-| Phase | Step | Scope                                                              | Closes                  | Estimate | Waits for   | Status   |
-| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | ----------- | -------- |
-| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2          | Done     |
-| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3          | Done     |
-| 2     | 3    | One host session                                                   | F3                      | 2–3 days | —           | Done     |
-| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1          | Done     |
-| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days   | —           | Proposed |
-| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days   | D8          | Proposed |
-| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days | D8          | Proposed |
-| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days   | Step 3      | Proposed |
-| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days   | —           | Proposed |
-| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days | Step 1      | Proposed |
-| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days | Step 6, D8  | Proposed |
-| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days | —           | Proposed |
-| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days | Step 11     | Proposed |
-| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days   | Step 12     | Proposed |
-| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 2 days   | D8          | Proposed |
-| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | 2–3 days | Step 14, D8 | Proposed |
-| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days | D5          | Proposed |
-| 5     | 17   | One scenario builder module                                        | F42                     | 3 days   | —           | Proposed |
-| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days | —           | Proposed |
-| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days   | D4, D7      | Proposed |
-| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days | —           | Proposed |
-| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days   | Step 3      | Proposed |
+| Phase | Step | Scope                                                              | Closes                  | Estimate  | Waits for   | Status   |
+| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | --------- | ----------- | -------- |
+| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days    | D2          | Done     |
+| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days  | D3          | Done     |
+| 2     | 3    | One host session                                                   | F3                      | 2–3 days  | —           | Done     |
+| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done     |
+| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Proposed |
+| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Proposed |
+| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
+| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Proposed |
+| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Proposed |
+| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Proposed |
+| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Proposed |
+| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
+| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
+| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
+| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Proposed |
+| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | In 22    |
+| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Proposed |
+| 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Proposed |
+| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Proposed |
+| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
+| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Proposed |
+| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Proposed |
+| 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Proposed |
 
 ### Step 1 — Three small repairs (F2, F14, F5)
 
@@ -503,7 +505,8 @@ It is listed under Deferred.
 
 The step has two parts. 5A changes `EngineJobs`, which every engine job uses. 5B
 changes the browser production run, which picks each next step with the schedule
-planner (`browser-production-run.ts:128`), so 5B waits for D8.
+planner (`browser-production-run.ts:128`). D8 (B) keeps the robot rehearsal on
+the planner, so 5B runs as written. The job does not depend on the planner.
 
 - 5A: the second and the third item below.
 - 5B: the first and the fourth item.
@@ -524,8 +527,8 @@ message. A journey with a hung worker starts the next job on a new worker.
 
 ### Step 6 — The production session as activity and review (F13)
 
-The session holds a run of the schedule planner (`production-session.ts:34-35`),
-so the whole step waits for D8.
+The session holds a run of the schedule planner (`production-session.ts:34-35`).
+D8 (B) keeps the robot rehearsal on the planner, so the step runs as written.
 
 - Make `activity`: idle, reading a file, opening a definition, saving a
   definition and preparing. Each busy variant holds a token.
@@ -584,9 +587,10 @@ and the count of live textures returns to its start.
 
 ### Step 10 — One view state, undo as data, the agent executor in its own module (F16, F17, F18, F43, F48)
 
-The undo entries and many agent commands hold runs of the schedule planner, so
-these two items wait for D8. The view state, the 83 forwarders and the functions
-of F48 do not.
+The undo entries and many agent commands hold runs of the schedule planner. Step
+22 makes the floor part of the undo item (an entry keeps inputs, not a run), so
+this item and the agent executor follow step 22. The view state, the 83
+forwarders and the functions of F48 do not wait.
 
 - One reducer owns the view: floor, recording, production and recipe. Open and
   close are one action each.
@@ -652,7 +656,8 @@ the middle of a phase continues in that phase.
 
 ### Step 14 — Split the `schedule.ts` barrel (F34)
 
-The step waits for D8. If the planner goes, most of this split is a deletion.
+The step follows step 22. Then only the robot rehearsal calls the planner, and
+`schedule.ts` exports what it needs.
 
 - Point each importer at `schedule-layout`, `schedule-queries` or
   `schedule-types`.
@@ -662,8 +667,7 @@ Done when: about 10 files import `schedule.ts`, and the financier journeys pass.
 
 ### Step 15 — The vitrine demand out of the engine package (F27)
 
-The step waits for D8. Each user of the demand store takes a run of the schedule
-planner, and the engine has no such view.
+Step 22 does this work (D8, B): the vitrine reads the floor run of the engine.
 
 - The store moves to the UI. The engine package gets no module variable and reads
   no storage.
@@ -739,19 +743,42 @@ equal before and after.
 Done when: the worker refuses a malformed `define` request through the schema,
 and stored cell definitions parse to the same values.
 
+### Step 22 — The floor shift on the engine (F33 for the floor, F27, F17)
+
+D8 (B), 2026-12-04. The [sizing](refactor-18-d8-sizing.md#4-the-floor-shift-on-the-engine-option-b-new-step)
+gives the reasons and the measurements. The robot rehearsal stays on the
+planner.
+
+- The baker choice by zone and distance becomes a scenario option. Only the
+  floor shift asks for it, so no other engine result changes.
+- A floor view from an engine run gives what the floor files read: intervals
+  with waits, task events, oven cycles, completions, clock steps and the end.
+- The floor run is a job: the reducer keeps the inputs and receives the run. An
+  undo entry of the floor keeps inputs, not a run.
+- Each floor caller uses the engine: the page mount, the sample, a walk change,
+  rush scaling, the procedure, the demo presets, the agent preview and
+  `run_shift`. The vitrine takes its demand as a parameter (step 15).
+- Before the switch, one journey compares the floor view with the planner for
+  the 8 cases of `financier`, the authored rules, an edited floor plan and the
+  procedure. After it, `financier` and `financier-browser` run the page on the
+  engine, and the unit tests that read a planner run go.
+
+Done when: the comparison journey passes before the switch, and after it no
+floor file calls `simulate`, `runProcedure` or `simulateSteps`.
+
 ## Deferred
 
-| Item                                    | Reason                                                                                                                                                                                                                      | Cost                                                                                                                |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Removal of the schedule planner (F33)   | It is a port: the engine route has no multi-tray batch, no successor, no handling fault, no rehearsal procedure and no `Run` view for the Simulator page (F33). D8 asks for a sizing plan.                                  | Sized on 2026-12-04: the floor shift 9–14 days, the robot rehearsal 35–60 days ([sizing](refactor-18-d8-sizing.md)) |
-| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                         | Not estimated                                                                                                       |
-| The schedule worker and oven states     | They are in the planner that the first row removes.                                                                                                                                                                         | —                                                                                                                   |
-| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                                                          | About 1 day                                                                                                         |
-| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                              | Not estimated                                                                                                       |
-| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                               | Measure first                                                                                                       |
-| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                                                           | Not estimated                                                                                                       |
-| A recovery that fails after the removal | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release. | About 2 days                                                                                                        |
-| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                        | Not estimated                                                                                                       |
+| Item                                    | Reason                                                                                                                                                                                                                         | Cost                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| The robot rehearsal on the engine (F33) | The engine refuses several trays on a robot cell, successors, injected faults, the rehearsal procedure and the non-nominal cases. After step 22 the rehearsal is the only user of the planner. Its future is its own decision. | Move 35–60 days (about 10 Rust; results change) or remove 4–6 days ([sizing](refactor-18-d8-sizing.md)) |
+| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                            | Not estimated                                                                                           |
+| The schedule worker and oven states     | They are in the planner, which the first row removes.                                                                                                                                                                          | —                                                                                                       |
+| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                                                             | About 1 day                                                                                             |
+| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                                 | Not estimated                                                                                           |
+| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                                  | Measure first                                                                                           |
+| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                                                              | Not estimated                                                                                           |
+| A recovery that fails after the removal | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release.    | About 2 days                                                                                            |
+| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                           | Not estimated                                                                                           |
 
 ## Order
 
@@ -768,8 +795,9 @@ D8 decides, then the code that the schedule planner owns.
    can meet on the engine route.
 4. **Rust:** steps 11, then 12 with 13. Two engine releases. They can run beside
    group 3, because they touch other files.
-5. **The code of the schedule planner:** steps 5B, 6, 14 and 15, and the rest of
-   step 10. D8 decides if they run as written, get smaller, or go.
+5. **The code of the schedule planner (D8, B):** step 22 (the floor shift on the
+   engine, with step 15), steps 5B and 6 on the robot rehearsal, the smaller step
+   14, and the rest of step 10.
 6. **The independent steps:** 16 to 21, in any order, except where the table
    names a step.
 
@@ -831,7 +859,7 @@ The owner accepted the recommendation of each decision on 2026-12-03.
     and permits a `*.machine.ts` file, but it adds a second store that must agree
     with R2, a baseline change, a patch script and a purge entry.
   - Default with no answer: the recommendation.
-- **D8. The schedule planner (F33).** Open. Steps 5B, 6, 14 and 15 and a part of
+- **D8. The schedule planner (F33).** The owner chose B on 2026-12-04. Steps 5B, 6, 14 and 15 and a part of
   step 10 change state that exists because the Simulator page runs on the
   schedule planner. Their estimates sum to about 17 days. The
   [sizing](refactor-18-d8-sizing.md) of 2026-12-04 found two parts with very
@@ -849,6 +877,9 @@ The owner accepted the recommendation of each decision on 2026-12-03.
     17 days; a later move changes the same code again.
   - Default with no answer: the steps of the planner wait. Steps 5A, 7, 8 and 9
     do not depend on D8.
+  - Why B: A repairs floor state that a later move changes again; the floor
+    move has a measured parity; the costly rehearsal move is not forced, and the
+    run job and session of steps 5B and 6 do not depend on the planner.
 
 ## Review of 2026-12-04
 
@@ -902,6 +933,8 @@ not:
 - **Step 18:** with `continueOnRejection`, the task after a rejected attempt
   starts from the last accepted checkpoint.
 - **Step 19:** as D4 decides.
+- **Step 22:** the floor run comes from a job, so the page shows it when the job
+  ends (about 6 ms for the sample shift). The run itself does not change.
 
 Every other change is a move.
 
@@ -930,6 +963,7 @@ Every other change is a move.
 | 19   | The lint output; the objects of an abandoned save                                  |
 | 20   | The chat journeys; an equal tool list                                              |
 | 21   | A refused malformed request; equal parsed cell definitions                         |
+| 22   | Equal floor views from the planner and the engine; no floor call of the planner    |
 
 ## Not checked
 

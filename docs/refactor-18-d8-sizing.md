@@ -1,8 +1,8 @@
 # Refactor 18 — D8 sizing: the Simulator page and the schedule planner
 
 Date: 2026-12-04.
-Status: written for decision D8 of [Refactor 18](refactor-18.md). Read-only: no
-product code changed. The owner chooses.
+Status: the owner chose option B on 2026-12-04. It is step 22 of
+[Refactor 18](refactor-18.md). Read-only: no product code changed.
 
 The measurement read `dev` at `38920b516`. Three reads of the code ran in
 parallel, and each claim that this file uses was read again at its line. One
