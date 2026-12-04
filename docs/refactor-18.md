@@ -3,7 +3,8 @@
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 and 2 are done and
-on `dev` since 2026-12-04. They are not released.
+on `dev` since 2026-12-04. They are not released. The [order](#order) of the
+other steps was revised on 2026-12-04, and the decisions D7 and D8 are open.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -243,6 +244,14 @@ Each finding has a number, and each step names the findings that it closes.
 - **F33. Two planners exist.** The schedule planner (`recipes/bakery/schedule.ts`)
   and the engine. The financier has three definitions. The Simulator page runs on
   the schedule planner. Refactor 16 deferred its removal, and this plan keeps that.
+  A measurement on 2026-12-04 corrected its size. The engine route refuses a batch
+  of more than one tray, a planned successor, a handling fault and the rehearsal
+  procedure (`financier-native.ts:22-27`). On the Simulator page the engine runs
+  only the oven recipe view. The shift workspace, the timeline, the inspector, the
+  equipment lanes, the results, the vitrine, the robot rehearsal, the browser
+  production run and the agent's run commands run only on the planner
+  (`simulator-state.ts` calls it at seven places). So the removal is a port of
+  these features, not a deletion. D8 decides it.
 - **F34. `schedule.ts` is also a barrel.** 76 files import it: 50 in the UI, 11 in
   the package and 15 scripts. Of the 46 UI files that are not tests, 5 call the
   planner. The others need layout names, queries or types.
@@ -305,10 +314,26 @@ Each finding has a number, and each step names the findings that it closes.
   [Behavior changes](#behavior-changes).
 - **Keep the wire values:** the host protocol version, the checkpoint schema
   versions that a step does not name, the appliance names and the event kinds.
+- **A host view is a wire shape too.** The Portal reads the replies of older
+  execution bundles with its own readers, and the readers check exact keys. A step
+  does not remove a key from a view that an older bundle sends (step 2 kept two).
+- **An opened save is the hashed document.** `openSaved` returns the stored
+  shape, because the Portal sends an opened save to a worker again. Code that
+  needs the run calls `runFromStored`.
+- **A machine sits in a module with no React import.** A component renders the
+  state and sends events. It owns no worker, no timer and no upload. The person
+  and the chat agent then use one path. `SceneController` and `EngineJobs` already
+  have this form; steps 5, 7, 9 and 10 give it to the run job, the run session,
+  the scene and the agent executor.
 - **One engine release for each Rust step, at most.** `build.rs` hashes every
-  source file. Steps 11, 12 and 13 edit Rust.
+  source file. Steps 11, 12 and 13 edit Rust. Steps 12 and 13 share one release,
+  so phase 4 has two releases.
 - **E2E journeys, no unit tests.** Each step leaves a text artifact in
   `docs/evidence/refactor-18/`. Do not add a test that only detects the change.
+  A transition function refuses a wrong event at run time, and a type fixture
+  refuses a wrong shape at compile time. For each new transition function, a
+  fault journey drives each refusal that a person, the agent or an adapter can
+  cause, and the evidence names the refusals that nothing can reach.
 - **No recurring server cost.** No step adds a cron trigger, an alarm, a poll or a
   Durable Object write.
 - **The agent keeps each tool.** A step that changes a page state also keeps the
@@ -320,31 +345,33 @@ Each finding has a number, and each step names the findings that it closes.
 ## Steps and status
 
 The estimates come from the size of the code. They are not measured. The sum is
-about 80 days.
+about 80 days. Steps 1 and 2 took about one day each, against estimates of 2 days
+and 6 to 7 days, so read each estimate as an upper limit.
 
-| Phase | Step | Scope                                                              | Closes                  | Estimate | Waits for | Status   |
-| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | --------- | -------- |
-| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2        | Done     |
-| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3        | Done     |
-| 2     | 3    | One host session                                                   | F3                      | 2–3 days | —         | Proposed |
-| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1        | Proposed |
-| 3     | 5    | One run job, and a worker that ends with its job                   | F12, F21                | 5 days   | —         | Proposed |
-| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days | —         | Proposed |
-| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days   | Step 3    | Proposed |
-| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days   | —         | Proposed |
-| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days | Step 1    | Proposed |
-| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days | Step 6    | Proposed |
-| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days | —         | Proposed |
-| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days | Step 11   | Proposed |
-| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days   | Step 12   | Proposed |
-| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 2 days   | —         | Proposed |
-| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | 2–3 days | Step 14   | Proposed |
-| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days | D5        | Proposed |
-| 5     | 17   | One scenario builder module                                        | F42                     | 3 days   | —         | Proposed |
-| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days | —         | Proposed |
-| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days   | D4        | Proposed |
-| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days | —         | Proposed |
-| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days   | Step 3    | Proposed |
+| Phase | Step | Scope                                                              | Closes                  | Estimate | Waits for   | Status   |
+| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | -------- | ----------- | -------- |
+| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days   | D2          | Done     |
+| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days | D3          | Done     |
+| 2     | 3    | One host session                                                   | F3                      | 2–3 days | —           | Proposed |
+| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day    | D1          | Proposed |
+| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days   | —           | Proposed |
+| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days   | D8          | Proposed |
+| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days | D8          | Proposed |
+| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days   | Step 3      | Proposed |
+| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days   | —           | Proposed |
+| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days | Step 1      | Proposed |
+| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days | Step 6, D8  | Proposed |
+| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days | —           | Proposed |
+| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days | Step 11     | Proposed |
+| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days   | Step 12     | Proposed |
+| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 2 days   | D8          | Proposed |
+| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | 2–3 days | Step 14, D8 | Proposed |
+| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days | D5          | Proposed |
+| 5     | 17   | One scenario builder module                                        | F42                     | 3 days   | —           | Proposed |
+| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days | —           | Proposed |
+| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days   | D4, D7      | Proposed |
+| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days | —           | Proposed |
+| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days   | Step 3      | Proposed |
 
 ### Step 1 — Three small repairs (F2, F14, F5)
 
@@ -459,9 +486,17 @@ Done when: the recovery fault journey ends in the state that D1 names.
 
 ### Step 5 — One run job, and a worker that ends with its job (F12, F21)
 
-- Make `RunJob` in the reducer: idle, starting, running, reviewing, stopping and
-  failed. Each variant after idle holds the run id. One function applies a job
-  event.
+The step has two parts. 5A changes `EngineJobs`, which every engine job uses. 5B
+changes the browser production run, which picks each next step with the schedule
+planner (`browser-production-run.ts:128`), so 5B waits for D8.
+
+- 5A: the second and the third item below.
+- 5B: the first and the fourth item.
+
+- Make `RunJob`: idle, starting, running, reviewing, stopping and failed. Each
+  variant after idle holds the run id. One function applies a job event. The job
+  lives with `EngineJobs`, outside React; the reducer and the route read it and
+  keep no copy.
 - `EngineJobs` records which view owns the active job. A view that is replaced
   gives the job back.
 - A job that times out always ends its worker. The retained appliance worker ends
@@ -473,6 +508,9 @@ Done when: a browser journey presses Run and sees Stop before the first progress
 message. A journey with a hung worker starts the next job on a new worker.
 
 ### Step 6 — The production session as activity and review (F13)
+
+The session holds a run of the schedule planner (`production-session.ts:34-35`),
+so the whole step waits for D8.
 
 - Make `activity`: idle, reading a file, opening a definition, saving a
   definition and preparing. Each busy variant holds a token.
@@ -487,9 +525,10 @@ during a file read, and Run works after the read ends.
 
 ### Step 7 — One run session on the run page (F19, F22, F23)
 
-- `oven-workspace.tsx` keeps one `RunSession`. Its variants hold the worker
-  handle. One function takes a session and an event and returns the next session
-  or a refusal.
+- One `RunSession` in its own module, outside `oven-workspace.tsx`. Its variants
+  hold the worker handle, and the module owns the worker, the save and the upload.
+  One function takes a session and an event and returns the next session or a
+  refusal. The component renders the session and sends events.
 - `applyAgentControl` returns that result. The surface shows a refusal to the
   person and to the agent. `confirm` clears the proposal only after an accepted
   control.
@@ -530,6 +569,10 @@ and the count of live textures returns to its start.
 
 ### Step 10 — One view state, undo as data, the agent executor in its own module (F16, F17, F18, F43, F48)
 
+The undo entries and many agent commands hold runs of the schedule planner, so
+these two items wait for D8. The view state, the 83 forwarders and the functions
+of F48 do not.
+
 - One reducer owns the view: floor, recording, production and recipe. Open and
   close are one action each.
 - An undo entry is data: a label, an undo action and a redo action. The draft
@@ -546,7 +589,9 @@ Done when: the undo journey, the floor plan journeys and the chat journeys pass.
 
 ### Step 11 — Rust, release 1: typed phases and removals (F7, F10, F11, F46, F47)
 
-This release changes no behaviour and no wire label.
+This release changes no behaviour and no wire label. It repairs the control code
+and does not rearrange the recipe content that F36 moves out of the crate later:
+the waypoints, the espresso recipe and the pours stay where they are.
 
 - `PhaseKind` and `Grip` enums in `transfer.rs`. The wire label of a phase comes
   from the enum.
@@ -592,6 +637,8 @@ the middle of a phase continues in that phase.
 
 ### Step 14 — Split the `schedule.ts` barrel (F34)
 
+The step waits for D8. If the planner goes, most of this split is a deletion.
+
 - Point each importer at `schedule-layout`, `schedule-queries` or
   `schedule-types`.
 - `schedule.ts` exports the planner only.
@@ -599,6 +646,9 @@ the middle of a phase continues in that phase.
 Done when: about 10 files import `schedule.ts`, and the financier journeys pass.
 
 ### Step 15 — The vitrine demand out of the engine package (F27)
+
+The step waits for D8. Each user of the demand store takes a run of the schedule
+planner, and the engine has no such view.
 
 - The store moves to the UI. The engine package gets no module variable and reads
   no storage.
@@ -640,10 +690,14 @@ fault journey continues from the last accepted checkpoint.
 
 - Move the saved-run logic from the route files to a domain module. Its functions
   return a `Result` and know no HTTP.
-- Write `saved-run.machine.ts`: prepared, staged, published and expired.
+- Make `SavedRunState` in that module: prepared, staged, published and expired,
+  with one function that reads the state from the R2 keys and one that names each
+  move. It is not a `*.machine.ts` file: `lint:state-machines` refuses a machine
+  with no SQL store, and a saved run has no row.
 - Put the shapes of a saved run and its artifacts in
   `packages/kitchen-control-api`.
-- D4 decides how a staged object is removed.
+- D4 decides how a staged object is removed. D7 decides where the artifacts of a
+  published run are stored.
 
 Done when: each of the two route files only parses the request, checks
 authorization, calls one domain function and maps its result. A journey abandons a
@@ -652,7 +706,8 @@ save, and the artifact shows where its objects go.
 ### Step 20 — A surface effect machine and one tool factory (F32)
 
 - Write `bakery-surface-effect.machine.ts`. Each of the six SQL sites calls one
-  guarded transition.
+  guarded transition. The state is a JSON path in `actor_outbox`, which the
+  machine store allows (`path`). No other machine names that table today.
 - One `defineSurfaceTool` factory makes the 38 surface tools. Each tool keeps its
   name, its selection rule and its effect.
 
@@ -671,22 +726,35 @@ and stored cell definitions parse to the same values.
 
 ## Deferred
 
-| Item                                    | Reason                                                                                                                                   | Cost            |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Removal of the schedule planner (F33)   | The engine route has no restage (`financier.ts:524-525`) and no run faults (`run-faults.ts:32-36`). About 10 files remain after step 14. | About 1.5 weeks |
-| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                      | Not estimated   |
-| The schedule worker and oven states     | They are in the planner that the first row removes.                                                                                      | —               |
-| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                       | About 1 day     |
-| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                           | Not estimated   |
-| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                            | Measure first   |
-| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                        | Not estimated   |
+| Item                                    | Reason                                                                                                                                                                                     | Cost                                                                            |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Removal of the schedule planner (F33)   | It is a port: the engine route has no multi-tray batch, no successor, no handling fault, no rehearsal procedure and no `Run` view for the Simulator page (F33). D8 asks for a sizing plan. | Not estimated; more than the 1.5 weeks that the first version of this plan gave |
+| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                        | Not estimated                                                                   |
+| The schedule worker and oven states     | They are in the planner that the first row removes.                                                                                                                                        | —                                                                               |
+| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                         | About 1 day                                                                     |
+| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                             | Not estimated                                                                   |
+| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                              | Measure first                                                                   |
+| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                          | Not estimated                                                                   |
+| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                       | Not estimated                                                                   |
 
 ## Order
 
-Phase 1 goes first: it is two days, and it closes two faults. Phases 2 and 3 close
-the faults that a person or the agent can meet. Phase 4 needs two engine releases
-and can run beside phase 3, because it touches other files. The steps of phase 5
-are independent, except where the table names a step.
+Revised on 2026-12-04, after steps 1 and 2 and an outside review (see
+[Review](#review-of-2026-12-04)). The rule: first the code that stays whatever
+D8 decides, then the code that the schedule planner owns.
+
+1. **The engine core:** steps 3 and 4. They finish phase 2.
+2. **The sizing plan of D8:** about 1.5 days, read-only. It runs before any step
+   of group 5 below.
+3. **The page code that stays:** steps 5A, 7, 8 and 9, and from step 10 the view
+   state, the forwarders and F48. They close the faults that a person or the agent
+   can meet on the engine route.
+4. **Rust:** steps 11, then 12 with 13. Two engine releases. They can run beside
+   group 3, because they touch other files.
+5. **The code of the schedule planner:** steps 5B, 6, 14 and 15, and the rest of
+   step 10. D8 decides if they run as written, get smaller, or go.
+6. **The independent steps:** 16 to 21, in any order, except where the table
+   names a step.
 
 ## Decisions
 
@@ -730,6 +798,55 @@ The owner accepted the recommendation of each decision on 2026-12-03.
   - Recommendation: phases 1 to 3, about 45 days. They close the faults that a
     person can meet.
   - Default with no answer: phase 1 only.
+  - The revised [Order](#order) keeps this scope and holds back the steps that
+    wait for D8.
+- **D7. The artifacts of a published run (step 19).** Open. Today they stay under
+  the person who saved the run. D4 copies them at publication: at most 512
+  objects and 512 MB, each read and written again in one Worker request.
+  - Recommendation: measure the artifact size of ten real saves at the start of
+    step 19 (one hour). Keep the copy of D4 if a save is below 100 MB. Above
+    that, store each artifact one time under an Organisation key by its digest,
+    so that publication writes only the document.
+  - Not recommended: a D1 row for each saved run. It makes the state a record
+    and permits a `*.machine.ts` file, but it adds a second store that must agree
+    with R2, a baseline change, a patch script and a purge entry.
+  - Default with no answer: the recommendation.
+- **D8. The schedule planner (F33).** Open. Steps 5B, 6, 14 and 15 and a part of
+  step 10 change state that exists because the Simulator page runs on the
+  schedule planner. Their estimates sum to about 17 days.
+  - Recommendation: write a sizing plan for the port of the Simulator page to the
+    engine (about 1.5 days, read-only), before any of these steps starts. It
+    lists each planner-only feature, says if the engine route can carry it, and
+    gives a cost. Then choose: port, keep the planner and run the steps as
+    written, or remove features.
+  - The other choice: run the steps as written now. Cost: about 17 days, and a
+    later port changes the same code again.
+  - Default with no answer: the recommendation. The steps of the planner wait.
+
+## Review of 2026-12-04
+
+An outside review read this plan after step 2. What it changed, and what it did
+not:
+
+- **Changed: the order.** The review said that several steps repair state of the
+  schedule planner. A measurement confirmed it for steps 5B, 6, 14 and 15 and a
+  part of step 10, and it found no such link for steps 8 and 16. These steps now
+  wait for D8.
+- **Corrected: the cost of F33.** The review took the 1.5 weeks of this plan and
+  asked for the removal first. The measurement shows a port of most of the
+  Simulator page, so the removal cannot go first. D8 asks for its size.
+- **Changed: step 19.** A `saved-run.machine.ts` file cannot pass
+  `lint:state-machines` without an SQL store. The step now uses a union in a
+  domain module. D7 holds the question of a D1 row and of the copy.
+- **Changed: where a machine lives.** The review asked for page code that only
+  renders, over controllers with no React. It is now a rule for every step.
+- **Not changed: unit tests.** The review asked for table tests of the transition
+  functions. The repository policy refuses unit tests. The rule for journeys now
+  names the refusals instead.
+- **Not changed: the Rust releases.** Phase 4 already had two releases, not
+  three. Step 11 now says that it leaves the recipe content of F36 in place.
+- **Not changed: step 20.** The machine store permits a JSON path in a shared
+  table, so the surface effect machine fits.
 
 ## Behavior changes
 
