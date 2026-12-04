@@ -5,6 +5,7 @@ Status: in progress. The owner accepted the recommendation of each decision (D1 
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1, 2 and 3 are done
 and on `dev` since 2026-12-04, and step 4 is done. They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04, and the decisions D7 and D8 are open.
+The [D8 sizing](refactor-18-d8-sizing.md) is done; D8 waits for the owner.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -740,17 +741,17 @@ and stored cell definitions parse to the same values.
 
 ## Deferred
 
-| Item                                    | Reason                                                                                                                                                                                                                      | Cost                                                                            |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Removal of the schedule planner (F33)   | It is a port: the engine route has no multi-tray batch, no successor, no handling fault, no rehearsal procedure and no `Run` view for the Simulator page (F33). D8 asks for a sizing plan.                                  | Not estimated; more than the 1.5 weeks that the first version of this plan gave |
-| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                         | Not estimated                                                                   |
-| The schedule worker and oven states     | They are in the planner that the first row removes.                                                                                                                                                                         | —                                                                               |
-| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                                                          | About 1 day                                                                     |
-| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                              | Not estimated                                                                   |
-| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                               | Measure first                                                                   |
-| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                                                           | Not estimated                                                                   |
-| A recovery that fails after the removal | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release. | About 2 days                                                                    |
-| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                        | Not estimated                                                                   |
+| Item                                    | Reason                                                                                                                                                                                                                      | Cost                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Removal of the schedule planner (F33)   | It is a port: the engine route has no multi-tray batch, no successor, no handling fault, no rehearsal procedure and no `Run` view for the Simulator page (F33). D8 asks for a sizing plan.                                  | Sized on 2026-12-04: the floor shift 9–14 days, the robot rehearsal 35–60 days ([sizing](refactor-18-d8-sizing.md)) |
+| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                         | Not estimated                                                                                                       |
+| The schedule worker and oven states     | They are in the planner that the first row removes.                                                                                                                                                                         | —                                                                                                                   |
+| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                                                          | About 1 day                                                                                                         |
+| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                              | Not estimated                                                                                                       |
+| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                               | Measure first                                                                                                       |
+| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                                                           | Not estimated                                                                                                       |
+| A recovery that fails after the removal | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release. | About 2 days                                                                                                        |
+| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                        | Not estimated                                                                                                       |
 
 ## Order
 
@@ -759,8 +760,9 @@ Revised on 2026-12-04, after steps 1 and 2 and an outside review (see
 D8 decides, then the code that the schedule planner owns.
 
 1. **The engine core:** steps 3 and 4. They finish phase 2.
-2. **The sizing plan of D8:** about 1.5 days, read-only. It runs before any step
-   of group 5 below.
+2. **The sizing plan of D8:** done on 2026-12-04
+   ([sizing](refactor-18-d8-sizing.md)). It runs before any step of group 5
+   below.
 3. **The page code that stays:** steps 5A, 7, 8 and 9, and from step 10 the view
    state, the forwarders and F48. They close the faults that a person or the agent
    can meet on the engine route.
@@ -831,15 +833,22 @@ The owner accepted the recommendation of each decision on 2026-12-03.
   - Default with no answer: the recommendation.
 - **D8. The schedule planner (F33).** Open. Steps 5B, 6, 14 and 15 and a part of
   step 10 change state that exists because the Simulator page runs on the
-  schedule planner. Their estimates sum to about 17 days.
-  - Recommendation: write a sizing plan for the port of the Simulator page to the
-    engine (about 1.5 days, read-only), before any of these steps starts. It
-    lists each planner-only feature, says if the engine route can carry it, and
-    gives a cost. Then choose: port, keep the planner and run the steps as
-    written, or remove features.
-  - The other choice: run the steps as written now. Cost: about 17 days, and a
-    later port changes the same code again.
-  - Default with no answer: the recommendation. The steps of the planner wait.
+  schedule planner. Their estimates sum to about 17 days. The
+  [sizing](refactor-18-d8-sizing.md) of 2026-12-04 found two parts with very
+  different costs: the floor shift (the engine already gives equal task times
+  in 8 cases) and the robot rehearsal of the production pages (the engine
+  refuses most of it).
+  - Recommendation (B): move the floor shift to the engine in a new step (9–14
+    days; it includes step 15 and the floor part of step 10). Keep the robot
+    rehearsal on the planner, and run steps 5B and 6 on it as written, because a
+    person meets F12 and F13 there today. Step 14 gets smaller. Total about 18
+    to 25 days. The future of the rehearsal becomes its own decision: move it
+    (35–60 days, about 10 of them Rust; results change) or remove it (4–6 days;
+    features go).
+  - The other choice (A): keep the planner and run the steps as written. About
+    17 days; a later move changes the same code again.
+  - Default with no answer: the steps of the planner wait. Steps 5A, 7, 8 and 9
+    do not depend on D8.
 
 ## Review of 2026-12-04
 
