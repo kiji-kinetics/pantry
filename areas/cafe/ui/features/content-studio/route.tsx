@@ -29,6 +29,7 @@ import { MenuDraftClient, type MenuDraftView } from "./menu-client";
 import { OrderAheadPanel } from "./order-ahead-panel";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
+import { GoogleProfilePanel } from "./google-profile-panel";
 import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
 import "./styles.css";
 import {
@@ -55,7 +56,7 @@ import { CAFE_MESSAGES } from "../cafe-messages";
  */
 const MESSAGES = defineMessages({
   en: {
-    sheets: { items: "Menu items", screens: "Screens" },
+    sheets: { items: "Menu items", screens: "Screens", "google-maps": "Google Maps" },
     leaveMenuDraft: "Leave this menu draft?",
     menuViews: "Menu views",
     menuTitle: "Menu title",
@@ -149,7 +150,7 @@ const MESSAGES = defineMessages({
     removeItem: (item: string) => `Remove ${item}`,
   },
   ja: {
-    sheets: { items: "メニュー項目", screens: "画面" },
+    sheets: { items: "メニュー項目", screens: "画面", "google-maps": "Google マップ" },
     leaveMenuDraft: "このメニューの下書きを離れますか？",
     menuViews: "メニューの表示",
     menuTitle: "メニュー名",
@@ -308,11 +309,12 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  * items, with the shop's publication and serving hours, and the screens.
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
  * the Menus tabs of before did, and the gallery of every board as
- * `?tab=all-menus`.
+ * `?tab=all-menus`. `?tab=google-maps` is the shop's Google profile beside
+ * what Pantry has (Plan 105).
  */
-type MenuSheet = "items" | "screens";
+type MenuSheet = "items" | "screens" | "google-maps";
 
-const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens"];
+const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens", "google-maps"];
 
 export function MenuDraftRoute(
   props: Readonly<{ organisationId: string }>,
@@ -326,7 +328,7 @@ export function MenuDraftRoute(
   // so the canvas and an open sheet stay while the chat opens and closes.
   const page = pageAddress(location);
   const requested = new URLSearchParams(page.search).get("tab");
-  const sheet: MenuSheet | null = requested === "items" || requested === "screens" ? requested : null;
+  const sheet: MenuSheet | null = MENU_SHEETS.find((id) => id === requested) ?? null;
   const open = (next: MenuSheet | "all-menus" | null): void => {
     const link = pageLink(location, next === null ? page.pathname : `${page.pathname}?tab=${next}`);
     void navigate(link.to, { state: link.state });
@@ -354,7 +356,13 @@ export function MenuDraftRoute(
     <div className="side-drawer-body menu-board-sheet-body">
       {sheet === "items"
         ? <MenuDraftEditor organisationId={props.organisationId} client={client} />
-        : <MenuScreensPanel organisationId={props.organisationId} />}
+        : sheet === "screens"
+          ? <MenuScreensPanel organisationId={props.organisationId} />
+          : <GoogleProfilePanel
+              organisationId={props.organisationId}
+              returnPath={`${page.pathname}?tab=google-maps`}
+              signInFailed={new URLSearchParams(page.search).has("google_profile")}
+            />}
     </div>
   </SideDrawer>;
   return (

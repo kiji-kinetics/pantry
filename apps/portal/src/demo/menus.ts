@@ -8,6 +8,7 @@ import {
   encodeCostsSheetServerMessage,
   parseCostsSheetClientMessage,
 } from "@kiji-kinetics/costs-sheet-crdt/protocol";
+import type { GoogleProfilePage } from "@kiji-kinetics/control-api";
 import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
 import {
   menuBoardStartStyle,
@@ -306,6 +307,42 @@ function picture(boardId: string): object | null {
       };
 }
 
+function googleProfile(): Omit<GoogleProfilePage, "ok"> {
+  const open = [{ opens: "08:00", closes: "18:00" }];
+  return {
+    state: "connected",
+    canManage: true,
+    pantry: {
+      name: "Demo Pâtisserie",
+      hours: null,
+      timeZone: null,
+      orderPageUrl: ORDER_URL,
+    },
+    account: "Demo Pâtisserie",
+    locations: [],
+    profile: {
+      location: "locations/demo",
+      title: "Demo Pâtisserie",
+      websiteUri: null,
+      mapsUri: null,
+      hours: {
+        mon: open,
+        tue: open,
+        wed: open,
+        thu: open,
+        fri: open,
+        sat: open,
+        sun: [],
+      },
+      orderLinks: [],
+      specialDays: [],
+    },
+    differences: [{ field: "order_link", pantry: ORDER_URL, google: [] }],
+    readAt: Date.now() - HOUR / 3,
+    stale: false,
+  };
+}
+
 export const menusArea: DemoArea = ({ path, ...request }) => {
   // Each image of the demo is the photo of a product, so the shop keeps it.
   if (path === "/commerce/media/delete" && request.method === "POST")
@@ -406,6 +443,10 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
         timeZone: "Asia/Tokyo",
         paused: false,
       });
+    case "/google-profile":
+      // The Google Maps sheet (Plan 105): a connected profile whose hours
+      // are set and whose order link is still missing.
+      return ok(googleProfile());
     default: {
       const board = /^\/menu-boards\/([^/]+)\/(picture|comments)$/u.exec(path);
       if (board?.[2] === "comments") return ok({ threads: [] });

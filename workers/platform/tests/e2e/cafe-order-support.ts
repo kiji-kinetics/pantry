@@ -7,22 +7,18 @@ import {
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { providerClient } from "./pi-sdk-effect-support";
 
-type ServingHours = Readonly<{
-  timeZone: string;
-  slots: readonly Readonly<{
-    days: readonly ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
-    startsAt: string;
-    endsAt: string;
-  }>[];
-}>;
+type CafeMenuValidity = Extract<
+  ReturnType<typeof planCafeMenu>,
+  { kind: "ready" }
+>["menu"]["validity"];
 
 /**
  * The café menu of a demo shop, published so that a buyer can order from it.
- * With `hours` the menu has serving hours; without them it serves always.
+ * `validity` gives the menu serving hours; without it the menu serves all day.
  */
 export async function publishCafeMenu(
   merchantId: string,
-  hours?: ServingHours,
+  validity?: CafeMenuValidity,
 ): Promise<void> {
   const client = providerClient();
   const storefront = await client.readStorefront(
@@ -70,20 +66,7 @@ export async function publishCafeMenu(
     merchantId: merchantId,
     expectedMerchantRevision: stock.value.commerce.merchantRevision,
     idempotencyKey: `journey_menu_${crypto.randomUUID()}`,
-    menu:
-      hours === undefined
-        ? plan.menu
-        : {
-            ...plan.menu,
-            validity: {
-              kind: "schedule",
-              timeZone: hours.timeZone,
-              slots: hours.slots.map((slot) => ({
-                ...slot,
-                days: [...slot.days],
-              })),
-            },
-          },
+    menu: validity === undefined ? plan.menu : { ...plan.menu, validity },
   });
   if (!published.ok || published.value.outcome === "rejected")
     throw new Error(`Menu refused: ${JSON.stringify(published)}`);

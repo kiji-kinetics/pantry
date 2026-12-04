@@ -1,0 +1,111 @@
+/* Menus › Google Maps (Plan 105): one flat column in the side drawer. */
+.google-profile {
+  display: grid;
+  gap: 24px;
+}
+
+.google-profile p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+
+.google-profile-status,
+.google-profile-block {
+  display: grid;
+  gap: 8px;
+}
+
+.google-profile-block h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.google-profile p.google-profile-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The dot takes a Portal state colour (frontend-themes/pastels.css). */
+.google-profile-state span {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pantry-state-busy);
+}
+
+.google-profile-state[data-tone="ok"] span {
+  background: var(--pantry-state-ok);
+}
+
+.google-profile-state[data-tone="warn"] span {
+  background: var(--pantry-state-warn);
+}
+
+.google-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.google-profile-list,
+.google-profile-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.google-profile-list {
+  list-style: none;
+}
+
+.google-profile-steps {
+  padding-inline-start: 20px;
+}
+
+.google-profile-list li,
+.google-profile-steps li > * {
+  display: grid;
+  gap: 2px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.google-profile-list strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.google-profile-steps li {
+  display: grid;
+  gap: 6px;
+}
+
+.google-profile-value {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.google-profile-value code {
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.google-profile-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}

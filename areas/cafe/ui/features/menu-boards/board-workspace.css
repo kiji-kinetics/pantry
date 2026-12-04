@@ -264,6 +264,11 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* An odd last sheet takes the whole row, so that no half row stays empty. */
+.menu-tabs.menu-tabs-segmented.menu-board-menu-links > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .menu-tabs.menu-tabs-segmented button:not(:where(.pantry-select-trigger))[aria-pressed="true"],
 .menu-tabs.menu-tabs-segmented button:not(:where(.pantry-select-trigger))[aria-current="page"] {
   background: var(--paper);

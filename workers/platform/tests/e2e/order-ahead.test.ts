@@ -144,6 +144,7 @@ async function orderAheadJourney(): Promise<void> {
   if (!demo.ok) throw new Error(JSON.stringify(demo.error));
   // The café serves each day, so the journey gives the same result at any hour.
   await publishCafeMenu(MERCHANT_ID, {
+    kind: "schedule",
     timeZone: TIME_ZONE,
     slots: [
       {
