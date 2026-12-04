@@ -9,6 +9,7 @@ import type {
   ConfigureStockPolicyCommand,
   PublishMenuCommand,
   MarkSoldOutCommand,
+  RecordSellOutAskCommand,
   ManagePreparationTicketCommand,
   CompleteProductionBatchCommand,
 } from "@kiji-kinetics/commerce-client";
@@ -38,6 +39,7 @@ export const foodServiceExtension: FoodServiceExtension = {
       configureStockPolicy: (raw) => kitchen.configureStockPolicy(raw),
       publishMenu: (raw) => kitchen.publishMenu(raw),
       markSoldOut: (raw) => kitchen.markSoldOut(raw),
+      recordSellOutAsk: (raw) => kitchen.recordSellOutAsk(raw),
       managePreparationTicket: (raw) => kitchen.managePreparationTicket(raw),
       completeProductionBatch: (raw) => production.completeProductionBatch(raw),
     };
@@ -64,6 +66,11 @@ export {
   deleteVariantSoldOutMarks,
   readSoldOutMarks,
 } from "./sold-out-marks.ts";
+export {
+  parseSellOutQuery,
+  readSellOutReport,
+  type SellOutQuery,
+} from "./sell-out-report.ts";
 export * from "./entity-plane.ts";
 export { FOOD_SERVICE_SCHEMA } from "./schema.ts";
 export {
@@ -81,5 +88,6 @@ export type FoodServiceCommand =
   | ConfigureStockPolicyCommand
   | PublishMenuCommand
   | MarkSoldOutCommand
+  | RecordSellOutAskCommand
   | ManagePreparationTicketCommand
   | CompleteProductionBatchCommand;

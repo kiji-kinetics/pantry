@@ -113,6 +113,7 @@ import {
   readPreparationTicketRoute,
   readProductSalesRoute,
   readSnapshotRoute,
+  readSellOutReportRoute,
   readSoldOutMarksRoute,
   readStockSnapshotRoute,
 } from "./reports.ts";
@@ -251,6 +252,8 @@ export async function handleServiceRoute(
       return readPickupQueueRoute(ctx, route);
     case "read_sold_out_marks":
       return readSoldOutMarksRoute(ctx, route);
+    case "read_sell_out_report":
+      return readSellOutReportRoute(ctx, url, route);
     case "read_preparation_ticket":
       return readPreparationTicketRoute(ctx, route);
     case "provision_merchant":
@@ -289,6 +292,7 @@ export async function handleServiceRoute(
     case "configure_stock_policy":
     case "publish_menu":
     case "mark_sold_out":
+    case "record_sell_out_ask":
     case "manage_preparation_ticket":
     case "complete_production_batch":
     case "purchase_shipping_label":

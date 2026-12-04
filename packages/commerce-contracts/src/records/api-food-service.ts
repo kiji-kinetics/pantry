@@ -338,6 +338,27 @@ const markSoldOutCommandSchema = foodServiceCommand({
 });
 export type MarkSoldOutCommand = Static<typeof markSoldOutCommandSchema>;
 
+/**
+ * One customer asked for a product that is off sale at a location (Plan 106),
+ * or the person who recorded the ask takes it back. It holds no customer data.
+ */
+const recordSellOutAskCommandSchema = foodServiceCommand({
+  schemaVersion: Type.Literal("commerce.record-sell-out-ask.v1"),
+  ask: Type.Union([
+    ReadonlyOpenObject({
+      kind: Type.Literal("asked"),
+      askId: text,
+      locationId: text,
+      variantId: text,
+      source: Type.Union([Type.Literal("counter"), Type.Literal("agent")]),
+    }),
+    ReadonlyOpenObject({ kind: Type.Literal("withdrawn"), askId: text }),
+  ]),
+});
+export type RecordSellOutAskCommand = Static<
+  typeof recordSellOutAskCommandSchema
+>;
+
 const commerceSoldOutMarksV1Schema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.sold-out-marks.v1"),
   merchantId: text,
@@ -737,6 +758,9 @@ export const parsePublishMenuCommand = wireRecordParser(
 );
 export const parseMarkSoldOutCommand = wireRecordParser(
   markSoldOutCommandSchema,
+);
+export const parseRecordSellOutAskCommand = wireRecordParser(
+  recordSellOutAskCommandSchema,
 );
 export const parseCommerceSoldOutMarksV1 = wireRecordParser(
   commerceSoldOutMarksV1Schema,

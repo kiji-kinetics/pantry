@@ -1,5 +1,6 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseProductSalesWindow } from "../../commerce-authority/product-sales.ts";
+import { parseSellOutQuery } from "../../plugins/food-service/index.ts";
 import { parseBankPayoutWindow } from "../../payments/bank-payouts.ts";
 import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
@@ -186,6 +187,23 @@ export async function readSoldOutMarksRoute(
   return marks === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, marks);
+}
+
+export async function readSellOutReportRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_sell_out_report">,
+): Promise<Response> {
+  const query = parseSellOutQuery(url.searchParams);
+  if (query === null)
+    return jsonResponse(422, {
+      message:
+        "locationId, a known IANA timeZone and a UTC start/end window of at most 57 days are required",
+    });
+  const report = ctx.authority.readSellOutReport(route.merchantId, query);
+  return report === undefined
+    ? jsonResponse(404, { message: "Merchant or location not found" })
+    : jsonResponse(200, report);
 }
 
 export async function readPreparationTicketRoute(

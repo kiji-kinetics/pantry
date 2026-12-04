@@ -90,6 +90,7 @@ export type {
   ManagePreparationTicketCommand,
   PublishMenuCommand,
   MarkSoldOutCommand,
+  RecordSellOutAskCommand,
   CommerceSoldOutMarksV1,
 } from "./food-service.ts";
 export {
@@ -206,6 +207,7 @@ export {
   parseShipmentEntityId,
   parsePublishMenuCommand,
   parseMarkSoldOutCommand,
+  parseRecordSellOutAskCommand,
 } from "./food-service.ts";
 export {
   parseAttachFulfillmentTrackingCommand,
@@ -696,6 +698,12 @@ export {
   type CommerceSalesBucketV1,
   type CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
+export {
+  type CommerceOrderCurveV1,
+  type CommerceSellOutDayV1,
+  type CommerceSellOutPeriodV1,
+  type CommerceSellOutReportV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sell-outs";
 export {
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,

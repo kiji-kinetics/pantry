@@ -599,8 +599,50 @@ function buyerMenus(
   return visible;
 }
 
-function menuIsAtLocation(menu: Menu, locationId: string): boolean {
-  if (menu.scope.kind === "location") return menu.scope.locationId === locationId;
+/**
+ * True when a menu that serves now at the location offers the variant and
+ * can sell it (Plan 106): a customer who asks for it then has no reason to ask.
+ */
+export function variantOnSaleAt(
+  input: Readonly<{
+    database: CommerceDatabase;
+    merchantId: string;
+    foodService: Parameters<FoodServiceMenus["buyerMenus"]>[0]["foodService"];
+    resources: Parameters<FoodServiceMenus["buyerMenus"]>[0]["resources"];
+    locationId: string;
+    variantId: string;
+    now: string;
+  }>,
+): boolean {
+  const channels = new Set(
+    input.foodService.menus
+      .filter(
+        (menu) =>
+          menu.lifecycle.state === "published" &&
+          menuIsAtLocation(menu, input.locationId),
+      )
+      .map((menu) => menu.salesChannelId),
+  );
+  for (const salesChannelId of channels)
+    for (const menu of foodServiceMenus.buyerMenus({
+      ...input,
+      salesChannelId,
+      keepLater: false,
+    }))
+      if (
+        menu.entries.some(
+          (entry) =>
+            entry.variantId === input.variantId &&
+            entry.availability === "available",
+        )
+      )
+        return true;
+  return false;
+}
+
+export function menuIsAtLocation(menu: Menu, locationId: string): boolean {
+  if (menu.scope.kind === "location")
+    return menu.scope.locationId === locationId;
   return (
     menu.scope.kind !== "location_group" ||
     menu.scope.locationIds.includes(locationId)

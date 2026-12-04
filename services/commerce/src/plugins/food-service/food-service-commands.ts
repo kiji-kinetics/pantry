@@ -5,6 +5,7 @@ import {
   parseConfigureStockPolicyCommand,
   parsePublishMenuCommand,
   parseMarkSoldOutCommand,
+  parseRecordSellOutAskCommand,
   parseManagePreparationTicketCommand,
   type CreatePreparationStationCommand,
   type CreateModifierGroupRevisionCommand,
@@ -12,6 +13,7 @@ import {
   type ConfigureStockPolicyCommand,
   type PublishMenuCommand,
   type MarkSoldOutCommand,
+  type RecordSellOutAskCommand,
   type ManagePreparationTicketCommand,
   type CommerceFoodServiceSnapshotV1,
   type CommerceMerchantSnapshotV1,
@@ -34,7 +36,14 @@ import {
   type MerchantCommandPorts,
 } from "../../commerce-authority/merchant-command.ts";
 import {
+  listLocations,
+  listOffers,
+  listProducts,
+  listVariants,
+} from "../../commerce-persistence.ts";
+import {
   foodProvenance,
+  readFoodServiceResources,
   readPreparationTicket,
   validateMenuConfiguration,
   validateModifierGroupRevisionInput,
@@ -59,6 +68,8 @@ import {
   readSoldOutMarkRevision,
   type writeSoldOutMark,
 } from "./sold-out-marks.ts";
+import { readSellOutAsk, type SellOutAsk } from "./sell-out-asks.ts";
+import { variantOnSaleAt } from "./menus.ts";
 
 type FoodServiceCommand =
   | CreatePreparationStationCommand
@@ -67,11 +78,12 @@ type FoodServiceCommand =
   | ConfigureStockPolicyCommand
   | PublishMenuCommand
   | MarkSoldOutCommand
+  | RecordSellOutAskCommand
   | ManagePreparationTicketCommand;
 
 type FoodServiceResourceCommand = Exclude<
   FoodServiceCommand,
-  ManagePreparationTicketCommand
+  ManagePreparationTicketCommand | RecordSellOutAskCommand
 >;
 
 type FoodServiceResourceKind = FoodServiceResourceWrite["kind"];
@@ -115,6 +127,14 @@ export type FoodServiceCommitRequest =
       command: MarkSoldOutCommand;
       merchant: MerchantRow;
       mark: Parameters<typeof writeSoldOutMark>[2];
+    }>
+  | Readonly<{
+      kind: "sell_out_ask";
+      command: RecordSellOutAskCommand;
+      merchant: MerchantRow;
+      change:
+        | Readonly<{ kind: "asked"; ask: SellOutAsk }>
+        | Readonly<{ kind: "withdrawn"; askId: string }>;
     }>
   | Readonly<{
       kind: "preparation_ticket";
@@ -682,6 +702,101 @@ export class FoodServiceCommandAuthority {
               ).toISOString()
             : null,
         markedAt,
+      },
+    });
+  }
+
+  /**
+   * One customer asked for a product that is off sale (Plan 106), or the
+   * ask is taken back. A product that a serving menu sells now is refused.
+   */
+  recordSellOutAsk(rawCommand: unknown): CommerceMutationResultV1 {
+    // A tap on the Register reads the catalog, not the merchant's snapshot
+    // with every order.
+    const start = beginMerchantCommand(
+      this.#options,
+      rawCommand,
+      parseRecordSellOutAskCommand,
+      { merchantRevision: true },
+    );
+    if (start.kind !== "ready") return start.result;
+    const { command, merchant } = start;
+    const { database } = this.#options;
+    const { ask } = command;
+    const existing = readSellOutAsk(
+      this.#options.database,
+      command.merchantId,
+      ask.askId,
+    );
+    if (ask.kind === "withdrawn")
+      return existing === undefined
+        ? this.#options.rejected({
+            code: "resource_not_found",
+            kind: "sell_out_ask",
+            id: ask.askId,
+          })
+        : this.#options.commit({
+            kind: "sell_out_ask",
+            command,
+            merchant,
+            change: { kind: "withdrawn", askId: ask.askId },
+          });
+    if (existing !== undefined)
+      return this.#options.rejected({
+        code: "resource_already_exists",
+        kind: "sell_out_ask",
+        id: ask.askId,
+      });
+    if (
+      !listLocations(database, command.merchantId).some(
+        (candidate) => candidate.id === ask.locationId,
+      )
+    )
+      return this.#options.rejected({
+        code: "resource_not_found",
+        kind: "location",
+        id: ask.locationId,
+      });
+    const variants = listVariants(database, command.merchantId);
+    if (!variants.some((candidate) => candidate.id === ask.variantId))
+      return this.#options.rejected({
+        code: "resource_not_found",
+        kind: "variant",
+        id: ask.variantId,
+      });
+    const askedAt = this.#options.now();
+    if (
+      variantOnSaleAt({
+        database,
+        merchantId: command.merchantId,
+        foodService: readFoodServiceResources(database, command.merchantId),
+        resources: {
+          offers: listOffers(database, command.merchantId),
+          variants,
+          products: listProducts(database, command.merchantId),
+        },
+        locationId: ask.locationId,
+        variantId: ask.variantId,
+        now: askedAt,
+      })
+    )
+      return this.#options.rejected({
+        code: "resource_relationship_invalid",
+        field: "ask.onSale",
+      });
+    return this.#options.commit({
+      kind: "sell_out_ask",
+      command,
+      merchant,
+      change: {
+        kind: "asked",
+        ask: {
+          askId: ask.askId,
+          locationId: ask.locationId,
+          variantId: ask.variantId,
+          askedAt,
+          source: ask.source,
+        },
       },
     });
   }

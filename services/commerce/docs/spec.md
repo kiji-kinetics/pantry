@@ -1423,8 +1423,14 @@ Proof: `archive-journey.test.ts`.
 Shopify: analytics reports, metafields, metaobjects and bulk queries.
 Status: **Partial**.
 
-- The product sales report gives sales by product for a time window, capped
-  at 1,000 orders. The merchant snapshot returns every live record.
+- The product sales report gives sales by product for a time window. Like the
+  sales timeline, the order times and the sell-out report, it scans the orders
+  newest first and stops at the first order older than the window
+  (`scanNewestFirst`), so the merchant's older orders cost nothing. An order
+  counts when its checkout was accepted in the window, so the scan starts one
+  day before the window. Above 20,000 orders in the scan, or 10,000 lines in
+  the window, it answers `population_limit`. The merchant snapshot returns
+  every live record.
 - The entity plane is Commerce's form of metafields and metaobjects:
   custom entities and relationships, system extensions with 12 value kinds,
   Commerce Lists and saved views, queried only through validated query
@@ -1499,6 +1505,31 @@ who paused the plugin ships nothing either.
   A checkout that was already quoted keeps its stock and can still be paid. The
   mark is not in the feed. `GET …/food-service/sold-out-marks` lists the marks
   that are active now.
+- Sell-outs (Plan 106): each mark also opens a period off sale; a cleared mark
+  closes it, and the next midnight ends one that no one clears. A second mark
+  while a period is open opens no new period.
+  `POST …/food-service/sell-out-asks` (`commerce.record-sell-out-ask.v1`)
+  records one customer who asked for a product off sale (`asked`, with the
+  client's `askId`, the location, the variant and `counter` or `agent`), or
+  takes an ask back (`withdrawn`). It holds no customer data. The command
+  refuses a variant that a menu serving now at the location can sell
+  (`resource_relationship_invalid`, field `ask.onSale`), an `askId` that
+  exists, and an unknown location or variant. It is not in the feed.
+  `GET …/food-service/reports/sell-outs?locationId=&timeZone=&start=&end=`
+  gives one row for each local day and variant with a sale, a period off
+  sale, an ask or waste: the pieces sold, the periods off sale (`mark`, or
+  `stock` when an order took the available count of the counted item of the
+  variant's direct plan below one piece, until the next change that brings it
+  back on the same day), the pieces sold up to the first period, the asks,
+  and the waste and damage pieces of the counted item. The read walks back
+  from the position's available count now: an order takes its pieces when it
+  is placed, every other movement except a sale moves the count when it
+  occurs. So a sell-out writes no row. It also gives, for each weekday, the orders of
+  each local half hour from the 8 weeks that end at `end` (`orderCurves`). An
+  order counts at the location when it is a Register sale there, or when it
+  is not a Register sale and the merchant has one location
+  (`ordersWithoutLocation` counts the others). The window is at most 57 days.
+  The read writes nothing. Proof: `sell-out-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot
@@ -1992,6 +2023,8 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/pickup-queue`                                                  | `read_pickup_queue`                        | orders:read        |                                                  | §21     |
 | `GET`    | `/v1/admin/merchants/:merchantId/food-service/sold-out-marks`                                                | `read_sold_out_marks`                      | catalog:read       |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/sold-out-marks`                                                | `mark_sold_out`                            | inventory:write    | `commerce.mark-sold-out.v1`                      | §21     |
+| `POST`   | `/v1/admin/merchants/:merchantId/food-service/sell-out-asks`                                                 | `record_sell_out_ask`                      | inventory:write    | `commerce.record-sell-out-ask.v1`                | §21     |
+| `GET`    | `/v1/admin/merchants/:merchantId/food-service/reports/sell-outs`                                             | `read_sell_out_report`                     | orders:read        |                                                  | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/preparation-tickets`                                           | `manage_preparation_ticket`                | orders:write       | `commerce.manage-preparation-ticket.v1`          | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/food-service/production-batches`                                            | `complete_production_batch`                | inventory:write    | `commerce.complete-production-batch.v1`          | §21     |
 | `POST`   | `/v1/admin/merchants/:merchantId/markets`                                                                    | `create_market`                            | settings:write     | `commerce.create-market.v1`                      | §9      |

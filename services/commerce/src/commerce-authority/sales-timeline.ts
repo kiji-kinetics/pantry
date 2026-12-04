@@ -1,12 +1,12 @@
 // The sales of a window as totals for each half hour (spec section 14). The
 // read takes five values of each order and no fulfillment, so a window of weeks
-// stays small. Rows come newest first by insertion, as in the order times, so
-// the scan stops at the first order that is older than the window.
+// stays small. It scans the orders newest first (`scanNewestFirst`).
 import type {
   CommerceSalesBucketV1,
   CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
+import { scanNewestFirst } from "./newest-first-scan.ts";
 import { ORDER_PLACED_AT_SQL, type OrderTimesWindow } from "./order-times.ts";
 
 /** The rows that one read looks at, the most recent first. */
@@ -35,28 +35,26 @@ export function readSalesTimeline(
   merchantRevision: number,
   window: OrderTimesWindow,
 ): CommerceSalesTimelineV1 {
-  const start = Date.parse(window.start);
-  const end = Date.parse(window.end);
-  const rows = database
-    .prepare(
-      `SELECT ${ORDER_PLACED_AT_SQL} AS placedAt,
+  const scan = scanNewestFirst<Row>(
+    database,
+    {
+      table: "commerce_order",
+      alias: "o",
+      columns: `${ORDER_PLACED_AT_SQL} AS placedAt,
          json_extract(o.order_snapshot_json, '$.totals.total.amountMinor') AS amountMinor,
          json_extract(o.order_snapshot_json, '$.totals.total.currency') AS currency,
          json_extract(o.order_snapshot_json, '$.lifecycle.state') AS state,
-         json_extract(o.order_snapshot_json, '$.origin.kind') AS origin
-       FROM commerce_order o
-       WHERE o.merchant_id = ? ORDER BY o.rowid DESC LIMIT ?`,
-    )
-    .all<Row>(merchantId, SCAN_LIMIT);
+         json_extract(o.order_snapshot_json, '$.origin.kind') AS origin`,
+      merchantId,
+    },
+    { start: Date.parse(window.start), end: Date.parse(window.end) },
+    (row) => Date.parse(row.placedAt),
+    SCAN_LIMIT,
+  );
   const buckets = new Map<string, Bucket>();
-  let ended = false;
-  for (const row of rows) {
+  for (const row of scan.rows) {
+    if (row.state === "cancelled") continue;
     const at = Date.parse(row.placedAt);
-    if (at < start) {
-      ended = true;
-      break;
-    }
-    if (at >= end || row.state === "cancelled") continue;
     const bucketStart = Math.floor(at / BUCKET_MS) * BUCKET_MS;
     const key = `${String(bucketStart)}:${row.currency}`;
     const bucket = buckets.get(key) ?? {
@@ -74,7 +72,7 @@ export function readSalesTimeline(
     merchantId,
     merchantRevision,
     bucketMinutes: BUCKET_MINUTES,
-    truncated: !ended && rows.length === SCAN_LIMIT,
+    truncated: scan.truncated,
     buckets: [...buckets]
       .map(([key, bucket]): CommerceSalesBucketV1 => {
         const [bucketStart = "0", currency = ""] = key.split(":");

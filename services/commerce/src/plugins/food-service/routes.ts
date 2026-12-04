@@ -14,6 +14,8 @@ export type FoodServiceRoute =
   | Readonly<{ kind: "read_pickup_queue"; merchantId: string }>
   | Readonly<{ kind: "read_sold_out_marks"; merchantId: string }>
   | Readonly<{ kind: "mark_sold_out"; merchantId: string }>
+  | Readonly<{ kind: "record_sell_out_ask"; merchantId: string }>
+  | Readonly<{ kind: "read_sell_out_report"; merchantId: string }>
   | Readonly<{ kind: "create_preparation_station"; merchantId: string }>
   | Readonly<{ kind: "create_modifier_group_revision"; merchantId: string }>
   | Readonly<{ kind: "create_recipe_revision"; merchantId: string }>
@@ -84,6 +86,17 @@ export const FOOD_SERVICE_ROUTES: readonly RouteDefinition<FoodServiceRoute>[] =
     ),
     route(
       "POST",
+      "/v1/admin/merchants/:merchantId/food-service/sell-out-asks",
+      "record_sell_out_ask",
+      "commerce.record-sell-out-ask.v1",
+    ),
+    route(
+      "GET",
+      "/v1/admin/merchants/:merchantId/food-service/reports/sell-outs",
+      "read_sell_out_report",
+    ),
+    route(
+      "POST",
       "/v1/admin/merchants/:merchantId/food-service/preparation-tickets",
       "manage_preparation_ticket",
       "commerce.manage-preparation-ticket.v1",
@@ -125,4 +138,6 @@ export const FOOD_SERVICE_ROUTE_ACCESS: Readonly<
   read_pickup_queue: "orders:read",
   read_sold_out_marks: "catalog:read",
   mark_sold_out: "inventory:write",
+  record_sell_out_ask: "inventory:write",
+  read_sell_out_report: "orders:read",
 };

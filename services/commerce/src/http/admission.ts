@@ -18,17 +18,17 @@ import {
 import { actorRefused, jsonResponse } from "./responses.ts";
 
 /** The commands of the food service plugin (src/plugins/food-service/). */
-export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> =
-  new Set([
-    "create_preparation_station",
-    "create_modifier_group_revision",
-    "create_recipe_revision",
-    "configure_stock_policy",
-    "publish_menu",
-    "mark_sold_out",
-    "manage_preparation_ticket",
-    "complete_production_batch",
-  ]);
+export const FOOD_SERVICE_ROUTES: ReadonlySet<CommerceRoute["kind"]> = new Set([
+  "create_preparation_station",
+  "create_modifier_group_revision",
+  "create_recipe_revision",
+  "configure_stock_policy",
+  "publish_menu",
+  "mark_sold_out",
+  "record_sell_out_ask",
+  "manage_preparation_ticket",
+  "complete_production_batch",
+]);
 
 /** The route of each command that a merchant plugin can submit (Plan 77). */
 const PLUGIN_COMMAND_ROUTES: Readonly<

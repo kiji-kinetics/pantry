@@ -45,7 +45,10 @@ import {
   readSoldOutMarks,
   readPreparationTicket,
   readFoodServiceResources,
+  readSellOutReport,
+  type SellOutQuery,
 } from "../plugins/food-service/index.ts";
+import type { CommerceSellOutReportV1 } from "@kiji-kinetics/commerce-client";
 import type { CommerceSoldOutMarksV1 } from "@kiji-kinetics/commerce-client";
 import type { CommercePickupQueueV2 } from "@kiji-kinetics/commerce-client";
 
@@ -182,6 +185,31 @@ export class CommerceSnapshotReader {
       merchant.revision,
       now,
     );
+  }
+
+  /** The sell-outs of one location (Plan 106); undefined for an unknown merchant or location. */
+  readSellOutReport(
+    merchantId: string,
+    query: SellOutQuery,
+  ): CommerceSellOutReportV1 | undefined {
+    const merchant = this.#options.readMerchant(
+      requireIdentity(merchantId, "merchantId"),
+    );
+    if (merchant === undefined) return undefined;
+    const { database } = this.#options;
+    return readSellOutReport({
+      database,
+      merchantId: merchant.merchantId,
+      merchantRevision: merchant.revision,
+      resources: {
+        locations: listLocations(database, merchant.merchantId),
+        offers: listOffers(database, merchant.merchantId),
+        variants: listVariants(database, merchant.merchantId),
+        products: listProducts(database, merchant.merchantId),
+      },
+      foodService: readFoodServiceResources(database, merchant.merchantId),
+      query,
+    });
   }
 
   readOrderTimes(

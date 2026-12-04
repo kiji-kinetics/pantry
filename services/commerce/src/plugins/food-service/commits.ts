@@ -26,6 +26,7 @@ import {
   insertProductionMovement,
 } from "./movements.ts";
 import { writeSoldOutMark } from "./sold-out-marks.ts";
+import { deleteSellOutAsk, writeSellOutAsk } from "./sell-out-asks.ts";
 import type { FoodServiceCommitRequest } from "./food-service-commands.ts";
 import type { ProductionCommitRequest } from "./production-commands.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -50,6 +51,25 @@ export function foodServiceMutation(
         write: (database) =>
           writeSoldOutMark(database, request.command.merchantId, request.mark),
       };
+    case "sell_out_ask": {
+      const { change } = request;
+      const merchantId = request.command.merchantId;
+      return {
+        command: request.command,
+        merchant: request.merchant,
+        commandKind: "record_sell_out_ask",
+        resource: {
+          kind: "sell_out_ask",
+          id: change.kind === "asked" ? change.ask.askId : change.askId,
+          revision: change.kind === "asked" ? 1 : 2,
+        },
+        observations: [],
+        write: (database) =>
+          change.kind === "asked"
+            ? writeSellOutAsk(database, merchantId, change.ask)
+            : deleteSellOutAsk(database, merchantId, change.askId),
+      };
+    }
     case "production_batch":
       return productionBatchMutation(request);
     case "resource": {

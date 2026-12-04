@@ -1,8 +1,7 @@
 // How long the orders of a window took (spec section 14). An order keeps when
 // it was placed (`placedAt`); an older order takes that time from its checkout.
-// Rows come newest first by insertion, so the scan stops at the first order that
-// is older than the window, and the read stays small however many orders the
-// merchant has sold.
+// It scans the orders newest first (`scanNewestFirst`), so the read stays small
+// however many orders the merchant has sold.
 import {
   parseFulfillment,
   parseOrder,
@@ -11,6 +10,7 @@ import {
   type CommerceOrderTimesV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
+import { scanNewestFirst } from "./newest-first-scan.ts";
 
 export type OrderTimesWindow = Readonly<{ start: string; end: string }>;
 
@@ -43,39 +43,35 @@ export function readOrderTimes(
   merchantRevision: number,
   window: OrderTimesWindow,
 ): CommerceOrderTimesV1 {
-  const start = Date.parse(window.start);
-  const end = Date.parse(window.end);
-  const rows = database
-    .prepare(
-      `SELECT o.order_snapshot_json AS orderJson, ${ORDER_PLACED_AT_SQL} AS placedAt
-       FROM commerce_order o
-       WHERE o.merchant_id = ? ORDER BY o.rowid DESC LIMIT ?`,
-    )
-    .all<Readonly<{ orderJson: string; placedAt: string }>>(
+  const scan = scanNewestFirst<
+    Readonly<{ orderJson: string; placedAt: string }>
+  >(
+    database,
+    {
+      table: "commerce_order",
+      alias: "o",
+      columns: `o.order_snapshot_json AS orderJson, ${ORDER_PLACED_AT_SQL} AS placedAt`,
       merchantId,
-      SCAN_LIMIT,
+    },
+    { start: Date.parse(window.start), end: Date.parse(window.end) },
+    (row) => Date.parse(row.placedAt),
+    SCAN_LIMIT,
+  );
+  const orders = scan.rows
+    .slice(0, ORDER_LIMIT)
+    .map((row) =>
+      orderTime(
+        database,
+        merchantId,
+        parseOrder(JSON.parse(row.orderJson)),
+        row.placedAt,
+      ),
     );
-  const orders: CommerceOrderTimeV1[] = [];
-  let ended = false;
-  for (const row of rows) {
-    const order = parseOrder(JSON.parse(row.orderJson));
-    const placedAt = row.placedAt;
-    const at = Date.parse(placedAt);
-    if (at < start) {
-      ended = true;
-      break;
-    }
-    if (at >= end) continue;
-    if (orders.length === ORDER_LIMIT) {
-      return result(merchantId, merchantRevision, orders, true);
-    }
-    orders.push(orderTime(database, merchantId, order, placedAt));
-  }
   return result(
     merchantId,
     merchantRevision,
     orders,
-    !ended && rows.length === SCAN_LIMIT,
+    scan.truncated || scan.rows.length > ORDER_LIMIT,
   );
 }
 

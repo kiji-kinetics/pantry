@@ -14,7 +14,7 @@ import { MEDIA_SCHEMA } from "./plugins/media/index.ts";
 import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 
-const SCHEMA_VERSION = 96;
+const SCHEMA_VERSION = 97;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1836,7 +1836,8 @@ export function initializeCommerceSchema(
       if (from < 93) applySchemaV93(database, appliedAt);
       if (from < 94) applySchemaV94(database, appliedAt);
       if (from < 95) applySchemaV95(database, appliedAt);
-      applySchemaV96(database, appliedAt);
+      if (from < 96) applySchemaV96(database, appliedAt);
+      applySchemaV97(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -2232,6 +2233,39 @@ function applySchemaV96(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(96, appliedAt);
+}
+
+// Schema 97 (Plan 106) only adds the sell-out records of the food service
+// plugin (src/plugins/food-service/schema.ts): the periods of the "sold out
+// today" marks and the customers who asked for a product off sale. No row
+// moves. Frozen DDL.
+const SELL_OUT_SCHEMA_V97 = `
+CREATE TABLE sold_out_mark_period (
+  merchant_id TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  variant_id TEXT NOT NULL,
+  marked_at TEXT NOT NULL,
+  until TEXT NOT NULL,
+  cleared_at TEXT,
+  PRIMARY KEY (merchant_id, location_id, variant_id, marked_at),
+  FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
+) STRICT;
+CREATE TABLE sell_out_ask (
+  merchant_id TEXT NOT NULL,
+  ask_id TEXT NOT NULL,
+  location_id TEXT NOT NULL,
+  variant_id TEXT NOT NULL,
+  asked_at TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('counter', 'agent')),
+  PRIMARY KEY (merchant_id, ask_id),
+  FOREIGN KEY (merchant_id) REFERENCES merchant (merchant_id) ON DELETE CASCADE
+) STRICT;`;
+
+function applySchemaV97(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(SELL_OUT_SCHEMA_V97);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(97, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

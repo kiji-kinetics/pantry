@@ -35,6 +35,8 @@ import {
   type MarkSoldOutCommand as apiMarkSoldOutCommand,
   type CommerceSoldOutMarksV1 as apiCommerceSoldOutMarksV1,
   parseMarkSoldOutCommand as parseMarkSoldOutCommandRecord,
+  type RecordSellOutAskCommand as apiRecordSellOutAskCommand,
+  parseRecordSellOutAskCommand as parseRecordSellOutAskCommandRecord,
   parseCommerceSoldOutMarksV1 as parseCommerceSoldOutMarksV1Record,
   parseShipmentEntityId as parseShipmentEntityIdRecord,
   parseCommerceFoodServiceObservationV1 as parseCommerceFoodServiceObservationV1Record,
@@ -90,6 +92,7 @@ export type ConfigureStockPolicyCommand = CommandBase &
     stockPolicy: StockPolicyInput;
   }>;
 export type MarkSoldOutCommand = apiMarkSoldOutCommand;
+export type RecordSellOutAskCommand = apiRecordSellOutAskCommand;
 export type CommerceSoldOutMarksV1 = apiCommerceSoldOutMarksV1;
 
 export type PublishMenuCommand = CommandBase &
@@ -230,6 +233,12 @@ export function parseSoldOutMarks(value: unknown): CommerceSoldOutMarksV1 {
 
 export function parseMarkSoldOutCommand(value: unknown): MarkSoldOutCommand {
   return decodeRecord(parseMarkSoldOutCommandRecord, value);
+}
+
+export function parseRecordSellOutAskCommand(
+  value: unknown,
+): RecordSellOutAskCommand {
+  return decodeRecord(parseRecordSellOutAskCommandRecord, value);
 }
 
 export function parsePublishMenuCommand(value: unknown): PublishMenuCommand {

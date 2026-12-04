@@ -82,6 +82,10 @@ import {
   type CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 import {
+  parseCommerceSellOutReportV1,
+  type CommerceSellOutReportV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sell-outs";
+import {
   parseCommerceBankPayoutsV1,
   type CommerceBankPayoutsV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
@@ -111,6 +115,7 @@ import {
   type PublishMenuCommand,
   parseSoldOutMarks,
   type MarkSoldOutCommand,
+  type RecordSellOutAskCommand,
   type CommerceSoldOutMarksV1,
   type CommerceFoodServiceSnapshotV1,
 } from "./food-service.ts";
@@ -2388,6 +2393,43 @@ export class CommerceAdminClient {
     );
   }
 
+  /** One customer asked for a product that is off sale, or the ask is taken back (Plan 106). */
+  async recordSellOutAsk(
+    command: CommerceCommandInput<RecordSellOutAskCommand>,
+  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
+    return this.#command(
+      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/food-service/sell-out-asks`,
+      "POST",
+      command,
+      [],
+    );
+  }
+
+  /**
+   * The sell-outs of one location for a window of local days, with the asks,
+   * the waste and the order curve of each weekday (Plan 106).
+   */
+  async readSellOutReport(
+    merchantId: string,
+    query: Readonly<{
+      locationId: string;
+      timeZone: string;
+      start: string;
+      end: string;
+    }>,
+  ): Promise<CommerceClientResult<CommerceSellOutReportV1>> {
+    const params = new URLSearchParams({
+      locationId: query.locationId,
+      timeZone: query.timeZone,
+      start: query.start,
+      end: query.end,
+    });
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/reports/sell-outs?${params.toString()}`,
+      parseSellOutReport,
+    );
+  }
+
   async readSoldOutMarks(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceSoldOutMarksV1>> {
@@ -2842,6 +2884,10 @@ function parseOrderTimes(value: unknown): CommerceOrderTimesV1 {
 
 function parseSalesTimeline(value: unknown): CommerceSalesTimelineV1 {
   return decodeRecord(parseCommerceSalesTimelineV1, value);
+}
+
+function parseSellOutReport(value: unknown): CommerceSellOutReportV1 {
+  return decodeRecord(parseCommerceSellOutReportV1, value);
 }
 
 function parseBankPayouts(value: unknown): CommerceBankPayoutsV1 {

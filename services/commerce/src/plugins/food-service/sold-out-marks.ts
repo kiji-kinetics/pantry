@@ -75,11 +75,54 @@ export function readSoldOutMarkRevision(
     ?.revision;
 }
 
+/**
+ * Writes the mark and its period (Plan 106). A mark opens a period unless one
+ * is open already; a cleared mark closes the open period. A period that no
+ * one clears ends at its `until`.
+ */
 export function writeSoldOutMark(
   database: CommerceDatabase,
   merchantId: string,
   mark: MarkRow & Readonly<{ markedAt: string }>,
 ): void {
+  if (mark.soldOutUntil === null)
+    database
+      .prepare(
+        `UPDATE sold_out_mark_period SET cleared_at = ?
+         WHERE merchant_id = ? AND location_id = ? AND variant_id = ?
+           AND cleared_at IS NULL AND until > ?`,
+      )
+      .run(
+        mark.markedAt,
+        merchantId,
+        mark.locationId,
+        mark.variantId,
+        mark.markedAt,
+      );
+  else
+    database
+      .prepare(
+        `INSERT INTO sold_out_mark_period (
+           merchant_id, location_id, variant_id, marked_at, until, cleared_at
+         )
+         SELECT ?, ?, ?, ?, ?, NULL
+         WHERE NOT EXISTS (
+           SELECT 1 FROM sold_out_mark_period
+           WHERE merchant_id = ? AND location_id = ? AND variant_id = ?
+             AND cleared_at IS NULL AND until > ?
+         )`,
+      )
+      .run(
+        merchantId,
+        mark.locationId,
+        mark.variantId,
+        mark.markedAt,
+        mark.soldOutUntil,
+        merchantId,
+        mark.locationId,
+        mark.variantId,
+        mark.markedAt,
+      );
   database
     .prepare(
       `INSERT INTO menu_sold_out_mark (
@@ -133,15 +176,56 @@ export function readSoldOutMarks(
   };
 }
 
-/** Removes the marks of a variant that no longer exists. */
+export type SoldOutMarkPeriod = Readonly<{
+  variantId: string;
+  markedAt: string;
+  /** When staff cleared the mark, or the midnight that ended it. */
+  endedAt: string;
+  cleared: boolean;
+}>;
+
+/** The mark periods of a location that overlap the window. */
+export function readSoldOutMarkPeriods(
+  database: CommerceDatabase,
+  merchantId: string,
+  locationId: string,
+  window: Readonly<{ start: string; end: string }>,
+): readonly SoldOutMarkPeriod[] {
+  return database
+    .prepare(
+      `SELECT variant_id AS variantId, marked_at AS markedAt, until, cleared_at AS clearedAt
+       FROM sold_out_mark_period
+       WHERE merchant_id = ? AND location_id = ? AND marked_at < ? AND until > ?
+       ORDER BY marked_at`,
+    )
+    .all<
+      Readonly<{
+        variantId: string;
+        markedAt: string;
+        until: string;
+        clearedAt: string | null;
+      }>
+    >(merchantId, locationId, window.end, window.start)
+    .map((row) => ({
+      variantId: row.variantId,
+      markedAt: row.markedAt,
+      endedAt: row.clearedAt ?? row.until,
+      cleared: row.clearedAt !== null,
+    }));
+}
+
+/** Removes the marks, their periods and the asks of a variant that no longer exists. */
 export function deleteVariantSoldOutMarks(
   database: CommerceDatabase,
   merchantId: string,
   variantId: string,
 ): void {
-  database
-    .prepare(
-      "DELETE FROM menu_sold_out_mark WHERE merchant_id = ? AND variant_id = ?",
-    )
-    .run(merchantId, variantId);
+  for (const table of [
+    "menu_sold_out_mark",
+    "sold_out_mark_period",
+    "sell_out_ask",
+  ])
+    database
+      .prepare(`DELETE FROM ${table} WHERE merchant_id = ? AND variant_id = ?`)
+      .run(merchantId, variantId);
 }

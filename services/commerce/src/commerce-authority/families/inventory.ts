@@ -45,6 +45,10 @@ export abstract class InventoryFamily extends IntegrationFamily {
     return this.kitchen().markSoldOut(rawCommand);
   }
 
+  recordSellOutAsk(rawCommand: unknown): CommerceMutationResultV1 {
+    return this.kitchen().recordSellOutAsk(rawCommand);
+  }
+
   managePreparationTicket(rawCommand: unknown): CommerceMutationResultV1 {
     return this.kitchen().managePreparationTicket(rawCommand);
   }

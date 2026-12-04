@@ -9,6 +9,7 @@ import {
   type CommerceMigrationInventoryV2,
   type CommerceMerchantProvisioningResultV1,
   type CommerceSoldOutMarksV1,
+  type CommerceSellOutReportV1,
   type CommerceFailedPaymentsV1,
   type CommercePaymentsV1,
   type CommerceOrderTimesV1,
@@ -44,6 +45,7 @@ import {
 } from "../deliveries.ts";
 import { CommerceAuthorityBase } from "./base.ts";
 import { readHistory, type CommandHistory } from "../command-history.ts";
+import type { SellOutQuery } from "../../plugins/food-service/index.ts";
 
 /**
  * Reads of the merchant's records, deliveries, provisioning and the archive.
@@ -290,6 +292,13 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
 
   readSoldOutMarks(merchantId: string): CommerceSoldOutMarksV1 | undefined {
     return this.commerceSnapshots.readSoldOutMarks(merchantId, this.now());
+  }
+
+  readSellOutReport(
+    merchantId: string,
+    query: SellOutQuery,
+  ): CommerceSellOutReportV1 | undefined {
+    return this.commerceSnapshots.readSellOutReport(merchantId, query);
   }
 
   readPickupQueue(merchantId: string): CommercePickupQueueV2 | undefined {
