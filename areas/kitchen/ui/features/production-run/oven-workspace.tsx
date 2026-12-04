@@ -2894,7 +2894,7 @@ function sourceDescription(source: OvenRunSource): string {
     case "persistent-espresso/1":
       return text.espresso;
     case "persistent-gantry-bake/1":
-      return `Ceiling gantry workcell (${cell.station.mount === "option-a1" ? "Option A1 direct ceiling rail" : "Option A2 rear-wall C-frame"}) with inverted FAIRINO FR10, Maruzen MBCO-4ME oven, and Cooling Speed Rack Slot #7. Runs live 500 Hz MuJoCo 4.0.0 physics with settled receipts.`;
+      return text.gantry(cell.station.mount === "option-a1");
     case "persistent-pour-over/1":
       return text.pourOver(cell.station.kettleWaterG);
     case "persistent-pan-staging/1":

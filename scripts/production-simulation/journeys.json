@@ -43,7 +43,8 @@
       "rehearsal-presets-browser",
       "rehearsal-presets-artifacts",
       "engine-cell-browser",
-      "spanner-oven-browser"
+      "spanner-oven-browser",
+      "gantry-bake-browser"
     ],
     "kitchen-long": [
       "@kitchen-long-1",
@@ -2629,6 +2630,24 @@
         "seconds": 2.8,
         "date": "2026-12-04",
         "commit": "792c7edc2"
+      }
+    },
+    {
+      "id": "gantry-bake-browser",
+      "file": "scripts/production-simulation/verify-gantry-bake-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Plan 24",
+      "run": {
+        "tool": "browser",
+        "url": "/factory-acceptance.html",
+        "timeoutMs": 600000
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 21,
+        "date": "2026-12-04",
+        "commit": "d8a2b01cd"
       }
     }
   ]
