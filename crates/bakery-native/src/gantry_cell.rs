@@ -5,7 +5,6 @@
 //! Slot #7 with real 500 Hz MuJoCo 4.0.0 freejoint tray physics.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 use crate::{
     artifact::{ContactObservation, ExecutionIdentity, digest},
@@ -19,7 +18,7 @@ use crate::{
     robot::Robot,
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
-        finish_dense_advance, no_carrier, reference,
+        StationHost, StationWorld, finish_dense_advance, reference,
     },
 };
 
@@ -215,7 +214,7 @@ enum Ended {
     Failed(Failure),
 }
 
-struct World {
+pub struct World {
     definition: Definition,
     setup: GantrySetup,
     engine: GantryEngine,
@@ -589,120 +588,102 @@ impl World {
     }
 }
 
-#[derive(Default)]
-pub struct Cells {
-    worlds: BTreeMap<String, World>,
-}
+pub type Cells = StationHost<World>;
 
-impl Cells {
-    pub fn handle(&mut self, assets: &Assets, command: Command) -> Result<Reply> {
-        match command {
-            Command::Open { cell, opening } => {
-                ensure!(!self.worlds.contains_key(&cell), "Gantry cell is already open");
-                let mut world = match opening {
-                    Opening::Create { definition } => {
-                        ensure!(
-                            definition.cell_id == cell,
-                            "Gantry cell identity differs from open command"
-                        );
-                        World::create(assets, definition)?
-                    }
-                    Opening::Restore {
-                        content,
-                        digest: expected,
-                        sequence,
-                    } => {
-                        ensure!(
-                            digest(content.as_bytes()) == expected,
-                            "Gantry checkpoint digest differs"
-                        );
-                        let saved: Saved = serde_json::from_str(&content)?;
-                        ensure!(
-                            saved.definition.cell_id == cell,
-                            "Gantry checkpoint belongs to another cell"
-                        );
-                        World::restore(assets, saved, expected, sequence)?
-                    }
-                };
-                let (_, checkpoint) = world.seal()?;
-                world.predecessor = checkpoint.digest.clone();
-                let operation = world.running.as_ref().map(|r| Executing {
-                    attempt_id: r.attempt_id.clone(),
-                    step: r.elapsed,
-                    sequence: r.sequence,
-                });
-                self.worlds.insert(cell, world);
-                Ok(Reply::Opened {
-                    checkpoint,
-                    slot: no_carrier(),
-                    operation,
-                })
-            }
-            Command::Start {
-                cell,
-                attempt_id,
-                task: Task::GantryBake,
-            } => {
-                let world = self
-                    .worlds
-                    .get_mut(&cell)
-                    .context("Gantry cell is not open")?;
-                ensure!(world.running.is_none(), "Gantry cell is already executing");
-                ensure!(
-                    world.status == Status::Prepared,
-                    "Gantry cell already finished its bake cycle"
-                );
-                world.running = Some(RunningState {
-                    attempt_id: attempt_id.clone(),
-                    sequence: 0,
-                    elapsed: 0,
-                    last_label: String::new(),
-                    max_tray_tilt_deg: 0.0,
-                    unexpected_arm_contacts: 0,
-                    oven_receipt: None,
-                    rack_receipt: None,
-                });
-                let plan = match world.definition.station.mode {
-                    Mode::FullBakeCycle => PLAN_FULL,
-                    Mode::LoadOven => PLAN_LOAD,
-                    Mode::UnloadToRack => PLAN_UNLOAD,
-                };
-                Ok(Reply::Started { attempt_id, plan })
-            }
-            Command::Advance { cell, steps } => {
-                let world = self
-                    .worlds
-                    .get_mut(&cell)
-                    .context("Gantry cell is not open")?;
-                world.advance(steps)
-            }
-            Command::Export { cell } => {
-                let world = self.worlds.get(&cell).context("Gantry cell is not open")?;
-                let (content, checkpoint) = world.seal()?;
-                let sequence = world.running.as_ref().map_or(0, |r| r.sequence);
-                Ok(Reply::Exported {
-                    content,
-                    checkpoint,
-                    sequence,
-                })
-            }
-            Command::Observe { cell } => {
-                let world = self.worlds.get(&cell).context("Gantry cell is not open")?;
-                let m = world.engine.measure();
-                let step = world.running.as_ref().map_or(world.steps, |r| r.elapsed);
-                Ok(Reply::Observed {
-                    model_hash: world.definition.model_hash.clone(),
-                    sample: world.sample(step, &m),
-                    grinder_sample: None,
-                })
-            }
-            Command::Dispose { cell } => {
-                self.worlds
-                    .remove(&cell)
-                    .context("Gantry cell is not open")?;
-                Ok(Reply::Disposed)
-            }
-        }
+impl StationWorld for World {
+    type Definition = Definition;
+    type Task = Task;
+    type Segment = Digested<Segment>;
+    type Recording = Recording;
+    type Outcome = Outcome;
+    type Sample = Sample;
+
+    const LABEL: &'static str = "gantry";
+
+    fn create(assets: &Assets, cell: &str, definition: Definition) -> Result<Self> {
+        ensure!(
+            definition.cell_id == cell,
+            "Gantry cell identity differs from open command"
+        );
+        World::create(assets, definition)
+    }
+
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected: &str,
+        sequence: usize,
+    ) -> Result<Self> {
+        ensure!(
+            digest(content.as_bytes()) == expected,
+            "Gantry checkpoint digest differs"
+        );
+        let saved: Saved = serde_json::from_str(content)?;
+        ensure!(
+            saved.definition.cell_id == cell,
+            "Gantry checkpoint belongs to another cell"
+        );
+        World::restore(assets, saved, expected.to_owned(), sequence)
+    }
+
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)> {
+        self.seal()
+    }
+
+    fn set_predecessor(&mut self, digest: String) {
+        self.predecessor = digest;
+    }
+
+    fn executing(&self) -> Option<Executing> {
+        self.running.as_ref().map(|r| Executing {
+            attempt_id: r.attempt_id.clone(),
+            step: r.elapsed,
+            sequence: r.sequence,
+        })
+    }
+
+    fn start(
+        &mut self,
+        _assets: &Assets,
+        attempt_id: &str,
+        task: Task,
+    ) -> Result<&'static [&'static str]> {
+        let Task::GantryBake = task;
+        ensure!(self.running.is_none(), "Gantry cell is already executing");
+        ensure!(
+            self.status == Status::Prepared,
+            "Gantry cell already finished its bake cycle"
+        );
+        self.running = Some(RunningState {
+            attempt_id: attempt_id.to_owned(),
+            sequence: 0,
+            elapsed: 0,
+            last_label: String::new(),
+            max_tray_tilt_deg: 0.0,
+            unexpected_arm_contacts: 0,
+            oven_receipt: None,
+            rack_receipt: None,
+        });
+        Ok(match self.definition.station.mode {
+            Mode::FullBakeCycle => PLAN_FULL,
+            Mode::LoadOven => PLAN_LOAD,
+            Mode::UnloadToRack => PLAN_UNLOAD,
+        })
+    }
+
+    fn advance(&mut self, _assets: &Assets, steps: usize) -> Result<Reply> {
+        World::advance(self, steps)
+    }
+
+    fn observe(&self) -> Result<(String, Sample, Option<crate::appliance_run::Sample>)> {
+        let m = self.engine.measure();
+        let step = self.running.as_ref().map_or(self.steps, |r| r.elapsed);
+        Ok((
+            self.definition.model_hash.clone(),
+            self.sample(step, &m),
+            None,
+        ))
     }
 }
 

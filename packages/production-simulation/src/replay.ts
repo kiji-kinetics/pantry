@@ -10,6 +10,7 @@ import type {
   TaskId,
 } from "./identity.ts";
 import { err, ok, type Result } from "./result.ts";
+import { stationSpec } from "./native/station-registry.ts";
 import type { CompiledScenario, TaskDefinition } from "./scenario.ts";
 import type { RunState, RunStatus } from "./state.ts";
 import { TICK_MICROSECONDS, type LogicalTime } from "./time.ts";
@@ -47,37 +48,8 @@ export function cellConfiguration(
   if (!isRecord(raw) || typeof raw.cellId !== "string")
     return err("A saved cell has no identity.");
   const cell = raw.cellId;
-  if (raw.fixture === "persistent-espresso/1")
-    return ok({
-      fixture: "espresso",
-      cell,
-      // A definition from before the second machine names no appliance.
-      appliance: raw.appliance === undefined ? "linea" : raw.appliance,
-      ...(raw.grinder === undefined ? {} : { grinder: raw.grinder }),
-    });
-  if (raw.fixture === "persistent-pour-over/1") {
-    const station = raw.station;
-    if (!isRecord(station)) return err("A pour-over cell has no station.");
-    return ok({
-      fixture: "pour-over",
-      cell,
-      kettleWaterG: station.kettleWaterG,
-      drainage: station.drainage,
-      fault: station.fault,
-      ...(station.grinder === undefined ? {} : { grinder: station.grinder }),
-    });
-  }
-  if (raw.fixture === "persistent-gantry-bake/1") {
-    const station = raw.station;
-    if (!isRecord(station)) return err("A ceiling gantry cell has no station.");
-    return ok({
-      fixture: "gantry",
-      cell,
-      mount: station.mount,
-      mode: station.mode,
-      fault: station.fault,
-    });
-  }
+  const station = stationSpec(raw.fixture);
+  if (station !== null) return station.replayConfig(cell, raw);
   const fixture =
     typeof raw.fixture === "string" ? ROBOT_FIXTURES[raw.fixture] : undefined;
   if (fixture === undefined || typeof raw.robot !== "string")

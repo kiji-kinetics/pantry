@@ -298,9 +298,7 @@ struct Live {
 }
 
 pub struct Host {
-    espresso: crate::espresso_cell::Host,
-    pour_over: crate::pour_over_cell::Host,
-    gantry: crate::gantry_cell::Cells,
+    stations: crate::station_reply::StationRegistry,
     programs: Programs,
     assets: Assets,
     cells: BTreeMap<String, Live>,
@@ -318,9 +316,7 @@ fn reference(cell: &mut Cell) -> Result<CheckpointRef> {
 impl Host {
     pub fn new(assets: Assets) -> Self {
         Self {
-            espresso: crate::espresso_cell::Host::new(assets.root()),
-            pour_over: crate::pour_over_cell::Host::default(),
-            gantry: crate::gantry_cell::Cells::default(),
+            stations: crate::station_reply::StationRegistry::default(),
             programs: Programs::default(),
             assets,
             cells: BTreeMap::new(),
@@ -550,13 +546,13 @@ impl Host {
                 })
             }
             Command::Espresso { command } => Ok(Reply::Espresso {
-                reply: self.espresso.handle(command)?,
+                reply: self.stations.espresso.handle(&self.assets, command)?,
             }),
             Command::PourOver { command } => Ok(Reply::PourOver {
-                reply: self.pour_over.handle(&self.assets, command)?,
+                reply: self.stations.pour_over.handle(&self.assets, command)?,
             }),
             Command::Gantry { command } => Ok(Reply::Gantry {
-                reply: self.gantry.handle(&self.assets, command)?,
+                reply: self.stations.gantry.handle(&self.assets, command)?,
             }),
             Command::Open { cell, opening } => self.open(cell, opening),
             Command::Prepare {

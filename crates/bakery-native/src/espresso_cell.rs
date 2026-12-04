@@ -6,15 +6,13 @@ use crate::{
     appliance_run::{Action, Checkpoint, Controller, Initial, Lab},
     appliances::{Batch, Contents, Grinder, Program},
     artifact::{ExecutionIdentity, digest},
+    assets::Assets,
     host::{CheckpointRef, Executing, Stopped},
-    station_reply::{self, Digested, Header, no_carrier, reference},
+    station_reply::{self, Digested, Header, StationHost, StationWorld, reference},
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::Path};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "kebab-case")]
@@ -64,23 +62,7 @@ impl Definition {
             (lab.timestep() - 0.002).abs() < 1e-12,
             "The production espresso model requires a 2 ms timestep"
         );
-        let grinder_model_hash = match grinder {
-            Some(grinder) => {
-                let grinder_lab = Lab::open(
-                    root,
-                    Initial::Fresh {
-                        appliance: grinder.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    (grinder_lab.timestep() - 0.001).abs() < 1e-12,
-                    "The production grinder model requires a 1 ms timestep"
-                );
-                Some(grinder_lab.snapshot().model_hash)
-            }
-            None => None,
-        };
+        let grinder_model_hash = station_reply::grinder_model_hash(root, grinder)?;
         let value = Self {
             schema_version: 1,
             fixture: Fixture::Espresso,
@@ -202,7 +184,7 @@ pub type Reply =
 
 const PLAN: &[&str] = &["place-cup", "espresso", "remove-cup"];
 
-struct World {
+pub struct World {
     definition: Definition,
     lab: Lab,
     grinder: Option<Lab>,
@@ -239,14 +221,9 @@ impl World {
     fn advance(&mut self, allowance: usize) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 espresso steps");
         let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match &self.operation {
-            Operation::Idle => (None, 0, self.steps),
-            Operation::Running {
-                attempt_id,
-                sequence,
-                elapsed,
-                ..
-            } => (Some(attempt_id.clone()), *sequence, *elapsed),
+        let (attempt, sequence, start) = match self.executing() {
+            None => (None, 0, self.steps),
+            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
         };
         let mut samples = vec![self.sample(start)?];
         let first_step = self.steps;
@@ -388,320 +365,305 @@ impl World {
     }
 }
 
-pub struct Host {
-    root: PathBuf,
-    cells: BTreeMap<String, World>,
-}
-impl Host {
-    pub fn new(root: &Path) -> Self {
-        Self {
-            root: root.to_path_buf(),
-            cells: BTreeMap::new(),
+pub type Host = StationHost<World>;
+
+impl StationWorld for World {
+    type Definition = Definition;
+    type Task = Task;
+    type Segment = Digested<Segment>;
+    type Recording = Recording;
+    type Outcome = Outcome;
+    type Sample = crate::appliance_run::Sample;
+
+    const LABEL: &'static str = "espresso";
+
+    fn create(assets: &Assets, cell: &str, definition: Definition) -> Result<Self> {
+        let root = assets.root();
+        definition.validate()?;
+        ensure!(
+            definition.cell_id == cell,
+            "Espresso definition names another cell"
+        );
+        ensure!(
+            definition.visual_hash == visual_hash(root, definition.appliance)?,
+            "Espresso visual differs"
+        );
+        let mut lab = Lab::open(
+            root,
+            Initial::Fresh {
+                appliance: definition.appliance.appliance(),
+                contents: Contents::Empty,
+            },
+        )?;
+        let mut baseline = lab.snapshot();
+        ensure!(
+            baseline.model_hash == definition.model_hash,
+            "Espresso model differs"
+        );
+        let Controller::Espresso { espresso } = &mut baseline.controller else {
+            bail!("Expected espresso controller")
+        };
+        // Declared service baseline, not evidence of a measured warm-up.
+        espresso.coffee_c = 93.;
+        espresso.steam_c = 125.;
+        espresso.power = Power::On {
+            coffee_c: 93.,
+            steam_c: 125.,
+        };
+        lab = Lab::open(
+            root,
+            Initial::Continue {
+                checkpoint: Box::new(baseline),
+            },
+        )?;
+        lab.command(&Action::Start {
+            program: Program::EspressoWarmup {
+                coffee_c: 93.,
+                steam_c: 125.,
+            },
+        })?;
+        lab.command(&Action::MoveCup {
+            outlet: Outlet::Left,
+            position: CupPosition::Removed,
+        })?;
+        for _ in 0..2500 {
+            lab.step()?;
+        }
+        let grinder = match definition.grinder {
+            Some(grinder_model) => {
+                let mut grinder_lab = Lab::open(
+                    root,
+                    Initial::Fresh {
+                        appliance: grinder_model.appliance(),
+                        contents: Contents::Empty,
+                    },
+                )?;
+                ensure!(
+                    Some(grinder_lab.snapshot().model_hash.as_str())
+                        == definition.grinder_model_hash.as_deref(),
+                    "Espresso grinder model differs"
+                );
+                grinder_lab.command(&Action::GrindDial {
+                    radians: grinder_model.espresso_dial_rad(),
+                })?;
+                for _ in 0..500 {
+                    grinder_lab.step()?;
+                }
+                Some(grinder_lab)
+            }
+            None => None,
+        };
+        Ok(World {
+            definition,
+            lab,
+            grinder,
+            steps: 0,
+            operation: Operation::Idle,
+            predecessor: String::new(),
+        })
+    }
+
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected: &str,
+        sequence: usize,
+    ) -> Result<Self> {
+        let root = assets.root();
+        ensure!(
+            content.len() <= 16 * 1024 * 1024 && digest(content.as_bytes()) == expected,
+            "Espresso checkpoint digest differs"
+        );
+        let saved: Saved = crate::checkpoint::read(
+            crate::checkpoint::Kind::EspressoCellCheckpoint,
+            content.as_bytes(),
+        )?;
+        saved.definition.validate()?;
+        ensure!(
+            saved.definition.cell_id == cell,
+            "Espresso definition names another cell"
+        );
+        ensure!(
+            saved.definition.visual_hash == visual_hash(root, saved.definition.appliance)?,
+            "Saved espresso visual differs"
+        );
+        ensure!(
+            saved.schema_version == 1
+                && saved.appliance.model_hash == saved.definition.model_hash
+                && saved.appliance.appliance == saved.definition.appliance.appliance()
+                && saved.grinder.is_some() == saved.definition.grinder.is_some(),
+            "Invalid espresso checkpoint"
+        );
+        if let Operation::Running {
+            sequence: current,
+            elapsed,
+            phase_steps,
+            phase,
+            ..
+        } = &saved.operation
+        {
+            let (offset, limit) = match phase {
+                Phase::PlaceCup => (0, 2500),
+                Phase::Brew => (2500, 9000),
+                Phase::RemoveCup => (11500, 2500),
+            };
+            ensure!(
+                *current == sequence
+                    && *current <= *elapsed
+                    && *elapsed == offset + *phase_steps
+                    && *phase_steps < limit
+                    && saved.steps >= *elapsed,
+                "Invalid espresso operation checkpoint"
+            );
+        } else {
+            ensure!(sequence == 0, "Idle espresso checkpoint has no sequence");
+        }
+        let grinder = match (saved.definition.grinder, saved.grinder) {
+            (Some(grinder_model), Some(checkpoint)) => {
+                ensure!(
+                    Some(checkpoint.model_hash.as_str())
+                        == saved.definition.grinder_model_hash.as_deref()
+                        && checkpoint.appliance == grinder_model.appliance(),
+                    "Invalid espresso grinder checkpoint"
+                );
+                Some(Lab::open(
+                    root,
+                    Initial::Continue {
+                        checkpoint: Box::new(checkpoint),
+                    },
+                )?)
+            }
+            (None, None) => None,
+            _ => bail!("Espresso grinder checkpoint mismatch"),
+        };
+        Ok(World {
+            definition: saved.definition,
+            lab: Lab::open(
+                root,
+                Initial::Continue {
+                    checkpoint: Box::new(saved.appliance),
+                },
+            )?,
+            grinder,
+            steps: saved.steps,
+            operation: saved.operation,
+            predecessor: expected.to_owned(),
+        })
+    }
+
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)> {
+        self.seal()
+    }
+
+    fn set_predecessor(&mut self, digest: String) {
+        self.predecessor = digest;
+    }
+
+    fn executing(&self) -> Option<Executing> {
+        match &self.operation {
+            Operation::Idle => None,
+            Operation::Running {
+                attempt_id,
+                elapsed,
+                sequence,
+                ..
+            } => Some(Executing {
+                attempt_id: attempt_id.clone(),
+                step: *elapsed,
+                sequence: *sequence,
+            }),
         }
     }
-    pub fn handle(&mut self, command: Command) -> Result<Reply> {
-        match command {
-            Command::Open { cell, opening } => {
-                ensure!(
-                    !self.cells.contains_key(&cell),
-                    "Espresso cell already open"
-                );
-                let mut world = match opening {
-                    Opening::Create { definition } => {
-                        definition.validate()?;
-                        ensure!(
-                            definition.visual_hash
-                                == visual_hash(&self.root, definition.appliance)?,
-                            "Espresso visual differs"
-                        );
-                        let mut lab = Lab::open(
-                            &self.root,
-                            Initial::Fresh {
-                                appliance: definition.appliance.appliance(),
-                                contents: Contents::Empty,
-                            },
-                        )?;
-                        let mut baseline = lab.snapshot();
-                        ensure!(
-                            baseline.model_hash == definition.model_hash,
-                            "Espresso model differs"
-                        );
-                        let Controller::Espresso { espresso } = &mut baseline.controller else {
-                            bail!("Expected espresso controller")
-                        };
-                        // Declared service baseline, not evidence of a measured warm-up.
-                        espresso.coffee_c = 93.;
-                        espresso.steam_c = 125.;
-                        espresso.power = Power::On {
-                            coffee_c: 93.,
-                            steam_c: 125.,
-                        };
-                        lab = Lab::open(
-                            &self.root,
-                            Initial::Continue {
-                                checkpoint: Box::new(baseline),
-                            },
-                        )?;
-                        lab.command(&Action::Start {
-                            program: Program::EspressoWarmup {
-                                coffee_c: 93.,
-                                steam_c: 125.,
-                            },
-                        })?;
-                        lab.command(&Action::MoveCup {
-                            outlet: Outlet::Left,
-                            position: CupPosition::Removed,
-                        })?;
-                        for _ in 0..2500 {
-                            lab.step()?;
-                        }
-                        let grinder = match definition.grinder {
-                            Some(grinder_model) => {
-                                let mut grinder_lab = Lab::open(
-                                    &self.root,
-                                    Initial::Fresh {
-                                        appliance: grinder_model.appliance(),
-                                        contents: Contents::Empty,
-                                    },
-                                )?;
-                                ensure!(
-                                    Some(grinder_lab.snapshot().model_hash.as_str())
-                                        == definition.grinder_model_hash.as_deref(),
-                                    "Espresso grinder model differs"
-                                );
-                                grinder_lab.command(&Action::GrindDial {
-                                    radians: grinder_model.espresso_dial_rad(),
-                                })?;
-                                for _ in 0..500 {
-                                    grinder_lab.step()?;
-                                }
-                                Some(grinder_lab)
-                            }
-                            None => None,
-                        };
-                        World {
-                            definition,
-                            lab,
-                            grinder,
-                            steps: 0,
-                            operation: Operation::Idle,
-                            predecessor: String::new(),
-                        }
-                    }
-                    Opening::Restore {
-                        content,
-                        digest: expected,
-                        sequence,
-                    } => {
-                        ensure!(
-                            content.len() <= 16 * 1024 * 1024
-                                && digest(content.as_bytes()) == expected,
-                            "Espresso checkpoint digest differs"
-                        );
-                        let saved: Saved = crate::checkpoint::read(
-                            crate::checkpoint::Kind::EspressoCellCheckpoint,
-                            content.as_bytes(),
-                        )?;
-                        saved.definition.validate()?;
-                        ensure!(
-                            saved.definition.visual_hash
-                                == visual_hash(&self.root, saved.definition.appliance)?,
-                            "Saved espresso visual differs"
-                        );
-                        ensure!(
-                            saved.schema_version == 1
-                                && saved.appliance.model_hash == saved.definition.model_hash
-                                && saved.appliance.appliance
-                                    == saved.definition.appliance.appliance()
-                                && saved.grinder.is_some() == saved.definition.grinder.is_some(),
-                            "Invalid espresso checkpoint"
-                        );
-                        if let Operation::Running {
-                            sequence: current,
-                            elapsed,
-                            phase_steps,
-                            phase,
-                            ..
-                        } = &saved.operation
-                        {
-                            let (offset, limit) = match phase {
-                                Phase::PlaceCup => (0, 2500),
-                                Phase::Brew => (2500, 9000),
-                                Phase::RemoveCup => (11500, 2500),
-                            };
-                            ensure!(
-                                *current == sequence
-                                    && *current <= *elapsed
-                                    && *elapsed == offset + *phase_steps
-                                    && *phase_steps < limit
-                                    && saved.steps >= *elapsed,
-                                "Invalid espresso operation checkpoint"
-                            );
-                        } else {
-                            ensure!(sequence == 0, "Idle espresso checkpoint has no sequence");
-                        }
-                        let grinder = match (saved.definition.grinder, saved.grinder) {
-                            (Some(grinder_model), Some(checkpoint)) => {
-                                ensure!(
-                                    Some(checkpoint.model_hash.as_str())
-                                        == saved.definition.grinder_model_hash.as_deref()
-                                        && checkpoint.appliance == grinder_model.appliance(),
-                                    "Invalid espresso grinder checkpoint"
-                                );
-                                Some(Lab::open(
-                                    &self.root,
-                                    Initial::Continue {
-                                        checkpoint: Box::new(checkpoint),
-                                    },
-                                )?)
-                            }
-                            (None, None) => None,
-                            _ => bail!("Espresso grinder checkpoint mismatch"),
-                        };
-                        World {
-                            definition: saved.definition,
-                            lab: Lab::open(
-                                &self.root,
-                                Initial::Continue {
-                                    checkpoint: Box::new(saved.appliance),
-                                },
-                            )?,
-                            grinder,
-                            steps: saved.steps,
-                            operation: saved.operation,
-                            predecessor: expected,
-                        }
-                    }
-                };
-                ensure!(
-                    world.definition.cell_id == cell,
-                    "Espresso definition names another cell"
-                );
-                let (_, checkpoint) = world.seal()?;
-                world.predecessor = checkpoint.digest.clone();
-                let operation = match &world.operation {
-                    Operation::Idle => None,
-                    Operation::Running {
-                        attempt_id,
-                        elapsed,
-                        sequence,
-                        ..
-                    } => Some(Executing {
-                        attempt_id: attempt_id.clone(),
-                        step: *elapsed,
-                        sequence: *sequence,
-                    }),
-                };
-                self.cells.insert(cell, world);
-                Ok(Reply::Opened {
-                    checkpoint,
-                    slot: no_carrier(),
-                    operation,
-                })
-            }
-            Command::Start {
-                cell,
-                attempt_id,
-                task: Task::EspressoCycle,
-            } => {
-                let world = self.cells.get_mut(&cell).context("Unknown espresso cell")?;
-                ensure!(
-                    matches!(world.operation, Operation::Idle),
-                    "Espresso cell is busy"
-                );
-                ensure!(
-                    !attempt_id.is_empty() && attempt_id.len() <= 128,
-                    "Invalid espresso attempt"
-                );
-                let before = world.lab.snapshot();
-                let before_grinder = world.grinder.as_ref().map(Lab::snapshot);
-                if let Err(error) =
-                    prepare_cycle(&mut world.lab, world.grinder.as_mut(), &attempt_id)
-                {
-                    world.lab = Lab::open(
-                        &self.root,
+
+    fn start(
+        &mut self,
+        assets: &Assets,
+        attempt_id: &str,
+        task: Task,
+    ) -> Result<&'static [&'static str]> {
+        let Task::EspressoCycle = task;
+        ensure!(
+            matches!(self.operation, Operation::Idle),
+            "Espresso cell is busy"
+        );
+        ensure!(
+            !attempt_id.is_empty() && attempt_id.len() <= 128,
+            "Invalid espresso attempt"
+        );
+        let root = assets.root();
+        let before = self.lab.snapshot();
+        let before_grinder = self.grinder.as_ref().map(Lab::snapshot);
+        if let Err(error) = prepare_cycle(&mut self.lab, self.grinder.as_mut(), attempt_id) {
+            self.lab = Lab::open(
+                root,
+                Initial::Continue {
+                    checkpoint: Box::new(before),
+                },
+            )?;
+            self.grinder = match before_grinder {
+                Some(checkpoint) => Some(Lab::open(
+                    root,
+                    Initial::Continue {
+                        checkpoint: Box::new(checkpoint),
+                    },
+                )?),
+                None => None,
+            };
+            return Err(error);
+        }
+        self.operation = Operation::Running {
+            attempt_id: attempt_id.to_owned(),
+            elapsed: 0,
+            sequence: 0,
+            phase: Phase::PlaceCup,
+            phase_steps: 0,
+        };
+        Ok(PLAN)
+    }
+
+    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+        let root = assets.root();
+        let before = self.saved();
+        let predecessor = self.predecessor.clone();
+        match World::advance(self, steps) {
+            Ok(reply) => Ok(reply),
+            Err(error) => {
+                self.lab = Lab::open(
+                    root,
+                    Initial::Continue {
+                        checkpoint: Box::new(before.appliance),
+                    },
+                )?;
+                self.grinder = match before.grinder {
+                    Some(checkpoint) => Some(Lab::open(
+                        root,
                         Initial::Continue {
-                            checkpoint: Box::new(before),
+                            checkpoint: Box::new(checkpoint),
                         },
-                    )?;
-                    world.grinder = match before_grinder {
-                        Some(checkpoint) => Some(Lab::open(
-                            &self.root,
-                            Initial::Continue {
-                                checkpoint: Box::new(checkpoint),
-                            },
-                        )?),
-                        None => None,
-                    };
-                    return Err(error);
-                }
-                world.operation = Operation::Running {
-                    attempt_id: attempt_id.clone(),
-                    elapsed: 0,
-                    sequence: 0,
-                    phase: Phase::PlaceCup,
-                    phase_steps: 0,
+                    )?),
+                    None => None,
                 };
-                Ok(Reply::Started {
-                    attempt_id,
-                    plan: PLAN,
-                })
-            }
-            Command::Advance { cell, steps } => {
-                let world = self.cells.get_mut(&cell).context("Unknown espresso cell")?;
-                let before = world.saved();
-                let predecessor = world.predecessor.clone();
-                match world.advance(steps) {
-                    Ok(reply) => Ok(reply),
-                    Err(error) => {
-                        world.lab = Lab::open(
-                            &self.root,
-                            Initial::Continue {
-                                checkpoint: Box::new(before.appliance),
-                            },
-                        )?;
-                        world.grinder = match before.grinder {
-                            Some(checkpoint) => Some(Lab::open(
-                                &self.root,
-                                Initial::Continue {
-                                    checkpoint: Box::new(checkpoint),
-                                },
-                            )?),
-                            None => None,
-                        };
-                        world.steps = before.steps;
-                        world.operation = before.operation;
-                        world.predecessor = predecessor;
-                        Err(error)
-                    }
-                }
-            }
-            Command::Observe { cell } => {
-                let world = self.cells.get(&cell).context("Unknown espresso cell")?;
-                Ok(Reply::Observed {
-                    model_hash: world.definition.model_hash.clone(),
-                    sample: world.lab.sample()?,
-                    grinder_sample: world.grinder.as_ref().map(Lab::sample).transpose()?,
-                })
-            }
-            Command::Export { cell } => {
-                let world = self.cells.get(&cell).context("Unknown espresso cell")?;
-                let (content, checkpoint) = world.seal()?;
-                let sequence = match world.operation {
-                    Operation::Idle => 0,
-                    Operation::Running { sequence, .. } => sequence,
-                };
-                Ok(Reply::Exported {
-                    content,
-                    checkpoint,
-                    sequence,
-                })
-            }
-            Command::Dispose { cell } => {
-                self.cells.remove(&cell).context("Unknown espresso cell")?;
-                Ok(Reply::Disposed)
+                self.steps = before.steps;
+                self.operation = before.operation;
+                self.predecessor = predecessor;
+                Err(error)
             }
         }
+    }
+
+    fn observe(
+        &self,
+    ) -> Result<(
+        String,
+        crate::appliance_run::Sample,
+        Option<crate::appliance_run::Sample>,
+    )> {
+        Ok((
+            self.definition.model_hash.clone(),
+            self.lab.sample()?,
+            self.grinder.as_ref().map(Lab::sample).transpose()?,
+        ))
     }
 }
 

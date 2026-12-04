@@ -341,6 +341,10 @@ def export_native_gantry() -> None:
   print(f"Wrote {setup_path.relative_to(REPO_ROOT)}")
   print(f"Wrote {manifest_path.relative_to(REPO_ROOT)}")
 
+  import export_gantry_kinematics  # noqa: E402
+
+  export_gantry_kinematics.main()
+
 
 if __name__ == "__main__":
   export_native_gantry()

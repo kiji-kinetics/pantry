@@ -4,7 +4,6 @@ import {
   isRecord,
   sha256Hex,
 } from "@kiji-kinetics/std";
-import { normalizeQuantity } from "../quantity.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   AdvanceResult,
@@ -36,6 +35,11 @@ import {
   readCellRecording,
   requireDenseOperationRecording,
 } from "./cell-recording.ts";
+import {
+  isStationFixture,
+  stationSpec,
+  type StationNamespace,
+} from "./station-registry.ts";
 import { parseStationReply } from "./station-replies.ts";
 
 /**
@@ -126,11 +130,7 @@ export type NativeCell = Readonly<{
 
 /** Whether a cell is a station cell, not a floor-mounted robot cell. */
 function isStation(definition: NativeCell): boolean {
-  return (
-    definition.fixture === "persistent-espresso/1" ||
-    definition.fixture === "persistent-pour-over/1" ||
-    definition.fixture === "persistent-gantry-bake/1"
-  );
+  return isStationFixture(definition.fixture);
 }
 
 export function parseGantryStation(raw: unknown): GantryStation {
@@ -382,13 +382,9 @@ function nativeTask(
   skill: string,
   fixture: NativeCell["fixture"],
 ): string | null {
+  const station = stationSpec(fixture);
+  if (station !== null) return skill === station.skill ? station.task : null;
   switch (skill) {
-    case "espresso-cycle":
-      return fixture === "persistent-espresso/1" ? "espresso-cycle" : null;
-    case "pour-over-brew":
-      return fixture === "persistent-pour-over/1" ? "pour-over-brew" : null;
-    case "gantry-bake":
-      return fixture === "persistent-gantry-bake/1" ? "gantry-bake" : null;
     case "rack-transfer":
       return "table-to-rack";
     case "oven-loading":
@@ -413,76 +409,6 @@ type Outcome =
       disposition: CarrierDisposition;
       reason: string;
     }>;
-
-/** The station material a pour-over completion measures, by native name. */
-const POUR_OVER_MEASUREMENTS = [
-  ["beverageMg", "beverage"],
-  ["spentBedMg", "spent-bed"],
-  ["kettleMg", "kettle-water"],
-  ["spillMg", "spill"],
-  ["evaporatedMg", "evaporation"],
-] as const;
-
-function pourOverOutcomeAt(record: Record<string, unknown>): Outcome {
-  const outcome = recordAt(record, "outcome");
-  switch (outcome.kind) {
-    case "completed": {
-      const native = recordAt(outcome, "measurements");
-      if (!hasExactKeys(native, POUR_OVER_MEASUREMENTS.map(nativeName)))
-        throw new TypeError("A pour-over completion measures every material");
-      const measurements: Measurement[] = [];
-      for (const [name, id] of POUR_OVER_MEASUREMENTS) {
-        const amount = native[name];
-        const measurement = parseId("measurement", id);
-        if (!isNonNegativeInteger(amount) || !measurement.ok)
-          throw new TypeError("Invalid pour-over measurement");
-        const quantity = normalizeQuantity({
-          amount,
-          scale: 3,
-          unit: "gram",
-        });
-        if (!quantity.ok) throw new TypeError("Invalid pour-over quantity");
-        measurements.push({
-          measurement: measurement.value,
-          quantity: quantity.value,
-        });
-      }
-      return { kind: "completed", measurements };
-    }
-    case "failed": {
-      const disposition = DISPOSITIONS[textAt(outcome, "disposition")];
-      if (disposition === undefined)
-        throw new TypeError("Unknown kettle disposition");
-      return { kind: "failed", disposition, reason: textAt(outcome, "reason") };
-    }
-    default:
-      throw new TypeError("Unknown pour-over outcome");
-  }
-}
-
-function nativeName(entry: (typeof POUR_OVER_MEASUREMENTS)[number]): string {
-  return entry[0];
-}
-
-function gantryOutcomeAt(record: Record<string, unknown>): Outcome {
-  const outcome = recordAt(record, "outcome");
-  switch (outcome.kind) {
-    case "completed":
-      return { kind: "completed", measurements: [] };
-    case "failed": {
-      const disposition = DISPOSITIONS[textAt(outcome, "disposition")];
-      if (disposition === undefined)
-        throw new TypeError("Unknown gantry disposition");
-      return {
-        kind: "failed",
-        disposition,
-        reason: textAt(outcome, "reason"),
-      };
-    }
-    default:
-      throw new TypeError("Unknown gantry outcome");
-  }
-}
 
 function outcomeAt(record: Record<string, unknown>): Outcome {
   const outcome = recordAt(record, "outcome");
@@ -778,14 +704,13 @@ export function cellAdapter(
           throw new TypeError("A segment has a sequence");
         const end = stepsAt(raw, "endStep");
         const stop = textAt(advanced.value, "stop");
+        const station = stationSpec(state.value.definition.fixture);
         const outcome =
           stop !== "terminal"
             ? null
-            : state.value.definition.fixture === "persistent-pour-over/1"
-              ? pourOverOutcomeAt(advanced.value)
-              : state.value.definition.fixture === "persistent-gantry-bake/1"
-                ? gantryOutcomeAt(advanced.value)
-                : outcomeAt(advanced.value);
+            : station !== null
+              ? station.parseOutcome(advanced.value)
+              : outcomeAt(advanced.value);
         const events: NativeEvent[] = [];
         const rawEvents = raw.events;
         if (!Array.isArray(rawEvents))
@@ -1048,15 +973,6 @@ function matchesCell(id: unknown, cell: NativeCell): boolean {
 /** Fixed fixtures answer through their own command namespace. */
 function commandNamespace(
   cell: NativeCell | undefined,
-): "espresso" | "pour-over" | "gantry" | null {
-  switch (cell?.fixture) {
-    case "persistent-espresso/1":
-      return "espresso";
-    case "persistent-pour-over/1":
-      return "pour-over";
-    case "persistent-gantry-bake/1":
-      return "gantry";
-    default:
-      return null;
-  }
+): StationNamespace | null {
+  return stationSpec(cell?.fixture)?.namespace ?? null;
 }

@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "a6fc053f873555d54256f1cc7efa41a1ccbdeb5236550a76ae2e0415b94c36f6",
+    "id": "d99c945d3c734ccfe5356ecad53769d219196dd61244ad2434f029c4d0a40547",
     "backend": "browser",
     "protocolVersion": 6,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "e2a644ac1805b4cefaf352274e4e7583bd23c6c52d1ee71cfd8db147c67c9af1",
-    "controllerHash": "a7dee6c21307ec2a7cdf96607c516146bc210feae46f50c4b55f9e696368edac",
-    "runtimeHash": "d1d803d177262490f14c5d1294c5a060434203ec15aacc85efbfec6379b367f9",
-    "engineHash": "c150e820d1420a829d64515d096da0b3dc657cee620d9657af4bd1d981c78854"
+    "controllerSourceHash": "d02793c2c68b7690e874de4e147772dbd70ef0c4551a0a79e87d14b14fee6533",
+    "controllerHash": "a2ee98f37692a09664ac2242db2ff0cd7035d8bd1832518b41ff33e78f11a5cb",
+    "runtimeHash": "4fcd642967974b303ce4080f991f0ddb80d18843e2dfac11bfa87ebaeb82d46e",
+    "engineHash": "47758efe25548feea42db2b3564baa601f6b35b80767808e59a352f73f5e7705"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "c150e820d1420a829d64515d096da0b3dc657cee620d9657af4bd1d981c78854",
-    "byteLength": 843357
+    "sha256": "47758efe25548feea42db2b3564baa601f6b35b80767808e59a352f73f5e7705",
+    "byteLength": 844029
   },
   "runtime": {
-    "id": "902a0c6ac8c09f91b51080fe96f6aaff594db6daa7e44dcbbdaa456875d74ced",
+    "id": "618ebdb2e33b3b8af97fe26cb4326b5b0e70c0728e8290f5cf98075ab29c9c79",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,8 +27,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "90845338e3f29dfda01bcb8725ad185c28f9829ad39aceab65c22ed3cc258297",
-        "byteLength": 6425125
+        "sha256": "2a6c8c3e79e661c568612d3b04ad8d2894d182aa74e36b87738203fc9e237f2e",
+        "byteLength": 6422490
       },
       {
         "file": "models.json",

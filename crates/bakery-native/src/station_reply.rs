@@ -6,10 +6,15 @@
 //! as the earlier untyped replies did, and the digest of a recording is the
 //! SHA-256 of that sorted JSON without its `digest` key. The host serializes
 //! a reply with `sorted`.
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize, Serializer};
+use std::collections::BTreeMap;
+use std::path::Path;
 
+use crate::appliance_run::{Initial, Lab};
+use crate::appliances::{Contents, Grinder};
 use crate::artifact::{ContactCapture, ContactObservation, ExecutionIdentity, digest};
+use crate::assets::Assets;
 use crate::cell::Slot;
 use crate::host::{CheckpointRef, Executing, Stopped};
 
@@ -328,4 +333,168 @@ pub fn finish_dense_advance<S: Serialize, O>(
             hold: (),
         },
     })
+}
+
+/// A persistent station world managed by [`StationHost`]. Implementing this
+/// trait plugs a new station cell into the shared `Open / Start / Advance /
+/// Export / Observe / Dispose` command loop without duplicating host logic.
+pub trait StationWorld: Sized {
+    type Definition;
+    type Task;
+    type Segment;
+    type Recording;
+    type Outcome;
+    type Sample;
+
+    const LABEL: &'static str;
+
+    fn create(assets: &Assets, cell: &str, definition: Self::Definition) -> Result<Self>;
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected_digest: &str,
+        sequence: usize,
+    ) -> Result<Self>;
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)>;
+    fn set_predecessor(&mut self, digest: String);
+    fn executing(&self) -> Option<Executing>;
+    fn start(
+        &mut self,
+        assets: &Assets,
+        attempt_id: &str,
+        task: Self::Task,
+    ) -> Result<&'static [&'static str]>;
+    fn advance(
+        &mut self,
+        assets: &Assets,
+        steps: usize,
+    ) -> Result<Reply<Self::Segment, Self::Recording, Self::Outcome, Self::Sample>>;
+    fn observe(&self) -> Result<(String, Self::Sample, Option<crate::appliance_run::Sample>)>;
+}
+
+/// Generic host storing live station worlds keyed by cell ID and dispatching
+/// the shared station command protocol.
+pub struct StationHost<W> {
+    worlds: BTreeMap<String, W>,
+}
+
+impl<W> Default for StationHost<W> {
+    fn default() -> Self {
+        Self {
+            worlds: BTreeMap::new(),
+        }
+    }
+}
+
+impl<W: StationWorld> StationHost<W> {
+    pub fn handle(
+        &mut self,
+        assets: &Assets,
+        command: Command<W::Definition, W::Task>,
+    ) -> Result<Reply<W::Segment, W::Recording, W::Outcome, W::Sample>> {
+        match command {
+            Command::Open { cell, opening } => {
+                ensure!(
+                    !self.worlds.contains_key(&cell),
+                    "{} cell is already open",
+                    W::LABEL
+                );
+                let mut world = match opening {
+                    Opening::Create { definition } => W::create(assets, &cell, definition)?,
+                    Opening::Restore {
+                        content,
+                        digest,
+                        sequence,
+                    } => W::restore(assets, &cell, &content, &digest, sequence)?,
+                };
+                let (_, checkpoint) = world.seal_checkpoint()?;
+                world.set_predecessor(checkpoint.digest.clone());
+                let operation = world.executing();
+                self.worlds.insert(cell, world);
+                Ok(Reply::Opened {
+                    checkpoint,
+                    slot: no_carrier(),
+                    operation,
+                })
+            }
+            Command::Start {
+                cell,
+                attempt_id,
+                task,
+            } => {
+                let world = self
+                    .worlds
+                    .get_mut(&cell)
+                    .with_context(|| format!("Unknown {} cell", W::LABEL))?;
+                let plan = world.start(assets, &attempt_id, task)?;
+                Ok(Reply::Started { attempt_id, plan })
+            }
+            Command::Advance { cell, steps } => {
+                let world = self
+                    .worlds
+                    .get_mut(&cell)
+                    .with_context(|| format!("Unknown {} cell", W::LABEL))?;
+                world.advance(assets, steps)
+            }
+            Command::Export { cell } => {
+                let world = self
+                    .worlds
+                    .get(&cell)
+                    .with_context(|| format!("Unknown {} cell", W::LABEL))?;
+                let (content, checkpoint) = world.seal_checkpoint()?;
+                Ok(Reply::Exported {
+                    content,
+                    checkpoint,
+                    sequence: world.executing().map_or(0, |op| op.sequence),
+                })
+            }
+            Command::Observe { cell } => {
+                let world = self
+                    .worlds
+                    .get(&cell)
+                    .with_context(|| format!("Unknown {} cell", W::LABEL))?;
+                let (model_hash, sample, grinder_sample) = world.observe()?;
+                Ok(Reply::Observed {
+                    model_hash,
+                    sample,
+                    grinder_sample,
+                })
+            }
+            Command::Dispose { cell } => {
+                self.worlds
+                    .remove(&cell)
+                    .with_context(|| format!("Unknown {} cell", W::LABEL))?;
+                Ok(Reply::Disposed)
+            }
+        }
+    }
+}
+
+/// Opens an optional coffee grinder model, checks its 1 ms timestep, and
+/// returns its model hash for station definitions.
+pub fn grinder_model_hash(root: &Path, grinder: Option<Grinder>) -> Result<Option<String>> {
+    let Some(grinder) = grinder else {
+        return Ok(None);
+    };
+    let grinder_lab = Lab::open(
+        root,
+        Initial::Fresh {
+            appliance: grinder.appliance(),
+            contents: Contents::Empty,
+        },
+    )?;
+    ensure!(
+        (grinder_lab.timestep() - 0.001).abs() < 1e-12,
+        "The production grinder model requires a 1 ms timestep"
+    );
+    Ok(Some(grinder_lab.snapshot().model_hash))
+}
+
+/// Registry owning every persistent station host registered on `Host`.
+#[derive(Default)]
+pub struct StationRegistry {
+    pub espresso: crate::espresso_cell::Host,
+    pub pour_over: crate::pour_over_cell::Host,
+    pub gantry: crate::gantry_cell::Cells,
 }

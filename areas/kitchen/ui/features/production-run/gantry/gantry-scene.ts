@@ -11,6 +11,13 @@ import {
   enableSceneShadows as enableShadows,
   studioLights,
 } from "../appliance-sample-three";
+import {
+  MjcfKinematicsRig,
+  type MjcfKinematicsBody,
+  type MjcfPose7,
+  type MjcfVec3,
+} from "../shared/mjcf-kinematics";
+import rawKinematics from "./gantry-kinematics.generated.json";
 
 export type GantryCameraPreset = "overview" | "oven" | "rack" | "overhead";
 
@@ -19,6 +26,16 @@ export type GantrySetup = Readonly<{
   mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
   fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
   visualGlbSha256: string;
+}>;
+
+const GANTRY_KINEMATICS = rawKinematics as unknown as Readonly<{
+  schemaVersion: number;
+  sourceNativeXmlSha256: string;
+  initialStowJoints: readonly [number, number, number, number, number, number];
+  prepTrayPos: MjcfVec3;
+  ovenRail2Pos: MjcfVec3;
+  obstacleBlockedPos: MjcfVec3;
+  bodies: readonly MjcfKinematicsBody[];
 }>;
 
 const CAMERA_PRESETS: Readonly<
@@ -36,37 +53,6 @@ const CAMERA_PRESETS: Readonly<
   overhead: { position: [0.35, 3.95, 2.85], target: [0.35, 1.15, -0.05] },
 };
 
-const SQRT1_2 = Math.SQRT1_2;
-const AXIS_X = new THREE.Vector3(1, 0, 0);
-const AXIS_Y = new THREE.Vector3(0, 1, 0);
-const AXIS_Z = new THREE.Vector3(0, 0, 1);
-const AXIS_NEG_Z = new THREE.Vector3(0, 0, -1);
-
-const Q_ID = new THREE.Quaternion(0, 0, 0, 1);
-const Q_INV_X = new THREE.Quaternion(1, 0, 0, 0); // MuJoCo [0, 1, 0, 0]
-const Q_POS_X90 = new THREE.Quaternion(SQRT1_2, 0, 0, SQRT1_2); // MuJoCo [0.70711, 0.70711, 0, 0]
-const Q_NEG_X90 = new THREE.Quaternion(-SQRT1_2, 0, 0, SQRT1_2); // MuJoCo [0.70711, -0.70711, 0, 0]
-const Q_GRIPPER = new THREE.Quaternion(SQRT1_2, 0, SQRT1_2, 0); // MuJoCo [0, 0.70711, 0, 0.70711]
-
-const OVEN_POS = new THREE.Vector3(0.58, 0.16, 0.85);
-const OBSTACLE_BLOCKED_POS = new THREE.Vector3(1.56, 0.02, 1.3145);
-
-const INITIAL_STOW_JOINTS: readonly [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-] = [
-  (-28 * Math.PI) / 180,
-  (-8 * Math.PI) / 180,
-  (155 * Math.PI) / 180,
-  (40 * Math.PI) / 180,
-  (-40 * Math.PI) / 180,
-  (130 * Math.PI) / 180,
-];
-
 export function setupFromGantryCell(cell: PersistentGantryCell): GantrySetup {
   return {
     mount: cell.station.mount,
@@ -79,17 +65,18 @@ export function setupFromGantryCell(cell: PersistentGantryCell): GantrySetup {
 /** Prepared gantry sample at `t = 0 s` before the run starts. */
 export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
   const unload = cell.station.mode === "unload-to-rack";
+  const trayPos = unload
+    ? GANTRY_KINEMATICS.ovenRail2Pos
+    : GANTRY_KINEMATICS.prepTrayPos;
   return {
     step: 0,
     railX: unload ? 0.69 : -0.44,
-    joints: INITIAL_STOW_JOINTS,
+    joints: GANTRY_KINEMATICS.initialStowJoints,
     clampM: 0.032,
     doorRad: 0,
     fanRad: 0,
     damperRad: 0,
-    tray: unload
-      ? [0.49, 0.02, 1.1155, 1, 0, 0, 0]
-      : [-0.64, -0.26, 0.9255, 1, 0, 0, 0],
+    tray: [trayPos[0], trayPos[1], trayPos[2], 1, 0, 0, 0],
     trayTiltDeg: 0,
     traySpeedMS: 0,
     ovenRail2TouchN: unload ? 8.3 : 0,
@@ -104,36 +91,26 @@ export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
   };
 }
 
-function stepTransform(
-  parentPos: THREE.Vector3,
-  parentQuat: THREE.Quaternion,
-  localPos: readonly [number, number, number],
-  localQuat: THREE.Quaternion,
-  hingeAxis: THREE.Vector3 | null,
-  hingeAngle: number,
-  slideAxis: THREE.Vector3 | null,
-  slideDist: number,
-  outPos: THREE.Vector3,
-  outQuat: THREE.Quaternion,
-  tmpVec: THREE.Vector3,
-  tmpQuat: THREE.Quaternion,
-): void {
-  tmpVec.set(localPos[0], localPos[1], localPos[2]).applyQuaternion(parentQuat);
-  outPos.copy(parentPos).add(tmpVec);
-  outQuat.copy(parentQuat).multiply(localQuat);
-  if (hingeAxis !== null && hingeAngle !== 0) {
-    tmpQuat.setFromAxisAngle(hingeAxis, hingeAngle);
-    outQuat.multiply(tmpQuat);
-  }
-  if (slideAxis !== null && slideDist !== 0) {
-    tmpVec.copy(slideAxis).multiplyScalar(slideDist).applyQuaternion(outQuat);
-    outPos.add(tmpVec);
-  }
-}
-
 export class GantryScene {
   private readonly host: SceneHost;
   private readonly nodes = new Map<string, THREE.Object3D>();
+  private readonly rig = new MjcfKinematicsRig(GANTRY_KINEMATICS.bodies);
+  private readonly scalars: Record<string, number> = {
+    railX: 0,
+    j1: 0,
+    j2: 0,
+    j3: 0,
+    j4: 0,
+    j5: 0,
+    j6: 0,
+    clampM: 0,
+    doorRad: 0,
+    fanRad: 0,
+    damperRad: 0,
+  };
+  private readonly poses: Record<string, MjcfPose7> = {
+    tray: [0, 0, 0, 1, 0, 0, 0],
+  };
   private optionA1Mount: THREE.Object3D | null = null;
   private optionA2Mount: THREE.Object3D | null = null;
   private obstacleMesh: THREE.Mesh | null = null;
@@ -141,14 +118,6 @@ export class GantryScene {
   private latest: GantrySample | null = null;
   private mountOverride: "option-a1" | "option-a2";
   private disposed = false;
-
-  // Scratch vectors/quaternions for zero-GC FK updates.
-  private readonly p0 = new THREE.Vector3();
-  private readonly q0 = new THREE.Quaternion();
-  private readonly p1 = new THREE.Vector3();
-  private readonly q1 = new THREE.Quaternion();
-  private readonly tmpV = new THREE.Vector3();
-  private readonly tmpQ = new THREE.Quaternion();
 
   constructor(
     container: HTMLDivElement,
@@ -214,7 +183,7 @@ export class GantryScene {
         metalness: 0.2,
       });
       const box = new THREE.Mesh(geo, mat);
-      box.position.copy(OBSTACLE_BLOCKED_POS);
+      box.position.set(...GANTRY_KINEMATICS.obstacleBlockedPos);
       box.castShadow = true;
       box.receiveShadow = true;
       world.add(box);
@@ -276,248 +245,21 @@ export class GantryScene {
     }
   }
 
-  private setNode(
-    name: string,
-    pos: THREE.Vector3,
-    quat: THREE.Quaternion,
-  ): void {
-    const node = this.nodes.get(name);
-    if (node === undefined) return;
-    node.position.copy(pos);
-    node.quaternion.copy(quat);
-  }
-
   private applySample(sample: GantrySample): void {
     const j = sample.joints;
-
-    // 1. Overhead carriage + lift plate + inverted FAIRINO FR10 kinematic chain
-    this.p0.set(sample.railX, -0.84, 2.38);
-    this.q0.copy(Q_ID);
-    this.setNode("gantry_carriage", this.p0, this.q0);
-    this.setNode("gantry_lift_plate", this.p0, this.q0);
-
-    // base_link (inverted 180 deg around X)
-    stepTransform(
-      this.p0,
-      this.q0,
-      [0, 0, 0],
-      Q_INV_X,
-      null,
-      0,
-      null,
-      0,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__base_link", this.p1, this.q1);
-
-    // shoulder_link (J1)
-    stepTransform(
-      this.p1,
-      this.q1,
-      [0, 0, 0],
-      Q_ID,
-      AXIS_Z,
-      j[0],
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__shoulder_link", this.p0, this.q0);
-
-    // upperarm_link (J2)
-    stepTransform(
-      this.p0,
-      this.q0,
-      [0, 0, 0.18],
-      Q_POS_X90,
-      AXIS_Z,
-      j[1],
-      null,
-      0,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__upperarm_link", this.p1, this.q1);
-
-    // forearm_link (J3)
-    stepTransform(
-      this.p1,
-      this.q1,
-      [-0.7, 0, 0],
-      Q_ID,
-      AXIS_Z,
-      j[2],
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__forearm_link", this.p0, this.q0);
-
-    // wrist1_link (J4)
-    stepTransform(
-      this.p0,
-      this.q0,
-      [-0.586, 0, 0],
-      Q_ID,
-      AXIS_Z,
-      j[3],
-      null,
-      0,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__wrist1_link", this.p1, this.q1);
-
-    // wrist2_link (J5)
-    stepTransform(
-      this.p1,
-      this.q1,
-      [0, 0, 0.159],
-      Q_POS_X90,
-      AXIS_Z,
-      j[4],
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__wrist2_link", this.p0, this.q0);
-
-    // wrist3_link (J6)
-    stepTransform(
-      this.p0,
-      this.q0,
-      [0, 0, 0.114],
-      Q_NEG_X90,
-      AXIS_Z,
-      j[5],
-      null,
-      0,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__fairino-fr10__wrist3_link", this.p1, this.q1);
-
-    // cell_gripper
-    stepTransform(
-      this.p1,
-      this.q1,
-      [0, 0, 0.106],
-      Q_GRIPPER,
-      null,
-      0,
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__grip__cell_gripper", this.p0, this.q0);
-
-    // cell_upper_jaw (clamp_opening slide Z)
-    stepTransform(
-      this.p0,
-      this.q0,
-      [0, 0, 0],
-      Q_ID,
-      null,
-      0,
-      AXIS_Z,
-      sample.clampM,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("arm__grip__cell_upper_jaw", this.p1, this.q1);
-
-    // 2. Oven door, handle, convection fan, damper
-    stepTransform(
-      OVEN_POS,
-      Q_ID,
-      [-0.34, -0.338, 0.316],
-      Q_ID,
-      AXIS_NEG_Z,
-      sample.doorRad,
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("oven__mbco4_door", this.p0, this.q0);
-
-    stepTransform(
-      this.p0,
-      this.q0,
-      [0.486, -0.012, -0.01],
-      Q_ID,
-      null,
-      0,
-      null,
-      0,
-      this.p1,
-      this.q1,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("oven__mbco4_handle", this.p1, this.q1);
-
-    stepTransform(
-      OVEN_POS,
-      Q_ID,
-      [-0.09, 0.05, 0.315],
-      Q_ID,
-      AXIS_Y,
-      sample.fanRad,
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("oven__mbco4_fan", this.p0, this.q0);
-
-    stepTransform(
-      OVEN_POS,
-      Q_ID,
-      [-0.075, 0.275, 0.567],
-      Q_ID,
-      AXIS_X,
-      sample.damperRad,
-      null,
-      0,
-      this.p0,
-      this.q0,
-      this.tmpV,
-      this.tmpQ,
-    );
-    this.setNode("oven__mbco4_damper", this.p0, this.q0);
-
-    // 3. Live MuJoCo freejoint baking tray pose [x, y, z, qw, qx, qy, qz]
-    const t = sample.tray;
-    this.p0.set(t[0], t[1], t[2]);
-    this.q0.set(t[4], t[5], t[6], t[3]).normalize();
-    this.setNode("tray__mbco4_tray", this.p0, this.q0);
+    this.scalars.railX = sample.railX;
+    this.scalars.j1 = j[0];
+    this.scalars.j2 = j[1];
+    this.scalars.j3 = j[2];
+    this.scalars.j4 = j[3];
+    this.scalars.j5 = j[4];
+    this.scalars.j6 = j[5];
+    this.scalars.clampM = sample.clampM;
+    this.scalars.doorRad = sample.doorRad;
+    this.scalars.fanRad = sample.fanRad;
+    this.scalars.damperRad = sample.damperRad;
+    this.poses.tray = sample.tray;
+    this.rig.evaluate({ scalars: this.scalars, poses: this.poses });
+    this.rig.applyTo(this.nodes);
   }
 }

@@ -18,13 +18,12 @@ use crate::{
     robot::Robot,
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
-        finish_dense_advance, no_carrier, reference,
+        StationHost, StationWorld, finish_dense_advance, reference,
     },
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use nalgebra::{Quaternion, UnitQuaternion};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 const TIMESTEP: f64 = 0.002;
 const PLAN: &[&str] = &[
@@ -228,23 +227,7 @@ pub struct Definition {
 
 impl Definition {
     pub fn new(assets: &Assets, cell_id: String, run_id: String, station: Station) -> Result<Self> {
-        let grinder_model_hash = match station.grinder {
-            Some(grinder) => {
-                let grinder_lab = Lab::open(
-                    assets.root(),
-                    Initial::Fresh {
-                        appliance: grinder.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    (grinder_lab.timestep() - 0.001).abs() < 1e-12,
-                    "The production grinder model requires a 1 ms timestep"
-                );
-                Some(grinder_lab.snapshot().model_hash)
-            }
-            None => None,
-        };
+        let grinder_model_hash = station_reply::grinder_model_hash(assets.root(), station.grinder)?;
         let definition = Self {
             schema_version: 1,
             fixture: Fixture::PourOver,
@@ -390,7 +373,7 @@ enum Ended {
     Failed(Failure),
 }
 
-struct World {
+pub struct World {
     definition: Definition,
     engine: StationEngine,
     grinder: Option<Lab>,
@@ -969,14 +952,9 @@ impl World {
     fn advance(&mut self, allowance: usize) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 pour-over steps");
         let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match &self.operation {
-            Operation::Idle => (None, 0, self.steps),
-            Operation::Running {
-                attempt_id,
-                sequence,
-                elapsed,
-                ..
-            } => (Some(attempt_id.clone()), *sequence, *elapsed),
+        let (attempt, sequence, start) = match self.executing() {
+            None => (None, 0, self.steps),
+            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
         };
         let mut samples = vec![self.sample(start)?];
         let mut contacts = Vec::new();
@@ -1163,196 +1141,175 @@ fn record_evidence(
     }
 }
 
-#[derive(Default)]
-pub struct Host {
-    cells: BTreeMap<String, World>,
-}
+pub type Host = StationHost<World>;
 
-impl Host {
-    pub fn handle(&mut self, assets: &Assets, command: Command) -> Result<Reply> {
-        match command {
-            Command::Open { cell, opening } => {
-                ensure!(
-                    !self.cells.contains_key(&cell),
-                    "Pour-over cell already open"
-                );
-                let mut world = match opening {
-                    Opening::Create { definition } => {
-                        definition.validate(assets)?;
-                        World::create(assets, definition)?
-                    }
-                    Opening::Restore {
-                        content,
-                        digest: expected,
-                        sequence,
-                    } => {
-                        ensure!(
-                            content.len() <= 64 * 1024 * 1024
-                                && digest(content.as_bytes()) == expected,
-                            "Pour-over checkpoint digest differs"
-                        );
-                        let saved: Saved = crate::checkpoint::read(
-                            crate::checkpoint::Kind::PourOverCellCheckpoint,
-                            content.as_bytes(),
-                        )?;
-                        match &saved.operation {
-                            Operation::Running {
-                                sequence: current, ..
-                            } => ensure!(
-                                *current == sequence,
-                                "The checkpoint's next segment differs"
-                            ),
-                            Operation::Idle => {
-                                ensure!(sequence == 0, "Idle pour-over checkpoint has no sequence")
-                            }
-                        }
-                        World::restore(assets, saved, expected)?
-                    }
-                };
-                ensure!(
-                    world.definition.cell_id == cell,
-                    "Pour-over definition names another cell"
-                );
-                let (_, checkpoint) = world.seal()?;
-                world.predecessor = checkpoint.digest.clone();
-                let operation = match &world.operation {
-                    Operation::Idle => None,
-                    Operation::Running {
-                        attempt_id,
-                        elapsed,
-                        sequence,
-                        ..
-                    } => Some(Executing {
-                        attempt_id: attempt_id.clone(),
-                        step: *elapsed,
-                        sequence: *sequence,
-                    }),
-                };
-                self.cells.insert(cell, world);
-                Ok(Reply::Opened {
-                    checkpoint,
-                    slot: no_carrier(),
-                    operation,
-                })
-            }
-            Command::Start {
-                cell,
-                attempt_id,
-                task: Task::PourOverBrew,
-            } => {
-                let world = self
-                    .cells
-                    .get_mut(&cell)
-                    .context("Unknown pour-over cell")?;
-                ensure!(
-                    matches!(world.operation, Operation::Idle),
-                    "Pour-over cell is busy"
-                );
-                ensure!(
-                    world.status == Status::Prepared,
-                    "The station needs a new preparation before another brew"
-                );
-                ensure!(
-                    !attempt_id.is_empty() && attempt_id.len() <= 128,
-                    "Invalid pour-over attempt"
-                );
-                let tool = world.engine.site(StationSite::ToolGrasp);
-                let controller = Controller::new(
-                    Pose::new(tool.0, rotation_of(&tool.1)),
-                    world.servo.angles,
-                    world.engine.scale_load_kg(),
-                );
-                let coffee_g = world.definition.station.coffee_g;
-                if let Some(grinder) = &mut world.grinder {
-                    let before_grinder = grinder.snapshot();
-                    let prepare_result = (|| -> Result<()> {
-                        grinder.command(&Action::RemoveContents)?;
-                        grinder.command(&Action::Reset)?;
-                        grinder.command(&Action::SetContents {
-                            contents: Contents::Loaded {
-                                batch: Batch::coffee_dose(
-                                    format!("{attempt_id}-beans"),
-                                    f64::from(coffee_g),
-                                    0.25,
-                                ),
-                            },
-                        })?;
-                        grinder.command(&Action::Start {
-                            program: Program::Grind { duration_s: 6.75 },
-                        })
-                    })();
-                    if let Err(error) = prepare_result {
-                        *grinder = Lab::open(
-                            assets.root(),
-                            Initial::Continue {
-                                checkpoint: Box::new(before_grinder),
-                            },
-                        )?;
-                        return Err(error);
-                    }
-                }
-                world.operation = Operation::Running {
-                    attempt_id: attempt_id.clone(),
-                    elapsed: 0,
-                    sequence: 0,
-                    controller: Box::new(controller),
-                    evidence: Evidence {
-                        pours: Vec::new(),
-                        pickup: None,
-                        fault: None,
-                    },
-                };
-                Ok(Reply::Started {
-                    attempt_id,
-                    plan: PLAN,
-                })
-            }
-            Command::Advance { cell, steps } => {
-                let world = self
-                    .cells
-                    .get_mut(&cell)
-                    .context("Unknown pour-over cell")?;
-                let before = world.saved();
-                let predecessor = world.predecessor.clone();
-                match world.advance(steps) {
-                    Ok(reply) => Ok(reply),
-                    Err(error) => {
-                        // A refused advance keeps the accepted state.
-                        let restored = World::restore(assets, before, predecessor)?;
-                        self.cells.insert(cell, restored);
-                        Err(error)
-                    }
-                }
-            }
-            Command::Observe { cell } => {
-                let world = self.cells.get(&cell).context("Unknown pour-over cell")?;
-                let step = match &world.operation {
-                    Operation::Idle => world.steps,
-                    Operation::Running { elapsed, .. } => *elapsed,
-                };
-                Ok(Reply::Observed {
-                    model_hash: world.definition.model_hash.clone(),
-                    sample: world.sample(step)?,
-                    grinder_sample: None,
-                })
-            }
-            Command::Export { cell } => {
-                let world = self.cells.get(&cell).context("Unknown pour-over cell")?;
-                let (content, checkpoint) = world.seal()?;
-                let sequence = match &world.operation {
-                    Operation::Idle => 0,
-                    Operation::Running { sequence, .. } => *sequence,
-                };
-                Ok(Reply::Exported {
-                    content,
-                    checkpoint,
-                    sequence,
-                })
-            }
-            Command::Dispose { cell } => {
-                self.cells.remove(&cell).context("Unknown pour-over cell")?;
-                Ok(Reply::Disposed)
+impl StationWorld for World {
+    type Definition = Definition;
+    type Task = Task;
+    type Segment = Digested<Segment>;
+    type Recording = Recording;
+    type Outcome = Outcome;
+    type Sample = Sample;
+
+    const LABEL: &'static str = "pour-over";
+
+    fn create(assets: &Assets, cell: &str, definition: Definition) -> Result<Self> {
+        definition.validate(assets)?;
+        ensure!(
+            definition.cell_id == cell,
+            "Pour-over definition names another cell"
+        );
+        World::create(assets, definition)
+    }
+
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected: &str,
+        sequence: usize,
+    ) -> Result<Self> {
+        ensure!(
+            content.len() <= 64 * 1024 * 1024 && digest(content.as_bytes()) == expected,
+            "Pour-over checkpoint digest differs"
+        );
+        let saved: Saved = crate::checkpoint::read(
+            crate::checkpoint::Kind::PourOverCellCheckpoint,
+            content.as_bytes(),
+        )?;
+        match &saved.operation {
+            Operation::Running {
+                sequence: current, ..
+            } => ensure!(
+                *current == sequence,
+                "The checkpoint's next segment differs"
+            ),
+            Operation::Idle => {
+                ensure!(sequence == 0, "Idle pour-over checkpoint has no sequence")
             }
         }
+        let world = World::restore(assets, saved, expected.to_owned())?;
+        ensure!(
+            world.definition.cell_id == cell,
+            "Pour-over definition names another cell"
+        );
+        Ok(world)
+    }
+
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)> {
+        self.seal()
+    }
+
+    fn set_predecessor(&mut self, digest: String) {
+        self.predecessor = digest;
+    }
+
+    fn executing(&self) -> Option<Executing> {
+        match &self.operation {
+            Operation::Idle => None,
+            Operation::Running {
+                attempt_id,
+                elapsed,
+                sequence,
+                ..
+            } => Some(Executing {
+                attempt_id: attempt_id.clone(),
+                step: *elapsed,
+                sequence: *sequence,
+            }),
+        }
+    }
+
+    fn start(
+        &mut self,
+        assets: &Assets,
+        attempt_id: &str,
+        task: Task,
+    ) -> Result<&'static [&'static str]> {
+        let Task::PourOverBrew = task;
+        ensure!(
+            matches!(self.operation, Operation::Idle),
+            "Pour-over cell is busy"
+        );
+        ensure!(
+            self.status == Status::Prepared,
+            "The station needs a new preparation before another brew"
+        );
+        ensure!(
+            !attempt_id.is_empty() && attempt_id.len() <= 128,
+            "Invalid pour-over attempt"
+        );
+        let tool = self.engine.site(StationSite::ToolGrasp);
+        let controller = Controller::new(
+            Pose::new(tool.0, rotation_of(&tool.1)),
+            self.servo.angles,
+            self.engine.scale_load_kg(),
+        );
+        let coffee_g = self.definition.station.coffee_g;
+        if let Some(grinder) = &mut self.grinder {
+            let before_grinder = grinder.snapshot();
+            let prepare_result = (|| -> Result<()> {
+                grinder.command(&Action::RemoveContents)?;
+                grinder.command(&Action::Reset)?;
+                grinder.command(&Action::SetContents {
+                    contents: Contents::Loaded {
+                        batch: Batch::coffee_dose(
+                            format!("{attempt_id}-beans"),
+                            f64::from(coffee_g),
+                            0.25,
+                        ),
+                    },
+                })?;
+                grinder.command(&Action::Start {
+                    program: Program::Grind { duration_s: 6.75 },
+                })
+            })();
+            if let Err(error) = prepare_result {
+                *grinder = Lab::open(
+                    assets.root(),
+                    Initial::Continue {
+                        checkpoint: Box::new(before_grinder),
+                    },
+                )?;
+                return Err(error);
+            }
+        }
+        self.operation = Operation::Running {
+            attempt_id: attempt_id.to_owned(),
+            elapsed: 0,
+            sequence: 0,
+            controller: Box::new(controller),
+            evidence: Evidence {
+                pours: Vec::new(),
+                pickup: None,
+                fault: None,
+            },
+        };
+        Ok(PLAN)
+    }
+
+    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+        let before = self.saved();
+        let predecessor = self.predecessor.clone();
+        match World::advance(self, steps) {
+            Ok(reply) => Ok(reply),
+            Err(error) => {
+                // A refused advance keeps the accepted state.
+                *self = World::restore(assets, before, predecessor)?;
+                Err(error)
+            }
+        }
+    }
+
+    fn observe(&self) -> Result<(String, Sample, Option<crate::appliance_run::Sample>)> {
+        let step = match &self.operation {
+            Operation::Idle => self.steps,
+            Operation::Running { elapsed, .. } => *elapsed,
+        };
+        Ok((
+            self.definition.model_hash.clone(),
+            self.sample(step)?,
+            None,
+        ))
     }
 }

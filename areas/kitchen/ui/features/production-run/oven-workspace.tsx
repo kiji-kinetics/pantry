@@ -2,40 +2,17 @@ import { History } from "lucide-react";
 import { reportBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
-  EspressoPhysicsView,
-  readEspressoObservation,
-  readEspressoSamples,
-} from "./linea/espresso-physics-view";
-import { initialEspressoSample } from "./linea/espresso-scene";
-import type { ApplianceSample } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
-import type {
-  PersistentEspressoCell,
-  PersistentGantryCell,
-  PersistentPourOverCell,
-} from "@kiji-kinetics/bakery-model/bakery-physics";
-import { GantryPhysicsView } from "./gantry/gantry-physics-view";
-import {
-  readGantryObservation,
-  readGantrySamples,
-  type GantrySample,
-} from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
-import {
-  initialGantrySample,
-  setupFromGantryCell,
-  type GantrySetup,
-} from "./gantry/gantry-scene";
-import { PourOverPhysicsView } from "./pour-over/pour-over-physics-view";
-import {
-  readPourOverObservation,
-  readPourOverSamples,
-  type PourOverSample,
-} from "@kiji-kinetics/production-simulation/recipes/pour-over/sample";
-import {
-  INITIAL_POUR_OVER_SETUP,
-  initialPourOverSample,
-  readPourOverScene,
-  type PourOverSetup,
-} from "./pour-over/pour-over-scene";
+  describePortalStationSource,
+  initialPortalStation,
+  isPortalStationCell,
+  observePortalStation,
+  openPortalStation,
+  portalStationDriveTurns,
+  portalStationMinBatchMs,
+  portalStationThrottlesPreview,
+  renderPortalStation,
+  type LiveStationState,
+} from "./station-registry";
 import { FactoryPhysicsView } from "./factory-physics-view";
 import {
   PersistentProductionSurface,
@@ -190,26 +167,7 @@ type Inspection = StrictUnion<
   | Readonly<{ kind: "ready"; playback: OvenLiveFrame }>
 >;
 type LivePhysics = StrictUnion<
-  | Readonly<{
-      kind: "espresso";
-      cell: PersistentEspressoCell;
-      sample: ApplianceSample | null;
-      samples?: readonly ApplianceSample[];
-    }>
-  | Readonly<{
-      kind: "pour-over";
-      cell: PersistentPourOverCell;
-      setup: PourOverSetup;
-      sample: PourOverSample | null;
-      samples?: readonly PourOverSample[];
-    }>
-  | Readonly<{
-      kind: "gantry";
-      cell: PersistentGantryCell;
-      setup: GantrySetup;
-      sample: GantrySample | null;
-      samples?: readonly GantrySample[];
-    }>
+  | LiveStationState
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "unavailable"; message: string }>
   | Readonly<{
@@ -334,32 +292,7 @@ async function pauseExecution(worker: ExecutionWorker): Promise<unknown> {
 }
 
 function initialLivePhysics(source: OvenRunSource): LivePhysics {
-  const cells = sourceCells(source);
-  const first = cells[0];
-  if (cells.length === 1 && first?.fixture === "persistent-gantry-bake/1") {
-    return {
-      kind: "gantry",
-      cell: first,
-      setup: setupFromGantryCell(first),
-      sample: initialGantrySample(first),
-    };
-  }
-  if (cells.length === 1 && first?.fixture === "persistent-pour-over/1") {
-    return {
-      kind: "pour-over",
-      cell: first,
-      setup: INITIAL_POUR_OVER_SETUP,
-      sample: initialPourOverSample(first),
-    };
-  }
-  if (cells.length === 1 && first?.fixture === "persistent-espresso/1") {
-    return {
-      kind: "espresso",
-      cell: first,
-      sample: initialEspressoSample(first.appliance),
-    };
-  }
-  return { kind: "empty" };
+  return initialPortalStation(sourceCells(source)) ?? { kind: "empty" };
 }
 
 const NO_STAGES: readonly [] = [];
@@ -810,56 +743,9 @@ export class OvenWorkspace extends React.Component<Props, State> {
     const cells = this.definedCells ?? sourceCells(source);
     if (cells.length === 0) return;
     try {
-      const espresso = cells[0];
-      if (cells.length === 1 && espresso?.fixture === "persistent-espresso/1") {
-        const sample = readEspressoObservation(
-          await worker.request({
-            kind: "appliance-observation",
-            cell: espresso.cellId,
-          }),
-          espresso,
-        );
-        this.setLivePhysics({ kind: "espresso", cell: espresso, sample });
-        return;
-      }
-      const station = cells[0];
-      if (
-        cells.length === 1 &&
-        station?.fixture === "persistent-gantry-bake/1"
-      ) {
-        const sample = readGantryObservation(
-          await worker.request({
-            kind: "gantry-observation",
-            cell: station.cellId,
-          }),
-          station,
-        );
-        this.setLivePhysics({
-          kind: "gantry",
-          cell: station,
-          setup: setupFromGantryCell(station),
-          sample,
-        });
-        return;
-      }
-      if (cells.length === 1 && station?.fixture === "persistent-pour-over/1") {
-        const setup = readPourOverScene(
-          station,
-          await worker.request({ kind: "scene", cell: station.cellId }),
-        );
-        const sample = readPourOverObservation(
-          await worker.request({
-            kind: "pour-over-observation",
-            cell: station.cellId,
-          }),
-          station,
-        );
-        this.setLivePhysics({
-          kind: "pour-over",
-          cell: station,
-          setup,
-          sample,
-        });
+      const station = await openPortalStation(worker, cells);
+      if (station !== null) {
+        this.setLivePhysics(station);
         return;
       }
       const observed = [];
@@ -895,77 +781,14 @@ export class OvenWorkspace extends React.Component<Props, State> {
 
   private async observePhysics(reply: unknown, view: HostView): Promise<void> {
     const live = this.livePhysics;
-    if (
-      live.kind !== "observing" &&
-      live.kind !== "espresso" &&
-      live.kind !== "pour-over" &&
-      live.kind !== "gantry"
-    )
-      return;
+    if (live.kind !== "observing" && live.kind !== "station") return;
     try {
       if (!isRecord(reply) || reply.physics === undefined)
         throw new Error(ovenText().noLiveObservations);
       const observations = readCellPhysicsViews(reply.physics, view.time);
-      const collectStepped = async <T extends { step: number }>(
-        cellId: string,
-        read: (
-          observation: Exclude<
-            (typeof observations)[number],
-            { kind: "unavailable" }
-          >,
-        ) => Promise<readonly T[]>,
-      ): Promise<T[]> => {
-        const collected: T[] = [];
-        for (const observation of observations) {
-          if (
-            observation.kind !== "unavailable" &&
-            observation.cell === cellId
-          ) {
-            for (const item of await read(observation))
-              if (collected.at(-1)?.step !== item.step) collected.push(item);
-          }
-        }
-        return collected;
-      };
-      if (live.kind === "gantry") {
-        const collected = await collectStepped(live.cell.cellId, (obs) =>
-          readGantrySamples(obs, live.cell),
-        );
-        const latest = collected.at(-1);
-        if (latest !== undefined)
-          this.setLivePhysics({ ...live, sample: latest, samples: collected });
-        return;
-      }
-      if (live.kind === "pour-over") {
-        const collected = await collectStepped(live.cell.cellId, (obs) =>
-          readPourOverSamples(obs, live.cell),
-        );
-        const latest = collected.at(-1);
-        if (latest !== undefined)
-          this.setLivePhysics({ ...live, sample: latest, samples: collected });
-        return;
-      }
-      if (live.kind === "espresso") {
-        const collected: ApplianceSample[] = [];
-        for (const observation of observations) {
-          if (
-            observation.kind !== "unavailable" &&
-            observation.cell === live.cell.cellId
-          ) {
-            const batch = await readEspressoSamples(observation, live.cell);
-            for (const item of batch)
-              if (collected.at(-1)?.timeSeconds !== item.timeSeconds)
-                collected.push(item);
-          }
-        }
-        const latest = collected.at(-1);
-        if (latest !== undefined)
-          this.setLivePhysics({
-            kind: "espresso",
-            cell: live.cell,
-            sample: latest,
-            samples: collected,
-          });
+      if (live.kind === "station") {
+        const next = await observePortalStation(observations, live);
+        if (next !== null) this.setLivePhysics(next);
         return;
       }
 
@@ -1527,19 +1350,13 @@ export class OvenWorkspace extends React.Component<Props, State> {
         }
       }
       const startedAt = performance.now();
-      const pourOver = this.livePhysics.kind === "pour-over";
-      const gantry = this.livePhysics.kind === "gantry";
-      const espresso = this.livePhysics.kind === "espresso";
-      const phase =
-        this.livePhysics.kind === "pour-over"
-          ? (this.livePhysics.sample?.control.phase ?? "")
-          : "";
-      const resting = phase.startsWith("rest-") || phase === "drainage";
+      const station =
+        this.livePhysics.kind === "station" ? this.livePhysics : null;
       const reply = await worker.request({
         kind: "drive",
         // Bound the wait for the next control or visible update. Each native
         // operation can now advance 32 steps while other cells hold still.
-        turns: gantry ? 3 : pourOver ? (resting ? 6 : 2) : espresso ? 4 : 32,
+        turns: station !== null ? portalStationDriveTurns(station) : 32,
         until: this.session.view.horizon,
       });
       if (
@@ -1557,8 +1374,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       // Execution and artifact delivery continue between disposable previews.
       const now = performance.now();
       if (
-        !pourOver &&
-        !espresso &&
+        (station === null || portalStationThrottlesPreview(station)) &&
         canAdvance(view) &&
         now - this.lastPreviewAt < 100
       ) {
@@ -1584,8 +1400,9 @@ export class OvenWorkspace extends React.Component<Props, State> {
         this.startApplianceReport(view);
         void uploadRunPhysicsSummaries(worker, this.props.connection);
       }
-      if ((pourOver || espresso) && canAdvance(view)) {
-        const minBatchMs = pourOver ? (resting ? 24 : 48) : 34;
+      const minBatchMs =
+        station !== null ? portalStationMinBatchMs(station) : 0;
+      if (minBatchMs > 0 && canAdvance(view)) {
         const remaining = minBatchMs - (performance.now() - startedAt);
         if (remaining > 4)
           await new Promise((resolve) => setTimeout(resolve, remaining));
@@ -1883,9 +1700,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
           "The retained execution returned an invalid observation.",
         );
       let physics: LivePhysics =
-        this.livePhysics.kind === "espresso" ||
-        this.livePhysics.kind === "pour-over" ||
-        this.livePhysics.kind === "gantry"
+        this.livePhysics.kind === "station"
           ? {
               kind: "unavailable",
               message: ovenText().historyOnly,
@@ -2217,25 +2032,8 @@ export class OvenWorkspace extends React.Component<Props, State> {
               selectedCell={this.state.selectedCell}
               select={this.selectFactoryCell.bind(this)}
             />
-          ) : physics.kind === "gantry" ? (
-            <GantryPhysicsView
-              setup={physics.setup}
-              sample={physics.sample}
-              samples={physics.samples}
-            />
-          ) : physics.kind === "pour-over" ? (
-            <PourOverPhysicsView
-              setup={physics.setup}
-              sample={physics.sample}
-              samples={physics.samples}
-            />
-          ) : physics.kind === "espresso" ? (
-            <EspressoPhysicsView
-              key={physics.cell.appliance}
-              sample={physics.sample}
-              samples={physics.samples}
-              appliance={physics.cell.appliance}
-            />
+          ) : physics.kind === "station" ? (
+            renderPortalStation(physics)
           ) : physics.kind === "observing" && display !== undefined ? (
             physics.cells.length > 1 ? (
               <FactoryPhysicsView
@@ -2890,13 +2688,8 @@ function sourceDescription(source: OvenRunSource): string {
   if (cells.length > 1) return text.cells;
   const cell = cells[0];
   if (cell === undefined) return text.none;
+  if (isPortalStationCell(cell)) return describePortalStationSource(cell);
   switch (cell.fixture) {
-    case "persistent-espresso/1":
-      return text.espresso;
-    case "persistent-gantry-bake/1":
-      return text.gantry(cell.station.mount === "option-a1");
-    case "persistent-pour-over/1":
-      return text.pourOver(cell.station.kettleWaterG);
     case "persistent-pan-staging/1":
       return text.panStaging;
     case "persistent-oven-rack/1":
@@ -2959,9 +2752,5 @@ function panelTitle(panel: Panel): string {
 
 /** Tray-cell fixtures use the robot inspection views; stations have their own. */
 function hasRobotFixture(cell: PersistentCell): boolean {
-  return (
-    cell.fixture !== "persistent-espresso/1" &&
-    cell.fixture !== "persistent-pour-over/1" &&
-    cell.fixture !== "persistent-gantry-bake/1"
-  );
+  return !isPortalStationCell(cell);
 }

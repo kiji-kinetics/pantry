@@ -4,6 +4,7 @@ import type { Sha256Hex } from "../identity.ts";
 import type { CarrierSlot, CellRecording, CheckpointRef } from "../physics.ts";
 import { stepCount, type StepCount } from "../time.ts";
 import type { NativeCell } from "./cell-adapter.ts";
+import { isStationFixture, stationSpec } from "./station-registry.ts";
 
 type ExpectedMotion =
   | Readonly<{ kind: "idle" }>
@@ -48,12 +49,7 @@ function requireSample(
   );
   // The station contract (station-replies.ts) checked each station sample
   // when its reply arrived.
-  if (
-    fixture === "persistent-espresso/1" ||
-    fixture === "persistent-pour-over/1" ||
-    fixture === "persistent-gantry-bake/1"
-  )
-    return;
+  if (isStationFixture(fixture)) return;
   requireVector(raw.joints, 6);
   requireVector(raw.tray, 7);
   requireVector(raw.tool, 7);
@@ -77,7 +73,8 @@ export function requireDenseOperationRecording(
   );
   for (let index = 0; index < raw.samples.length; index++)
     requireSample(raw.samples[index], readStep(start + index), fixture);
-  if (fixture === "persistent-espresso/1") return;
+  const station = stationSpec(fixture);
+  if (station !== null && !station.denseContacts) return;
   const contacts = readOperationContacts(raw.contacts, start, end);
   requireValue(
     contacts.kind === "dense",
@@ -107,16 +104,7 @@ function requireSlot(
 }
 
 function recordingKind(fixture: NativeCell["fixture"]): string {
-  switch (fixture) {
-    case "persistent-espresso/1":
-      return "espresso-physics-recording";
-    case "persistent-pour-over/1":
-      return "pour-over-physics-recording";
-    case "persistent-gantry-bake/1":
-      return "gantry-physics-recording";
-    default:
-      return "cell-physics-recording";
-  }
+  return stationSpec(fixture)?.recordingKind ?? "cell-physics-recording";
 }
 
 /** Parse a native reply once, before its observations enter the engine. */
@@ -127,6 +115,7 @@ export function readCellRecording(
   checkpoint: CheckpointRef,
   expected: ExpectedMotion,
 ): CellRecording {
+  const station = stationSpec(cell.fixture);
   requireValue(
     isRecord(raw) &&
       raw.kind === recordingKind(cell.fixture) &&
@@ -140,10 +129,10 @@ export function readCellRecording(
       raw.checkpoint === checkpoint.digest,
     "A cell recording differs from its world or checkpoint",
   );
-  if (cell.fixture === "persistent-espresso/1") {
+  if (station?.idleFormat === "endpoints") {
     requireValue(
       expected.kind === "idle",
-      "Espresso fixtures have no carrier boundary",
+      "Station fixtures have no carrier boundary",
     );
     const start = readStep(raw.startStep);
     const end = readStep(raw.endStep);
@@ -152,13 +141,13 @@ export function readCellRecording(
         end - start <= 32 &&
         Array.isArray(raw.samples) &&
         raw.samples.length === 2,
-      "Espresso idle recording requires two bounded endpoints",
+      "Endpoint idle recording requires two bounded endpoints",
     );
     requireSample(raw.samples[0], start, cell.fixture);
     requireSample(raw.samples[1], end, cell.fixture);
     requireValue(
       end === checkpoint.step && end > start,
-      "Espresso idle interval differs",
+      "Endpoint idle interval differs",
     );
     return {
       kind: "idle",
@@ -175,8 +164,8 @@ export function readCellRecording(
     "Unexpected cell recording motion",
   );
   requireValue(
-    cell.fixture !== "persistent-pour-over/1" || expected.kind === "idle",
-    "The pour-over station has no carrier boundary",
+    station === null || expected.kind === "idle",
+    "Station cells have no carrier boundary",
   );
   const content = JSON.stringify(raw);
   if (expected.kind === "idle") {
