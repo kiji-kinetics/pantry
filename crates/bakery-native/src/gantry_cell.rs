@@ -1,8 +1,8 @@
 //! Persistent ceiling gantry baking cell for the production host. An inverted
 //! FAIRINO FR10 travels along an overhead X-rail (Option A1 direct ceiling or
-//! Option A2 rear-wall C-frame) to transfer baking trays between the prep table
-//! cradle, Maruzen MBCO-4ME convection oven Rail #2, and Cooling Speed Rack
-//! Slot #7 with real 500 Hz MuJoCo 4.0.0 freejoint tray physics.
+//! Option A2 rear-wall C-frame) to transfer 1–4 baking trays between the prep
+//! table cradle, Maruzen MBCO-4ME convection oven Rails #1–#4, and Cooling
+//! Speed Rack Slots #5–#8 with real 500 Hz MuJoCo 4.0.0 freejoint tray physics.
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
@@ -11,10 +11,11 @@ use crate::{
     assets::Assets,
     gantry_control::{
         CLAMP_OPEN_M, Failure, Fault, GantrySetup, Measurements, Mode, Mount, Plan,
-        SETTLE_MARGIN_S, StationReceipt, build_plan, sample_plan, verify_station,
+        SETTLE_MARGIN_S, StationReceipt, build_plan, sample_plan, verify_oven_rail,
+        verify_rack_slot,
     },
     host::{CheckpointRef, Executing},
-    native::{GantryControl, GantryEngine, GantryMeasurement},
+    native::{GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS},
     robot::Robot,
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
@@ -30,12 +31,18 @@ const PLAN_FULL: &[&str] = &["prep-pick", "oven-load", "bake", "oven-unload", "r
 const PLAN_LOAD: &[&str] = &["prep-pick", "oven-load", "bake-start"];
 const PLAN_UNLOAD: &[&str] = &["oven-unload", "rack-place"];
 
+fn default_tray_count() -> u8 {
+    1
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct GantryStation {
     pub mount: Mount,
     pub mode: Mode,
     pub fault: Fault,
+    #[serde(default = "default_tray_count")]
+    pub tray_count: u8,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -83,6 +90,7 @@ impl Definition {
             self.schema_version == 1
                 && self.fixture == FIXTURE_ID
                 && self.robot == Robot::FairinoFr10
+                && (1..=MAX_TRAYS as u8).contains(&self.station.tray_count)
                 && !self.run_id.is_empty()
                 && !self.cell_id.is_empty()
                 && (self.timestep - TIMESTEP).abs() < 1e-12,
@@ -126,10 +134,15 @@ pub struct Sample {
     fan_rad: f64,
     damper_rad: f64,
     tray: [f64; 7],
+    trays: [[f64; 7]; MAX_TRAYS],
+    tray_count: u8,
+    active_tray_index: usize,
     tray_tilt_deg: f64,
     tray_speed_m_s: f64,
     oven_rail2_touch_n: f64,
+    oven_rail_touch_n: [f64; MAX_TRAYS],
     rack_slot7_contacts: usize,
+    rack_slot_contacts: [usize; MAX_TRAYS],
     unexpected_arm_contacts: usize,
     control: ControlSample,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -191,10 +204,17 @@ struct RunningState {
     sequence: usize,
     elapsed: usize,
     last_label: String,
+    active_tray: usize,
+    #[serde(default)]
+    staged_trays: [bool; MAX_TRAYS],
     max_tray_tilt_deg: f64,
     unexpected_arm_contacts: usize,
     oven_receipt: Option<StationReceipt>,
     rack_receipt: Option<StationReceipt>,
+    #[serde(default)]
+    oven_receipts: Vec<StationReceipt>,
+    #[serde(default)]
+    rack_receipts: Vec<StationReceipt>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -242,9 +262,14 @@ impl World {
         definition.validate(assets)?;
         let (mut engine, setup) = open_engine(assets)?;
         engine.restore(&setup.initial_state)?;
-        let plan = build_plan(&mut engine, &setup, definition.station.mode)?;
+        let plan = build_plan(
+            &mut engine,
+            &setup,
+            definition.station.mode,
+            definition.station.tray_count,
+        )?;
         let obstacle = if definition.station.fault == Fault::BlockedRack {
-            setup.obstacle_blocked_pos
+            plan.obstacle_target_pos
         } else {
             setup.obstacle_parked_pos
         };
@@ -259,7 +284,7 @@ impl World {
             plan.start_q,
             plan.start_clamp_m,
             start_door,
-            plan.start_tray_pos,
+            plan.start_tray_positions,
         );
         let hold = HoldTarget {
             rail_x: plan.start_rail_x,
@@ -287,7 +312,12 @@ impl World {
         ensure!(saved.schema_version == 1, "Unsupported gantry checkpoint");
         let (mut engine, setup) = open_engine(assets)?;
         engine.restore(&setup.initial_state)?;
-        let plan = build_plan(&mut engine, &setup, saved.definition.station.mode)?;
+        let plan = build_plan(
+            &mut engine,
+            &setup,
+            saved.definition.station.mode,
+            saved.definition.station.tray_count,
+        )?;
         engine.restore(&saved.integration_state)?;
         let mut running = saved.running;
         if let Some(r) = &mut running {
@@ -321,6 +351,10 @@ impl World {
         Ok((content, checkpoint))
     }
 
+    fn active_tray(&self) -> usize {
+        self.running.as_ref().map_or(0, |r| r.active_tray)
+    }
+
     fn sample(&self, step: usize, m: &GantryMeasurement) -> Sample {
         let control = match &self.running {
             Some(r) => {
@@ -352,10 +386,15 @@ impl World {
             fan_rad: m.fan_rad,
             damper_rad: m.damper_rad,
             tray: m.tray_pose,
+            trays: m.trays,
+            tray_count: self.definition.station.tray_count,
+            active_tray_index: m.active_tray,
             tray_tilt_deg: m.tray_tilt_deg,
             tray_speed_m_s: m.tray_speed_m_s,
             oven_rail2_touch_n: m.oven_rail2_touch_n,
+            oven_rail_touch_n: m.oven_rail_touch_n,
             rack_slot7_contacts: m.rack_slot7_contacts,
+            rack_slot_contacts: m.rack_slot_contacts,
             unexpected_arm_contacts: m.unexpected_arm_contacts,
             control,
             report: None,
@@ -376,7 +415,7 @@ impl World {
         };
         self.engine.step_with_control(ctrl)?;
         self.steps += 1;
-        Ok(self.engine.measure())
+        Ok(self.engine.measure(self.active_tray()))
     }
 
     fn operation_step(&mut self, events: &mut Vec<Event>) -> Result<(GantryMeasurement, Option<Ended>)> {
@@ -395,15 +434,33 @@ impl World {
         let require_door_open = ps.require_door_open;
         let is_transit_to_oven = ps.is_transit_to_oven;
         let phase_elapsed_s = ps.phase_elapsed_s;
+        let active_tray = ps.active_tray;
+        let stage_prep_tray = ps.stage_prep_tray;
         let ctrl = ps.control;
 
-        // Pre-step safety interlock: never drive the tray into a closed oven door.
-        let pre_m = self.engine.measure();
+        // Stage the next raw tray onto the empty prep cradle once the robot
+        // begins its return glide from the oven.
+        if let Some(next_idx) = stage_prep_tray {
+            let needs_stage = self
+                .running
+                .as_ref()
+                .is_some_and(|r| next_idx < MAX_TRAYS && !r.staged_trays[next_idx]);
+            if needs_stage {
+                self.engine.stage_tray(next_idx, self.setup.prep_tray_pos);
+                if let Some(r) = &mut self.running {
+                    r.staged_trays[next_idx] = true;
+                }
+            }
+        }
+
+        // Pre-step safety interlock: never drive a tray into a closed oven door.
+        let pre_m = self.engine.measure(active_tray);
         if require_door_open && pre_m.door_rad.to_degrees() < 85.0 {
             let step = elapsed_before + 1;
             self.steps += 1;
             if let Some(r) = &mut self.running {
                 r.elapsed = step;
+                r.active_tray = active_tray;
                 r.last_label = label_owned;
             }
             return Ok((pre_m, Some(Ended::Failed(Failure::OvenDoorClosed))));
@@ -412,10 +469,11 @@ impl World {
         self.engine.step_with_control(ctrl)?;
         self.steps += 1;
         let step = elapsed_before + 1;
-        let m = self.engine.measure();
+        let m = self.engine.measure(active_tray);
 
         let r = self.running.as_mut().unwrap();
         r.elapsed = step;
+        r.active_tray = active_tray;
         if label_owned != prev_label {
             events.push(Event::Phase {
                 step,
@@ -435,8 +493,11 @@ impl World {
         if m.unexpected_arm_contacts > 0 {
             return Ok((m, Some(Ended::Failed(Failure::UnexpectedArmContact))));
         }
-        let should_be_carrying =
-            ctrl.carrying || (fault == Fault::LostGrip && is_transit_to_oven && phase_elapsed_s >= 0.7);
+        let should_be_carrying = ctrl.carrying
+            || (fault == Fault::LostGrip
+                && is_transit_to_oven
+                && active_tray == 0
+                && phase_elapsed_s >= 0.7);
         let dropped_in_transit = is_transit_to_oven && m.tray_pose[2] < 1.25;
         if should_be_carrying
             && (m.tray_tilt_deg > 25.0 || m.tray_pose[2] < 0.80 || dropped_in_transit)
@@ -444,35 +505,52 @@ impl World {
             return Ok((m, Some(Ended::Failed(Failure::TrayDropped))));
         }
 
-        // Verify oven receipt once baking begins (or at end of load-oven).
+        // Verify settled receipts for every loaded oven rail once baking begins
+        // (or at the end of a load-oven cycle).
         let elapsed_after_s = step as f64 * TIMESTEP;
         let finished_plan = elapsed_after_s >= self.plan.total_s + SETTLE_MARGIN_S;
 
-        if r.oven_receipt.is_none()
+        if r.oven_receipts.is_empty()
             && matches!(mode, Mode::LoadOven | Mode::FullBakeCycle)
             && (label_owned.starts_with("Oven: Baking")
                 || (mode == Mode::LoadOven && finished_plan))
         {
-            let rec = verify_station("oven_rail2", self.setup.oven_rail2_pos, &m, true, false);
-            let passed = rec.passed;
-            r.oven_receipt = Some(rec);
-            if !passed {
+            let mut all_passed = true;
+            for &a in &self.plan.assignments {
+                let rec = verify_oven_rail(a, self.setup.oven_rail_pos(a.oven_rail), &m);
+                if !rec.passed {
+                    all_passed = false;
+                }
+                r.oven_receipts.push(rec);
+            }
+            r.oven_receipt = r
+                .oven_receipts
+                .iter()
+                .find(|rec| rec.station == "oven_rail2")
+                .or_else(|| r.oven_receipts.first())
+                .cloned();
+            if !all_passed {
                 return Ok((m, Some(Ended::Failed(Failure::OvenReceiptFailed))));
             }
         }
 
         if finished_plan {
             if matches!(mode, Mode::UnloadToRack | Mode::FullBakeCycle) {
-                let rec = verify_station(
-                    "cooling_rack_slot7",
-                    self.setup.cooling_slot7_pos,
-                    &m,
-                    false,
-                    true,
-                );
-                let passed = rec.passed;
-                r.rack_receipt = Some(rec);
-                if !passed {
+                let mut all_passed = true;
+                for &a in &self.plan.assignments {
+                    let rec = verify_rack_slot(a, self.setup.cooling_slot_pos(a.rack_slot), &m);
+                    if !rec.passed {
+                        all_passed = false;
+                    }
+                    r.rack_receipts.push(rec);
+                }
+                r.rack_receipt = r
+                    .rack_receipts
+                    .iter()
+                    .find(|rec| rec.station == "cooling_rack_slot7")
+                    .or_else(|| r.rack_receipts.first())
+                    .cloned();
+                if !all_passed {
                     return Ok((m, Some(Ended::Failed(Failure::RackReceiptFailed))));
                 }
             }
@@ -489,7 +567,7 @@ impl World {
             None => (None, 0, self.steps),
             Some(r) => (Some(r.attempt_id.clone()), r.sequence, r.elapsed),
         };
-        let initial_m = self.engine.measure();
+        let initial_m = self.engine.measure(self.active_tray());
         let mut samples = vec![self.sample(start, &initial_m)];
         let mut contacts = Vec::new();
         let mut events = Vec::new();
@@ -528,6 +606,8 @@ impl World {
                         unexpected_arm_contacts: r.unexpected_arm_contacts,
                         oven_receipt: r.oven_receipt.clone(),
                         rack_receipt: r.rack_receipt.clone(),
+                        oven_receipts: r.oven_receipts.clone(),
+                        rack_receipts: r.rack_receipts.clone(),
                     },
                 })
             }
@@ -655,15 +735,21 @@ impl StationWorld for World {
             self.status == Status::Prepared,
             "Gantry cell already finished its bake cycle"
         );
+        let mut staged_trays = [false; MAX_TRAYS];
+        staged_trays[0] = true;
         self.running = Some(RunningState {
             attempt_id: attempt_id.to_owned(),
             sequence: 0,
             elapsed: 0,
             last_label: String::new(),
+            active_tray: 0,
+            staged_trays,
             max_tray_tilt_deg: 0.0,
             unexpected_arm_contacts: 0,
             oven_receipt: None,
             rack_receipt: None,
+            oven_receipts: Vec::new(),
+            rack_receipts: Vec::new(),
         });
         Ok(match self.definition.station.mode {
             Mode::FullBakeCycle => PLAN_FULL,
@@ -677,7 +763,7 @@ impl StationWorld for World {
     }
 
     fn observe(&self) -> Result<(String, Sample, Option<crate::appliance_run::Sample>)> {
-        let m = self.engine.measure();
+        let m = self.engine.measure(self.active_tray());
         let step = self.running.as_ref().map_or(self.steps, |r| r.elapsed);
         Ok((
             self.definition.model_hash.clone(),
@@ -708,7 +794,7 @@ mod tests {
                     opening: Opening::Create { definition: def },
                 },
             )
-            .expect("open");
+            .expect("open gantry");
         cells
             .handle(
                 assets,
@@ -718,14 +804,14 @@ mod tests {
                     task: Task::GantryBake,
                 },
             )
-            .expect("start");
+            .expect("start gantry");
         cells
     }
 
     fn run_to_terminal(station: GantryStation) -> Outcome {
         let assets = repo_assets();
         let mut cells = open_and_start(&assets, "run-test", "att-1", station);
-        for _ in 0..1000 {
+        for _ in 0..8_000 {
             let reply = cells
                 .handle(
                     &assets,
@@ -734,15 +820,23 @@ mod tests {
                         steps: 32,
                     },
                 )
-                .expect("advance");
+                .expect("advance gantry");
             if let Reply::Advanced {
-                outcome: Some(out), ..
+                ref segment,
+                outcome: Some(out),
+                ..
             } = reply
             {
+                let json = serde_json::to_string(segment).expect("serialize segment");
+                assert!(json.is_ascii(), "gantry recording segment must be ASCII");
                 return out;
             }
+            if let Reply::Advanced { ref segment, .. } = reply {
+                let json = serde_json::to_string(segment).expect("serialize segment");
+                assert!(json.is_ascii(), "gantry recording segment must be ASCII");
+            }
         }
-        panic!("gantry cycle did not finish within 32000 steps");
+        panic!("gantry operation did not reach terminal state");
     }
 
     #[test]
@@ -751,6 +845,7 @@ mod tests {
             mount: Mount::OptionA1,
             mode: Mode::FullBakeCycle,
             fault: Fault::None,
+            tray_count: 1,
         });
         match out {
             Outcome::Completed { measurements } => {
@@ -759,8 +854,54 @@ mod tests {
                 assert!(oven.passed, "oven receipt failed: {oven:?}");
                 let rack = measurements.rack_receipt.expect("rack receipt");
                 assert!(rack.passed, "rack receipt failed: {rack:?}");
+                assert_eq!(measurements.oven_receipts.len(), 1);
+                assert_eq!(measurements.rack_receipts.len(), 1);
             }
             Outcome::Failed { reason, .. } => panic!("expected completion, got {reason:?}"),
+        }
+    }
+
+    #[test]
+    fn four_tray_unload_passes_all_four_rack_receipts() {
+        let out = run_to_terminal(GantryStation {
+            mount: Mount::OptionA1,
+            mode: Mode::UnloadToRack,
+            fault: Fault::None,
+            tray_count: 4,
+        });
+        match out {
+            Outcome::Completed { measurements } => {
+                assert_eq!(measurements.unexpected_arm_contacts, 0);
+                assert_eq!(measurements.rack_receipts.len(), 4);
+                for rec in &measurements.rack_receipts {
+                    assert!(rec.passed, "rack receipt failed: {rec:?}");
+                }
+            }
+            Outcome::Failed { reason, .. } => panic!("4-tray unload failed: {reason:?}"),
+        }
+    }
+
+    #[test]
+    fn full_four_tray_shift_passes_all_eight_receipts() {
+        let out = run_to_terminal(GantryStation {
+            mount: Mount::OptionA1,
+            mode: Mode::FullBakeCycle,
+            fault: Fault::None,
+            tray_count: 4,
+        });
+        match out {
+            Outcome::Completed { measurements } => {
+                assert_eq!(measurements.unexpected_arm_contacts, 0);
+                assert_eq!(measurements.oven_receipts.len(), 4);
+                assert_eq!(measurements.rack_receipts.len(), 4);
+                for rec in &measurements.oven_receipts {
+                    assert!(rec.passed, "oven receipt failed: {rec:?}");
+                }
+                for rec in &measurements.rack_receipts {
+                    assert!(rec.passed, "rack receipt failed: {rec:?}");
+                }
+            }
+            Outcome::Failed { reason, .. } => panic!("4-tray shift failed: {reason:?}"),
         }
     }
 
@@ -770,6 +911,7 @@ mod tests {
             mount: Mount::OptionA1,
             mode: Mode::LoadOven,
             fault: Fault::ClosedDoor,
+            tray_count: 1,
         });
         assert!(matches!(
             out,
@@ -786,6 +928,7 @@ mod tests {
             mount: Mount::OptionA2,
             mode: Mode::UnloadToRack,
             fault: Fault::BlockedRack,
+            tray_count: 1,
         });
         assert!(matches!(
             out,
@@ -802,6 +945,7 @@ mod tests {
             mount: Mount::OptionA1,
             mode: Mode::LoadOven,
             fault: Fault::LostGrip,
+            tray_count: 1,
         });
         assert!(matches!(
             out,
@@ -823,9 +967,10 @@ mod tests {
                 mount: Mount::OptionA1,
                 mode: Mode::LoadOven,
                 fault: Fault::None,
+                tray_count: 1,
             },
         );
-        for _ in 0..100 {
+        for _ in 0..80 {
             cells
                 .handle(
                     &assets,
@@ -834,7 +979,7 @@ mod tests {
                         steps: 32,
                     },
                 )
-                .expect("advance");
+                .expect("advance before export");
         }
         let Reply::Exported {
             content,
@@ -847,10 +992,11 @@ mod tests {
                     cell: "gantry-cell".into(),
                 },
             )
-            .expect("export")
+            .expect("export gantry")
         else {
-            panic!("expected Exported");
+            panic!("expected exported reply");
         };
+
         let mut restored = Cells::default();
         restored
             .handle(
@@ -864,8 +1010,8 @@ mod tests {
                     },
                 },
             )
-            .expect("restore");
-        for _ in 0..600 {
+            .expect("restore gantry");
+        for _ in 0..2_000 {
             let reply = restored
                 .handle(
                     &assets,
@@ -874,15 +1020,18 @@ mod tests {
                         steps: 32,
                     },
                 )
-                .expect("advance restored");
+                .expect("advance restored gantry");
             if let Reply::Advanced {
                 outcome: Some(out), ..
             } = reply
             {
-                assert!(matches!(out, Outcome::Completed { .. }));
+                assert!(
+                    matches!(out, Outcome::Completed { .. }),
+                    "expected restored completion"
+                );
                 return;
             }
         }
-        panic!("restored gantry cell did not complete");
+        panic!("restored gantry cell did not finish");
     }
 }

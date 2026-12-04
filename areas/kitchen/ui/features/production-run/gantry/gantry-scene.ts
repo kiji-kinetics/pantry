@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   GANTRY_GLB_SHA256,
+  type GantryTrayCount,
   type PersistentGantryCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { GantrySample } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
@@ -25,8 +26,18 @@ export type GantrySetup = Readonly<{
   mount: "option-a1" | "option-a2";
   mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
   fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
+  trayCount: GantryTrayCount;
   visualGlbSha256: string;
 }>;
+
+const TRAY_NODES = [
+  "tray__mbco4_tray",
+  "tray2__mbco4_tray",
+  "tray3__mbco4_tray",
+  "tray4__mbco4_tray",
+] as const;
+const TRAY_CHANNELS = ["tray", "tray2", "tray3", "tray4"] as const;
+const PARKED_POSE: MjcfPose7 = [0, 20, 0.0005, 1, 0, 0, 0];
 
 const GANTRY_KINEMATICS = rawKinematics as unknown as Readonly<{
   schemaVersion: number;
@@ -34,6 +45,8 @@ const GANTRY_KINEMATICS = rawKinematics as unknown as Readonly<{
   initialStowJoints: readonly [number, number, number, number, number, number];
   prepTrayPos: MjcfVec3;
   ovenRail2Pos: MjcfVec3;
+  ovenRailPositions: readonly [MjcfVec3, MjcfVec3, MjcfVec3, MjcfVec3];
+  coolingSlotPositions: readonly [MjcfVec3, MjcfVec3, MjcfVec3, MjcfVec3];
   obstacleBlockedPos: MjcfVec3;
   bodies: readonly MjcfKinematicsBody[];
 }>;
@@ -58,16 +71,46 @@ export function setupFromGantryCell(cell: PersistentGantryCell): GantrySetup {
     mount: cell.station.mount,
     mode: cell.station.mode,
     fault: cell.station.fault,
+    trayCount: cell.station.trayCount,
     visualGlbSha256: cell.visualGlbSha256 || GANTRY_GLB_SHA256,
   };
+}
+
+function poseAt(pos: MjcfVec3): MjcfPose7 {
+  return [pos[0], pos[1], pos[2], 1, 0, 0, 0];
+}
+
+function blockedRackPosition(trayCount: GantryTrayCount): MjcfVec3 {
+  if (trayCount === 1) return GANTRY_KINEMATICS.obstacleBlockedPos;
+  // Multi-tray shifts place onto Cooling Rack Slot #5 first (index 0).
+  const slot = GANTRY_KINEMATICS.coolingSlotPositions[0];
+  return [slot[0], slot[1], slot[2] + 0.055];
 }
 
 /** Prepared gantry sample at `t = 0 s` before the run starts. */
 export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
   const unload = cell.station.mode === "unload-to-rack";
-  const trayPos = unload
-    ? GANTRY_KINEMATICS.ovenRail2Pos
-    : GANTRY_KINEMATICS.prepTrayPos;
+  const count = cell.station.trayCount;
+  const trays: [MjcfPose7, MjcfPose7, MjcfPose7, MjcfPose7] = [
+    PARKED_POSE,
+    PARKED_POSE,
+    PARKED_POSE,
+    PARKED_POSE,
+  ];
+  const ovenRailTouchN: [number, number, number, number] = [0, 0, 0, 0];
+  if (unload) {
+    if (count === 1) {
+      trays[0] = poseAt(GANTRY_KINEMATICS.ovenRail2Pos);
+      ovenRailTouchN[1] = 8.3;
+    } else {
+      for (let i = 0; i < count; i++) {
+        trays[i] = poseAt(GANTRY_KINEMATICS.ovenRailPositions[i]!);
+        ovenRailTouchN[i] = 8.3;
+      }
+    }
+  } else {
+    trays[0] = poseAt(GANTRY_KINEMATICS.prepTrayPos);
+  }
   return {
     step: 0,
     railX: unload ? 0.69 : -0.44,
@@ -76,11 +119,16 @@ export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
     doorRad: 0,
     fanRad: 0,
     damperRad: 0,
-    tray: [trayPos[0], trayPos[1], trayPos[2], 1, 0, 0, 0],
+    tray: trays[0],
+    trays,
+    trayCount: count,
+    activeTrayIndex: unload ? count - 1 : 0,
     trayTiltDeg: 0,
     traySpeedMS: 0,
-    ovenRail2TouchN: unload ? 8.3 : 0,
+    ovenRail2TouchN: ovenRailTouchN[1],
+    ovenRailTouchN,
     rackSlot7Contacts: 0,
+    rackSlotContacts: [0, 0, 0, 0],
     unexpectedArmContacts: 0,
     control: {
       phase: "prepared",
@@ -94,6 +142,12 @@ export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
 export class GantryScene {
   private readonly host: SceneHost;
   private readonly nodes = new Map<string, THREE.Object3D>();
+  private readonly trayNodes: (THREE.Object3D | null)[] = [
+    null,
+    null,
+    null,
+    null,
+  ];
   private readonly rig = new MjcfKinematicsRig(GANTRY_KINEMATICS.bodies);
   private readonly scalars: Record<string, number> = {
     railX: 0,
@@ -109,7 +163,10 @@ export class GantryScene {
     damperRad: 0,
   };
   private readonly poses: Record<string, MjcfPose7> = {
-    tray: [0, 0, 0, 1, 0, 0, 0],
+    tray: PARKED_POSE,
+    tray2: PARKED_POSE,
+    tray3: PARKED_POSE,
+    tray4: PARKED_POSE,
   };
   private optionA1Mount: THREE.Object3D | null = null;
   private optionA2Mount: THREE.Object3D | null = null;
@@ -173,8 +230,39 @@ export class GantryScene {
     this.optionA1Mount = this.nodes.get("option_a1_mount") ?? null;
     this.optionA2Mount = this.nodes.get("option_a2_mount") ?? null;
 
-    // Show the physical Rack Slot #7 obstacle during blocked-rack fault checks.
     const world = this.nodes.get("mujoco_world") ?? gltf.scene;
+
+    // Clone the primary PBR croissant tray into Trays #2–#4 (zero extra GLB bytes)
+    // so multi-tray shifts render all four physical freejoint trays simultaneously.
+    const primaryTray = this.nodes.get(TRAY_NODES[0]) ?? null;
+    this.trayNodes[0] = primaryTray;
+    if (primaryTray !== null) {
+      const parent = primaryTray.parent ?? world;
+      for (let i = 1; i < TRAY_NODES.length; i++) {
+        const clone = primaryTray.clone(true);
+        clone.name = TRAY_NODES[i]!;
+        clone.visible = false;
+        parent.add(clone);
+        this.nodes.set(clone.name, clone);
+        this.trayNodes[i] = clone;
+      }
+    }
+
+    // In multi-tray shifts, clear decorative pans on Cooling Rack Slots #6 and #8
+    // so live physical baked trays settle visibly on open Slots #5–#8.
+    if (this.setup.trayCount > 1) {
+      for (const [name, obj] of this.nodes) {
+        if (
+          name === "rack_pan_6" ||
+          name === "rack_pan_8" ||
+          name.startsWith("rack_6_croissant_")
+        ) {
+          obj.visible = false;
+        }
+      }
+    }
+
+    // Show the physical rack obstacle during blocked-rack fault checks.
     if (this.setup.fault === "blocked-rack") {
       const geo = new THREE.BoxGeometry(0.36, 0.24, 0.09);
       const mat = new THREE.MeshStandardMaterial({
@@ -183,7 +271,7 @@ export class GantryScene {
         metalness: 0.2,
       });
       const box = new THREE.Mesh(geo, mat);
-      box.position.set(...GANTRY_KINEMATICS.obstacleBlockedPos);
+      box.position.set(...blockedRackPosition(this.setup.trayCount));
       box.castShadow = true;
       box.receiveShadow = true;
       world.add(box);
@@ -258,7 +346,15 @@ export class GantryScene {
     this.scalars.doorRad = sample.doorRad;
     this.scalars.fanRad = sample.fanRad;
     this.scalars.damperRad = sample.damperRad;
-    this.poses.tray = sample.tray;
+    for (let i = 0; i < TRAY_CHANNELS.length; i++) {
+      const pose = sample.trays[i] ?? PARKED_POSE;
+      this.poses[TRAY_CHANNELS[i]!] = pose;
+      const node = this.trayNodes[i];
+      if (node !== null && node !== undefined) {
+        // Hide trays beyond trayCount or still parked off-stage at Y = +20 m.
+        node.visible = i < sample.trayCount && pose[1] < 5.0;
+      }
+    }
     this.rig.evaluate({ scalars: this.scalars, poses: this.poses });
     this.rig.applyTo(this.nodes);
   }

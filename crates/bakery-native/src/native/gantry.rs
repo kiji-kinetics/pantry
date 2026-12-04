@@ -1,7 +1,8 @@
 //! The Option A1/A2 ceiling gantry workcell in MuJoCo 4.0.0: an overhead
 //! X-rail carriage carrying an inverted FAIRINO FR10 arm with a fork-and-rim
-//! clamp gripper, a Maruzen MBCO-4ME convection oven with an articulated door,
-//! a prep table with tray cradle, a cooling speed rack, and a freejoint tray.
+//! clamp gripper, a Maruzen MBCO-4ME convection oven with an articulated door
+//! and four rail touch sensors, a prep table with tray cradle, a cooling speed
+//! rack, and up to four independent freejoint baking trays.
 use anyhow::{Result, ensure};
 use nalgebra::{Matrix3, Matrix6, Vector3, Vector6};
 use std::path::Path;
@@ -9,6 +10,10 @@ use std::path::Path;
 use super::{GeomNames, pose, required, restore_state};
 use crate::artifact::ContactPair;
 use crate::mj::{Data, Model, Object, Stages};
+
+pub const MAX_TRAYS: usize = 4;
+pub const TRAY_PREFIXES: [&str; MAX_TRAYS] = ["tray/", "tray2/", "tray3/", "tray4/"];
+pub const RACK_SLOT_NUMBERS: [u8; MAX_TRAYS] = [5, 6, 7, 8];
 
 /// High-stiffness industrial servo gains `(kp, kv)` matching `ORCH_ARM_SERVO_SPECS`.
 pub const ARM_SERVO_KP_KV: [(f64, f64); 6] = [
@@ -34,12 +39,19 @@ pub struct GantryMeasurement {
     pub door_rad: f64,
     pub fan_rad: f64,
     pub damper_rad: f64,
+    pub active_tray: usize,
+    pub trays: [[f64; 7]; MAX_TRAYS],
+    pub tray_tilts_deg: [f64; MAX_TRAYS],
+    pub tray_speeds_m_s: [f64; MAX_TRAYS],
     pub tray_pose: [f64; 7],
     pub tray_tilt_deg: f64,
     pub tray_speed_m_s: f64,
+    pub oven_rail_touch_n: [f64; MAX_TRAYS],
     pub oven_rail2_touch_n: f64,
+    pub rack_slot_contacts: [usize; MAX_TRAYS],
+    pub tray_rack_contacts: [[usize; MAX_TRAYS]; MAX_TRAYS],
     pub rack_slot7_contacts: usize,
-    pub gripper_tray_contacts: usize,
+    pub gripper_tray_contacts: [usize; MAX_TRAYS],
     pub obstacle_contacts: usize,
     pub unexpected_arm_contacts: usize,
 }
@@ -78,11 +90,11 @@ pub struct GantryEngine {
     fan_act: usize,
     damper_qpos: usize,
     damper_act: usize,
-    tray_body: usize,
-    tray_qpos: usize,
-    tray_dof: usize,
+    tray_bodies: [usize; MAX_TRAYS],
+    tray_qpos: [usize; MAX_TRAYS],
+    tray_dof: [usize; MAX_TRAYS],
     ee_site: usize,
-    oven_touch_adr: usize,
+    oven_touch_adrs: [usize; MAX_TRAYS],
     obstacle_mocap: usize,
     names: GeomNames,
     stages: Stages,
@@ -90,6 +102,22 @@ pub struct GantryEngine {
 
 fn id(model: &Model, kind: Object, name: &str) -> Result<usize> {
     required(model, kind, name, "gantry")
+}
+
+fn tray_index_of(geom_name: &str) -> Option<usize> {
+    for (idx, prefix) in TRAY_PREFIXES.iter().enumerate() {
+        if geom_name.starts_with(prefix) {
+            return Some(idx);
+        }
+    }
+    None
+}
+
+fn rack_slot_index_of(geom_name: &str) -> Option<usize> {
+    let rest = geom_name.strip_prefix("rack_rail_col_")?;
+    let slot = rest.as_bytes().first().copied()?;
+    let slot_num = slot.checked_sub(b'0')?;
+    RACK_SLOT_NUMBERS.iter().position(|&n| n == slot_num)
 }
 
 impl GantryEngine {
@@ -136,14 +164,26 @@ impl GantryEngine {
         let damper_qpos = model.jnt_qposadr()[damper_jnt] as usize;
         let damper_act = id(&model, Object::Actuator, "oven_damper_act")?;
 
-        let tray_body = id(&model, Object::Body, "tray/mbco4_tray")?;
-        let tray_jnt = id(&model, Object::Joint, "tray/tray_free")?;
-        let tray_qpos = model.jnt_qposadr()[tray_jnt] as usize;
-        let tray_dof = model.jnt_dofadr()[tray_jnt] as usize;
+        let mut tray_bodies = [0usize; MAX_TRAYS];
+        let mut tray_qpos = [0usize; MAX_TRAYS];
+        let mut tray_dof = [0usize; MAX_TRAYS];
+        for (idx, prefix) in TRAY_PREFIXES.iter().enumerate() {
+            tray_bodies[idx] = id(&model, Object::Body, &format!("{prefix}mbco4_tray"))?;
+            let tray_jnt = id(&model, Object::Joint, &format!("{prefix}tray_free"))?;
+            tray_qpos[idx] = model.jnt_qposadr()[tray_jnt] as usize;
+            tray_dof[idx] = model.jnt_dofadr()[tray_jnt] as usize;
+        }
 
         let ee_site = id(&model, Object::Site, "arm/grip/cell_grasp")?;
-        let touch_sensor = id(&model, Object::Sensor, "oven/mbco4_rail2_touch")?;
-        let oven_touch_adr = model.sensor_adr()[touch_sensor] as usize;
+        let mut oven_touch_adrs = [0usize; MAX_TRAYS];
+        for rail_idx in 0..MAX_TRAYS {
+            let touch_sensor = id(
+                &model,
+                Object::Sensor,
+                &format!("oven/mbco4_rail{}_touch", rail_idx + 1),
+            )?;
+            oven_touch_adrs[rail_idx] = model.sensor_adr()[touch_sensor] as usize;
+        }
 
         let obstacle_body = id(&model, Object::Body, "gantry_rack_obstacle")?;
         let obstacle_mocap_raw = model.body_mocapid()[obstacle_body];
@@ -173,11 +213,11 @@ impl GantryEngine {
             fan_act,
             damper_qpos,
             damper_act,
-            tray_body,
+            tray_bodies,
             tray_qpos,
             tray_dof,
             ee_site,
-            oven_touch_adr,
+            oven_touch_adrs,
             obstacle_mocap,
             names,
             stages: Stages::default(),
@@ -208,14 +248,30 @@ impl GantryEngine {
         self.model.forward(&mut self.live);
     }
 
-    /// Position the rail, arm, oven door, clamp, and tray for a clean task start.
+    /// Place one freejoint tray cleanly at rest on `pos` (used when staging the
+    /// next raw sheet pan onto the prep cradle mid-shift).
+    pub fn stage_tray(&mut self, tray_index: usize, pos: [f64; 3]) {
+        if tray_index >= MAX_TRAYS {
+            return;
+        }
+        self.stages.clear();
+        let qa = self.tray_qpos[tray_index];
+        let da = self.tray_dof[tray_index];
+        self.live.qpos_mut()[qa..qa + 3].copy_from_slice(&pos);
+        self.live.qpos_mut()[qa + 3..qa + 7].copy_from_slice(&[1.0, 0.0, 0.0, 0.0]);
+        self.live.qvel_mut()[da..da + 6].fill(0.0);
+        self.model.forward(&mut self.live);
+    }
+
+    /// Position the rail, arm, oven door, clamp, and all four trays for a clean
+    /// task start.
     pub fn stage_start(
         &mut self,
         rail_x: f64,
         arm_q: [f64; 6],
         clamp_m: f64,
         door_rad: f64,
-        tray_pos: [f64; 3],
+        tray_positions: [[f64; 3]; MAX_TRAYS],
     ) {
         self.stages.clear();
         self.live.qpos_mut()[self.rail_qpos] = rail_x;
@@ -226,10 +282,13 @@ impl GantryEngine {
         }
         self.live.qpos_mut()[self.clamp_qpos] = clamp_m;
         self.live.qpos_mut()[self.door_qpos] = door_rad;
-        self.live.qpos_mut()[self.tray_qpos..self.tray_qpos + 3].copy_from_slice(&tray_pos);
-        self.live.qpos_mut()[self.tray_qpos + 3..self.tray_qpos + 7]
-            .copy_from_slice(&[1.0, 0.0, 0.0, 0.0]);
-        self.live.qvel_mut()[self.tray_dof..self.tray_dof + 6].fill(0.0);
+        for (idx, pos) in tray_positions.iter().enumerate() {
+            let qa = self.tray_qpos[idx];
+            let da = self.tray_dof[idx];
+            self.live.qpos_mut()[qa..qa + 3].copy_from_slice(pos);
+            self.live.qpos_mut()[qa + 3..qa + 7].copy_from_slice(&[1.0, 0.0, 0.0, 0.0]);
+            self.live.qvel_mut()[da..da + 6].fill(0.0);
+        }
         self.model.forward(&mut self.live);
     }
 
@@ -377,7 +436,8 @@ impl GantryEngine {
         Ok(())
     }
 
-    pub fn measure(&self) -> GantryMeasurement {
+    pub fn measure(&self, active_tray: usize) -> GantryMeasurement {
+        let active = active_tray.min(MAX_TRAYS - 1);
         let rail_x = self.live.qpos()[self.rail_qpos];
         let mut joints = [0.0; 6];
         for (slot, &qpos_adr) in joints.iter_mut().zip(&self.arm_qpos) {
@@ -387,21 +447,33 @@ impl GantryEngine {
         let door_rad = self.live.qpos()[self.door_qpos];
         let fan_rad = self.live.qpos()[self.fan_qpos];
         let damper_rad = self.live.qpos()[self.damper_qpos];
-        let tray_pose = pose(&self.live, self.tray_body);
 
-        let tmat = &self.live.xmat()[self.tray_body * 9..self.tray_body * 9 + 9];
-        let m = Matrix3::from_row_slice(tmat);
-        let z_up = m.column(2);
-        let roll_deg = z_up[1].atan2(z_up[2]).to_degrees();
-        let pitch_deg = (-z_up[0]).atan2(z_up[2]).to_degrees();
-        let tray_tilt_deg = roll_deg.abs().max(pitch_deg.abs());
+        let mut trays = [[0.0; 7]; MAX_TRAYS];
+        let mut tray_tilts_deg = [0.0; MAX_TRAYS];
+        let mut tray_speeds_m_s = [0.0; MAX_TRAYS];
+        for idx in 0..MAX_TRAYS {
+            let body = self.tray_bodies[idx];
+            trays[idx] = pose(&self.live, body);
+            let tmat = &self.live.xmat()[body * 9..body * 9 + 9];
+            let m = Matrix3::from_row_slice(tmat);
+            let z_up = m.column(2);
+            let roll_deg = z_up[1].atan2(z_up[2]).to_degrees();
+            let pitch_deg = (-z_up[0]).atan2(z_up[2]).to_degrees();
+            tray_tilts_deg[idx] = roll_deg.abs().max(pitch_deg.abs());
 
-        let v = &self.live.qvel()[self.tray_dof..self.tray_dof + 3];
-        let tray_speed_m_s = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        let oven_rail2_touch_n = self.live.sensordata()[self.oven_touch_adr];
+            let da = self.tray_dof[idx];
+            let v = &self.live.qvel()[da..da + 3];
+            tray_speeds_m_s[idx] = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        }
 
-        let mut rack_slot7_contacts = 0usize;
-        let mut gripper_tray_contacts = 0usize;
+        let mut oven_rail_touch_n = [0.0; MAX_TRAYS];
+        for (slot, &adr) in oven_rail_touch_n.iter_mut().zip(&self.oven_touch_adrs) {
+            *slot = self.live.sensordata()[adr];
+        }
+
+        let mut rack_slot_contacts = [0usize; MAX_TRAYS];
+        let mut tray_rack_contacts = [[0usize; MAX_TRAYS]; MAX_TRAYS];
+        let mut gripper_tray_contacts = [0usize; MAX_TRAYS];
         let mut obstacle_contacts = 0usize;
         let mut unexpected_arm_contacts = 0usize;
 
@@ -415,18 +487,19 @@ impl GantryEngine {
                 } else {
                     n1
                 };
-                if other.starts_with("tray/") || other.starts_with("arm/") {
+                if tray_index_of(other).is_some() || other.starts_with("arm/") {
                     obstacle_contacts += 1;
                 }
             }
 
-            if n1.starts_with("tray/") || n2.starts_with("tray/") {
-                let other = if n1.starts_with("tray/") { n2 } else { n1 };
-                if other.starts_with("rack_rail_col_7_") {
-                    rack_slot7_contacts += 1;
+            if let Some(t_idx) = tray_index_of(n1).or_else(|| tray_index_of(n2)) {
+                let other = if tray_index_of(n1).is_some() { n2 } else { n1 };
+                if let Some(s_idx) = rack_slot_index_of(other) {
+                    rack_slot_contacts[s_idx] += 1;
+                    tray_rack_contacts[t_idx][s_idx] += 1;
                 }
                 if other.starts_with("arm/grip/") {
-                    gripper_tray_contacts += 1;
+                    gripper_tray_contacts[t_idx] += 1;
                 }
             }
 
@@ -447,11 +520,18 @@ impl GantryEngine {
             door_rad,
             fan_rad,
             damper_rad,
-            tray_pose,
-            tray_tilt_deg,
-            tray_speed_m_s,
-            oven_rail2_touch_n,
-            rack_slot7_contacts,
+            active_tray: active,
+            trays,
+            tray_tilts_deg,
+            tray_speeds_m_s,
+            tray_pose: trays[active],
+            tray_tilt_deg: tray_tilts_deg[active],
+            tray_speed_m_s: tray_speeds_m_s[active],
+            oven_rail_touch_n,
+            oven_rail2_touch_n: oven_rail_touch_n[1],
+            rack_slot_contacts,
+            tray_rack_contacts,
+            rack_slot7_contacts: rack_slot_contacts[2],
             gripper_tray_contacts,
             obstacle_contacts,
             unexpected_arm_contacts,

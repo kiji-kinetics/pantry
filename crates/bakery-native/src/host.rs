@@ -70,6 +70,8 @@ pub enum Definition {
         mount: crate::gantry_control::Mount,
         mode: crate::gantry_control::Mode,
         fault: crate::gantry_control::Fault,
+        #[serde(default)]
+        tray_count: Option<u8>,
     },
 }
 
@@ -519,11 +521,17 @@ impl Host {
                 mount,
                 mode,
                 fault,
+                tray_count,
             } => Ok(Defined::Gantry(crate::gantry_cell::Definition::new(
                 &self.assets,
                 "gantry-bake-service".into(),
                 cell,
-                crate::gantry_cell::GantryStation { mount, mode, fault },
+                crate::gantry_cell::GantryStation {
+                    mount,
+                    mode,
+                    fault,
+                    tray_count: tray_count.unwrap_or(1),
+                },
             )?)),
         }
     }

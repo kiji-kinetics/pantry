@@ -209,13 +209,16 @@ const PORTAL_STATIONS: Readonly<
     },
     readSamples: (observation, cell) => readGantrySamples(observation, cell),
     sampleKey: (sample) => sample.step,
-    driveTurns: () => 3,
+    driveTurns: (sample) => ((sample?.trayCount ?? 1) > 1 ? 6 : 3),
     minBatchMs: () => 0,
     render: (_cell, setup, sample, samples) => (
       <GantryPhysicsView setup={setup} sample={sample} samples={samples} />
     ),
     describeSource: (cell) =>
-      ovenText().source.gantry(cell.station.mount === "option-a1"),
+      ovenText().source.gantry(
+        cell.station.mount === "option-a1",
+        cell.station.trayCount,
+      ),
   }),
 };
 

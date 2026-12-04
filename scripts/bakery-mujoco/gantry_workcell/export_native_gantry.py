@@ -50,6 +50,23 @@ OBSTACLE_BLOCKED_POS = (
     gs.COOLING_SLOT7_WORLD[1],
     gs.COOLING_SLOT7_WORLD[2] + 0.055,
 )
+OVEN_RAIL_LOCAL_Z = (0.185, 0.265, 0.345, 0.425)
+OVEN_RAIL_POSITIONS = tuple(
+    (gs.OVEN_POS[0] - 0.09, gs.OVEN_POS[1] - 0.14, gs.OVEN_POS[2] + rz + 0.0005)
+    for rz in OVEN_RAIL_LOCAL_Z
+)
+COOLING_SLOT_NUMBERS = (5, 6, 7, 8)
+COOLING_SLOT_POSITIONS = tuple(
+    (gs.COOLING_RACK_POS[0], 0.02, 0.24 + slot * 0.145 + 0.004 + 0.0005)
+    for slot in COOLING_SLOT_NUMBERS
+)
+TRAY_PREFIXES = ("tray/", "tray2/", "tray3/", "tray4/")
+TRAY_PARK_POSITIONS = (
+    (-0.90, 20.0, 0.0005),
+    (-0.30, 20.0, 0.0005),
+    (0.30, 20.0, 0.0005),
+    (0.90, 20.0, 0.0005),
+)
 
 
 def _sha256(path: pathlib.Path) -> str:
@@ -92,6 +109,43 @@ def export_native_gantry() -> None:
       conaffinity=1,
       rgba=[0.78, 0.28, 0.22, 1.0],
   )
+
+  # Attach 3 additional independent freejoint trays (trays 2..4) for full
+  # 4-tray Plan 24 oven shifts; parked calmly on bakery_floor at Y=+20 m when
+  # inactive so they never penetrate the z=0 plane half-space.
+  for extra_idx, prefix in enumerate(TRAY_PREFIXES[1:], start=1):
+    extra_spec = mujoco.MjSpec.from_file(str(gs.TRAY_MODEL_XML))
+    extra_root = extra_spec.worldbody.first_body()
+    extra_root.add_freejoint(name="tray_free")
+    extra_frame = spec.worldbody.add_frame(pos=list(TRAY_PARK_POSITIONS[extra_idx]))
+    spec.attach(extra_spec, frame=extra_frame, prefix=prefix)
+
+  # Add touch sensors for Oven Rails #1, #3, and #4 (Rail #2 already exists).
+  oven_body = spec.body("oven/mbco4_oven")
+  for rail_num, rz in ((1, 0.185), (3, 0.345), (4, 0.425)):
+    site_name = f"oven/mbco4_rail{rail_num}_touch_site"
+    oven_body.add_site(
+        name=site_name,
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        pos=[-0.09, -0.14, rz],
+        size=[0.205, 0.152, 0.0035],
+        group=4,
+        rgba=[0.15, 0.80, 0.85, 0.35],
+    )
+    spec.add_sensor(
+        name=f"oven/mbco4_rail{rail_num}_touch",
+        type=mujoco.mjtSensor.mjSENS_TOUCH,
+        objtype=mujoco.mjtObj.mjOBJ_SITE,
+        objname=site_name,
+    )
+
+  # Low-profile 8 mm stainless clamp finger bars (top +33 mm vs +45 mm) give
+  # Maruzen MBCO-4ME top Rail #4 (65 mm roof clearance) a robust 14 mm vertical
+  # margin above the tray rim and below the chamber ceiling.
+  for side in ("left", "right"):
+    finger = spec.geom(f"arm/grip/clamp_finger_{side}")
+    finger.pos[2] = 0.029
+    finger.size[2] = 0.004
 
   # Bake the stiff Plan 24 orchestrator servo gains directly into the XML.
   for idx, (kp, kv, fmax) in enumerate(bo.ORCH_ARM_SERVO_SPECS, start=1):
@@ -244,6 +298,11 @@ def export_native_gantry() -> None:
   tray_qadr = int(model.jnt_qposadr[tray_jid])
   data.qpos[tray_qadr : tray_qadr + 3] = gs.PREP_TRAY_WORLD
   data.qpos[tray_qadr + 3 : tray_qadr + 7] = (1.0, 0.0, 0.0, 0.0)
+  for extra_idx, prefix in enumerate(TRAY_PREFIXES[1:], start=1):
+    ejid = model.joint(f"{prefix}tray_free").id
+    eqadr = int(model.jnt_qposadr[ejid])
+    data.qpos[eqadr : eqadr + 3] = TRAY_PARK_POSITIONS[extra_idx]
+    data.qpos[eqadr + 3 : eqadr + 7] = (1.0, 0.0, 0.0, 0.0)
   mujoco.mj_forward(model, data)
 
   sig = mujoco.mjtState.mjSTATE_INTEGRATION
@@ -321,7 +380,10 @@ def export_native_gantry() -> None:
           "qSeed": seed_q.tolist(),
           "prepTrayPos": list(gs.PREP_TRAY_WORLD),
           "ovenRail2Pos": list(gs.OVEN_RAIL2_WORLD),
+          "ovenRailPositions": [list(p) for p in OVEN_RAIL_POSITIONS],
           "coolingSlot7Pos": list(gs.COOLING_SLOT7_WORLD),
+          "coolingSlotPositions": [list(p) for p in COOLING_SLOT_POSITIONS],
+          "trayParkPositions": [list(p) for p in TRAY_PARK_POSITIONS],
           "railTravelRange": list(gs.RAIL_TRAVEL_RANGE),
           "obstacleParkedPos": list(OBSTACLE_PARKED_POS),
           "obstacleBlockedPos": list(OBSTACLE_BLOCKED_POS),

@@ -346,10 +346,13 @@ export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
+export type GantryTrayCount = 1 | 2 | 3 | 4;
+
 export type GantryStation = Readonly<{
   mount: "option-a1" | "option-a2";
   mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
   fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
+  trayCount: GantryTrayCount;
 }>;
 export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
   Readonly<{
@@ -372,7 +375,13 @@ export type PersistentCell =
 
 function parseGantryStation(value: unknown): GantryStation {
   const raw = object(value);
-  keys(raw, ["mount", "mode", "fault"]);
+  keys(raw, [
+    "mount",
+    "mode",
+    "fault",
+    ...(raw.trayCount === undefined ? [] : ["trayCount"]),
+  ]);
+  const trayCount = raw.trayCount === undefined ? 1 : raw.trayCount;
   if (
     (raw.mount !== "option-a1" && raw.mount !== "option-a2") ||
     (raw.mode !== "full-bake-cycle" &&
@@ -381,13 +390,15 @@ function parseGantryStation(value: unknown): GantryStation {
     (raw.fault !== "none" &&
       raw.fault !== "closed-door" &&
       raw.fault !== "blocked-rack" &&
-      raw.fault !== "lost-grip")
+      raw.fault !== "lost-grip") ||
+    (trayCount !== 1 && trayCount !== 2 && trayCount !== 3 && trayCount !== 4)
   )
     throw new Error("Unsupported ceiling gantry station.");
   return Object.freeze({
     mount: raw.mount,
     mode: raw.mode,
     fault: raw.fault,
+    trayCount,
   });
 }
 

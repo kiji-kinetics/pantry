@@ -465,7 +465,12 @@ async function define(
       (station.fault !== "none" &&
         station.fault !== "closed-door" &&
         station.fault !== "blocked-rack" &&
-        station.fault !== "lost-grip"))
+        station.fault !== "lost-grip") ||
+      (station.trayCount !== undefined &&
+        station.trayCount !== 1 &&
+        station.trayCount !== 2 &&
+        station.trayCount !== 3 &&
+        station.trayCount !== 4))
   )
     return refused("invalid_cell_configuration", null);
   const definition =
@@ -476,6 +481,9 @@ async function define(
           mount: station.mount,
           mode: station.mode,
           fault: station.fault,
+          ...(station.trayCount === undefined
+            ? {}
+            : { trayCount: station.trayCount }),
         }
       : fixture === "pour-over" && isRecord(station)
         ? {

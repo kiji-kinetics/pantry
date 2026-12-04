@@ -815,6 +815,82 @@
         }
       }
     },
+    "apps/portal/public/bakery-physics/bundles/d8164210eebae9c9ad1421362518e5cb07f5c37b5de9d0c32d77ff79ee816a25/": {
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "THIRD_PARTY_NOTICES": {
+          "sha256": "bfba9f39509a35989d07bd073b3e56585e3f16a37fb15cc7007da993943f6724",
+          "bytes": 233779
+        },
+        "bakery-native.js": {
+          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
+          "bytes": 65863
+        },
+        "bakery_native.wasm": {
+          "sha256": "fae9aed6e3120ca6e7f0d6d4258e47e98552fa62a9069907d27653f267dded3e",
+          "bytes": 6449040
+        },
+        "bundle.json": {
+          "sha256": "5ed457346a7e5eba7a74dcbbbbd3200f070f74379dc99e2de573282f68d29db2",
+          "bytes": 2698
+        },
+        "models-aicoh-ms-30.pack": {
+          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
+          "bytes": 4901622
+        },
+        "models-core.pack": {
+          "sha256": "58778e6ed03d8664996043df30bd89a3226834ee357464760132058687d292e1",
+          "bytes": 913911
+        },
+        "models-dobot-cr10.pack": {
+          "sha256": "9bac42a6ccf2be720fdf32cb8e79bae46d2d91d7e62c227d2e79f3833c1803f0",
+          "bytes": 3766255
+        },
+        "models-fairino-fr10.pack": {
+          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
+          "bytes": 5728670
+        },
+        "models-fairino-fr5.pack": {
+          "sha256": "459ec453d82309a9c658ee9d7e456201be470e3254f181901bdc569d0b2b99a8",
+          "bytes": 3839784
+        },
+        "models-fanuc-crx10ial.pack": {
+          "sha256": "b539654c6aece1d3ce06d5ed193131cb431baf5073582a60631439a3f7b03143",
+          "bytes": 1595423
+        },
+        "models-gantry-workcell.pack": {
+          "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
+          "bytes": 48674
+        },
+        "models-hobart-hl200.pack": {
+          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
+          "bytes": 3248600
+        },
+        "models-ufactory-xarm6.pack": {
+          "sha256": "92b1475e084d350f323fe3395f3c787d48894d0b97e21af0518d2661c48e60fc",
+          "bytes": 1689125
+        },
+        "models-universal-robots-ur5e.pack": {
+          "sha256": "fff77ad3dfb63a724df4823e71640acc3fea332606b11e6e7d9a47fbd72d26fd",
+          "bytes": 1852585
+        },
+        "models-winterhalter-uc-l.pack": {
+          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
+          "bytes": 205158
+        },
+        "models.json": {
+          "sha256": "ea0c0c6af9b77bb7644bef809ac2f2272f75fd1ef11142dbcbe244b7f330e3df",
+          "bytes": 27094
+        },
+        "package.json": {
+          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+          "bytes": 18
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/bundles/dc5c58e25a1b202238a3ebefbb62c1bf927e975ca3e634cadd46d6c10e6d3d37/": {
       "files": {
         "LICENSE": {
@@ -888,6 +964,18 @@
         "production-engine.mjs": {
           "sha256": "24e8cc7906c5b01a747411e75222170fb682653abc5d24231759504108a7995d",
           "bytes": 813553
+        }
+      }
+    },
+    "apps/portal/public/bakery-physics/executions/430379769b3d3db3919a7cfd9d249ac90d15d6758a0c59b7e59d58e697a0a365/": {
+      "files": {
+        "execution.json": {
+          "sha256": "c9aca45a16ce6d49647ebe1dafc5b84e1341536370e7e9ad75551f9668243b20",
+          "bytes": 3299
+        },
+        "production-engine.mjs": {
+          "sha256": "e13012d929e0a56d948edb0e3ef50b2e1fb8415a700fddb220e7d715604a82ee",
+          "bytes": 844625
         }
       }
     },
@@ -4294,16 +4382,16 @@
           "bytes": 1002704
         },
         "gantry-workcell/manifest.json": {
-          "sha256": "6a2c8ecb1e76500e7c5e4310f661b48f3f8778b7d7ebf05ebb9d138307b135c5",
+          "sha256": "555138dedb638fdb6a24b72e44f41d74dd9df5526653e37bac240fa48b179a06",
           "bytes": 1447
         },
         "gantry-workcell/native.xml": {
-          "sha256": "6d20e6331a5e21d5e56948c07904b604e1c16c972c731e00dc58c60a1784ce22",
-          "bytes": 35848
+          "sha256": "81788989e98aa9fe964853cd5ce659e3c78fdc031e7a865036755953cf49a9c5",
+          "bytes": 41655
         },
         "gantry-workcell/setup.json": {
-          "sha256": "4378698b9b5e590cb91f3c6da158d28e7cb810838c467a6c8c5e81371c856374",
-          "bytes": 3450
+          "sha256": "663d8200377abe75cfed3d0922d08d913de4b1e719cba6556dfe3ff987fc8509",
+          "bytes": 5294
         },
         "hario-tca-3/README.md": {
           "sha256": "53a5f8778d0cda994fa03e6f6927be13f63f37f7a4f1e8736043f55f31f70f1f",

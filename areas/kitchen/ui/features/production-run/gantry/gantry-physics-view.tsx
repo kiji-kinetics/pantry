@@ -52,23 +52,30 @@ const MESSAGES = defineMessages({
     },
     kpi: {
       mount: "Mount",
+      batch: "Shift batch",
       phase: "Phase",
       elapsed: "Elapsed",
       railX: "Overhead rail X",
       door: "Oven door",
       tilt: "Tray tilt",
       ovenTouch: "Oven Rail #2 touch",
+      ovenAllRails: "Oven Rails #1–#4",
       rackContacts: "Rack Slot #7 contacts",
+      rackAllSlots: "Rack Slots #5–#8",
       armContacts: "Unexpected arm contacts",
     },
+    batchValue: (active: number, total: number) =>
+      `Tray ${active} / ${total} (all rails)`,
     prepared: "Prepared",
     complete: "Cycle complete · settled receipts passed",
+    completeShift: (count: number) =>
+      `${count}-tray shift complete · all settled receipts passed`,
     halted: "Halted after fault",
     haltedBanner: (reason: string) => `The gantry cycle halted: ${reason}.`,
     receiptsAria: "Plan 24 settled receipts",
     receiptsHeading: "Settled receipts",
-    ovenRail: "Oven Rail #2:",
-    rackSlot: "Cooling Rack Slot #7:",
+    ovenRailLabel: (num: string) => `Oven Rail #${num}:`,
+    rackSlotLabel: (num: string) => `Cooling Rack Slot #${num}:`,
     pass: "PASS",
     fail: "FAIL",
     receiptSummary: (
@@ -82,12 +89,12 @@ const MESSAGES = defineMessages({
     failures: {
       ovenDoorClosed:
         "the oven door stayed closed; the safety interlock halted tray insertion",
-      rackSlotBlocked: "an obstacle blocked Cooling Rack Slot #7",
+      rackSlotBlocked: "an obstacle blocked the target Cooling Rack slot",
       trayDropped: "the clamp lost its grip and the baking tray slipped",
       unexpectedArmContact: "an arm link contacted the workcell structure",
-      ovenReceiptFailed: "the tray did not settle cleanly on Oven Rail #2",
+      ovenReceiptFailed: "a tray did not settle cleanly on its oven rail",
       rackReceiptFailed:
-        "the tray did not settle cleanly on Cooling Rack Slot #7",
+        "a tray did not settle cleanly on its cooling rack slot",
     },
   },
   ja: {
@@ -115,24 +122,31 @@ const MESSAGES = defineMessages({
     },
     kpi: {
       mount: "マウント",
+      batch: "焼成バッチ",
       phase: "工程",
       elapsed: "経過",
       railX: "天井レール X",
       door: "オーブン扉",
       tilt: "天板傾き",
       ovenTouch: "オーブン段2 接触力",
+      ovenAllRails: "オーブン段1〜4",
       rackContacts: "ラック7段 接触数",
+      rackAllSlots: "ラック5〜8段",
       armContacts: "予期しない接触",
     },
+    batchValue: (active: number, total: number) =>
+      `天板 ${active} / ${total}（全段シフト）`,
     prepared: "準備完了",
     complete: "サイクル完了 · 静定レシート合格",
+    completeShift: (count: number) =>
+      `${count}枚シフト完了 · 全静定レシート合格`,
     halted: "異常により停止",
     haltedBanner: (reason: string) =>
       `ガントリーのサイクルが停止しました: ${reason}。`,
     receiptsAria: "Plan 24 静定レシート",
     receiptsHeading: "静定レシート",
-    ovenRail: "オーブン段2:",
-    rackSlot: "冷却ラック7段:",
+    ovenRailLabel: (num: string) => `オーブン段${num}:`,
+    rackSlotLabel: (num: string) => `冷却ラック${num}段:`,
     pass: "合格",
     fail: "不合格",
     receiptSummary: (
@@ -146,11 +160,11 @@ const MESSAGES = defineMessages({
     failures: {
       ovenDoorClosed:
         "オーブン扉が閉じたままのため安全インターロックが投入を停止しました",
-      rackSlotBlocked: "冷却ラック7段に障害物を検知しました",
+      rackSlotBlocked: "冷却ラックの投入段に障害物を検知しました",
       trayDropped: "クランプの把持が外れて天板が落下しました",
       unexpectedArmContact: "アームのリンクが設備構造に接触しました",
-      ovenReceiptFailed: "天板がオーブン段2に安定して静定しませんでした",
-      rackReceiptFailed: "天板が冷却ラック7段に安定して静定しませんでした",
+      ovenReceiptFailed: "天板がオーブン段に安定して静定しませんでした",
+      rackReceiptFailed: "天板が冷却ラックに安定して静定しませんでした",
     },
   },
 });
@@ -162,13 +176,14 @@ function activeStageIndex(sample: GantrySample): number {
   if (task === "idle") return -1;
   if (task === "bake-cycle" || phase.startsWith("Oven: Baking")) return 2;
   if (task === "unload-to-rack") {
-    return phase.startsWith("Cooling Rack:") ||
+    return phase.startsWith("Cooling Rack") ||
       phase.startsWith("Rack:") ||
-      phase.includes("Cooling Rack")
+      phase.includes("Cooling Rack") ||
+      phase.includes("Rack Slot")
       ? 4
       : 3;
   }
-  return phase.startsWith("Oven:") || phase.includes("Prep -> Oven") ? 1 : 0;
+  return phase.startsWith("Oven") || phase.includes("Prep -> Oven") ? 1 : 0;
 }
 
 function failureText(
@@ -200,15 +215,22 @@ function formatClock(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+function stationLabel(station: string, text: (typeof MESSAGES)["en"]): string {
+  const rail = /^oven_rail(\d+)$/.exec(station);
+  if (rail !== null) return text.ovenRailLabel(rail[1]!);
+  const slot = /^cooling_rack_slot(\d+)$/.exec(station);
+  if (slot !== null) return text.rackSlotLabel(slot[1]!);
+  return `${station}:`;
+}
+
 function receiptSummary(
   r: GantryStationReceipt,
   text: (typeof MESSAGES)["en"],
 ): string {
   const status = r.passed ? text.pass : text.fail;
-  const contact =
-    r.station === "oven_rail2"
-      ? text.railTouch(r.ovenRail2TouchN.toFixed(1))
-      : text.ledgeContacts(r.rackSlot7Contacts);
+  const contact = r.station.startsWith("oven_rail")
+    ? text.railTouch(r.ovenRail2TouchN.toFixed(1))
+    : text.ledgeContacts(r.rackSlot7Contacts);
   return text.receiptSummary(
     status,
     r.posErrMm.toFixed(1),
@@ -229,7 +251,7 @@ export function GantryPhysicsView(props: Props): React.ReactNode {
   ];
   return (
     <RecipeSampleStation
-      key={`${setup.mount}:${setup.mode}:${setup.fault}`}
+      key={`${setup.mount}:${setup.mode}:${setup.fault}:${setup.trayCount}`}
       sample={sample}
       samples={props.samples}
       scene={(element) => new GantryScene(element, setup)}
@@ -239,6 +261,7 @@ export function GantryPhysicsView(props: Props): React.ReactNode {
         "data-gantry-phase": sample?.control.phase,
         "data-gantry-step": sample?.step,
         "data-gantry-mount": setup.mount,
+        "data-gantry-trays": setup.trayCount,
       }}
       camera="overview"
       cameras={cameras}
@@ -265,6 +288,7 @@ function GantryStatus(
   const doorDeg = (sample.doorRad * 180) / Math.PI;
   const mountLabel =
     setup.mount === "option-a1" ? text.mounts.a1 : text.mounts.a2;
+  const multi = setup.trayCount > 1;
 
   return (
     <div className="pour-over-status">
@@ -300,10 +324,20 @@ function GantryStatus(
       <dl className="pour-over-kpi-strip">
         <dt>{text.kpi.mount}</dt>
         <dd>{mountLabel}</dd>
+        {multi && (
+          <>
+            <dt>{text.kpi.batch}</dt>
+            <dd data-gantry-batch>
+              {text.batchValue(sample.activeTrayIndex + 1, sample.trayCount)}
+            </dd>
+          </>
+        )}
         <dt>{text.kpi.phase}</dt>
         <dd data-gantry-stage>
           {sample.outcome?.kind === "completed"
-            ? text.complete
+            ? multi
+              ? text.completeShift(setup.trayCount)
+              : text.complete
             : sample.outcome?.kind === "failed"
               ? text.halted
               : sample.control.phase}
@@ -320,10 +354,29 @@ function GantryStatus(
         <dd>{doorDeg.toFixed(1)}°</dd>
         <dt>{text.kpi.tilt}</dt>
         <dd>{sample.trayTiltDeg.toFixed(2)}°</dd>
-        <dt>{text.kpi.ovenTouch}</dt>
-        <dd>{sample.ovenRail2TouchN.toFixed(1)} N</dd>
-        <dt>{text.kpi.rackContacts}</dt>
-        <dd>{sample.rackSlot7Contacts}</dd>
+        {multi ? (
+          <>
+            <dt>{text.kpi.ovenAllRails}</dt>
+            <dd>
+              {sample.ovenRailTouchN
+                .map((n, i) => `R${i + 1} ${n.toFixed(0)}N`)
+                .join(" · ")}
+            </dd>
+            <dt>{text.kpi.rackAllSlots}</dt>
+            <dd>
+              {sample.rackSlotContacts
+                .map((c, i) => `#${i + 5}:${c}`)
+                .join(" · ")}
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>{text.kpi.ovenTouch}</dt>
+            <dd>{sample.ovenRail2TouchN.toFixed(1)} N</dd>
+            <dt>{text.kpi.rackContacts}</dt>
+            <dd>{sample.rackSlot7Contacts}</dd>
+          </>
+        )}
         <dt>{text.kpi.armContacts}</dt>
         <dd>{sample.unexpectedArmContacts}</dd>
       </dl>
@@ -331,18 +384,18 @@ function GantryStatus(
         <section aria-label={text.receiptsAria}>
           <h4>{text.receiptsHeading}</h4>
           <ul>
-            {sample.outcome.ovenReceipt !== null && (
-              <li data-gantry-receipt="oven">
-                <strong>{text.ovenRail}</strong>{" "}
-                {receiptSummary(sample.outcome.ovenReceipt, text)}
+            {sample.outcome.ovenReceipts.map((r) => (
+              <li key={r.station} data-gantry-receipt="oven">
+                <strong>{stationLabel(r.station, text)}</strong>{" "}
+                {receiptSummary(r, text)}
               </li>
-            )}
-            {sample.outcome.rackReceipt !== null && (
-              <li data-gantry-receipt="rack">
-                <strong>{text.rackSlot}</strong>{" "}
-                {receiptSummary(sample.outcome.rackReceipt, text)}
+            ))}
+            {sample.outcome.rackReceipts.map((r) => (
+              <li key={r.station} data-gantry-receipt="rack">
+                <strong>{stationLabel(r.station, text)}</strong>{" "}
+                {receiptSummary(r, text)}
               </li>
-            )}
+            ))}
           </ul>
         </section>
       )}

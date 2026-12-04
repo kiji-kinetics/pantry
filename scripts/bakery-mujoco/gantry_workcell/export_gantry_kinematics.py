@@ -44,6 +44,9 @@ JOINT_CHANNELS: dict[str, str] = {
     "oven/mbco4_fan_spin": "fanRad",
     "oven/mbco4_damper_hinge": "damperRad",
     "tray/tray_free": "tray",
+    "tray2/tray_free": "tray2",
+    "tray3/tray_free": "tray3",
+    "tray4/tray_free": "tray4",
 }
 
 ANIMATED_BODIES: set[str] = {
@@ -64,6 +67,9 @@ ANIMATED_BODIES: set[str] = {
     "oven/mbco4_fan",
     "oven/mbco4_damper",
     "tray/mbco4_tray",
+    "tray2/mbco4_tray",
+    "tray3/mbco4_tray",
+    "tray4/mbco4_tray",
 }
 
 
@@ -204,6 +210,8 @@ def extract_kinematics() -> dict[str, object]:
         "initialStowJoints": _round_list(setup["qStow"]),
         "prepTrayPos": _round_list(setup["prepTrayPos"]),
         "ovenRail2Pos": _round_list(setup["ovenRail2Pos"]),
+        "ovenRailPositions": [_round_list(p) for p in setup["ovenRailPositions"]],
+        "coolingSlotPositions": [_round_list(p) for p in setup["coolingSlotPositions"]],
         "obstacleBlockedPos": _round_list(setup["obstacleBlockedPos"]),
         "bodies": bodies,
     }

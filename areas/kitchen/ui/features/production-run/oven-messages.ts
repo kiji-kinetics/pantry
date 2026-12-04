@@ -131,8 +131,8 @@ const OVEN_MESSAGES = defineMessages({
       none: "Assumed process timings and masses. Record simulated inspection decisions when requested. These decisions do not certify food quality.",
       espresso:
         "Preheated espresso station. Orders reserve one machine, one cup and one dedicated barista. Bakery tasks use their declared process assumptions and quality checks. Yield and guided handling remain uncalibrated.",
-      gantry: (optionA1: boolean) =>
-        `Ceiling gantry workcell (${optionA1 ? "Option A1 direct ceiling rail" : "Option A2 rear-wall C-frame"}) with inverted FAIRINO FR10, Maruzen MBCO-4ME oven, and Cooling Speed Rack Slot #7. Runs live 500 Hz MuJoCo 4.0.0 physics with settled receipts.`,
+      gantry: (optionA1: boolean, trayCount: number) =>
+        `Ceiling gantry workcell (${optionA1 ? "Option A1 direct ceiling rail" : "Option A2 rear-wall C-frame"}, ${trayCount === 1 ? "1 tray · Rail #2" : `${trayCount} trays · Rails #1–#${trayCount}`}) with inverted FAIRINO FR10, Maruzen MBCO-4ME oven, and Cooling Speed Rack. Runs live 500 Hz MuJoCo 4.0.0 physics with settled receipts.`,
       pourOver: (water: number) =>
         `Prepared pour-over station with ${water} g of 93 °C kettle water and a 27 g bed. The brew reserves the FR10, the station and the kettle. The controller measures the beverage, the spent bed, the kettle water and any losses.`,
       panStaging:
@@ -271,8 +271,8 @@ const OVEN_MESSAGES = defineMessages({
       none: "工程の時間と質量は想定値です。求められたら、シミュレーションの検査の判断を記録してください。この判断は食品の品質を保証しません。",
       espresso:
         "予熱したエスプレッソのステーションです。注文ごとに、マシン1台、カップ1個、専任のバリスタ1人を確保します。ベーカリーの作業は、宣言した工程の前提と品質確認を使います。出来高と誘導の操作は、まだ校正していません。",
-      gantry: (optionA1: boolean) =>
-        `天井ガントリーワークセル（${optionA1 ? "案 A1 天井直付けレール" : "案 A2 背面壁 C フレーム"}）です。倒立型 FAIRINO FR10、マルゼン MBCO-4ME オーブン、冷却ラック7段を 500 Hz の MuJoCo 4.0.0 物理と静定レシートで実行します。`,
+      gantry: (optionA1: boolean, trayCount: number) =>
+        `天井ガントリーワークセル（${optionA1 ? "案 A1 天井直付けレール" : "案 A2 背面壁 C フレーム"}、${trayCount === 1 ? "天板1枚・段2" : `天板${trayCount}枚・段1〜${trayCount}`}）です。倒立型 FAIRINO FR10、マルゼン MBCO-4ME オーブン、冷却ラックを 500 Hz の MuJoCo 4.0.0 物理と静定レシートで実行します。`,
       pourOver: (water) =>
         `93 °C のケトルの湯 ${water} g と 27 g の粉を用意したハンドドリップのステーションです。抽出の間、FR10、ステーション、ケトルを確保します。コントローラーが、ドリンク、使った粉、ケトルの湯、ロスを測ります。`,
       panStaging:

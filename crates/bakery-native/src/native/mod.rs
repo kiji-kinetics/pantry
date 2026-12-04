@@ -14,7 +14,7 @@ mod station;
 mod transfer;
 
 pub use appliance::{ApplianceEngine, ApplianceModelState, FlexMeshSample};
-pub use gantry::{GantryControl, GantryEngine, GantryMeasurement};
+pub use gantry::{GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS, RACK_SLOT_NUMBERS};
 pub use station::{
     BodyLoad, StationBody, StationContact, StationEngine, StationModelState, StationSite,
 };

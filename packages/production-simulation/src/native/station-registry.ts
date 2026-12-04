@@ -191,6 +191,9 @@ const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
         mount: station.mount,
         mode: station.mode,
         fault: station.fault,
+        ...(station.trayCount === undefined
+          ? {}
+          : { trayCount: station.trayCount }),
       });
     },
   },

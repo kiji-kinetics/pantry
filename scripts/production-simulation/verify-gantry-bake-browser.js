@@ -1,7 +1,7 @@
 // Ceiling gantry bake browser journey (Plan 24):
-// runs the full 500 Hz MuJoCo 4.0.0 WebAssembly bake cycle on Option A1 to
-// verify both settled receipts (Oven Rail #2 and Cooling Rack Slot #7), then
-// verifies the closed-door safety interlock on Option A2.
+// runs the 1-tray bake cycle (Option A1), verifies the closed-door interlock
+// (Option A2), and completes a full 4-tray, all-rail oven shift verifying all
+// 8 settled receipts (Oven Rails #1–#4 and Cooling Rack Slots #5–#8).
 async function verifyGantryBakeBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -72,10 +72,55 @@ async function verifyGantryBakeBrowser(page) {
     throw new Error(`Expected Option A2 mount during fault: ${fault.mount}`);
   await page.screenshot({ path: "gantry-closed-door-fault.png" });
 
+  // Verify the full 4-tray, all-rail Plan 24 oven shift (8 settled receipts).
+  await page
+    .getByRole("button", { name: "Back to recipes", exact: true })
+    .click();
+  await openGantryForm(page);
+  await chooseGantrySetup(page, author, {
+    mount: "option-a1",
+    trayCount: "4",
+    mode: "full-bake-cycle",
+    fault: "none",
+  });
+  await author
+    .getByRole("button", { name: "Prepare ceiling gantry", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Start production", exact: true })
+    .click();
+
+  await page
+    .getByLabel("Execution status", { exact: true })
+    .filter({ hasText: "completed" })
+    .waitFor({ timeout: 360000 });
+  const shiftOvenReceipts = await page
+    .locator('[data-gantry-receipt="oven"]')
+    .allTextContents();
+  const shiftRackReceipts = await page
+    .locator('[data-gantry-receipt="rack"]')
+    .allTextContents();
+  if (
+    shiftOvenReceipts.length !== 4 ||
+    shiftRackReceipts.length !== 4 ||
+    !shiftOvenReceipts.every((r) => r.includes("PASS")) ||
+    !shiftRackReceipts.every((r) => r.includes("PASS"))
+  )
+    throw new Error(
+      `Expected all 8 4-tray shift receipts to pass: ${JSON.stringify({ shiftOvenReceipts, shiftRackReceipts })}`,
+    );
+  const fourTrayShift = await readGantryValues(page);
+  await page.screenshot({ path: "gantry-four-tray-shift-completed.png" });
+
   return {
     result: "passed",
     fullBake: { ...fullBake, ovenReceipt, rackReceipt },
     fault: { ...fault, status: faultStatus },
+    fourTrayShift: {
+      ...fourTrayShift,
+      ovenReceipts: shiftOvenReceipts,
+      rackReceipts: shiftRackReceipts,
+    },
   };
 }
 
@@ -97,6 +142,7 @@ async function chooseGantrySetup(page, author, setup) {
     await chooseOption(page, control, { value });
   };
   await pick("Ceiling mount", setup.mount);
+  if (setup.trayCount !== undefined) await pick("Shift batch", setup.trayCount);
   await pick("Operation", setup.mode);
   await pick("Process check", setup.fault);
 }

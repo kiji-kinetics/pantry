@@ -84,6 +84,7 @@ export type GantryStation = Readonly<{
   mount: "option-a1" | "option-a2";
   mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
   fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
+  trayCount: 1 | 2 | 3 | 4;
 }>;
 
 /** A cell world's definition as the controller pinned it to its own build. */
@@ -134,9 +135,14 @@ function isStation(definition: NativeCell): boolean {
 }
 
 export function parseGantryStation(raw: unknown): GantryStation {
-  if (!isRecord(raw) || !hasExactKeys(raw, ["mount", "mode", "fault"]))
+  if (
+    !isRecord(raw) ||
+    (!hasExactKeys(raw, ["mount", "mode", "fault"]) &&
+      !hasExactKeys(raw, ["mount", "mode", "fault", "trayCount"]))
+  )
     throw new TypeError("A ceiling gantry station names mount, mode and fault");
   const { mount, mode, fault } = raw;
+  const trayCount = raw.trayCount === undefined ? 1 : raw.trayCount;
   if (
     (mount !== "option-a1" && mount !== "option-a2") ||
     (mode !== "full-bake-cycle" &&
@@ -145,10 +151,11 @@ export function parseGantryStation(raw: unknown): GantryStation {
     (fault !== "none" &&
       fault !== "closed-door" &&
       fault !== "blocked-rack" &&
-      fault !== "lost-grip")
+      fault !== "lost-grip") ||
+    (trayCount !== 1 && trayCount !== 2 && trayCount !== 3 && trayCount !== 4)
   )
     throw new TypeError("Unsupported ceiling gantry station");
-  return { mount, mode, fault };
+  return { mount, mode, fault, trayCount };
 }
 
 /** The station a pour-over definition prepares, parsed exactly. */

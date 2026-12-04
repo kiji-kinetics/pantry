@@ -1,11 +1,23 @@
 {
   "schemaVersion": 1,
-  "sourceNativeXmlSha256": "6d20e6331a5e21d5e56948c07904b604e1c16c972c731e00dc58c60a1784ce22",
+  "sourceNativeXmlSha256": "81788989e98aa9fe964853cd5ce659e3c78fdc031e7a865036755953cf49a9c5",
   "initialStowJoints": [
     -0.4886922, -0.1396263, 2.7052603, 0.6981317, -0.6981317, 2.268928
   ],
   "prepTrayPos": [-0.64, -0.26, 0.9255],
   "ovenRail2Pos": [0.49, 0.02, 1.1155],
+  "ovenRailPositions": [
+    [0.49, 0.02, 1.0355],
+    [0.49, 0.02, 1.1155],
+    [0.49, 0.02, 1.1955],
+    [0.49, 0.02, 1.2755]
+  ],
+  "coolingSlotPositions": [
+    [1.56, 0.02, 0.9695],
+    [1.56, 0.02, 1.1145],
+    [1.56, 0.02, 1.2595],
+    [1.56, 0.02, 1.4045]
+  ],
   "obstacleBlockedPos": [1.56, 0.02, 1.3145],
   "bodies": [
     {
@@ -167,6 +179,36 @@
         "kind": "slide",
         "channel": "clampM",
         "axis": [0.0, 0.0, 1.0]
+      }
+    },
+    {
+      "node": "tray2__mbco4_tray",
+      "parent": null,
+      "pos": [-0.3, 20.0, 0.0005],
+      "quat": [1.0, 0.0, 0.0, 0.0],
+      "joint": {
+        "kind": "free",
+        "channel": "tray2"
+      }
+    },
+    {
+      "node": "tray3__mbco4_tray",
+      "parent": null,
+      "pos": [0.3, 20.0, 0.0005],
+      "quat": [1.0, 0.0, 0.0, 0.0],
+      "joint": {
+        "kind": "free",
+        "channel": "tray3"
+      }
+    },
+    {
+      "node": "tray4__mbco4_tray",
+      "parent": null,
+      "pos": [0.9, 20.0, 0.0005],
+      "quat": [1.0, 0.0, 0.0, 0.0],
+      "joint": {
+        "kind": "free",
+        "channel": "tray4"
       }
     }
   ]

@@ -330,6 +330,7 @@ export async function prepareGantryBakeRecipe(
         mount: recipe.mount,
         mode: recipe.mode,
         fault: recipe.fault,
+        trayCount: recipe.trayCount,
       },
     });
     const cell =
@@ -347,10 +348,16 @@ export async function prepareGantryBakeRecipe(
         : recipe.mode === "load-oven"
           ? "Load oven"
           : "Unload to rack";
+    const batchTag =
+      recipe.trayCount === 1
+        ? ""
+        : recipe.trayCount === 4
+          ? " · 4-tray shift"
+          : ` · ${recipe.trayCount} trays`;
     const faultTag = recipe.fault === "none" ? "" : ` · ${recipe.fault}`;
     return ok({
       kind: "native-recipe",
-      name: `Ceiling gantry · ${mountTag} · ${modeTag}${faultTag}`,
+      name: `Ceiling gantry · ${mountTag} · ${modeTag}${batchTag}${faultTag}`,
       scenario: await compileGantryBake(recipe, native.value),
       cell,
     });

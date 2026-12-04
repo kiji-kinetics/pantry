@@ -18,26 +18,33 @@ const MESSAGES = defineMessages({
     frame: {
       label: "Ceiling gantry bake",
       notes: [
-        "Inverted FAIRINO FR10 on an overhead X-rail transfers 400 × 300 mm baking trays between the prep cradle, Maruzen MBCO-4ME Oven Rail #2, and Cooling Speed Rack Slot #7.",
-        "Runs live 500 Hz MuJoCo 4.0.0 physics in WebAssembly with freejoint tray dynamics, door interlocks, and post-release settled receipts.",
+        "Inverted FAIRINO FR10 on an overhead X-rail transfers 1–4 baking trays (400 × 300 mm) between the prep cradle, Maruzen MBCO-4ME Oven Rails #1–#4, and Cooling Speed Rack Slots #5–#8.",
+        "Runs live 500 Hz MuJoCo 4.0.0 physics in WebAssembly with independent freejoint tray dynamics, door interlocks, and per-rail settled receipts.",
       ],
       prepare: "Prepare ceiling gantry",
     } as AuthorText,
     mountLabel: "Ceiling mount ",
+    batchLabel: "Shift batch ",
     modeLabel: "Operation ",
     mounts: {
       a1: "Option A1 · Direct ceiling rail (0 pillars)",
       a2: "Option A2 · Hidden rear-wall C-frame (lease fallback)",
     },
+    batches: {
+      one: "1 tray · Oven Rail #2 → Cooling Rack Slot #7",
+      two: "2 trays · Oven Rails #1–#2 → Rack Slots #6–#7",
+      three: "3 trays · Oven Rails #1–#3 → Rack Slots #5–#7",
+      four: "4-tray full oven shift · All 4 rails → Rack Slots #5–#8",
+    },
     modes: {
-      full: "Full bake cycle (Prep → Oven Rail #2 → Bake → Cooling Rack #7)",
-      load: "Load oven only (Prep table → Oven Rail #2)",
-      unload: "Unload to cooling rack (Oven Rail #2 → Rack Slot #7)",
+      full: "Full bake cycle (Prep → Oven → Bake → Cooling Rack)",
+      load: "Load oven only (Prep table → Oven rails)",
+      unload: "Unload to cooling rack (Oven rails → Cooling rack)",
     },
     faults: {
-      none: "Nominal bake (verify settled receipts)",
+      none: "Nominal bake (verify all settled receipts)",
       closedDoor: "Closed oven door (safety interlock check)",
-      blockedRack: "Blocked Cooling Rack Slot #7 (obstacle)",
+      blockedRack: "Blocked Cooling Rack slot (obstacle)",
       lostGrip: "Lost clamp grip during rail transit",
     },
     preparing: "Preparing the ceiling gantry MuJoCo cell…",
@@ -46,26 +53,33 @@ const MESSAGES = defineMessages({
     frame: {
       label: "天井ガントリー焼成",
       notes: [
-        "天井 X レールの倒立型 FAIRINO FR10 が、400 × 300 mm の天板を準備台、マルゼン MBCO-4ME オーブン段2、冷却ラック7段の間で移載します。",
-        "WebAssembly 上で 500 Hz の MuJoCo 4.0.0 物理を実行し、自由関節の天板挙動、扉インターロック、解放後の静定レシートを検証します。",
+        "天井 X レールの倒立型 FAIRINO FR10 が、1〜4枚の天板（400 × 300 mm）を準備台、マルゼン MBCO-4ME オーブン段1〜4、冷却ラック5〜8段の間で移載します。",
+        "WebAssembly 上で 500 Hz の MuJoCo 4.0.0 物理を実行し、独立した自由関節の天板挙動、扉インターロック、各段の静定レシートを検証します。",
       ],
       prepare: "天井ガントリーを準備",
     },
     mountLabel: "天井マウント ",
+    batchLabel: "焼成バッチ ",
     modeLabel: "運転モード ",
     mounts: {
       a1: "案 A1 · 天井直付けレール（支柱なし）",
       a2: "案 A2 · 背面壁 C フレーム（賃貸向け）",
     },
+    batches: {
+      one: "1枚 · オーブン段2 → 冷却ラック7段",
+      two: "2枚 · オーブン段1〜2 → 冷却ラック6〜7段",
+      three: "3枚 · オーブン段1〜3 → 冷却ラック5〜7段",
+      four: "4枚フル焼成シフト · 全4段 → 冷却ラック5〜8段",
+    },
     modes: {
-      full: "全工程サイクル（準備台 → オーブン段2 → 焼成 → 冷却ラック7段）",
-      load: "オーブン投入のみ（準備台 → オーブン段2）",
-      unload: "冷却ラックへ取出のみ（オーブン段2 → ラック7段）",
+      full: "全工程サイクル（準備台 → オーブン → 焼成 → 冷却ラック）",
+      load: "オーブン投入のみ（準備台 → オーブン各段）",
+      unload: "冷却ラックへ取出のみ（オーブン各段 → 冷却ラック）",
     },
     faults: {
-      none: "通常焼成（静定レシートを検証）",
+      none: "通常焼成（全静定レシートを検証）",
       closedDoor: "オーブン扉が閉じたまま（安全インターロック確認）",
-      blockedRack: "冷却ラック7段に障害物あり",
+      blockedRack: "冷却ラックの投入段に障害物あり",
       lostGrip: "レール搬送中にクランプの把持を喪失",
     },
     preparing: "天井ガントリーの MuJoCo セルを準備しています…",
@@ -77,6 +91,7 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
   const m = useMessages(MESSAGES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   const [mount, setMount] = useState<GantryStation["mount"]>("option-a1");
+  const [trayCount, setTrayCount] = useState<GantryStation["trayCount"]>(1);
   const [mode, setMode] = useState<GantryStation["mode"]>("full-bake-cycle");
   const [fault, setFault] = useState<GantryStation["fault"]>("none");
   const [busy, setBusy] = useState(false);
@@ -100,6 +115,7 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
       mount,
       mode,
       fault,
+      trayCount,
     });
     if (!active.current) return;
     setBusy(false);
@@ -124,6 +140,22 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
         value={mount}
         choose={(value) => {
           if (value === "option-a1" || value === "option-a2") setMount(value);
+        }}
+      />
+      <RecipeChoice
+        label={m.batchLabel}
+        items={[
+          { value: "1", label: m.batches.one },
+          { value: "2", label: m.batches.two },
+          { value: "3", label: m.batches.three },
+          { value: "4", label: m.batches.four },
+        ]}
+        value={String(trayCount)}
+        choose={(value) => {
+          if (value === "1") setTrayCount(1);
+          else if (value === "2") setTrayCount(2);
+          else if (value === "3") setTrayCount(3);
+          else if (value === "4") setTrayCount(4);
         }}
       />
       <RecipeChoice

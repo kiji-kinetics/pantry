@@ -22,7 +22,14 @@ test("gantry-kinematics.generated.json evaluates exact FR10 and oven FK poses", 
   const railX = 0.69;
   const clampM = 0.032;
   const doorRad = Math.PI / 2;
-  const tray = [0.49, 0.02, 1.1155, 1, 0, 0, 0];
+  const tray = [0.49, 0.02, 1.0355, 1, 0, 0, 0];
+  const tray2 = [0.49, 0.02, 1.1155, 1, 0, 0, 0];
+  const tray3 = [0.49, 0.02, 1.1955, 1, 0, 0, 0];
+  const tray4 = [0.49, 0.02, 1.2755, 1, 0, 0, 0];
+
+  assert.equal(kinematics.bodies.length, 20);
+  assert.equal(kinematics.ovenRailPositions.length, 4);
+  assert.equal(kinematics.coolingSlotPositions.length, 4);
 
   rig.evaluate({
     scalars: {
@@ -38,7 +45,7 @@ test("gantry-kinematics.generated.json evaluates exact FR10 and oven FK poses", 
       fanRad: 0.5,
       damperRad: 0.25,
     },
-    poses: { tray },
+    poses: { tray, tray2, tray3, tray4 },
   });
 
   // Carriage translates along +X from [0, -0.84, 2.38].
@@ -85,6 +92,18 @@ test("gantry-kinematics.generated.json evaluates exact FR10 and oven FK poses", 
     });
   }
   rig.applyTo(applied);
-  assert.deepEqual(applied.get("tray__mbco4_tray").rec.p, [0.49, 0.02, 1.1155]);
+  assert.deepEqual(applied.get("tray__mbco4_tray").rec.p, [0.49, 0.02, 1.0355]);
   assert.deepEqual(applied.get("tray__mbco4_tray").rec.q, [0, 0, 0, 1]);
+  assert.deepEqual(
+    applied.get("tray2__mbco4_tray").rec.p,
+    [0.49, 0.02, 1.1155],
+  );
+  assert.deepEqual(
+    applied.get("tray3__mbco4_tray").rec.p,
+    [0.49, 0.02, 1.1955],
+  );
+  assert.deepEqual(
+    applied.get("tray4__mbco4_tray").rec.p,
+    [0.49, 0.02, 1.2755],
+  );
 });
