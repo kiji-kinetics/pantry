@@ -9,6 +9,10 @@ import type {
   SoldOutMarkRequest,
   SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import type {
+  OrderAheadPatch,
+  OrderAheadToolRead,
+} from "@kiji-kinetics/area-cafe-contract/server/order-ahead-commands";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   defineToolFamily,
@@ -44,6 +48,11 @@ export type CafeToolServices = {
   readonly advanceOrderQueue: OrderQueueAdvanceTool;
   readonly readSoldOut: SoldOutReadTool;
   readonly markSoldOut: SoldOutMarkTool;
+  readonly readOrderAhead: () => Promise<OrderAheadToolRead>;
+  readonly setOrderAhead: (
+    patch: OrderAheadPatch,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
   /** Stages items in the basket of Café › Register on the person's screen. */
   readonly executeRegisterViewCommand?: PageViewExecute;
 };

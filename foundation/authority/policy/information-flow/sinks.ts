@@ -333,6 +333,7 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceWorkflowCanvasMove,
   CAPABILITY_KEYS.commerceOrderQueueAdvance,
   CAPABILITY_KEYS.commerceSoldOutMark,
+  CAPABILITY_KEYS.commerceOrderAheadManage,
   CAPABILITY_KEYS.commerceRecipeSave,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,

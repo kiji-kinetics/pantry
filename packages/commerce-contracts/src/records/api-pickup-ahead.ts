@@ -147,6 +147,9 @@ const commercePickupTimesV1Schema = ReadonlyStrictObject({
 });
 export type CommercePickupTimesV1 = Static<typeof commercePickupTimesV1Schema>;
 
+export const parseCommercePickupAheadPolicyV1 = wireRecordParser(
+  pickupAheadPolicySchema,
+);
 export const parseCommerceStorefrontPickupAheadV1 = wireRecordParser(
   commerceStorefrontPickupAheadV1Schema,
 );

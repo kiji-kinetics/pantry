@@ -63,6 +63,7 @@ export { PantryMark } from "./pantry-mark";
 export { KijiIcon, KijiMark, type KijiMarkProps } from "./kiji-mark";
 export { Popover } from "./popover";
 export { Select } from "./select";
+export { SelectField } from "./select-field";
 export { GrainField } from "./grain-field";
 export { type GrainFieldName } from "./grain-field-data";
 export { GrainFieldSelect } from "./grain-field-select";

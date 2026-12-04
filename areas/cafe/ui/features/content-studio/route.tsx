@@ -26,6 +26,7 @@ import {
   type DraftPresenceView,
 } from "@kiji-kinetics/collaboration/portal/draft-presence";
 import { MenuDraftClient, type MenuDraftView } from "./menu-client";
+import { OrderAheadPanel } from "./order-ahead-panel";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
 import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
@@ -437,6 +438,10 @@ function MenuDraftEditor(
       canPublish={view.kind === "synced" && !readOnly && view.draft.items.length > 0}
       onPublish={publishCafeMenu.bind(null, props.organisationId, view.draft, setPublication, setOptions)}
     />
+    {options.kind === "ready" ? <OrderAheadPanel
+      organisationId={props.organisationId}
+      publication={JSON.stringify([options.published?.revision ?? 0, options.hours])}
+    /> : null}
     {options.kind === "ready" && options.shopName !== null ? <ShopNamePanel
       organisationId={props.organisationId}
       address={options.shopName}

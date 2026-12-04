@@ -392,6 +392,20 @@ export const menusArea: DemoArea = ({ path, ...request }) => {
         shopUrl: ORDER_URL,
         shopName: { name: "demo", prefix: "https://", suffix: ".example" },
       });
+    case "/commerce/order-ahead":
+      return ok({
+        revision: 1,
+        policy: {
+          state: "on",
+          daysAhead: 2,
+          slotMinutes: 15,
+          slotCapacity: 6,
+          cutoff: "18:00",
+          pausedUntil: null,
+        },
+        timeZone: "Asia/Tokyo",
+        paused: false,
+      });
     default: {
       const board = /^\/menu-boards\/([^/]+)\/(picture|comments)$/u.exec(path);
       if (board?.[2] === "comments") return ok({ threads: [] });

@@ -440,7 +440,10 @@ export {
   parsePlaceBuyerStoredValueCheckoutCommand,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "./storefront-client.ts";
-export type { CommercePickupTimesV1 } from "./storefront-settings.ts";
+export type {
+  CommercePickupAheadPolicyV1,
+  CommercePickupTimesV1,
+} from "./storefront-settings.ts";
 export {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,
   isCommerceInternationalShippingCountry,

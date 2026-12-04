@@ -19,6 +19,7 @@ import {
   parseCommercePickupTimesV1,
   parseCommerceStorefrontPickupAheadChangeV1,
   parseCommerceStorefrontPickupAheadV1,
+  type CommercePickupAheadPolicyV1,
   type CommercePickupTimesV1,
   type CommerceStorefrontPickupAheadChangeV1,
   type CommerceStorefrontPickupAheadV1,
@@ -29,6 +30,7 @@ import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import { requireText } from "./wire-readers.ts";
 
 export type {
+  CommercePickupAheadPolicyV1,
   CommercePickupTimesV1,
   CommerceStorefrontPickupAheadChangeV1,
   CommerceStorefrontPickupAheadV1,

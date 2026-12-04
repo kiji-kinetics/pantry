@@ -175,6 +175,11 @@ const LOCATIONS = [
 </label>;
 ```
 
+`SelectField` is that label with one `Select` for a fixed list of values:
+`label`, `items`, `value`, `onChange` and an optional `className` for the
+label. Use it for a form field with a dropdown, so that a page does not repeat
+the parts.
+
 - Pass `items` to `Select.Root`. Without it, `Select.Value` shows the raw
   value.
 - `Select.Root` takes the value props: `value`, `defaultValue`,

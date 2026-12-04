@@ -1,5 +1,5 @@
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
-import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { ProductThumb, SelectField } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
   HAND_BAKE_FRESH_MS,
@@ -21,7 +21,6 @@ import {
   ViewTabs,
   type CrmColumn,
 } from "@kiji-kinetics/ui/index";
-import { Select } from "@kiji-kinetics/ui/select";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
@@ -487,7 +486,8 @@ function LevelDrawer(
         {mayEdit ? (
           <>
             {existing === null ? (
-              <FormSelect
+              <SelectField
+                className="bakes-field"
                 label={words.product}
                 items={productItems}
                 value={form.inventoryItemId}
@@ -511,7 +511,8 @@ function LevelDrawer(
               />
             </label>
             {mayChooseRobots ? (
-              <FormSelect
+              <SelectField
+                className="bakes-field"
                 label={words.bakedBy}
                 items={bakers}
                 value={form.baker}
@@ -523,13 +524,15 @@ function LevelDrawer(
             ) : null}
             {byRobots ? (
               <>
-                <FormSelect
+                <SelectField
+                  className="bakes-field"
                   label={words.workflow}
                   items={workflowItems}
                   value={form.workflowId}
                   onChange={set("workflowId")}
                 />
-                <FormSelect
+                <SelectField
+                  className="bakes-field"
                   label={words.location}
                   items={locationItems}
                   value={form.kitchenLocation}
@@ -557,37 +560,6 @@ function LevelDrawer(
         )}
       </div>
     </SideDrawer>
-  );
-}
-
-function FormSelect(
-  props: Readonly<{
-    label: string;
-    items: readonly Readonly<{ value: string; label: string }>[];
-    value: string;
-    onChange: (value: string | null) => void;
-  }>,
-): React.ReactNode {
-  return (
-    <label className="bakes-field">
-      {props.label}
-      <Select.Root
-        items={props.items}
-        value={props.value}
-        onValueChange={props.onChange}
-      >
-        <Select.Trigger>
-          <Select.Value />
-        </Select.Trigger>
-        <Select.Popup>
-          {props.items.map((item) => (
-            <Select.Item key={item.value} value={item.value}>
-              {item.label}
-            </Select.Item>
-          ))}
-        </Select.Popup>
-      </Select.Root>
-    </label>
   );
 }
 

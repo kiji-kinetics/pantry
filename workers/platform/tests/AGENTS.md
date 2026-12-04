@@ -217,6 +217,12 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   `e2e/chat-agent-order-queue-recovery.test.ts` loses the Session Actor after a
   hand-over: the receipt answers the repeated call. A person who loses the staff
   role during a turn moves nothing.
+- `e2e/order-ahead.test.ts` follows order ahead (Plan 104): an owner turns it
+  on from the Menu items sheet, and the buyer API takes two orders for one slot
+  of tomorrow and refuses the third. An operator pauses and cannot change a
+  setting, and a viewer is refused. The Portal chat agent reads tomorrow's
+  product totals, pauses after one prompt and changes one setting, with one
+  receipt for each change. The artifact is `output/plan-104/order-ahead.json`.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and

@@ -32,6 +32,7 @@ export const CAPABILITY_KEYS = {
   commerceProductionPlanEdit: "commerce.production_plan.edit",
   commerceOrderQueueAdvance: "commerce.order_queue.advance",
   commerceSoldOutMark: "commerce.sold_out.mark",
+  commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
@@ -358,6 +359,16 @@ const CAPABILITY_SEEDS = {
     label: "Mark menu items sold out today",
     description:
       "Mark a menu item sold out until the shop's next midnight, or clear the mark, as staff do on the order queue page. Only for a person who may do this on the page.",
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceOrderAheadManage]: {
+    label: "Change the order-ahead settings",
+    description:
+      "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.",
     category: "commerce",
     risk: "external_effect",
     target: "platform",

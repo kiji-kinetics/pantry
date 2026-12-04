@@ -1,8 +1,9 @@
 # Plan 104 — Order ahead and pick up, with "my usual"
 
-Status: started on 4 December 2026, on branch `plan-104-order-ahead`. The file paths are
-those of `origin/dev` `38920b516`. The owner asked for the build on the same day, through
-the market research session. Each decision below has a default, and the build uses it.
+Status: phases 1 and 2 are built on branch `plan-104-order-ahead` (4 December 2026), from
+`origin/dev` `38920b516`. Nothing is pushed, released or deployed. The owner asked for the
+build on the same day, through the market research session. Each decision below has a
+default, and the build uses it.
 
 Owner: Commerce (the engine rules) and Café (the order page settings and the agent tools).
 
@@ -17,7 +18,8 @@ shop pays the card fee only.
 - The engine accepts a chosen pickup time: `pickupAt` of
   `commerce.create-buyer-pickup-checkout.v1`. It checks only the lead time of the
   storefront (`readyLeadTimeSeconds`) and a limit of 60 days
-  (`commerce-authority/checkout-planning.ts`). The refresh command cannot change the time.
+  (`commerce-authority/checkout-planning.ts`). Before this plan, the refresh command could
+  not change the time.
 - The order page (`apps/storefront`) sends no `pickupAt`. It has no control for a time.
 - The order queue already knows a chosen time: "For 15:00", a place in the queue 15
   minutes before it, and "late" only after it (CAFE-01).
@@ -51,14 +53,14 @@ The engine owns the rule. The order page, an agent and an API key get the same a
 A new record beside the storefront, `storefront_pickup_ahead`, holds the policy. A change
 does not end the sessions of the buyers in the shop (as `storefront_site_origin`).
 
-| Field          | Values                           | Default |
-| -------------- | -------------------------------- | ------- |
-| `state`        | `off`, `on`                      | `off`   |
-| `daysAhead`    | 0 to 14 days after today         | 2       |
-| `slotMinutes`  | 5, 10, 15, 20, 30, 60            | 15      |
-| `slotCapacity` | no limit, or 1 to 500 orders     | none    |
-| `cutoff`       | none, or a time of the day       | 18:00   |
-| `pausedUntil`  | none, or an instant              | none    |
+| Field          | Values                       | Default |
+| -------------- | ---------------------------- | ------- |
+| `state`        | `off`, `on`                  | `off`   |
+| `daysAhead`    | 0 to 14 days after today     | 2       |
+| `slotMinutes`  | 5, 10, 15, 20, 30, 60        | 15      |
+| `slotCapacity` | no limit, or 1 to 500 orders | none    |
+| `cutoff`       | none, or a time of the day   | 18:00   |
+| `pausedUntil`  | none, or an instant          | none    |
 
 With the policy `on`, a chosen time is correct when all of these are true:
 
@@ -83,6 +85,9 @@ Other changes of the engine:
 - `GET …/storefronts/:s/pickup-times` gives the buyer the days and the slots, each `open`
   or `full`, with the time zone of the shop.
 - `GET` and `PUT …/admin/…/storefronts/:s/pickup-ahead` read and set the policy.
+- A quote refresh can name a new `pickupAt`, or `null` for "as soon as possible". With no
+  `pickupAt` it keeps the time of the checkout. So a buyer changes the time in the order
+  drawer with no new checkout.
 
 ### The order page
 
@@ -99,9 +104,12 @@ Other changes of the engine:
 ### The Portal and the agent
 
 - The Menu items sheet gets **Order ahead**, under the serving hours: on or off, days
-  ahead, slot length, orders in a slot, cut-off, and **Pause for today**. An admin
-  saves. English and Japanese (Plan 101).
-- `GET` and `PUT /v1/control/organisations/:id/commerce/order-ahead`.
+  ahead, slot length, orders in a slot, cut-off, and **Pause for today**. An admin or
+  an owner saves the settings. A pause is a step of the day, as "sold out today" is, so
+  an operator can pause and end the pause. English and Japanese (Plan 101).
+- `GET` and `PUT /v1/control/organisations/:id/commerce/order-ahead`. The `PUT` body names
+  the settings that change, and the revision that the sheet showed. The page and the
+  agent run the same command (`areas/cafe/contract/server/order-ahead-commands.ts`).
 - Tools of the Café family: `order_ahead_read` gives the policy and the orders for a
   chosen time of each day, with the total of each product. `order_ahead_set` changes the
   policy or pauses it for today, with a receipt. It needs the new capability
@@ -111,11 +119,11 @@ Other changes of the engine:
 
 ## Cost for one shop for 30 days
 
-| Item                     | Per 30 days                         | Cost |
-| ------------------------ | ----------------------------------- | ---- |
-| A shop with the policy off | Nothing reads or writes           | $0   |
-| A change of the policy   | One row for each change             | ~$0  |
-| A buyer who opens the page | One more read of the engine       | ~$0  |
+| Item                       | Per 30 days                 | Cost |
+| -------------------------- | --------------------------- | ---- |
+| A shop with the policy off | Nothing reads or writes     | $0   |
+| A change of the policy     | One row for each change     | ~$0  |
+| A buyer who opens the page | One more read of the engine | ~$0  |
 
 The plan adds no cron, no alarm, no poll and no queue message.
 
@@ -137,10 +145,14 @@ The plan adds no cron, no alarm, no poll and no queue message.
   order for Monday 08:00 and pay. The third gets "full". A sold-out product of today is
   on sale for Monday. A pause refuses each later time. The artifact is the offered times
   and the queue as JSON.
-- **Platform journey**: an admin sets the policy, a viewer is refused, and the chat agent
-  reads tomorrow's totals and pauses order ahead for the person who has the right.
-- **Browser journey**: a buyer chooses a time and pays, then orders "my usual" with one
-  tap.
+- **Platform journey** (`workers/platform/tests/e2e/order-ahead.test.ts`): an owner turns
+  order ahead on, and the buyer API takes two orders for one slot of tomorrow and refuses
+  the third. An operator pauses and cannot change a setting, and a viewer is refused. The
+  chat agent reads tomorrow's product totals, pauses after one prompt and changes one
+  setting, with one receipt for each change. The artifact is
+  `output/plan-104/order-ahead.json`.
+- **Browser journey** (`services/commerce/tests/browser/order-ahead.browser.ts`, Chromium
+  and WebKit): a buyer chooses a time and pays, then orders "my usual" with one tap.
 
 ## Decisions for the owner
 
@@ -163,6 +175,9 @@ The plan adds no cron, no alarm, no poll and no queue message.
 
 - A connected online payment account for the shop.
 - The engine release (`pantry-commerce`), then the shop page (`kiji-shop`), then the
-  Platform with the capability backfill.
+  Platform. Before the Platform release, apply
+  `node scripts/capability-policy-backfill-sql.mjs` to each regional database, for the new
+  capability `commerce.order_ahead.manage`. The plan changes no D1 baseline of the
+  Platform.
 - Numbers to read: the share of orders with a chosen time, the visits in a month of the
   buyers who order ahead, the orders that nobody collects, and the waste of those products.

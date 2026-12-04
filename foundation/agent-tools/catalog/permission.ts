@@ -88,6 +88,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.commerceSoldOutMark)
         ? ` When the work marks a menu item sold out today, ask for ${CAPABILITY_KEYS.commerceSoldOutMark} and name "product".`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.commerceOrderAheadManage)
+        ? ` When the work changes or pauses the shop's order-ahead settings, ask for ${CAPABILITY_KEYS.commerceOrderAheadManage}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.commerceRecipeSave)
         ? ` When the work adds or edits a recipe, ask for ${CAPABILITY_KEYS.commerceRecipeSave}.`
         : "") +

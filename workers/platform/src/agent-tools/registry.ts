@@ -26,6 +26,10 @@ import {
   soldOutMark,
   soldOutRead,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-queue";
+import {
+  orderAheadRead,
+  orderAheadSet,
+} from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
 import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
 import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
 import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
@@ -230,6 +234,8 @@ export const TOOLS = [
   bakeRunPause,
   handBakeProposal,
   kitchenScheduleRun,
+  orderAheadRead,
+  orderAheadSet,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

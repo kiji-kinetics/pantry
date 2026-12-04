@@ -319,6 +319,27 @@ checkout refuses it (`checkout.soldOut`), and the mark ends at the next midnight
 time zone of the device. The stock count and the price do not change. A stale merchant
 revision costs a repeat, at most 4 tries (`MARK_ATTEMPT_LIMIT`).
 
+### Order ahead
+
+The Menu items sheet has **Order ahead** (Plan 104): the shop takes an order for a pickup
+time that the buyer chooses. The settings are on or off, how far ahead (today to 14
+days), the length of a time slot, the orders that one slot takes, and the time when the
+orders for the next day close. The serving hours of the café menu are the pickup hours,
+so a menu with no hours offers no later time. The commerce engine keeps the policy and
+decides each time (COM-02): the order page, an agent and an API key get the same answer.
+
+- An owner or an admin saves the settings. The save names the revision that the sheet
+  showed, and a later revision refuses it (`order_ahead_changed`, 409). The engine
+  refuses values that it cannot offer (`order_ahead_invalid`, 422).
+- **Pause for today** stops every order for a chosen time until the next midnight on the
+  clock of the serving hours, and **Take orders again** ends the pause. A pause is a
+  step of the day, as "sold out today" is, so an operator can do it. With no serving
+  hours the pause is refused (`order_ahead_no_hours`). The buyer still orders for now.
+- A change that changes nothing writes nothing, and its revision stays.
+- The order page shows **Pickup time** in the order drawer and "Order my usual" for a
+  buyer whose phone holds a last order. The order queue shows a chosen time as "For
+  15:00".
+
 ### Prices and deals
 
 A board never changes a price. A new price or a deal is the governed action
@@ -353,7 +374,8 @@ names (COM-02).
 ### Agents
 
 The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
-`agent-tools/commerce/order-queue.ts` and `agent-tools/commerce/proposals.ts`. A turn
+`agent-tools/commerce/order-queue.ts`, `agent-tools/commerce/order-ahead.ts` and
+`agent-tools/commerce/proposals.ts`. A turn
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
@@ -373,6 +395,8 @@ who asked.
 | `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context` | Read     | The open pickups, or the menu items and their marks                                                                                                                             |
 | `order_queue_advance`               | `commerce.order_queue.advance`  | Receipt  | `start`, `ready` or `hand_over`                                                                                                                                                 |
 | `sold_out_mark`                     | `commerce.sold_out.mark`        | Receipt  | Marks or clears one item; the agent gives the IANA time zone                                                                                                                    |
+| `order_ahead_read`                  | `commerce.entity_plane.context` | Read     | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                   |
+| `order_ahead_set`                   | `commerce.order_ahead.manage`   | Receipt  | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                             |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
   `menu_board_text_changed` with the current text. A new element takes its ID from the
@@ -435,6 +459,7 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET commerce/order-queue`; `POST …/order-queue/:fulfillmentId/advance`           | Operator                       | The open pickups; one move                                |
 | `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                             |
 | `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                   |
+| `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume    |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
 | `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days   |
 
@@ -451,7 +476,8 @@ Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
 The capabilities are in `foundation/authority/authorization/capability-catalogue.ts`:
 `commerce.menu_draft.read`, `commerce.menu_draft.edit`, `commerce.order_queue.advance`,
-`commerce.sold_out.mark`, `commerce.action.propose` and `commerce.entity_plane.context`.
+`commerce.sold_out.mark`, `commerce.order_ahead.manage`, `commerce.action.propose` and
+`commerce.entity_plane.context`.
 
 ## Rules and limits
 
@@ -466,6 +492,8 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Add a library image                                           | No     | Yes      | Yes               | No; `add_image` places a library image                                                          |
 | Delete a library image                                        | No     | No       | Yes               | No                                                                                              |
 | Move an order, mark sold out                                  | No     | Yes      | Yes               | Receipt tools, as an operator or higher                                                         |
+| Pause order ahead for today, or end the pause                 | No     | Yes      | Yes               | `order_ahead_set`, as an operator or higher                                                     |
+| Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, if the person is an admin or owner                                           |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
 | Limit                                                                                                               | Value                     | Constant                                                     |
@@ -562,7 +590,7 @@ comments and the releases, and no person asked for that.
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-ahead.test.ts`,
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
