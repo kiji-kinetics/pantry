@@ -39,6 +39,7 @@ const SUNDAY_0900 = "2026-08-16T00:00:00.000Z";
 const MONDAY_0800 = "2026-08-16T23:00:00.000Z";
 const MONDAY_0805 = "2026-08-16T23:05:00.000Z";
 const MONDAY_0815 = "2026-08-16T23:15:00.000Z";
+const MONDAY_0830 = "2026-08-16T23:30:00.000Z";
 const MONDAY_1800 = "2026-08-17T09:00:00.000Z";
 const TWO_IN_A_SLOT: CommercePickupAheadPolicyV1 = {
   state: "on",
@@ -173,7 +174,7 @@ async function orderAheadJourney(): Promise<void> {
     expect(afterOrders).toEqual([
       { at: MONDAY_0800, state: "full" },
       { at: MONDAY_0815, state: "open" },
-      { at: "2026-08-16T23:30:00.000Z", state: "open" },
+      { at: MONDAY_0830, state: "open" },
     ]);
 
     // The kitchen sees each order with the time that its buyer chose.
@@ -229,6 +230,22 @@ async function orderAheadJourney(): Promise<void> {
     expect(saturday.days[0]?.slots[0]?.at).toBe("2026-08-15T01:15:00.000Z");
     expect(await orderFor("ivy_now", undefined)).toBe("paid");
 
+    // A buyer reviews an order for now, then moves it to Monday 08:30.
+    const kai = await Buyer.start(buyer, "kai_moves");
+    const forNow = await kai.tryQuote([LATTE]);
+    if (forNow.kind === "refused") throw new Error("kai has no quote");
+    const moved = await kai.refresh(forNow.checkout, [LATTE], MONDAY_0830);
+    const changedTime = {
+      before: forNow.checkout.quote.pickup.readyAt,
+      after: moved.quote.pickup.readyAt,
+      paid: await kai.pay(moved).then(() => "paid"),
+    };
+    expect(changedTime).toEqual({
+      before: "2026-08-15T01:15:00.000Z",
+      after: MONDAY_0830,
+      paid: "paid",
+    });
+
     // With the policy off, the lead time is the only rule, as before.
     await setPolicy({ ...TWO_IN_A_SLOT, state: "off" });
     const off = {
@@ -256,6 +273,7 @@ async function orderAheadJourney(): Promise<void> {
       stale: stale.outcome,
       paused,
       saturdayDays: saturday.days.map((day) => day.date),
+      changedTime,
       off,
     });
   } finally {

@@ -12,6 +12,7 @@ import {
   shippingCheckoutError,
 } from "./checkout-errors.ts";
 import type { StorefrontApp } from "./storefront.tsx";
+import { pickupTimeError } from "./order-ahead.tsx";
 import type {
   BuyerContext,
   BuyerOrderAccess,
@@ -78,9 +79,25 @@ export const storefrontCheckoutFlow = {
         checkoutRevision: current.quote.revision,
         quoteDigest: current.quote.quote.quoteDigest,
         lines: cafeCheckoutLines(current.context.basket, selection.value),
+        // The page names the time only when it knows what the shop offers;
+        // else the quote keeps the time that it has.
+        ...(this.pickupTimes?.state === "open"
+          ? { pickupAt: this.heldPickupAt(current.context) ?? null }
+          : {}),
       },
     );
     if (!result.ok) {
+      const refusedTime = pickupTimeError(result.error, this.cafeLanguage);
+      if (refusedTime !== undefined) {
+        // Back to the menu, where the buyer chooses another time.
+        this.setState({
+          kind: "catalog",
+          context: current.context,
+          continuation: { kind: "pickup", quote: current.quote },
+          feedback: { kind: "error", message: refusedTime },
+        });
+        return;
+      }
       if (isQuoteExpiredError(result.error)) {
         this.setState({
           ...current,
@@ -240,6 +257,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
+    const pickupAt = this.heldPickupAt(prepared.context);
     const result = await this.client.createPickupCheckout(
       config.merchantId,
       config.storefrontId,
@@ -256,16 +274,20 @@ export const storefrontCheckoutFlow = {
             buyerContactPolicy(prepared.context.session),
           ),
         },
+        ...(pickupAt === undefined ? {} : { pickupAt }),
       },
     );
     if (!result.ok) {
+      // The catalog state reads the pickup times again, so a full slot shows.
       this.setState({
         kind: "catalog",
         context: prepared.context,
         continuation: { kind: "new" },
         feedback: {
           kind: "error",
-          message: buyerClientError(result.error),
+          message:
+            pickupTimeError(result.error, this.cafeLanguage) ??
+            buyerClientError(result.error),
         },
       });
       return;

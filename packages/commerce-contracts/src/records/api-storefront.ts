@@ -117,6 +117,11 @@ const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
   lines: buyerLines,
+  /**
+   * A new pickup time; null: as soon as possible. Absent: the quote keeps
+   * the time that it has.
+   */
+  pickupAt: Type.Optional(Type.Union([utcTimestampSchema, Type.Null()])),
 });
 
 const placeBuyerStoredValueCheckoutCommandSchema = ReadonlyStrictObject({

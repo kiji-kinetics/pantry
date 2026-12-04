@@ -6,6 +6,14 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { OrderMenu, type OrderMenuSection } from "./order-menu.tsx";
+import {
+  PickupTimeField,
+  UsualBar,
+  nextFreePickupTime,
+  orderForLaterStatus,
+  shopServesNow,
+  usualLines,
+} from "./order-ahead.tsx";
 import { CartDrawer } from "./shop-parts.tsx";
 import {
   PatisserieMenu,
@@ -91,7 +99,12 @@ export const storefrontCatalogViews = {
         ? state.context.basket
         : initialCafeBasket();
     const hasItems = cafeBasketHasItems(basket);
-    const copy = cafeInterfaceCopy(this.cafeLanguage);
+    const servingNow = shopServesNow(state.context.catalog.menus);
+    const openCopy = cafeInterfaceCopy(this.cafeLanguage);
+    // A shop that serves later says so in the place of "Open for pickup".
+    const copy = servingNow
+      ? openCopy
+      : { ...openCopy, pickupOpen: orderForLaterStatus(this.cafeLanguage) };
     const contactPolicy = buyerContactPolicy(state.context.session);
     const shopName = config.showcase
       ? config.name
@@ -99,6 +112,24 @@ export const storefrontCatalogViews = {
           .merchantDisplayName;
     // A shop's own pages open the cart as a drawer; the Nuki demo has a column.
     const cartDrawer = config.presentation !== "nuki";
+    // "My usual": only for an empty order that has no quote yet.
+    const usual =
+      selection.ok &&
+      !hasItems &&
+      this.usual !== undefined &&
+      state.continuation.kind === "new" &&
+      (servingNow || nextFreePickupTime(this.pickupTimes) !== undefined)
+        ? usualLines(this.usual, selection.value, this.cafeLanguage)
+        : undefined;
+    const usualBar =
+      usual === undefined ? null : (
+        <UsualBar
+          lines={usual}
+          language={this.cafeLanguage}
+          onOrder={this.orderUsual}
+          onForget={this.forgetUsual}
+        />
+      );
     return (
       <div
         className={
@@ -107,6 +138,7 @@ export const storefrontCatalogViews = {
       >
         {selection.ok ? (
           <>
+            {cartDrawer ? usualBar : null}
             {config.presentation === "patisserie" ? (
               this.renderPatisserieMenu(selection.value, basket, shopName)
             ) : config.presentation === "menu" ? (
@@ -251,7 +283,9 @@ export const storefrontCatalogViews = {
                     )}
                   </ul>
                 ) : (
-                  <p className="empty-basket">{copy.emptyBasket}</p>
+                  ((cartDrawer ? null : usualBar) ?? (
+                    <p className="empty-basket">{copy.emptyBasket}</p>
+                  ))
                 )}
                 {hasItems ? (
                   <div className="basket-total">
@@ -266,6 +300,13 @@ export const storefrontCatalogViews = {
                   noValidate
                   onSubmit={this.createCafeQuote}
                 >
+                  <PickupTimeField
+                    times={this.pickupTimes}
+                    choice={this.heldPickupAt(state.context)}
+                    servingNow={servingNow}
+                    language={this.cafeLanguage}
+                    onChoose={this.choosePickupTime}
+                  />
                   <p className="basket-footnote">
                     {buyerContactPolicyCopy(contactPolicy, this.cafeLanguage)}
                   </p>

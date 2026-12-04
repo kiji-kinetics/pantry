@@ -624,7 +624,8 @@ Rules:
 6. A pickup is ready after the storefront's lead time, or at the time that
    the buyer chooses (`pickupAt`): at least the lead time after the request
    and at most 60 days ahead, else `checkout.pickupAt` is refused. A
-   refresh keeps a chosen time and checks it again.
+   refresh keeps a chosen time and checks it again. A refresh can name a
+   new time (`pickupAt`), or `null` for as soon as possible.
 7. Order ahead (Plan 104). A pickup storefront has one policy beside its
    record (table `storefront_pickup_ahead`; schema 96), so a change ends no
    buyer session: `state` (`off` or `on`), `daysAhead` (0 to 14),

@@ -134,7 +134,7 @@ export async function openShop(
       case STRANGER: {
         if (
           url.origin === KIJI_PAGE &&
-          /^\/(?:v1|store|assets|products)\//u.test(url.pathname)
+          /^\/(?:v1|store|shops|assets|products)\//u.test(url.pathname)
         )
           return storefrontAnswer(route, url);
         if (/^\/[\w.-]+\.js$/u.test(url.pathname))
@@ -164,6 +164,9 @@ export async function openShop(
       case "https://web.squarecdn.com":
         shop.scripts.push({ address: url.href, by: request.frame().url() });
         return answer(route, FAKE_SQUARE, "text/javascript");
+      case "https://fonts.googleapis.com":
+        // The style sheet of the fonts of a shop's own order page.
+        return answer(route, "", "text/css");
       case "https://komoju.test":
         // The bank's own page, which sends the buyer back.
         if (url.pathname === "/3ds")

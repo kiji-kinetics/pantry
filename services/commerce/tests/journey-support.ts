@@ -444,9 +444,11 @@ export class Buyer {
     return this.pay(await this.refresh(checkout, lines));
   }
 
+  /** `pickupAt`: a new pickup time; null: as soon as possible. */
   async refresh(
     checkout: Quoted,
     lines: readonly CommerceBuyerCartLineV1[],
+    pickupAt?: string | null,
   ): Promise<Quoted> {
     return required(
       this.#client.refreshPickupCheckout(
@@ -460,6 +462,7 @@ export class Buyer {
           checkoutRevision: checkout.revision,
           quoteDigest: checkout.quote.quoteDigest,
           lines,
+          ...(pickupAt === undefined ? {} : { pickupAt }),
         },
       ),
     );

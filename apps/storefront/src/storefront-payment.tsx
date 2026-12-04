@@ -12,6 +12,7 @@ import {
 } from "./checkout-errors.ts";
 import type { Language } from "@kiji-kinetics/std/language";
 import type { StorefrontApp } from "./storefront.tsx";
+import { saveUsual } from "./order-ahead.tsx";
 import type {
   BuyerContext,
   Feedback,
@@ -544,6 +545,19 @@ export const storefrontPayment = {
     window.history.replaceState(null, "", access.returnUrl);
     saveOrderStatusUrl(config, access.returnUrl);
     clearStoredCheckoutContext(config);
+    // The phone keeps this order as "my usual". A kiosk keeps none.
+    if (
+      config.kind === "cafe" &&
+      context.basket.kind === "cafe" &&
+      !this.kioskMode
+    ) {
+      this.usual = {
+        items: context.basket.items,
+        contact: context.basket.buyerContact,
+      };
+      saveUsual(config, this.usual);
+    }
+    this.pickupChoice = undefined;
     this.showOrder(access, result.value);
   },
 };
