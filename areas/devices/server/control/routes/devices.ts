@@ -64,7 +64,7 @@ import {
  * The Devices page's routes (Plan 85):
  *
  *   GET  …/devices                      every device (viewer)
- *   GET  …/devices/alert-settings       shop hours and delay (viewer)
+ *   GET  …/devices/alert-settings       the offline delay (viewer)
  *   PUT  …/devices/alert-settings       (admin)
  *   POST …/devices/gateways             start a gateway enrollment (admin)
  *   PUT  …/devices/camera-policy        turn snapshots on or off (admin)
@@ -499,7 +499,7 @@ async function putAlertSetting(
   const setting: DeviceAlertSetting | null = body.ok
     ? parseDeviceAlertSetting(body.value)
     : null;
-  if (setting === null || !isTimeZone(setting.timeZone))
+  if (setting === null)
     return controlError("device_alert_setting_invalid", 422);
   await writeDeviceAlertSetting(
     authorized.executionScope.database,
@@ -510,14 +510,6 @@ async function putAlertSetting(
   return controlJson({ ok: true, setting });
 }
 
-function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 async function readActivity(
   env: Env,

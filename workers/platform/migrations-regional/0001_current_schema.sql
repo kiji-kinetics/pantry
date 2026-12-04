@@ -4546,11 +4546,9 @@ CREATE UNIQUE INDEX device_alert_one_open
   WHERE closed_at IS NULL;
 CREATE INDEX device_alert_undelivered
   ON device_alert (organisation_id, notice_delivered_at, update_delivered_at);
+-- The shop hours of an offline alert are the rows of shop_hours (Plan 102).
 CREATE TABLE device_alert_setting (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  time_zone TEXT NOT NULL,
-  opens_at_minute INTEGER NOT NULL CHECK (opens_at_minute BETWEEN 0 AND 1439),
-  closes_at_minute INTEGER NOT NULL CHECK (closes_at_minute BETWEEN 0 AND 1439),
   offline_delay_minutes INTEGER NOT NULL CHECK (offline_delay_minutes BETWEEN 1 AND 120),
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0)
 );
@@ -4880,4 +4878,27 @@ CREATE TABLE google_profile_link (
   updated_at INTEGER NOT NULL,
   CHECK ((state_hash IS NULL) = (pkce_verifier IS NULL) AND (state_hash IS NULL) = (state_expires_at IS NULL)),
   CHECK (link_state = 'not_connected' OR credential_ref IS NOT NULL)
+);
+-- Plan 102: the opening hours of the shop. One Organisation is one shop.
+-- week_json holds seven days, Monday first; each day has closed,
+-- opensAtMinute and closesAtMinute, in the time zone of the shop. The device
+-- alerts, the Hours page and the QR order page read these hours.
+CREATE TABLE shop_hours (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  time_zone TEXT NOT NULL CHECK (length(time_zone) BETWEEN 1 AND 64),
+  week_json TEXT NOT NULL CHECK (json_valid(week_json) AND json_array_length(week_json) = 7),
+  updated_by_user_id TEXT,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0)
+);
+-- Plan 102: the hours of one date, such as a holiday. They replace the hours
+-- of the weekday on that date.
+CREATE TABLE shop_special_day (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  date TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  closed INTEGER NOT NULL CHECK (closed IN (0, 1)),
+  opens_at_minute INTEGER NOT NULL CHECK (opens_at_minute BETWEEN 0 AND 1439),
+  closes_at_minute INTEGER NOT NULL CHECK (closes_at_minute BETWEEN 1 AND 1440),
+  reason TEXT NOT NULL CHECK (length(reason) <= 80),
+  PRIMARY KEY (organisation_id, date),
+  CHECK (opens_at_minute < closes_at_minute)
 );

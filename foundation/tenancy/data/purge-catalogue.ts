@@ -157,6 +157,18 @@ export const TENANCY_PURGE_ENTRIES = [
     statement: "DELETE FROM organisation_logo",
   },
   {
+    order: 1442,
+    table: "shop_hours",
+    action: "erase",
+    statement: "DELETE FROM shop_hours",
+  },
+  {
+    order: 1444,
+    table: "shop_special_day",
+    action: "erase",
+    statement: "DELETE FROM shop_special_day",
+  },
+  {
     order: 1450,
     table: "organisation_onboarding",
     action: "keep",

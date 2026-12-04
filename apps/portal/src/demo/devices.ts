@@ -379,9 +379,6 @@ export const devicesArea: DemoArea = (request) => {
   if (path === "/devices/alert-settings")
     return ok({
       setting: {
-        timeZone: "Asia/Tokyo",
-        opensAtMinute: 7 * 60,
-        closesAtMinute: 19 * 60,
         offlineDelayMinutes: 10,
       },
     });

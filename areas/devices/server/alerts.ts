@@ -1,7 +1,9 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type {
-  DeviceAlertSetting,
-  DeviceConnection,
+import {
+  shopOpenState,
+  type DeviceAlertSetting,
+  type DeviceConnection,
+  type ShopHours,
 } from "@kiji-kinetics/control-api";
 
 import { deliverOperationsCard } from "@kiji-kinetics/actor-runtime/actors/operations-channel";
@@ -11,6 +13,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/operations-destination";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   deviceAlertNoticeDeliveryId,
@@ -43,32 +46,41 @@ function randomAlertId(): string {
   return `dalert_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
 
-/** Whether an offline gateway should reach Slack at `now`. */
-export function isWithinShopHours(
-  setting: DeviceAlertSetting | null,
+/**
+ * When an offline gateway reaches Slack: the delay of the Devices page, and
+ * the opening hours of the shop (Plan 102). Each is null until a person
+ * saves it.
+ */
+export type DeviceAlertTimes = Readonly<{
+  setting: DeviceAlertSetting | null;
+  hours: ShopHours | null;
+}>;
+
+export const NO_ALERT_TIMES: DeviceAlertTimes = { setting: null, hours: null };
+
+export async function readDeviceAlertTimes(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
   now: number,
-): boolean {
-  if (setting === null || setting.opensAtMinute === setting.closesAtMinute)
-    return true;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: setting.timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(now));
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? 0);
-  const minute = Number(
-    parts.find((part) => part.type === "minute")?.value ?? 0,
-  );
-  const at = hour * 60 + minute;
-  return setting.opensAtMinute < setting.closesAtMinute
-    ? at >= setting.opensAtMinute && at < setting.closesAtMinute
-    : at >= setting.opensAtMinute || at < setting.closesAtMinute;
+): Promise<DeviceAlertTimes> {
+  return {
+    setting: await readDeviceAlertSetting(db, organisationId),
+    hours: await readShopHoursAt(db, organisationId, now),
+  };
 }
 
-export function offlineDelayMs(setting: DeviceAlertSetting | null): number {
+/**
+ * Whether an offline gateway should reach Slack at `now`. A shop with no
+ * saved hours gets the alert at each hour.
+ */
+export function isWithinShopHours(times: DeviceAlertTimes, now: number): boolean {
+  return times.hours === null || shopOpenState(times.hours, now).open;
+}
+
+export function offlineDelayMs(times: DeviceAlertTimes): number {
   return (
-    (setting?.offlineDelayMinutes ?? DEFAULT_OFFLINE_DELAY_MINUTES) * 60_000
+    (times.setting?.offlineDelayMinutes ?? DEFAULT_OFFLINE_DELAY_MINUTES) *
+    60_000
   );
 }
 
@@ -161,11 +173,11 @@ export async function syncGatewayAlerts(
         closedText: `${gateway.name} is connected again. Check the task result in the run.`,
         now,
       });
-    const setting = await readDeviceAlertSetting(db, organisationId);
+    const times = await readDeviceAlertTimes(db, organisationId, now);
     if (
       connection.state === "offline" &&
-      isWithinShopHours(setting, now) &&
-      now - connection.lastHeardAt >= offlineDelayMs(setting)
+      isWithinShopHours(times, now) &&
+      now - connection.lastHeardAt >= offlineDelayMs(times)
     )
       await openAlert(db, {
         organisationId,

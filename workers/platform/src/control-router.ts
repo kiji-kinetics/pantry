@@ -250,6 +250,10 @@ import {
   matchGoogleProfileControlRoute,
 } from "@kiji-kinetics/area-integrations/server/control/routes/google-profile";
 import {
+  handleShopHoursControlRoute,
+  matchShopHoursControlRoute,
+} from "@kiji-kinetics/area-cafe/server/control/routes/shop-hours";
+import {
   handleSupplierPayoutControlRoute,
   matchSupplierPayoutControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/supplier-payouts";
@@ -495,6 +499,7 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
     matchGoogleProfileControlRoute,
     handleGoogleProfileControlRoute,
   ),
+  controlRouteFamily(matchShopHoursControlRoute, handleShopHoursControlRoute),
   controlRouteFamilyWith(matchSupplierPayoutControlRoute, (call, route) =>
     handleSupplierPayoutControlRoute(call.request, call.env, route, call.url),
   ),

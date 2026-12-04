@@ -351,6 +351,8 @@
     "screen_pairing": "areas/cafe",
     "service_role_grant": "foundation/tenancy",
     "session_turn_access": "foundation/conversation",
+    "shop_hours": "foundation/tenancy",
+    "shop_special_day": "foundation/tenancy",
     "side_case_proposal": "foundation/conversation",
     "skill": "foundation/agent",
     "skill_binding": "foundation/agent",

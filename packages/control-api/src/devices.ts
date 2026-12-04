@@ -351,11 +351,9 @@ const deviceGatewayStartSchema = Type.Object(
 );
 export type DeviceGatewayStart = Static<typeof deviceGatewayStartSchema>;
 
+/** The shop hours of an offline alert are the shop hours (`shop-hours.ts`). */
 const deviceAlertSettingSchema = Type.Object(
   {
-    timeZone: text,
-    opensAtMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
-    closesAtMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
     offlineDelayMinutes: Type.Integer({ minimum: 1, maximum: 120 }),
   },
   strict,

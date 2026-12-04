@@ -233,12 +233,9 @@ export const DEVICES_MESSAGES = defineMessages({
         `This action needs the ${need} role. You have the ${have} role. Ask an owner of this workspace to change your role in ${settings}.`,
     },
     alerts: {
-      lead: "A gateway with no task reaches Slack only during shop hours, after the delay. A lost connection or a fault during a task reaches Slack at once.",
-      timeZone: "Time zone",
-      shopOpens: "Shop opens",
-      shopCloses: "Shop closes",
+      lead: "A gateway with no task reaches Slack only while the shop is open, after the delay. The Shop hours page sets the opening hours. A lost connection or a fault during a task reaches Slack at once.",
       delay: "Delay in minutes",
-      saveFailed: "The times did not save. Check the time zone name.",
+      saveFailed: "The delay did not save.",
     },
     drawer: {
       currentWork: (work: string) => `Current work: ${work}`,
@@ -600,13 +597,9 @@ export const DEVICES_MESSAGES = defineMessages({
         `この操作には「${need}」の役割が必要です。現在の役割は「${have}」です。このワークスペースのオーナーに、${settings}で役割を変更するよう依頼してください。`,
     },
     alerts: {
-      lead: "タスクのないゲートウェイの通知は、営業時間中に、待ち時間の後でだけ Slack に届きます。タスク中の接続切れや故障は、すぐに Slack に届きます。",
-      timeZone: "タイムゾーン",
-      shopOpens: "開店",
-      shopCloses: "閉店",
+      lead: "タスクのないゲートウェイの通知は、営業時間中に、待ち時間の後でだけ Slack に届きます。営業時間は「営業時間」ページで設定します。タスク中の接続切れや故障は、すぐに Slack に届きます。",
       delay: "待ち時間（分）",
-      saveFailed:
-        "時間を保存できませんでした。タイムゾーンの名前を確認してください。",
+      saveFailed: "待ち時間を保存できませんでした。",
     },
     drawer: {
       currentWork: (work) => `現在の作業：${work}`,

@@ -10,7 +10,6 @@ import {
   type CobotTaskMessage,
   type CounterPrinterJob,
   type CounterReceiptPrinter,
-  type DeviceAlertSetting,
   type DeviceConnection,
   type DeviceSampleReport,
   type GatewayMessage,
@@ -22,7 +21,10 @@ import {
 import {
   deliverDeviceAlerts,
   isWithinShopHours,
+  NO_ALERT_TIMES,
   offlineDelayMs,
+  readDeviceAlertTimes,
+  type DeviceAlertTimes,
   syncDeviceFaultAlert,
   syncGatewayAlerts,
 } from "../alerts";
@@ -34,7 +36,6 @@ import {
   listGatewayDevices,
   listGateways,
   pruneDeviceEvents,
-  readDeviceAlertSetting,
   readGateway,
   recordDeviceEvent,
   recordGatewayHeard,
@@ -1287,19 +1288,20 @@ export class DeviceFleetActor
     undelivered = false,
   ): Promise<void> {
     const scope = known ?? (await this.#scope());
-    let setting: DeviceAlertSetting | null = null;
+    let times = NO_ALERT_TIMES;
     if (scope !== null)
       try {
-        setting = await readDeviceAlertSetting(
+        times = await readDeviceAlertTimes(
           scope.database,
           scope.organisationId,
+          now,
         );
       } catch {
         // The default delay still leads to a later check.
       }
     let due: number | null = undelivered ? now + DELIVERY_RETRY_MS : null;
     for (const presence of this.presence()) {
-      const next = nextCheck(presence, now, setting);
+      const next = nextCheck(presence, now, times);
       if (next !== null && (due === null || next < due)) due = next;
     }
     // The daily upkeep runs also for a silent gateway, so images reach their end.
@@ -1361,7 +1363,7 @@ export class DeviceFleetActor
 function nextCheck(
   presence: GatewayPresence,
   now: number,
-  setting: DeviceAlertSetting | null,
+  times: DeviceAlertTimes,
 ): number | null {
   const connection: DeviceConnection = gatewayConnection(presence, now);
   switch (connection.state) {
@@ -1370,10 +1372,10 @@ function nextCheck(
     case "quiet":
       return connection.lastHeardAt + DEVICE_CONNECTION_OFFLINE_MS + 1;
     case "offline": {
-      const delayEnds = connection.lastHeardAt + offlineDelayMs(setting);
+      const delayEnds = connection.lastHeardAt + offlineDelayMs(times);
       if (delayEnds > now) return delayEnds;
       // Past the delay, the alert waits for shop hours. Inside them it opened.
-      return isWithinShopHours(setting, now)
+      return isWithinShopHours(times, now)
         ? null
         : now + OUTSIDE_HOURS_CHECK_MS;
     }

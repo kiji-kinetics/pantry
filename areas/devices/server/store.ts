@@ -797,25 +797,14 @@ export async function readDeviceAlertSetting(
 ): Promise<DeviceAlertSetting | null> {
   const row = await db
     .prepare(
-      `SELECT time_zone, opens_at_minute, closes_at_minute,
-              offline_delay_minutes
+      `SELECT offline_delay_minutes
          FROM device_alert_setting WHERE organisation_id = ?`,
     )
     .bind(organisationId)
-    .first<{
-      time_zone: string;
-      opens_at_minute: number;
-      closes_at_minute: number;
-      offline_delay_minutes: number;
-    }>();
+    .first<{ offline_delay_minutes: number }>();
   return row === null
     ? null
-    : {
-        timeZone: row.time_zone,
-        opensAtMinute: row.opens_at_minute,
-        closesAtMinute: row.closes_at_minute,
-        offlineDelayMinutes: row.offline_delay_minutes,
-      };
+    : { offlineDelayMinutes: row.offline_delay_minutes };
 }
 
 export async function writeDeviceAlertSetting(
@@ -827,24 +816,14 @@ export async function writeDeviceAlertSetting(
   await db
     .prepare(
       `INSERT INTO device_alert_setting (
-         organisation_id, time_zone, opens_at_minute, closes_at_minute,
-         offline_delay_minutes, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?)
+         organisation_id, offline_delay_minutes, updated_at
+       ) VALUES (?, ?, ?)
        ON CONFLICT (organisation_id) DO UPDATE SET
-         time_zone = excluded.time_zone,
-         opens_at_minute = excluded.opens_at_minute,
-         closes_at_minute = excluded.closes_at_minute,
          offline_delay_minutes = excluded.offline_delay_minutes,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       WHERE offline_delay_minutes != excluded.offline_delay_minutes`,
     )
-    .bind(
-      organisationId,
-      setting.timeZone,
-      setting.opensAtMinute,
-      setting.closesAtMinute,
-      setting.offlineDelayMinutes,
-      now,
-    )
+    .bind(organisationId, setting.offlineDelayMinutes, now)
     .run();
 }
 

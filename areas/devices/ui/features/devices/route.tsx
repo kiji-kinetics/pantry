@@ -673,12 +673,7 @@ function AlertSettingsForm(
     [organisationId],
   );
   const { read: saved } = useLatestRead(readSetting);
-  const [defaults] = React.useState<DeviceAlertSetting>(() => ({
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    opensAtMinute: 7 * 60,
-    closesAtMinute: 19 * 60,
-    offlineDelayMinutes: 5,
-  }));
+  const defaults: DeviceAlertSetting = { offlineDelayMinutes: 5 };
   // The form shows the person's own change, then the saved times, then the defaults.
   const [edited, setSetting] = React.useState<DeviceAlertSetting | null>(null);
   const setting =
@@ -699,46 +694,6 @@ function AlertSettingsForm(
     >
       <h2 id="device-alert-title">{words.alertTimes}</h2>
       <p className="devices-add-lead">{words.alerts.lead}</p>
-      <label className="devices-field">
-        {words.alerts.timeZone}
-        <input
-          required
-          value={setting.timeZone}
-          onChange={(event) =>
-            setSetting({ ...setting, timeZone: event.target.value })
-          }
-        />
-      </label>
-      <div className="devices-add-pair">
-        <label className="devices-field">
-          {words.alerts.shopOpens}
-          <input
-            type="time"
-            required
-            value={minuteText(setting.opensAtMinute)}
-            onChange={(event) =>
-              setSetting({
-                ...setting,
-                opensAtMinute: minuteOf(event.target.value),
-              })
-            }
-          />
-        </label>
-        <label className="devices-field">
-          {words.alerts.shopCloses}
-          <input
-            type="time"
-            required
-            value={minuteText(setting.closesAtMinute)}
-            onChange={(event) =>
-              setSetting({
-                ...setting,
-                closesAtMinute: minuteOf(event.target.value),
-              })
-            }
-          />
-        </label>
-      </div>
       <label className="devices-field">
         {words.alerts.delay}
         <input
@@ -775,15 +730,4 @@ function AlertSettingsForm(
       </div>
     </form>
   );
-}
-
-function minuteText(minute: number): string {
-  const hours = String(Math.floor(minute / 60)).padStart(2, "0");
-  const minutes = String(minute % 60).padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
-
-function minuteOf(text: string): number {
-  const [hours, minutes] = text.split(":").map(Number);
-  return (hours ?? 0) * 60 + (minutes ?? 0);
 }
