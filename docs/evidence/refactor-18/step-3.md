@@ -92,6 +92,8 @@ The step 2 column comes from the same cases on the step 2 engine
   `git diff --check` pass.
 - `build-execution-bundle.mjs --install-portal` pins the execution bundle
   `9591472b76e4…`, the same bundle that the journey builds from the source.
+  `check-physics-bundle` passes: the bundle went to R2 with
+  `node scripts/repo-binaries.mjs upload` on 2026-12-04.
 
 ## 4. Journeys
 
