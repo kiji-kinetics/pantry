@@ -591,7 +591,10 @@ export class ProductionWorkspace extends React.Component<
   }
   componentWillUnmount(): void {
     this.mounted = false;
+    // The new generation drops the answer of a compile that is still running,
+    // so the next mount must ask for the production again.
     this.generation++;
+    this.definitionRequested = false;
     this.unsubscribeTime?.();
     // React can mount the same instance again (StrictMode does it at once in
     // development); the next mount must load a new scene.
