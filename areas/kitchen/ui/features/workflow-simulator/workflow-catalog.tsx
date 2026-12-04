@@ -77,7 +77,8 @@ type EntryText = Readonly<{
   tag?: string;
 }>;
 
-type CatalogEntryId = CatalogSection | "financier-morning";
+/** A row of the catalog: a view that it opens, or the Financier morning shift. */
+export type CatalogEntryId = CatalogSection | "financier-morning";
 
 const MESSAGES = defineMessages({
   en: {
@@ -389,7 +390,7 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
 };
 
 /** The recipe tasks of the catalog, in the order of the list. */
-export const RECIPE_TASKS = [
+const RECIPE_TASKS = [
   "siphon",
   "pour-over",
   "espresso",
@@ -431,6 +432,36 @@ export type CatalogRow = Readonly<{
   fact?: string;
   open(): void;
 }>;
+
+/**
+ * The rows of the Recipes list, in its order. The floor plan and the
+ * production workspace show the same list: each says what a row opens, and a
+ * page adds the facts that it knows.
+ */
+export function catalogRows(
+  open: (id: CatalogEntryId) => void,
+  options: Readonly<{
+    workspace: boolean;
+    facts?: Readonly<Partial<Record<CatalogEntryId, string>>>;
+  }>,
+): readonly CatalogRow[] {
+  const ids: readonly CatalogEntryId[] = [
+    "rehearsal-production",
+    "ceiling-gantry",
+    "spanner-oven-cobot",
+    "appliance-rehearsals",
+    ...RECIPE_TASKS,
+    "financier-morning",
+    "active-production",
+    "cafe-shift",
+    ...(options.workspace ? (["shared-runs"] as const) : []),
+  ];
+  return ids.map((id) => {
+    const fact = options.facts?.[id];
+    const row = { id, open: open.bind(null, id) };
+    return fact === undefined ? row : { ...row, fact };
+  });
+}
 
 /**
  * The Workflow catalog: a search field and a filter for each kind of workflow

@@ -1,7 +1,7 @@
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
 import type { FinancierHandoffRecoveryPreset } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import { CatalogHead, RECIPE_TASKS, WorkflowCatalog } from "./workflow-catalog";
+import { CatalogHead, WorkflowCatalog, catalogRows } from "./workflow-catalog";
 import {
   batchWorkerFlow,
   compactNativeTrayStatus,
@@ -56,7 +56,7 @@ const SURFACE_TEXT = defineMessages({
   en: {
     timeline: "Shared resource timeline",
     readOnly: (reasons: string) =>
-      `Read-only conversion. ${reasons} Start a new rehearsal from it in Edit trays to run it.`,
+      `Read-only conversion. ${reasons} To run it, open Details, then Inputs, and start a new rehearsal from it.`,
     runningMuJoCo: (steps: string) =>
       `Running MuJoCo in this browser${steps}. Each accepted result updates the production run.`,
     runAgain: (message: string) => `${message} Run in browser runs them again.`,
@@ -139,7 +139,7 @@ const SURFACE_TEXT = defineMessages({
   ja: {
     timeline: "共有資源のタイムライン",
     readOnly: (reasons) =>
-      `読み取り専用の変換です。${reasons} 実行するには、「天板を編集」で新しいリハーサルを始めます。`,
+      `読み取り専用の変換です。${reasons} 実行するには、「詳細」の「条件」で新しいリハーサルを始めます。`,
     runningMuJoCo: (steps) =>
       `このブラウザーで MuJoCo を実行中${steps}。受け入れた結果ごとに製造の実行を更新します。`,
     runAgain: (message) =>
@@ -348,63 +348,20 @@ export const productionSurfaceViews = {
       (interval) => interval.kind === "process",
     ).length;
     const text = surfaceText();
+    const rehearsal = this.props.session.procedure === "rehearsal";
+    const current = rehearsal ? "rehearsal-production" : "active-production";
     return (
       <>
         <WorkflowCatalog
-          rows={[
-            ...(this.props.session.procedure === "rehearsal"
-              ? [
-                  {
-                    id: "rehearsal-production" as const,
-                    fact: text.rackHandoff(batchSummary),
-                    open: this.openCatalogSection.bind(
-                      this,
-                      "active-production",
-                    ),
-                  },
-                ]
-              : []),
-            {
-              id: "ceiling-gantry",
-              open: this.openCatalogSection.bind(this, "ceiling-gantry"),
+          current={current}
+          rows={catalogRows(this.openCatalogRow.bind(this), {
+            workspace: this.props.connection.kind === "workspace",
+            facts: {
+              [current]: rehearsal
+                ? text.rackHandoff(batchSummary)
+                : text.robotHandoffs(batchSummary, processStepCount),
             },
-            {
-              id: "spanner-oven-cobot",
-              open: this.openCatalogSection.bind(this, "spanner-oven-cobot"),
-            },
-            {
-              id: "appliance-rehearsals",
-              open: this.openCatalogSection.bind(this, "appliance-rehearsals"),
-            },
-            ...RECIPE_TASKS.map((id) => ({
-              id,
-              open: this.openCatalogSection.bind(this, id),
-            })),
-            ...(this.props.session.procedure !== "rehearsal"
-              ? [
-                  {
-                    id: "active-production" as const,
-                    fact: text.robotHandoffs(batchSummary, processStepCount),
-                    open: this.openCatalogSection.bind(
-                      this,
-                      "active-production",
-                    ),
-                  },
-                ]
-              : []),
-            {
-              id: "cafe-shift",
-              open: this.openCatalogSection.bind(this, "cafe-shift"),
-            },
-            ...(this.props.connection.kind === "workspace"
-              ? [
-                  {
-                    id: "shared-runs" as const,
-                    open: this.openCatalogSection.bind(this, "shared-runs"),
-                  },
-                ]
-              : []),
-          ]}
+          })}
         />
         {this.props.floor.comparisons.length > 0 && (
           <FactoryComparison
@@ -455,6 +412,14 @@ export const productionSurfaceViews = {
             >
               <div className="production-menu-page" data-active={depth === 0}>
                 <div className="production-section-header">
+                  {/* The page before, or the floor's Recipes panel. */}
+                  <button
+                    type="button"
+                    className="production-menu-back"
+                    onClick={this.goBack.bind(this)}
+                  >
+                    {shared.back}
+                  </button>
                   <h3>{text.workflow}</h3>
                 </div>
                 {this.catalogMenuList(data)}

@@ -90,13 +90,15 @@ animation.
   Split moves between 30 % and 68 %, and it hides at 840 px or less. The browser
   storage of each viewer keeps the Split position. It is 48 % when no position is kept.
 - The Details panel has three tabs: Live (the stage at the clock and the readings of
-  the station), Scenario and Results. At 1,000 px or more it is a column of 340 px at
+  the station, with one row for each stage of the run bar), Scenario and Results. At 1,000 px or more it is a column of 340 px at
   the end of the surfaces, and it starts open. Below that it is a drawer over the scene,
   and it starts closed. While the panel is closed, one line over the scene names the
   stage at the clock. Split divides the width that the panel leaves.
 - The run bar has the run control, the clock with the planned end, and one stage rail.
-  A stage is as wide as its share of the run and fills as the clock moves through it. A
-  press goes to the start of the stage. A playhead stands at the clock. The Workflow
+  A stage is as wide as its share of the run and fills as the clock moves through it.
+  A short stage keeps 88 px, or an equal share of the rail when the stages do not fit,
+  and a stage below 72 px shows its number only. A press goes to the start of the
+  stage. A playhead stands at the clock. The Workflow
   surface lists the same stages above the graph, one row for each stage.
 - The camera control is at the bottom centre of the scene. An open Details drawer moves it to
   the centre of the part of the scene that the drawer leaves free.

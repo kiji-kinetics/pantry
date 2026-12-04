@@ -40,6 +40,7 @@ const MESSAGES = defineMessages({
       stretch: { label: "2 · Stretch", detail: "1.4 bar · 37 °C" },
       whirlpool: { label: "3 · Whirlpool", detail: "Roll · 63 °C" },
       pour: { label: "4 · Rosetta", detail: "Free-pour art" },
+      serve: { label: "5 · Serve", detail: "Pitcher back" },
     },
     cameras: {
       steam: "Steam wand close-up",
@@ -86,6 +87,7 @@ const MESSAGES = defineMessages({
       stretch: { label: "2 · スチーミング", detail: "1.4 bar · 37 °C" },
       whirlpool: { label: "3 · 渦を作る", detail: "ロール · 63 °C" },
       pour: { label: "4 · ロゼッタ", detail: "フリーポア" },
+      serve: { label: "5 · 提供", detail: "ピッチャーを戻す" },
     },
     cameras: {
       steam: "スチームノズルを近くで",
@@ -139,6 +141,7 @@ function latteSteps(m: Messages): readonly RecipeStep[] {
     { id: "stretch", ...m.steps.stretch },
     { id: "whirlpool", ...m.steps.whirlpool },
     { id: "pour", ...m.steps.pour },
+    { id: "serve", ...m.steps.serve },
   ];
 }
 
@@ -155,8 +158,8 @@ const PHASE_INDEX: Readonly<Record<LattePhase, number>> = {
   "steam-stretch": 1,
   "steam-whirlpool": 2,
   "pour-latte": 3,
-  "return-pitcher": 3,
-  completed: 4,
+  "return-pitcher": 4,
+  completed: 5,
   failed: -1,
 };
 

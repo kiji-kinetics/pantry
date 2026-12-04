@@ -11,7 +11,11 @@ import type {
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import { workspaceTitle, type CatalogSection } from "./workflow-catalog";
+import {
+  workspaceTitle,
+  type CatalogEntryId,
+  type CatalogSection,
+} from "./workflow-catalog";
 import { downloadBakeryFile } from "./file-download";
 import {
   RecipeWorkspaceContext,
@@ -249,7 +253,6 @@ type Props = Readonly<{
   /** The floor that opened this workspace: its recipe and its comparisons. */
   floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
-  openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
 }>;
 
@@ -308,6 +311,9 @@ export class ProductionWorkspace extends React.Component<
   };
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly panelBox = React.createRef<HTMLDivElement>();
+  private readonly panelScroll = React.createRef<HTMLDivElement>();
+  /** The place in the Recipes list, for a person who goes back to it. */
+  private listScroll = 0;
   private readonly heading = React.createRef<HTMLHeadingElement>();
   readonly recordingHeading = React.createRef<HTMLHeadingElement>();
   readonly runReviewHeading = React.createRef<HTMLHeadingElement>();
@@ -347,7 +353,8 @@ export class ProductionWorkspace extends React.Component<
       ? this.prepareRehearsal("two-trays")
       : this.prepare());
   }
-  componentDidUpdate(previous: Props): void {
+  componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
+    this.showPanelPlace(previous, previousState);
     if (
       this.props.initialCatalogSection !== undefined &&
       this.props.initialCatalogSection !== previous.initialCatalogSection
@@ -418,6 +425,36 @@ export class ProductionWorkspace extends React.Component<
       this.props.cameraView.cameraResetRevision
     )
       this.scene.resetView();
+  }
+  /** The Recipes list: the Workflow panel with no section and no batch. */
+  private showsList(): boolean {
+    return (
+      this.activePanel() === "workflow" &&
+      this.state.catalogSection === null &&
+      this.state.activeBatchId === null
+    );
+  }
+  /**
+   * A new page of the side panel opens at its top, and the Recipes list at
+   * the place where the person left it, as in the Recipes panel of the floor.
+   */
+  private showPanelPlace(
+    previous: Props,
+    previousState: RehearsalAuthoring,
+  ): void {
+    const node = this.panelScroll.current;
+    if (
+      node === null ||
+      (previous.session.panel === this.props.session.panel &&
+        previousState.catalogSection === this.state.catalogSection &&
+        previousState.activeBatchId === this.state.activeBatchId &&
+        previousState.authorRoute === this.state.authorRoute)
+    )
+      return;
+    node.scrollTop = this.showsList() ? this.listScroll : 0;
+  }
+  private keepListPlace(event: React.UIEvent<HTMLDivElement>): void {
+    if (this.showsList()) this.listScroll = event.currentTarget.scrollTop;
   }
   private activePanel(): "workflow" | "author" | "details" | "files" {
     return this.props.session.panel === "timeline"
@@ -498,6 +535,25 @@ export class ProductionWorkspace extends React.Component<
     this.setState({ timelineOpen });
     if (!timelineOpen && this.props.session.panel === "timeline")
       this.panel("workflow");
+  }
+  /**
+   * A row of the Recipes list. The production on screen shows its batches;
+   * the other production and the Financier morning shift open from the floor;
+   * each other row shows its setup in this panel.
+   */
+  openCatalogRow(id: CatalogEntryId): void {
+    const own =
+      this.props.session.procedure === "rehearsal"
+        ? "rehearsal-production"
+        : "active-production";
+    if (id === own) this.openCatalogSection("active-production");
+    else if (
+      id === "financier-morning" ||
+      id === "rehearsal-production" ||
+      id === "active-production"
+    )
+      this.props.floor.open(id);
+    else this.openCatalogSection(id);
   }
   openCatalogSection(catalogSection: CatalogSection): void {
     this.setState({
@@ -1581,7 +1637,11 @@ export class ProductionWorkspace extends React.Component<
               : undefined
           }
         >
-          <div className="production-panel-scroll">
+          <div
+            ref={this.panelScroll}
+            className="production-panel-scroll"
+            onScroll={this.keepListPlace.bind(this)}
+          >
             <p
               role="status"
               className="production-notice"

@@ -29,8 +29,9 @@ import {
 } from "./shared";
 import {
   CatalogHead,
-  RECIPE_TASKS,
   WorkflowCatalog,
+  catalogRows,
+  type CatalogEntryId,
   type CatalogSection,
 } from "../workflow-catalog";
 import { FactoryComparison } from "../../production-run/factory-comparison";
@@ -223,7 +224,11 @@ type WorkflowProps = WorkflowStepContext &
 export function WorkflowDock(props: WorkflowProps): React.ReactNode {
   // A loaded procedure opens on its steps; Back still returns to the catalog.
   const depth = props.page === "detail" ? 1 : 0;
-  const open = props.openCatalogSection;
+  // The steps of the Financier morning shift are a page of this panel.
+  function openRow(id: CatalogEntryId): void {
+    if (id === "financier-morning") props.showSteps();
+    else props.openCatalogSection(id);
+  }
   const messages = useMessages(MESSAGES);
   // The list keeps its place: a person who goes back finds the same rows.
   const panel = React.useRef<HTMLElement>(null);
@@ -255,45 +260,9 @@ export function WorkflowDock(props: WorkflowProps): React.ReactNode {
           <div className="production-menu-page" data-active={depth === 0}>
             <WorkflowCatalog
               current="financier-morning"
-              rows={[
-                {
-                  id: "rehearsal-production",
-                  open: open.bind(null, "rehearsal-production"),
-                },
-                {
-                  id: "ceiling-gantry",
-                  open: open.bind(null, "ceiling-gantry"),
-                },
-                {
-                  id: "spanner-oven-cobot",
-                  open: open.bind(null, "spanner-oven-cobot"),
-                },
-                {
-                  id: "appliance-rehearsals",
-                  open: open.bind(null, "appliance-rehearsals"),
-                },
-                ...RECIPE_TASKS.map((id) => ({
-                  id,
-                  open: open.bind(null, id),
-                })),
-                {
-                  id: "financier-morning",
-                  open: props.showSteps,
-                },
-                {
-                  id: "active-production",
-                  open: open.bind(null, "active-production"),
-                },
-                { id: "cafe-shift", open: open.bind(null, "cafe-shift") },
-                ...(props.connection.kind === "workspace"
-                  ? [
-                      {
-                        id: "shared-runs" as const,
-                        open: open.bind(null, "shared-runs"),
-                      },
-                    ]
-                  : []),
-              ]}
+              rows={catalogRows(openRow, {
+                workspace: props.connection.kind === "workspace",
+              })}
             />
             {props.live && (
               <>

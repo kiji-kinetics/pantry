@@ -53,7 +53,8 @@ const MESSAGES = defineMessages({
       noisette: { label: "1 · Noisette", detail: "152 °C · 158 g" },
       charge: { label: "2 · Charge", detail: "395 g + 181 g" },
       paste: { label: "3 · Paste Mix", detail: "Speed 2 · 107 RPM" },
-      emulsify: { label: "4 · Emulsify", detail: "Speed 1 · 726 g" },
+      stream: { label: "4 · Stream Butter", detail: "150 g · warm" },
+      emulsify: { label: "5 · Emulsify", detail: "Speed 1 · 726 g" },
     },
     cameras: {
       hob: "Beurre noisette hob",
@@ -104,7 +105,8 @@ const MESSAGES = defineMessages({
       noisette: { label: "1 · 焦がしバター", detail: "152 °C · 158 g" },
       charge: { label: "2 · 投入", detail: "395 g + 181 g" },
       paste: { label: "3 · ペーストを混ぜる", detail: "速度 2 · 107 RPM" },
-      emulsify: { label: "4 · 乳化", detail: "速度 1 · 726 g" },
+      stream: { label: "4 · バターを加える", detail: "温かい 150 g" },
+      emulsify: { label: "5 · 乳化", detail: "速度 1 · 726 g" },
     },
     cameras: {
       hob: "焦がしバターのコンロ",
@@ -165,6 +167,7 @@ function batterSteps(m: Messages): readonly RecipeStep[] {
     { id: "noisette", ...m.steps.noisette },
     { id: "charge", ...m.steps.charge },
     { id: "paste", ...m.steps.paste },
+    { id: "stream", ...m.steps.stream },
     { id: "emulsify", ...m.steps.emulsify },
   ];
 }
@@ -174,8 +177,8 @@ const PHASE_INDEX: Readonly<Record<FinancierBatterPhase, number>> = {
   "charge-dry-whites": 1,
   "mix-paste": 2,
   "temper-butter": 3,
-  homogenize: 3,
-  completed: 4,
+  homogenize: 4,
+  completed: 5,
   failed: -1,
 };
 

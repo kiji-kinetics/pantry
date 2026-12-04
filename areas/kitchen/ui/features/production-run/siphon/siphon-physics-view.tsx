@@ -53,6 +53,7 @@ type ViewState = Readonly<{
 const MESSAGES = defineMessages({
   en: {
     pills: {
+      preheat: "Preheat",
       upflow: "Upflow",
       "fold-in": "Fold-in",
       steep: "Steep",
@@ -115,6 +116,7 @@ const MESSAGES = defineMessages({
   },
   ja: {
     pills: {
+      preheat: "予熱",
       upflow: "上昇",
       "fold-in": "なじませる",
       steep: "浸漬",
@@ -180,9 +182,14 @@ type Messages = (typeof MESSAGES)["en"];
 
 const SIPHON_STAGES = [
   {
+    id: "preheat",
+    target: "350 W",
+    phases: ["preheat-seal"] as readonly SiphonPhase[],
+  },
+  {
     id: "upflow",
     target: "350 W",
-    phases: ["preheat-seal", "upflow"] as readonly SiphonPhase[],
+    phases: ["upflow"] as readonly SiphonPhase[],
   },
   {
     id: "fold-in",
@@ -208,12 +215,12 @@ const SIPHON_STAGES = [
 
 const PHASE_ORDER: Readonly<Record<SiphonPhase, number>> = {
   "preheat-seal": 0,
-  upflow: 0,
-  "fold-in": 1,
-  steep: 2,
-  whirlpool: 3,
-  drawdown: 4,
-  completed: 5,
+  upflow: 1,
+  "fold-in": 2,
+  steep: 3,
+  whirlpool: 4,
+  drawdown: 5,
+  completed: 6,
   failed: -1,
 };
 
@@ -337,7 +344,13 @@ function SiphonStatus(
           )}
         </p>
       )}
-      <div className="siphon-steps" aria-label={m.progress}>
+      <div
+        className="siphon-steps"
+        style={
+          { "--station-steps": SIPHON_STAGES.length } as React.CSSProperties
+        }
+        aria-label={m.progress}
+      >
         {SIPHON_STAGES.map((stage, index) => {
           const active = stage.phases.includes(phase);
           const done = outcome?.kind === "completed" || currentIdx > index;
@@ -348,7 +361,7 @@ function SiphonStatus(
               className="siphon-step-pill"
               data-step-state={state}
             >
-              <span>{m.pills[stage.id]}</span>
+              <span>{`${index + 1} · ${m.pills[stage.id]}`}</span>
               <strong>{stage.target ?? m.stirs}</strong>
             </div>
           );

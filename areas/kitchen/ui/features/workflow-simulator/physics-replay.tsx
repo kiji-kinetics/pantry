@@ -338,7 +338,6 @@ type Props = Readonly<{
   /** The floor's link to the production workspace: its recipe, its results. */
   floor: FloorRecipes;
   initialCatalogSection?: CatalogSection | null;
-  openFinancierMorning?: () => void;
   returnToCatalog?: () => void;
 }>;
 type Example = PhysicsRequest["bakeryTaskId"] | "oven-cycle" | "rack-cycle";
@@ -903,7 +902,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
           close={this.leaveProduction.bind(this)}
           floor={this.props.floor}
           initialCatalogSection={this.props.initialCatalogSection}
-          openFinancierMorning={this.props.openFinancierMorning}
           returnToCatalog={this.props.returnToCatalog}
         />
       ) : null;

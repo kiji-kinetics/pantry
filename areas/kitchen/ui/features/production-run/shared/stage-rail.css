@@ -19,7 +19,9 @@
   position: relative;
   flex: 1 1 0;
   display: block;
-  min-width: 26px;
+  /* A short stage keeps room for the start of its name, while each stage of
+     a long rail still fits. */
+  min-width: min(88px, calc(100% / var(--stage-count, 1)));
   height: 100%;
   min-height: 0;
   padding: 0;

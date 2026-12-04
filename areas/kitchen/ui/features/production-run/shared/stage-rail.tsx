@@ -72,6 +72,7 @@ export function StageRail<T>(
       className="factory-rail"
       role="group"
       aria-label={props.label}
+      style={{ "--stage-count": stages.length } as React.CSSProperties}
     >
       {stages.map((stage, index) => {
         const [phase, active] = (phases[index] ?? "reserved:").split(":");

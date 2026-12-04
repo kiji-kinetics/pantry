@@ -41,7 +41,9 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Workflow panel on the catalog. The name of the shift opens the same panel; a
   hidden button with the name "Workflow" does the same for a screen reader. The
   header of a production has the same path, and there the arrow beside the name is
-  the "Workflow" button. An open panel shows the accent on its button.
+  the "Workflow" button. The catalog page of a production has "← Back": it returns
+  to the page before it, and from the first page to the floor's Recipes panel. An
+  open panel shows the accent on its button.
 - The run bar of the floor has the play control, the clock, a rail with one stage
   for each station of the followed batch (a click moves the time to that stage),
   the speed, "Next event" and the timeline. The rail is the rail of a recipe view
@@ -62,9 +64,13 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   group; a filter shows the group of its kind. The row of the workflow on screen
   has the mark "Showing". A row of "Shifts" has a tag (Loop, Shift or Saved),
   because the group holds more than one
-  kind. The floor plan's panel and the production workspace share the catalog. The
-  production workspace's top bar shows the name of the view that its panel shows (a
-  recipe form, the café shift or the saved runs), or the production's name.
+  kind. The floor plan's panel and the production workspace show one catalog with
+  the same rows in the same order (`catalogRows`). On a production's page, the row
+  of that production shows its batches, and the other production and "Financier
+  morning" open from the floor. The production workspace's top bar shows the name
+  of the view that its panel shows (a recipe form, the café shift or the saved
+  runs), or the production's name. A new page of a production's panel opens at its
+  top; the catalog opens at the place where the person left it.
 - A row of the catalog shows its setup in the panel (`recipe-setup.tsx`): the forms
   of a recipe, the links of the appliance rehearsals or the saved runs. The floor,
   the header and the run bar stay in view, and "← Back" returns to the list at the

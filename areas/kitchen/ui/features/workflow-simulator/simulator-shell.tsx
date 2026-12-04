@@ -321,6 +321,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     released: this.releaseRecipe.bind(this),
     captureComparison: this.captureComparison.bind(this),
     clearComparisons: this.clearComparisons.bind(this),
+    open: this.openFromProduction.bind(this),
   };
   private floor(): FloorRecipes {
     return {
@@ -340,6 +341,18 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       this.props.actions.recording.close();
       this.props.actions.shell.openDock("workflow");
     });
+  }
+  /** A row of a production page's Recipes list that the floor opens. */
+  private openFromProduction(
+    id: "financier-morning" | "rehearsal-production" | "active-production",
+  ): void {
+    if (id === "financier-morning") {
+      this.openFinancierMorning();
+      return;
+    }
+    this.props.actions.workspace({ kind: "closeProduction" });
+    this.props.actions.recording.close();
+    this.openCatalogSection(id);
   }
   private openFinancierMorning(): void {
     changeView("back", () => {
@@ -543,7 +556,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
           browser={this.props.actions.browser}
           floor={floor}
           initialCatalogSection={this.state.initialCatalogSection}
-          openFinancierMorning={this.openFinancierMorning.bind(this)}
           returnToCatalog={this.returnToCatalog.bind(this)}
         />
       </div>

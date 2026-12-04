@@ -237,11 +237,6 @@
   position: absolute;
   inset: 12px 0 auto auto;
 }
-/* A clip keeps the pages of the menu in the panel and lets the tools of the
-   list stay at the top of the panel. */
-#workflow-dock-workflow > .production-menu-viewport {
-  overflow-x: clip;
-}
 #workflow-dock-workflow .workflow-catalog-tools {
   padding-block-start: 12px;
 }

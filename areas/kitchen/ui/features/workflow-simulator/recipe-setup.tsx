@@ -109,6 +109,10 @@ export type FloorRecipes = Readonly<{
   comparisons: readonly FactoryResult[];
   captureComparison(result: FactoryResult): void;
   clearComparisons(): void;
+  /** A row of the workspace's Recipes list that the floor opens. */
+  open(
+    id: "financier-morning" | "rehearsal-production" | "active-production",
+  ): void;
 }>;
 
 type SetupProps = Readonly<{

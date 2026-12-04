@@ -26,7 +26,7 @@ export const PRODUCTION_TEXT = defineMessages({
     productionPrepared:
       "Production prepared. Each assigned tray awaits its own native result; export a request from Files.",
     rehearsalPrepared:
-      "Rehearsal prepared with two recorded trays. Use Edit trays to add a browser chain.",
+      "Rehearsal prepared with two recorded trays. To add a browser chain, open Details, then Inputs.",
     defaultNote: "Assumed production timings; calibrate with a measured shift.",
     unableToPrepare: "Unable to prepare production workcells.",
     fileTooLarge: "Choose a file within the recording size limit.",
@@ -63,7 +63,7 @@ export const PRODUCTION_TEXT = defineMessages({
     productionPrepared:
       "製造を準備しました。割り当てた天板はそれぞれネイティブ結果を待っています。ファイルからリクエストを書き出します。",
     rehearsalPrepared:
-      "記録した2枚の天板でリハーサルを準備しました。ブラウザーの連鎖を追加するには「天板を編集」を使います。",
+      "記録した2枚の天板でリハーサルを準備しました。ブラウザーの連鎖を追加するには、「詳細」の「条件」を開きます。",
     defaultNote: "製造の時間は想定です。測ったシフトで校正してください。",
     unableToPrepare: "製造のワークセルを準備できません。",
     fileTooLarge: "記録のサイズ上限内のファイルを選んでください。",
