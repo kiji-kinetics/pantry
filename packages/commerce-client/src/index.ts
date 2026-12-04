@@ -716,10 +716,4 @@ export {
   type PatisserieItem,
 } from "./patisserie-menu.ts";
 
-export {
-  buyerMenuLanguages,
-  localizeBuyerMenu,
-  type CommerceMenuEntryTranslationV1,
-  type CommerceMenuLanguageFieldsV1,
-  type CommerceMenuNameTranslationV1,
-} from "./menu-language.ts";
+export { buyerMenuLanguages, localizeBuyerMenu } from "./menu-language.ts";

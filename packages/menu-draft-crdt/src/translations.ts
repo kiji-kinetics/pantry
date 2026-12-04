@@ -4,7 +4,13 @@
 // translates and who wrote it. A later write replaces the whole record, so
 // the text and its digest always agree. The menu draft and the menu boards
 // share this module.
-import { hasExactKeys, isRecord, isSha256Hex, sha256HexSync } from "@kiji-kinetics/std";
+import {
+  hasExactKeys,
+  isRecord,
+  isSha256Hex,
+  isString,
+  sha256HexSync,
+} from "@kiji-kinetics/std";
 import {
   isMenuLanguage,
   MENU_TRANSLATION_LIMIT,
@@ -35,12 +41,6 @@ export type MenuTranslations<Field extends string> = Readonly<
   Partial<Record<MenuLanguage, Readonly<Partial<Record<Field, MenuTranslation>>>>>
 >;
 
-/** The languages of a menu: its source language and its translations. */
-export type MenuLanguages = Readonly<{
-  sourceLanguage: MenuLanguage | null;
-  languages: readonly MenuLanguage[];
-}>;
-
 export function translationKey(field: string, language: MenuLanguage): string {
   return `${field}@${language}`;
 }
@@ -57,7 +57,7 @@ export function parseTranslationKey(
     : null;
 }
 
-export function sourceDigest(source: string): string {
+function sourceDigest(source: string): string {
   return sha256HexSync(source);
 }
 
@@ -109,15 +109,6 @@ export function translatedText(
     translation !== undefined
     ? translation.text
     : source;
-}
-
-/** The translation of one field in one language, from a snapshot. */
-export function fieldTranslation<Field extends string>(
-  translations: MenuTranslations<Field> | undefined,
-  language: MenuLanguage,
-  field: Field,
-): MenuTranslation | undefined {
-  return translations?.[language]?.[field];
 }
 
 /**
@@ -275,8 +266,4 @@ export function parseMenuTranslationsJson<Field extends string>(
     result[language] = parsed;
   }
   return result;
-}
-
-function isString(value: unknown): boolean {
-  return typeof value === "string";
 }

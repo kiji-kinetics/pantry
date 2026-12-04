@@ -11,6 +11,9 @@ import {
   type MenuScreenPhoto,
 } from "@kiji-kinetics/cafe-control-api";
 import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
+
+/** Plan 103: the TV shows a release in its screen's languages. */
+export { localizeBoardContent } from "./board-languages";
 import type { MenuScreenPickup } from "@kiji-kinetics/control-api";
 import {
   MENU_BOARD_LAYOUTS,

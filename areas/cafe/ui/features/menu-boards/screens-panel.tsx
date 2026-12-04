@@ -17,7 +17,7 @@ import {
   MENU_LANGUAGE_NAMES,
   type MenuLanguage,
 } from "@kiji-kinetics/std/language";
-import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
+import { readMenuDraft } from "./menu-board-requests";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES, formatBoardTime } from "./menu-board-messages";
@@ -397,18 +397,17 @@ function screenStatus(screen: MenuScreenSummary, messages: Messages): string {
 
 async function readScreens(organisationId: string): Promise<ScreensState> {
   // A refusal's body has no list either: each read is used as it came.
-  const [screensAnswer, boardsAnswer, menuAnswer] = await Promise.all([
+  const [screensAnswer, boardsAnswer, saved] = await Promise.all([
     controlAnswer(controlRead(controlPath(organisationId, "menu-screens"))),
     controlAnswer(controlRead(controlPath(organisationId, "menu-boards"))),
-    controlAnswer(controlRead(controlPath(organisationId, "collaboration/menu-draft"))),
+    readMenuDraft(organisationId),
   ]);
   const screensRaw = screensAnswer.body;
   const boardsRaw = boardsAnswer.body;
   const screens = isRecord(screensRaw) ? parseMenuScreenSummaries(screensRaw.screens) : null;
   const boards = isRecord(boardsRaw) ? parseMenuBoardSummaries(boardsRaw.boards) : null;
   // A menu that the person cannot read leaves the screens in its own language.
-  const menuRaw = menuAnswer.body;
-  const menu = isRecord(menuRaw) && isRecord(menuRaw.value) ? parseMenuSnapshot(menuRaw.value.draft) : null;
+  const menu = saved?.draft ?? null;
   const languages = menu?.sourceLanguage === undefined || menu.sourceLanguage === null
     ? []
     : [menu.sourceLanguage, ...(menu.languages ?? [])];

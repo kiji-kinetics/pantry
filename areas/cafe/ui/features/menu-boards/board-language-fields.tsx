@@ -39,7 +39,7 @@ const MESSAGES = defineMessages({
 });
 
 /** The menu's languages, its source first; empty for a menu in one language. */
-export function menuLanguages(menu: MenuDraftSnapshot): readonly MenuLanguage[] {
+function menuLanguages(menu: MenuDraftSnapshot): readonly MenuLanguage[] {
   return menu.sourceLanguage === undefined || menu.sourceLanguage === null
     ? []
     : [menu.sourceLanguage, ...(menu.languages ?? [])];

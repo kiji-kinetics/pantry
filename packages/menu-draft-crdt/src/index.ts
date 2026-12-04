@@ -30,14 +30,10 @@ import {
 } from "./translations.ts";
 
 export {
-  fieldTranslation,
   parseMenuTranslationsJson,
-  sourceDigest,
   translatedText,
   translationState,
-  type MenuLanguages,
   type MenuTranslation,
-  type MenuTranslationAuthor,
   type MenuTranslations,
   type MenuTranslationState,
 } from "./translations.ts";
@@ -51,7 +47,7 @@ export const MENU_UPDATE_LIMIT = MENU_STATE_LIMIT;
 export const MENU_STATE_VECTOR_LIMIT = 64 * 1024;
 
 /** The text fields of a menu item that a translation can have. */
-export type MenuItemTextField = "displayName" | "description";
+type MenuItemTextField = "displayName" | "description";
 const ITEM_TEXT_FIELDS: readonly MenuItemTextField[] = ["displayName", "description"];
 const TITLE_FIELDS: readonly "title"[] = ["title"];
 

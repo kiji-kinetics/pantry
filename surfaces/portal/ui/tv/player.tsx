@@ -18,8 +18,10 @@ import {
 } from "@kiji-kinetics/control-api";
 import { backoffDelay } from "@kiji-kinetics/std";
 import { webSocketUrl } from "@kiji-kinetics/collaboration/portal/document-client";
-import { ScaledBoard } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
-import { localizeBoardContent } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-languages";
+import {
+  ScaledBoard,
+  localizeBoardContent,
+} from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-view";
 
 /**
  * The shop screen's player at /tv (Plan 40B phase 1). A new screen shows a

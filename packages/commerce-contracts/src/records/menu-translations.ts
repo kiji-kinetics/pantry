@@ -4,26 +4,23 @@
 // reader of a language with no translation for a field sees the source text.
 // A publication sends only the translations that translate the source text
 // as it is now.
-import { Type, type Static } from "typebox";
+import { Type, type TSchema } from "typebox";
 import {
   MENU_TRANSLATION_LIMIT,
   type MenuLanguage,
 } from "@kiji-kinetics/std/language";
 import { ImmutableArray, ReadonlyOpenObject } from "./wire-objects.ts";
 
-export const menuLanguageSchema = Type.Union([
-  Type.Literal("en"),
-  Type.Literal("ja"),
-]);
+/** One literal for each menu language of `@kiji-kinetics/std`, no more. */
+const MENU_LANGUAGE_LITERALS = {
+  en: Type.Literal("en"),
+  ja: Type.Literal("ja"),
+} as const satisfies Readonly<Record<MenuLanguage, TSchema>>;
 
-/** The schema names exactly the menu languages of `@kiji-kinetics/std`. */
-export const MENU_LANGUAGE_SCHEMA_MATCHES: [
-  Static<typeof menuLanguageSchema>,
-] extends [MenuLanguage]
-  ? [MenuLanguage] extends [Static<typeof menuLanguageSchema>]
-    ? true
-    : false
-  : false = true;
+export const menuLanguageSchema = Type.Union([
+  MENU_LANGUAGE_LITERALS.en,
+  MENU_LANGUAGE_LITERALS.ja,
+]);
 
 /** The translation languages of a menu, not its source language. */
 export const menuLanguagesSchema = ImmutableArray(menuLanguageSchema, {
