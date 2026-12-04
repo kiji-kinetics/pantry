@@ -151,7 +151,6 @@ export const TOOLS = [
   airtableApiRead,
   airtableApiWrite,
   integrationList,
-  googleProfileRead,
   emailMailboxSearch,
   emailReplyProposal,
   emailReplyDraftRead,
@@ -238,6 +237,7 @@ export const TOOLS = [
   kitchenScheduleRun,
   orderAheadRead,
   orderAheadSet,
+  googleProfileRead,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.
