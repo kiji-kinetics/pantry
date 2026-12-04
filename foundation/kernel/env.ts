@@ -110,6 +110,12 @@ export interface Env {
   DROPBOX_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_OAUTH_CLIENT_ID?: string;
   GDRIVE_OAUTH_CLIENT_SECRET?: string;
+  /**
+   * The Google sign-in for a shop's Business Profile (Plan 105). Unset until
+   * Google approves the Business Profile APIs for Kiji's project.
+   */
+  GOOGLE_PROFILE_OAUTH_CLIENT_ID?: string;
+  GOOGLE_PROFILE_OAUTH_CLIENT_SECRET?: string;
   GDRIVE_PICKER_API_KEY?: string;
   GDRIVE_PICKER_APP_ID?: string;
   GMAIL_PUBSUB_TOPIC?: string;

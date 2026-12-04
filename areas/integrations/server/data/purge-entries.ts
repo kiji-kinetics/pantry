@@ -45,6 +45,12 @@ export const INTEGRATIONS_PURGE_ENTRIES = [
     statement: "DELETE FROM provider_account_cleanup",
   },
   {
+    order: 765,
+    table: "google_profile_link",
+    action: "erase",
+    statement: "DELETE FROM google_profile_link",
+  },
+  {
     order: 1050,
     table: "custom_connector",
     action: "erase",

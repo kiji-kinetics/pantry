@@ -246,6 +246,10 @@ import {
   matchOrderAheadControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/order-ahead";
 import {
+  handleGoogleProfileControlRoute,
+  matchGoogleProfileControlRoute,
+} from "@kiji-kinetics/area-integrations/server/control/routes/google-profile";
+import {
   handleSupplierPayoutControlRoute,
   matchSupplierPayoutControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/supplier-payouts";
@@ -487,6 +491,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchOrderQueueControlRoute, handleOrderQueueControlRoute),
   controlRouteFamily(matchSoldOutControlRoute, handleSoldOutControlRoute),
   controlRouteFamily(matchOrderAheadControlRoute, handleOrderAheadControlRoute),
+  controlRouteFamily(
+    matchGoogleProfileControlRoute,
+    handleGoogleProfileControlRoute,
+  ),
   controlRouteFamilyWith(matchSupplierPayoutControlRoute, (call, route) =>
     handleSupplierPayoutControlRoute(call.request, call.env, route, call.url),
   ),

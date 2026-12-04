@@ -85,6 +85,7 @@ import {
 import {
   airtableApiRead,
   airtableApiWrite,
+  googleProfileRead,
   integrationList,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
 import {
@@ -150,6 +151,7 @@ export const TOOLS = [
   airtableApiRead,
   airtableApiWrite,
   integrationList,
+  googleProfileRead,
   emailMailboxSearch,
   emailReplyProposal,
   emailReplyDraftRead,

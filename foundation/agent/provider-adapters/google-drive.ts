@@ -1,3 +1,4 @@
+import { googleOfflineConsentUrl } from "@kiji-kinetics/connections/provider-adapters/authorization";
 import type { ProviderFileRevision } from "@kiji-kinetics/contracts";
 
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -8,7 +9,6 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
-const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const DRIVE_API_URL = "https://www.googleapis.com/drive/v3";
@@ -116,18 +116,10 @@ export function createGoogleDriveAuthorizationUrl(
     readonly pkceChallenge: string;
   }>,
 ): string {
-  const url = new URL(GOOGLE_AUTHORIZE_URL);
-  url.searchParams.set("client_id", input.clientId);
-  url.searchParams.set("redirect_uri", input.redirectUri);
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("scope", GOOGLE_DRIVE_REQUIRED_SCOPES.join(" "));
-  url.searchParams.set("access_type", "offline");
-  url.searchParams.set("prompt", "consent");
-  url.searchParams.set("include_granted_scopes", "false");
-  url.searchParams.set("state", input.state);
-  url.searchParams.set("code_challenge", input.pkceChallenge);
-  url.searchParams.set("code_challenge_method", "S256");
-  return url.toString();
+  return googleOfflineConsentUrl({
+    ...input,
+    scopes: GOOGLE_DRIVE_REQUIRED_SCOPES,
+  });
 }
 
 export async function exchangeGoogleDriveAuthorizationCode(

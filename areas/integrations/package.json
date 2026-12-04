@@ -46,6 +46,7 @@
     "@kiji-kinetics/tool-handlers": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/ui": "workspace:*",
+    "@kiji-kinetics/area-cafe-contract": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
     "@kiji-kinetics/area-integrations-contract": "workspace:*",

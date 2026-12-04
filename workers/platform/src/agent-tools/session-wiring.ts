@@ -71,7 +71,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
     // margins, the Pastry Bench, Café › Register and the Portal navigation.
     const executePageViewCommand = pageViewCommandExecutor(turn);
     return {
-      integrations: integrationToolServices(turn),
+      integrations: integrationToolServices(turn, commerce.costs),
       channels: channelToolServices(turn),
       commerce: commerce.commerce,
       cafe: {

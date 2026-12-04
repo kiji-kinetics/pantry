@@ -19,6 +19,10 @@ import {
   planCafeMenu,
   publishedCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import {
+  cafeServingHours,
+  orderPageUrl,
+} from "@kiji-kinetics/area-cafe-contract/server/shop-facts";
 
 export {
   CAFE_MENU_ID,
@@ -271,46 +275,8 @@ async function readCafeMenuOptions(
       published === undefined
         ? null
         : { revision: published.revision, entries: published.entries.length },
-    hours:
-      published?.validity.kind === "schedule"
-        ? {
-            timeZone: published.validity.timeZone,
-            slots: published.validity.slots,
-          }
-        : null,
+    hours: cafeServingHours(stock.value),
   });
-}
-
-/** Commerce serves each shop's café page at `/shops/<merchantId>`. */
-function hostedShopUrl(env: Env, merchantId: string): string | null {
-  const base = env.COMMERCE_BASE_URL?.trim();
-  if (base === undefined || base.length === 0) return null;
-  return `${base.replace(/\/+$/u, "")}/shops/${encodeURIComponent(merchantId)}`;
-}
-
-/**
- * The address of a shop's QR order page (Plan 40B phase 2): its shop name
- * in the order page address (`https://menu.kiji.sh/{name}`), or the hosted
- * page while it has no name.
- */
-export function orderPageUrl(
-  env: Env,
-  merchantId: string,
-  shopName: string | null,
-): string | null {
-  const origin = orderPageOrigin(env, shopName);
-  return origin === null ? hostedShopUrl(env, merchantId) : `${origin}/`;
-}
-
-function orderPageOrigin(env: Env, shopName: string | null): string | null {
-  const template = env.SHOP_ORDER_PAGE_ORIGIN?.trim();
-  if (
-    shopName === null ||
-    template === undefined ||
-    !template.includes("{name}")
-  )
-    return null;
-  return template.replace("{name}", shopName);
 }
 
 /**

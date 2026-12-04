@@ -267,6 +267,7 @@
     "file_provider_cursor": "foundation/agent",
     "file_resource_source": "foundation/agent",
     "gmail_inference_eligibility": "areas/inbox",
+    "google_profile_link": "areas/integrations",
     "held_output_request": "foundation/authority",
     "integration_account": "foundation/connections",
     "mail_assistant_eligibility": "areas/inbox",
