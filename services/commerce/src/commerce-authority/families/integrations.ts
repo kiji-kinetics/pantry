@@ -24,6 +24,12 @@ import type {
   SetCommerceStorefrontSiteOriginsV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
 import { readSiteOrigins, setSiteOrigins } from "../../site-origins.ts";
+import type {
+  CommerceStorefrontPickupAheadChangeV1,
+  CommerceStorefrontPickupAheadV1,
+  SetCommerceStorefrontPickupAheadV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
+import { readPickupAhead, setPickupAhead } from "../../pickup-ahead.ts";
 import { PromotionFamily } from "./promotions.ts";
 
 /**
@@ -164,6 +170,28 @@ export abstract class IntegrationFamily extends PromotionFamily {
     input: SetCommerceStorefrontSiteOriginsV1,
   ): CommerceStorefrontSiteOriginsChangeV1 {
     return setSiteOrigins(
+      this.database,
+      merchantId,
+      storefrontId,
+      input,
+      this.now(),
+    );
+  }
+
+  /** The order-ahead policy of a pickup storefront (Plan 104). */
+  readPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+  ): CommerceStorefrontPickupAheadV1 {
+    return readPickupAhead(this.database, merchantId, storefrontId);
+  }
+
+  setPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontPickupAheadV1,
+  ): CommerceStorefrontPickupAheadChangeV1 {
+    return setPickupAhead(
       this.database,
       merchantId,
       storefrontId,

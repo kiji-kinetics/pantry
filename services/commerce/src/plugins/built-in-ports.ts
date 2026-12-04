@@ -160,6 +160,8 @@ export type FoodServiceMenus = Readonly<{
       salesChannelId: string;
       locationId: string;
       now: string;
+      /** The pickup time that the buyer chose; the menu must serve then. */
+      servedAt?: string;
     }>,
   ) => CheckoutSelectionResult;
   buyerMenus: (
@@ -171,6 +173,8 @@ export type FoodServiceMenus = Readonly<{
       salesChannelId: string;
       locationId: string;
       now: string;
+      /** Keep a menu that serves later: the shop takes orders ahead. */
+      keepLater: boolean;
     }>,
   ) => readonly CommerceBuyerMenuV1[];
   /** Staff marked this variant sold out at this location, for today. */

@@ -16,9 +16,11 @@ import {
   catalogFor,
   latteEntry,
   merchantId,
+  republishCafeMenu,
   required,
   startBackend,
   writeEvidence,
+  type CafeMenuValidity,
   type Evidence,
 } from "./journey-support.ts";
 
@@ -73,46 +75,8 @@ async function soldOutAndSlotsJourney(): Promise<void> {
   const marks = async () =>
     (await required(admin.readSoldOutMarks(merchantId))).marks;
 
-  const publishSlots = async (
-    validity: Parameters<
-      CommerceAdminClient["publishMenu"]
-    >[0]["menu"]["validity"],
-  ) => {
-    const snapshot = await required(admin.readStockSnapshot(merchantId));
-    const menu = snapshot.foodService.resources.menus
-      .filter((candidate) => candidate.menuId === MENU)
-      .sort((left, right) => right.revision - left.revision)[0];
-    if (menu === undefined) throw new Error("The café has no menu");
-    return required(
-      admin.publishMenu({
-        merchantId,
-        expectedMerchantRevision: snapshot.commerce.merchantRevision,
-        idempotencyKey: `publish_${(step += 1)}`,
-        expectedMenuRevision: menu.revision,
-        menu: {
-          menuId: menu.menuId,
-          name: menu.name,
-          salesChannelId: menu.salesChannelId,
-          scope: menu.scope,
-          validity,
-          sections: menu.sections.map((section) => ({
-            sectionId: section.sectionId,
-            name: section.name,
-            position: section.position,
-          })),
-          entries: menu.entries.map((entry) => ({
-            menuEntryId: entry.menuEntryId,
-            sectionId: entry.sectionId,
-            offerId: entry.offerId,
-            offerRevision: entry.offerRevision,
-            consumptionPlanId: entry.consumptionPlanId,
-            consumptionPlanRevision: entry.consumptionPlanRevision,
-            modifierGroupRevisions: [...entry.modifierGroupRevisions],
-          })),
-        },
-      }),
-    );
-  };
+  const publishSlots = (validity: CafeMenuValidity) =>
+    republishCafeMenu(admin, `publish_${(step += 1)}`, validity);
 
   const serving = async () =>
     (await catalogFor(buyer)).menus.some((menu) => menu.menuId === MENU);

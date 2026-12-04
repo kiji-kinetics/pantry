@@ -625,6 +625,33 @@ Rules:
    the buyer chooses (`pickupAt`): at least the lead time after the request
    and at most 60 days ahead, else `checkout.pickupAt` is refused. A
    refresh keeps a chosen time and checks it again.
+7. Order ahead (Plan 104). A pickup storefront has one policy beside its
+   record (table `storefront_pickup_ahead`; schema 96), so a change ends no
+   buyer session: `state` (`off` or `on`), `daysAhead` (0 to 14),
+   `slotMinutes` (5, 10, 15, 20, 30 or 60), `slotCapacity` (1 to 500 orders,
+   or no limit), `cutoff` (a time of the day, or none) and `pausedUntil`.
+   `set_storefront_pickup_ahead` replaces it at the revision that was read
+   (a stale revision answers `stale`; a body of the wrong form, or a
+   storefront that ships, gets 400 `pickup_ahead_invalid`), and
+   `read_storefront_pickup_ahead` reads it. A storefront that never set one
+   has `state: off` at revision 0. With `off`, rule 6 is the only rule. With
+   `on`, a chosen time must also be: on a day from today to `daysAhead` on
+   the shop's clock; before the `cutoff` of today when the day is tomorrow;
+   inside a slot of the serving hours of a menu of the storefront (the
+   `schedule` of a published menu of its sales channel and location; the
+   first such menu gives the shop its time zone); and in a slot that has
+   fewer open pickup orders with a chosen time than `slotCapacity`. A full
+   slot refuses `checkout.pickupFull`; each other case, a pause and a shop
+   with no serving hours refuse `checkout.pickupAt`. A slot starts at the
+   start of the serving hours and repeats every `slotMinutes`. For a chosen
+   time, the menu hours and the sold-out mark of each line are checked at
+   that time, not at the time of the order; the stock is still held now.
+   `read_buyer_pickup_times` gives a buyer session the offered days, each
+   with its slots (`open` or `full`), and `state`: `off`, `paused`,
+   `unscheduled` (no menu has serving hours) or `open`. With `on`, the buyer
+   catalog keeps a menu that does not serve now, with `serving: "later"`.
+   The count takes placed orders, so two buyers who pay at the same moment
+   can pass the capacity by one. Proof: `order-ahead-journey.test.ts`.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -1460,7 +1487,8 @@ who paused the plugin ships nothing either.
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot
   that passes midnight is two slots. Outside its slots a buyer does not see the
-  menu, and a cart or a checkout refuses its lines. A catalog snapshot can show
+  menu, and a cart or a checkout refuses its lines, except under order ahead
+  (section on checkout, rule 7). A catalog snapshot can show
   the old state for up to 2 seconds, as for a sold-out item (section on
   storefront reads). Proof: `sold-out-and-slots-journey.test.ts`.
 - Purchasing: the purchasing preset of the entity plane (`supplier_directory`,
@@ -1753,6 +1781,7 @@ route table.
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/sessions`                                        | `create_buyer_session`                     | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog`                                         | `read_buyer_catalog`                       | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog/search`                                  | `search_buyer_catalog`                     | buyer              |                                                  | §7      |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/pickup-times`                                    | `read_buyer_pickup_times`                  | buyer              |                                                  | §7      |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts`                                           | `create_buyer_cart`                        | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `read_buyer_cart`                          | buyer              |                                                  | §11     |
 | `PUT`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `replace_buyer_cart`                       | buyer              |                                                  | §11     |
@@ -1782,6 +1811,8 @@ route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `set_storefront_shop_name`                 | settings:write     |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `read_storefront_site_origins`             | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins`                                     | `set_storefront_site_origins`              | settings:write     |                                                  | §4      |
+| `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `read_storefront_pickup_ahead`             | settings:read      |                                                  | §4      |
+| `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `set_storefront_pickup_ahead`              | settings:write     |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/publication`                           | `publish_checkout_profile`                 | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/retirement`                            | `retire_checkout_profile`                  | settings:write     |                                                  | §4      |

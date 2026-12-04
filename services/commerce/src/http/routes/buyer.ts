@@ -16,6 +16,7 @@ import {
 } from "./buyer-cart.ts";
 import {
   buyerCatalogRoute,
+  buyerPickupTimesRoute,
   buyerCollectionsRoute,
   storefrontMedia,
 } from "./buyer-catalog.ts";
@@ -122,6 +123,8 @@ export async function handleBuyerRoute(
     case "read_buyer_catalog":
     case "search_buyer_catalog":
       return buyerCatalogRoute(ctx, request, route);
+    case "read_buyer_pickup_times":
+      return buyerPickupTimesRoute(ctx, request, route);
     case "read_storefront_media":
       return storefrontMedia(ctx, request, route);
     case "create_buyer_cart":

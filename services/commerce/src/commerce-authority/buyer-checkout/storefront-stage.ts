@@ -20,6 +20,8 @@ import { buyerCatalogStorefront } from "./carts.ts";
 import { requireIdentity } from "../command-guards.ts";
 import type { BuyerStorefrontContext } from "./types.ts";
 import { BuyerCheckoutBase } from "./base.ts";
+import { pickupAheadIsOn, readPickupTimes } from "../../pickup-ahead.ts";
+import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 
 /**
  * Stage 1 of a buyer checkout: the storefront and its catalog.
@@ -47,6 +49,28 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     );
     if (salesChannel?.lifecycle.state !== "active") return undefined;
     return { organisationId: merchant.organisationId, storefront };
+  }
+
+  /** The pickup times that the buyer can choose now (Plan 104). */
+  readPickupTimes(
+    merchantId: string,
+    storefrontId: string,
+  ): CommercePickupTimesV1 | undefined {
+    const context = this.readBuyerStorefrontContext(merchantId, storefrontId);
+    if (context === undefined) return undefined;
+    const { storefront } = context;
+    if (
+      storefront.fulfillment.kind !== "pickup" ||
+      !pluginActive(this.options.database, merchantId, "food_service")
+    )
+      return undefined;
+    return readPickupTimes(
+      this.options.database,
+      merchantId,
+      { ...storefront, fulfillment: storefront.fulfillment },
+      this.options.readFoodServiceResources(merchantId).menus,
+      this.options.now(),
+    );
   }
 
   /**
@@ -165,6 +189,11 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
             salesChannelId: context.storefront.salesChannelId,
             locationId: context.storefront.fulfillment.locationId,
             now: this.options.now(),
+            keepLater: pickupAheadIsOn(
+              this.options.database,
+              merchantId,
+              context.storefront.storefrontId,
+            ),
           }) ?? [])
         : [];
     const buyerStorefront = buyerCatalogStorefront(

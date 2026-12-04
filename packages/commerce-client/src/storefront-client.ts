@@ -33,6 +33,10 @@ import {
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
+  parsePickupTimes,
+  type CommercePickupTimesV1,
+} from "./storefront-settings.ts";
+import {
   parseCommerceShopNameV1,
   type CommerceShopNameV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
@@ -199,6 +203,8 @@ export type CommerceBuyerMenuV1 = Readonly<{
   menuId: string;
   revision: number;
   name: string;
+  /** `later`: the menu does not serve now; the buyer chooses a pickup time. */
+  serving?: "now" | "later";
   sections: readonly Readonly<{
     sectionId: string;
     name: string;
@@ -946,6 +952,22 @@ export class CommerceStorefrontClient {
         sessionToken: requireText(sessionToken, "sessionToken"),
       },
       parseBuyerCatalog,
+    );
+  }
+
+  /** The pickup times that the buyer can choose now (Plan 104). */
+  async readPickupTimes(
+    merchantId: string,
+    storefrontId: string,
+    sessionToken: string,
+  ): Promise<CommerceClientResult<CommercePickupTimesV1>> {
+    return this.#request(
+      publicStorefrontPath(merchantId, storefrontId, "/pickup-times"),
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
+      parsePickupTimes,
     );
   }
 

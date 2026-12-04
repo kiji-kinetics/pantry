@@ -53,7 +53,12 @@ import {
   parseStorefrontShopNameChange,
   parseStorefrontSiteOrigins,
   parseStorefrontSiteOriginsChange,
+  parseStorefrontPickupAhead,
+  parseStorefrontPickupAheadChange,
   storefrontSettingPath,
+  type CommerceStorefrontPickupAheadChangeV1,
+  type CommerceStorefrontPickupAheadV1,
+  type SetCommerceStorefrontPickupAheadV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
   type CommerceStorefrontSiteOriginsChangeV1,
@@ -798,6 +803,30 @@ export class CommerceAdminClient {
       storefrontSettingPath(merchantId, storefrontId, "site-origins"),
       { method: "PUT", body: JSON.stringify(input) },
       parseStorefrontSiteOriginsChange,
+    );
+  }
+
+  /** The order-ahead policy of a pickup storefront (Plan 104). */
+  async readStorefrontPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+  ): Promise<CommerceClientResult<CommerceStorefrontPickupAheadV1>> {
+    return this.#read(
+      storefrontSettingPath(merchantId, storefrontId, "pickup-ahead"),
+      parseStorefrontPickupAhead,
+    );
+  }
+
+  /** Replaces the policy; one read at an older revision answers `stale`. */
+  async setStorefrontPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontPickupAheadV1,
+  ): Promise<CommerceClientResult<CommerceStorefrontPickupAheadChangeV1>> {
+    return this.#request(
+      storefrontSettingPath(merchantId, storefrontId, "pickup-ahead"),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseStorefrontPickupAheadChange,
     );
   }
 

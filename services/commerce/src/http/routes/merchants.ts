@@ -1,6 +1,7 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
 import { parseSetCommerceStorefrontSiteOriginsV1 } from "@kiji-kinetics/commerce-contracts/records/api-site-origins";
+import { parseSetCommerceStorefrontPickupAheadV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import { errorMessage } from "@kiji-kinetics/std";
 import { refusePantryWrite } from "../admission.ts";
 import { frameAncestors } from "../buyer-origin.ts";
@@ -85,6 +86,45 @@ export async function handleSiteOrigins(
   return jsonResponse(
     200,
     ctx.authority.setSiteOrigins(
+      route.merchantId,
+      route.storefrontId,
+      input.value,
+    ),
+  );
+}
+
+/** The order-ahead policy of a pickup storefront: read or set it (Plan 104). */
+export async function handlePickupAhead(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<
+    CommerceRoute,
+    "read_storefront_pickup_ahead" | "set_storefront_pickup_ahead"
+  >,
+): Promise<Response> {
+  const storefront = ctx.authority.readStorefront(
+    route.merchantId,
+    route.storefrontId,
+  );
+  if (storefront === undefined)
+    return jsonResponse(404, { message: "Storefront not found" });
+  if (route.kind === "read_storefront_pickup_ahead")
+    return jsonResponse(
+      200,
+      ctx.authority.readPickupAhead(route.merchantId, route.storefrontId),
+    );
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const input = parseSetCommerceStorefrontPickupAheadV1(body.value);
+  if (!input.ok || storefront.fulfillment.kind !== "pickup")
+    return jsonResponse(400, {
+      message: "The order-ahead policy is not valid for this storefront",
+      code: "pickup_ahead_invalid",
+    });
+  // A stale policy is an answer for the caller to show, not an error.
+  return jsonResponse(
+    200,
+    ctx.authority.setPickupAhead(
       route.merchantId,
       route.storefrontId,
       input.value,

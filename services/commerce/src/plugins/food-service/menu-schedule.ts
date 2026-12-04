@@ -59,13 +59,88 @@ export function nextLocalMidnight(instant: number, timeZone: string): number {
   const left = DAY_MINUTES - localClock(instant, timeZone).minutes;
   const estimate = wholeMinute + left * MINUTE;
   // A clock change that day moves the estimate away from midnight.
-  const { minutes } = localClock(estimate, timeZone);
-  const drift = minutes < DAY_MINUTES / 2 ? minutes : minutes - DAY_MINUTES;
-  return estimate - drift * MINUTE;
+  return estimate - clockDrift(estimate, 0, timeZone) * MINUTE;
 }
 
-function clockMinutes(time: string): number {
+/** The start of the day on the shop's clock that holds the instant. */
+export function localDayStart(instant: number, timeZone: string): number {
+  const wholeMinute = instant - (instant % MINUTE);
+  const estimate = wholeMinute - localClock(instant, timeZone).minutes * MINUTE;
+  // A clock change earlier that day moves the estimate away from midnight.
+  return estimate - clockDrift(estimate, 0, timeZone) * MINUTE;
+}
+
+/** The instant of a time of the day, on the day that starts at `dayStart`. */
+export function localInstant(
+  dayStart: number,
+  minutes: number,
+  timeZone: string,
+): number {
+  const estimate = dayStart + minutes * MINUTE;
+  return estimate - clockDrift(estimate, minutes, timeZone) * MINUTE;
+}
+
+/** The date on the shop's clock, `2026-12-05`. */
+export function localDate(instant: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
+
+/**
+ * The serving times of one day of the shop, as minutes of the day. `noon` is
+ * an instant in the middle of that day, so a clock change does not move it to
+ * the day before or after.
+ */
+export function menuScheduleSlotsOn(
+  schedule: MenuSchedule,
+  noon: number,
+): readonly Readonly<{ startsAt: number; endsAt: number }>[] {
+  const { weekday } = localClock(noon, schedule.timeZone);
+  return schedule.slots
+    .filter((slot) => slot.days.some((day) => day === weekday))
+    .map((slot) => ({
+      startsAt: clockMinutes(slot.startsAt),
+      endsAt: clockMinutes(slot.endsAt),
+    }));
+}
+
+/** The next start of the serving hours after the instant, within a week. */
+export function menuScheduleNextStart(
+  schedule: MenuSchedule,
+  instant: number,
+): number | undefined {
+  let dayStart = localDayStart(instant, schedule.timeZone);
+  for (let day = 0; day <= 7; day += 1) {
+    const starts = menuScheduleSlotsOn(
+      schedule,
+      dayStart + DAY_MINUTES * 30_000,
+    )
+      .map((slot) => localInstant(dayStart, slot.startsAt, schedule.timeZone))
+      .filter((start) => start > instant)
+      .sort((first, second) => first - second);
+    if (starts[0] !== undefined) return starts[0];
+    dayStart = nextLocalMidnight(dayStart, schedule.timeZone);
+  }
+  return undefined;
+}
+
+export function clockMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+/** The minutes that the shop's clock at `instant` is past `minutes`. */
+function clockDrift(
+  instant: number,
+  minutes: number,
+  timeZone: string,
+): number {
+  const drift = (localClock(instant, timeZone).minutes - minutes) % DAY_MINUTES;
+  if (drift > DAY_MINUTES / 2) return drift - DAY_MINUTES;
+  return drift < -DAY_MINUTES / 2 ? drift + DAY_MINUTES : drift;
 }
 
 function localClock(instant: number, timeZone: string): LocalClock {

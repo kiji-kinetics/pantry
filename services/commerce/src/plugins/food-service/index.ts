@@ -46,6 +46,16 @@ export const foodServiceExtension: FoodServiceExtension = {
 export * from "./food-service-store.ts";
 export { readPickupQueue } from "./pickup-queue.ts";
 export {
+  clockMinutes,
+  isKnownTimeZone,
+  localDate,
+  localDayStart,
+  localInstant,
+  menuScheduleIsOpen,
+  menuScheduleSlotsOn,
+  nextLocalMidnight,
+} from "./menu-schedule.ts";
+export {
   cancelledTicketObservation,
   planOrderTicketCancellation,
   writeCancelledTicket,

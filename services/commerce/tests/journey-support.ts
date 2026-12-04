@@ -827,6 +827,52 @@ export async function catalogFor(client: CommerceStorefrontClient) {
   return required(client.readCatalog(merchantId, STOREFRONT, session.token));
 }
 
+export type CafeMenuValidity = Parameters<
+  CommerceAdminClient["publishMenu"]
+>[0]["menu"]["validity"];
+
+/** Publishes the café menu again, with other serving hours. */
+export async function republishCafeMenu(
+  admin: CommerceAdminClient,
+  idempotencyKey: string,
+  validity: CafeMenuValidity,
+) {
+  const snapshot = await required(admin.readStockSnapshot(merchantId));
+  const menu = snapshot.foodService.resources.menus
+    .filter((candidate) => candidate.menuId === "menu_cafe_main")
+    .sort((left, right) => right.revision - left.revision)[0];
+  if (menu === undefined) throw new Error("The café has no menu");
+  return required(
+    admin.publishMenu({
+      merchantId,
+      expectedMerchantRevision: snapshot.commerce.merchantRevision,
+      idempotencyKey,
+      expectedMenuRevision: menu.revision,
+      menu: {
+        menuId: menu.menuId,
+        name: menu.name,
+        salesChannelId: menu.salesChannelId,
+        scope: menu.scope,
+        validity,
+        sections: menu.sections.map((section) => ({
+          sectionId: section.sectionId,
+          name: section.name,
+          position: section.position,
+        })),
+        entries: menu.entries.map((entry) => ({
+          menuEntryId: entry.menuEntryId,
+          sectionId: entry.sectionId,
+          offerId: entry.offerId,
+          offerRevision: entry.offerRevision,
+          consumptionPlanId: entry.consumptionPlanId,
+          consumptionPlanRevision: entry.consumptionPlanRevision,
+          modifierGroupRevisions: [...entry.modifierGroupRevisions],
+        })),
+      },
+    }),
+  );
+}
+
 export function teaListings(catalog: Awaited<ReturnType<typeof catalogFor>>) {
   return catalog.listings
     .filter((listing) => listing.productId === PRODUCT)

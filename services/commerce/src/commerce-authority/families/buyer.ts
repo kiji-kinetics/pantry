@@ -1,3 +1,4 @@
+import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import {
   type CommerceBuyerCatalogV1,
   type CreateCommerceBuyerCartV1,
@@ -55,6 +56,13 @@ export abstract class BuyerFamily extends PaymentFamily {
       storefrontId,
       mediaBaseUrl,
     );
+  }
+
+  readPickupTimes(
+    merchantId: string,
+    storefrontId: string,
+  ): CommercePickupTimesV1 | undefined {
+    return this.buyerCheckout.readPickupTimes(merchantId, storefrontId);
   }
 
   createBuyerCart(

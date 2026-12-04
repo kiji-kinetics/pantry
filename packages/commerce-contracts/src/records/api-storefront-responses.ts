@@ -152,6 +152,13 @@ const buyerMenuEntrySchema = ReadonlyOpenObject({
 });
 
 const buyerMenuSchema = ReadonlyOpenObject({
+  /**
+   * `later`: the menu does not serve now, and the shop takes an order for a
+   * chosen time (Plan 104). An engine before Plan 104 sends no field.
+   */
+  serving: Type.Optional(
+    Type.Union([Type.Literal("now"), Type.Literal("later")]),
+  ),
   menuId: text,
   revision: PositiveInteger,
   name: displayText,
