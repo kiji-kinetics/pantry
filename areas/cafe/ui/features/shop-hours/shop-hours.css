@@ -1,57 +1,173 @@
-/* The Shop hours page (Plan 102). The open hours use the apricot accent of the charts; colors come from the theme tokens. */
+/* The Shop hours page (Plan 102). The open hours use the apricot accent of
+   the charts: a light fill in the Week table and the full accent on the time
+   line. Every other colour is a theme token. */
 .shop-hours {
+  --shop-hours-open: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 45%,
+    var(--pantry-paper)
+  );
+  --shop-hours-open-strong: var(--pantry-chart-accent);
+  --shop-hours-open-ink: color-mix(
+    in oklab,
+    var(--pantry-chart-accent-line) 55%,
+    var(--pantry-ink-strong)
+  );
   display: grid;
   gap: 16px;
   min-width: 0;
+  color: var(--pantry-ink);
 }
 
-.shop-hours-bar,
-.shop-hours-foot {
+/* On a dark page the full accent is too light for the light ink. */
+:root[data-portal-theme="dark"] .shop-hours {
+  --shop-hours-open-strong: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 60%,
+    var(--pantry-paper)
+  );
+}
+
+.shop-hours button {
+  font: inherit;
+}
+
+/* ----- the bar: the view, the week and the save ----- */
+
+.shop-hours-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 10px 16px;
+}
+
+.shop-hours-weeks {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .shop-hours-range {
-  color: var(--ink-2);
+  padding: 0 4px;
+  color: var(--pantry-ink-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.shop-hours-weeks,
+.shop-hours-step {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  background: transparent;
+  box-shadow: none;
+  color: var(--pantry-ink-muted);
+  cursor: pointer;
+}
+
+.shop-hours-step:hover {
+  background: var(--pantry-selected);
+  color: var(--pantry-ink-strong);
+}
+
 .shop-hours-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
   margin-inline-start: auto;
 }
 
+/* ----- text ----- */
+
 .shop-hours-note {
   margin: 0;
-  color: var(--ink-2);
-  font-size: 14px;
+  color: var(--pantry-ink-muted);
+}
+
+.shop-hours-small,
+.shop-hours-hint {
+  margin: 0;
+  color: var(--pantry-ink-muted);
+  font-size: 12px;
+}
+
+.shop-hours-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.shop-hours-hint .pantry-button {
+  font-size: 12px;
 }
 
 .shop-hours-refusal {
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--pantry-radius-notice);
-  background: color-mix(in oklab, var(--pantry-state-bad) 30%, var(--paper));
+  background: color-mix(
+    in oklab,
+    var(--pantry-state-bad) 30%,
+    var(--pantry-paper)
+  );
   color: var(--pantry-state-bad-text);
 }
 
+.shop-hours-saved {
+  margin: 0;
+  color: var(--pantry-state-ok-text);
+}
+
+.shop-hours-muted {
+  color: var(--pantry-ink-muted);
+}
+
+.shop-hours-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- the cards ----- */
+
 .shop-hours-card {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   padding: 14px 16px 16px;
   border: 1px solid var(--pantry-border);
-  border-radius: var(--pantry-radius-card);
-  background: var(--pantry-surface);
+  border-radius: var(--pantry-radius-notice);
+  background: var(--pantry-paper);
+}
+
+.shop-hours-heading {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .shop-hours-scroll {
   overflow-x: auto;
 }
+
+.shop-hours-row-name {
+  display: flex;
+  align-items: center;
+  color: var(--pantry-ink-strong);
+  font-weight: 600;
+}
+
+.shop-hours-tag {
+  padding: 1px 8px;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--pantry-agent-violet-fill);
+  color: var(--pantry-agent-violet-ink);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+/* ----- the Week view ----- */
 
 .shop-hours-week {
   display: grid;
@@ -61,29 +177,27 @@
   align-items: stretch;
 }
 
-.shop-hours-row-name {
-  display: flex;
-  align-items: center;
-  color: var(--ink-strong);
-  font-weight: 600;
-}
-
 .shop-hours-head {
   min-height: 44px;
   border: 0;
-  border-radius: var(--pantry-radius-control);
+  border-radius: 8px;
   background: none;
-  color: var(--ink-2);
-  font: inherit;
+  box-shadow: none;
+  color: var(--pantry-ink-muted);
   font-size: 13px;
   text-decoration: underline;
-  text-decoration-color: var(--pantry-hairline);
+  text-decoration-color: var(--pantry-border);
   text-underline-offset: 3px;
   cursor: pointer;
 }
 
+.shop-hours-head:hover {
+  color: var(--pantry-ink-strong);
+  text-decoration-color: currentColor;
+}
+
 .shop-hours-head[data-today] {
-  color: var(--ink-strong);
+  color: var(--pantry-ink-strong);
   font-weight: 600;
 }
 
@@ -94,36 +208,37 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 60px;
-  padding: 4px 2px;
   border: 0;
-  border-radius: var(--pantry-radius-control);
-  background: color-mix(in oklab, var(--pantry-chart-accent) 55%, var(--paper));
-  color: var(--ink-strong);
-  font: inherit;
+  background: var(--shop-hours-open);
+  box-shadow: none;
+  color: var(--shop-hours-open-ink);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+}
+
+.shop-hours-cell {
+  min-height: 60px;
+  padding: 4px 2px;
+  border-radius: 8px;
 }
 
 .shop-hours-cell[data-closed],
 .shop-hours-band[data-closed] {
   background: transparent;
+  color: var(--pantry-ink-muted);
+}
+
+.shop-hours-cell:hover {
   box-shadow: inset 0 0 0 1px var(--pantry-border);
-  color: var(--ink-2);
 }
 
 .shop-hours-cell[aria-pressed="true"],
-.shop-hours-band[aria-pressed="true"] {
+.shop-hours-band[aria-pressed="true"],
+.shop-hours-band[data-closed][aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--pantry-primary);
 }
 
-.shop-hours-tag {
-  padding: 1px 8px;
-  border-radius: var(--pantry-radius-pill);
-  background: var(--pantry-agent-violet-fill);
-  color: var(--pantry-agent-violet-ink);
-  font-size: 11px;
-}
+/* ----- the Day view ----- */
 
 .shop-hours-days {
   display: grid;
@@ -135,26 +250,35 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   min-height: 56px;
   padding: 4px 2px;
   border: 0;
-  border-radius: var(--pantry-radius-control);
+  border-radius: 8px;
   background: transparent;
-  color: var(--ink);
-  font: inherit;
+  box-shadow: none;
+  color: var(--pantry-ink);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
+.shop-hours-days button:hover {
+  background: color-mix(in oklab, var(--pantry-selected) 50%, transparent);
+}
+
 .shop-hours-days button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--pantry-primary);
+  background: var(--pantry-selected);
   font-weight: 600;
+}
+
+.shop-hours-days button[aria-pressed="true"] .shop-hours-small {
+  font-weight: 400;
 }
 
 .shop-hours-line {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: 130px 1fr;
   gap: 0 12px;
   min-width: 760px;
 }
@@ -162,7 +286,7 @@
 .shop-hours-ticks {
   position: relative;
   height: 20px;
-  color: var(--ink-2);
+  color: var(--pantry-ink-muted);
   font-size: 11px;
 }
 
@@ -172,16 +296,20 @@
   white-space: nowrap;
 }
 
+.shop-hours-line > .shop-hours-row-name {
+  border-top: 1px solid var(--pantry-border);
+}
+
 .shop-hours-track {
   position: relative;
-  height: 56px;
+  height: 52px;
   border-top: 1px solid var(--pantry-border);
   background-image: repeating-linear-gradient(
     to right,
-    var(--pantry-hairline) 0,
-    var(--pantry-hairline) 1px,
+    var(--pantry-border) 0,
+    var(--pantry-border) 1px,
     transparent 1px,
-    transparent calc(100% / 19)
+    transparent calc(100% / var(--shop-hours-lines, 15))
   );
 }
 
@@ -191,72 +319,114 @@
   flex-direction: row;
   justify-content: flex-start;
   gap: 8px;
-  min-height: 0;
   padding: 0 10px;
   overflow: hidden;
+  border-radius: 6px;
+  background: var(--shop-hours-open-strong);
   white-space: nowrap;
 }
 
 .shop-hours-band[data-closed] {
   justify-content: center;
+  box-shadow: inset 0 0 0 2px var(--pantry-border);
 }
+
+/* ----- the editor under the view ----- */
 
 .shop-hours-editor {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px 16px;
-  padding: 10px 14px;
-  border-radius: var(--pantry-radius-notice);
-  background: var(--paper);
+  align-items: center;
+  gap: 12px 20px;
+  min-height: 60px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--pantry-ground);
 }
 
-.shop-hours-editor > strong {
-  flex-basis: 100%;
-  color: var(--ink-strong);
+.shop-hours-edit-title {
+  color: var(--pantry-ink-strong);
+  font-weight: 600;
 }
 
-.shop-hours-field {
+.shop-hours-stepper {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--ink-2);
-  font-size: 13px;
+  align-items: center;
+  gap: 6px;
 }
 
-.shop-hours-field input {
+.shop-hours-stepper button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pantry-border);
+  border-radius: 8px;
+  background: var(--pantry-paper);
+  box-shadow: none;
+  color: var(--pantry-ink);
+  cursor: pointer;
+}
+
+.shop-hours-stepper button:hover:not(:disabled) {
+  border-color: var(--pantry-hairline);
+}
+
+.shop-hours-stepper button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.shop-hours-stepper output {
+  min-width: 48px;
+  color: var(--pantry-ink-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.shop-hours-reason {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pantry-ink-muted);
+}
+
+.shop-hours-reason input {
+  width: 18ch;
   min-height: 44px;
   padding: 0 10px;
   border: 1px solid var(--pantry-border);
-  border-radius: var(--pantry-radius-control);
-  background: var(--pantry-surface);
-  color: var(--ink);
+  border-radius: 8px;
+  background: var(--pantry-paper);
+  color: var(--pantry-ink);
   font: inherit;
-  font-size: 15px;
 }
 
-.shop-hours-coming h2 {
-  margin: 0 0 8px;
-  color: var(--ink-strong);
-  font-family: var(--display);
-  font-size: 18px;
+/* ----- the special days ----- */
+
+.shop-hours-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.shop-hours-table th {
+  padding: 6px 12px 6px 0;
+  color: var(--pantry-ink-muted);
+  font-size: 12px;
   font-weight: 400;
+  text-align: start;
 }
 
-.shop-hours-coming ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.shop-hours-table th:first-child {
+  width: 260px;
 }
 
-.shop-hours-coming li {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) 140px 2fr;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--pantry-hairline);
+.shop-hours-table th:nth-child(2) {
+  width: 150px;
 }
 
-.shop-hours-time {
-  font-variant-numeric: tabular-nums;
+.shop-hours-table td {
+  padding: 10px 12px 10px 0;
+  border-top: 1px solid var(--pantry-border);
+  vertical-align: top;
 }

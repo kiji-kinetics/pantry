@@ -72,6 +72,55 @@ export function specialDaysFrom(
   return hours.specialDays.filter((day) => day.date >= date);
 }
 
+/** Days in a row with the same hours and reason, such as a New Year break. */
+export type SpecialDayRun = Readonly<{
+  from: string;
+  to: string;
+  day: ShopSpecialDay;
+}>;
+
+export function specialDayRuns(
+  days: readonly ShopSpecialDay[],
+): readonly SpecialDayRun[] {
+  const runs: SpecialDayRun[] = [];
+  for (const day of days) {
+    const last = runs.at(-1);
+    if (
+      last !== undefined &&
+      addShopDays(last.to, 1) === day.date &&
+      last.day.closed === day.closed &&
+      last.day.reason === day.reason &&
+      (day.closed ||
+        (last.day.opensAtMinute === day.opensAtMinute &&
+          last.day.closesAtMinute === day.closesAtMinute))
+    )
+      runs[runs.length - 1] = { ...last, to: day.date };
+    else runs.push({ from: day.date, to: day.date, day });
+  }
+  return runs;
+}
+
+/**
+ * The span of the Day view's time line, in whole hours: one hour before the
+ * earliest opening of the week to one hour after the latest closing. A week
+ * that is closed on each day shows 07:00 to 22:00.
+ */
+export function weekAxis(
+  hours: ShopHours,
+  dates: readonly string[],
+): Readonly<{ from: number; to: number }> {
+  const open = dates
+    .map((date) => shopHoursOn(hours, date))
+    .filter((day) => !day.closed);
+  if (open.length === 0) return { from: 7 * 60, to: 22 * 60 };
+  const opens = Math.min(...open.map((day) => day.opensAtMinute));
+  const closes = Math.max(...open.map((day) => day.closesAtMinute));
+  return {
+    from: Math.max(0, Math.floor(opens / 60) * 60 - 60),
+    to: Math.min(24 * 60, Math.ceil(closes / 60) * 60 + 60),
+  };
+}
+
 export function sameHours(left: ShopHours, right: ShopHours): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
