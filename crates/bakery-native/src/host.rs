@@ -383,6 +383,10 @@ impl Host {
     fn prepare(&mut self, id: &str, boundary: String, change: Change) -> Result<Reply> {
         let before = self.settled(id)?.checkpoint()?;
         let live = self.cells.get_mut(id).context("Unknown cell")?;
+        let sequence = live
+            .cell
+            .in_progress()
+            .map_or(0, |operation| operation.sequence);
         let before_sample = live.cell.sample();
         let before_slot = live.cell.slot().clone();
         let changed = match &change {
@@ -393,9 +397,14 @@ impl Host {
             Ok(ActionResult::Admitted { observation, .. })
             | Ok(ActionResult::Removed { observation, .. }) => observation,
             Ok(_) => bail!("A boundary change reported another action"),
-            // A change can be refused after it wrote the carrier body.
+            // A change can be refused after it wrote the carrier body: the
+            // state before it returns, with the segment number of its
+            // operation. A refusal that wrote nothing, such as the refusal of
+            // a busy cell, leaves the cell as it is (Refactor 18, step 12).
             Err(error) => {
-                live.cell = Cell::restore(&self.assets, before, 0)?;
+                if live.cell.checkpoint()?.digest != before.digest {
+                    live.cell = Cell::restore(&self.assets, before, sequence)?;
+                }
                 return Err(error);
             }
         };

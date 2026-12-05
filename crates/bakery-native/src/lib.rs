@@ -33,4 +33,5 @@ pub mod appliance_thermal;
 
 pub mod robot;
 pub mod servo;
+pub mod station_grinder;
 pub mod station_reply;

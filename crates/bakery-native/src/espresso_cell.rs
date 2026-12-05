@@ -2,12 +2,12 @@
 //! in the appliance controller. This fixture starts preheated and uses guided cups.
 use crate::{
     appliance_espresso::{CupPosition, Group, Model, Outlet, Power},
-    appliance_motors::MotorState,
     appliance_run::{Action, Checkpoint, Controller, Initial, Lab},
     appliances::{Batch, Contents, Grinder, Program},
     artifact::{ExecutionIdentity, digest},
     assets::Assets,
     host::{CheckpointRef, Executing, Stopped},
+    station_grinder::{self, Station},
     station_reply::{self, Digested, Header, StationHost, StationWorld, reference},
 };
 use anyhow::{Context, Result, bail, ensure};
@@ -282,17 +282,7 @@ impl World {
                     }
                     Phase::PlaceCup if *phase_steps == Phase::PlaceCup.steps() => {
                         if let Some(grinder) = &mut self.grinder {
-                            let snapshot = grinder.snapshot();
-                            let Controller::Motor { motor, .. } = snapshot.controller else {
-                                bail!("Missing espresso grinder state")
-                            };
-                            ensure!(
-                                matches!(motor.state, MotorState::Complete)
-                                    && motor.work_j > 0.
-                                    && motor.load_work_j > 0.,
-                                "Espresso grinder did not finish the dose"
-                            );
-                            grinder.command(&Action::RemoveContents)?;
+                            station_grinder::finish_dose(grinder, Station::Espresso)?;
                         }
                         self.lab.command(&Action::Start {
                             program: Program::EspressoShot {
@@ -454,30 +444,12 @@ impl StationWorld for World {
         for _ in 0..2500 {
             lab.step()?;
         }
-        let grinder = match definition.grinder {
-            Some(grinder_model) => {
-                let mut grinder_lab = Lab::open(
-                    root,
-                    Initial::Fresh {
-                        appliance: grinder_model.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    Some(grinder_lab.snapshot().model_hash.as_str())
-                        == definition.grinder_model_hash.as_deref(),
-                    "Espresso grinder model differs"
-                );
-                grinder_lab.command(&Action::GrindDial {
-                    radians: grinder_model.espresso_dial_rad(),
-                })?;
-                for _ in 0..500 {
-                    grinder_lab.step()?;
-                }
-                Some(grinder_lab)
-            }
-            None => None,
-        };
+        let grinder = station_grinder::open(
+            root,
+            Station::Espresso,
+            definition.grinder,
+            definition.grinder_model_hash.as_deref(),
+        )?;
         Ok(World {
             definition,
             lab,
@@ -540,24 +512,13 @@ impl StationWorld for World {
         } else {
             ensure!(sequence == 0, "Idle espresso checkpoint has no sequence");
         }
-        let grinder = match (saved.definition.grinder, saved.grinder) {
-            (Some(grinder_model), Some(checkpoint)) => {
-                ensure!(
-                    Some(checkpoint.model_hash.as_str())
-                        == saved.definition.grinder_model_hash.as_deref()
-                        && checkpoint.appliance == grinder_model.appliance(),
-                    "Invalid espresso grinder checkpoint"
-                );
-                Some(Lab::open(
-                    root,
-                    Initial::Continue {
-                        checkpoint: Box::new(checkpoint),
-                    },
-                )?)
-            }
-            (None, None) => None,
-            _ => bail!("Espresso grinder checkpoint mismatch"),
-        };
+        let grinder = station_grinder::restore(
+            root,
+            Station::Espresso,
+            saved.definition.grinder,
+            saved.definition.grinder_model_hash.as_deref(),
+            saved.grinder,
+        )?;
         Ok(World {
             definition: saved.definition,
             lab: Lab::open(

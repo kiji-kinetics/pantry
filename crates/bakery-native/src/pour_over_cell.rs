@@ -3,8 +3,7 @@
 //! grounds, the server and a hot kettle. The MuJoCo world, the Rust water
 //! model and the controller advance together at every 2 ms step.
 use crate::{
-    appliance_motors::MotorState,
-    appliance_run::{Action, Checkpoint, Controller as ApplianceController, Initial, Lab},
+    appliance_run::{Action, Checkpoint, Initial, Lab},
     appliances::{Batch, Contents, Grinder, Program},
     artifact::{ContactObservation, ExecutionIdentity, digest},
     assets::Assets,
@@ -16,6 +15,7 @@ use crate::{
     },
     pour_over_water::{Distribution, Placement, Point, Stream, Water, rotation_of},
     robot::Robot,
+    station_grinder::{self, Station as GrinderStation},
     station_reply::{
         self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
         StationHost, StationWorld, finish_dense_advance, reference,
@@ -434,30 +434,12 @@ impl World {
             definition.station.kettle_water_c,
             water_kg(definition.station.coffee_g),
         )?;
-        let grinder = match definition.station.grinder {
-            Some(grinder_model) => {
-                let mut grinder_lab = Lab::open(
-                    assets.root(),
-                    Initial::Fresh {
-                        appliance: grinder_model.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    Some(grinder_lab.snapshot().model_hash.as_str())
-                        == definition.grinder_model_hash.as_deref(),
-                    "Pour-over grinder model differs"
-                );
-                grinder_lab.command(&Action::GrindDial {
-                    radians: grinder_model.pour_over_dial_rad(),
-                })?;
-                for _ in 0..500 {
-                    grinder_lab.step()?;
-                }
-                Some(grinder_lab)
-            }
-            None => None,
-        };
+        let grinder = station_grinder::open(
+            assets.root(),
+            GrinderStation::PourOver,
+            definition.station.grinder,
+            definition.grinder_model_hash.as_deref(),
+        )?;
         let layout = layout(&engine);
         let mut world = Self {
             servo: Servo {
@@ -490,24 +472,13 @@ impl World {
         let layout = layout(&engine);
         engine.apply_model(&saved.model)?;
         engine.restore(&saved.integration_state)?;
-        let grinder = match (saved.definition.station.grinder, saved.grinder) {
-            (Some(grinder_model), Some(checkpoint)) => {
-                ensure!(
-                    Some(checkpoint.model_hash.as_str())
-                        == saved.definition.grinder_model_hash.as_deref()
-                        && checkpoint.appliance == grinder_model.appliance(),
-                    "Invalid pour-over grinder checkpoint"
-                );
-                Some(Lab::open(
-                    assets.root(),
-                    Initial::Continue {
-                        checkpoint: Box::new(checkpoint),
-                    },
-                )?)
-            }
-            (None, None) => None,
-            _ => bail!("Pour-over grinder checkpoint mismatch"),
-        };
+        let grinder = station_grinder::restore(
+            assets.root(),
+            GrinderStation::PourOver,
+            saved.definition.station.grinder,
+            saved.definition.grinder_model_hash.as_deref(),
+            saved.grinder,
+        )?;
         // Steps are the clock; the solver's running sum agrees within half a step.
         ensure!(
             (engine.time() - saved.steps as f64 * TIMESTEP).abs() < TIMESTEP / 2.,
@@ -848,17 +819,7 @@ impl World {
             } else if step == 3600 {
                 grinder.command(&Action::Purge { active: false })?;
             } else if step == 3750 {
-                let snapshot = grinder.snapshot();
-                let ApplianceController::Motor { motor, .. } = snapshot.controller else {
-                    bail!("Missing pour-over grinder state")
-                };
-                ensure!(
-                    matches!(motor.state, MotorState::Complete)
-                        && motor.work_j > 0.
-                        && motor.load_work_j > 0.,
-                    "Pour-over grinder did not finish the dose"
-                );
-                grinder.command(&Action::RemoveContents)?;
+                station_grinder::finish_dose(grinder, GrinderStation::PourOver)?;
             }
         }
         self.steps += 1;

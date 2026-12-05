@@ -138,6 +138,7 @@ fn main() {
         "src/ik.rs",
         "src/servo.rs",
         "src/station_reply.rs",
+        "src/station_grinder.rs",
         "src/checkpoint.rs",
         "src/robot.rs",
         "src/transfer.rs",

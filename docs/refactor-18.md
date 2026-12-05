@@ -22,7 +22,10 @@ its new execution bundle in R2 before a push, and step 19 leaves two release
 steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
 11 is done ([step 11](evidence/refactor-18/step-11.md)) on the local branch
 `refactor-18-rust`. It needs a new browser runtime, and the Wasm toolchain on
-this Mac needs downloads before that build. Steps 12 and 13 are not done. The
+this Mac needs downloads before that build. The first part of step 12 is
+done on the same branch ([step 12](evidence/refactor-18/step-12.md)): a
+refused change on a busy cell keeps its segment number, and the station cells
+share one grinder module. The rest of step 12 and step 13 are not done. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -385,7 +388,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done     |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Done     |
-| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
+| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Started  |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
@@ -763,6 +766,14 @@ The browser runtime is not rebuilt, so `browser-linkage` and
 Done when: a journey refuses a `prepare` on a busy cell, and the next segment
 number follows the last one. The sample comparison is equal for the other
 journeys.
+
+As built for 12, part 1 (2026-12-06, [evidence](evidence/refactor-18/step-12.md)):
+the oven journeys refuse a removal on each paused operation, and the next
+segment follows the last one (12 refusals); the other journeys keep equal
+samples. The station shell was already one `StationHost` (2026-12-04), and
+`station_grinder.rs` is now the one grinder module. Not done: the `Stage` of
+the robot cell, `advance` with no loss when `finish` fails, one `Hand`, and
+the segment number in every checkpoint.
 
 ### Step 13 — Rust: the gantry on the shared control code (F8, F37)
 
