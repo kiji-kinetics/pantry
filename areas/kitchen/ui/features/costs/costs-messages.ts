@@ -606,6 +606,11 @@ export const COSTS_MESSAGES = defineMessages({
       },
       vsPack: (percent: string) => ` · ${percent}% vs pack`,
       inspectLine: (item: string) => `Inspect ${item} wholesale pack & lots`,
+      options: "Options",
+      optionPrice: (money: string) => `Price ${money}`,
+      optionCost: (money: string) => `Cost ${money}`,
+      optionContribution: (money: string) => `Contribution ${money}`,
+      noStockChange: "No stock change",
     },
     sheets: {
       never: "Never",
@@ -1204,6 +1209,11 @@ export const COSTS_MESSAGES = defineMessages({
       },
       vsPack: (percent) => ` · パック比 ${percent}%`,
       inspectLine: (item) => `${item}の卸のパックとロットを見る`,
+      options: "オプション",
+      optionPrice: (money) => `価格 ${money}`,
+      optionCost: (money) => `原価 ${money}`,
+      optionContribution: (money) => `貢献利益 ${money}`,
+      noStockChange: "在庫の増減なし",
     },
     sheets: {
       never: "なし",

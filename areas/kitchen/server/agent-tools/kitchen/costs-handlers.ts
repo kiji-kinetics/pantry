@@ -67,6 +67,7 @@ import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { KitchenOrganisationActor } from "../../actors/organisation-kitchen-rpc";
+import { costReadOptions } from "../../cost-options";
 import type { CostsSheetChangeOrigin } from "../../actors/costs-sheet-draft";
 import {
   runCostsGoogleSheetAction,
@@ -860,6 +861,7 @@ async function readCostsForSession(
       ...(product.missingCostItemIds.length > 0
         ? { missingCosts: product.missingCostItemIds }
         : {}),
+      ...costReadOptions(overview.value.options, product.productId, calculation),
     })),
     unlinkedRecipes: calculation.recipes
       .filter((recipe) => !linkedRecipeIds.has(recipe.recipeId))

@@ -55,6 +55,27 @@ export type CostsReadRequest = Readonly<{
   forecast?: CostsReadForecastScenario | null;
 }>;
 
+/** One option of a product as costs_read gives it, in the product drawer's terms. */
+export type CostsToolOption = Readonly<{
+  groupId: string;
+  group: string;
+  optionId: string;
+  name: string;
+  priceDeltaMinor: number;
+  netPriceDeltaMinor: number;
+  costDeltaMinor: number;
+  contributionDeltaMinor: number;
+  lines: readonly Readonly<{
+    kind: "add" | "reduce";
+    itemId: string;
+    name: string;
+    qty: number;
+    unit: CostUnit;
+    costMinor: number | null;
+  }>[];
+  missingCosts?: readonly string[];
+}>;
+
 export type CostsToolRead = Readonly<{
   currency: string;
   merchantRevision: number;
@@ -130,6 +151,8 @@ export type CostsToolRead = Readonly<{
       unitCostMinor: number;
     }>[];
     missingCosts?: readonly string[];
+    /** Plan 108 phase 3: the options that the live café menu sells with it. */
+    options?: readonly CostsToolOption[];
   }>[];
   unlinkedRecipes: readonly Readonly<{
     recipeId: string;

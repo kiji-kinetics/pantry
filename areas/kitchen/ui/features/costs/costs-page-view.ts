@@ -1,11 +1,13 @@
-import type {
-  Bakery12WeekForecastCalculation,
-  BakeryCostCalculation,
-  BakeryPlanVsActualsCalculation,
-  CalculatedProductMargin,
-  MeasuredWasteSummary,
-  ProductPlanVsActualRow,
-  SupplyCostItem,
+import {
+  calculateProductOptions,
+  type Bakery12WeekForecastCalculation,
+  type BakeryCostCalculation,
+  type BakeryPlanVsActualsCalculation,
+  type CalculatedProductMargin,
+  type CostProductOptions,
+  type MeasuredWasteSummary,
+  type ProductPlanVsActualRow,
+  type SupplyCostItem,
 } from "@kiji-kinetics/kitchen-control-api";
 import type {
   PortalPageViewFact,
@@ -31,7 +33,10 @@ type CostsPageSnapshot = Readonly<{
     sectionFilter: string;
     search: string;
     bomOpen: boolean;
-    overview: Readonly<{ measuredWaste: MeasuredWasteSummary }>;
+    overview: Readonly<{
+      measuredWaste: MeasuredWasteSummary;
+      options?: readonly CostProductOptions[];
+    }>;
   }>;
   projected: ProjectedCostsSheet;
   calculation: BakeryCostCalculation;
@@ -164,8 +169,64 @@ function costsPageView(
       scenarioSection(snapshot),
       summarySection(snapshot.calculation),
       tableSection(snapshot),
+      ...optionsSection(snapshot),
     ],
   };
+}
+
+/**
+ * Plan 108 phase 3: the options of the products in view, as the product
+ * drawer shows them. No section when no product in view has options.
+ */
+function optionsSection(snapshot: CostsPageSnapshot): readonly PortalPageViewSection[] {
+  const rows = snapshot.products.flatMap(function optionRows(product) {
+    const money = (minor: number): string =>
+      formatMoneyMinor(Math.round(minor), product.currency);
+    return calculateProductOptions(
+      snapshot.state.overview.options,
+      product.productId,
+      snapshot.calculation,
+    ).map((option) => [
+      product.productId,
+      product.productTitle,
+      option.groupName,
+      option.name,
+      money(option.priceDeltaMinor),
+      money(option.netPriceDeltaMinor),
+      option.lines
+        .map(
+          (line) =>
+            `${line.kind === "add" ? "+" : "−"}${formatCostQuantity(line.quantity, line.unit)} ${line.name} ${line.costMinor === null ? "no cost" : money(line.costMinor)}`,
+        )
+        .join("; ") || "no stock change",
+      money(option.costDeltaMinor),
+      money(option.contributionDeltaMinor),
+      String(option.missingCostItemIds.length),
+    ]);
+  });
+  if (rows.length === 0) return [];
+  return [
+    {
+      title: "Options of the products in view",
+      facts: [],
+      table: {
+        columns: [
+          "Product id",
+          "Product",
+          "Option group",
+          "Option",
+          "Price change",
+          "Net price change",
+          "Stock lines",
+          "Cost change",
+          "Contribution change",
+          "Supplies with no cost",
+        ],
+        rows,
+        totalRows: rows.length,
+      },
+    },
+  ];
 }
 
 function viewSection(snapshot: CostsPageSnapshot): PortalPageViewSection {

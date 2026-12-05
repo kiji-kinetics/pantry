@@ -84,6 +84,11 @@ export {
   type WeekUnits,
 } from "./costs.ts";
 export {
+  calculateProductOptions,
+  type CalculatedProductOption,
+  type CostProductOptions,
+} from "./costs-options.ts";
+export {
   parseInventoryDeliveries,
   parseInventoryQuantityText,
   parseInventoryReceiptContext,

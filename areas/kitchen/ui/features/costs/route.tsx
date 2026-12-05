@@ -17,6 +17,7 @@ import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
   calculateBakeryPlanVsActuals,
+  calculateProductOptions,
   isFormulaExpression,
   parseCostsOverview,
   parseCostsSheetSaved,
@@ -1856,6 +1857,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             product={selectedProduct}
             recipe={selectedRecipe}
             actualsRow={selectedActualsRow}
+            options={selectedProduct === null ? [] : calculateProductOptions(state.overview.options, selectedProduct.productId, calculation)}
             recipesHref={this.props.recipesHref}
             onClose={() => this.setState({ ...state, bomOpen: false })}
             onInspectSupply={(itemId) => this.inspectSupplyFromBom(itemId)}

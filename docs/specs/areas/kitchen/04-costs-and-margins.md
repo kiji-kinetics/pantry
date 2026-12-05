@@ -39,6 +39,17 @@ with the person's role checks and receipts. One deterministic engine in
 - The product drawer (`CostsBomDrawer`) shows the recipe bill of materials (BOM) of one
   product. It shows each line from the supplier pack to the unit cost, with a link to
   Kitchen › Recipes. The BOM lines are read-only on this page.
+- Options (Plan 108 phase 3): the overview gives `options` for each product that an
+  active entry of a live café menu sells, with the groups that the entry pins at the
+  pinned revisions (`cost-options.ts`, from the stock snapshot that the overview reads).
+  After the recipe lines, the drawer lists each option: its price change, its cost
+  change with its stock lines ("+210 ml Oat milk ¥63", "−210 ml Whole milk ¥42") and the
+  change of the product's contribution. `calculateProductOptions`
+  (`costs-options.ts`) takes the price change without the included tax and the channel
+  fee, with the rules of the product margin, and each line at the item's effective cost
+  per base unit; a line without a pack price has no cost and is named in
+  `missingCostItemIds`. The chat view of the page and `costs_read` give the same rows.
+  The Google Sheet push leaves the options out.
 - A product row shows the product's first photo, or a gradient from its name when the
   product has no photo (`ProductThumb` of `foundation/ui`). Kitchen › Recipes shows the same picture on a
   recipe row: a recipe has no photo of its own, so it shows the photo of the product
@@ -235,7 +246,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 - `costs_read` gives `actuals` when the call passes `actualsWindowDays` (7 or 30). It
   gives `forecast` when the call passes `forecast`. One to 8 `dailyTargets` focus the
   products and add the BOM lines and the supply coverage. It also gives the non-empty
-  draft cells and the lots of each item with a priced lot.
+  draft cells and the lots of each item with a priced lot, and the `options` of each
+  product that the live café menu sells with options (Plan 108 phase 3).
 - The agent pushes to and pulls from a Sheet that a person linked. It does not create,
   link or unlink a Sheet, and it does not change **Push on Save changes**: these choose
   where the saved model goes outside Pantry, so only a person does them, in the
@@ -442,6 +454,7 @@ saved rows.
   helper `costs-sheet-room-support.ts` (step 9 fails the lot and plan batch after a
   price write and retries the rest),
   `workers/platform/tests/e2e/costs-google-sheets-sync.test.ts` for the Google Sheets
-  sync and its two agent tools, and
+  sync and its two agent tools, `workers/platform/tests/e2e/pi-menu-option-stock.test.ts`
+  for the cost of an option, and
   `services/commerce/tests/purchasing-replenishment.test.ts` for the
   `supply_cost_terms` list.

@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import type {
   CalculatedProductMargin,
+  CalculatedProductOption,
   CalculatedRecipeCost,
   ProductPlanVsActualRow,
 } from "@kiji-kinetics/kitchen-control-api";
@@ -14,6 +15,7 @@ import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatCostQuantity } from "./api";
 import { COSTS_MESSAGES } from "./costs-messages";
+import { CostsOptionRows } from "./costs-option-rows";
 import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 
@@ -24,6 +26,8 @@ export function CostsBomDrawer(
     product: CalculatedProductMargin | null;
     recipe: CalculatedRecipeCost | null;
     actualsRow?: ProductPlanVsActualRow | null;
+    /** Plan 108 phase 3: the product's options, after the recipe lines. */
+    options?: readonly CalculatedProductOption[];
     recipesHref: string;
     onClose: () => void;
     onInspectSupply?: (inventoryItemId: string) => void;
@@ -277,6 +281,7 @@ export function CostsBomDrawer(
             </div>
           );
         })()}
+        <CostsOptionRows options={props.options ?? []} currency={currency} />
         {props.organisationId !== undefined && (
           <CostsSimulationOverlay
             organisationId={props.organisationId}
