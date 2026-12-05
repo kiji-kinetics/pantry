@@ -565,6 +565,7 @@ pub struct CellOutput {
     pub hold: Option<HoldOffer>,
 }
 
+#[derive(Clone)]
 struct Running {
     attempt_id: String,
     generation: u32,
@@ -575,6 +576,96 @@ struct Running {
     predecessor: String,
     segment_start: usize,
     contacts: Vec<ContactObservation>,
+}
+
+/// The lifecycle of a robot cell (Refactor 18, step 12; F6). The checkpoint
+/// keeps its own fields (`held`, `resting` and `operation`); in memory the
+/// stage is the one place for them. An empty cell is an idle cell whose slot
+/// is inactive.
+#[derive(Clone)]
+enum Stage {
+    /// No operation runs. `resting` observes the settled hold that the cell
+    /// may offer.
+    Idle { resting: Option<Resting> },
+    /// An operation runs.
+    Executing(Box<Running>),
+    /// A failed operation holds the cell until an explicit recovery.
+    Held,
+    /// A recovery runs; the cell stays held until it ends.
+    Recovering(Box<Running>),
+}
+
+/// What moves a cell from one stage to the next.
+enum Input {
+    Start(Box<Running>),
+    Recover(Box<Running>),
+    /// The operation ended; a completed or recovered operation releases
+    /// the cell, any other outcome holds it.
+    End {
+        released: bool,
+    },
+}
+
+impl Stage {
+    /// The one transition of the lifecycle. An operation that ends leaves the
+    /// stage and is returned; a refused input changes nothing.
+    fn next(&mut self, input: Input) -> Result<Option<Box<Running>>, &'static str> {
+        let stage = std::mem::replace(self, Self::Held);
+        let (next, ended) = match (stage, input) {
+            (Self::Idle { .. }, Input::Start(running)) => (Self::Executing(running), None),
+            (Self::Idle { .. } | Self::Held, Input::Recover(running)) => {
+                (Self::Recovering(running), None)
+            }
+            (Self::Executing(running) | Self::Recovering(running), Input::End { released }) => (
+                if released {
+                    Self::Idle { resting: None }
+                } else {
+                    Self::Held
+                },
+                Some(running),
+            ),
+            (stage, input) => {
+                let refusal = match (&stage, input) {
+                    (Self::Held, Input::Start(_)) => {
+                        "The cell holds a failed operation until recovery"
+                    }
+                    (_, Input::Start(_)) => "The cell is executing an operation",
+                    (_, Input::Recover(_)) => "Recovery requires an idle cell",
+                    (_, Input::End { .. }) => "No operation is running",
+                };
+                *self = stage;
+                return Err(refusal);
+            }
+        };
+        *self = next;
+        Ok(ended)
+    }
+
+    fn running(&self) -> Option<&Running> {
+        match self {
+            Self::Executing(running) | Self::Recovering(running) => Some(running),
+            Self::Idle { .. } | Self::Held => None,
+        }
+    }
+
+    fn running_mut(&mut self) -> Option<&mut Running> {
+        match self {
+            Self::Executing(running) | Self::Recovering(running) => Some(running),
+            Self::Idle { .. } | Self::Held => None,
+        }
+    }
+
+    /// A failed operation holds the cell, also while its recovery runs.
+    fn held(&self) -> bool {
+        matches!(self, Self::Held | Self::Recovering(_))
+    }
+
+    fn resting(&self) -> Option<&Resting> {
+        match self {
+            Self::Idle { resting } => resting.as_ref(),
+            Self::Executing(_) | Self::Held | Self::Recovering(_) => None,
+        }
+    }
 }
 
 /// What names a sealed checkpoint: its digest, the length of its content
@@ -592,10 +683,8 @@ pub struct Cell {
     slot: Slot,
     servo: Servo,
     steps: usize,
-    held: bool,
+    stage: Stage,
     grip_disabled: bool,
-    resting: Option<Resting>,
-    running: Option<Running>,
     /// The seal of the present state, once it is computed. Each method that
     /// changes a value of the checkpoint calls `changed` before the change,
     /// so a kept seal always names the present state.
@@ -692,10 +781,8 @@ impl Cell {
                 jaw,
             },
             steps: 0,
-            held: false,
+            stage: Stage::Idle { resting: None },
             grip_disabled: false,
-            resting: None,
-            running: None,
             seal: None,
         }))
     }
@@ -754,12 +841,23 @@ impl Cell {
             checkpoint.servo.jaw.is_finite() && (-0.02..=0.06).contains(&checkpoint.servo.jaw),
             "Invalid jaw servo target"
         );
-        let running = match checkpoint.operation {
+        let stage = match checkpoint.operation {
             None => {
                 ensure!(sequence == 0, "An idle cell records no segment");
-                None
+                if checkpoint.held {
+                    ensure!(checkpoint.resting.is_none(), "A held cell observes no rest");
+                    Stage::Held
+                } else {
+                    Stage::Idle {
+                        resting: checkpoint.resting,
+                    }
+                }
             }
             Some(saved) => {
+                ensure!(
+                    checkpoint.resting.is_none(),
+                    "An executing cell observes no rest"
+                );
                 ensure!(
                     matches!(
                         saved.start,
@@ -820,7 +918,7 @@ impl Cell {
                     saved.dispatched_step + operation.step() == checkpoint.steps,
                     "Operation progress differs from the cell's step count"
                 );
-                Some(Running {
+                let running = Box::new(Running {
                     attempt_id: saved.attempt_id,
                     generation: saved.generation,
                     dispatched_step: saved.dispatched_step,
@@ -830,7 +928,12 @@ impl Cell {
                     operation,
                     sequence,
                     predecessor: checkpoint.digest,
-                })
+                });
+                if recovery {
+                    Stage::Recovering(running)
+                } else {
+                    Stage::Executing(running)
+                }
             }
         };
         Ok(Self {
@@ -839,10 +942,8 @@ impl Cell {
             slot: checkpoint.slot,
             servo: checkpoint.servo,
             steps: checkpoint.steps,
-            held: checkpoint.held,
+            stage,
             grip_disabled: checkpoint.grip_disabled,
-            resting: checkpoint.resting,
-            running,
             seal: None,
         })
     }
@@ -857,13 +958,13 @@ impl Cell {
 
     /// The expected integration steps of the operation in progress.
     pub fn planned_steps(&self) -> Option<usize> {
-        self.running
-            .as_ref()
+        self.stage
+            .running()
             .map(|running| running.operation.planned_steps())
     }
 
     pub fn in_progress(&self) -> Option<InProgress<'_>> {
-        self.running.as_ref().map(|running| InProgress {
+        self.stage.running().map(|running| InProgress {
             attempt_id: &running.attempt_id,
             step: running.operation.step(),
             sequence: running.sequence,
@@ -882,11 +983,11 @@ impl Cell {
             slot: self.slot.clone(),
             servo: self.servo.clone(),
             steps: self.steps,
-            held: self.held,
+            held: self.stage.held(),
             grip_disabled: self.grip_disabled,
-            resting: self.resting.clone(),
+            resting: self.stage.resting().cloned(),
             integration_state: self.engine.state(),
-            operation: self.running.as_ref().map(|running| {
+            operation: self.stage.running().map(|running| {
                 let (plan, progress, within) = running.operation.saved();
                 SavedOperation {
                     attempt_id: running.attempt_id.clone(),
@@ -956,12 +1057,20 @@ impl Cell {
     }
 
     fn idle(&self) -> Result<()> {
-        ensure!(self.running.is_none(), "The cell is executing an operation");
-        ensure!(
-            !self.held,
-            "The cell holds a failed operation until recovery"
-        );
-        Ok(())
+        match self.stage {
+            Stage::Idle { .. } => Ok(()),
+            Stage::Executing(_) | Stage::Recovering(_) => {
+                bail!("The cell is executing an operation")
+            }
+            Stage::Held => bail!("The cell holds a failed operation until recovery"),
+        }
+    }
+
+    /// A boundary change ends the observation of an idle cell's rest.
+    fn disturb(&mut self) {
+        if let Stage::Idle { resting } = &mut self.stage {
+            *resting = None;
+        }
     }
 
     /// Activates the carrier slot at the source position. Only the carrier
@@ -976,7 +1085,7 @@ impl Cell {
         let untouched = self.observe();
         self.changed();
         self.engine.place_tray(&source_pose(&self.engine)?);
-        self.resting = None;
+        self.disturb();
         self.slot = Slot::Active {
             generation: generation + 1,
             carrier: carrier.into(),
@@ -1035,7 +1144,7 @@ impl Cell {
         );
         self.changed();
         self.engine.park_tray();
-        self.resting = None;
+        self.disturb();
         self.slot = Slot::Inactive { generation };
         let observation = self.observe();
         ensure!(
@@ -1071,7 +1180,10 @@ impl Cell {
         carrier: &str,
         handling_steps: usize,
     ) -> Result<ActionResult> {
-        ensure!(self.running.is_none(), "Recovery requires an idle cell");
+        ensure!(
+            self.stage.running().is_none(),
+            "Recovery requires an idle cell"
+        );
         ensure!(
             matches!(&self.slot, Slot::Active { carrier: active, .. } if active == carrier),
             "Recovery names another carrier"
@@ -1115,11 +1227,8 @@ impl Cell {
             .collect();
         // The factory owns the failed task and authorizes this explicit
         // removal. A refused transfer plan may have left the native cell idle.
-        if matches!(start, Start::Recovery { .. }) {
-            self.held = true;
-        }
-        self.resting = None;
-        self.running = Some(Running {
+        let recovery = matches!(start, Start::Recovery { .. });
+        let running = Box::new(Running {
             attempt_id: attempt_id.into(),
             generation,
             dispatched_step: self.steps,
@@ -1130,6 +1239,13 @@ impl Cell {
             segment_start: 0,
             contacts: Vec::new(),
         });
+        self.stage
+            .next(if recovery {
+                Input::Recover(running)
+            } else {
+                Input::Start(running)
+            })
+            .map_err(anyhow::Error::msg)?;
         Ok(ActionResult::Started {
             attempt_id: attempt_id.into(),
             plan,
@@ -1146,22 +1262,23 @@ impl Cell {
     ) -> Result<ActionResult> {
         ensure!(allowance >= 1, "Advance at least one step per call");
         self.changed();
-        let Some(mut running) = self.running.take() else {
+        if self.stage.running().is_none() {
             self.rest(steps)?;
             return Ok(ActionResult::Advanced { steps });
-        };
-        let from = running.operation.step();
+        }
+        let mut done = 0;
         loop {
-            let done = running.operation.step() - from;
             if done == steps {
-                self.running = Some(running);
                 return Ok(ActionResult::Advanced { steps });
             }
+            let running = self.stage.running_mut().expect("An operation runs");
+            let from = running.operation.step();
             let stop = running.operation.advance_recorded(
                 &mut self.engine,
                 allowance.min(steps - done),
                 &mut running.contacts,
             );
+            done += running.operation.step() - from;
             self.steps = running.dispatched_step + running.operation.step();
             if running.operation.carrier_removed() {
                 self.slot = Slot::Inactive {
@@ -1176,18 +1293,19 @@ impl Cell {
                     message: error.to_string(),
                 },
             };
-            return self.finish(running, outcome, segments);
+            return self.finish(outcome, segments);
         }
     }
 
-    /// Advances the idle world while the arm holds its servo targets.
+    /// Advances by at most `steps`, in calls of at most `allowance`. An
+    /// operation that ends is recorded; an idle cell holds its servo targets.
     fn rest(&mut self, steps: usize) -> Result<()> {
         self.changed();
         for _ in 0..steps {
             self.engine
                 .step(&self.servo.angles, false, self.servo.jaw)?;
             self.steps += 1;
-            if !self.held {
+            if matches!(self.stage, Stage::Idle { .. }) {
                 self.watch();
             }
         }
@@ -1234,11 +1352,15 @@ impl Cell {
             && norm(&speed[3..]) < HOLD_SPEED
             && self.engine.arm_speed() < HOLD_SPEED
             && self.engine.jaw_opening() > OPEN_TOOL_M;
-        let window = match self.resting.take() {
+        let previous = match &mut self.stage {
+            Stage::Idle { resting } => resting.take(),
+            Stage::Executing(_) | Stage::Held | Stage::Recovering(_) => return,
+        };
+        let window = match previous {
             Some(window) if still && near(&window.anchor, &pose) => Some(window),
             _ => None,
         };
-        self.resting = match window {
+        let resting = match window {
             Some(mut window) => {
                 window.steps += 1;
                 // The qualifying step confirms the supports it began with.
@@ -1255,6 +1377,7 @@ impl Cell {
             }),
             None => None,
         };
+        self.stage = Stage::Idle { resting };
     }
 
     fn rested_on(&self) -> Vec<String> {
@@ -1276,8 +1399,8 @@ impl Cell {
         {
             return None;
         }
-        let resting = self.resting.as_ref()?;
-        if self.running.is_some() || self.held || resting.steps < HOLD_ENTRY_STEPS {
+        let resting = self.stage.resting()?;
+        if resting.steps < HOLD_ENTRY_STEPS {
             return None;
         }
         let names: Vec<&str> = resting.support.iter().map(String::as_str).collect();
@@ -1307,7 +1430,7 @@ impl Cell {
         segments: &mut Vec<Segment>,
     ) -> Result<Bounded> {
         ensure!(steps >= 1, "Advance at least one step per call");
-        let Some(mut running) = self.running.take() else {
+        if self.stage.running().is_none() {
             ensure!(steps <= 32, "An idle recording covers at most 32 steps");
             let predecessor = self.seal()?.digest;
             let start_step = self.steps;
@@ -1342,8 +1465,9 @@ impl Cell {
                     },
                 )?,
             });
-        };
+        }
         self.changed();
+        let running = self.stage.running_mut().expect("An operation runs");
         let stop =
             running
                 .operation
@@ -1357,7 +1481,6 @@ impl Cell {
         let outcome = match stop {
             Ok(Stop::Terminal(outcome)) => outcome,
             Ok(stop) => {
-                self.running = Some(running);
                 self.pause(segments)?;
                 return Ok(match stop {
                     Stop::Event => Bounded::Event,
@@ -1370,28 +1493,59 @@ impl Cell {
             },
         };
         let attempt_id = running.attempt_id.clone();
-        self.finish(running, outcome.clone(), segments)?;
+        self.finish(outcome.clone(), segments)?;
         Ok(Bounded::Terminal {
             attempt_id,
             outcome,
         })
     }
 
-    fn finish(
+    /// Ends the running operation. If a step of the end fails, the cell
+    /// keeps the operation and each value it had before (Refactor 18, step
+    /// 12; F6).
+    fn finish(&mut self, outcome: Outcome, segments: &mut Vec<Segment>) -> Result<ActionResult> {
+        let before = (
+            self.stage.clone(),
+            self.slot.clone(),
+            self.servo.clone(),
+            self.grip_disabled,
+            segments.len(),
+        );
+        let ended = self.end_operation(outcome, segments);
+        if ended.is_err() {
+            self.changed();
+            let (stage, slot, servo, grip_disabled, recorded) = before;
+            self.stage = stage;
+            self.slot = slot;
+            self.servo = servo;
+            self.grip_disabled = grip_disabled;
+            segments.truncate(recorded);
+        }
+        ended
+    }
+
+    fn end_operation(
         &mut self,
-        mut running: Running,
         outcome: Outcome,
         segments: &mut Vec<Segment>,
     ) -> Result<ActionResult> {
         self.changed();
+        let released = matches!(
+            outcome,
+            Outcome::Completed { .. } | Outcome::Recovered { .. }
+        );
+        let Some(mut running) = self
+            .stage
+            .next(Input::End { released })
+            .map_err(anyhow::Error::msg)?
+        else {
+            bail!("An ended operation leaves its stage");
+        };
+        let held = !released;
         running.operation.close(&self.engine, &outcome);
         let (samples, events) = running.operation.cut(&self.engine);
         let (angles, target) = running.operation.servo();
         let (_, progress, _) = running.operation.saved();
-        self.held = !matches!(
-            outcome,
-            Outcome::Completed { .. } | Outcome::Recovered { .. }
-        );
         if matches!(outcome, Outcome::Completed { .. }) {
             if let Slot::Active { location, .. } = &mut self.slot {
                 *location = match running.operation.binding().request.bakery_task_id {
@@ -1402,17 +1556,13 @@ impl Cell {
             }
         }
         self.servo = Servo {
-            angles: if self.held {
-                self.engine.joints()
-            } else {
-                angles
-            },
-            target: if self.held {
+            angles: if held { self.engine.joints() } else { angles },
+            target: if held {
                 self.engine.site("cell_grasp")?.into()
             } else {
                 target
             },
-            jaw: if self.held {
+            jaw: if held {
                 self.engine.jaw_opening()
             } else {
                 self.engine.open_jaw_m()
@@ -1424,7 +1574,6 @@ impl Cell {
             },
         };
         self.grip_disabled |= progress.grip_disabled;
-        self.resting = None;
         let steps = running.operation.step();
         let checkpoint = self.seal()?;
         segments.push(Segment::new(
@@ -1450,15 +1599,17 @@ impl Cell {
 
     /// Ends the recording interval of an operation still in progress.
     fn pause(&mut self, segments: &mut Vec<Segment>) -> Result<usize> {
-        let Some(mut running) = self.running.take() else {
+        let Some(running) = self.stage.running_mut() else {
             return Ok(0);
         };
         // A cut ends a recording interval; no value of the checkpoint changes.
         let (samples, events) = running.operation.cut(&self.engine);
         let end = running.operation.step();
-        self.running = Some(running);
         let checkpoint = self.seal()?;
-        let running = self.running.as_mut().expect("The operation was restored");
+        let running = self
+            .stage
+            .running_mut()
+            .expect("The operation is in the cell");
         segments.push(Segment::new(
             running.operation.binding(),
             running.sequence,
@@ -1526,7 +1677,7 @@ pub fn run(assets: &Assets, request: CellRequest, allowance: usize) -> Result<Ce
             Action::Start { attempt_id, task } => cell.start(&attempt_id, task)?,
             Action::Advance { steps } => cell.advance(steps, allowance, &mut segments)?,
             Action::Finish => {
-                ensure!(cell.running.is_some(), "No operation is running");
+                ensure!(cell.stage.running().is_some(), "No operation is running");
                 cell.advance(usize::MAX, allowance, &mut segments)?
             }
         });

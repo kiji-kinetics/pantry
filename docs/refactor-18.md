@@ -24,8 +24,9 @@ steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
 `refactor-18-rust`. It needs a new browser runtime, and the Wasm toolchain on
 this Mac needs downloads before that build. The first part of step 12 is
 done on the same branch ([step 12](evidence/refactor-18/step-12.md)): a
-refused change on a busy cell keeps its segment number, and the station cells
-share one grinder module. The rest of step 12 and step 13 are not done. The
+refused change on a busy cell keeps its segment number, the station cells
+share one grinder module, and the robot cell has one `Stage`. F9 and F39 of
+step 12 and step 13 wait for the browser runtime rebuild. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -771,9 +772,16 @@ As built for 12, part 1 (2026-12-06, [evidence](evidence/refactor-18/step-12.md)
 the oven journeys refuse a removal on each paused operation, and the next
 segment follows the last one (12 refusals); the other journeys keep equal
 samples. The station shell was already one `StationHost` (2026-12-04), and
-`station_grinder.rs` is now the one grinder module. Not done: the `Stage` of
-the robot cell, `advance` with no loss when `finish` fails, one `Hand`, and
-the segment number in every checkpoint.
+`station_grinder.rs` is now the one grinder module.
+
+As built for 12, part 2 (2026-12-06, same evidence): the robot cell has one
+`Stage` (idle with its rest, executing, held, recovering) and one transition,
+`Stage::next`; the checkpoint keeps its fields. `finish` puts the operation
+and the values before it back when a step of the end fails; no journey makes
+it fail yet. The 22 native journeys keep equal samples. Not done: one `Hand`
+for the appliance lab (F9) and the segment number in every checkpoint (F39).
+Only Wasm journeys move an appliance vessel, and F39 changes the stored
+checkpoint, so both wait for the browser runtime rebuild.
 
 ### Step 13 — Rust: the gantry on the shared control code (F8, F37)
 

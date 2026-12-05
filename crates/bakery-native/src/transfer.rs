@@ -619,6 +619,7 @@ impl Grip {
     }
 }
 
+#[derive(Clone)]
 pub struct Phase {
     kind: PhaseKind,
     position: Point,
@@ -1133,6 +1134,7 @@ pub enum Stop {
 
 /// One transfer, advanced in bounded calls. Its state between calls is
 /// complete: the next call continues the same phase, targets and counters.
+#[derive(Clone)]
 pub struct Operation {
     binding: Binding,
     phases: Vec<Phase>,
