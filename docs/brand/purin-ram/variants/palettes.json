@@ -1,0 +1,22 @@
+{
+  "original": {
+    "horn": "Gemini dark grey",
+    "fur": "Gemini grey"
+  },
+  "brown-horns-beige-fur": {
+    "horn": "#AE8461",
+    "fur": "#E6D3B3"
+  },
+  "espresso-horns-latte-fur": {
+    "horn": "#7D5C47",
+    "fur": "#B39478"
+  },
+  "charcoal-horns-oat-fur": {
+    "horn": "#8C8986",
+    "fur": "#D6CEC2"
+  },
+  "bone-horns-mocha-fur": {
+    "horn": "#E2D5BC",
+    "fur": "#9C7A5E"
+  }
+}
