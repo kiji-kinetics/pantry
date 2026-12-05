@@ -116,7 +116,7 @@
       "journeys": [
         "cafe-*",
         "menu-board-*",
-        "pi-menu-board-*",
+        "pi-menu-*",
         "pi-cafe-*",
         "chat-menu-board-*",
         "order-*",
@@ -126,7 +126,6 @@
         "portal-order-cancel",
         "chat-agent-order-*",
         "google-profile",
-        "pi-menu-languages",
         "sell-outs"
       ]
     },
