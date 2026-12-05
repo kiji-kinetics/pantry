@@ -73,7 +73,10 @@ export async function readDeviceAlertTimes(
  * Whether an offline gateway should reach Slack at `now`. A shop with no
  * saved hours gets the alert at each hour.
  */
-export function isWithinShopHours(times: DeviceAlertTimes, now: number): boolean {
+export function isWithinShopHours(
+  times: DeviceAlertTimes,
+  now: number,
+): boolean {
   return times.hours === null || shopOpenState(times.hours, now).open;
 }
 

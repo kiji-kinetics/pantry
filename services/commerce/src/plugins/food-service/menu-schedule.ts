@@ -4,8 +4,6 @@
 import type { MenuValidity } from "@kiji-kinetics/commerce-contracts";
 import { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isKnownTimeZone } from "../../commerce-authority/local-order-window.ts";
-export { isKnownTimeZone };
 
 type MenuSchedule = Variant<MenuValidity, "schedule">;
 

@@ -510,7 +510,6 @@ async function putAlertSetting(
   return controlJson({ ok: true, setting });
 }
 
-
 async function readActivity(
   env: Env,
   authorized: AuthorizedOrganisationRequest,

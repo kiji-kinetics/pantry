@@ -2,11 +2,18 @@
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import type { CommerceCommandInput } from "./command-input.ts";
 import {
+  parseAppInstallation,
+  parseMerchantClosure,
+  parseMigrationInventory,
+  shopHoursPath,
+  squarePath,
+  webhookSubscriptionPath,
+  type CommerceAppInstallationV1,
+} from "./admin-wire.ts";
+import {
   parseCommerceApiCredentialV1Record,
   parseCommerceApiCredentialsV1Record,
-  parseCommerceAppInstallationV1Record,
   parseCommerceIssuedApiKeyV1Record,
-  parseCommerceMerchantClosureV1Record,
   type CommerceApiCredentialsV1,
   type CommerceIssuedApiKeyV1,
   type CommerceMerchantClosureV1,
@@ -315,7 +322,6 @@ import {
   parseInventoryReconciliationChangeRecord,
   parseInventoryReconciliationTargetRecord,
   parseMerchantProvisioningResultRecord,
-  parseMigrationInventoryRecord,
   parseOfferPriceResultRecord,
   parseCommerceSquarePaymentAccountV1Record,
   parseCommerceStripePaymentAccountV1Record,
@@ -2945,27 +2951,8 @@ export class CommerceAdminClient {
   }
 }
 
-function shopHoursPath(merchantId: string): string {
-  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/shop-hours`;
-}
-
 export function parseCommerceDemoProfile(value: unknown): CommerceDemoProfile {
   return decodeRecord(parseDemoProfileRecord, value);
-}
-
-type CommerceAppInstallationV1 = Readonly<{
-  credentialId: string;
-  appId: string;
-  scopes: readonly CommerceApiScope[];
-  token: string;
-}>;
-
-function parseMerchantClosure(value: unknown): CommerceMerchantClosureV1 {
-  return decodeRecord(parseCommerceMerchantClosureV1Record, value);
-}
-
-function parseAppInstallation(value: unknown): CommerceAppInstallationV1 {
-  return decodeRecord(parseCommerceAppInstallationV1Record, value);
 }
 
 function parseMerchantProvisioningResult(
@@ -2995,16 +2982,6 @@ export function parseInventoryReconciliationChange(
   return decodeRecord(parseInventoryReconciliationChangeRecord, value);
 }
 
-function webhookSubscriptionPath(
-  command: Readonly<{ merchantId: string; subscriptionId: string }>,
-): string {
-  return `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/webhook-subscriptions/${encodeURIComponent(command.subscriptionId)}`;
-}
-
-function parseMigrationInventory(value: unknown): CommerceMigrationInventoryV2 {
-  return decodeRecord(parseMigrationInventoryRecord, value);
-}
-
 /**
  * Decodes one Offer price response.
  *
@@ -3013,8 +2990,4 @@ function parseMigrationInventory(value: unknown): CommerceMigrationInventoryV2 {
  */
 function parseOfferPriceResult(body: unknown): CommerceOfferPriceResultV1 {
   return decodeRecord(parseOfferPriceResultRecord, body);
-}
-
-function squarePath(merchantId: string): string {
-  return `/v1/admin/merchants/${encodeURIComponent(merchantId)}/square`;
 }

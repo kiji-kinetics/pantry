@@ -20,14 +20,8 @@ export type LocalClock = Readonly<{
   halfHour: number;
 }>;
 
-export function isKnownTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
+// One check of a time zone name for the engine and for Pantry.
+export { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
 
 /**
  * The local date, weekday, minute of day and half hour of an instant in one
