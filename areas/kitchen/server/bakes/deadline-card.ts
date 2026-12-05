@@ -20,7 +20,7 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { BakePlan } from "@kiji-kinetics/kitchen-control-api";
 import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
-import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
@@ -119,11 +119,9 @@ export async function runDeadlineCards(
   scope: OrganisationExecutionScope,
   now: number,
 ): Promise<number | null> {
-  const hours = await readShopHoursAt(
-    scope.database,
-    scope.organisationId,
-    now,
-  );
+  const hours = await shopHours
+    .use()
+    .readAt(scope.database, scope.organisationId, now);
   if (hours === null) return null;
   const levels = await listBakeStockLevels(
     scope.database,

@@ -1,7 +1,7 @@
 // The bake plan's reads and writes (Plan 106 phase 2). The Bakes page, the
 // agent's tools and the deadline card call these functions; each checks its
 // input and returns a Result. The rule itself is `bake-plan.ts`.
-import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
@@ -71,7 +71,7 @@ export async function readBakePlanFacts(
     [
       listBakeStockLevels(db, scope.organisationId, now),
       client.readStockSnapshot(merchantId),
-      readShopHoursAt(db, scope.organisationId, now),
+      shopHours.use().readAt(db, scope.organisationId, now),
       listPlanSteps(db, scope.organisationId, now - STEP_WINDOW_MS),
       listPlanDismissals(db, scope.organisationId),
       readOvenProfiles(input.env, db, scope.organisationId),

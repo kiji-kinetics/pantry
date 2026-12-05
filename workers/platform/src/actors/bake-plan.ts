@@ -6,7 +6,7 @@ import {
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   nextCardTime,
@@ -41,7 +41,7 @@ export class BakePlanActor
     if (scope === null) return;
     const now = Date.now();
     const [hours, levels] = await Promise.all([
-      readShopHoursAt(scope.database, scope.organisationId, now),
+      shopHours.use().readAt(scope.database, scope.organisationId, now),
       listBakeStockLevels(scope.database, scope.organisationId, now),
     ]);
     const minutes = levels.flatMap((level) =>
