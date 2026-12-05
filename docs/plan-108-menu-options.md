@@ -1,8 +1,9 @@
 # Plan 108 — Options for menu items
 
 Status: proposed on 5 December 2026; the owner accepted its decisions on the
-same day. Phase 1 is on `dev` (5 December 2026), and nothing is released.
-Phase 2 can start: Plan 103 phase 3, which it needs, is on `dev`.
+same day. Phase 1 is on `dev` (5 December 2026). Phase 2 is built on branch
+`plan-108` (5 December 2026), not pushed. Nothing is released. Phase 3 is
+not built.
 
 ## Goal
 
@@ -74,13 +75,19 @@ The other choice is a page that changes Commerce directly. It has no shared
 editing and no translation states, and a change goes live at once, without a
 publication. Recommendation: the draft.
 
-The draft gets one new root map, `modifierGroups`. Each group has an id, a
-name, a minimum, a maximum and an ordered list of options. Each option has an
-id, a name and a price change in the minor unit of the shop's currency. Each
-item gets an ordered list `modifierGroupIds`. The limits are 20 groups in a
-menu, 12 options in a group and 4 groups on an item. A name has the limit of
-any menu text (`MENU_TEXT_LIMIT`). The maximum is at least 1 and at most the
-number of options, as Commerce requires.
+The draft gets one new root map, `optionGroups`: group id → `{ name, order,
+minimum, maximum, options }`, and `options` is option id → `{ name, price,
+order }`. The price is the price change in the minor unit of the shop's
+currency, from 0 to 1,000,000. Each item gets an ordered list
+`optionGroupIds`. The limits are 20 groups in a menu, 12 options in a group
+and 4 groups on an item. A name has the limit of any menu text
+(`MENU_TEXT_LIMIT`). In the draft the maximum is 1 to 12 and the minimum 0 to
+the maximum; the publication clamps the maximum to the number of options, as
+Commerce requires. Validation does not require a linked group to exist, because
+two people can delete and link at the same time; a read drops a missing id.
+The menu map gets `optionsInDraft: true` the first time the draft holds
+options, and a read gives the groups and the links only then. So an older
+draft reads exactly as before.
 
 ### D2 — Commerce keeps each revision, and a reader uses the pinned one
 
@@ -119,13 +126,30 @@ The publication confirmation lists each price change of an option, for
 example "Oat milk: ¥100 → ¥120". It already counts the fields that show
 their source text (Plan 103 D6).
 
+As built: one executor (`areas/cafe/contract/server/menu-publication-executor.ts`)
+writes the group revisions in order and then the menu, for the Portal
+publication and for the agent's approved action, whose signed path carries the
+group writes. A failed group write stops it before the menu
+(`menu_options_refused` in the Portal). Each group write takes the key of the
+publication and the group id, and a retry skips a revision that Commerce
+already holds. A group or an option with an empty name is left out. The
+Portal answer, the approval card, the Slack card and the agent's proposal
+result name each changed or new option price.
+
 ### D4 — The first draft takes the live options
 
-When an editor opens a draft that has no `modifierGroups` map, and the live
-menu pins groups, the menu draft room imports those groups and their item
-links in one update. This happens one time. After it, the draft is the
-source, and `cafeMenuEntry` no longer keeps the live references. A shop with
-no live groups writes nothing.
+When an editor opens a draft that has no options, and the live menu pins
+groups, the menu draft room imports those groups and their item links in one
+update. This happens one time. After it, the draft is the source, and
+`cafeMenuEntry` no longer keeps the live references. A shop with no live
+groups writes nothing.
+
+As built: the room runs the import before an editor's socket opens and before
+a Sous Chef edit, while the draft has no `optionsInDraft` flag. It reads the
+stock snapshot, takes each group at the revision that the live menu pins, with
+its translations as a person's, and links each draft item to the groups of the
+live entry with the item's id, or else with the item's product. A failed read
+leaves the draft as it is; the next editor tries again.
 
 The other choice is a button "Use the live options". Without the import, the
 first publication would remove the demo's milk choice. Recommendation: the
@@ -144,7 +168,8 @@ options follow as rows with a name and a price change. Each item row gets one
 The group names and the option names are draft texts with `name@<language>`
 records. They have the states current, outdated and missing. The translation
 sheet lists them after the items. `menu_translation_write` gets two new
-targets, `option_group_name` and `option_name`. The publication sends the
+targets, `option_group_name` and `option_name`. An option id is unique only in
+its group, so the agent names an option `groupId/optionId`. The publication sends the
 current translations into the Commerce fields of Plan 103 phase 3.
 
 The fixed oat milk text of the order page (`cafeModifierName`) then applies
@@ -207,9 +232,12 @@ kitchen screen show.
   publication, which the owner approves. An English guest orders a latte with
   oat milk, and the kitchen screen shows オーツミルク. The owner raises oat
   milk to ¥120: the publication confirmation names the change, and the next
-  order costs ¥120 more. A staff member without the menu right asks Sous Chef
-  to add an option and is refused. A demo shop opens its draft for the first
-  time, gets the live milk group, and its first publication keeps it.
+  order costs ¥20 more. A demo shop opens its draft for the first time, gets
+  the live milk group, and its first publication keeps it. Built as
+  `pi-menu-options.test.ts` and `cafe-menu-options-import.test.ts`. A staff
+  member without the menu right stays refused, also for Sous Chef in that
+  person's chat: `slack-permission-request.test.ts` covers the capability,
+  and the option operations add none.
 - Phase 3: a latte with oat milk reduces whole milk and adds oat milk in the
   stock, and Costs & margins shows the cost of the option.
 
@@ -217,7 +245,10 @@ kitchen screen show.
 
 The plan adds no cron trigger, no alarm, no poll and no queue message. The
 import of D4 writes one draft update one time, and only for a shop with live
-groups. A publication writes one Commerce row for each changed group, and
+groups. It runs only when a person opens the draft as an editor or Sous Chef
+edits it, so an idle Organisation reads and writes nothing for it. While a
+draft has no options, each such open reads one D1 row (the merchant binding)
+and one Commerce stock snapshot. A publication writes one Commerce row for each changed group, and
 nothing for an unchanged one. The pinned reads of D2 read more rows only for
 a menu that pins an older revision. An idle Organisation costs the same as
 today.
@@ -232,6 +263,9 @@ today.
   the shop's language (Plan 103).
 - Commerce never deletes a revision. A group that no item uses stays in
   Commerce, unused.
+- If the stock read fails when an editor first opens a draft, the import waits
+  for the next editor. An option edit in that time sets the draft's flag, so
+  the live groups do not come in, and the next publication leaves them out.
 
 ## Decisions of the owner
 

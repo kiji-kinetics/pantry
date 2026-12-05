@@ -16,6 +16,20 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - The menu draft is one shared document for each Organisation: a title, sections and
   items. Each item names a product, with a display name, a description and a placement.
   A new draft has one section, "Menu".
+- Options (Plan 108): the draft also holds at most 20 option groups. A group has a name,
+  a minimum (0, or 1 when it is required), a maximum (1 to 12) and at most 12 options;
+  an option has a name and a price change from 0 to 1,000,000 in the minor unit of the
+  shop's currency. An item links at most 4 groups, in order (`optionGroupIds`). The names
+  have Plan 103 translations. The menu map gets `optionsInDraft` the first time the draft
+  holds options; a read gives the groups and the links only then. The Menu items sheet
+  lists the groups and their options in one flat list after the sections, and each item
+  row has one **Options** field.
+- The first draft takes the live options: before an editor's socket opens the draft, and
+  before a Sous Chef edit, a draft without options reads the stock snapshot. When the
+  live menu pins groups, one update brings them, at the pinned revisions, with their
+  translations as a person's, and links each item to the groups of the live entry with its
+  id, or else of its product. A shop with no live group gets no write. A failed read
+  leaves the draft as it is, and the next editor tries again.
 - The Menus page opens on the board canvas. **Menu items** and **Screens** open sheets in
   the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
@@ -25,8 +39,17 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   fails is named in the refusal (`menu_items_not_sellable`). A draft that changed since
   the read gets `menu_draft_changed` (409).
 - The publication replaces menu `menu_cafe_main` of storefront `storefront_cafe` with its
-  next revision. An entry that the published menu already sells keeps its modifier
-  groups. A repeated click on the same draft and menu revision replays.
+  next revision. A draft without options keeps the modifier groups of each entry that
+  the published menu already sells, at their latest revisions. A draft with options is
+  their source: each entry pins the groups that its item links, in order. A linked group
+  with a name and a named option is compared with its latest Commerce revision (the
+  names, the limits, the options and prices, and the current translations in the menu's
+  languages); an equal group is pinned, and a different one is written first as the next
+  revision or a new group (`menu-publication-executor.ts`, which the approved agent action
+  runs too). Each option keeps the stock adjustments of the same option. A failed group
+  write publishes no menu (`menu_options_refused`). The answer lists each changed or new
+  option price (`priceChanges`). A repeated click on the same draft and menu revision
+  replays.
 - Serving hours: a publication with no `hours` field keeps the menu's hours, `null`
   makes it all day, and a value sets a `schedule` (an IANA time zone and slots of days
   and times). Outside the slots, the guest read of the menu leaves the menu out, so the
@@ -361,7 +384,9 @@ sections, with each listing's title, description and first image. The page has t
 of the shop site: a bar of the sections marks the section that the buyer reads, and the
 order opens as a drawer, from a bar at the bottom of a phone and from the section bar on
 a wide screen. A section with one item fills the width. A listing holds no allergens, so
-the footer tells the buyer to ask the staff. On the order page
+the footer tells the buyer to ask the staff. A shop's own menu names each option by its
+own name in the buyer's language; only the demo presentation names its oat milk with its
+own text (Plan 108 D6). On the order page
 host `MENU_HOST` (`menu.kiji.sh`, a custom domain of the shop Worker), the page of a
 shop is `/<shop name>/`. The Worker answers 404 for an unknown name, and it moves an
 earlier name, a name in capitals or another path under the name to `/<current name>/`
@@ -381,11 +406,11 @@ who asked.
 
 | Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                   |
 | ----------------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103)                                                                                            |
-| `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`                                                                                                                               |
-| `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`                                                                                                                                                                |
+| `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups and each item's `optionGroupIds` (Plan 108)                             |
+| `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups` |
+| `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                       |
 | `menu_board_read`                   | `commerce.menu_draft.read`      | Read     | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103) |
-| `menu_translation_write`            | `commerce.menu_draft.edit`      | Draft    | Up to 200 translations of one document in one change: the menu (`boardId` null) or one board (`board_text` targets with an element and a text prop); never a source text                                                                       |
+| `menu_translation_write`            | `commerce.menu_draft.edit`      | Draft    | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text |
 | `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                                                                                              |
 | `menu_board_stack`                  | `commerce.menu_draft.edit`      | Draft    | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                                                                                            |
 | `menu_board_comment`                | `commerce.menu_draft.edit`      | Draft    | Add, reply, resolve and reopen a thread                                                                                                                                                                                                        |
