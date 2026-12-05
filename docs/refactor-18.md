@@ -14,7 +14,9 @@ step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 [step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is
 done ([step 10](evidence/refactor-18/step-10.md)) and not released. Step 16 is
 in progress ([step 16](evidence/refactor-18/step-16.md)): 16A (one playback
-kernel) is done and not released. The
+kernel) is done and not released. Steps 18 and 20 are done
+([step 18](evidence/refactor-18/step-18.md),
+[step 20](evidence/refactor-18/step-20.md)) and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -382,9 +384,9 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
 | 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Started  |
 | 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
-| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Proposed |
+| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Done     |
 | 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
-| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Proposed |
+| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Done     |
 | 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Proposed |
 | 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done     |
 
@@ -835,6 +837,15 @@ Done on 2026-12-05 ([evidence](evidence/refactor-18/step-17.md)):
 Done when: the seven appliance reports are equal before and after. The appliance
 fault journey continues from the last accepted checkpoint.
 
+As built (2026-12-06, [evidence](evidence/refactor-18/step-18.md)): the chain
+of an appliance is `fresh`, `ready` or `faulted`, and a rejected attempt never
+becomes its head. A new check in `recipe-appliance-wasm` rejects a mixer task
+and fails on the old code. A production workcell is `bound`, `completed` or
+`held`, and the two `throw` checks are gone. `Staffing` is `solo`, `shared` or
+`roles`. `compileProductionFinancier` and its three journeys are deleted.
+`compileFinancier` stays: since step 22 the floor run compiles with it. The
+seven appliance reports are equal before and after.
+
 ### Step 19 — A saved-run module on the server (F31, F44)
 
 - Move the saved-run logic from the route files to a domain module. Its functions
@@ -862,6 +873,13 @@ save, and the artifact shows where its objects go.
 
 Done when: the chat journeys for the surface tools pass, and the tool list is
 equal before and after.
+
+As built (2026-12-06, [evidence](evidence/refactor-18/step-20.md)): the
+machine `bakery_surface_effect` names the five states of a surface effect, and
+each write of its state takes its target from the machine. Its store selects
+its rows in the shared `actor_outbox` with the new `rows` field of a machine
+store. `defineSurfaceTool` makes the 38 tools, and the tool list is equal
+before and after.
 
 ### Step 21 — One contract for the host protocol and the cell definition (F40)
 
