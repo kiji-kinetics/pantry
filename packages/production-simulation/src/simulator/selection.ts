@@ -158,41 +158,6 @@ export function operationTask(
   return null;
 }
 
-export function operationWait(
-  run: Run,
-  selection: Selection,
-  time: number,
-  operation: Operation,
-): string | null {
-  const batch = selectionContext(run, selection, time).batch ?? run.batches[0];
-  if (batch === undefined) return null;
-  const task = operationTask(run, selection, time, operation);
-  if (task !== null && task.start <= time) return null;
-  const station =
-    operation === "demould" || operation === "finishCooling"
-      ? "cool"
-      : operation;
-  for (const wait of run.unresolvedWaits) {
-    if (
-      wait.batch === batch.id &&
-      wait.station === station &&
-      time >= wait.time
-    )
-      return wait.label;
-  }
-  for (const interval of run.intervals) {
-    if (
-      interval.kind === "wait" &&
-      interval.batch === batch.id &&
-      interval.station === station &&
-      interval.start <= time &&
-      time < interval.end
-    )
-      return interval.label;
-  }
-  return null;
-}
-
 function hasId(id: string, item: Readonly<{ id: string }>): boolean {
   return item.id === id;
 }

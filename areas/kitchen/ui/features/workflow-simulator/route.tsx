@@ -26,6 +26,7 @@ import { applyPlaybackAction, withLiveTime } from "./playback-actions";
 import type { BakeryPlaybackAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
+  sampleSettings,
   type Settings,
   type SettingsField,
   type Operation,
@@ -36,7 +37,21 @@ import {
   type DemoPreset,
 } from "@kiji-kinetics/production-simulation/simulator/demo";
 import { shiftFloorPlanLayout } from "./shift-layout";
-import { runShiftInputs } from "./shift-run";
+import { shiftRunRequest } from "./shift-run";
+import {
+  FloorJobs,
+  floorInputs,
+  procedureShift,
+  rerunShift,
+  rerunShiftInputs,
+  runFloorInputs,
+  sampleShift,
+  shiftInputs,
+  rushScaledSettings,
+  type FloorRunError,
+} from "./floor-shift";
+import { useFirstShift, type FirstShift } from "./first-shift";
+import { ok, type Result } from "@kiji-kinetics/production-simulation";
 import { simulatorNotices } from "./simulator-notices";
 import { readScenario } from "./scenario-api.ts";
 import React from "react";
@@ -56,10 +71,7 @@ import {
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import {
   VITRINE_RUSH_PRESETS,
-  getActiveVitrineRushPreset,
   recommendedCapacityForRushPreset,
-  shouldApplyVitrineCapacity,
-  subscribeVitrineRushPreset,
   type Interval,
   type ScheduleVariant,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
@@ -120,11 +132,10 @@ import {
   jobState,
   normalRun,
   overviewShown,
-  procedureShift,
-  rerunShift,
   simulatorShellView,
   type SimulatorConnection,
   type SimulatorDock as Dock,
+  type SimulatorExperimentAction,
   type SimulatorState as State,
 } from "./simulator-state";
 import {
@@ -167,19 +178,32 @@ import type { Language } from "@kiji-kinetics/std/language";
 import "./styles.css";
 import "./floor-frame.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  getActiveVitrineRushPreset,
+  shouldApplyVitrineCapacity,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "./vitrine-demand-store";
 
 type Props = {
   readonly connection: SimulatorConnection;
 };
 
-type ViewProps = Props & Readonly<{ language: Language }>;
+type ViewProps = Props &
+  Readonly<{ language: Language; first: Variant<FirstShift, "ready"> }>;
 
 /**
  * The Simulator is a tree of classes that read the Portal's language as they
  * render. A new language renders the tree again; its scene labels follow.
  */
 export default function WorkflowSimulatorRoute(props: Props): React.ReactNode {
-  return <WorkflowSimulator {...props} language={useLanguage()} />;
+  const language = useLanguage();
+  const first = useFirstShift(
+    buildLiveScheduleSpatialLayout(floorPlanWorkspace.getActivePlan()),
+  );
+  if (first.kind === "running") return null;
+  if (first.kind === "failed") return <p role="alert">{first.message}</p>;
+  return <WorkflowSimulator {...props} language={language} first={first} />;
 }
 
 type SurfaceCommit = {
@@ -283,6 +307,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private unsubscribeTime: (() => void) | null = null;
   private readonly actions: WorkflowSimulatorActionGroups;
   private mounted = false;
+  private readonly floorJobs = new FloorJobs();
   private generation = 0;
   private unregisterSurface: (() => void) | null = null;
   private releaseFloorPlan: (() => void) | null = null;
@@ -297,8 +322,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     super(props);
     this.state = initialSimulatorState(
       readDock(),
+      props.first.shift,
       defaultViewPreferences,
-      buildLiveScheduleSpatialLayout(floorPlanWorkspace.getActivePlan()),
+      props.first.layout,
     );
     this.surface = {
       organisationId:
@@ -355,6 +381,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.syncViewPreferences();
     void this.context?.load("kitchen");
     this.mounted = true;
+    this.floorJobs.reopen();
     this.playback.synced();
     this.unsubscribeTime = this.playback.time.subscribe(
       this.followTime.bind(this),
@@ -443,6 +470,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.unsubscribeHistory?.();
     this.unsubscribeHistory = null;
     this.mounted = false;
+    this.floorJobs.close();
     this.attachedFile = null;
     this.attachmentGeneration++;
     this.stopBrowserPhysics();
@@ -463,48 +491,62 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     const activePlan = floorPlanWorkspace.getActivePlan();
     this.lastWalkLegKey = JSON.stringify(getLiveStationWalkLegs(activePlan));
     const layout = buildLiveScheduleSpatialLayout(activePlan);
-    const shift = rerunShift(this.state.run.shift, layout);
+    this.floorJob(
+      () => rerunShift(this.state.run.shift, layout),
+      (shift) =>
+        this.applied(
+          applySimulatorExperimentAction.bind(null, {
+            kind: "spatialLayoutRecalculated",
+            shift,
+            layout,
+            notice: simulatorNotices().walkTimes,
+          }),
+        ),
+    );
+  }
+  /**
+   * Asks the engine for floor runs. The jobs of the page run one after the
+   * other; `start` reads the state that the job before it left.
+   */
+  private floorJob<Value>(
+    start: () => Promise<Result<Value, FloorRunError>>,
+    receive: (value: Value) => void | Promise<void>,
+  ): void {
+    void this.floorJobs.run(start, receive, this.floorJobFailed.bind(this));
+  }
+  private floorJobFailed(message: string): void {
     this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "spatialLayoutRecalculated",
-        shift,
-        layout,
-        notice: simulatorNotices().walkTimes,
+      applySimulatorWorkspaceAction.bind(null, {
+        kind: "operationFailed",
+        message,
       }),
     );
   }
+  /** Gives an update to the state; settles when the state has it. */
+  private applied(update: (state: State) => State): Promise<void> {
+    return new Promise((resolve) => {
+      this.setState(update, resolve);
+    });
+  }
   private syncCustomerRushBatchScaling(): void {
     if (!this.mounted || !shouldApplyVitrineCapacity()) return;
-    const rec = recommendedCapacityForRushPreset();
-    const currentShift = this.state.run.shift;
-    const currentSettings =
-      currentShift.kind === "procedure"
-        ? currentShift.normal.source.settings
-        : currentShift.normal.settings;
-    const nextOvenTrays =
-      currentShift.kind === "procedure"
-        ? currentSettings.ovenTrays
-        : Math.max(rec.ovenTrays, currentSettings.traysPerBatch);
-    const nextHorizonMinutes = Math.max(
-      rec.horizonMinutes,
-      currentSettings.outageEnd,
+    this.floorJob(this.rushScaledShift.bind(this), (scaled) =>
+      scaled === null ? undefined : this.applied(scaled),
     );
-    if (
-      currentSettings.batchCount === rec.batchCount &&
-      currentSettings.workerCount === rec.workerCount &&
-      currentSettings.ovenTrays === nextOvenTrays &&
-      currentSettings.horizonMinutes === nextHorizonMinutes
-    ) {
-      return;
-    }
-    const nextSettings: Settings = {
-      ...currentSettings,
-      batchCount: rec.batchCount,
-      workerCount: rec.workerCount,
-      ovenTrays: nextOvenTrays,
-      horizonMinutes: nextHorizonMinutes,
-    };
-    const shift = rerunShift(currentShift, this.state.run.layout, nextSettings);
+  }
+  /** The shift at the capacity of the customer rush; null if it has it. */
+  private async rushScaledShift(): Promise<
+    Result<((state: State) => State) | null, FloorRunError>
+  > {
+    const rec = recommendedCapacityForRushPreset(vitrineDemand());
+    const currentShift = this.state.run.shift;
+    const nextSettings = rushScaledSettings(currentShift, rec);
+    if (nextSettings === null) return ok(null);
+    const nextOvenTrays = nextSettings.ovenTrays;
+    const layout = this.state.run.layout;
+    const rerun = await rerunShift(currentShift, layout, nextSettings);
+    if (!rerun.ok) return rerun;
+    const shift = rerun.value;
     const presetSpec = VITRINE_RUSH_PRESETS.find(
       (p) => p.id === getActiveVitrineRushPreset(),
     );
@@ -515,7 +557,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       presetSpec?.shortLabel ?? null,
       presetSpec?.orderCount ?? 8,
     );
-    this.setState((prev) => {
+    return ok((prev) => {
       let next = prev;
       if (
         prev.scenario.assumptionDraft.has("batchCount") ||
@@ -537,7 +579,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         {
           kind: "spatialLayoutRecalculated",
           shift,
-          layout: this.state.run.layout,
+          layout,
           notice,
         },
         next,
@@ -1623,14 +1665,19 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     procedure: CompiledProcedure,
     notice: string,
   ): void {
-    this.stopFrame();
-    this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "workspaceProcedureLoaded",
-        shift: procedureShift(procedure, this.state.run.layout),
-        copyId: `scenario-${crypto.randomUUID()}`,
-        notice,
-      }),
+    this.floorJob(
+      () => procedureShift(procedure, this.state.run.layout),
+      (shift) => {
+        this.stopFrame();
+        return this.applied(
+          applySimulatorExperimentAction.bind(null, {
+            kind: "workspaceProcedureLoaded",
+            shift,
+            copyId: `scenario-${crypto.randomUUID()}`,
+            notice,
+          }),
+        );
+      },
     );
   }
   private async saveScenario(
@@ -1782,23 +1829,62 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     ) {
       return;
     }
+    this.floorJob(
+      () => sampleShift(sampleSettings(), this.state.run.layout),
+      (shift) => {
+        this.stopFrame();
+        return this.applied(
+          applySimulatorExperimentAction.bind(null, {
+            kind: "localSampleSelected",
+            shift,
+            copyId: `scenario-${crypto.randomUUID()}`,
+            notice: simulatorNotices().shiftReady,
+          }),
+        );
+      },
+    );
+  }
+  /**
+   * Shows a new shift and records the step. The undo entry keeps the inputs
+   * of the runs, not the runs: an undo or a redo asks the engine again.
+   */
+  private async showShift(
+    label: string,
+    action: Variant<
+      SimulatorExperimentAction,
+      "demoSelected" | "experimentApplied"
+    >,
+  ): Promise<void> {
+    const before = floorInputs(this.state.run);
+    const scenario = this.state.scenario;
+    const after = shiftInputs(action.shift);
     this.stopFrame();
-    const initial = initialSimulatorState(
-      this.state.view.dock,
-      defaultViewPreferences,
-      this.state.run.layout,
-    );
-    if (initial.run.shift.kind !== "sample") {
-      throw new Error("The simulator must initialize with a sample shift.");
-    }
-    this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "localSampleSelected",
-        shift: initial.run.shift,
-        copyId: initial.scenario.copyId,
-        notice: initial.scenario.notice,
-      }),
-    );
+    await this.applied(applySimulatorExperimentAction.bind(null, action));
+    floorPlanWorkspace.recordHistory({
+      label,
+      undo: () => {
+        if (!this.mounted) return;
+        this.floorJob(runFloorInputs.bind(null, before), (run) => {
+          this.stopFrame();
+          return this.applied((prev) => ({ ...prev, run, scenario }));
+        });
+      },
+      redo: () => {
+        if (!this.mounted) return;
+        this.floorJob(rerunShiftInputs.bind(null, after), (shift) => {
+          // A demo is a sample shift, and its inputs give a sample shift.
+          const again =
+            action.kind === "experimentApplied"
+              ? { ...action, shift }
+              : shift.kind === "sample"
+                ? { ...action, shift }
+                : null;
+          if (again === null) return;
+          this.stopFrame();
+          return this.applied(applySimulatorExperimentAction.bind(null, again));
+        });
+      },
+    });
   }
   private selectScene(
     selection: Selection,
@@ -1838,38 +1924,17 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     ) {
       return;
     }
-    const prevRun = this.state.run;
-    const prevScenario = this.state.scenario;
-    const demo = demoPreset(preset, this.state.run.layout);
-    const nextAction = {
-      kind: "demoSelected" as const,
-      shift: {
-        kind: "sample" as const,
-        normal: demo.normal,
-        outage: demo.outage,
-      },
-      variant: demo.variant,
-      notice: simulatorNotices().demoReady,
-    };
-    this.stopFrame();
-    this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-    floorPlanWorkspace.recordHistory({
-      label: `Load ${preset} demo`,
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...prev,
-          run: prevRun,
-          scenario: prevScenario,
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-      },
-    });
+    const demo = demoPreset(preset);
+    this.floorJob(
+      () => sampleShift(demo.settings, this.state.run.layout),
+      (shift) =>
+        this.showShift(`Load ${preset} demo`, {
+          kind: "demoSelected",
+          shift,
+          variant: demo.variant,
+          notice: simulatorNotices().demoReady,
+        }),
+    );
   }
   private changeAssumption(
     field: SettingsField,
@@ -2033,48 +2098,28 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     if (this.state.procedureLoad.kind === "loading") {
       return;
     }
-    const result = runShiftInputs(
+    const request = shiftRunRequest(
       this.state,
       this.state.scenario.assumptionDraft,
     );
-    if (result.kind === "invalid") {
+    if (request.kind === "invalid") {
       this.setState(
         applySimulatorExperimentAction.bind(null, {
           kind: "assumptionsInvalid",
-          error: result,
+          error: request,
         }),
         this.focusError,
       );
       return;
     }
-    const prevRun = this.state.run;
-    const prevScenario = this.state.scenario;
-    const copyId = `scenario-${crypto.randomUUID()}`;
-    const nextAction = {
-      kind: "experimentApplied" as const,
-      shift: result.shift,
-      copyId,
-      notice: simulatorNotices().shiftRun,
-    };
-    this.stopFrame();
-    this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-    floorPlanWorkspace.recordHistory({
-      label: simulatorNotices().history.runAssumptions,
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...prev,
-          run: prevRun,
-          scenario: prevScenario,
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-      },
-    });
+    this.floorJob(request.run, (shift) =>
+      this.showShift(simulatorNotices().history.runAssumptions, {
+        kind: "experimentApplied",
+        shift,
+        copyId: `scenario-${crypto.randomUUID()}`,
+        notice: simulatorNotices().shiftRun,
+      }),
+    );
   }
   private focusError(): void {
     if (this.state.scenario.error) {

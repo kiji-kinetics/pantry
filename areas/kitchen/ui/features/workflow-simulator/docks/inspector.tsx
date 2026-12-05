@@ -6,30 +6,16 @@ import { finishLabel } from "../results";
 import {
   VITRINE_ORDER_CHANNELS,
   VITRINE_RUSH_PRESETS,
-  applyRecommendedVitrineCapacity,
   batchAt,
   clock,
   distance,
   exportVitrineShiftServiceCsv,
   exportVitrineShiftServiceJson,
-  getActiveVitrineChannelFilter,
-  getActiveVitrineRushPreset,
-  getAutoScaleVitrineBatches,
-  getSnapVitrineOrdersToWaves,
-  getVitrineDemandRevision,
   humanResource,
   machineAt,
   outageAt,
-  removeCustomVitrineOrder,
-  setActiveVitrineChannelFilter,
-  setActiveVitrineRushPreset,
-  setAutoScaleVitrineBatches,
-  setSnapVitrineOrdersToWaves,
-  setVitrineOrderArrivalMinutes,
-  setVitrineOrderItems,
   station,
   stations,
-  subscribeVitrineRushPreset,
   summarizeVitrineShiftService,
   taskAt,
   transferZoneHandoff,
@@ -80,6 +66,23 @@ import {
   presetName,
   vitrineText,
 } from "./details-messages";
+import {
+  applyRecommendedVitrineCapacity,
+  getActiveVitrineChannelFilter,
+  getActiveVitrineRushPreset,
+  getAutoScaleVitrineBatches,
+  getSnapVitrineOrdersToWaves,
+  getVitrineDemandRevision,
+  removeCustomVitrineOrder,
+  setActiveVitrineChannelFilter,
+  setActiveVitrineRushPreset,
+  setAutoScaleVitrineBatches,
+  setSnapVitrineOrdersToWaves,
+  setVitrineOrderArrivalMinutes,
+  setVitrineOrderItems,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "../vitrine-demand-store";
 
 /** Minutes and seconds, as "12分30秒". */
 const MESSAGES = defineMessages({
@@ -651,7 +654,7 @@ function VitrineDetails(props: Props): React.ReactNode {
   const [reportNotice, setReportNotice] = React.useState<string | null>(null);
   const channelFilter = getActiveVitrineChannelFilter();
   const snapToWaves = getSnapVitrineOrdersToWaves();
-  const stock = vitrineStockAt(props.run, props.state.time);
+  const stock = vitrineStockAt(props.run, props.state.time, vitrineDemand());
   const stockText = vitrineText(stock, props.run.end);
   const visibleOrders =
     channelFilter === "all"
@@ -660,7 +663,7 @@ function VitrineDetails(props: Props): React.ReactNode {
   const shiftServiceReport = summarizeVitrineShiftService(
     props.run,
     props.state.time,
-    stock.rushPreset,
+    vitrineDemand(stock.rushPreset),
   );
   const hasCapacityDeficit =
     stock.batchDeficit > 0 ||
@@ -749,7 +752,7 @@ function VitrineDetails(props: Props): React.ReactNode {
               const payload = exportVitrineShiftServiceJson(
                 props.run,
                 props.state.time,
-                stock.rushPreset,
+                vitrineDemand(stock.rushPreset),
               );
               downloadBakeryFile(
                 `shift-customer-report-${stock.rushPreset}.json`,
@@ -773,7 +776,7 @@ function VitrineDetails(props: Props): React.ReactNode {
               const csv = exportVitrineShiftServiceCsv(
                 props.run,
                 props.state.time,
-                stock.rushPreset,
+                vitrineDemand(stock.rushPreset),
               );
               downloadBakeryFile(
                 `shift-customer-report-${stock.rushPreset}.csv`,
@@ -1257,7 +1260,7 @@ function Inspection(props: Props): React.ReactNode {
     );
     const vitrine =
       selection.id === "pack"
-        ? vitrineStockAt(props.run, props.state.time)
+        ? vitrineStockAt(props.run, props.state.time, vitrineDemand())
         : null;
     const vitrineLines =
       vitrine === null ? null : vitrineText(vitrine, props.run.end);
@@ -1514,7 +1517,7 @@ function TaskInspection(
               <dt>{text.refillWave}</dt>
               <dd>
                 {text.refillWaveValue(
-                  vitrineStockAt(props.run, props.state.time).refillWaves.find(
+                  vitrineStockAt(props.run, props.state.time, vitrineDemand()).refillWaves.find(
                     (w) => w.batchId === task.batch,
                   )?.waveNumber ?? 1,
                 )}

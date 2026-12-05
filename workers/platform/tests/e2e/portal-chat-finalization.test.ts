@@ -1,3 +1,4 @@
+import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { kitchenObservation } from "../kitchen-observation-fixture";
 import { fixtureDatabase } from "./organisation-database";
@@ -44,7 +45,6 @@ import {
   bakerySurfaceCommandSucceeded,
 } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/bakery-surface";
 import {
-  initialSimulatorState,
   simulatorPlaybackSnapshot,
   applyBakeryWorkspaceAction,
   applySimulatorReplayAction,
@@ -660,7 +660,7 @@ it(
       `/surface-effects?browserInstanceId=another_tab&conversationId=${conversationId}`,
     );
     expect(await wrongTab.json()).toMatchObject({ effects: [] });
-    let simulator = initialSimulatorState("closed");
+    let simulator = await sampleSimulatorState("closed");
     const surface = await captureBakerySurface(simulator);
     const wrongReceipt = await createBakerySurfaceReceipt(preparation, {
       kind: "prepared",
@@ -917,7 +917,7 @@ it(
     expect((await postSurfaceReceipt(session, draftReceipt)).status).toBe(200);
     const beforeRefresh = await preparationCount();
     expect(beforeRefresh).toBe(1);
-    simulator = initialSimulatorState("closed");
+    simulator = await sampleSimulatorState("closed");
     const refreshed = await captureBakerySurface(simulator);
     reportedSurfaces.set(refreshed.context.surfaceSessionId, {
       surface: refreshed,
@@ -1647,7 +1647,7 @@ async function liveAutomaticContext({ task }: TestContext): Promise<void> {
     (await send(session, { ...command(requestId, text), conversationId }))
       .status,
   ).toBe(200);
-  const simulator = initialSimulatorState("closed");
+  const simulator = await sampleSimulatorState("closed");
   const receipts: BakerySurfaceReceiptV1[] = [];
   await expect
     .poll(
@@ -1826,7 +1826,7 @@ async function installAutomaticContextCommerce(
 async function drainLiveContextBrowser(
   session: IssuedControlSession,
   conversationId: string,
-  simulator: ReturnType<typeof initialSimulatorState>,
+  simulator: Awaited<ReturnType<typeof sampleSimulatorState>>,
   receipts: BakerySurfaceReceiptV1[],
 ): Promise<string> {
   if (receipts.length > 12)
@@ -2104,7 +2104,7 @@ it.for(["cancel", "revoke"] as const)(
     const ready = await createBakerySurfaceReceipt(preparation, {
       kind: "prepared",
       binding: preparation.command.binding,
-      surface: await captureBakerySurface(initialSimulatorState("closed")),
+      surface: await captureBakerySurface(await sampleSimulatorState("closed")),
     });
     const late = await postSurfaceReceipt(session, ready);
     expect(late.status).toBe(action === "cancel" ? 409 : 404);
@@ -2476,7 +2476,7 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
   expect((await send(session, multistepCommand)).status).toBe(200);
   expect(model.calls).toBe(5 + model.discoveries.length);
 
-  const simulator = initialSimulatorState("closed");
+  const simulator = await sampleSimulatorState("closed");
   const surface = await captureBakerySurface(simulator);
   const playbackChat = newConversationId();
   expect(
@@ -2570,7 +2570,7 @@ async function reliableFinalization({ task }: TestContext): Promise<void> {
       { kind: "openRecording" },
       applyBakeryWorkspaceAction(
         { kind: "openRehearsal" },
-        initialSimulatorState("closed"),
+        await sampleSimulatorState("closed"),
       ),
     ),
   );

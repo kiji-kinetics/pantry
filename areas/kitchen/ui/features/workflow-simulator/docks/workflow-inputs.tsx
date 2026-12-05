@@ -5,14 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { Button, SideDrawer, Switch } from "@kiji-kinetics/ui/index";
 import {
   VITRINE_RUSH_PRESETS,
-  applyRecommendedVitrineCapacity,
-  getActiveVitrineRushPreset,
-  getAutoScaleVitrineBatches,
-  getVitrineDemandRevision,
-  setActiveVitrineRushPreset,
-  setAutoScaleVitrineBatches,
   stations,
-  subscribeVitrineRushPreset,
   vitrineStockAt,
   type Run,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
@@ -30,6 +23,16 @@ import {
   vitrineText,
 } from "./details-messages";
 import "./workflow-inputs.css";
+import {
+  applyRecommendedVitrineCapacity,
+  getActiveVitrineRushPreset,
+  getAutoScaleVitrineBatches,
+  getVitrineDemandRevision,
+  setActiveVitrineRushPreset,
+  setAutoScaleVitrineBatches,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "../vitrine-demand-store";
 
 const MESSAGES = defineMessages({
   en: {
@@ -145,7 +148,11 @@ export function InputsDock(props: InputsProps): React.ReactNode {
   const firstBatch = props.run.batches[0]?.id ?? "A";
   const firstWorker = props.run.resources[0]?.id ?? "human-1";
   const firstStation = stations[0]?.id ?? "stage";
-  const vitrine = vitrineStockAt(props.run, props.state.time, activeRush);
+  const vitrine = vitrineStockAt(
+    props.run,
+    props.state.time,
+    vitrineDemand(activeRush),
+  );
   const hasCapacityDeficit =
     vitrine.batchDeficit > 0 ||
     vitrine.workerDeficit > 0 ||

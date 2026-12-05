@@ -4,7 +4,8 @@ Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
 done and on `dev` since 2026-12-04, step 7 since 2026-12-05, and step 8 is
-done. They are not released. The [order](#order) of the
+done. Steps 15 and 22 are done and on `dev` since 2026-12-05
+([evidence](evidence/refactor-18/step-22.md)). They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -368,14 +369,14 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Proposed |
-| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | In 22    |
+| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
 | 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Proposed |
 | 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Proposed |
 | 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Proposed |
 | 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
 | 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Proposed |
 | 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Proposed |
-| 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Proposed |
+| 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done     |
 
 ### Step 1 — Three small repairs (F2, F14, F5)
 

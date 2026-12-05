@@ -26,6 +26,7 @@
     "./recipes/bakery/gantry-bake": "./src/recipes/bakery/gantry-bake.ts",
     "./recipes/gantry/sample": "./src/recipes/gantry/sample.ts",
     "./recipes/bakery/schedule": "./src/recipes/bakery/schedule.ts",
+    "./recipes/bakery/floor-run": "./src/recipes/bakery/floor-run.ts",
     "./recipes/bakery/appliance-execution": "./src/recipes/bakery/appliance-execution.ts",
     "./recipes/bakery/appliance-task-table": "./src/recipes/bakery/appliance-task-table.ts",
     "./recipes/bakery/financier": "./src/recipes/bakery/financier.ts",

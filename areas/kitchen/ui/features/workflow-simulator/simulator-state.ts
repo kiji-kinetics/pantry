@@ -25,19 +25,13 @@ import {
 export type SceneLabelMode = "auto" | "all" | "off";
 import { sessionPlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type { PlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import {
-  sampleSettings,
-  type Settings,
-  type SettingsField,
-  type SettingsResult,
+import type {
+  SettingsField,
+  SettingsResult,
 } from "@kiji-kinetics/bakery-model/bakery";
 
+import type { ProcedureRun } from "@kiji-kinetics/production-simulation/simulator/procedure";
 import {
-  runProcedure,
-  type ProcedureRun,
-} from "@kiji-kinetics/production-simulation/simulator/procedure";
-import {
-  simulate,
   simulateProduction,
   type Run,
   type ScheduleSpatialLayout,
@@ -424,7 +418,8 @@ export type SimulatorShift =
 
 export type SimulatorDock = BakeryShiftDock;
 
-type RunSourceState = Readonly<{
+/** The floor runs that the page shows, and the layout that they ran on. */
+export type RunSourceState = Readonly<{
   baseline: Run;
   shift: SimulatorShift;
   variant: ScheduleVariant;
@@ -470,7 +465,10 @@ export type SimulatorViewState = Readonly<{
 }>;
 
 /** View choices a person keeps between visits. */
-type SimulatorViewPreferences = Pick<SimulatorViewState, "labels" | "minimap">;
+export type SimulatorViewPreferences = Pick<
+  SimulatorViewState,
+  "labels" | "minimap"
+>;
 
 export const defaultViewPreferences: SimulatorViewPreferences = {
   labels: "auto",
@@ -676,13 +674,16 @@ type SimulatorWorkspaceAction =
     }>
   | Readonly<{ kind: "noticeChanged"; notice: string }>;
 
+/**
+ * The first state of the Simulator. `shift` is the sample shift as the engine
+ * ran it on `layout` (`sampleSimulatorState` in `floor-shift.ts` runs it).
+ */
 export function initialSimulatorState(
   dock: SimulatorDock,
+  shift: Variant<SimulatorShift, "sample">,
   preferences: SimulatorViewPreferences = defaultViewPreferences,
   layout: ScheduleSpatialLayout | null = null,
 ): SimulatorState {
-  const settings = sampleSettings();
-  const normal = simulate(settings, "normal", layout);
   return {
     workspace: {
       kind: "shift",
@@ -702,12 +703,8 @@ export function initialSimulatorState(
       scenarioSaveProposal: { kind: "none" },
     },
     run: {
-      baseline: normal,
-      shift: {
-        kind: "sample",
-        normal,
-        outage: simulate(settings, "outage", layout),
-      },
+      baseline: shift.normal,
+      shift,
       variant: "normal",
       layout,
     },
@@ -757,17 +754,6 @@ export function activeRun(state: SimulatorState): Run {
   return state.run.variant === "normal" ? normalRun(state) : outageRun(state);
 }
 
-export function procedureShift(
-  procedure: Parameters<typeof runProcedure>[0],
-  layout: ScheduleSpatialLayout | null,
-): Variant<SimulatorShift, "procedure"> {
-  return {
-    kind: "procedure",
-    normal: runProcedure(procedure, "normal", layout),
-    outage: runProcedure(procedure, "outage", layout),
-  };
-}
-
 /** The compiled procedure of the shift; null for the local sample. */
 export function shiftProcedure(
   state: SimulatorState,
@@ -775,32 +761,6 @@ export function shiftProcedure(
   return state.run.shift.kind === "procedure"
     ? state.run.shift.normal.source
     : null;
-}
-
-export function sampleShift(
-  settings: Settings,
-  layout: ScheduleSpatialLayout | null,
-): Variant<SimulatorShift, "sample"> {
-  return {
-    kind: "sample",
-    normal: simulate(settings, "normal", layout),
-    outage: simulate(settings, "outage", layout),
-  };
-}
-
-/** Run a shift again on `layout`, with new settings when they are given. */
-export function rerunShift(
-  shift: SimulatorShift,
-  layout: ScheduleSpatialLayout | null,
-  settings?: Settings,
-): SimulatorShift {
-  if (shift.kind === "sample")
-    return sampleShift(settings ?? shift.normal.settings, layout);
-  const source = shift.normal.source;
-  return procedureShift(
-    settings === undefined ? source : { ...source, settings },
-    layout,
-  );
 }
 
 export function simulatorShellView(state: SimulatorState): SimulatorShellView {

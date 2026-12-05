@@ -1,9 +1,10 @@
-# Refactor 18 — Step 22 evidence, part 1: the floor view and the comparison
+# Refactor 18 — Step 22 evidence: the floor shift on the engine
 
 Date: 2026-12-05.
 Branch: `refactor-18-step-22`, from `dev` at `3486f17d2`.
-This part changes the simulation package only. No Portal file changed, so
-the page still runs the planner. Part 2 is the switch of the page.
+Part 1 (sections 1 to 5) changes the simulation package only. Part 2
+(section 6) is the switch of the page. The vitrine demand (step 15) is
+part 3.
 
 All runs were on one Mac. No time in this file is a reference measurement.
 
@@ -118,3 +119,92 @@ journey does not read a procedure record.
   assigned baker, while no baker is absent. The label is "All workers are
   busy". The shared rule keeps this result, because a move changes no result.
   It is a fault to correct in its own change.
+
+## 6. Part 2: the page on the engine
+
+Each floor caller now asks the engine for its runs: the page mount, the
+sample, a walk change, rush scaling, the procedure, the demo presets, the
+agent preview and `run_shift`. No floor file calls `simulate`, `runProcedure`
+or `simulateSteps`. `runProcedure` is gone; `procedureRun` replaces it and
+returns a `Result`.
+
+The floor run is a job. `floor-shift.ts` holds the jobs of the page in one
+queue (`FloorJobs`): each job reads the state that the job before it left, so
+no answer replaces a newer one. The reducer keeps the inputs and receives the
+runs. A run carries its whole input (`floorRunInput`), and an undo entry keeps
+these inputs (`FloorInputs`), not a run: an undo and a redo run the engine
+again. If the engine refuses a shift, the page keeps its shift and shows the
+reason. `run_shift` answers the agent with the same reason.
+
+`simulate` stays an export of the planner for the `schedule-layout` journey.
+`simulateSteps` and `simulateProduction` stay for the robot rehearsal.
+
+Checks of the page in a browser (`workflow-preview.html`, Vite, this branch).
+The end of the seek control is the end of the shown run in seconds.
+
+| Action                              | End (s)    | Notice                                                |
+| ----------------------------------- | ---------- | ----------------------------------------------------- |
+| Page mount                          | 6147       | Shift ready                                           |
+| Run with 5 batches                  | 7200       | Both scenarios recalculated                           |
+| Undo, then redo                     | 6147, 7200 | Shift ready, then the notice of the run               |
+| Demo "One worker"                   | 6319       | Demo ready                                            |
+| Undo, then redo of the demo         | 6147, 6319 | Shift ready, then Demo ready                          |
+| Demo "Oven breakdown"               | 7200       | Demo ready                                            |
+| Rush "Quiet morning" (rush scaling) | 6152       | Scaled shift to 2 batches, 2 workers and 4 oven trays |
+
+The console showed no error of the page.
+
+| Check                                                                                                                                  | Result |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `check:types` of the simulation package and of the bakery model; the Portal types; the platform E2E types of the 3 changed files       | Passed |
+| Journeys `floor-run`, `financier`, `schedule-layout`                                                                                   | Passed |
+| `bakery-workspace-runs-panel` (7 cases) and the other Kitchen `node --test` files                                                      | Passed |
+| `lint:file-size`, `lint:unused`, `lint:entry-exports`, `lint:clones`, `lint:kitchen-dom`, `lint:state-machines`, `lint:physics-bundle` | Passed |
+
+Not run: the browser journeys (`financier-browser` reads
+`production-run-preview.html`, not this page) and
+`verify-ingredient-concurrency`, which needs the output of another browser
+journey.
+
+Removed with the switch: 4 unit test files that read a planner run
+(`schedule`, `procedure`, `task-events`, `equipment-timeline`), and the
+helpers that only they used (`workerAt`, `along`, `operationWait`,
+`operationForRun`).
+
+## 7. Part 3: the vitrine demand as a parameter (step 15)
+
+The simulation package kept the customer demand in module variables and read
+`localStorage`. Now it keeps the rules only: the rush presets, the order
+templates, `recommendedCapacityForRushPreset` and the type `VitrineDemand` (a
+rush preset with the edits of a person). The store is a file of the page,
+`vitrine-demand-store.ts`: the active preset, the edited orders, the undo
+events, the listeners and the browser storage. `vitrine-order-storage.ts` is
+gone from the package.
+
+Each query takes the demand as a parameter, with no default: `vitrineStockAt`,
+`summarizeVitrineShiftService`, the two exports of the shift service and
+`recommendedCapacityForRushPreset`. The page passes `vitrineDemand()`.
+
+The `floor-run` journey has a new case. It reads the floor run of the engine
+for the sample shift, and it asks for the shift report of the vitrine:
+
+| Demand                            | Orders | Fulfilled |
+| --------------------------------- | ------ | --------- |
+| "Normal morning", two calls       | 8      | 8         |
+| "Normal morning" and 1 more order | 9      | 8         |
+| "Weekend rush"                    | 12     | 9         |
+
+The two calls with the same run and the same demand give equal reports. A
+call with another demand changes no later report of the first demand.
+
+In the browser, after a new load of the page: "Weekend rush" scales the shift
+to 5 batches, 3 workers and 6 oven trays (end 8462 s); an undo gives the
+normal shift (6147 s) and a redo gives the rush shift again; "Quiet morning"
+scales to 2 batches (4985 s). The console of that load showed no error.
+
+| Check                                                                                                                                              | Result |
+| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `lint:kitchen-dom` (232 files in 3 packages name no browser global)                                                                                | Passed |
+| `check:types` of the simulation package; the Portal types                                                                                          | Passed |
+| `lint:unused`, `lint:entry-exports`, `lint:clones`, `lint:file-size`, `lint:layers`, `lint:journey-index`, `lint:doc-links`, `lint:physics-bundle` | Passed |
+| Platform E2E `chat-kitchen-observation` and `bakery-runs` (5 cases, on part 2)                                                                     | Passed |

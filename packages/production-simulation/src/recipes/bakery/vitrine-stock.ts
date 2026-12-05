@@ -4,7 +4,6 @@ import type {
   VitrineOrderStatus,
   VitrineRefillWave,
   VitrineRefillWaveStatus,
-  VitrineRushPresetId,
   VitrineStockSnapshot,
   VitrineStockStatus,
 } from "./vitrine-types.ts";
@@ -15,22 +14,19 @@ import {
   VITRINE_ORDER_TEMPLATES_BY_PRESET,
   VITRINE_REFILL_YIELD,
   VITRINE_RUSH_PRESETS,
-  activeVitrineRushPreset,
-  autoScaleVitrineBatches,
-  customAddedOrdersByPreset,
-  customOrderOverridesByPreset,
   recommendedCapacityForRushPreset,
+  type VitrineDemand,
 } from "./vitrine-demand.ts";
 import { clock } from "./schedule-queries.ts";
 
 export function vitrineStockAt(
   run: Run,
   time: number,
-  preset: VitrineRushPresetId = activeVitrineRushPreset,
+  demand: VitrineDemand,
 ): VitrineStockSnapshot {
+  const { preset, overrides } = demand;
   const baseTemplates = VITRINE_ORDER_TEMPLATES_BY_PRESET[preset];
-  const addedTemplates = customAddedOrdersByPreset[preset];
-  const overrides = customOrderOverridesByPreset[preset];
+  const addedTemplates = demand.added;
   const resolvedTemplates = [...baseTemplates, ...addedTemplates]
     .map((tpl, templateIdx) => {
       const isCustomOrder = templateIdx >= baseTemplates.length;
@@ -81,7 +77,7 @@ export function vitrineStockAt(
   const presetSpec =
     VITRINE_RUSH_PRESETS.find((p) => p.id === preset) ??
     VITRINE_RUSH_PRESETS[1]!;
-  const recCapacity = recommendedCapacityForRushPreset(preset);
+  const recCapacity = recommendedCapacityForRushPreset(demand);
   const packProcesses = run.intervals
     .filter(
       (t): t is Process => t.kind === "process" && t.operation === "pack",
@@ -374,7 +370,7 @@ export function vitrineStockAt(
     ovenTrayDeficit,
     unfinishedWavesAtHorizon,
     capacityRecommendationLabel,
-    autoScaleBatches: autoScaleVitrineBatches,
+    autoScaleBatches: demand.autoScaleBatches,
     openingLoosePieces: VITRINE_REFILL_YIELD.openingLoosePieces,
     openingBallotinBoxes: VITRINE_REFILL_YIELD.openingBallotinBoxes,
     loosePieces,

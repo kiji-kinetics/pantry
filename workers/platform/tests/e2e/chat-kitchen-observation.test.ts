@@ -1,6 +1,7 @@
 // Plan 87 J4: the Kitchen sends its current view on the v2 screen
 // envelope. The view is the observation's state, the server makes the view
 // that the model reads, and a message keeps one screen part.
+import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import {
@@ -12,7 +13,6 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import { kitchenObservation } from "../kitchen-observation-fixture";
 import { captureBakerySurface } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/bakery-surface";
-import { initialSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 import {
   createConversation,
   installMemoryFixture,
@@ -56,7 +56,9 @@ it(
         recordAndReply.bind(null, requests),
       ),
     );
-    const kitchen = await captureBakerySurface(initialSimulatorState("closed"));
+    const kitchen = await captureBakerySurface(
+      await sampleSimulatorState("closed"),
+    );
     const context = kitchen.context;
 
     // A new tab on the Kitchen, with the chip on.

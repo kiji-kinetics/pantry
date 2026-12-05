@@ -11,6 +11,10 @@
 // plans. On an edited floor plan the planner chooses a baker by zone and
 // distance; the engine gets that choice as the scenario option `preference`.
 //
+// The vitrine reads the floor run of the engine and takes its demand as a
+// parameter (step 15): two calls with the same run and the same demand give
+// equal shift reports, and another demand gives another report.
+//
 // It also proves that the view fails closed: a view of an engine run with the
 // input of another shift is an error, not a run.
 //
@@ -38,6 +42,8 @@ import {
   simulateSteps,
   stations,
 } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
+import { summarizeVitrineShiftService } from "../../packages/production-simulation/src/recipes/bakery/shift-report.ts";
+import { presetVitrineDemand } from "../../packages/production-simulation/src/recipes/bakery/vitrine-demand.ts";
 import { evidenceWriter, value } from "./execution-journey.mjs";
 
 assert.equal(process.argv.length, 3, "Provide a fresh output directory");
@@ -267,11 +273,68 @@ const refused = floorView(smallRack, await engineRun(largeRack));
 assert.equal(refused.ok, false, "A view of another shift is refused");
 assert.equal(refused.error.code, "view_mismatch");
 
+// The vitrine demand is a parameter. The simulation package keeps no demand,
+// so a report depends on the run and the demand only.
+const served = value(
+  await floorRun(
+    value(resolveAuthoredFinancierRun(settings({}), "normal", [], null)),
+  ),
+).run;
+const normalDemand = presetVitrineDemand("normal");
+const first = summarizeVitrineShiftService(served, served.end, normalDemand);
+const second = summarizeVitrineShiftService(
+  served,
+  served.end,
+  presetVitrineDemand("normal"),
+);
+assert.deepEqual(second, first, "Equal demand gives an equal shift report");
+const largerDemand = {
+  ...normalDemand,
+  added: [
+    {
+      id: "ORD-109",
+      channel: "counter",
+      channelLabel: "Counter POS",
+      label: "One more order",
+      orderedAt: 40 * 60,
+      loosePieces: 12,
+      ballotinBoxes: 2,
+    },
+  ],
+};
+const larger = summarizeVitrineShiftService(served, served.end, largerDemand);
+assert.equal(larger.totalOrders, first.totalOrders + 1);
+const rush = summarizeVitrineShiftService(
+  served,
+  served.end,
+  presetVitrineDemand("weekend-rush"),
+);
+assert.notDeepEqual(rush, first);
+// The other demands changed nothing that the first demand reads.
+assert.deepEqual(
+  summarizeVitrineShiftService(served, served.end, normalDemand),
+  first,
+);
+save("shift-reports.json", { normal: first, oneMoreOrder: larger, rush });
+
 const summary = {
   journey: "floor-run",
   cases: rows.length,
   equalToPlanner: rows.length,
   refusedView: refused.error,
+  shiftReports: {
+    equalFromTwoCalls: true,
+    orders: {
+      normal: first.totalOrders,
+      oneMoreOrder: larger.totalOrders,
+      rush: rush.totalOrders,
+    },
+    fulfilled: {
+      normal: first.fulfilledOrders,
+      oneMoreOrder: larger.fulfilledOrders,
+      rush: rush.fulfilledOrders,
+    },
+  },
   rows,
 };
 save("summary.json", summary);

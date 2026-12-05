@@ -3,7 +3,8 @@
 // floor views read (`Run`): tasks, waits, oven cycles and checkpoints. The
 // wait reasons come from the rules that the schedule planner also uses
 // (`schedule-rules.ts`); a rule here decides no start.
-import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import type { Settings, StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { assertNever } from "@kiji-kinetics/std";
 import { admitScenario, type AdmissionProblem } from "../../admission.ts";
 import { advanceRun, startRun, type EngineError } from "../../engine.ts";
 import type { AcceptedEvent } from "../../events.ts";
@@ -12,11 +13,13 @@ import { err, ok, type Result } from "../../result.ts";
 import type { RunState } from "../../state.ts";
 import { compileFinancier } from "./financier.ts";
 import { absentBaker } from "./run-faults.ts";
+import { resolveFinancierRun } from "./schedule.ts";
 import {
   route,
   station,
   transferTiming,
   type Point,
+  type ScheduleSpatialLayout,
 } from "./schedule-layout.ts";
 import {
   advanceWork,
@@ -41,6 +44,7 @@ import {
   workerWait,
   type WaitCause,
 } from "./schedule-rules.ts";
+import { resolved } from "./schedule-types.ts";
 import type {
   BakeryTask,
   FinancierRunInput,
@@ -48,6 +52,7 @@ import type {
   OvenState,
   Run,
   RunData,
+  ScheduleVariant,
   SimulationStep,
   Step,
   UnresolvedWait,
@@ -70,7 +75,7 @@ export type FloorRunError =
     }>;
 
 /** A floor run and the moments at which a view of it changes. */
-export type FloorRun = Readonly<{
+type FloorRun = Readonly<{
   run: Run;
   steps: readonly SimulationStep[];
 }>;
@@ -96,6 +101,67 @@ export async function floorRun(
     input,
     advanceRun(started.value, admitted.value.scenario.limits.horizon),
   );
+}
+
+/** Runs the floor shift of `settings` on `layout`; null is the built-in one. */
+export async function floorShiftRun(
+  settings: Settings,
+  variant: ScheduleVariant,
+  layout: ScheduleSpatialLayout | null,
+): Promise<Result<Run, FloorRunError>> {
+  return runOf(await floorRun(resolveFinancierRun(settings, variant, layout)));
+}
+
+/**
+ * The input of a floor run. A run carries its whole input, so an undo entry
+ * or a pinned comparison keeps this value and not the run.
+ */
+export function floorRunInput(run: Run): FinancierRunInput {
+  if (run.source !== "financier")
+    throw new Error("Only a floor run has a floor input");
+  return {
+    [resolved]: true,
+    source: "financier",
+    fingerprint: null,
+    settings: run.settings,
+    variant: run.variant,
+    faults: run.faults,
+    unit: run.unit,
+    manualTasks: run.manualTasks,
+    batches: run.batches,
+    resources: run.resources,
+    stationResources: run.stationResources,
+    workcellResources: run.workcellResources,
+    workcells: [],
+    ...(run.layout === undefined ? {} : { layout: run.layout }),
+  };
+}
+
+/** Runs a floor input again, for example from an undo entry. */
+export async function rerunFloor(
+  input: FinancierRunInput,
+): Promise<Result<Run, FloorRunError>> {
+  return runOf(await floorRun(input));
+}
+
+function runOf(
+  result: Result<FloorRun, FloorRunError>,
+): Result<Run, FloorRunError> {
+  return result.ok ? ok(result.value.run) : result;
+}
+
+/** A floor run error as one English sentence for a notice. */
+export function floorRunErrorText(error: FloorRunError): string {
+  switch (error.code) {
+    case "scenario_not_admitted":
+      return `The engine did not admit the floor shift (${error.problems[0]?.code ?? "no reason"}).`;
+    case "engine_refused":
+      return `The engine refused the floor shift (${error.error.code}).`;
+    case "view_mismatch":
+      return `The floor view does not match the engine run at ${error.time} s: ${error.detail}.`;
+    default:
+      return assertNever(error, "Unexpected floor run error");
+  }
 }
 
 /** What the engine recorded for one task, in seconds. */

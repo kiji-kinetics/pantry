@@ -5,10 +5,10 @@ import type { ResourceHistoryView } from "../../resource-history-view.ts";
 import type { CompiledScenario } from "../../scenario.ts";
 import {
   clock,
-  getActiveVitrineRushPreset,
   metrics as scheduleBatchMetrics,
   vitrineStockAt,
   type Run,
+  type VitrineDemand,
   type VitrineRushPresetId,
 } from "./schedule.ts";
 import { measureShift, type ShiftMetrics } from "./shift-metrics.ts";
@@ -58,10 +58,10 @@ function orderStockoutWaitSeconds(
 
 export function summarizeVitrineShiftService(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): VitrineShiftServiceMetrics {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
   const runMetrics = scheduleBatchMetrics(run);
   const delayedOrders = stock.orders.filter(
     (ord) =>
@@ -117,11 +117,11 @@ export function summarizeVitrineShiftService(
 
 export function exportVitrineShiftServiceJson(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): string {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
-  const summary = summarizeVitrineShiftService(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
+  const summary = summarizeVitrineShiftService(run, timeSeconds, demand);
   return `${JSON.stringify(
     {
       schemaVersion: 1,
@@ -154,11 +154,11 @@ export function exportVitrineShiftServiceJson(
 
 export function exportVitrineShiftServiceCsv(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): string {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
-  const summary = summarizeVitrineShiftService(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
+  const summary = summarizeVitrineShiftService(run, timeSeconds, demand);
   const header = [
     "# rush_preset",
     "evaluated_at_clock",

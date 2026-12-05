@@ -4,14 +4,8 @@ import { PlaybackCursor } from "./playback-cursor";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import {
   clock,
-  getActiveVitrineChannelFilter,
-  getActiveVitrineRushPreset,
-  getSnapVitrineOrdersToWaves,
-  getVitrineDemandRevision,
-  setVitrineOrderArrivalMinutes,
   snapOrderMinutesToNearestWave,
   stations,
-  subscribeVitrineRushPreset,
   vitrineStockAt,
   type Run,
   type Station,
@@ -31,6 +25,15 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { SIMULATOR_WORDS } from "./simulator-words";
 import { stationName } from "./shift-words";
 import { vitrineText } from "./docks/details-messages";
+import {
+  getActiveVitrineChannelFilter,
+  getActiveVitrineRushPreset,
+  getSnapVitrineOrdersToWaves,
+  getVitrineDemandRevision,
+  setVitrineOrderArrivalMinutes,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "./vitrine-demand-store";
 
 const MESSAGES = defineMessages({
   en: {
@@ -99,7 +102,11 @@ export function EquipmentLanes(props: Props): React.ReactNode {
     getVitrineDemandRevision,
   );
   const lanes = React.useMemo(buildLanes.bind(null, props.run), [props.run]);
-  const vitrine = vitrineStockAt(props.run, props.time, activeRush);
+  const vitrine = vitrineStockAt(
+    props.run,
+    props.time,
+    vitrineDemand(activeRush),
+  );
   const periods = periodItems(lanes, vitrine);
   const messages = useMessages(MESSAGES);
   return (

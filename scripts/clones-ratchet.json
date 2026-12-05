@@ -1,5 +1,5 @@
 {
-  "total": { "copies": 688, "lines": 11877 },
+  "total": { "copies": 687, "lines": 11859 },
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {
       "copies": 1,
@@ -650,8 +650,8 @@
       "lines": 43
     },
     "areas/kitchen/ui/features/workflow-simulator/route.tsx = areas/kitchen/ui/features/workflow-simulator/route.tsx": {
-      "copies": 3,
-      "lines": 54
+      "copies": 2,
+      "lines": 36
     },
     "areas/kitchen/ui/features/workflow-simulator/scene.ts = areas/kitchen/ui/features/workflow-simulator/scene.ts": {
       "copies": 9,

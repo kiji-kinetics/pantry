@@ -1,13 +1,11 @@
+import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { fixtureDatabase } from "./organisation-database";
 import { requireConversationId } from "../test-ids";
-import {
-  initialSimulatorState,
-  applyBakeryWorkspaceAction,
-} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
+import { applyBakeryWorkspaceAction } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 import {
   prepareBakerySurfaceCommand,
   validatePreparedBakerySurfaceRead,
@@ -65,7 +63,10 @@ import { readLatestAgentRunSave } from "@kiji-kinetics/area-kitchen/server/baker
 import { listBakerySurfaceTimelineEvents } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { admitTurn } from "@kiji-kinetics/surface-portal/server/chat/turn/admission";
 import { reconcileStoredBakerySurfaceTimeline } from "@kiji-kinetics/surface-portal/server/chat/turn/timeline";
-import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import {
+  readConversation,
+  saveConversation,
+} from "@kiji-kinetics/conversation/chat/store";
 import { resolvePantryPlatformModelRoute } from "@kiji-kinetics/agent/models/route";
 import { readLatestAgentScenarioSave } from "@kiji-kinetics/area-kitchen/server/bakery/agent-scenario-save";
 import {
@@ -113,17 +114,21 @@ async function sharedRuns(): Promise<void> {
   const organisation = await workspace(owner, "Bakery shared runs");
   const foreign = await workspace(foreignOwner, "Foreign bakery");
   await fixtureDatabase().batch([
-    fixtureDatabase().prepare(
-      "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
-    ).bind(organisation, "person_bakery_viewer", "Viewer"),
-    fixtureDatabase().prepare(
-      "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'viewer', 'active', ?, NULL)",
-    ).bind(
-      organisation,
-      viewer.identity.userId,
-      "person_bakery_viewer",
-      Date.now(),
-    ),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
+      )
+      .bind(organisation, "person_bakery_viewer", "Viewer"),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'viewer', 'active', ?, NULL)",
+      )
+      .bind(
+        organisation,
+        viewer.identity.userId,
+        "person_bakery_viewer",
+        Date.now(),
+      ),
   ]);
   // The foreign Organisation stays native: it only answers cross-Organisation
   // reads, which are refused either way.
@@ -267,9 +272,10 @@ async function sharedRuns(): Promise<void> {
     foreignOwner.session,
   );
   expect((await send(`${path}?cursor=`, viewer.session)).status).toBe(422);
-  await fixtureDatabase().prepare(
-    "UPDATE service_role_grant SET status = 'revoked', revoked_at = ? WHERE organisation_id = ? AND user_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE service_role_grant SET status = 'revoked', revoked_at = ? WHERE organisation_id = ? AND user_id = ?",
+    )
     .bind(Date.now(), organisation, viewer.identity.userId)
     .run();
   expect((await send(`${path}/${summary.id}`, viewer.session)).status).toBe(
@@ -545,17 +551,21 @@ async function chatRehearsalSave(): Promise<void> {
   ).toEqual({ kind: "saved" });
   const backendRequestId = admitted.conversation.work.requestId;
   await fixtureDatabase().batch([
-    fixtureDatabase().prepare(
-      "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
-    ).bind(organisation, "person_bakery_chat_other_admin", "Other admin"),
-    fixtureDatabase().prepare(
-      "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'admin', 'active', ?, NULL)",
-    ).bind(
-      organisation,
-      otherAdmin.identity.userId,
-      "person_bakery_chat_other_admin",
-      Date.now(),
-    ),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
+      )
+      .bind(organisation, "person_bakery_chat_other_admin", "Other admin"),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'admin', 'active', ?, NULL)",
+      )
+      .bind(
+        organisation,
+        otherAdmin.identity.userId,
+        "person_bakery_chat_other_admin",
+        Date.now(),
+      ),
   ]);
   const rehearsals = await ovenCycleRehearsals();
   const prepared = await prepareRehearsalRunWorkspace(
@@ -718,16 +728,18 @@ async function chatRehearsalSave(): Promise<void> {
     agentEffectId: `surface_effect_${"0".repeat(40)}`,
   });
   expect(unapproved.status).toBe(409);
-  await fixtureDatabase().prepare(
-    "UPDATE service_role_grant SET role = 'owner' WHERE organisation_id = ? AND user_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE service_role_grant SET role = 'owner' WHERE organisation_id = ? AND user_id = ?",
+    )
     .bind(organisation, otherAdmin.identity.userId)
     .run();
   // Deliver first, then revoke: a cached browser effect must not settle or
   // grant a save after its creator loses workspace access.
-  await fixtureDatabase().prepare(
-    "UPDATE bakery_surface_effect_delivery SET state_kind = 'dispatching', receipt_json = NULL WHERE effect_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE bakery_surface_effect_delivery SET state_kind = 'dispatching', receipt_json = NULL WHERE effect_id = ?",
+    )
     .bind(effectId)
     .run();
   const effectsPath = `/v1/control/organisations/${organisation}/chat/surface-effects`;
@@ -735,9 +747,10 @@ async function chatRehearsalSave(): Promise<void> {
   const delivered = await send(pendingPath, owner.session);
   expect(delivered.status).toBe(200);
   expect(await delivered.json()).toEqual({ ok: true, effects: [{ effect }] });
-  await fixtureDatabase().prepare(
-    "UPDATE service_role_grant SET status = 'revoked', revoked_at = ? WHERE organisation_id = ? AND user_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE service_role_grant SET status = 'revoked', revoked_at = ? WHERE organisation_id = ? AND user_id = ?",
+    )
     .bind(Date.now(), organisation, owner.identity.userId)
     .run();
   expect((await send(pendingPath, owner.session)).status).toBe(404);
@@ -753,9 +766,10 @@ async function chatRehearsalSave(): Promise<void> {
     effects: [],
   });
   expect(
-    await fixtureDatabase().prepare(
-      "SELECT state_kind, receipt_json FROM bakery_surface_effect_delivery WHERE effect_id = ?",
-    )
+    await fixtureDatabase()
+      .prepare(
+        "SELECT state_kind, receipt_json FROM bakery_surface_effect_delivery WHERE effect_id = ?",
+      )
       .bind(effectId)
       .first(),
   ).toEqual({ state_kind: "dispatching", receipt_json: null });
@@ -764,20 +778,23 @@ async function chatRehearsalSave(): Promise<void> {
     (await send(`${savePath}/${prepared.id}`, otherAdmin.session)).status,
   ).toBe(404);
   expect(
-    await fixtureDatabase().prepare(
-      "SELECT effect_id FROM bakery_agent_run_save WHERE effect_id = ?",
-    )
+    await fixtureDatabase()
+      .prepare(
+        "SELECT effect_id FROM bakery_agent_run_save WHERE effect_id = ?",
+      )
       .bind(effectId)
       .first(),
   ).toBeNull();
-  await fixtureDatabase().prepare(
-    "UPDATE service_role_grant SET status = 'active', revoked_at = NULL WHERE organisation_id = ? AND user_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE service_role_grant SET status = 'active', revoked_at = NULL WHERE organisation_id = ? AND user_id = ?",
+    )
     .bind(organisation, owner.identity.userId)
     .run();
-  await fixtureDatabase().prepare(
-    "UPDATE bakery_surface_effect_delivery SET state_kind = 'settled', receipt_json = ? WHERE effect_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE bakery_surface_effect_delivery SET state_kind = 'settled', receipt_json = ? WHERE effect_id = ?",
+    )
     .bind(JSON.stringify(receipt), effectId)
     .run();
   const saved = await savePreparedAgentWorkspaceRun(
@@ -810,11 +827,12 @@ async function chatRehearsalSave(): Promise<void> {
       surfaceSessionId,
     }),
   ).toEqual({ kind: "none" });
-  const approval = await fixtureDatabase().prepare(
-    `SELECT state_kind AS stateKind, content_id AS contentId,
+  const approval = await fixtureDatabase()
+    .prepare(
+      `SELECT state_kind AS stateKind, content_id AS contentId,
             summary_json AS summaryJson
      FROM bakery_agent_run_save WHERE effect_id = ?`,
-  )
+    )
     .bind(effectId)
     .first<{ stateKind: string; contentId: string; summaryJson: string }>();
   expect(approval?.stateKind).toBe("saved");
@@ -822,9 +840,10 @@ async function chatRehearsalSave(): Promise<void> {
   expect(
     parseRunSnapshotSummary(JSON.parse(approval?.summaryJson ?? "null")),
   ).toEqual(saved.kind === "verified" ? saved.snapshot : null);
-  await fixtureDatabase().prepare(
-    "UPDATE bakery_agent_run_save SET state_kind = 'approved', summary_json = NULL WHERE effect_id = ?",
-  )
+  await fixtureDatabase()
+    .prepare(
+      "UPDATE bakery_agent_run_save SET state_kind = 'approved', summary_json = NULL WHERE effect_id = ?",
+    )
     .bind(effectId)
     .run();
   expect(
@@ -869,8 +888,9 @@ async function chatRehearsalSave(): Promise<void> {
 
   // A previous conversation's unreadable receipt must not block this save's timeline.
   const historicalEffectId = `historical_${effectId}`;
-  await fixtureDatabase().prepare(
-    `INSERT INTO bakery_surface_effect_delivery (
+  await fixtureDatabase()
+    .prepare(
+      `INSERT INTO bakery_surface_effect_delivery (
        effect_id, organisation_id, user_id, session_id, turn_id,
        request_id, surface_session_id, surface_epoch, command_digest,
        effect_json, state_kind, receipt_json, deadline_at, created_at, updated_at
@@ -878,17 +898,18 @@ async function chatRehearsalSave(): Promise<void> {
        'historical-chat-request', surface_session_id, surface_epoch, command_digest,
        effect_json, state_kind, '{}', deadline_at, created_at, updated_at
        FROM bakery_surface_effect_delivery WHERE effect_id = ?`,
-  )
+    )
     .bind(historicalEffectId, effectId)
     .run();
-  await fixtureDatabase().prepare(
-    `INSERT INTO bakery_surface_timeline_event (
+  await fixtureDatabase()
+    .prepare(
+      `INSERT INTO bakery_surface_timeline_event (
        organisation_id, user_id, session_id, turn_id, request_id,
        effect_id, event_kind, created_at
      ) SELECT organisation_id, user_id, session_id, turn_id, request_id,
        effect_id, 'settled', updated_at FROM bakery_surface_effect_delivery
        WHERE effect_id IN (?, ?)`,
-  )
+    )
     .bind(historicalEffectId, effectId)
     .run();
   const timelineScope = {
@@ -1037,17 +1058,21 @@ async function scenarioApprovalJourney(): Promise<void> {
   const otherAdmin = await client("bakery-chat-scenario-other-admin");
   const organisation = await workspace(owner, "Chat scenario approval");
   await fixtureDatabase().batch([
-    fixtureDatabase().prepare(
-      "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
-    ).bind(organisation, "person_bakery_scenario_other_admin", "Other admin"),
-    fixtureDatabase().prepare(
-      "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'admin', 'active', ?, NULL)",
-    ).bind(
-      organisation,
-      otherAdmin.identity.userId,
-      "person_bakery_scenario_other_admin",
-      Date.now(),
-    ),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
+      )
+      .bind(organisation, "person_bakery_scenario_other_admin", "Other admin"),
+    fixtureDatabase()
+      .prepare(
+        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, 'admin', 'active', ?, NULL)",
+      )
+      .bind(
+        organisation,
+        otherAdmin.identity.userId,
+        "person_bakery_scenario_other_admin",
+        Date.now(),
+      ),
   ]);
   const merchantId = `merchant_bakery_c3_${crypto.randomUUID().replaceAll("-", "")}`;
   await connectCommerceFixture(organisation, owner.identity.userId, merchantId);
@@ -1132,9 +1157,10 @@ async function scenarioApprovalJourney(): Promise<void> {
       owner.identity.userId,
       payload,
     );
-    await fixtureDatabase().prepare(
-      "UPDATE bakery_surface_effect_delivery SET created_at = created_at - ?, updated_at = updated_at - ? WHERE effect_id = ?",
-    )
+    await fixtureDatabase()
+      .prepare(
+        "UPDATE bakery_surface_effect_delivery SET created_at = created_at - ?, updated_at = updated_at - ? WHERE effect_id = ?",
+      )
       .bind(16 * 60_000, 16 * 60_000, expired.effectId)
       .run();
     const expiredJourney = new ScenarioSaveJourney(
@@ -1181,9 +1207,10 @@ async function scenarioApprovalJourney(): Promise<void> {
       journey.loseSaveResponse = true;
       expect((await journey.save(payload)).kind).toBe("outcome-unknown");
       // Model interruption after Commerce commits and before the Actor's result settles.
-      await fixtureDatabase().prepare(
-        "UPDATE bakery_agent_scenario_save SET state_kind = 'approved', result_json = NULL WHERE effect_id = ?",
-      )
+      await fixtureDatabase()
+        .prepare(
+          "UPDATE bakery_agent_scenario_save SET state_kind = 'approved', result_json = NULL WHERE effect_id = ?",
+        )
         .bind(staged.effectId)
         .run();
       await verifyScenarioInspection(
@@ -1391,14 +1418,15 @@ async function stageScenarioProposal(
     },
   });
   const now = Date.now();
-  await fixtureDatabase().prepare(
-    `INSERT INTO bakery_surface_effect_delivery (
+  await fixtureDatabase()
+    .prepare(
+      `INSERT INTO bakery_surface_effect_delivery (
       effect_id, organisation_id, user_id, session_id, turn_id,
       request_id, surface_session_id, surface_epoch, command_digest,
       effect_json, state_kind, receipt_json, deadline_at, created_at,
       updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'settled', ?, ?, ?, ?)`,
-  )
+    )
     .bind(
       effectId,
       organisationId,
@@ -1621,7 +1649,7 @@ async function verifyScenarioInspection(
   payload: AgentScenarioSavePayload,
   journey: ScenarioSaveJourney,
 ): Promise<void> {
-  let state = initialSimulatorState("closed");
+  let state = await sampleSimulatorState("closed");
   if (payload.kind === "production-scenario")
     state = applyBakeryWorkspaceAction(
       { kind: "openProduction" },
@@ -1691,9 +1719,10 @@ async function verifyScenarioInspection(
   );
   expect(parseBakerySurfaceReceipt(receipt).kind).toBe("valid");
   expect(
-    await fixtureDatabase().prepare(
-      "SELECT state_kind FROM bakery_agent_scenario_save WHERE effect_id = ?",
-    )
+    await fixtureDatabase()
+      .prepare(
+        "SELECT state_kind FROM bakery_agent_scenario_save WHERE effect_id = ?",
+      )
       .bind(effectId)
       .first(),
   ).toEqual({ state_kind: "approved" });

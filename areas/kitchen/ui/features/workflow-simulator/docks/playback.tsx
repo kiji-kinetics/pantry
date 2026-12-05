@@ -19,15 +19,9 @@ import { financierOperations } from "@kiji-kinetics/bakery-model/bakery";
 import {
   batchAt,
   clock,
-  getActiveVitrineChannelFilter,
-  getActiveVitrineRushPreset,
-  getSnapVitrineOrdersToWaves,
-  getVitrineDemandRevision,
   humanResource,
-  setVitrineOrderArrivalMinutes,
   snapOrderMinutesToNearestWave,
   metrics,
-  subscribeVitrineRushPreset,
   taskAt,
   vitrineStockAt,
   type Batch,
@@ -60,6 +54,15 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { SIMULATOR_WORDS } from "../simulator-words";
 import { batchName, describeStep, stationName } from "../shift-words";
 import { vitrineText } from "./details-messages";
+import {
+  getActiveVitrineChannelFilter,
+  getActiveVitrineRushPreset,
+  getSnapVitrineOrdersToWaves,
+  getVitrineDemandRevision,
+  setVitrineOrderArrivalMinutes,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "../vitrine-demand-store";
 
 type OrderStatus = ReturnType<
   typeof vitrineStockAt
@@ -627,7 +630,11 @@ function CustomerOrderTimelineTrack(
   const suppressClickOrderRef = React.useRef<string | null>(null);
   const channelFilter = getActiveVitrineChannelFilter();
   const snapToWaves = getSnapVitrineOrdersToWaves();
-  const vitrine = vitrineStockAt(props.run, props.time, activeRush);
+  const vitrine = vitrineStockAt(
+    props.run,
+    props.time,
+    vitrineDemand(activeRush),
+  );
   const end = Math.max(1, props.run.end);
   const maxMinutes = Math.max(1, Math.round(end / 60));
   return (

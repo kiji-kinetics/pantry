@@ -94,7 +94,6 @@ import {
   machineAt,
   plan61ASubstepAt,
   stations,
-  subscribeVitrineRushPreset,
   type Batch,
   type BatchSnapshot,
   type Process,
@@ -116,6 +115,10 @@ import {
 import { applianceName } from "./station-names";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
+import {
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "./vitrine-demand-store";
 export type SceneGesture = StrictUnion<
   | { kind: "idle" }
   | {
@@ -793,7 +796,7 @@ export class BakeryScene {
       label.position.copy(marker.root.position);
       label.position.y += 0.3;
     }
-    const vitrineStock = vitrineStockAt(frame.run, frame.time);
+    const vitrineStock = vitrineStockAt(frame.run, frame.time, vitrineDemand());
     this.syncWorkers(frame, vitrineStock.orders);
     this.customFloorShell?.syncVitrineStock(
       vitrineStock.loosePieces,
@@ -813,6 +816,7 @@ export class BakeryScene {
     orders: readonly VitrineCustomerOrder[] = vitrineStockAt(
       frame.run,
       frame.time,
+      vitrineDemand(),
     ).orders,
   ): void {
     const planId = floorPlanWorkspace.getActivePlan();

@@ -2,16 +2,7 @@ import React from "react";
 import { Select } from "@kiji-kinetics/ui/select";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
 import {
-  addCustomVitrineOrder,
   clock,
-  exportCustomVitrineOrdersJson,
-  importCustomVitrineOrdersJson,
-  nudgeVitrineOrderArrivalMinutes,
-  removeCustomVitrineOrder,
-  resetCustomVitrineOrders,
-  setVitrineOrderArrivalMinutes,
-  setVitrineOrderItems,
-  shiftAllVitrineOrderArrivals,
   vitrineStockAt,
   type CafeBeverageRecipeId,
   type VitrineOrderChannel,
@@ -25,6 +16,17 @@ import {
   channelItems,
   channelName,
 } from "./details-messages";
+import {
+  addCustomVitrineOrder,
+  exportCustomVitrineOrdersJson,
+  importCustomVitrineOrdersJson,
+  nudgeVitrineOrderArrivalMinutes,
+  removeCustomVitrineOrder,
+  resetCustomVitrineOrders,
+  setVitrineOrderArrivalMinutes,
+  setVitrineOrderItems,
+  shiftAllVitrineOrderArrivals,
+} from "../vitrine-demand-store";
 
 const MESSAGES = defineMessages({
   en: {

@@ -1,8 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
-import {
-  restoreVitrineDemandSnapshot,
-  subscribeVitrineDemandHistory,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+
 import {
   BAKERY_FLOOR_PLANS,
   BAKERY_FLOOR_PLAN_ORDER,
@@ -31,6 +28,10 @@ import {
 } from "./simulator-history-store";
 import { floorPlanText } from "./spatial/floor-plan-messages";
 import { applianceName } from "./station-names";
+import {
+  restoreVitrineDemandSnapshot,
+  subscribeVitrineDemandHistory,
+} from "./vitrine-demand-store";
 
 export type {
   SimulatorHistoryActionFeedback,

@@ -2,12 +2,8 @@ import { financierOperations } from "@kiji-kinetics/bakery-model/bakery";
 import React from "react";
 import {
   PLAN_61A_MASS_BALANCE,
-  getActiveVitrineRushPreset,
-  getAutoScaleVitrineBatches,
-  getVitrineDemandRevision,
   humanResource,
   plan61AOperationSubsteps,
-  subscribeVitrineRushPreset,
   taskAt,
   vitrineStockAt,
   type Run,
@@ -52,6 +48,13 @@ import {
 import { stationZoneName } from "../station-names";
 import { vitrineText } from "./details-messages";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import {
+  getActiveVitrineRushPreset,
+  getAutoScaleVitrineBatches,
+  getVitrineDemandRevision,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "../vitrine-demand-store";
 
 const MESSAGES = defineMessages({
   en: {
@@ -381,7 +384,11 @@ function VitrineStock(
   );
   const messages = useMessages(MESSAGES);
   const run = scheduleForVariant(props.state.shift, props.state.variant);
-  const vitrine = vitrineStockAt(run, props.state.time, activeRush);
+  const vitrine = vitrineStockAt(
+    run,
+    props.state.time,
+    vitrineDemand(activeRush),
+  );
   const text = vitrineText(vitrine, run.end);
   const completedWaves = vitrine.refillWaves.filter(
     (wave) => wave.status === "completed",

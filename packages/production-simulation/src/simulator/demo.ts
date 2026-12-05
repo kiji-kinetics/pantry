@@ -1,14 +1,13 @@
 import {
   parseSettings,
   sampleSettings,
+  type Settings,
   type StationId,
 } from "@kiji-kinetics/bakery-model/bakery";
 import {
   machineAt,
-  simulate,
   type Interval,
   type Run,
-  type ScheduleSpatialLayout,
   type ScheduleVariant,
   type Wait,
 } from "../recipes/bakery/schedule.ts";
@@ -110,12 +109,9 @@ export function batchTimeline(run: Run, batch: string): Interval[] {
 
 export type DemoPreset = "morning" | "one-worker" | "breakdown";
 
-export function demoPreset(
-  preset: DemoPreset,
-  layout: ScheduleSpatialLayout | null,
-): {
-  normal: Run;
-  outage: Run;
+/** The inputs of a demo shift; the page runs them on the engine. */
+export function demoPreset(preset: DemoPreset): {
+  settings: Settings;
   variant: ScheduleVariant;
 } {
   const result = parseSettings({
@@ -126,8 +122,7 @@ export function demoPreset(
     throw new Error(result.message);
   }
   return {
-    normal: simulate(result.settings, "normal", layout),
-    outage: simulate(result.settings, "outage", layout),
+    settings: result.settings,
     variant: preset === "breakdown" ? "outage" : "normal",
   };
 }

@@ -18,6 +18,7 @@ import { downloadBakeryFile } from "./file-download";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { batchName, describeStep, durationText } from "./shift-words";
+import { vitrineDemand } from "./vitrine-demand-store";
 
 const MESSAGES = defineMessages({
   en: {
@@ -139,8 +140,13 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
     const baselineService = summarizeVitrineShiftService(
       baseline,
       baseline.end,
+      vitrineDemand(),
     );
-    const currentService = summarizeVitrineShiftService(run, run.end);
+    const currentService = summarizeVitrineShiftService(
+      run,
+      run.end,
+      vitrineDemand(),
+    );
     const hasBaselineDiff =
       baseline.end !== run.end ||
       baseline.kind !== run.kind ||
@@ -241,7 +247,7 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
               onClick={() =>
                 downloadBakeryFile(
                   `shift-customer-report-${currentService.rushPreset}.json`,
-                  exportVitrineShiftServiceJson(run, run.end),
+                  exportVitrineShiftServiceJson(run, run.end, vitrineDemand()),
                 )
               }
             >
@@ -252,7 +258,7 @@ export class RunComparison extends React.PureComponent<ComparisonProps> {
               onClick={() =>
                 downloadBakeryFile(
                   `shift-customer-report-${currentService.rushPreset}.csv`,
-                  exportVitrineShiftServiceCsv(run, run.end),
+                  exportVitrineShiftServiceCsv(run, run.end, vitrineDemand()),
                   "text/csv;charset=utf-8",
                 )
               }
