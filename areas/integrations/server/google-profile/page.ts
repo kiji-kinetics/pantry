@@ -7,6 +7,7 @@
 // row. An Organisation where nobody opens the page reads and writes nothing.
 // Phase 1 changes nothing on the profile.
 import { readCafeShopFacts } from "@kiji-kinetics/area-cafe-contract/server/shop-facts";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { revokeGoogleOAuthToken } from "@kiji-kinetics/area-integrations-contract/server/google-oauth-revocation";
 import {
   resolveVaultHandle,
@@ -17,9 +18,12 @@ import {
   SHORT_PROVIDER_STATE_TTL_MS,
   pkceChallenge,
 } from "@kiji-kinetics/connections/provider-adapters/authorization";
-import type {
-  GoogleProfilePage,
-  GoogleProfileSnapshot,
+import {
+  shopLocalTime,
+  specialDaysOfShop,
+  weekOfShopHours,
+  type GoogleProfilePage,
+  type GoogleProfileSnapshot,
 } from "@kiji-kinetics/control-api";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -44,11 +48,7 @@ import {
   type GoogleBusinessLocation,
   type GoogleBusinessProfileError,
 } from "../provider-adapters/google-business-profile";
-import {
-  googleProfileDifferences,
-  weekOfGooglePeriods,
-  weekOfMenuHours,
-} from "./compare";
+import { googleProfileDifferences, weekOfGooglePeriods } from "./compare";
 import {
   deleteGoogleProfileLink,
   finishGoogleProfileSignIn,
@@ -93,15 +93,20 @@ export async function readGoogleProfilePage(
     Readonly<{ code: "commerce_unavailable" | "organisation_not_found" }>
   >
 > {
-  const [facts, row] = await Promise.all([
+  const [facts, row, stored] = await Promise.all([
     readCafeShopFacts(read.env, read.merchant),
     readGoogleProfileLink(read.db, read.organisationId),
+    shopHours.use().readAt(read.db, read.organisationId, read.now),
   ]);
   if (facts === null)
     return { ok: false, error: { code: "commerce_unavailable" } };
   if (row === null)
     return { ok: false, error: { code: "organisation_not_found" } };
-  const hours = facts.hours === null ? null : weekOfMenuHours(facts.hours);
+  const hours = stored === null ? null : weekOfShopHours(stored);
+  const today =
+    stored === null ? "" : shopLocalTime(stored.timeZone, read.now).date;
+  const specialDays =
+    stored === null ? [] : specialDaysOfShop(stored, today);
   const page: GoogleProfilePage = {
     ok: true,
     state: "not_connected",
@@ -109,7 +114,8 @@ export async function readGoogleProfilePage(
     pantry: {
       name: row.organisationName,
       hours,
-      timeZone: facts.hours?.timeZone ?? null,
+      timeZone: stored?.timeZone ?? null,
+      specialDays: [...specialDays],
       orderPageUrl: facts.orderPageUrl,
     },
     account: null,
@@ -147,6 +153,8 @@ export async function readGoogleProfilePage(
                 {
                   name: page.pantry.name,
                   hours,
+                  specialDays,
+                  today,
                   orderPageUrl: facts.orderPageUrl,
                 },
                 profile,

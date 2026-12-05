@@ -34,16 +34,8 @@ export function isTimeOfDay(value: unknown): value is string {
   return typeof value === "string" && TIME_OF_DAY_PATTERN.test(value);
 }
 
-export function isValidTimeZone(value: unknown): value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > 64)
-    return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** One check of a time zone name for every caller (contract-schema). */
+export { isTimeZoneName as isValidTimeZone } from "@kiji-kinetics/contract-schema/time-zone";
 
 /**
  * Stable identity of a schedule's configured time, independent of any

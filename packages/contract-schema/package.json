@@ -18,6 +18,10 @@
     "./shop-hours": {
       "types": "./src/shop-hours.ts",
       "default": "./src/shop-hours.ts"
+    },
+    "./time-zone": {
+      "types": "./src/time-zone.ts",
+      "default": "./src/time-zone.ts"
     }
   },
   "scripts": {

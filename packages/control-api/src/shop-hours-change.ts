@@ -4,6 +4,10 @@ import { Value } from "typebox/value";
 
 import { strict } from "./device-shapes.ts";
 import {
+  shopDateSchema,
+  shopWeekdayHoursSchema,
+} from "@kiji-kinetics/contract-schema/shop-hours";
+import {
   isShopDate,
   type ShopHours,
   type ShopSpecialDay,
@@ -15,17 +19,8 @@ import {
  * The Hours & roster page and the agent's card make the same change.
  */
 
-const dayHoursSchema = Type.Object(
-  {
-    closed: Type.Boolean(),
-    opensAtMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
-    closesAtMinute: Type.Integer({ minimum: 1, maximum: 1440 }),
-  },
-  strict,
-);
-export type ShopDayHours = Static<typeof dayHoursSchema>;
-
-const dateSchema = Type.String({ pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" });
+const dayHoursSchema = shopWeekdayHoursSchema;
+const dateSchema = shopDateSchema;
 
 const shopHoursChangeSchema = Type.Union([
   Type.Object(

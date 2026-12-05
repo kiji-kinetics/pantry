@@ -1,15 +1,16 @@
 // The comparison of a shop's Google profile with what Pantry has (Plan 105):
-// the name, the hours of each weekday and the link of the QR order page.
-// Both sides become one week of opening periods first, so that "08:00 to
-// 18:00 on six days" in a menu and seven periods on Google compare day by day.
+// the name, the hours of each weekday, the special days to come and the link
+// of the QR order page. Pantry's hours are the shop's opening hours (Plan
+// 102). Both sides become one week of opening periods first, so that the
+// seven days of the shop and the periods on Google compare day by day.
 import {
   MENU_HOUR_DAYS,
   type GoogleProfileDayHours,
   type GoogleProfileDifference,
   type GoogleProfileSnapshot,
+  type GoogleProfileSpecialDay,
   type GoogleProfileWeekHours,
   type MenuHourDay,
-  type MenuHours,
 } from "@kiji-kinetics/control-api";
 import type { GoogleBusinessPeriod } from "../provider-adapters/google-business-profile";
 
@@ -39,15 +40,6 @@ function tidyWeek(week: MutableWeek): GoogleProfileWeekHours {
     }
   }
   return tidy;
-}
-
-/** The serving hours of the café menu as one week. */
-export function weekOfMenuHours(hours: MenuHours): GoogleProfileWeekHours {
-  const week = emptyWeek();
-  for (const slot of hours.slots)
-    for (const day of slot.days)
-      week[day].push({ opens: slot.startsAt, closes: slot.endsAt });
-  return tidyWeek(week);
 }
 
 /**
@@ -99,17 +91,32 @@ function addressKey(address: string): string {
   }
 }
 
-/** What Pantry has for the three facts that the comparison reads. */
+function sameSpecialDay(
+  first: GoogleProfileSpecialDay,
+  second: GoogleProfileSpecialDay,
+): boolean {
+  return first.closed && second.closed
+    ? true
+    : first.closed === second.closed &&
+        first.opens === second.opens &&
+        first.closes === second.closes;
+}
+
+/** What Pantry has for the facts that the comparison reads. */
 export type PantryShopFacts = Readonly<{
   name: string;
-  /** Null: the café menu has no serving hours, so no hours compare. */
+  /** Null: the shop has no saved hours, so no hours compare. */
   hours: GoogleProfileWeekHours | null;
+  /** The special days of the shop from today on. */
+  specialDays: readonly GoogleProfileSpecialDay[];
+  /** Today on the shop's clock: an older special day does not compare. */
+  today: string;
   orderPageUrl: string | null;
 }>;
 
 /**
  * Each difference between the profile and Pantry, in the order of the page:
- * the name, the days of the week, then the order link.
+ * the name, the days of the week, the special days, then the order link.
  */
 export function googleProfileDifferences(
   pantry: PantryShopFacts,
@@ -133,6 +140,28 @@ export function googleProfileDifferences(
           google: onGoogle,
         });
     }
+  if (pantry.hours !== null) {
+    const ours = new Map(pantry.specialDays.map((day) => [day.date, day]));
+    const theirs = new Map(
+      google.specialDays
+        .filter((day) => day.date >= pantry.today)
+        .map((day) => [day.date, day]),
+    );
+    for (const date of [
+      ...new Set([...ours.keys(), ...theirs.keys()]),
+    ].sort()) {
+      const mine = ours.get(date) ?? null;
+      const onGoogle = theirs.get(date) ?? null;
+      if (mine !== null && onGoogle !== null && sameSpecialDay(mine, onGoogle))
+        continue;
+      differences.push({
+        field: "special_day",
+        date,
+        pantry: mine,
+        google: onGoogle,
+      });
+    }
+  }
   if (pantry.orderPageUrl !== null) {
     const links = [
       ...(google.websiteUri === null ? [] : [google.websiteUri]),

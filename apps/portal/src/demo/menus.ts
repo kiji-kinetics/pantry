@@ -8,7 +8,15 @@ import {
   encodeCostsSheetServerMessage,
   parseCostsSheetClientMessage,
 } from "@kiji-kinetics/costs-sheet-crdt/protocol";
-import type { GoogleProfilePage } from "@kiji-kinetics/control-api";
+import {
+  MENU_HOUR_DAYS,
+  shopLocalTime,
+  specialDaysOfShop,
+  weekOfShopHours,
+  type GoogleProfileDifference,
+  type GoogleProfilePage,
+  type GoogleProfileWeekHours,
+} from "@kiji-kinetics/control-api";
 import { MenuBoardDoc } from "@kiji-kinetics/menu-board-crdt";
 import {
   menuBoardStartStyle,
@@ -28,6 +36,7 @@ import {
 
 import { AGENT_STEP_MS, agentsAt } from "./agent-cursors";
 import { isRead, ok, refused, type DemoArea } from "./answers";
+import { demoHours } from "./shop-hours";
 import { ITEMS, MENU_NAME, MENU_SECTIONS } from "./catalogue";
 import { DAY, HOUR } from "./clock";
 import { localText } from "./language";
@@ -309,13 +318,47 @@ function picture(boardId: string): object | null {
 
 function googleProfile(): Omit<GoogleProfilePage, "ok"> {
   const open = [{ opens: "08:00", closes: "18:00" }];
+  // The profile still has last year's hours: six days, no holiday.
+  const onGoogle: GoogleProfileWeekHours = {
+    mon: open,
+    tue: open,
+    wed: open,
+    thu: open,
+    fri: open,
+    sat: open,
+    sun: [],
+  };
+  const { hours } = demoHours(Date.now());
+  const week = weekOfShopHours(hours);
+  const specialDays = specialDaysOfShop(
+    hours,
+    shopLocalTime(hours.timeZone, Date.now()).date,
+  );
+  const differences: GoogleProfileDifference[] = [
+    ...MENU_HOUR_DAYS.filter(
+      (day) => JSON.stringify(week[day]) !== JSON.stringify(onGoogle[day]),
+    ).map((day): GoogleProfileDifference => ({
+      field: "hours",
+      day,
+      pantry: week[day],
+      google: onGoogle[day],
+    })),
+    ...specialDays.map((day): GoogleProfileDifference => ({
+      field: "special_day",
+      date: day.date,
+      pantry: day,
+      google: null,
+    })),
+    { field: "order_link", pantry: ORDER_URL, google: [] },
+  ];
   return {
     state: "connected",
     canManage: true,
     pantry: {
       name: "Demo Pâtisserie",
-      hours: null,
-      timeZone: null,
+      hours: week,
+      timeZone: hours.timeZone,
+      specialDays: [...specialDays],
       orderPageUrl: ORDER_URL,
     },
     account: "Demo Pâtisserie",
@@ -325,19 +368,11 @@ function googleProfile(): Omit<GoogleProfilePage, "ok"> {
       title: "Demo Pâtisserie",
       websiteUri: null,
       mapsUri: null,
-      hours: {
-        mon: open,
-        tue: open,
-        wed: open,
-        thu: open,
-        fri: open,
-        sat: open,
-        sun: [],
-      },
+      hours: onGoogle,
       orderLinks: [],
       specialDays: [],
     },
-    differences: [{ field: "order_link", pantry: ORDER_URL, google: [] }],
+    differences,
     readAt: Date.now() - HOUR / 3,
     stale: false,
   };

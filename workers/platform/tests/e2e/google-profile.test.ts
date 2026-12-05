@@ -1,10 +1,13 @@
 // The shop's Google Business Profile on the Menus page (Plan 105, phases 0
-// and 1). A café serves Monday to Saturday, 08:00 to 18:00. Before Google
-// approves Kiji's access, the page gives the values to set by hand. Then an
-// admin signs in with Google. Google first refuses the API for the project,
-// then answers with two locations. The admin chooses the shop, and the page
-// shows each difference: the hours of two days and a missing order link. A
-// second open within the hour asks Google nothing. The chat agent reads the
+// and 1). The shop is open Monday to Saturday, 08:00 to 18:00, by its saved
+// opening hours (Plan 102); the café menu serves only at lunch, and those
+// serving hours do not compare. The shop has two special days ahead. Before
+// Google approves Kiji's access, the page gives the values to set by hand.
+// Then an admin signs in with Google. Google first refuses the API for the
+// project, then answers with two locations. The admin chooses the shop, and
+// the page shows each difference: the hours of two days, one special day that
+// Google lacks (an old special day on Google does not count) and a missing
+// order link. A second open within the hour asks Google nothing. The chat agent reads the
 // same differences. A viewer is refused. After the owner corrects the
 // profile on Google, the page shows no difference. Pantry sends no change to
 // Google at any step. The fake Google only records and answers; product code
@@ -13,8 +16,10 @@ import { env, exports } from "cloudflare:workers";
 import { http, HttpResponse, type JsonBodyType } from "msw";
 import { expect, it } from "vitest";
 import {
+  addShopDays,
   newConversationId,
   parseGoogleProfilePage,
+  shopLocalTime,
   type GoogleProfilePage,
 } from "@kiji-kinetics/control-api";
 import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
@@ -43,6 +48,20 @@ const RETURN_PATH = "/portal/kiji/cafe/menus?tab=google-maps";
 const CALLBACK = "/v1/control/providers/google_business_profile/callback";
 const WEEKDAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
 const HOUR_MS = 60 * 60 * 1_000;
+const TODAY = shopLocalTime("Asia/Tokyo", Date.now()).date;
+/** A special day that Google still has from the past: it does not compare. */
+const PAST_ON_GOOGLE = addShopDays(TODAY, -3);
+/** A closed day on both sides. */
+const NEW_YEAR = addShopDays(TODAY, 26);
+/** A closed day that only Pantry has at first. */
+const TRAINING = addShopDays(TODAY, 9);
+
+type GoogleDate = Readonly<{ year: number; month: number; day: number }>;
+
+function googleDate(date: string): GoogleDate {
+  const [year, month, day] = date.split("-").map(Number);
+  return { year: year ?? 0, month: month ?? 0, day: day ?? 0 };
+}
 
 type GooglePeriod = Readonly<{
   openDay: string;
@@ -66,6 +85,7 @@ type FakeGoogle = {
   signInAccepted: boolean;
   shopPeriods: readonly GooglePeriod[];
   shopWebsite: string;
+  closedDates: readonly string[];
   orderLinks: readonly Readonly<{ uri: string; placeActionType: string }>[];
   readonly requests: string[];
   readonly tokenForms: Record<string, string>[];
@@ -82,6 +102,7 @@ function installFakeGoogle(): FakeGoogle {
       period("SUNDAY", 10, 16),
     ],
     shopWebsite: "https://old.example/menu",
+    closedDates: [PAST_ON_GOOGLE, NEW_YEAR],
     orderLinks: [],
     requests: [],
     tokenForms: [],
@@ -156,12 +177,10 @@ function installFakeGoogle(): FakeGoogle {
               websiteUri: google.shopWebsite,
               regularHours: { periods: google.shopPeriods },
               specialHours: {
-                specialHourPeriods: [
-                  {
-                    startDate: { year: 2027, month: 1, day: 1 },
-                    closed: true,
-                  },
-                ],
+                specialHourPeriods: google.closedDates.map((date) => ({
+                  startDate: googleDate(date),
+                  closed: true,
+                })),
               },
               metadata: { mapsUri: "https://maps.google.com/?cid=222" },
               storefrontAddress: {
@@ -193,7 +212,7 @@ function setEnv(name: string, value: string): void {
 async function send(
   person: Member,
   path: string,
-  method: "GET" | "POST" | "DELETE" = "GET",
+  method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
   body?: unknown,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const headers = commerceHeaders(person.session);
@@ -257,11 +276,37 @@ it(
       slots: [
         {
           days: ["mon", "tue", "wed", "thu", "fri", "sat"],
-          startsAt: "08:00",
-          endsAt: "18:00",
+          startsAt: "11:00",
+          endsAt: "14:00",
         },
       ],
     });
+    const openDay = {
+      closed: false,
+      opensAtMinute: 8 * 60,
+      closesAtMinute: 18 * 60,
+    };
+    const closedDay = (date: string, reason: string) => ({
+      date,
+      ...openDay,
+      closed: true,
+      reason,
+    });
+    const savedHours = await send(owner, `${orgPath}/shop-hours`, "PUT", {
+      hours: {
+        timeZone: "Asia/Tokyo",
+        week: [
+          ...Array.from({ length: 6 }, () => openDay),
+          { ...openDay, closed: true },
+        ],
+        specialDays: [
+          closedDay(TRAINING, "Staff training"),
+          closedDay(NEW_YEAR, "New Year"),
+        ],
+      },
+      specialDaysFrom: TODAY,
+    });
+    expect(savedHours.status, JSON.stringify(savedHours.body)).toBe(200);
     const google = installFakeGoogle();
     const readPage = async (person: Member): Promise<GoogleProfilePage> => {
       const answer = await send(person, profilePath);
@@ -284,6 +329,12 @@ it(
     const orderPageUrl = isRecord(menuPage.body) ? menuPage.body.shopUrl : null;
     expect(typeof orderPageUrl).toBe("string");
     const open = [{ opens: "08:00", closes: "18:00" }];
+    const closedOn = (date: string) => ({
+      date,
+      closed: true,
+      opens: null,
+      closes: null,
+    });
     const byHand = await readPage(staff);
     expect(byHand).toMatchObject({
       state: "not_configured",
@@ -292,6 +343,7 @@ it(
         name: "Memory journeys",
         hours: { mon: open, fri: open, sat: open, sun: [] },
         timeZone: "Asia/Tokyo",
+        specialDays: [closedOn(TRAINING), closedOn(NEW_YEAR)],
         orderPageUrl,
       },
       profile: null,
@@ -459,6 +511,12 @@ it(
         google: [{ opens: "10:00", closes: "16:00" }],
       },
       {
+        field: "special_day",
+        date: TRAINING,
+        pantry: closedOn(TRAINING),
+        google: null,
+      },
+      {
         field: "order_link",
         pantry: orderPageUrl,
         google: ["https://old.example/menu"],
@@ -473,9 +531,7 @@ it(
         location: "locations/222",
         websiteUri: "https://old.example/menu",
         mapsUri: "https://maps.google.com/?cid=222",
-        specialDays: [
-          { date: "2027-01-01", closed: true, opens: null, closes: null },
-        ],
+        specialDays: [closedOn(PAST_ON_GOOGLE), closedOn(NEW_YEAR)],
       },
       stale: false,
     });
@@ -518,12 +574,14 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 10. The owner corrects the profile on Google by hand. After an hour the
-    //     page reads Google one time and shows no difference.
+    // 10. The owner corrects the profile on Google by hand, the special day
+    //     too. After an hour the page reads Google one time and shows no
+    //     difference.
     google.shopPeriods = [
       ...WEEKDAYS.map((day) => period(day, 8, 18)),
       period("SATURDAY", 8, 18),
     ];
+    google.closedDates = [PAST_ON_GOOGLE, TRAINING, NEW_YEAR];
     google.orderLinks = [
       {
         uri: String(orderPageUrl).replace(/\/$/u, ""),

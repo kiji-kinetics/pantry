@@ -2,6 +2,7 @@ import React from "react";
 import {
   MENU_HOUR_DAYS,
   type GoogleProfileDayHours,
+  type GoogleProfileSpecialDay,
   type GoogleProfileDifference,
   type GoogleProfilePage,
   type GoogleProfileState,
@@ -90,7 +91,10 @@ const MESSAGES = defineMessages({
     stepHours: "Set the hours.",
     stepLink: "Add the order page as the website or as the order link.",
     noHours:
-      "The café menu has no serving hours. Set them in Menu items, then copy them to the profile.",
+      "The shop has no saved opening hours. Set them on the Hours & roster page, then copy them to the profile.",
+    stepSpecialDays: "Set the special days, such as a holiday.",
+    specialDayOn: (date: string) => `Hours on ${date}`,
+    regularHours: "The hours of its weekday",
     noLink: "The shop has no order page yet. Publish the menu first.",
     timeZone: (zone: string) => `Times are in ${zone}.`,
     copy: "Copy",
@@ -167,7 +171,10 @@ const MESSAGES = defineMessages({
     stepHours: "営業時間を設定します。",
     stepLink: "注文ページをウェブサイトまたは注文リンクとして追加します。",
     noHours:
-      "カフェメニューに提供時間がありません。「メニュー項目」で設定してから、プロフィールにコピーしてください。",
+      "営業時間が保存されていません。「営業時間とシフト」で設定してから、プロフィールにコピーしてください。",
+    stepSpecialDays: "祝日などの特別営業日を設定します。",
+    specialDayOn: (date: string) => `${date}の営業時間`,
+    regularHours: "曜日どおりの営業時間",
     noLink: "注文ページがまだありません。先にメニューを公開してください。",
     timeZone: (zone: string) => `時刻は${zone}です。`,
     copy: "コピー",
@@ -207,6 +214,17 @@ function dayText(hours: GoogleProfileDayHours, messages: Messages): string {
   return hours.length === 0
     ? messages.closed
     : hours.map((period) => `${period.opens}–${period.closes}`).join(", ");
+}
+
+/** The hours of one special day; null is a date with its weekday's hours. */
+function specialDayText(
+  day: GoogleProfileSpecialDay | null,
+  messages: Messages,
+): string {
+  if (day === null) return messages.regularHours;
+  return day.closed || day.opens === null || day.closes === null
+    ? messages.closed
+    : `${day.opens}–${day.closes}`;
 }
 
 /** The sheet has one connection, so its changes share one key. */
@@ -406,6 +424,13 @@ function differenceRow(
         pantry: dayText(difference.pantry, messages),
         google: dayText(difference.google, messages),
       };
+    case "special_day":
+      return {
+        key: `special-${difference.date}`,
+        label: messages.specialDayOn(difference.date),
+        pantry: specialDayText(difference.pantry, messages),
+        google: specialDayText(difference.google, messages),
+      };
     default:
       return {
         key: "order-link",
@@ -454,11 +479,7 @@ function Differences(
         <p>
           {messages.specialDays}:{" "}
           {specialDays
-            .map((day) =>
-              day.closed || day.opens === null || day.closes === null
-                ? `${day.date} ${messages.closed}`
-                : `${day.date} ${day.opens}–${day.closes}`,
-            )
+            .map((day) => `${day.date} ${specialDayText(day, messages)}`)
             .join(", ")}
         </p>
       )}
@@ -521,6 +542,17 @@ function ProfileValues(
             </>
           )}
         </li>
+        {pantry.specialDays.length === 0 ? null : (
+          <li>
+            <span>{messages.stepSpecialDays}</span>
+            <CopyValue
+              value={pantry.specialDays
+                .map((day) => `${day.date}: ${specialDayText(day, messages)}`)
+                .join("\n")}
+              messages={messages}
+            />
+          </li>
+        )}
         <li>
           <span>{messages.stepLink}</span>
           {pantry.orderPageUrl === null ? (

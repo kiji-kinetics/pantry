@@ -6,7 +6,7 @@ import {
   readCounterSaleReceipt,
   writeCounterReceiptSettings,
 } from "../../counter-printing";
-import { isTimeZone } from "../../counter-receipt";
+import { isTimeZoneName } from "@kiji-kinetics/contract-schema/time-zone";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
@@ -188,7 +188,7 @@ function parsePrintRequest(body: JsonRecord): Readonly<{
   copy: "original" | "reprint";
 }> | null {
   const { timeZone, copy } = body;
-  if (timeZone !== undefined && !isTimeZone(timeZone)) return null;
+  if (timeZone !== undefined && !isTimeZoneName(timeZone)) return null;
   if (copy !== undefined && copy !== "original" && copy !== "reprint")
     return null;
   return {

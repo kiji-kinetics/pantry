@@ -1,16 +1,19 @@
 # Plan 102 — Hours and roster
 
-Status: proposed on 4 December 2026. Phase 1 (shop hours) is live since 5
-December 2026. Phase 2 (the roster) is built on the branch `plan-102` on 6 December
-2026, and it is not released. The file paths of the design are those of `origin/dev`
+Status: phase 1 (shop hours) is live in production since 5 December 2026, with the
+page changes of that day (the week as time lines, the open-now line, links from the
+special days, copy to other days, a closed period). Phase 2 (the roster) is built on
+6 December 2026, and it is not released. Phase 3 waits for the access of Google (D7).
+The file paths of the design are those of the plan's start, `origin/dev`
 `794db858e`; the phase paragraphs give the built paths. The first version of this
-plan was a "staff hours" view: the people that each half hour needs. The owner rejected its mock on the same day,
+plan was a "staff hours" view: the people that each half hour needs. The owner
+rejected its mock on the same day,
 because it did not show the two things that matter. That view is now phase 4.
 The owner accepted the mock of the page below on the same day: a Week view and a Day
 view.
 
-Owner: Café, with the Organisation area for the shop hours and the Integrations area
-for Google Maps.
+Owner: Café, for the shop hours and the roster, with the Integrations area for
+Google Maps.
 
 ## Goal
 
@@ -187,9 +190,10 @@ its present budget.
    (`shop_hours_propose`, a configuration draft of the family `shop_hours`), because a
    change reaches the public order page; the person who asked confirms it. With order
    ahead (Plan 104), the order page takes an order while the shop is closed for a
-   pickup time when it is open, and it offers no pickup time on a closed day. Plan 105
-   still compares the Google hours with the serving hours of the menu; it should
-   compare them with these shop hours.
+   pickup time when it is open, and it offers no pickup time on a closed day. Since
+   6 December 2026 the Google Maps sheet of Plan 105 compares the profile with these
+   shop hours and their special days, and it gives the special days to copy by hand
+   until phase 3.
 2. **Roster.** The staff list, the shifts, the gap notes, **Copy last week** and the
    roster tools. Built on the branch `plan-102` (6 December 2026), not released. The
    records are `staff_person` and `staff_shift`, with no wage (D6). The routes are
@@ -326,4 +330,50 @@ to stop before the time clock and to integrate one.
   phase 4, when Costs & margins uses it.
 - **D7. Who sends the application to Google?** Only the owner of Kiji can. The form is
   the "Business Profile APIs" access request of the Google Cloud project of Kiji.
-  Default: I prepare the answers when phase 1 starts, and the owner sends them.
+  Default: I prepare the answers when phase 1 starts, and the owner sends them. The
+  answers are in "Google API access" below (6 December 2026).
+
+## Google API access
+
+Read on 6 December 2026 from Google's pages
+(`developers.google.com/my-business/content/prereqs` and `.../basic-setup`). The form
+itself did not load for an automated read, so its exact fields are not checked.
+
+Google's conditions:
+
+- The applicant manages a Google Business Profile that is verified and active for
+  60 days or more. It can be the applicant's own shop or office, or a profile of a
+  client that the applicant manages.
+- A website that represents the business is listed on that profile.
+- The email of the application is an owner or a manager of that profile.
+
+So the application can go only when such a profile exists. If the first Kiji café has
+no verified profile yet, verify one as soon as the shop has an address, and apply 60
+days later. A profile of the office of Kiji Kinetics also qualifies, if it is
+verified and has `kiji.sh` as its website.
+
+Steps for the owner:
+
+1. In Google Cloud, open the project of the Kiji sign-in (the one that holds
+   `GOOGLE_PROFILE_OAUTH_CLIENT_ID`). Copy its **Project Number** from the Dashboard.
+2. Open `support.google.com/business/contact/api_default` with the Google account
+   that owns the profile. Choose **Application for Basic API Access**.
+3. Give the project number, the profile, the website `https://kiji.sh`, and the use
+   case below.
+4. Google sends an email after the review. The quota of the Business Profile APIs in
+   the project shows the result: 0 QPM is not approved; 300 QPM is approved.
+5. After the approval, enable the APIs: My Business Account Management, My Business
+   Business Information, My Business Place Actions, and Google My Business. The OAuth
+   scope is `https://www.googleapis.com/auth/business.manage`.
+
+The use case, to paste:
+
+> Kiji Pantry is the operating system of a bakery café. The owner of a shop signs in
+> with Google and links the Business Profile of their own shop. Pantry reads the
+> name, the regular hours, the special hours, the website and the order links of
+> that one location, at most one time in an hour, and shows the owner each
+> difference from the hours that the shop keeps in Pantry. When the owner saves new
+> opening hours or a holiday in Pantry, Pantry updates the regular hours and the
+> special hours of that location with `locations.patch`. A change that the assistant
+> of Pantry proposes waits for the owner's approval. Pantry does not post, answer
+> reviews, or manage any other location.

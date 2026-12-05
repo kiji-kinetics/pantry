@@ -1,8 +1,7 @@
 // What the café shows the public: the address of its QR order page and the
-// hours in which it serves. The Menus page reads them, and so does the
-// comparison with the shop's Google profile (Plan 105). When the shop gets
-// its own opening hours, they replace the serving hours here, and this file
-// is the one place to change.
+// hours in which its menu serves. The Menus page reads them. The comparison
+// with the shop's Google profile (Plan 105) reads the address here and the
+// shop's opening hours from Plan 102, not the serving hours of the menu.
 import type {
   CommerceAdminClient,
   CommerceStockSnapshot,
@@ -48,10 +47,8 @@ export function cafeServingHours(
     : null;
 }
 
-/** The public facts of one café. */
+/** The public facts of one café that the Google comparison reads. */
 type CafeShopFacts = Readonly<{
-  /** Null: the café menu is not published, or it serves all day. */
-  hours: MenuHours | null;
   orderPageUrl: string | null;
 }>;
 
@@ -60,16 +57,12 @@ export async function readCafeShopFacts(
   env: OrderPageEnv,
   merchant: Readonly<{ client: CommerceAdminClient; merchantId: string }>,
 ): Promise<CafeShopFacts | null> {
-  const [stock, shopName] = await Promise.all([
-    merchant.client.readStockSnapshot(merchant.merchantId),
-    merchant.client.readStorefrontShopName(
-      merchant.merchantId,
-      CAFE_STOREFRONT_ID,
-    ),
-  ]);
-  if (!stock.ok) return null;
+  const shopName = await merchant.client.readStorefrontShopName(
+    merchant.merchantId,
+    CAFE_STOREFRONT_ID,
+  );
+  if (!shopName.ok && shopName.error.kind === "network") return null;
   return {
-    hours: cafeServingHours(stock.value),
     // A Commerce without shop names still serves the hosted page.
     orderPageUrl: orderPageUrl(
       env,

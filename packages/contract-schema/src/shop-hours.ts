@@ -2,6 +2,7 @@ import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 
 import { StrictObject } from "./schema.ts";
+import { isKnownTimeZone } from "./time-zone.ts";
 import { textLimit } from "./text-limit.ts";
 
 /**
@@ -25,7 +26,7 @@ const dayHours = {
   closesAtMinute: Type.Integer({ minimum: 1, maximum: 1440 }),
 } as const;
 
-const shopWeekdayHoursSchema = StrictObject(dayHours);
+export const shopWeekdayHoursSchema = StrictObject(dayHours);
 export type ShopWeekdayHours = Static<typeof shopWeekdayHoursSchema>;
 
 export const shopDateSchema = Type.String({ pattern: DATE_PATTERN });
@@ -104,15 +105,7 @@ export function shopWeekStart(date: string): string {
   return addShopDays(date, -shopWeekday(date));
 }
 
-/** True for an IANA time zone that this runtime knows. */
-export function isKnownTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { isKnownTimeZone };
 
 /** The date and the minute of the day in the shop, at an instant. */
 export function shopLocalTime(timeZone: string, now: number): ShopMoment {

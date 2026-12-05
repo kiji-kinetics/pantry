@@ -2,6 +2,10 @@ import { Type, type Static } from "typebox";
 import { Value } from "typebox/value";
 
 import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
+import {
+  shopMinuteText,
+  type ShopHours,
+} from "@kiji-kinetics/contract-schema/shop-hours";
 
 /**
  * The Google Maps section of the Menus page (Plan 105): what the shop's
@@ -50,6 +54,69 @@ const daySchema = Type.Union([
   Type.Literal("sun"),
 ]);
 
+/**
+ * The hours of one date that differ from its weekday, such as a holiday:
+ * Google's special hours, or a special day of the shop (Plan 102).
+ */
+const specialDaySchema = Type.Object(
+  {
+    /** `2026-12-31`. */
+    date: Type.String(),
+    closed: Type.Boolean(),
+    opens: Type.Union([Type.String(), Type.Null()]),
+    closes: Type.Union([Type.String(), Type.Null()]),
+  },
+  strict,
+);
+export type GoogleProfileSpecialDay = Static<typeof specialDaySchema>;
+
+/*
+ * Pantry's side of the comparison (Plan 102): the shop hours as Google
+ * writes them. The Platform and the Portal demo use the same two functions.
+ */
+/** The opening hours of the shop as one week; Monday is the first day. */
+export function weekOfShopHours(hours: ShopHours): GoogleProfileWeekHours {
+  const day = (index: number): GoogleProfileDayHours => {
+    const hoursOfDay = hours.week[index];
+    return hoursOfDay === undefined || hoursOfDay.closed
+      ? []
+      : [
+          {
+            opens: shopMinuteText(hoursOfDay.opensAtMinute),
+            closes: shopMinuteText(hoursOfDay.closesAtMinute),
+          },
+        ];
+  };
+  return {
+    mon: day(0),
+    tue: day(1),
+    wed: day(2),
+    thu: day(3),
+    fri: day(4),
+    sat: day(5),
+    sun: day(6),
+  };
+}
+
+/** The special days of the shop from a date on, as Google writes them. */
+export function specialDaysOfShop(
+  hours: ShopHours,
+  from: string,
+): readonly GoogleProfileSpecialDay[] {
+  return hours.specialDays
+    .filter((day) => day.date >= from)
+    .map((day) =>
+      day.closed
+        ? { date: day.date, closed: true, opens: null, closes: null }
+        : {
+            date: day.date,
+            closed: false,
+            opens: shopMinuteText(day.opensAtMinute),
+            closes: shopMinuteText(day.closesAtMinute),
+          },
+    );
+}
+
 const differenceSchema = Type.Union([
   Type.Object(
     {
@@ -74,6 +141,17 @@ const differenceSchema = Type.Union([
       pantry: Type.String(),
       /** The website and the order links of the profile; none has the page. */
       google: Type.Array(Type.String()),
+    },
+    strict,
+  ),
+  Type.Object(
+    {
+      field: Type.Literal("special_day"),
+      /** `2026-12-31`, today or later on the shop's clock. */
+      date: Type.String(),
+      /** Null: the date has the hours of its weekday on that side. */
+      pantry: Type.Union([specialDaySchema, Type.Null()]),
+      google: Type.Union([specialDaySchema, Type.Null()]),
     },
     strict,
   ),
@@ -113,18 +191,7 @@ const profileSchema = Type.Object(
     /** Null: the profile has no regular hours. */
     hours: Type.Union([weekHoursSchema, Type.Null()]),
     orderLinks: Type.Array(Type.String()),
-    specialDays: Type.Array(
-      Type.Object(
-        {
-          /** `2026-12-31`. */
-          date: Type.String(),
-          closed: Type.Boolean(),
-          opens: Type.Union([Type.String(), Type.Null()]),
-          closes: Type.Union([Type.String(), Type.Null()]),
-        },
-        strict,
-      ),
-    ),
+    specialDays: Type.Array(specialDaySchema),
   },
   strict,
 );
@@ -156,9 +223,11 @@ const pageSchema = Type.Object(
     pantry: Type.Object(
       {
         name: Type.String(),
-        /** Null: the café menu has no serving hours. */
+        /** Null: the shop has no saved opening hours (Plan 102). */
         hours: Type.Union([weekHoursSchema, Type.Null()]),
         timeZone: Type.Union([Type.String(), Type.Null()]),
+        /** The special days of the shop from today on, in date order. */
+        specialDays: Type.Array(specialDaySchema),
         orderPageUrl: Type.Union([Type.String(), Type.Null()]),
       },
       strict,

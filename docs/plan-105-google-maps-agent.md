@@ -1,9 +1,8 @@
 # Plan 105 — The Google Maps agent
 
-Status: phases 0 and 1 are built on the branch `plan-105-google-maps-agent`
-(4 December 2026) and proven against a fake of the Google APIs. They are not
-released. No call went to Google: Google has not approved the API access of Kiji.
-Phases 2 to 4 are proposals.
+Status: phases 0 and 1 are live in production since 4 December 2026, proven against
+a fake of the Google APIs. No call went to Google: Google has not approved the API
+access of Kiji. Phases 2 to 4 are proposals.
 
 This plan depends on Plan 102 (Hours and roster) and extends it. Plan 102 owns the
 hours of the shop (`shop_hours`, `shop_special_day`) and the write of the hours to
@@ -64,8 +63,11 @@ No Google access is necessary. The sheet shows **Values for the profile**:
 
 1. Claim and verify the shop on Google Business Profile (a link opens it).
 2. Set the name of the shop. The sheet shows the name, with a copy button.
-3. Set the hours. The sheet shows the serving hours of each weekday.
-4. Add the order page as the website or as the order link, with a copy button.
+3. Set the hours. The sheet shows the opening hours of each weekday, from the shop
+   hours of Plan 102.
+4. Set the special days, such as a holiday. The sheet shows each special day from
+   today on, with a copy button. This step shows only when the shop has one.
+5. Add the order page as the website or as the order link, with a copy button.
 
 One line shows the state: not connected, waiting for Google, sign in again, choose a
 location, or connected.
@@ -75,11 +77,11 @@ location, or connected.
 - An admin or the owner chooses **Sign in with Google**. Google asks for the consent.
   The person returns to the sheet.
 - If the Google account has more than one location, the person chooses one.
-- The sheet shows **Differences**: the name, the hours of each weekday, and the order
-  page link. Each difference shows the value of Pantry and the value of Google.
-  "The profile matches Pantry" shows when there is none.
-- The sheet lists the special days of the profile. It does not compare them, because
-  Pantry has no special days before Plan 102.
+- The sheet shows **Differences**: the name, the hours of each weekday, each special
+  day from today on, and the order page link. Each difference shows the value of
+  Pantry and the value of Google. A special day of Google before today does not
+  count. "The profile matches Pantry" shows when there is none.
+- The sheet also lists the special days of the profile.
 - If Google refuses the project (403 or 429), the state is **Waiting for Google**,
   and the values by hand stay on the sheet.
 - If Google refuses the sign-in later, the state is **Sign in again**. Pantry makes
@@ -129,13 +131,15 @@ Organisation. The patch script is
 | `areas/integrations/server/google-profile/compare.ts`                    | One week of hours for each side, the differences        |
 | `areas/integrations/server/google-profile/page.ts`                       | The domain functions: read, sign in, choose, disconnect |
 | `areas/integrations/server/control/routes/google-profile.ts`             | The routes                                              |
-| `areas/cafe/contract/server/shop-facts.ts`                               | The serving hours and the order page address            |
+| `areas/cafe/contract/server/shop-facts.ts`                               | The order page address                                  |
 | `packages/control-api/src/google-profile.ts`                             | The shapes that the Portal and the Worker share         |
 | `areas/cafe/ui/features/content-studio/google-profile-panel.tsx`         | The sheet, in English and Japanese                      |
 
-Plan 102 phase 3 reuses the adapter and adds `locations.patch` to it. When Plan 102
-lands, `shop-facts.ts` reads `shop_hours` in place of the menu serving hours, and the
-comparison includes the special days. No other file changes for that.
+Plan 102 phase 3 reuses the adapter and adds `locations.patch` to it. Since
+6 December 2026 the comparison reads Pantry's hours from `shop_hours` and
+`shop_special_day` (Plan 102), and it compares the special days. A shop that saved no
+hours compares no hours. The read of the page no longer reads the stock snapshot of
+the commerce engine: the shop name gives the order page address.
 
 ### Routes
 
@@ -257,8 +261,8 @@ location is the proof for that, before a release.
   with the approval of the person. Default: phase 2 starts after Plan 102 phase 1 and
   after Google approves the project.
 - **D2. Which hours does phase 1 compare?** Decided: the serving hours of the café
-  menu, until Plan 102 lands. Then the comparison reads `shop_hours`. Cost of the
-  change: one file.
+  menu, until Plan 102 lands. Then the comparison reads `shop_hours`. Done on
+  6 December 2026, with the special days.
 - **D3. Own record or a full Integrations provider?** Recommendation and default: the
   own record, `google_profile_link`. It costs one table and 11 new source files. A
   full provider costs about 35 to 40 files and a rebuild of four checked tables on

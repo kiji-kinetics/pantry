@@ -21,7 +21,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   shopMinuteText,
-  type ShopDayHours,
+  type ShopWeekdayHours,
   type ShopHoursChange,
 } from "@kiji-kinetics/control-api";
 
@@ -109,7 +109,7 @@ function shopDateText(date: string): string {
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
-function shopDayText(day: ShopDayHours): string {
+function shopDayText(day: ShopWeekdayHours): string {
   return day.closed
     ? "closed"
     : `open from ${shopMinuteText(day.opensAtMinute)} to ${shopMinuteText(day.closesAtMinute)}`;
