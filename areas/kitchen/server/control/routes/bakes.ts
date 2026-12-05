@@ -4,6 +4,9 @@ import {
   parseBakeRunActionInput,
   parseBakeStockLevelInput,
   parseHandBakeInput,
+  parseBakePlanAcceptInput,
+  parseBakePlanDismissInput,
+  parseBakePlanPriceStepInput,
   isSellOutWindowDays,
   type BakeRunActionInput,
   type HandBakeInput,
@@ -21,6 +24,14 @@ import { handRecordView } from "../../bakes/hand-records";
 import { setBakeStockLevel } from "../../bakes/levels";
 import { changeCounterStock } from "../../bakes/counter-stock";
 import { readSellOutBoard } from "../../bakes/sell-outs";
+import {
+  acceptBakePlanStep,
+  dismissBakePlanSuggestion,
+  planStepId,
+  readBakePlan,
+  recordBakePlanPriceStep,
+  type BakePlanWriteError,
+} from "../../bakes/plan-commands";
 import { mayDecideBakes, type BakePerson } from "../../bakes/rules";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
@@ -53,6 +64,10 @@ export type BakeControlRoute = Readonly<{
   target:
     | Readonly<{ kind: "board" }>
     | Readonly<{ kind: "sell_outs" }>
+    | Readonly<{ kind: "plan" }>
+    | Readonly<{ kind: "plan_accept" }>
+    | Readonly<{ kind: "plan_dismiss" }>
+    | Readonly<{ kind: "plan_price_step" }>
     | Readonly<{ kind: "close_day" }>
     | Readonly<{ kind: "level" }>
     | Readonly<{ kind: "authority" }>
@@ -62,7 +77,17 @@ export type BakeControlRoute = Readonly<{
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority|sell-outs|close-day)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority|sell-outs|close-day|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+
+const PLAN_TARGETS = new Map<
+  string,
+  "plan" | "plan_accept" | "plan_dismiss" | "plan_price_step"
+>([
+  ["plan", "plan"],
+  ["plan/accept", "plan_accept"],
+  ["plan/dismiss", "plan_dismiss"],
+  ["plan/price-step", "plan_price_step"],
+]);
 
 export function matchBakeControlRoute(
   pathname: string,
@@ -78,6 +103,9 @@ export function matchBakeControlRoute(
     return { kind: "bakes", organisationIdRaw, target: { kind: "sell_outs" } };
   if (match[2] === "close-day")
     return { kind: "bakes", organisationIdRaw, target: { kind: "close_day" } };
+  const plan = PLAN_TARGETS.get(match[2] ?? "");
+  if (plan !== undefined)
+    return { kind: "bakes", organisationIdRaw, target: { kind: plan } };
   if (match[3] !== undefined)
     return {
       kind: "bakes",
@@ -110,6 +138,16 @@ export function handleBakeControlRoute(
       return viewerRead(request, env, route.organisationIdRaw, (authorized) =>
         readSellOuts(request, env, authorized),
       );
+    case "plan":
+      return viewerRead(request, env, route.organisationIdRaw, (authorized) =>
+        readPlan(request, env, authorized),
+      );
+    case "plan_accept":
+      return acceptPlan(request, env, route.organisationIdRaw);
+    case "plan_dismiss":
+      return dismissPlan(request, env, route.organisationIdRaw);
+    case "plan_price_step":
+      return recordPriceStep(request, env, route.organisationIdRaw);
     case "close_day":
       return closeDay(request, env, route.organisationIdRaw);
     case "level":
@@ -214,6 +252,141 @@ async function readSellOuts(
   return board.error === "commerce_unavailable"
     ? controlError(board.error, 503)
     : controlError(board.error, 409);
+}
+
+/**
+ * Plan 106 phase 2: the bake plan of tomorrow, with a suggested level or
+ * price for each product and the result of each accepted step. Every member
+ * reads it, as every member reads the sell-outs.
+ */
+async function readPlan(
+  request: Request,
+  env: Env,
+  authorized: AuthorizedOrganisationRequest,
+): Promise<Response> {
+  const timeZone = new URL(request.url).searchParams.get("timeZone");
+  if (!isIanaTimezone(timeZone))
+    return controlError("bake_plan_query_invalid", 422);
+  const plan = await readBakePlan({
+    env,
+    scope: authorized.executionScope,
+    actor: authorized.authenticated.session.userId,
+    timeZone,
+    now: Date.now(),
+  });
+  if (plan.ok) return controlJson(plan.value);
+  return plan.error === "commerce_unavailable"
+    ? controlError(plan.error, 503)
+    : controlError(plan.error, 409);
+}
+
+function planRefusal(error: BakePlanWriteError): BakeWriteOutcome {
+  return {
+    ok: false,
+    code: error.code,
+    message: error.message,
+    status:
+      error.code === "bake_plan_stale"
+        ? 409
+        : error.code === "bake_level_missing"
+          ? 404
+          : 422,
+  };
+}
+
+/** An admin or the owner accepts a suggested level, as they set a level. */
+function acceptPlan(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  return bakeWrite(request, env, organisationIdRaw, {
+    method: "POST",
+    role: "admin",
+    path: "plan/accept",
+    parse: (value) => {
+      const parsed = parseBakePlanAcceptInput(value);
+      return parsed.ok ? parsed.value : null;
+    },
+    invalid: "bake_plan_invalid",
+    operation: () => "kitchen.bake_plan.accept",
+    write: async (authorized, input, idempotencyKey) => {
+      const accepted = await acceptBakePlanStep({
+        scope: authorized.executionScope,
+        request: input,
+        stepId: planStepId(idempotencyKey),
+        acceptedBy: authorized.authenticated.session.userId,
+        now: Date.now(),
+      });
+      return accepted.ok
+        ? { ok: true, body: { steps: accepted.value } }
+        : planRefusal(accepted.error);
+    },
+  });
+}
+
+function dismissPlan(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  return bakeWrite(request, env, organisationIdRaw, {
+    method: "POST",
+    role: "admin",
+    path: "plan/dismiss",
+    parse: (value) => {
+      const parsed = parseBakePlanDismissInput(value);
+      return parsed.ok ? parsed.value : null;
+    },
+    invalid: "bake_plan_invalid",
+    operation: () => "kitchen.bake_plan.dismiss",
+    write: async (authorized, input) => {
+      const dismissed = await dismissBakePlanSuggestion({
+        scope: authorized.executionScope,
+        request: input,
+        dismissedBy: authorized.authenticated.session.userId,
+        now: Date.now(),
+      });
+      return dismissed.ok
+        ? { ok: true, body: { until: dismissed.value.until } }
+        : planRefusal(dismissed.error);
+    },
+  });
+}
+
+/**
+ * D12: after the page opened the Commerce price action, the step keeps its
+ * receipt for the paid-off line. The price changes only when an owner or an
+ * admin approves that action.
+ */
+function recordPriceStep(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  return bakeWrite(request, env, organisationIdRaw, {
+    method: "POST",
+    role: "admin",
+    path: "plan/price-step",
+    parse: (value) => {
+      const parsed = parseBakePlanPriceStepInput(value);
+      return parsed.ok ? parsed.value : null;
+    },
+    invalid: "bake_plan_invalid",
+    operation: () => "kitchen.bake_plan.price_step",
+    write: async (authorized, input, idempotencyKey) => {
+      const recorded = await recordBakePlanPriceStep({
+        scope: authorized.executionScope,
+        request: input,
+        stepId: planStepId(idempotencyKey),
+        acceptedBy: authorized.authenticated.session.userId,
+        now: Date.now(),
+      });
+      return recorded.ok
+        ? { ok: true, body: { step: recorded.value } }
+        : planRefusal(recorded.error);
+    },
+  });
 }
 
 /**

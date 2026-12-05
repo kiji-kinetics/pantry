@@ -2478,7 +2478,8 @@ export class CommerceAdminClient {
 
   /**
    * The sell-outs of one location for a window of local days, with the asks,
-   * the waste and the order curve of each weekday (Plan 106).
+   * the waste and the order curve of each weekday (Plan 106), and with
+   * `productCurves: true` the curve of each product (D6).
    */
   async readSellOutReport(
     merchantId: string,

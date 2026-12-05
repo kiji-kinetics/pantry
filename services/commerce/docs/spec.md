@@ -1579,7 +1579,17 @@ who paused the plugin ships nothing either.
   from the position's available count now: an order takes its pieces when it
   is placed, every other movement except a sale moves the count when it
   occurs. So a sell-out writes no row. It also gives, for each weekday, the orders of
-  each local half hour from the 8 weeks that end at `end` (`orderCurves`). An
+  each local half hour from the 8 weeks that end at `end` (`orderCurves`).
+  With `productCurves=1` it also gives, for each variant and weekday, the
+  pieces of each local half hour from the days of the same 8 weeks on which the
+  variant sold a piece and had no period off sale, `mark` or `stock`
+  (`productCurves`, with the `days` and the `soldPieces`). A period belongs to
+  the day on which it starts. A variant and weekday with no such day has no
+  curve. Without the parameter the answer has no `productCurves` key, because
+  the objects of the answer are strict and a reader before Plan 106 D6 refuses
+  a key that it does not know. An engine before D6 ignores the parameter and
+  answers without the key, which the field's reader accepts. So the engine and
+  its readers release in either order. An
   order counts at the location when it is a Register sale there, when another
   order, such as a QR pickup order, has a fulfillment there, or when the
   merchant has one location. `ordersWithoutLocation` counts the orders with no

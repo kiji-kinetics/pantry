@@ -70,6 +70,25 @@ export function presentConfigurationCommand(
 function presentBakeStockLevel(
   level: BakeStockLevelInput,
 ): ConfigurationCommandPresentation {
+  if (level.day !== undefined) {
+    // Plan 106: one weekday of the bake plan, from its first date.
+    const day =
+      [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ][level.day.weekday] ?? "weekday";
+    return {
+      summary: `${day} level of ${level.productName}: ${level.levelPieces} pieces, not ${level.day.fromPieces}, from ${level.day.firstDate}. ${level.day.reasonText}`,
+      actionLabel: "Accept the level",
+      consequence: `From ${level.day.firstDate}, each ${day} keeps ${level.levelPieces} pieces on the counter. The other days keep their levels.`,
+      portalSection: "overview",
+    };
+  }
   const set = `Set the counter stock level of ${level.productName} to ${level.levelPieces} pieces`;
   return level.workflowId === null
     ? {

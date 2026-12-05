@@ -4797,7 +4797,67 @@ CREATE TABLE bake_stock_level (
   revision INTEGER NOT NULL CHECK (revision > 0),
   set_by TEXT NOT NULL,
   set_at INTEGER NOT NULL CHECK (set_at >= 0),
+  -- Plan 106 D8: when the level of a sale day must be decided, in minutes
+  -- from 00:00 of that day; a negative value is on the day before (-480 is
+  -- 16:00 the day before). Null: no deadline.
+  decide_by_minute INTEGER CHECK (decide_by_minute IS NULL OR decide_by_minute BETWEEN -1440 AND 1439),
+  -- Plan 106 D12: the most pieces that the shop can make in one day. At the
+  -- limit the bake plan suggests a price, not a larger level. Null: no limit.
+  limit_pieces INTEGER CHECK (limit_pieces IS NULL OR limit_pieces BETWEEN 1 AND 10000),
   PRIMARY KEY (organisation_id, inventory_item_id)
+);
+
+-- Plan 106 phase 2: the level of one weekday (0 is Sunday) of a product with a
+-- level. Without a row the one level of bake_stock_level holds. From
+-- effective_from (a local date in time_zone) the row's level holds; before
+-- it, previous_pieces, or the one level when previous_pieces is null.
+CREATE TABLE bake_stock_level_day (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  level_pieces INTEGER NOT NULL CHECK (level_pieces BETWEEN 1 AND 10000),
+  previous_pieces INTEGER CHECK (previous_pieces IS NULL OR previous_pieces BETWEEN 1 AND 10000),
+  effective_from TEXT NOT NULL CHECK (effective_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  time_zone TEXT NOT NULL CHECK (length(time_zone) BETWEEN 1 AND 64),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  set_by TEXT NOT NULL,
+  set_at INTEGER NOT NULL CHECK (set_at >= 0),
+  PRIMARY KEY (organisation_id, inventory_item_id, weekday)
+);
+
+-- Plan 106 phase 2: one accepted step of the bake plan, the receipt that the
+-- paid-off line (D7) reads. A level step changes the level of one weekday; a
+-- price step (D12) records the price proposal that a person opened.
+CREATE TABLE bake_plan_step (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  step_id TEXT NOT NULL CHECK (length(step_id) BETWEEN 1 AND 64),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  kind TEXT NOT NULL CHECK (kind IN ('level', 'price')),
+  from_value INTEGER NOT NULL CHECK (from_value >= 0),
+  to_value INTEGER NOT NULL CHECK (to_value >= 0),
+  margin_minor INTEGER CHECK (margin_minor IS NULL OR margin_minor >= 0),
+  first_date TEXT NOT NULL CHECK (first_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 500),
+  accepted_by TEXT NOT NULL,
+  accepted_at INTEGER NOT NULL CHECK (accepted_at >= 0),
+  PRIMARY KEY (organisation_id, step_id)
+);
+
+CREATE INDEX idx_bake_plan_step_item
+  ON bake_plan_step (organisation_id, inventory_item_id, weekday, accepted_at);
+
+-- Plan 106 phase 2: a suggestion that a person dismissed. It comes back only
+-- after 4 more weeks of data, that is 28 days after dismissed_date.
+CREATE TABLE bake_plan_dismissal (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  dismissed_date TEXT NOT NULL CHECK (dismissed_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  dismissed_by TEXT NOT NULL,
+  dismissed_at INTEGER NOT NULL CHECK (dismissed_at >= 0),
+  PRIMARY KEY (organisation_id, inventory_item_id, weekday)
 );
 
 -- Plan 24, hand bakes: one bake that a person made and recorded. The row holds

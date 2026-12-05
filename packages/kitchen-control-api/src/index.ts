@@ -130,3 +130,4 @@ export {
   type SimulationEquipmentDutyInput,
   type SimulationProductOutcomeInput,
 } from "./simulation-costs.ts";
+export * from "./bake-plan.ts";

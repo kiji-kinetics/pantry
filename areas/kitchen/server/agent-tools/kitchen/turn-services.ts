@@ -24,6 +24,7 @@ import {
   readBakeRunForEmbeddedHarness,
   readBakesForEmbeddedHarness,
   readSellOutsForEmbeddedHarness,
+  readBakePlanForEmbeddedHarness,
 } from "./bake-handlers";
 import {
   embeddedHarnessCostsTools,
@@ -152,6 +153,7 @@ export function kitchenToolServices(
     ),
     readBakes: tool(readBakesForEmbeddedHarness),
     readSellOuts: tool(readSellOutsForEmbeddedHarness),
+    readBakePlan: tool(readBakePlanForEmbeddedHarness),
     proposeBake: tool(proposeBakeForEmbeddedHarness),
     proposeBakeStockLevel: proposeBakeStockLevelForEmbeddedHarness.bind(
       null,
@@ -169,7 +171,9 @@ export function kitchenToolServices(
     readKitchenProductWorkflows: tool(
       readKitchenProductWorkflowsForEmbeddedHarness,
     ),
-    setKitchenProductWorkflow: tool(setKitchenProductWorkflowForEmbeddedHarness),
+    setKitchenProductWorkflow: tool(
+      setKitchenProductWorkflowForEmbeddedHarness,
+    ),
     runKitchenScenarioFromAnalytics: tool(
       runKitchenScenarioFromAnalyticsForEmbeddedHarness,
     ),
@@ -245,6 +249,7 @@ function proposeHandBakeForEmbeddedHarness(
         scope.database,
         scope.organisationId,
         request.inventoryItemId,
+        Date.now(),
       );
       if (level === null)
         throw new ToolRequestError(

@@ -19,6 +19,7 @@ export { savedBakeryRunRead } from "./saved-runs";
 export { supplierCreate, supplierRead } from "./suppliers";
 export { workflowCanvasMove, workflowCanvasRead } from "./workflow-canvas";
 export {
+  bakePlanRead,
   bakeProposal,
   bakeRead,
   bakeRunPause,

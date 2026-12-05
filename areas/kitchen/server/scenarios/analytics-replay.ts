@@ -79,7 +79,7 @@ function localMinuteOfDay(isoInstant: string, timeZone: string): number {
   const ms = Date.parse(isoInstant);
   if (!Number.isFinite(ms)) return 0;
   const clock = localClock(ms, timeZone);
-  return Math.floor(((clock.asUtc % DAY_MS) + DAY_MS) % DAY_MS / 60_000);
+  return Math.floor((((clock.asUtc % DAY_MS) + DAY_MS) % DAY_MS) / 60_000);
 }
 
 export async function runAnalyticsScenario(
@@ -121,7 +121,8 @@ export async function runAnalyticsScenario(
       ok: false,
       error: {
         code: "commerce_not_connected",
-        message: "Connect Commerce before running analytics-informed scenarios.",
+        message:
+          "Connect Commerce before running analytics-informed scenarios.",
       },
     };
   }
@@ -193,7 +194,7 @@ export async function runAnalyticsScenario(
       scope.organisationId,
       request.locationId,
     ),
-    listBakeStockLevels(scope.database, scope.organisationId),
+    listBakeStockLevels(scope.database, scope.organisationId, now),
     request.mode === "production_plan"
       ? Promise.resolve(null)
       : client.readSkuDemandTimeline(
@@ -259,7 +260,8 @@ export async function runAnalyticsScenario(
   for (const item of resolvedCatalog.catalogProducts) {
     catalogByAnyItemId.set(item.inventoryItemId, item);
   }
-  for (const rawItem of snapshotResult.value.commerce.resources.inventoryItems) {
+  for (const rawItem of snapshotResult.value.commerce.resources
+    .inventoryItems) {
     const canonical = commerceCanonicalResourceId(merchantId, rawItem.id);
     const resolvedItem = catalogByAnyItemId.get(canonical);
     if (resolvedItem !== undefined) {
@@ -309,19 +311,11 @@ export async function runAnalyticsScenario(
       ) {
         continue;
       }
-      if (
-        request.mode === "weekday_curve" &&
-        request.targetWeekday !== null
-      ) {
+      if (request.mode === "weekday_curve" && request.targetWeekday !== null) {
         const weekday = new Date(`${day.localDate}T00:00:00.000Z`).getUTCDay();
         if (weekday !== request.targetWeekday) continue;
       }
-      const lost = lostPiecesOf(
-        day,
-        report,
-        day.localDate === todayLocal,
-        now,
-      );
+      const lost = lostPiecesOf(day, report, day.localDate === todayLocal, now);
       if (lost <= 0) continue;
       const entry = byVariant.get(day.variantId) ?? {
         lostPieces: 0,

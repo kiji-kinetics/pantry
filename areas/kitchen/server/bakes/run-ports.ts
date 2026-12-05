@@ -5,6 +5,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readWorkflowDocument } from "../bakery/workflow-revisions";
+import { timedStepOf } from "./oven-time";
 import type { BakeKitchenPorts, BakeRunAction } from "./commands";
 import { changeCounterStock } from "./counter-stock";
 import { bakeParts } from "./parts";
@@ -270,21 +271,10 @@ export async function recipeTimesOf(
     workflowDigest,
   );
   const seconds = (id: string): number | null => {
-    for (const workflow of document?.workflows ?? [])
-      for (const node of workflow.nodes) {
-        if (node.kind !== "step" || node.id !== id) continue;
-        const executor = (node.body as { executor?: unknown }).executor;
-        if (
-          typeof executor === "object" &&
-          executor !== null &&
-          "kind" in executor &&
-          (executor.kind === "declared" || executor.kind === "attended") &&
-          "duration" in executor &&
-          typeof executor.duration === "number"
-        )
-          return Math.max(1, Math.round(executor.duration / 1_000_000));
-      }
-    return null;
+    const timed = document === null ? null : timedStepOf(document, id);
+    return timed === null
+      ? null
+      : Math.max(1, Math.round(timed.duration / 1_000_000));
   };
   const bakeSeconds = seconds("bake");
   return bakeSeconds === null

@@ -338,6 +338,9 @@ export type SellOutReadRequest = Readonly<{
   timeZone: string;
 }>;
 type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
+/** Plan 106 phase 2: the bake plan of tomorrow in the shop's time zone. */
+export type BakePlanReadRequest = Readonly<{ timeZone: string }>;
+type BakePlanReadTool = (request: BakePlanReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 type BakeStockLevelProposeTool = (
   request: BakeStockLevelInput,
@@ -483,6 +486,7 @@ export type KitchenToolServices = {
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;
   readonly readSellOuts: SellOutReadTool;
+  readonly readBakePlan: BakePlanReadTool;
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;

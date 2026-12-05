@@ -38,12 +38,25 @@ type ProductMoney = Readonly<{
   costSource: "recipe" | "shop_average";
 }>;
 
-type Money = Readonly<{
+export type Money = Readonly<{
   currency: string;
   products: ReadonlyMap<string, ProductMoney>;
 }>;
 
-export async function readSellOutBoard(
+export type SellOutReads = Readonly<{
+  merchantId: string;
+  client: NonNullable<ReturnType<typeof createCommerceClient>>;
+  report: CommerceSellOutReportV1;
+  /** Null without Costs & margins: then the page shows pieces and no money. */
+  money: Money | null;
+}>;
+
+/**
+ * The reads that the sell-outs and the bake plan share: the engine's report
+ * of the last `days` days at the café's location, and the price and cost of
+ * each product from Costs & margins.
+ */
+export async function readSellOutFacts(
   input: Readonly<{
     env: Env;
     scope: OrganisationExecutionScope;
@@ -52,8 +65,9 @@ export async function readSellOutBoard(
     timeZone: string;
     days: number;
     now: number;
+    productCurves?: boolean;
   }>,
-): Promise<Result<SellOutBoard, SellOutBoardError>> {
+): Promise<Result<SellOutReads, SellOutBoardError>> {
   const { env, scope } = input;
   const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
     db: scope.database,
@@ -73,7 +87,12 @@ export async function readSellOutBoard(
   const [report, overview] = await Promise.all([
     readCafeSellOuts(
       { client, merchantId },
-      { timeZone: input.timeZone, days: input.days, now: input.now },
+      {
+        timeZone: input.timeZone,
+        days: input.days,
+        now: input.now,
+        ...(input.productCurves === true ? { productCurves: true } : {}),
+      },
     ),
     readCostsOverview({
       adminClient: client,
@@ -87,8 +106,23 @@ export async function readSellOutBoard(
   if (report === "unavailable")
     return { ok: false, error: "commerce_unavailable" };
   if (report === null) return { ok: false, error: "cafe_menu_missing" };
-  // Without Costs & margins the page shows pieces and no money.
-  const money = overview.ok ? productMoney(overview.value) : null;
+  return {
+    ok: true,
+    value: {
+      merchantId,
+      client,
+      report,
+      money: overview.ok ? productMoney(overview.value) : null,
+    },
+  };
+}
+
+export async function readSellOutBoard(
+  input: Parameters<typeof readSellOutFacts>[0],
+): Promise<Result<SellOutBoard, SellOutBoardError>> {
+  const facts = await readSellOutFacts(input);
+  if (!facts.ok) return facts;
+  const { report, money, merchantId } = facts.value;
   return {
     ok: true,
     value: sellOutBoard(report, money, merchantId, input.now),
@@ -252,7 +286,10 @@ function sellOutBoard(
  * customers who asked are a floor.
  */
 export function lostPiecesOf(
-  day: CommerceSellOutDayV1,
+  day: Pick<
+    CommerceSellOutDayV1,
+    "localDate" | "soldOut" | "soldBeforePieces" | "asks"
+  >,
   report: Pick<CommerceSellOutReportV1, "orderCurves" | "timeZone">,
   isToday: boolean,
   now: number,

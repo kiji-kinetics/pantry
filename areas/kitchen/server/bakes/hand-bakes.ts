@@ -167,6 +167,7 @@ export async function recordHandBake(
     db,
     organisationId,
     command.inventoryItemId,
+    now,
   );
   if (
     level === null ||

@@ -6,10 +6,13 @@
 // from the stock movements, so the engine writes nothing more when stock runs
 // out. The read also gives the shop's orders for each local half hour of each
 // weekday, so that a reader can tell what share of the customers came after
-// a sell-out. It writes nothing.
+// a sell-out, and, when the caller asks, each product's pieces for each half
+// hour of its days with no sell-out (D6), the shape of its own demand. It
+// writes nothing.
 import type {
   CommerceFoodServiceResourcesV1,
   CommerceOrderCurveV1,
+  CommerceProductCurveV1,
   CommerceResourcesV1,
   CommerceSellOutDayV1,
   CommerceSellOutPeriodV1,
@@ -48,6 +51,11 @@ export type SellOutQuery = Readonly<{
   timeZone: string;
   start: string;
   end: string;
+  /**
+   * `productCurves=1`: the answer also gives `productCurves`. A reader that
+   * does not ask gets the answer of an engine before D6, with no such key.
+   */
+  productCurves: boolean;
 }>;
 
 /** The query of `GET …/food-service/reports/sell-outs`, or null when it is not valid. */
@@ -72,12 +80,11 @@ export function parseSellOutQuery(
     timeZone,
     start: new Date(start).toISOString(),
     end: new Date(end).toISOString(),
+    productCurves: params.get("productCurves") === "1",
   };
 }
 
-type OrderRow = LocationOrderRow;
-
-type LineRow = OrderRow & Readonly<{ lines: string }>;
+type OrderRow = LocationOrderRow & Readonly<{ lines: string }>;
 
 type MovementRow = Readonly<{
   itemId: string;
@@ -90,6 +97,11 @@ type MovementRow = Readonly<{
 }>;
 
 type Sale = Readonly<{ at: number; pieces: number }>;
+
+type OrderLine = ReturnType<typeof orderLines>[number];
+
+/** An order of the curve window, at the location, on its local clock. */
+type CurveOrder = Readonly<{ local: LocalClock; lines: readonly OrderLine[] }>;
 
 type PlacedLine = Readonly<{
   variantId: string;
@@ -130,38 +142,35 @@ export function readSellOutReport(
   const clock = localClockReader(query.timeZone);
   const start = Date.parse(query.start);
   const end = Date.parse(query.end);
+  const curveStart = end - CURVE_WEEKS * 7 * DAY_MS;
+  // The order scan starts at the earlier of the two: a window of 57 days
+  // starts a day before its curve window.
+  const readStart = Math.min(start, curveStart);
+  // The periods off sale start at `start`, or with the product curves at the
+  // start of the scan, because a day with a sell-out gives no product curve.
+  const periodStart = query.productCurves ? readStart : start;
   // A Register sale names its location. Another order, such as a QR pickup
   // order, belongs to the location of its fulfillment, or to the only
   // location of the merchant.
   const onlyLocation = resources.locations.length === 1;
-  const fulfilledAt = fulfillmentLocations(
-    database,
-    merchantId,
-    Math.min(start, end - CURVE_WEEKS * 7 * DAY_MS),
-  );
-  const atLocation = (row: OrderRow): boolean =>
+  const fulfilledAt = fulfillmentLocations(database, merchantId, readStart);
+  const atLocation = (row: LocationOrderRow): boolean =>
     orderBelongsToLocation(row, query.locationId, onlyLocation, fulfilledAt);
-  const orderColumns = `o.resource_id AS orderId, ${ORDER_PLACED_AT_SQL} AS placedAt,
-    o.lifecycle_state AS state, o.origin_kind AS originKind,
-    json_extract(o.order_snapshot_json, '$.origin.locationId') AS originLocationId`;
-
-  const curveScan = scanNewestFirst<OrderRow>(
-    database,
-    { table: "commerce_order", alias: "o", columns: orderColumns, merchantId },
-    { start: end - CURVE_WEEKS * 7 * DAY_MS, end },
-    (row) => Date.parse(row.placedAt),
-    ORDER_SCAN_LIMIT,
+  const productById = new Map(
+    resources.products.map((product) => [product.id, product]),
   );
-  const orderCurves = buildOrderCurves(
-    curveScan.rows.filter(
-      (row) => row.state !== "cancelled" && atLocation(row),
-    ),
-    clock,
-  );
+  const productOfVariant = new Map<
+    string,
+    CommerceResourcesV1["products"][number]
+  >();
+  for (const variant of resources.variants) {
+    const product = productById.get(variant.productId);
+    if (product !== undefined) productOfVariant.set(variant.id, product);
+  }
 
   const days = new Map<string, DayDraft>();
   const day = (localDate: string, variantId: string): DayDraft => {
-    const key = `${localDate} ${variantId}`;
+    const key = dayKey(localDate, variantId);
     let draft = days.get(key);
     if (draft === undefined) {
       draft = {
@@ -178,27 +187,31 @@ export function readSellOutReport(
     return draft;
   };
 
-  // The lines of the orders since `start`, also those after `end`: the
-  // counted stock walks back from its count now (readCountedStock).
-  const lineScan = scanNewestFirst<LineRow>(
+  // One scan of the orders since the start of the curve window, also those
+  // after `end`: the counted stock walks back from its count now
+  // (readCountedStock), and the curves come from the same rows.
+  const orderScan = scanNewestFirst<OrderRow>(
     database,
     {
       table: "commerce_order",
       alias: "o",
-      columns: `${orderColumns},
+      columns: `o.resource_id AS orderId, ${ORDER_PLACED_AT_SQL} AS placedAt,
+        o.lifecycle_state AS state, o.origin_kind AS originKind,
+        json_extract(o.order_snapshot_json, '$.origin.locationId') AS originLocationId,
         json_extract(o.order_snapshot_json, '$.lineItems') AS lines`,
       merchantId,
     },
-    { start, end: Number.MAX_SAFE_INTEGER },
+    { start: readStart, end: Number.MAX_SAFE_INTEGER },
     (row) => Date.parse(row.placedAt),
     ORDER_SCAN_LIMIT,
   );
   const placed: PlacedLine[] = [];
+  const curveOrders: CurveOrder[] = [];
   let ordersWithoutLocation = 0;
-  for (const row of lineScan.rows) {
+  for (const row of orderScan.rows) {
     if (row.state === "cancelled") continue;
     const at = Date.parse(row.placedAt);
-    const inWindow = at < end;
+    const inWindow = at >= start && at < end;
     if (
       inWindow &&
       row.originKind !== "point_of_sale" &&
@@ -207,26 +220,33 @@ export function readSellOutReport(
     )
       ordersWithoutLocation += 1;
     if (!atLocation(row)) continue;
-    const localDate = clock(at).date;
-    for (const line of orderLines(row.lines)) {
-      placed.push({ ...line, at, placedAt: row.placedAt });
+    const local = clock(at);
+    const lines = orderLines(row.lines);
+    if (at >= curveStart && at < end) curveOrders.push({ local, lines });
+    for (const line of lines) {
+      // The stock walk takes the orders and the movements of the same time.
+      if (at >= periodStart)
+        placed.push({ ...line, at, placedAt: row.placedAt });
       if (!inWindow) continue;
-      const draft = day(localDate, line.variantId);
+      const draft = day(local.date, line.variantId);
       draft.soldPieces += line.pieces;
       draft.sales.push({ at, pieces: line.pieces });
     }
   }
 
-  const window = { start: query.start, end: query.end };
+  // The local days on which a variant went off sale since `periodStart`: a
+  // period belongs to the day on which it starts, as in `days`.
+  const soldOutDays = new Set<string>();
   for (const period of readSoldOutMarkPeriods(
     database,
     merchantId,
     query.locationId,
-    window,
+    { start: new Date(periodStart).toISOString(), end: query.end },
   )) {
     const at = Date.parse(period.markedAt);
-    if (at < start) continue;
     const localDate = clock(at).date;
+    soldOutDays.add(dayKey(localDate, period.variantId));
+    if (at < start) continue;
     const backAt =
       period.cleared && clock(Date.parse(period.endedAt)).date === localDate
         ? period.endedAt
@@ -238,12 +258,10 @@ export function readSellOutReport(
     });
   }
 
-  for (const ask of readSellOutAsks(
-    database,
-    merchantId,
-    query.locationId,
-    window,
-  ))
+  for (const ask of readSellOutAsks(database, merchantId, query.locationId, {
+    start: query.start,
+    end: query.end,
+  }))
     day(clock(Date.parse(ask.askedAt)).date, ask.variantId).asks += 1;
 
   const counted = countedItems(input);
@@ -253,12 +271,14 @@ export function readSellOutReport(
     query.locationId,
     counted,
     placed,
-    start,
+    periodStart,
   );
   for (const event of movementScan.events) {
     const at = Date.parse(event.at);
-    if (at < start || at >= end) continue;
     const localDate = clock(at).date;
+    if (event.kind === "sold_out")
+      soldOutDays.add(dayKey(localDate, event.variantId));
+    if (at < start || at >= end) continue;
     const draft = day(localDate, event.variantId);
     if (event.kind === "waste") draft.wastePieces += event.pieces;
     else
@@ -278,13 +298,8 @@ export function readSellOutReport(
   );
   const rows: CommerceSellOutDayV1[] = [];
   for (const draft of days.values()) {
-    const variant = resources.variants.find(
-      (candidate) => candidate.id === draft.variantId,
-    );
-    const product = resources.products.find(
-      (candidate) => candidate.id === variant?.productId,
-    );
-    if (variant === undefined || product === undefined) continue;
+    const product = productOfVariant.get(draft.variantId);
+    if (product === undefined) continue;
     const soldOut = mergePeriods(draft.periods);
     const firstAt = soldOut[0]?.at;
     rows.push({
@@ -320,25 +335,39 @@ export function readSellOutReport(
     start: query.start,
     end: query.end,
     curveWeeks: CURVE_WEEKS,
-    truncated:
-      curveScan.truncated || lineScan.truncated || movementScan.truncated,
+    truncated: orderScan.truncated || movementScan.truncated,
     ordersWithoutLocation,
-    orderCurves,
+    orderCurves: buildOrderCurves(curveOrders),
+    ...(query.productCurves
+      ? {
+          productCurves: buildProductCurves(
+            curveOrders,
+            soldOutDays,
+            (variantId) => productOfVariant.has(variantId),
+          ),
+        }
+      : {}),
     days: rows,
   };
 }
 
+function dayKey(localDate: string, variantId: string): string {
+  return `${localDate} ${variantId}`;
+}
+
+function halfHourCounts(): number[] {
+  return Array.from({ length: 48 }, () => 0);
+}
+
 function buildOrderCurves(
-  rows: readonly OrderRow[],
-  clock: (instant: number) => LocalClock,
+  orders: readonly CurveOrder[],
 ): readonly CommerceOrderCurveV1[] {
   const curves = Array.from({ length: 7 }, (_, weekday) => ({
     weekday,
     dates: new Set<string>(),
-    halfHourOrders: Array.from({ length: 48 }, () => 0),
+    halfHourOrders: halfHourCounts(),
   }));
-  for (const row of rows) {
-    const local = clock(Date.parse(row.placedAt));
+  for (const { local } of orders) {
     const curve = curves[local.weekday];
     if (curve === undefined) continue;
     curve.dates.add(local.date);
@@ -350,6 +379,66 @@ function buildOrderCurves(
     days: curve.dates.size,
     halfHourOrders: curve.halfHourOrders,
   }));
+}
+
+/**
+ * Each known variant's pieces for each local half hour of each weekday (D6),
+ * from the days on which it sold a piece and did not go off sale. A day with
+ * a sell-out cannot give the shape of the demand, so it gives nothing.
+ */
+function buildProductCurves(
+  orders: readonly CurveOrder[],
+  soldOutDays: ReadonlySet<string>,
+  isKnown: (variantId: string) => boolean,
+): readonly CommerceProductCurveV1[] {
+  const curves = new Map<
+    string,
+    {
+      variantId: string;
+      weekday: number;
+      dates: Set<string>;
+      soldPieces: number;
+      halfHourPieces: number[];
+    }
+  >();
+  for (const { local, lines } of orders)
+    for (const { variantId, pieces } of lines) {
+      if (
+        pieces <= 0 ||
+        soldOutDays.has(dayKey(local.date, variantId)) ||
+        !isKnown(variantId)
+      )
+        continue;
+      const key = `${variantId} ${local.weekday}`;
+      let curve = curves.get(key);
+      if (curve === undefined) {
+        curve = {
+          variantId,
+          weekday: local.weekday,
+          dates: new Set(),
+          soldPieces: 0,
+          halfHourPieces: halfHourCounts(),
+        };
+        curves.set(key, curve);
+      }
+      curve.dates.add(local.date);
+      curve.soldPieces += pieces;
+      curve.halfHourPieces[local.halfHour] =
+        (curve.halfHourPieces[local.halfHour] ?? 0) + pieces;
+    }
+  return [...curves.values()]
+    .map((curve) => ({
+      variantId: curve.variantId,
+      weekday: curve.weekday,
+      days: curve.dates.size,
+      soldPieces: curve.soldPieces,
+      halfHourPieces: curve.halfHourPieces,
+    }))
+    .sort(
+      (first, second) =>
+        first.variantId.localeCompare(second.variantId) ||
+        first.weekday - second.weekday,
+    );
 }
 
 /**

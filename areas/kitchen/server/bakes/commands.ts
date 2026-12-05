@@ -303,6 +303,7 @@ async function checkCounterStock(
     db,
     organisationId,
     changes.map((change) => change.inventoryItemId),
+    now,
   );
   const opened: BakeProposal[] = [];
   for (const level of levels.filter(isRobotLevel)) {
@@ -413,6 +414,7 @@ async function proposeBake(
     db,
     organisationId,
     command.inventoryItemId,
+    now,
   );
   if (level === null)
     return refuse(

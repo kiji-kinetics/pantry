@@ -7,6 +7,7 @@ import type {
   BakeProposalState,
 } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
 import { upsertProductWorkflowForBakeLevel } from "../scenarios/product-workflows";
+import { levelNow, readDayLevels, type BakeDayLevel } from "./plan-records";
 
 /**
  * The records of Plan 24 S1: the stock level of each fresh product and the
@@ -29,8 +30,17 @@ type BakeLevelBaker =
 type BakeStockLevelFields = Readonly<{
   inventoryItemId: string;
   productName: string;
+  /** The level of today: the weekday's level (Plan 106) or the one level. */
   levelPieces: number;
+  /** The one level, which each weekday without its own level keeps. */
+  baseLevelPieces: number;
+  /** The levels of single weekdays (Plan 106 phase 2). */
+  dayLevels: readonly BakeDayLevel[];
   piecesPerGroup: number;
+  /** Plan 106 D8: minutes from 00:00 of the sale day; negative is the day before. */
+  decideByMinute: number | null;
+  /** Plan 106 D12: the most pieces that the shop can make in one day. */
+  limitPieces: number | null;
   revision: number;
   setBy: string;
   setAt: number;
@@ -64,6 +74,8 @@ type LevelRow = Readonly<{
   pieces_per_group: number;
   workflow_id: string | null;
   kitchen_location: string | null;
+  decide_by_minute: number | null;
+  limit_pieces: number | null;
   revision: number;
   set_by: string;
   set_at: number;
@@ -104,14 +116,15 @@ type ProposalRow = Readonly<{
 const LEVEL_SELECT = `SELECT
   b.inventory_item_id, b.product_name, b.level_pieces,
   b.pieces_per_group, pw.workflow_id, b.kitchen_location,
-  b.revision, b.set_by, b.set_at
+  b.decide_by_minute, b.limit_pieces, b.revision, b.set_by, b.set_at
   FROM bake_stock_level AS b
   LEFT JOIN kitchen_product_workflow AS pw
     ON pw.organisation_id = b.organisation_id
    AND pw.location_id = b.kitchen_location
    AND pw.inventory_item_id = b.inventory_item_id`;
 const LEVEL_WRITE_COLUMNS = `inventory_item_id, product_name, level_pieces,
-  pieces_per_group, kitchen_location, revision, set_by, set_at`;
+  pieces_per_group, kitchen_location, decide_by_minute, limit_pieces,
+  revision, set_by, set_at`;
 const PROPOSAL_COLUMNS = `proposal_id, inventory_item_id, product_name, state,
   origin, case_id, workflow_id, workflow_revision, workflow_digest,
   quantity_pieces, mould_groups, pieces_per_group, kitchen_location,
@@ -120,12 +133,21 @@ const PROPOSAL_COLUMNS = `proposal_id, inventory_item_id, product_name, state,
   decided_via, decided_at, reason, ended_at, end_reason`;
 const ACTIVE = `state IN ('open', 'approved')`;
 
-function levelFromRow(row: LevelRow): BakeStockLevel {
+function levelFromRow(
+  row: LevelRow,
+  days: ReadonlyMap<string, readonly BakeDayLevel[]>,
+  now: number,
+): BakeStockLevel {
+  const dayLevels = days.get(row.inventory_item_id) ?? [];
   return {
     inventoryItemId: row.inventory_item_id,
     productName: row.product_name,
-    levelPieces: row.level_pieces,
+    levelPieces: levelNow(row.level_pieces, dayLevels, now),
+    baseLevelPieces: row.level_pieces,
+    dayLevels,
     piecesPerGroup: row.pieces_per_group,
+    decideByMinute: row.decide_by_minute,
+    limitPieces: row.limit_pieces,
     ...(row.workflow_id === null || row.kitchen_location === null
       ? { workflowId: null, kitchenLocation: null }
       : { workflowId: row.workflow_id, kitchenLocation: row.kitchen_location }),
@@ -179,33 +201,45 @@ function proposalFromRow(row: ProposalRow): BakeProposal {
   };
 }
 
+/**
+ * Every level of the Organisation. `now` picks the level of today for a
+ * product with weekday levels.
+ */
 export async function listBakeStockLevels(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
+  now: number,
 ): Promise<readonly BakeStockLevel[]> {
-  const rows = await db
-    .prepare(
-      `${LEVEL_SELECT}
+  const [rows, days] = await Promise.all([
+    db
+      .prepare(
+        `${LEVEL_SELECT}
         WHERE b.organisation_id = ? ORDER BY b.product_name, b.inventory_item_id`,
-    )
-    .bind(organisationId)
-    .all<LevelRow>();
-  return rows.results.map(levelFromRow);
+      )
+      .bind(organisationId)
+      .all<LevelRow>(),
+    readDayLevels(db, organisationId, null),
+  ]);
+  return rows.results.map((row) => levelFromRow(row, days, now));
 }
 
 export async function readBakeStockLevel(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   inventoryItemId: string,
+  now: number,
 ): Promise<BakeStockLevel | null> {
-  const row = await db
-    .prepare(
-      `${LEVEL_SELECT}
+  const [row, days] = await Promise.all([
+    db
+      .prepare(
+        `${LEVEL_SELECT}
         WHERE b.organisation_id = ? AND b.inventory_item_id = ?`,
-    )
-    .bind(organisationId, inventoryItemId)
-    .first<LevelRow>();
-  return row === null ? null : levelFromRow(row);
+      )
+      .bind(organisationId, inventoryItemId)
+      .first<LevelRow>(),
+    readDayLevels(db, organisationId, [inventoryItemId]),
+  ]);
+  return row === null ? null : levelFromRow(row, days, now);
 }
 
 /**
@@ -216,6 +250,7 @@ export async function readBakeStockLevelsOf(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   inventoryItemIds: readonly string[],
+  now: number,
 ): Promise<readonly BakeStockLevel[]> {
   const ids = [...new Set(inventoryItemIds)].slice(0, 90);
   if (ids.length === 0) return [];
@@ -227,14 +262,32 @@ export async function readBakeStockLevelsOf(
     )
     .bind(organisationId, ...ids)
     .all<LevelRow>();
-  return rows.results.map(levelFromRow);
+  // A delivery that names no item with a level reads no weekday levels.
+  if (rows.results.length === 0) return [];
+  const days = await readDayLevels(
+    db,
+    organisationId,
+    rows.results.map((row) => row.inventory_item_id),
+  );
+  return rows.results.map((row) => levelFromRow(row, days, now));
 }
 
+/**
+ * What a person sets: the one level; the weekday levels have their own write.
+ * A deadline or a limit that is left out keeps its current value.
+ */
 export type BakeStockLevelWrite = Omit<
   BakeStockLevelFields,
-  "revision" | "setBy" | "setAt"
+  | "revision"
+  | "setBy"
+  | "setAt"
+  | "baseLevelPieces"
+  | "dayLevels"
+  | "decideByMinute"
+  | "limitPieces"
 > &
-  BakeLevelBaker;
+  BakeLevelBaker &
+  Readonly<{ decideByMinute?: number | null; limitPieces?: number | null }>;
 
 /**
  * Sets one level. `expectedRevision` is the revision that the person saw, or
@@ -256,14 +309,25 @@ export async function writeBakeStockLevel(
     db,
     organisationId,
     level.inventoryItemId,
+    now,
   );
   if ((current?.revision ?? null) !== expectedRevision)
     return { kind: "stale", current };
+  const decideByMinute =
+    level.decideByMinute === undefined
+      ? (current?.decideByMinute ?? null)
+      : level.decideByMinute;
+  const limitPieces =
+    level.limitPieces === undefined
+      ? (current?.limitPieces ?? null)
+      : level.limitPieces;
   if (
     current !== null &&
     current.productName === level.productName &&
-    current.levelPieces === level.levelPieces &&
+    current.baseLevelPieces === level.levelPieces &&
     current.piecesPerGroup === level.piecesPerGroup &&
+    current.decideByMinute === decideByMinute &&
+    current.limitPieces === limitPieces &&
     current.workflowId === level.workflowId &&
     current.kitchenLocation === level.kitchenLocation
   )
@@ -272,12 +336,14 @@ export async function writeBakeStockLevel(
   const written = await db
     .prepare(
       `INSERT INTO bake_stock_level (organisation_id, ${LEVEL_WRITE_COLUMNS})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (organisation_id, inventory_item_id) DO UPDATE SET
          product_name = excluded.product_name,
          level_pieces = excluded.level_pieces,
          pieces_per_group = excluded.pieces_per_group,
          kitchen_location = excluded.kitchen_location,
+         decide_by_minute = excluded.decide_by_minute,
+         limit_pieces = excluded.limit_pieces,
          revision = excluded.revision,
          set_by = excluded.set_by,
          set_at = excluded.set_at
@@ -290,6 +356,8 @@ export async function writeBakeStockLevel(
       level.levelPieces,
       level.piecesPerGroup,
       level.kitchenLocation,
+      decideByMinute,
+      limitPieces,
       revision,
       setBy,
       now,
@@ -303,6 +371,7 @@ export async function writeBakeStockLevel(
         db,
         organisationId,
         level.inventoryItemId,
+        now,
       ),
     };
   if (level.workflowId !== null && level.kitchenLocation !== null) {
@@ -316,9 +385,20 @@ export async function writeBakeStockLevel(
       now,
     );
   }
+  const dayLevels = current?.dayLevels ?? [];
   return {
     kind: "written",
-    level: { ...level, revision, setBy, setAt: now },
+    level: {
+      ...level,
+      decideByMinute,
+      limitPieces,
+      levelPieces: levelNow(level.levelPieces, dayLevels, now),
+      baseLevelPieces: level.levelPieces,
+      dayLevels,
+      revision,
+      setBy,
+      setAt: now,
+    },
   };
 }
 

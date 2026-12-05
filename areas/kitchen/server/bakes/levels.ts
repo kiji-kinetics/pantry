@@ -3,7 +3,12 @@ import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { writeBakeStockLevel, type BakeStockLevel } from "./records";
+import { acceptLevelStep, weekdayOf, type BakePlanStep } from "./plan-records";
+import {
+  readBakeStockLevel,
+  writeBakeStockLevel,
+  type BakeStockLevel,
+} from "./records";
 
 /**
  * Sets the stock level of one fresh product (Plan 24 S1, decision D2): one
@@ -31,6 +36,8 @@ export async function setBakeStockLevel(
     BakeStockLevelError
   >
 > {
+  if (input.day !== undefined)
+    return setDayLevel(db, organisationId, input, input.day, setBy, now);
   if (input.piecesPerGroup > input.levelPieces)
     return {
       ok: false,
@@ -38,6 +45,19 @@ export async function setBakeStockLevel(
         code: "bake_level_invalid",
         message:
           "One tray or mould group cannot hold more pieces than the level.",
+      },
+    };
+  if (
+    input.limitPieces !== undefined &&
+    input.limitPieces !== null &&
+    input.limitPieces < input.levelPieces
+  )
+    return {
+      ok: false,
+      error: {
+        code: "bake_level_invalid",
+        message:
+          "The limit is the most pieces in one day, so it cannot be below the level.",
       },
     };
   if (
@@ -60,6 +80,12 @@ export async function setBakeStockLevel(
       productName: input.productName.trim(),
       levelPieces: input.levelPieces,
       piecesPerGroup: input.piecesPerGroup,
+      ...(input.decideByMinute === undefined
+        ? {}
+        : { decideByMinute: input.decideByMinute }),
+      ...(input.limitPieces === undefined
+        ? {}
+        : { limitPieces: input.limitPieces }),
       ...(input.workflowId === null
         ? { workflowId: null, kitchenLocation: null }
         : {
@@ -81,4 +107,134 @@ export async function setBakeStockLevel(
         },
       }
     : { ok: true, value: written };
+}
+
+/**
+ * Plan 106 phase 2: the level of one weekday from a first date, as a person
+ * accepts it on the Bakes page or confirms the agent's proposal. The product
+ * needs its one level first. The step keeps the receipt that the paid-off
+ * line reads.
+ */
+export async function setWeekdayLevel(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  change: Readonly<{
+    stepId: string;
+    inventoryItemId: string;
+    weekday: number;
+    firstDate: string;
+    timeZone: string;
+    /** The level of that day that the person saw. */
+    fromPieces: number;
+    toPieces: number;
+    reasonText: string;
+  }>,
+  setBy: string,
+  now: number,
+): Promise<
+  Result<
+    Readonly<{ step: BakePlanStep; level: BakeStockLevel }>,
+    BakeStockLevelError
+  >
+> {
+  const current = await readBakeStockLevel(
+    db,
+    organisationId,
+    change.inventoryItemId,
+    now,
+  );
+  if (current === null)
+    return {
+      ok: false,
+      error: {
+        code: "bake_level_invalid",
+        message:
+          "The product has no level yet. Set its one level before the level of a weekday.",
+      },
+    };
+  if (
+    weekdayOf(change.firstDate) !== change.weekday ||
+    change.toPieces < current.piecesPerGroup
+  )
+    return {
+      ok: false,
+      error: {
+        code: "bake_level_invalid",
+        message:
+          "The first date must be on that weekday, and a level holds at least one tray.",
+      },
+    };
+  const written = await acceptLevelStep(
+    db,
+    organisationId,
+    {
+      stepId: change.stepId,
+      inventoryItemId: current.inventoryItemId,
+      productName: current.productName,
+      weekday: change.weekday,
+      fromPieces: change.fromPieces,
+      toPieces: change.toPieces,
+      basePieces: current.baseLevelPieces,
+      firstDate: change.firstDate,
+      timeZone: change.timeZone,
+      marginMinor: null,
+      reason: change.reasonText,
+    },
+    setBy,
+    now,
+  );
+  if (written.kind === "stale")
+    return {
+      ok: false,
+      error: {
+        code: "bake_level_stale",
+        message: `The level of ${current.productName} on that day is ${written.currentPieces} now, not ${change.fromPieces}. Read it again.`,
+      },
+    };
+  const level = await readBakeStockLevel(
+    db,
+    organisationId,
+    change.inventoryItemId,
+    now,
+  );
+  return level === null
+    ? {
+        ok: false,
+        error: { code: "bake_level_stale", message: "The level was removed." },
+      }
+    : { ok: true, value: { step: written.step, level } };
+}
+
+async function setDayLevel(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  input: BakeStockLevelInput,
+  day: NonNullable<BakeStockLevelInput["day"]>,
+  setBy: string,
+  now: number,
+): Promise<
+  Result<
+    Readonly<{ kind: "written" | "unchanged"; level: BakeStockLevel }>,
+    BakeStockLevelError
+  >
+> {
+  const set = await setWeekdayLevel(
+    db,
+    organisationId,
+    {
+      stepId: `step_${crypto.randomUUID().replaceAll("-", "")}`,
+      inventoryItemId: input.inventoryItemId,
+      weekday: day.weekday,
+      firstDate: day.firstDate,
+      timeZone: day.timeZone,
+      fromPieces: day.fromPieces,
+      toPieces: input.levelPieces,
+      reasonText: day.reasonText,
+    },
+    setBy,
+    now,
+  );
+  return set.ok
+    ? { ok: true, value: { kind: "written", level: set.value.level } }
+    : set;
 }

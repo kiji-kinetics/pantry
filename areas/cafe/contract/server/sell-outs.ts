@@ -105,7 +105,13 @@ export async function recordSellOutAsk(
  */
 export async function readCafeSellOuts(
   context: OrderQueueContext,
-  query: Readonly<{ timeZone: string; days: number; now: number }>,
+  query: Readonly<{
+    timeZone: string;
+    days: number;
+    now: number;
+    /** Plan 106 D6: also the sales curve of each product (the bake plan). */
+    productCurves?: boolean;
+  }>,
 ): Promise<CommerceSellOutReportV1 | null | "unavailable"> {
   const locationId = await cafeMenuLocation(context);
   if (locationId === "unavailable" || locationId === null) return locationId;
@@ -119,6 +125,7 @@ export async function readCafeSellOuts(
     end: new Date(
       localMidnight(shiftDate(today, 1), query.timeZone),
     ).toISOString(),
+    ...(query.productCurves === true ? { productCurves: true } : {}),
   });
   return report.ok ? report.value : "unavailable";
 }

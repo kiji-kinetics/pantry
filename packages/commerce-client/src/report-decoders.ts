@@ -52,6 +52,11 @@ export type SellOutReportQueryInput = Readonly<{
   timeZone: string;
   start: string;
   end: string;
+  /**
+   * True asks for `productCurves` (Plan 106 D6). An engine before D6 ignores
+   * the parameter and answers without them.
+   */
+  productCurves?: boolean;
 }>;
 
 export type SkuDemandTimelineQueryInput =
@@ -95,6 +100,7 @@ export function sellOutReportPath(
     start: query.start,
     end: query.end,
   });
+  if (query.productCurves === true) params.set("productCurves", "1");
   return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/reports/sell-outs?${params.toString()}`;
 }
 

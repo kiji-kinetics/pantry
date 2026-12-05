@@ -3,6 +3,7 @@
 // how many customers still asked for it, and the pieces that left as waste.
 // It also gives the shop's orders for each local half hour of each weekday,
 // so that a reader can tell what share of a day's customers came after a
+// sell-out, and each product's pieces for each half hour of its days with no
 // sell-out. It holds no order, no line and no buyer.
 import { Type, type Static } from "typebox";
 import {
@@ -51,15 +52,40 @@ const sellOutDayV1Schema = ReadonlyStrictObject({
 });
 export type CommerceSellOutDayV1 = Static<typeof sellOutDayV1Schema>;
 
+/** 0 is Sunday, as `Date.getDay`. */
+const weekdaySchema = Type.Integer({ minimum: 0, maximum: 6 });
+
+/** 48 counts, one for each local half hour of a day, from 00:00. */
+const halfHourCountsSchema = ImmutableArray(NonNegativeInteger, {
+  minItems: 48,
+  maxItems: 48,
+});
+
 const orderCurveV1Schema = ReadonlyStrictObject({
-  /** 0 is Sunday, as `Date.getDay`. */
-  weekday: Type.Integer({ minimum: 0, maximum: 6 }),
+  weekday: weekdaySchema,
   /** The days of this weekday in the curve window that had an order. */
   days: NonNegativeInteger,
-  /** 48 counts: the orders of each local half hour, from 00:00. */
-  halfHourOrders: ImmutableArray(NonNegativeInteger),
+  /** The orders of each local half hour. */
+  halfHourOrders: halfHourCountsSchema,
 });
 export type CommerceOrderCurveV1 = Static<typeof orderCurveV1Schema>;
+
+/**
+ * The demand of one product on one weekday (Plan 106 D6), from the days of
+ * the curve window on which it sold and never went off sale: a sell-out cuts
+ * the demand of its day short, so such a day gives no shape.
+ */
+const productCurveV1Schema = ReadonlyStrictObject({
+  variantId: text,
+  weekday: weekdaySchema,
+  /** The days of this weekday in the curve window with a piece sold and no period off sale. */
+  days: NonNegativeInteger,
+  /** The pieces sold on those days. */
+  soldPieces: NonNegativeInteger,
+  /** The pieces sold in each local half hour of those days. */
+  halfHourPieces: halfHourCountsSchema,
+});
+export type CommerceProductCurveV1 = Static<typeof productCurveV1Schema>;
 
 const commerceSellOutReportV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.sell-out-report.v1"),
@@ -76,6 +102,12 @@ const commerceSellOutReportV1Schema = ReadonlyStrictObject({
   /** The orders that name no location and have no fulfillment. */
   ordersWithoutLocation: NonNegativeInteger,
   orderCurves: ImmutableArray(orderCurveV1Schema),
+  /**
+   * One curve for each variant and weekday with a day that counts. Only a
+   * read with `productCurves=1` gives the key, and an engine before Plan 106
+   * D6 never gives it.
+   */
+  productCurves: Type.Optional(ImmutableArray(productCurveV1Schema)),
   days: ImmutableArray(sellOutDayV1Schema),
 });
 export type CommerceSellOutReportV1 = Static<

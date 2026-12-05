@@ -721,6 +721,7 @@ export {
 } from "@kiji-kinetics/commerce-contracts/records/api-sku-demand-timeline";
 export {
   type CommerceOrderCurveV1,
+  type CommerceProductCurveV1,
   type CommerceSellOutDayV1,
   type CommerceSellOutPeriodV1,
   type CommerceSellOutReportV1,
