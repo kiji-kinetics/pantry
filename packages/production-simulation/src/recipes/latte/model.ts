@@ -1,9 +1,14 @@
 import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-physics";
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 
 export type LatteProcessCheck =
-  | "none"
-  | "overheated-milk"
-  | "low-steam-pressure";
+  "none" | "overheated-milk" | "low-steam-pressure";
 
 export type LatteRecipeConfig = Readonly<{
   revision: 1;
@@ -99,7 +104,12 @@ export type LatteTimelineStage = Readonly<{
 
 export function latteTimelineStages(): readonly LatteTimelineStage[] {
   return [
-    { id: "espresso", label: "1 · Place cup & 9-bar shot", startS: 0, endS: 20 },
+    {
+      id: "espresso",
+      label: "1 · Place cup & 9-bar shot",
+      startS: 0,
+      endS: 20,
+    },
     {
       id: "stretch",
       label: "2 · Pitcher grasp & steam stretch",
@@ -127,27 +137,6 @@ export function latteTimelineStages(): readonly LatteTimelineStage[] {
   ];
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic thermodynamic & kinematic simulation engine for the FAIRINO FR10
  * Caffe Latte station (9-bar espresso extraction + 1.35-bar steam wand aeration
@@ -155,6 +144,9 @@ function lerpVec3(
  */
 export class LatteSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<LatteSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
   private milkTempC = 4.0;
   private pitcherMilkG: number;
@@ -176,19 +168,12 @@ export class LatteSimulationEngine {
   }
 
   stepBatch(steps: number): readonly LatteSample[] {
-    const out: LatteSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.advanceOneStep();
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
   }
 
-  private advanceOneStep(): LatteSample {
-    const t = this.stepCount * this.dt;
-    return this.computeSample(t);
+  private sampleAt(step: number): LatteSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): LatteSample {
@@ -213,7 +198,8 @@ export class LatteSimulationEngine {
       : [-0.12, -0.3, 0.27];
 
     let phase: LattePhase = "place-cup";
-    let stage = "Prepared station · porcelain latte bowl & chilled milk pitcher";
+    let stage =
+      "Prepared station · porcelain latte bowl & chilled milk pitcher";
     let brewPressureBar = 0;
     let shotElapsedS = 0;
     const shotDurationS = 16;
@@ -270,7 +256,8 @@ export class LatteSimulationEngine {
             : 9.0;
       this.cupEspressoG = clamp((shotElapsedS / shotDurationS) * 36.0, 0, 36.0);
       this.cupTempC = lerp(22.0, 64.0, shotElapsedS / shotDurationS);
-      coffeeBoilerC = 93.0 - Math.sin((shotElapsedS / shotDurationS) * Math.PI) * 0.45;
+      coffeeBoilerC =
+        93.0 - Math.sin((shotElapsedS / shotDurationS) * Math.PI) * 0.45;
 
       if (shotElapsedS < 0.6) {
         const u = smoothstep(shotElapsedS / 0.6);
@@ -327,7 +314,11 @@ export class LatteSimulationEngine {
         pitcherPosZUp = lerpVec3(rinserPitcherZUp, wandSteamZUp, u);
         pitcherTiltRad = lerp(0, 0.14, u);
         wandAngleDeg = lerp(0, 22, u);
-        toolZUp = [pitcherPosZUp[0] - 0.02, pitcherPosZUp[1] - 0.03, pitcherPosZUp[2] + 0.01];
+        toolZUp = [
+          pitcherPosZUp[0] - 0.02,
+          pitcherPosZUp[1] - 0.03,
+          pitcherPosZUp[2] + 0.01,
+        ];
         fingerOpeningM = 0.025;
         holding = "pitcher";
         stage = "Submerging right steam wand tip below chilled milk meniscus";
@@ -382,7 +373,8 @@ export class LatteSimulationEngine {
       cupPosZUp = coasterCupZUp;
       const rollProgress = clamp((t - 31.0) / 10.0, 0, 1);
       steamValveOpen = rollProgress < 0.88;
-      wandAngleDeg = rollProgress < 0.88 ? 22 : lerp(22, 0, (rollProgress - 0.88) / 0.12);
+      wandAngleDeg =
+        rollProgress < 0.88 ? 22 : lerp(22, 0, (rollProgress - 0.88) / 0.12);
 
       pitcherPosZUp = [
         wandSteamZUp[0],
@@ -409,7 +401,9 @@ export class LatteSimulationEngine {
       this.milkTempC = lerp(startRollC, finalTargetC, smoothstep(rollProgress));
       this.peakMilkTempC = Math.max(this.peakMilkTempC, this.milkTempC);
       this.condensedSteamG = 4.2 + rollProgress * 5.4;
-      this.vortexRadPerS = steamValveOpen ? 16.5 : lerp(16.5, 4.0, (rollProgress - 0.88) / 0.12);
+      this.vortexRadPerS = steamValveOpen
+        ? 16.5
+        : lerp(16.5, 4.0, (rollProgress - 0.88) / 0.12);
 
       if (this.recipe.check === "low-steam-pressure" && rollProgress > 0.72) {
         phase = "failed";
@@ -451,7 +445,8 @@ export class LatteSimulationEngine {
         pitcherTiltRad = lerp(0.18, 0.52, u);
         pouringRateGS = 0;
         this.vortexRadPerS = lerp(5.0, 2.0, u);
-        stage = "Swirling microfoam & positioning pitcher spout over espresso crema";
+        stage =
+          "Swirling microfoam & positioning pitcher spout over espresso crema";
       } else if (pourWindow < 0.54) {
         // High canvas pour: sink steamed milk beneath the golden crema.
         const u = clamp((pourWindow - 0.18) / 0.36, 0, 1);
@@ -530,9 +525,7 @@ export class LatteSimulationEngine {
         rinserPitcherZUp[2] + 0.01,
       ];
       const homeParkZUp: readonly [number, number, number] = [
-        -0.28,
-        -0.37,
-        0.28,
+        -0.28, -0.37, 0.28,
       ];
 
       if (rawU <= 0.56) {

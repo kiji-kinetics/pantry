@@ -78,7 +78,7 @@ const MESSAGES = defineMessages({
     completed: "Financier batter homogenized and ready for mould depositing.",
     summary: (cavities: number) =>
       ` Financier batter · ${cavities} cavities @ 25 g`,
-    balance: "Measured Financier batter mass & thermal balance",
+    balance: "Modelled Financier batter mass & thermal balance",
     dryBlend: "Tant-pour-tant dry blend",
     whites: "Tempered egg whites & vanilla",
     butter: "Browned butter (beurre noisette)",
@@ -129,7 +129,7 @@ const MESSAGES = defineMessages({
       `${g} g ${tared ? "（風袋引き済み）" : "（確認中）"}`,
     completed: "フィナンシェ生地が均一になり、型に充填できます。",
     summary: (cavities) => ` フィナンシェ生地 · 1穴 25 g で ${cavities}穴分`,
-    balance: "フィナンシェ生地の重さと温度の記録",
+    balance: "フィナンシェ生地の重さと温度のモデル値",
     dryBlend: "タンプルタンの粉",
     whites: "温度を戻した卵白とバニラ",
     butter: "焦がしバター（ブール・ノワゼット）",

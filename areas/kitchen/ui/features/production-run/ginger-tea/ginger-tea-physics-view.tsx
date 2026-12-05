@@ -109,7 +109,7 @@ const MESSAGES = defineMessages({
     cups: (servings: number) => `${servings} cups`,
     open: " (",
     servedAt: (tempC: string) => `) served at ${tempC} °C`,
-    balance: "Measured Ginger Tea mass, pan custody & thermal balance",
+    balance: "Modelled Ginger Tea mass, pan custody & thermal balance",
     procedure: "Workflow procedure",
     milkProcedure:
       "Two-Pan Ginger Milk Tea (pan-a simmer → pan-b strain & 75–80 °C milk finish)",
@@ -180,7 +180,7 @@ const MESSAGES = defineMessages({
     cups: (servings) => `${servings}杯`,
     open: "（",
     servedAt: (tempC) => `）を ${tempC} °C で提供`,
-    balance: "ジンジャーティーの重さ、鍋の受け渡し、温度の記録",
+    balance: "ジンジャーティーの重さ、鍋の受け渡し、温度のモデル値",
     procedure: "ワークフローの手順",
     milkProcedure:
       "2つの鍋のジンジャーミルクティー（鍋A で煮出し → 鍋B にこして 75〜80 °C でミルク仕上げ）",

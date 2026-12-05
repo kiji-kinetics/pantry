@@ -1,14 +1,16 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 export type GingerTeaWorkflowMode = "black-tea" | "two-pan-milk-tea";
 export type GingerTeaHobModel =
-  | "maruzen"
-  | "vollrath"
-  | "panasonic-kz-ck1402"
-  | "rinnai-rsb-150pj";
+  "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type GingerTeaLeaf = "assam" | "ctc";
 export type GingerTeaCheck =
-  | "none"
-  | "late-straining-hold"
-  | "dropped-pan-recovery";
+  "none" | "late-straining-hold" | "dropped-pan-recovery";
 
 export type GingerTeaCobotRecipeConfig = Readonly<{
   mode: GingerTeaWorkflowMode;
@@ -207,27 +209,6 @@ export function gingerTeaTimelineStages(
   ];
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic mass-balance, deadline, and kinematic simulation engine for
  * Plan 61C (Ginger Black Tea) and Plan 61D (Two-Pan Ginger Milk Tea):
@@ -241,6 +222,9 @@ function lerpVec3(
  */
 export class GingerTeaSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<GingerTeaCobotSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
 
   constructor(private readonly recipe: GingerTeaCobotRecipeConfig) {}
@@ -250,19 +234,19 @@ export class GingerTeaSimulationEngine {
   }
 
   stepBatch(steps: number): readonly GingerTeaCobotSample[] {
-    const out: GingerTeaCobotSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): GingerTeaCobotSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): GingerTeaCobotSample {
     // Workcell Z-up station coordinates (Z = 0 is bench top)
-    const sinkBasinZUp: readonly [number, number, number] = [-0.62, -0.18, 0.04];
+    const sinkBasinZUp: readonly [number, number, number] = [
+      -0.62, -0.18, 0.04,
+    ];
     const stagingRackZUp: readonly [number, number, number] = [
       -0.38, -0.36, 0.18,
     ];
@@ -272,17 +256,19 @@ export class GingerTeaSimulationEngine {
     const prepBenchPanAZUp: readonly [number, number, number] = [
       -0.28, -0.16, 0.01,
     ];
-    const scalePanZUp: readonly [number, number, number] = [-0.04, -0.18, 0.125];
-    const hobCenterZUp: readonly [number, number, number] = [0.22, -0.18, 0.106];
+    const scalePanZUp: readonly [number, number, number] = [
+      -0.04, -0.18, 0.125,
+    ];
+    const hobCenterZUp: readonly [number, number, number] = [
+      0.22, -0.18, 0.106,
+    ];
     const heatproofRestZUp: readonly [number, number, number] = [
       0.22, -0.38, 0.015,
     ];
     const receiverStationZUp: readonly [number, number, number] = [
       0.5, -0.2, 0.015,
     ];
-    const strainPourZUp: readonly [number, number, number] = [
-      0.42, -0.2, 0.22,
-    ];
+    const strainPourZUp: readonly [number, number, number] = [0.42, -0.2, 0.22];
     const serviceCupsPourZUp: readonly [number, number, number] = [
       0.58, -0.38, 0.16,
     ];
@@ -392,7 +378,11 @@ export class GingerTeaSimulationEngine {
         if (this.recipe.check === "dropped-pan-recovery") {
           if (sub < 0.45) {
             const p = sub / 0.45;
-            trayPosZUp = lerpVec3(stagingRackZUp, stagingDropFaultZUp, smoothstep(p));
+            trayPosZUp = lerpVec3(
+              stagingRackZUp,
+              stagingDropFaultZUp,
+              smoothstep(p),
+            );
             panBPosZUp = trayPosZUp;
             insertSeated = p < 0.75;
             panBTiltRad = p >= 0.75 ? 0.38 : 0;
@@ -408,7 +398,11 @@ export class GingerTeaSimulationEngine {
             panBTiltRad = p < 0.3 ? lerp(0.38, 0, p / 0.3) : 0;
             trayPosZUp =
               p < 0.3
-                ? lerpVec3(stagingDropFaultZUp, sinkBasinZUp, smoothstep(p / 0.3))
+                ? lerpVec3(
+                    stagingDropFaultZUp,
+                    sinkBasinZUp,
+                    smoothstep(p / 0.3),
+                  )
                 : lerpVec3(
                     stagingRackZUp,
                     receiverStationZUp,
@@ -623,7 +617,9 @@ export class GingerTeaSimulationEngine {
         // Wash pan-a at sink, heat 300 g cup-preheat water, move pan-b to hob and heat with 180 g milk + 25 g sugar along 55 -> 68 -> 78 °C
         tapActive = u < 0.35;
         dirtyPanInSink = u < 0.3;
-        cupPreheatWaterG = Number((300 * smoothstep(Math.min(1, u / 0.5))).toFixed(0));
+        cupPreheatWaterG = Number(
+          (300 * smoothstep(Math.min(1, u / 0.5))).toFixed(0),
+        );
         cupsPreheated = u >= 0.55;
         panAPosZUp = sinkBasinZUp;
 

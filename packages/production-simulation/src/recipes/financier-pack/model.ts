@@ -1,3 +1,10 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 export type FinancierPackLoadPreset = "single-load-8" | "two-accepted-16";
 export type FinancierBoxStyle = "patisserie-8" | "atelier-15";
 export type FinancierPackCheck = "none" | "warm-demould" | "underweight-box";
@@ -131,33 +138,15 @@ export function financierPackTimelineStages(): readonly FinancierPackTimelineSta
   ];
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
  * for Tier 2 · Financier Cooling, Demoulding & Gift-Box Packing.
  */
 export class FinancierPackSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<FinancierPackSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
 
   constructor(private readonly recipe: FinancierPackRecipeConfig) {}
@@ -167,47 +156,29 @@ export class FinancierPackSimulationEngine {
   }
 
   stepBatch(steps: number): readonly FinancierPackSample[] {
-    const out: FinancierPackSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): FinancierPackSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): FinancierPackSample {
     // Z-up coordinates on the stainless patisserie packing table (Z = 0 is bench top)
     // Wire cooling grid with Matsunaga 8P mould on left: [-0.46, -0.14, 0.032]
     const gridMouldZUp: readonly [number, number, number] = [
-      -0.46,
-      -0.14,
-      0.036,
+      -0.46, -0.14, 0.036,
     ];
     // Manual-care wash tray in rear-left: [-0.52, 0.22, 0.028]
-    const washTrayZUp: readonly [number, number, number] = [
-      -0.52,
-      0.22,
-      0.028,
-    ];
+    const washTrayZUp: readonly [number, number, number] = [-0.52, 0.22, 0.028];
     // Crumb inspection plate at front-center: [-0.06, -0.22, 0.018]
     const crumbPlateZUp: readonly [number, number, number] = [
-      -0.06,
-      -0.22,
-      0.018,
+      -0.06, -0.22, 0.018,
     ];
     // Ohaus Ranger 3000 check-weighing & gift-box packing scale on right: [0.36, -0.14, 0.118]
-    const scalePanZUp: readonly [number, number, number] = [
-      0.36,
-      -0.14,
-      0.118,
-    ];
-    const homeParkZUp: readonly [number, number, number] = [
-      -0.12,
-      0.12,
-      0.38,
-    ];
+    const scalePanZUp: readonly [number, number, number] = [0.36, -0.14, 0.118];
+    const homeParkZUp: readonly [number, number, number] = [-0.12, 0.12, 0.38];
 
     const pieceMassG = 23.5;
     const isTwoLoad = this.recipe.loadPreset === "two-accepted-16";
@@ -276,7 +247,11 @@ export class FinancierPackSimulationEngine {
       if (t < 4.5) {
         // Approach Matsunaga 8P mould after 2–3 min in-mould set
         const u = smoothstep(t / 4.5);
-        toolZUp = lerpVec3(homeParkZUp, [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.055], u);
+        toolZUp = lerpVec3(
+          homeParkZUp,
+          [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.055],
+          u,
+        );
         fingerOpeningM = lerp(0.03, 0.018, u);
         stage = `2–3 min in-mould cooling on wire grid (core ${coreTempC.toFixed(1)} °C) · FR10 gripping Matsunaga 8P flange`;
       } else if (t < 9.5) {
@@ -312,7 +287,11 @@ export class FinancierPackSimulationEngine {
           washTrayZUp,
           u,
         );
-        mouldPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.08];
+        mouldPosZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(u * Math.PI) * 0.08,
+        ];
         mouldInWashTray = u >= 0.85;
         toolZUp = [mouldPosZUp[0], mouldPosZUp[1], mouldPosZUp[2] + 0.05];
         stage = `Demould complete · staging ${mouldsReleasedToWash} × Matsunaga 8P mould in manual-care wash basin for reuse`;
@@ -335,7 +314,11 @@ export class FinancierPackSimulationEngine {
         holding = "crumb-piece";
         fingerOpeningM = 0.016;
         const base = lerpVec3(gridMouldZUp, scalePanZUp, u);
-        samplePosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.09];
+        samplePosZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(u * Math.PI) * 0.09,
+        ];
         toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
         gridPiecesRemaining = demouldedPieces - 1;
         stage =
@@ -358,7 +341,11 @@ export class FinancierPackSimulationEngine {
           const s = smoothstep((u - 0.55) / 0.45);
           holding = "crumb-piece";
           const base = lerpVec3(scalePanZUp, crumbPlateZUp, s);
-          samplePosZUp = [base[0], base[1], base[2] + Math.sin(s * Math.PI) * 0.06];
+          samplePosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(s * Math.PI) * 0.06,
+          ];
           toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
           stage =
             "Moving 23.5 g verification piece to inspection plate for 10-minute internal crumb check";
@@ -477,11 +464,7 @@ export class FinancierPackSimulationEngine {
         lidClosedProgress = u;
         holding = "box-lid";
         fingerOpeningM = 0.022;
-        const lidStart: readonly [number, number, number] = [
-          0.36,
-          0.18,
-          0.16,
-        ];
+        const lidStart: readonly [number, number, number] = [0.36, 0.18, 0.16];
         const lidEnd: readonly [number, number, number] = [
           scalePanZUp[0],
           scalePanZUp[1],

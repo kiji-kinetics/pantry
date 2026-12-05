@@ -1,13 +1,15 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 export type BlackSesameHobModel =
-  | "maruzen"
-  | "vollrath"
-  | "panasonic-kz-ck1402"
-  | "rinnai-rsb-150pj";
+  "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type BlackSesameRoastMode = "skip" | "refresh";
 export type BlackSesameCheck =
-  | "none"
-  | "overweight-unreconciled"
-  | "enclosure-interlock";
+  "none" | "overweight-unreconciled" | "enclosure-interlock";
 
 export type BlackSesameCobotRecipeConfig = Readonly<{
   hob: BlackSesameHobModel;
@@ -179,27 +181,6 @@ export function blackSesameTimelineStages(): readonly BlackSesameTimelineStage[]
   ];
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic mass-balance, thermal, and kinematic simulation engine for the
  * Plan 61B Black Sesame Milk 3D Cobot workcell:
@@ -215,6 +196,9 @@ function lerpVec3(
  */
 export class BlackSesameCobotSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<BlackSesameCobotSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
   private grinderBladeRad = 0;
   private blenderBladeRad = 0;
@@ -227,14 +211,12 @@ export class BlackSesameCobotSimulationEngine {
   }
 
   stepBatch(steps: number): readonly BlackSesameCobotSample[] {
-    const out: BlackSesameCobotSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): BlackSesameCobotSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): BlackSesameCobotSample {
@@ -271,8 +253,7 @@ export class BlackSesameCobotSimulationEngine {
     const evapTargetG = 12.0;
     const residueAndSpillG = 10.0;
     const cookedSlurryG = rawSlurryG - evapTargetG;
-    const blendedPreTopUpG =
-      sesameTotalG + cookedSlurryG - residueAndSpillG; // 220 + 530 - 10 = 740 g
+    const blendedPreTopUpG = sesameTotalG + cookedSlurryG - residueAndSpillG; // 220 + 530 - 10 = 740 g
     const targetStandardG = 760.0;
     const waterTopUpTargetG = Math.max(0, targetStandardG - blendedPreTopUpG); // 20 g
     const concentratePerDrinkG = this.recipe.concentratePerDrinkG;
@@ -354,7 +335,8 @@ export class BlackSesameCobotSimulationEngine {
       const pulsing = loadU > 0.15 && loadU < 0.85;
       coverSeated = pulsing;
       grinderRpm = pulsing ? 18500 : 0;
-      this.grinderBladeRad += ((grinderRpm * 2 * Math.PI) / 60) * this.dt * 0.08;
+      this.grinderBladeRad +=
+        ((grinderRpm * 2 * Math.PI) / 60) * this.dt * 0.08;
       sesameGroundG = Number((sesameTotalG * u).toFixed(1));
 
       // Concurrent induction pre-warm on slurry pan
@@ -369,7 +351,11 @@ export class BlackSesameCobotSimulationEngine {
               : 1.2;
       slurryTempC = lerp(24.0, 68.0, u);
 
-      toolZUp = lerpVec3(homeParkZUp, grinderZUp, smoothstep(Math.min(1, t / 2.5)));
+      toolZUp = lerpVec3(
+        homeParkZUp,
+        grinderZUp,
+        smoothstep(Math.min(1, t / 2.5)),
+      );
       fingerOpeningM = pulsing ? 0.018 : 0.028;
       holding = "grinder-bowl";
       const roastNote =
@@ -408,8 +394,13 @@ export class BlackSesameCobotSimulationEngine {
         slurryTempC = lerp(96.0, 88.0, sub);
         enclosureDoorAngleRad = 1.83;
         holding = "slurry-pan";
-        panPosZUp = lerpVec3(hobPanZUp, blenderPourZUp, smoothstep(Math.min(1, sub * 1.4)));
-        panTiltRad = sub > 0.25 ? lerp(0, 0.92, smoothstep((sub - 0.25) / 0.75)) : 0;
+        panPosZUp = lerpVec3(
+          hobPanZUp,
+          blenderPourZUp,
+          smoothstep(Math.min(1, sub * 1.4)),
+        );
+        panTiltRad =
+          sub > 0.25 ? lerp(0, 0.92, smoothstep((sub - 0.25) / 0.75)) : 0;
         const pouredSlurryG =
           sub > 0.25
             ? (cookedSlurryG - residueAndSpillG) *
@@ -456,9 +447,17 @@ export class BlackSesameCobotSimulationEngine {
       } else {
         const sub = (u - 0.55) / 0.45;
         homogenization = 1.0;
-        enclosureDoorAngleRad = lerp(0, 1.83, smoothstep(Math.min(1, sub * 2.0)));
+        enclosureDoorAngleRad = lerp(
+          0,
+          1.83,
+          smoothstep(Math.min(1, sub * 2.0)),
+        );
         holding = "vitamix-container";
-        toolZUp = lerpVec3(blenderPourZUp, scalePanZUp, smoothstep(Math.min(1, sub * 1.4)));
+        toolZUp = lerpVec3(
+          blenderPourZUp,
+          scalePanZUp,
+          smoothstep(Math.min(1, sub * 1.4)),
+        );
 
         if (this.recipe.check === "overweight-unreconciled") {
           waterTopUpG = 28.0;
@@ -475,8 +474,12 @@ export class BlackSesameCobotSimulationEngine {
             stage = `Weighing concentrate on Ohaus Ranger 3000 (${displayedG.toFixed(1)} g > 760.0 g limit)`;
           }
         } else {
-          waterTopUpG = Number((waterTopUpTargetG * smoothstep(sub)).toFixed(1));
-          standardizedMassG = Number((blendedPreTopUpG + waterTopUpG).toFixed(1));
+          waterTopUpG = Number(
+            (waterTopUpTargetG * smoothstep(sub)).toFixed(1),
+          );
+          standardizedMassG = Number(
+            (blendedPreTopUpG + waterTopUpG).toFixed(1),
+          );
           displayedG = standardizedMassG;
           panDeflectionM = 0.0002 + (displayedG / 1000) * 0.0022;
           containerMassG = standardizedMassG;
@@ -501,7 +504,10 @@ export class BlackSesameCobotSimulationEngine {
         const sub = u / 0.35;
         bottleAMassG = Number((380 * smoothstep(sub)).toFixed(1));
         bottleBMassG = Number((380 * smoothstep(sub)).toFixed(1));
-        containerMassG = Math.max(0, targetStandardG - bottleAMassG - bottleBMassG);
+        containerMassG = Math.max(
+          0,
+          targetStandardG - bottleAMassG - bottleBMassG,
+        );
         rightDoorAngleRad = lerp(0, 1.48, smoothstep(sub));
         toolZUp = lerpVec3(scalePanZUp, coldStagingZUp, smoothstep(sub));
         holding = "cold-carrier";
@@ -512,11 +518,19 @@ export class BlackSesameCobotSimulationEngine {
         bottleBMassG = 380;
         containerMassG = 0;
         holding = sub < 0.85 ? "cold-carrier" : "none";
-        carrierPosZUp = lerpVec3(coldStagingZUp, hoshizakiShelfZUp, smoothstep(Math.min(1, sub * 1.15)));
+        carrierPosZUp = lerpVec3(
+          coldStagingZUp,
+          hoshizakiShelfZUp,
+          smoothstep(Math.min(1, sub * 1.15)),
+        );
         toolZUp =
           sub < 0.85
             ? carrierPosZUp
-            : lerpVec3(hoshizakiShelfZUp, severinJugHomeZUp, smoothstep((sub - 0.85) / 0.15));
+            : lerpVec3(
+                hoshizakiShelfZUp,
+                severinJugHomeZUp,
+                smoothstep((sub - 0.85) / 0.15),
+              );
         rightDoorAngleRad =
           sub < 0.82 ? 1.48 : lerp(1.48, 0, smoothstep((sub - 0.82) / 0.18));
         storedInRefrigerator = sub >= 0.8;
@@ -536,7 +550,9 @@ export class BlackSesameCobotSimulationEngine {
       storedInRefrigerator = true;
 
       const doseProgress = smoothstep(Math.min(1, u / 0.3));
-      concentrateDosedG = Number((concentratePerDrinkG * doseProgress).toFixed(1));
+      concentrateDosedG = Number(
+        (concentratePerDrinkG * doseProgress).toFixed(1),
+      );
       milkDosedG = Number((milkPerDrinkG * doseProgress).toFixed(1));
       bottleAMassG = Number((380 - concentrateDosedG).toFixed(1));
       bottleBMassG = 380;

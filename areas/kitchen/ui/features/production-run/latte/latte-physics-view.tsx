@@ -74,7 +74,7 @@ const MESSAGES = defineMessages({
       ` Caffe Latte served · ${totalG} g at ${tempC} °C`,
     scenario: (espressoG: number, milkG: number, milkC: number) =>
       `FAIRINO FR10 Cobot operating the dual-boiler espresso and steam station: ${espressoG} g 9-bar double espresso base, ${milkG} g chilled milk steamed to ${milkC} °C with whirlpool microfoam texturing, and a free-pour Rosetta latte art finish.`,
-    balance: "Measured latte mass & thermal balance",
+    balance: "Modelled latte mass & thermal balance",
     espressoBase: "Espresso base (9 bar)",
     steamedMilk: "Steamed microfoam milk",
     totalYield: "Total Caffe Latte yield",
@@ -116,7 +116,7 @@ const MESSAGES = defineMessages({
       `杯のカフェラテを提供 · ${totalG} g · ${tempC} °C`,
     scenario: (espressoG, milkG, milkC) =>
       `FAIRINO FR10 協働ロボットがダブルボイラーのエスプレッソとスチームのステーションを操作します。9 bar のダブルエスプレッソ ${espressoG} g に、冷たいミルク ${milkG} g を ${milkC} °C までスチーミングして渦でマイクロフォームを作り、フリーポアのロゼッタで仕上げます。`,
-    balance: "ラテの重さと温度の記録",
+    balance: "ラテの重さと温度のモデル値",
     espressoBase: "エスプレッソ（9 bar）",
     steamedMilk: "スチーミングしたマイクロフォームのミルク",
     totalYield: "カフェラテの合計の出来高",

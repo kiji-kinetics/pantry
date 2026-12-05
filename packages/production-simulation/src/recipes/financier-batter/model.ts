@@ -1,13 +1,14 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 export type FinancierHobModel =
-  | "maruzen"
-  | "vollrath"
-  | "panasonic-kz-ck1402"
-  | "rinnai-rsb-150pj";
+  "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type FinancierMixerTool = "beater" | "whip";
-export type FinancierBatterCheck =
-  | "none"
-  | "burnt-butter"
-  | "guard-interlock";
+export type FinancierBatterCheck = "none" | "burnt-butter" | "guard-interlock";
 
 export type FinancierBatterRecipeConfig = Readonly<{
   hob: FinancierHobModel;
@@ -160,27 +161,6 @@ export function financierBatterTimelineStages(): readonly FinancierBatterTimelin
   ];
 }
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
  * for the FAIRINO FR10 Financier Batter prep workcell (Ohaus Ranger 3000 weighing,
@@ -189,6 +169,9 @@ function lerpVec3(
  */
 export class FinancierBatterSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<FinancierBatterSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
   private orbitAngleRad = 0;
   private spinAngleRad = 0;
@@ -201,19 +184,19 @@ export class FinancierBatterSimulationEngine {
   }
 
   stepBatch(steps: number): readonly FinancierBatterSample[] {
-    const out: FinancierBatterSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): FinancierBatterSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): FinancierBatterSample {
     // Workcell Z-up station coordinates on the 0.902 m stainless prep table (Z = 0 is table top)
-    const scalePanZUp: readonly [number, number, number] = [-0.42, -0.16, 0.125];
+    const scalePanZUp: readonly [number, number, number] = [
+      -0.42, -0.16, 0.125,
+    ];
     const scaleTareBtnZUp: readonly [number, number, number] = [
       -0.33, -0.31, 0.075,
     ];
@@ -227,9 +210,7 @@ export class FinancierBatterSimulationEngine {
       0.26, -0.32, 0.45,
     ];
     const liftLeverZUp: readonly [number, number, number] = [0.51, -0.05, 0.49];
-    const homeParkZUp: readonly [number, number, number] = [
-      -0.22, 0.08, 0.38,
-    ];
+    const homeParkZUp: readonly [number, number, number] = [-0.22, 0.08, 0.38];
 
     const rawButterG = this.recipe.butterG;
     const targetEvapG = Number((rawButterG * (22 / 180)).toFixed(1));
@@ -350,7 +331,7 @@ export class FinancierBatterSimulationEngine {
           stage = reason;
           outcome = { kind: "failed", reason };
         } else {
-          stage = `Hazelnut Maillard peak reached (${butterTempC.toFixed(1)} °C · ${ (rawButterG - evaporatedG).toFixed(0)} g amber beurre noisette)`;
+          stage = `Hazelnut Maillard peak reached (${butterTempC.toFixed(1)} °C · ${(rawButterG - evaporatedG).toFixed(0)} g amber beurre noisette)`;
         }
       }
     } else if (t < 28.0) {
@@ -395,9 +376,14 @@ export class FinancierBatterSimulationEngine {
           dryRemainingG = 0;
           dryVesselOnScale = retU > 0.9;
           holding = retU < 0.85 ? "dry-vessel" : "none";
-          stage = "Dry blend charged (395 g) · returning stainless vessel to scale";
+          stage =
+            "Dry blend charged (395 g) · returning stainless vessel to scale";
         }
-        toolZUp = [dryPosZUp[0] - 0.03, dryPosZUp[1] - 0.02, dryPosZUp[2] + 0.02];
+        toolZUp = [
+          dryPosZUp[0] - 0.03,
+          dryPosZUp[1] - 0.02,
+          dryPosZUp[2] + 0.02,
+        ];
       } else {
         // 21..28 s: Grasp 181 g egg-whites vessel, pour into Hobart bowl, return vessel
         dryVesselOnScale = true;
@@ -411,9 +397,14 @@ export class FinancierBatterSimulationEngine {
         if (wT < 1.8) {
           const u = smoothstep(wT / 1.8);
           const base = lerpVec3(whitesRestZUp, bowlPourZUp, u);
-          whitesPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.07];
+          whitesPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(u * Math.PI) * 0.07,
+          ];
           whitesTiltRad = lerp(0, 0.45, u);
-          stage = "FR10 transferring 181 g tempered egg whites & vanilla to Hobart HL200";
+          stage =
+            "FR10 transferring 181 g tempered egg whites & vanilla to Hobart HL200";
         } else if (wT < 5.0) {
           const pourU = clamp((wT - 1.8) / 3.2, 0, 1);
           whitesPosZUp = bowlPourZUp;
@@ -472,7 +463,11 @@ export class FinancierBatterSimulationEngine {
         this.spinAngleRad = -4 * this.orbitAngleRad;
         emulsification = lerp(0.05, 0.52, clamp(runT / 9.6, 0, 1));
         batterTempC = 23.5;
-        toolZUp = lerpVec3(liftLeverZUp, [-0.08, -0.32, 0.28], smoothstep(clamp(runT / 2.5, 0, 1)));
+        toolZUp = lerpVec3(
+          liftLeverZUp,
+          [-0.08, -0.32, 0.28],
+          smoothstep(clamp(runT / 2.5, 0, 1)),
+        );
         fingerOpeningM = 0.03;
 
         if (this.recipe.check === "guard-interlock" && runT > 4.8) {

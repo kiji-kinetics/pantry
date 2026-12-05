@@ -320,6 +320,26 @@
       }
     },
     {
+      "id": "recipe-model-ends",
+      "file": "scripts/production-simulation/verify-recipe-model-ends-journey.mjs",
+      "tier": "fast",
+      "backend": "none",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "tsx",
+        "args": [
+          "{out}"
+        ]
+      },
+      "dir": "recipe-model-ends",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 40,
+        "date": "2026-12-06",
+        "commit": "0893a193d"
+      }
+    },
+    {
       "id": "schedule-layout",
       "file": "scripts/production-simulation/verify-schedule-layout-journey.mjs",
       "tier": "fast",

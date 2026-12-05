@@ -1,3 +1,10 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+} from "../recipe-playback";
 export type FinancierBakeMode = "convection" | "conventional";
 export type FinancierMouldCount = 1 | 2 | 3;
 export type FinancierRackSlot = 2 | 3 | 4;
@@ -9,9 +16,7 @@ export type FinancierBakeCheck =
   | "over-baked";
 
 export type FinancierHandoffRecoveryPreset =
-  | "nominal-handoff"
-  | "carrier-slip-recovery"
-  | "cell-2-restage-recovery";
+  "nominal-handoff" | "carrier-slip-recovery" | "cell-2-restage-recovery";
 
 export type FinancierHandoffRecovery = Readonly<{
   preset: FinancierHandoffRecoveryPreset;
@@ -20,9 +25,7 @@ export type FinancierHandoffRecovery = Readonly<{
   holdReleaseSeconds: number;
   coolingBufferMin: number;
   cellRoute:
-    | "cold-cell-1-direct"
-    | "cold-cell-1-reseat"
-    | "cold-cell-1-to-2-failover";
+    "cold-cell-1-direct" | "cold-cell-1-reseat" | "cold-cell-1-to-2-failover";
   summary: string;
 }>;
 
@@ -215,33 +218,15 @@ export const RACK_SLOT_HEIGHT_M: Readonly<Record<FinancierRackSlot, number>> = {
   4: 0.445,
 };
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-}
-
 /**
  * Deterministic thermodynamic, mass-balance, and kinematic simulation engine
  * for Tier 2 · Financier Bake · Mould Depositing & Maruzen MBCO-5E Oven.
  */
 export class FinancierBakeSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<FinancierBakeSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
   private peakOvenTempC = 170;
 
@@ -254,14 +239,12 @@ export class FinancierBakeSimulationEngine {
   }
 
   stepBatch(steps: number): readonly FinancierBakeSample[] {
-    const out: FinancierBakeSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): FinancierBakeSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): FinancierBakeSample {
@@ -270,15 +253,11 @@ export class FinancierBakeSimulationEngine {
     // Workcell Z-up coordinates on the stainless patisserie bench (Z = 0 is bench top)
     // Ohaus Ranger 3000 scale on left: [-0.58, -0.18, 0.118]
     const scaleMouldZUp: readonly [number, number, number] = [
-      -0.58,
-      -0.18,
-      0.118,
+      -0.58, -0.18, 0.118,
     ];
     // 600x400 mm carrier tray on cooling/staging wire grid in center-left: [-0.20, -0.18, 0.032]
     const stagingTrayZUp: readonly [number, number, number] = [
-      -0.2,
-      -0.18,
-      0.032,
+      -0.2, -0.18, 0.032,
     ];
     // Maruzen MBCO-5E oven sits at [0.42, 0.04, 0], so its chamber center is at X = +0.32, Y = +0.027
     const ovenFrontEntryZUp: readonly [number, number, number] = [
@@ -292,25 +271,15 @@ export class FinancierBakeSimulationEngine {
       rackZ,
     ];
     const ovenHandleClosedZUp: readonly [number, number, number] = [
-      0.55,
-      -0.4,
-      0.34,
+      0.55, -0.4, 0.34,
     ];
     const ovenHandleOpenZUp: readonly [number, number, number] = [
-      -0.06,
-      -0.68,
-      0.34,
+      -0.06, -0.68, 0.34,
     ];
     const depositorRestZUp: readonly [number, number, number] = [
-      -0.58,
-      0.14,
-      0.16,
+      -0.58, 0.14, 0.16,
     ];
-    const homeParkZUp: readonly [number, number, number] = [
-      -0.38,
-      0.08,
-      0.38,
-    ];
+    const homeParkZUp: readonly [number, number, number] = [-0.38, 0.08, 0.38];
 
     const totalCavities = this.recipe.mouldCount * 8;
     const portionG = this.recipe.portionG;
@@ -358,11 +327,7 @@ export class FinancierBakeSimulationEngine {
     const wristPitchRad = Math.PI * 0.46;
     let fingerOpeningM = 0.028;
     let holding:
-      | "depositor"
-      | "mould"
-      | "carrier-tray"
-      | "oven-handle"
-      | "none" = "none";
+      "depositor" | "mould" | "carrier-tray" | "oven-handle" | "none" = "none";
     let outcome: FinancierBakeOutcome | null = null;
 
     // 8 cavity offsets relative to the 220x300 mm Matsunaga mould center (2 cols along X, 4 rows along Y)
@@ -394,7 +359,11 @@ export class FinancierBakeSimulationEngine {
           scaleMouldZUp[2] + 0.115,
         ];
         nozzlePosZUp = lerpVec3(depositorRestZUp, firstCavity, u);
-        toolZUp = [nozzlePosZUp[0], nozzlePosZUp[1] + 0.03, nozzlePosZUp[2] + 0.06];
+        toolZUp = [
+          nozzlePosZUp[0],
+          nozzlePosZUp[1] + 0.03,
+          nozzlePosZUp[2] + 0.06,
+        ];
         stage = `FR10 positioning piston confectionery funnel over Matsunaga 8P Cavity 1 · Ohaus tared (0.0 g)`;
       } else if (t < 13.2) {
         // Dose all 8 visual cavities sequentially over 12.0 s (1.5 s per cavity)
@@ -426,7 +395,11 @@ export class FinancierBakeSimulationEngine {
           scaleMouldZUp[1] + ny,
           scaleMouldZUp[2] + 0.115,
         ];
-        toolZUp = [nozzlePosZUp[0], nozzlePosZUp[1] + 0.03, nozzlePosZUp[2] + 0.06];
+        toolZUp = [
+          nozzlePosZUp[0],
+          nozzlePosZUp[1] + 0.03,
+          nozzlePosZUp[2] + 0.06,
+        ];
 
         const totalFillProgress =
           cavityFillFractions.reduce((acc, v) => acc + v, 0) / 8;
@@ -434,7 +407,8 @@ export class FinancierBakeSimulationEngine {
         funnelBatterG = initialBatterPoolG - depositedG;
         displayedG = depositedG;
         panDeflectionM = 0.0004 + (depositedG / 600) * 0.0014;
-        pouringRateGS = withinCavity <= 0.78 ? (portionG * this.recipe.mouldCount) / 1.17 : 0;
+        pouringRateGS =
+          withinCavity <= 0.78 ? (portionG * this.recipe.mouldCount) / 1.17 : 0;
 
         stage = `Dosing ${portionG.toFixed(0)} g golden financier batter into Matsunaga cavity ${cIdx + 1} / 8 (78% depth · ${depositedG.toFixed(1)} g / ${targetDepositedG.toFixed(0)} g)`;
       } else {
@@ -452,7 +426,11 @@ export class FinancierBakeSimulationEngine {
             scaleMouldZUp[2] + 0.092,
           ];
           nozzlePosZUp = lerpVec3(lastCavity, depositorRestZUp, u);
-          toolZUp = [nozzlePosZUp[0], nozzlePosZUp[1] + 0.03, nozzlePosZUp[2] + 0.06];
+          toolZUp = [
+            nozzlePosZUp[0],
+            nozzlePosZUp[1] + 0.03,
+            nozzlePosZUp[2] + 0.06,
+          ];
           displayedG = targetDepositedG;
           panDeflectionM = 0.0016;
           stage = `All ${totalCavities} cavities filled (${targetDepositedG.toFixed(1)} g) · parking piston funnel`;
@@ -524,7 +502,11 @@ export class FinancierBakeSimulationEngine {
         if (slideT < 0.45) {
           const u = smoothstep(slideT / 0.45);
           const base = lerpVec3(stagingTrayZUp, ovenFrontEntryZUp, u);
-          trayPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.04];
+          trayPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(u * Math.PI) * 0.04,
+          ];
           stage = `Aligning 600 × 400 mm carrier with Maruzen MBCO-5E Slot ${this.recipe.rackSlot} rails (Z = ${(rackZ * 1000).toFixed(0)} mm)`;
         } else {
           const u = smoothstep((slideT - 0.45) / 0.55);
@@ -532,8 +514,16 @@ export class FinancierBakeSimulationEngine {
           stage = `Sliding Matsunaga 8P carrier into Maruzen MBCO-5E Slot ${this.recipe.rackSlot} (414 mm upright gap · 7 mm side clearance)`;
         }
         mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.006];
-        toolZUp = [trayPosZUp[0] - 0.12, trayPosZUp[1] - 0.24, trayPosZUp[2] + 0.03];
-        chamberTempC = lerp(baseTargetTempC - 8.0, baseTargetTempC - 14.0, slideT);
+        toolZUp = [
+          trayPosZUp[0] - 0.12,
+          trayPosZUp[1] - 0.24,
+          trayPosZUp[2] + 0.03,
+        ];
+        chamberTempC = lerp(
+          baseTargetTempC - 8.0,
+          baseTargetTempC - 14.0,
+          slideT,
+        );
       } else {
         // 25.2..28.0 s: Retract arm and swing Maruzen MBCO-5E door closed
         const u = smoothstep((loadT - 9.2) / 2.8);
@@ -590,7 +580,11 @@ export class FinancierBakeSimulationEngine {
           ? clamp(smoothstep((bakeU - 0.12) / 0.72) * 1.35, 0, 1.35)
           : smoothstep(clamp((bakeU - 0.18) / 0.82, 0, 1));
       evaporatedG = targetEvapG * smoothstep(bakeU);
-      coreTempC = lerp(28.0, this.recipe.check === "over-baked" ? 106.0 : 96.4, smoothstep(bakeU));
+      coreTempC = lerp(
+        28.0,
+        this.recipe.check === "over-baked" ? 106.0 : 96.4,
+        smoothstep(bakeU),
+      );
 
       if (this.recipe.check === "over-baked" && t >= 47.2) {
         phase = "failed";
@@ -672,11 +666,19 @@ export class FinancierBakeSimulationEngine {
         } else {
           const s = smoothstep((u - 0.5) / 0.5);
           const base = lerpVec3(ovenFrontEntryZUp, stagingTrayZUp, s);
-          trayPosZUp = [base[0], base[1], base[2] + Math.sin(s * Math.PI) * 0.04];
+          trayPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(s * Math.PI) * 0.04,
+          ];
           stage = `Extracting ${(targetDepositedG - targetEvapG).toFixed(1)} g baked financiers (${totalCavities} pieces @ 23.5 g) to wire cooling grid`;
         }
         mouldPosZUp = [trayPosZUp[0], trayPosZUp[1], trayPosZUp[2] + 0.006];
-        toolZUp = [trayPosZUp[0] - 0.12, trayPosZUp[1] - 0.24, trayPosZUp[2] + 0.03];
+        toolZUp = [
+          trayPosZUp[0] - 0.12,
+          trayPosZUp[1] - 0.24,
+          trayPosZUp[2] + 0.03,
+        ];
         coreTempC = lerp(96.4, 88.0, u);
         chamberTempC = baseTargetTempC - 12.0;
       } else {
@@ -700,7 +702,9 @@ export class FinancierBakeSimulationEngine {
         const bakedFinanciersG = Number(
           (targetDepositedG - targetEvapG).toFixed(1),
         );
-        const pieceMassG = Number((bakedFinanciersG / totalCavities).toFixed(1));
+        const pieceMassG = Number(
+          (bakedFinanciersG / totalCavities).toFixed(1),
+        );
         const handoffRecovery = buildFinancierHandoffRecovery(
           handoffPresetForBakeCheck(this.recipe.check),
         );

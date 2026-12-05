@@ -85,7 +85,7 @@ const MESSAGES = defineMessages({
     prepared: "Black Sesame Milk workcell prepared at t = 0.00 s.",
     concentrate: " concentrate · ",
     servedAt: (tempC: string) => ` served at ${tempC} °C`,
-    balance: "Measured Black Sesame Milk mass & cold-storage balance",
+    balance: "Modelled Black Sesame Milk mass & cold-storage balance",
     milled: "Waring WSG60 milled black sesame",
     slurry: "Cooked sweet rice-flour slurry",
     slurryText: (steamG: string) =>
@@ -137,7 +137,7 @@ const MESSAGES = defineMessages({
     prepared: "黒ごまミルクのワークセルを t = 0.00 秒で準備しました。",
     concentrate: " 濃縮液 · ",
     servedAt: (tempC) => ` を ${tempC} °C で提供`,
-    balance: "黒ごまミルクの重さと冷蔵の記録",
+    balance: "黒ごまミルクの重さと冷蔵のモデル値",
     milled: "Waring WSG60 で挽いた黒ごま",
     slurry: "炊いた甘い米粉のスラリー",
     slurryText: (steamG) => `530.0 g（蒸発 ${steamG} g + 残り・こぼれ 10.0 g）`,
