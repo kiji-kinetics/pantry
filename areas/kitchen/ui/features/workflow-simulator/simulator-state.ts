@@ -1,4 +1,9 @@
 import {
+  IDLE_ACTIVITY,
+  productionBusy,
+  type ProductionActivityKind,
+} from "./production-activity";
+import {
   IDLE_RUN_JOB,
   runJobActive,
   type RunJob,
@@ -248,6 +253,23 @@ export type BakeryWorkspaceAction =
   | Readonly<{
       kind: "productionSessionChanged";
       patch: Partial<ProductionSession>;
+    }>
+  // Refactor 18, step 6: a session activity starts and ends by its token,
+  // so an older operation cannot end or change a newer one. The end comes
+  // first, then its result, as the guards of the result refuse a busy session.
+  | Readonly<{
+      kind: "productionActivityStarted";
+      activity: Readonly<{ kind: ProductionActivityKind; token: string }>;
+      notice?: string;
+    }>
+  | Readonly<{
+      kind: "productionActivitySettled";
+      token: string;
+      then: BakeryWorkspaceAction | null;
+    }>
+  | Readonly<{
+      kind: "productionActivityCancelled";
+      kinds: readonly ProductionActivityKind[];
     }>
   // A prepared tray edit, applied only to the plan it was prepared from.
   | Readonly<{
@@ -899,11 +921,9 @@ export function applyBakeryWorkspaceAction(
           surfaceEpoch: state.workspace.surfaceEpoch + 1,
           production: {
             ...state.workspace.production,
-            savingDefinition: false,
-            openingDefinition: false,
-            reading: false,
+            activity: IDLE_ACTIVITY,
             identity:
-              state.workspace.production.savingDefinition &&
+              state.workspace.production.activity.kind === "saving" &&
               state.workspace.production.identity.kind === "new"
                 ? {
                     kind: "uncertain",
@@ -955,6 +975,44 @@ export function applyBakeryWorkspaceAction(
         },
       };
     }
+    case "productionActivityStarted":
+      return state.workspace.kind !== "production"
+        ? state
+        : applyBakeryWorkspaceAction(
+            {
+              kind: "productionSessionChanged",
+              patch:
+                action.notice === undefined
+                  ? { activity: action.activity }
+                  : { activity: action.activity, notice: action.notice },
+            },
+            state,
+          );
+    case "productionActivitySettled": {
+      if (!activityHolds(state, action.token)) return state;
+      const idle = applyBakeryWorkspaceAction(
+        {
+          kind: "productionSessionChanged",
+          patch: { activity: IDLE_ACTIVITY },
+        },
+        state,
+      );
+      return action.then === null
+        ? idle
+        : applyBakeryWorkspaceAction(action.then, idle);
+    }
+    case "productionActivityCancelled":
+      return state.workspace.kind === "production" &&
+        state.workspace.production.activity.kind !== "idle" &&
+        action.kinds.includes(state.workspace.production.activity.kind)
+        ? applyBakeryWorkspaceAction(
+            {
+              kind: "productionSessionChanged",
+              patch: { activity: IDLE_ACTIVITY },
+            },
+            state,
+          )
+        : state;
     case "productionSessionChanged": {
       if (state.workspace.kind !== "production") return state;
       const candidate: ProductionSession = {
@@ -1074,7 +1132,7 @@ export function applyBakeryWorkspaceAction(
     case "productionNavigated": {
       if (
         state.workspace.kind !== "production" ||
-        state.workspace.production.reading ||
+        productionBusy(state.workspace.production) ||
         state.workspace.production.data !== action.navigation.from
       )
         return state;
@@ -1121,7 +1179,7 @@ export function applyBakeryWorkspaceAction(
       const session = state.workspace.production;
       if (
         session.data.kind !== "ready" ||
-        session.reading ||
+        productionBusy(session) ||
         (session.preview?.run ?? session.data.run) !== action.source ||
         session.baseline !== action.baseline
       )
@@ -2427,9 +2485,7 @@ export function canOpenWorkspaceRun(state: SimulatorState): boolean {
     ];
   return (
     session.data.kind === "ready" &&
-    !session.reading &&
-    !session.openingDefinition &&
-    !session.savingDefinition &&
+    !productionBusy(session) &&
     session.pending.kind !== "recording" &&
     session.rehearsalReview === null &&
     session.replacement === null &&
@@ -2450,7 +2506,7 @@ export function canReviewRehearsal(state: SimulatorState): boolean {
     session.procedure === "rehearsal" &&
     session.data.kind === "ready" &&
     session.readOnly.length === 0 &&
-    !session.reading &&
+    !productionBusy(session) &&
     session.pending.kind === "none" &&
     !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
@@ -2468,9 +2524,7 @@ export function canReplaceProduction(state: SimulatorState): boolean {
     session.procedure === "financier" &&
     session.data.kind === "ready" &&
     session.pending.kind === "none" &&
-    !session.reading &&
-    !session.openingDefinition &&
-    !session.savingDefinition &&
+    !productionBusy(session) &&
     !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     state.workspace.scenarioSaveProposal.kind === "none" &&
@@ -2493,4 +2547,12 @@ export function applySimulatorBrowserStop(
         stopped,
       )
     : stopped;
+}
+
+/** True while the open production session runs the activity of this token. */
+function activityHolds(state: SimulatorState, token: string): boolean {
+  return (
+    state.workspace.kind === "production" &&
+    state.workspace.production.activity.token === token
+  );
 }

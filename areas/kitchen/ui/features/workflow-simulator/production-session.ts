@@ -1,5 +1,6 @@
 import type { BakeryProductionPanel } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { SceneLife } from "../scene/scene-life";
+import { IDLE_ACTIVITY, type ProductionActivity } from "./production-activity";
 import type { PreparedProductionReplacement } from "./production-draft";
 import type { PreparedRehearsalReview } from "./rehearsal-edits";
 import type { WorkspaceRunReview } from "./workspace-run-review";
@@ -102,9 +103,7 @@ export type ProductionSession = Readonly<{
   draftName: string;
   draftNote: string;
   identity: ProductionDraftIdentity;
-  openingDefinition: boolean;
   sourceProcedure: CompiledProcedure | null;
-  savingDefinition: boolean;
   preview: ProductionReady | null;
   pending: ProductionPending;
   // A pinned run the current run is compared against, kept until replaced.
@@ -113,7 +112,8 @@ export type ProductionSession = Readonly<{
   replacement: PreparedProductionReplacement | null;
   // A reviewed rack translation for one rehearsal tray's first request.
   layout: Readonly<{ operationId: string; review: RackLayoutReview }> | null;
-  reading: boolean;
+  /** What the session does now: a file read, an open, a save or a preparation. */
+  activity: ProductionActivity;
   notice: string;
   /** The life of the workspace's scene; the scene controller writes it. */
   scene: SceneLife;
@@ -140,16 +140,14 @@ export function initialProductionSession(
     draftName: "",
     draftNote: PRODUCTION_TEXT[portalLanguage()].defaultNote,
     identity: { kind: "new", id: `production-${crypto.randomUUID()}` },
-    openingDefinition: false,
     sourceProcedure: null,
-    savingDefinition: false,
     preview: null,
     pending: { kind: "none" },
     baseline: null,
     rehearsalReview: null,
     replacement: null,
     layout: null,
-    reading: false,
+    activity: IDLE_ACTIVITY,
     notice: SESSION_TEXT[portalLanguage()].preparing,
     scene: "idle",
   };

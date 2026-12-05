@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import { runJobActive } from "../production-run/run-job";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
@@ -289,8 +290,7 @@ export const productionRehearsalAuthoring = {
     this: ProductionWorkspace,
     preset: RehearsalPreset = "two-trays",
   ): Promise<void> {
-    const generation = ++this.generation;
-    this.update({ reading: true });
+    const token = this.begin("preparing");
     try {
       const result = await rehearsalPreset(
         preset,
@@ -298,20 +298,20 @@ export const productionRehearsalAuthoring = {
         readPresetExample,
       );
       if (result.kind === "rejected") throw new Error(result.message);
-      if (!this.mounted || generation !== this.generation) return;
       this.applyRehearsal(
+        token,
         result.plan,
         preset === "two-trays"
           ? PRODUCTION_TEXT[portalLanguage()].rehearsalPrepared
           : PRODUCTION_TEXT[portalLanguage()].presetOpened(presetName(preset)),
       );
     } catch (error) {
-      if (!this.mounted || generation !== this.generation) return;
-      if (this.props.session.data.kind === "ready")
-        this.update({ notice: message(error) });
-      else this.update({ data: { kind: "failed" }, notice: message(error) });
-    } finally {
-      if (this.mounted) this.update({ reading: false });
+      this.settlePatch(
+        token,
+        this.props.session.data.kind === "ready"
+          ? { notice: message(error) }
+          : { data: { kind: "failed" }, notice: message(error) },
+      );
     }
   },
 
@@ -327,16 +327,18 @@ export const productionRehearsalAuthoring = {
     });
   },
 
+  /** Ends the activity of `token` with the rehearsal of `plan`. */
   applyRehearsal(
     this: ProductionWorkspace,
+    token: string,
     plan: ProductionWorkcells,
     notice: string,
     keepView = false,
     readOnly: readonly string[] = [],
   ): void {
-    this.generation++;
-    this.props.playback.pause();
-    this.update(
+    if (this.holds(token)) this.props.playback.pause();
+    this.settlePatch(
+      token,
       rehearsalSessionPatch(
         this.props.session,
         plan,
@@ -356,15 +358,14 @@ export const productionRehearsalAuthoring = {
   ): Promise<void> {
     if (this.props.session.data.kind !== "ready") return;
     const plan = this.props.session.data.plan;
-    const generation = ++this.generation;
-    this.update({ reading: true });
+    const token = this.begin("preparing");
     try {
       const result = await prepareRehearsalEdit(plan, edit, notice);
-      if (!this.mounted || generation !== this.generation) return;
-      if (result.kind === "rejected") this.update({ notice: result.message });
-      else this.props.rehearsalEdited(result.edit);
-    } finally {
-      if (this.mounted) this.update({ reading: false });
+      if (result.kind === "rejected")
+        this.settlePatch(token, { notice: result.message });
+      else this.settle(token, { kind: "rehearsalEdited", edit: result.edit });
+    } catch (error) {
+      this.settlePatch(token, { notice: message(error) });
     }
   },
 
@@ -537,21 +538,18 @@ export const productionRehearsalAuthoring = {
   ): Promise<void> {
     const data = this.props.session.data;
     if (data.kind !== "ready" || this.locked()) return;
-    const generation = ++this.generation;
-    this.update({ reading: true });
+    const token = this.begin("preparing");
     try {
       const result = await prepareRehearsalReview(data.plan, change);
-      if (!this.mounted || generation !== this.generation) return;
-      this.update({ reading: false });
-      if (result.kind === "rejected") this.update({ notice: result.message });
+      if (result.kind === "rejected")
+        this.settlePatch(token, { notice: result.message });
       else
-        this.props.authored({
+        this.settle(token, {
           kind: "rehearsalReviewPrepared",
           review: result.review,
         });
     } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({ reading: false, notice: message(error) });
+      this.settlePatch(token, { notice: message(error) });
     }
   },
 
@@ -601,7 +599,7 @@ export const productionRehearsalAuthoring = {
 
   locked(this: ProductionWorkspace): boolean {
     return (
-      this.props.session.reading ||
+      productionBusy(this.props.session) ||
       this.props.session.readOnly.length > 0 ||
       this.props.session.rehearsalReview !== null ||
       runJobActive(this.props.browserJob)

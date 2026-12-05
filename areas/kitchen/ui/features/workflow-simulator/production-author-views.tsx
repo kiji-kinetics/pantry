@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import * as Views from "./workspace-views";
 import { Select } from "@kiji-kinetics/ui/select";
 import { SegmentedControl } from "./docks/shared";
@@ -468,7 +469,7 @@ export const productionAuthorViews = {
           </label>
           <button
             type="button"
-            disabled={this.props.session.reading}
+            disabled={productionBusy(this.props.session)}
             onClick={this.startFinancierPreset.bind(this)}
           >
             {shared.replaceWithPreset}
@@ -505,9 +506,7 @@ export const productionAuthorViews = {
         <div className="production-author-actions">
           <button
             onClick={this.previewDraft.bind(this)}
-            disabled={
-              this.props.session.reading || this.props.session.savingDefinition
-            }
+            disabled={productionBusy(this.props.session)}
           >
             {text.previewScenario}
           </button>
@@ -516,14 +515,14 @@ export const productionAuthorViews = {
             disabled={
               this.props.session.preview === null ||
               this.props.session.replacement !== null ||
-              this.props.session.savingDefinition
+              productionBusy(this.props.session)
             }
           >
             {text.applyPreview}
           </button>
           <button
             onClick={this.discardDraft.bind(this)}
-            disabled={this.props.session.savingDefinition}
+            disabled={productionBusy(this.props.session)}
           >
             {text.discardDraft}
           </button>
@@ -554,22 +553,21 @@ export const productionAuthorViews = {
             onClick={this.saveDefinition.bind(this)}
             disabled={
               !canSave ||
-              this.props.session.savingDefinition ||
+              productionBusy(this.props.session) ||
               this.props.session.identity.kind !== "new" ||
               this.props.session.preview === null
             }
           >
-            {this.props.session.savingDefinition ? text.saving : text.saveCopy}
+            {this.props.session.activity.kind === "saving"
+              ? text.saving
+              : text.saveCopy}
           </button>
           {this.props.connection.kind === "workspace" && (
             <ScenarioPicker
               key={this.props.connection.organisationId}
               kind={PRODUCTION_SCENARIO_PICKER}
               organisationId={this.props.connection.organisationId}
-              busy={
-                this.props.session.openingDefinition ||
-                this.props.session.savingDefinition
-              }
+              busy={productionBusy(this.props.session)}
               onLoad={this.openDefinition.bind(this)}
             />
           )}

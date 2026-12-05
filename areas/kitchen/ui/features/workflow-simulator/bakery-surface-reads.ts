@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import { runJobActive } from "../production-run/run-job";
 import { HUMAN_CELL_TRANSFER } from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import { sameScenarioCopy } from "./workspace-commands.ts";
@@ -220,7 +221,7 @@ function supportedSurfaceCommands(
   ) {
     const session = state.workspace.production;
     const idle =
-      !session.reading &&
+      !productionBusy(session) &&
       session.rehearsalReview === null &&
       !runJobActive(state.browserJob);
     if (session.data.kind === "ready" && session.readOnly.length === 0) {
@@ -256,15 +257,14 @@ function supportedSurfaceCommands(
       session.preview !== null &&
       procedure !== null &&
       sameSettings(procedure.settings, session.preview.plan.settings) &&
-      !session.savingDefinition &&
-      !session.openingDefinition &&
+      !productionBusy(session) &&
       state.workspace.scenarioSaveProposal.kind === "none"
     )
       commands.push("prepare_scenario_save");
     if (session.data.kind === "ready") {
       commands.push("set_view");
       if (
-        !session.reading &&
+        !productionBusy(session) &&
         session.pending.kind === "none" &&
         session.replacement === null &&
         session.rehearsalReview === null &&
@@ -477,7 +477,7 @@ export function rehearsalEditable(
   session: ProductionSession,
 ): boolean {
   return (
-    !session.reading &&
+    !productionBusy(session) &&
     session.rehearsalReview === null &&
     session.pending.kind === "none" &&
     !runJobActive(state.browserJob)
@@ -491,9 +491,7 @@ export function authorableProduction(
   if (state.workspace.kind !== "production") return null;
   const session = state.workspace.production;
   return productionDraftSource(session) !== null &&
-    !session.reading &&
-    !session.openingDefinition &&
-    !session.savingDefinition &&
+    !productionBusy(session) &&
     session.replacement === null
     ? session
     : null;
@@ -1196,7 +1194,7 @@ function rackLayoutFor(
 export function comparisonSource(state: SimulatorState): Run | null {
   if (state.workspace.kind !== "production") return null;
   const session = state.workspace.production;
-  if (session.reading || session.data.kind !== "ready") return null;
+  if (productionBusy(session) || session.data.kind !== "ready") return null;
   return session.preview?.run ?? session.data.run;
 }
 

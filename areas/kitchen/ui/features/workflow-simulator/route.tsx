@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
 import { downloadBakeryFile } from "../shared/file-download";
@@ -869,7 +870,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       session.pending.kind !== "none" ||
       session.rehearsalReview !== null ||
       session.replacement !== null ||
-      session.reading ||
+      productionBusy(session) ||
       session.data.plan.fingerprint !== command.planFingerprint
     )
       return Promise.resolve(
@@ -2222,10 +2223,34 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.setState(closeRecordingWorkspace);
   }
   private workspace(action: BakeryWorkspaceAction): void {
+    // Refactor 18, step 6: the reducer ends an activity and applies its
+    // result in one update, only while the token is the session's activity.
+    // An activity can start after an await, so `this.state` may not show it
+    // yet; only the reducer sees every queued update. The route runs the
+    // side effects of the result first, as for any other action.
+    if (action.kind === "productionActivitySettled" && action.then !== null) {
+      const then = action.then;
+      if (then.kind === "acceptRecording") {
+        // The acceptance checks its candidate and its epoch itself.
+        this.setState(
+          applyBakeryWorkspaceAction.bind(null, { ...action, then: null }),
+        );
+        void this.acceptRecording(then.target);
+        return;
+      }
+      this.workspaceEffects(then);
+      this.setState(applyBakeryWorkspaceAction.bind(null, action));
+      return;
+    }
     if (action.kind === "acceptRecording") {
       void this.acceptRecording(action.target);
       return;
     }
+    this.workspaceEffects(action);
+    this.setState(applyBakeryWorkspaceAction.bind(null, action));
+  }
+  /** What the page does beside the reducer for a workspace action. */
+  private workspaceEffects(action: BakeryWorkspaceAction): void {
     if (
       action.kind === "openRehearsal" ||
       action.kind === "closeRehearsal" ||
@@ -2250,7 +2275,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       action.kind === "productionPreviewApplied"
     )
       this.productionRunReplaced();
-    this.setState(applyBakeryWorkspaceAction.bind(null, action));
   }
   private async acceptRecording(
     target: PreparedRecordingAcceptance,
@@ -2368,7 +2392,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       workspace.production.pending.kind !== "none" ||
       workspace.production.rehearsalReview !== null ||
       workspace.production.replacement !== null ||
-      workspace.production.reading
+      productionBusy(workspace.production)
     )
       return;
     if (this.browserProduction.running || this.browserPhysics.running) return;

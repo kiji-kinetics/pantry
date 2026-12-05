@@ -161,20 +161,23 @@ export const productionRecipeViews = {
     const connection = this.props.connection;
     if (connection.kind !== "workspace")
       throw new Error("Open a workspace to read shared production runs.");
-    const generation = ++this.generation;
-    const source = await openPersistentWorkspaceRun(
-      connection.organisationId,
-      id,
-      controlRead,
-    );
-    if (
-      !this.mounted ||
-      generation !== this.generation ||
-      this.props.connection.kind !== "workspace" ||
-      this.props.connection.organisationId !== connection.organisationId
-    )
-      return;
-    this.showOven(source);
+    const token = this.begin("opening");
+    try {
+      const source = await openPersistentWorkspaceRun(
+        connection.organisationId,
+        id,
+        controlRead,
+      );
+      if (
+        this.mounted &&
+        this.holds(token) &&
+        this.props.connection.kind === "workspace" &&
+        this.props.connection.organisationId === connection.organisationId
+      )
+        this.showOven(source);
+    } finally {
+      this.settle(token);
+    }
   },
 
   /** "Back" of a recipe view: to the panel that prepared the recipe. */
@@ -484,16 +487,16 @@ export const productionDefinitionFiles = {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file === undefined) return;
-    const generation = ++this.generation;
-    this.update({ notice: filesText().checkingRoute });
+    const token = this.begin("reading", filesText().checkingRoute);
     try {
       const source = await readOvenRunFile(file);
-      if (!this.mounted || generation !== this.generation) return;
-      if (source.ok) this.showOven(source.value);
-      else this.update({ notice: source.error });
+      if (!source.ok) this.settlePatch(token, { notice: source.error });
+      else {
+        if (this.mounted && this.holds(token)) this.showOven(source.value);
+        this.settle(token);
+      }
     } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({ notice: message(error) });
+      this.settlePatch(token, { notice: message(error) });
     }
   },
 
@@ -504,18 +507,14 @@ export const productionDefinitionFiles = {
     const connection = this.props.connection;
     if (
       connection.kind !== "workspace" ||
-      this.props.session.openingDefinition ||
-      this.props.session.savingDefinition
+      this.props.session.activity.kind === "opening" ||
+      this.props.session.activity.kind === "saving"
     )
       return;
     const id = scenarioId.trim();
     if (id === "") return;
-    const generation = ++this.generation;
     this.props.playback.pause();
-    this.update({
-      openingDefinition: true,
-      notice: filesText().opening,
-    });
+    const token = this.begin("opening", filesText().opening);
     try {
       const opened = await readProductionScenario(
         connection.organisationId,
@@ -525,9 +524,11 @@ export const productionDefinitionFiles = {
       const definition = opened.definition;
       if (definition.route === "oven-rack") {
         const source = await prepareOvenDefinition(definition);
-        if (!this.mounted || generation !== this.generation) return;
-        if (source.ok) this.showOven(source.value);
-        else this.update({ notice: source.error });
+        if (!source.ok) this.settlePatch(token, { notice: source.error });
+        else {
+          if (this.mounted && this.holds(token)) this.showOven(source.value);
+          this.settle(token);
+        }
         return;
       }
       const plan = await compileProductionDraft(
@@ -538,8 +539,7 @@ export const productionDefinitionFiles = {
         definition.manualTasks,
         definition.sourceFingerprint,
       );
-      if (!this.mounted || generation !== this.generation) return;
-      this.update({
+      this.settlePatch(token, {
         draft: definition.assignments,
         manualTasks: definition.manualTasks,
         presentation: definition.presentation,
@@ -552,13 +552,9 @@ export const productionDefinitionFiles = {
         notice: filesText().opened(definition.name),
       });
     } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({
-          notice: filesText().unchanged(message(error)),
-        });
-    } finally {
-      if (this.mounted && generation === this.generation)
-        this.update({ openingDefinition: false });
+      this.settlePatch(token, {
+        notice: filesText().unchanged(message(error)),
+      });
     }
   },
 
@@ -573,8 +569,8 @@ export const productionDefinitionFiles = {
       connection.kind !== "workspace" ||
       !connection.canManage ||
       procedure === null ||
-      this.props.session.savingDefinition ||
-      this.props.session.openingDefinition ||
+      this.props.session.activity.kind === "saving" ||
+      this.props.session.activity.kind === "opening" ||
       identity.kind !== "new" ||
       preview === null
     )
@@ -585,11 +581,12 @@ export const productionDefinitionFiles = {
       });
       return;
     }
-    const generation = this.generation;
-    this.update({
-      savingDefinition: true,
-      notice: filesText().saving,
-    });
+    const token = this.begin("saving", filesText().saving);
+    // The saved copy stays current while the draft and its preview stay the
+    // ones that it saves.
+    const saveCurrent = (): boolean =>
+      this.props.session.draft === draft &&
+      this.props.session.preview === preview;
     try {
       const sourceFingerprint = await bakeryFingerprint(procedure.revisionKey);
       if (
@@ -633,7 +630,7 @@ export const productionDefinitionFiles = {
         });
         return;
       }
-      if (generation !== this.generation) return;
+      if (!saveCurrent()) return;
       const result = await saveProductionScenario(
         connection.organisationId,
         connection.mutate,
@@ -644,7 +641,7 @@ export const productionDefinitionFiles = {
         case "verified": {
           if (
             currentDraft(this.props.session.identity, identity.id) &&
-            generation === this.generation
+            saveCurrent()
           ) {
             const attached = await attachProductionScenario(
               preview.plan,
@@ -652,7 +649,7 @@ export const productionDefinitionFiles = {
             );
             if (attached.kind === "rejected") throw new Error(attached.message);
             if (!this.mounted) break;
-            if (generation !== this.generation) {
+            if (!saveCurrent()) {
               this.update({
                 identity: identityAfterSave(
                   this.props.session.identity,
@@ -674,7 +671,7 @@ export const productionDefinitionFiles = {
               );
               if (current.kind === "rejected") throw new Error(current.message);
               if (!this.mounted) break;
-              if (generation !== this.generation) {
+              if (!saveCurrent()) {
                 this.update({
                   identity: identityAfterSave(
                     this.props.session.identity,
@@ -715,7 +712,7 @@ export const productionDefinitionFiles = {
             identity: identityAfterSave(
               this.props.session.identity,
               identity.id,
-              generation === this.generation,
+              saveCurrent(),
             ),
             notice: result.message,
           });
@@ -730,12 +727,12 @@ export const productionDefinitionFiles = {
           identity: identityAfterSave(
             this.props.session.identity,
             identity.id,
-            generation === this.generation,
+            saveCurrent(),
           ),
           notice: message(error),
         });
     } finally {
-      if (this.mounted) this.update({ savingDefinition: false });
+      this.settle(token);
     }
   },
 };

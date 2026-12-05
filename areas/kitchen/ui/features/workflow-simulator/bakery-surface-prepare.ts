@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import {
   prepareProductionFile,
   exportProductionFile,
@@ -413,7 +414,7 @@ export async function prepareBakerySurfaceCommand(
   if (command.kind === "set_view" && state.workspace.kind === "production") {
     const data = state.workspace.production.data;
     const navigation =
-      data.kind === "ready" && !state.workspace.production.reading
+      data.kind === "ready" && !productionBusy(state.workspace.production)
         ? prepareProductionNavigation(data, command.view)
         : null;
     if (navigation === null)
@@ -817,8 +818,7 @@ async function prepareScenarioSave(
       procedure === null ||
       session.identity.kind !== "new" ||
       session.preview === null ||
-      session.savingDefinition ||
-      session.openingDefinition ||
+      productionBusy(session) ||
       !sameSettings(procedure.settings, session.preview.plan.settings)
     )
       return rejectedCommand(

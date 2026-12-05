@@ -1,3 +1,4 @@
+import { productionBusy } from "./production-activity";
 import { runJobActive } from "../production-run/run-job";
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -303,7 +304,7 @@ export const productionSurfaceViews = {
             disabled={
               !canRun ||
               readOnly.length > 0 ||
-              this.props.session.reading ||
+              productionBusy(this.props.session) ||
               this.props.session.pending.kind !== "none" ||
               this.props.session.rehearsalReview !== null ||
               this.props.session.replacement !== null
@@ -379,10 +380,7 @@ export const productionSurfaceViews = {
           />
         )}
         <RecipeFilePicker
-          disabled={
-            this.props.session.openingDefinition ||
-            this.props.session.savingDefinition
-          }
+          disabled={productionBusy(this.props.session)}
           onChange={this.openOvenFile.bind(this)}
         />
       </>
@@ -496,7 +494,7 @@ export const productionSurfaceViews = {
                 <Select.Root
                   items={operations}
                   value={this.props.session.operationId}
-                  disabled={this.props.session.reading}
+                  disabled={productionBusy(this.props.session)}
                   onValueChange={this.operation.bind(this)}
                 >
                   <Select.Trigger>
@@ -527,7 +525,9 @@ export const productionSurfaceViews = {
                   ref={this.fileInput}
                   type="file"
                   accept=".json,application/json"
-                  disabled={this.props.session.reading || this.executing()}
+                  disabled={
+                    productionBusy(this.props.session) || this.executing()
+                  }
                   onChange={this.open.bind(this)}
                 />
               </label>

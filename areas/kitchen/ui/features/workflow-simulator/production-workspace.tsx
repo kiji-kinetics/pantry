@@ -1,3 +1,8 @@
+import {
+  newActivityToken,
+  productionBusy,
+  type ProductionActivityKind,
+} from "./production-activity";
 import { runJobActive } from "../production-run/run-job";
 import { simulatorNotices } from "./simulator-notices";
 import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
@@ -54,10 +59,7 @@ import type {
   ProductionTaskChoice,
   ProductionAssignment,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import type {
-  ProductionWorkcells,
-  ProductionWorkcell,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import {
   appliedRunPatch,
@@ -244,6 +246,9 @@ type Props = Readonly<{
       | "productionPreviewApplied"
       | "workspaceRunOpenPrepared"
       | "workspaceRunOpenResolved"
+      | "productionActivityStarted"
+      | "productionActivitySettled"
+      | "productionActivityCancelled"
     >,
   ): void;
   browserJob: SimulatorState["browserJob"];
@@ -326,7 +331,6 @@ export class ProductionWorkspace extends React.Component<
   static contextType = PlaybackTimeContext;
   declare context: React.ContextType<typeof PlaybackTimeContext>;
   private unsubscribeTime: (() => void) | null = null;
-  generation = 0;
   private restoringMenu = false;
   private definitionRequested = false;
 
@@ -652,9 +656,12 @@ export class ProductionWorkspace extends React.Component<
     // so the next mount does not start from a "ready" that is gone.
     this.disposeScene();
     this.mounted = false;
-    // The new generation drops the answer of a compile that is still running,
-    // so the next mount must ask for the production again.
-    this.generation++;
+    // An activity in flight ends with the workspace, so the session is not
+    // left busy; the next mount asks for the production again.
+    this.props.authored({
+      kind: "productionActivityCancelled",
+      kinds: ["reading", "opening", "saving", "preparing"],
+    });
     this.definitionRequested = false;
     this.unsubscribeTime?.();
     this.props.persistentOvenVisible(false);
@@ -668,6 +675,38 @@ export class ProductionWorkspace extends React.Component<
   }
   update(patch: Partial<State>): void {
     this.props.changed(patch);
+  }
+  /** Starts a session activity and returns its token (Refactor 18, step 6). */
+  begin(kind: ProductionActivityKind, notice?: string): string {
+    const token = newActivityToken();
+    this.props.authored(
+      notice === undefined
+        ? { kind: "productionActivityStarted", activity: { kind, token } }
+        : {
+            kind: "productionActivityStarted",
+            activity: { kind, token },
+            notice,
+          },
+    );
+    return token;
+  }
+  /** Ends the activity of this token; its result applies only while it runs. */
+  settle(token: string, then: BakeryWorkspaceAction | null = null): void {
+    this.props.authored({ kind: "productionActivitySettled", token, then });
+  }
+  settlePatch(token: string, patch: Partial<State>): void {
+    this.settle(token, { kind: "productionSessionChanged", patch });
+  }
+  /** True while the session runs the activity of this token. */
+  holds(token: string): boolean {
+    return this.props.session.activity.token === token;
+  }
+  /** A change of the run or the draft makes a preparation in flight stale. */
+  cancelPreparation(): void {
+    this.props.authored({
+      kind: "productionActivityCancelled",
+      kinds: ["preparing"],
+    });
   }
   private sceneStatus(scene: SceneLife): void {
     if (this.mounted) this.update({ scene });
@@ -744,7 +783,7 @@ export class ProductionWorkspace extends React.Component<
     notice = PRODUCTION_TEXT[portalLanguage()].productionPrepared,
   ): Promise<void> {
     this.definitionRequested = true;
-    const generation = ++this.generation;
+    const token = this.begin("preparing");
     try {
       const procedure =
         this.props.session.sourceProcedure ?? this.props.procedure;
@@ -758,17 +797,26 @@ export class ProductionWorkspace extends React.Component<
           ? null
           : await bakeryFingerprint(procedure.revisionKey),
       );
-      if (!this.mounted || generation !== this.generation) return;
-      this.apply(plan, notice);
+      if (this.holds(token)) this.props.playback.pause();
+      this.settlePatch(
+        token,
+        appliedRunPatch(
+          this.props.session,
+          readyProduction(plan, this.props.layout),
+          notice,
+        ),
+      );
     } catch (error) {
-      if (!this.mounted || generation !== this.generation) return;
-      this.update({ data: { kind: "failed" }, notice: message(error) });
+      this.settlePatch(token, {
+        data: { kind: "failed" },
+        notice: message(error),
+      });
     }
   }
   // Chat makes the same edits; the workspace applies them.
   editDraft(edit: ProductionDraftEdit): void {
     if (editProductionDraft(this.props.session, edit).kind === "ready")
-      this.generation++;
+      this.cancelPreparation();
     this.props.authored({ kind: "productionDraftEdited", edit });
   }
   toggleAssignment(
@@ -884,27 +932,31 @@ export class ProductionWorkspace extends React.Component<
       void this.reviewProductionReplacement("preview");
       return;
     }
-    this.generation++;
+    this.cancelPreparation();
     this.props.authored({ kind: "productionPreviewApplied", preview });
   }
   private async reviewProductionReplacement(
     source: BakeryProductionReplacementSource,
   ): Promise<void> {
-    const generation = ++this.generation;
-    const result = await prepareProductionReplacement(
-      this.props.session,
-      source,
-      this.props.settings,
-      this.props.session.sourceProcedure ?? this.props.procedure,
-      this.props.layout,
-    );
-    if (!this.mounted || generation !== this.generation) return;
-    if (result.kind === "rejected") this.update({ notice: result.message });
-    else
-      this.props.authored({
-        kind: "productionReplacementPrepared",
-        review: result.review,
-      });
+    const token = this.begin("preparing");
+    try {
+      const result = await prepareProductionReplacement(
+        this.props.session,
+        source,
+        this.props.settings,
+        this.props.session.sourceProcedure ?? this.props.procedure,
+        this.props.layout,
+      );
+      if (result.kind === "rejected")
+        this.settlePatch(token, { notice: result.message });
+      else
+        this.settle(token, {
+          kind: "productionReplacementPrepared",
+          review: result.review,
+        });
+    } catch (error) {
+      this.settlePatch(token, { notice: message(error) });
+    }
   }
   private resolveProductionReplacement(decision: "apply" | "discard"): void {
     const review = this.props.session.replacement;
@@ -953,14 +1005,20 @@ export class ProductionWorkspace extends React.Component<
     this.editDraft({ kind: "discard" });
   }
   async previewDraft(): Promise<void> {
-    this.generation++;
-    const preview = await prepareProductionPreview(
-      this.props.session,
-      this.props.procedure,
-      this.props.layout,
-    );
-    if (preview !== null)
-      this.props.authored({ kind: "productionPreviewed", preview });
+    const token = this.begin("preparing");
+    try {
+      const preview = await prepareProductionPreview(
+        this.props.session,
+        this.props.procedure,
+        this.props.layout,
+      );
+      this.settle(
+        token,
+        preview === null ? null : { kind: "productionPreviewed", preview },
+      );
+    } catch (error) {
+      this.settlePatch(token, { notice: message(error) });
+    }
   }
   showRecipe(...args: Parameters<typeof productionRecipeViews.showRecipe>) {
     return productionRecipeViews.showRecipe.apply(this, args);
@@ -1246,17 +1304,6 @@ export class ProductionWorkspace extends React.Component<
   ) {
     return productionRehearsalAuthoring.rehearsalChoice.apply(this, args);
   }
-  private apply(plan: ProductionWorkcells, notice: string): void {
-    this.generation++;
-    this.props.playback.pause();
-    this.update(
-      appliedRunPatch(
-        this.props.session,
-        readyProduction(plan, this.props.layout),
-        notice,
-      ),
-    );
-  }
   selectedOperation(): ProductionWorkcell | null {
     if (this.props.session.data.kind !== "ready") return null;
     return (
@@ -1267,7 +1314,7 @@ export class ProductionWorkspace extends React.Component<
   }
   inspectRequest(operationId: string): void {
     const data = this.props.session.data;
-    if (data.kind !== "ready" || this.props.session.reading) return;
+    if (data.kind !== "ready" || productionBusy(this.props.session)) return;
     const navigation = prepareProductionNavigation(data, {
       selection: { kind: "operation", id: operationId },
       cursorSeconds: this.props.session.cursor.time,
@@ -1306,13 +1353,12 @@ export class ProductionWorkspace extends React.Component<
       return;
     }
     const session = this.props.session;
-    const generation = ++this.generation;
     this.props.playback.pause();
-    this.update({
-      reading: true,
-      pending: { kind: "none" },
-      notice: WORKSPACE_TEXT[portalLanguage()].readingFile,
-    });
+    const token = this.begin(
+      "reading",
+      WORKSPACE_TEXT[portalLanguage()].readingFile,
+    );
+    this.update({ pending: { kind: "none" } });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
         throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
@@ -1330,17 +1376,12 @@ export class ProductionWorkspace extends React.Component<
           : { kind: "local" },
         this.state.rackCase,
       );
-      if (this.mounted && generation === this.generation)
-        this.update({
-          pending,
-          notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
-        });
+      this.settlePatch(token, {
+        pending,
+        notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
+      });
     } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({ notice: message(error) });
-    } finally {
-      if (this.mounted && generation === this.generation)
-        this.update({ reading: false });
+      this.settlePatch(token, { notice: message(error) });
     }
   }
   // Prepare acceptance and its successor together, then commit against this plan.
@@ -1349,21 +1390,30 @@ export class ProductionWorkspace extends React.Component<
   ): Promise<void> {
     if (this.props.session.data.kind !== "ready") return;
     const plan = this.props.session.data.plan;
-    const generation = ++this.generation;
     this.props.playback.pause();
-    const bound = await acceptProductionCandidate(plan, pending);
-    if (
-      !this.mounted ||
-      generation !== this.generation ||
-      this.props.session.data.kind !== "ready" ||
-      this.props.session.data.plan !== plan
-    )
-      return;
-    if (bound.kind === "rejected") {
-      this.update({ pending: { kind: "none" }, notice: bound.message });
+    const token = this.begin("preparing");
+    let bound: Awaited<ReturnType<typeof acceptProductionCandidate>>;
+    try {
+      bound = await acceptProductionCandidate(plan, pending);
+    } catch (error) {
+      this.settlePatch(token, { notice: message(error) });
       return;
     }
-    this.props.authored({
+    if (
+      this.props.session.data.kind !== "ready" ||
+      this.props.session.data.plan !== plan
+    ) {
+      this.settle(token);
+      return;
+    }
+    if (bound.kind === "rejected") {
+      this.settlePatch(token, {
+        pending: { kind: "none" },
+        notice: bound.message,
+      });
+      return;
+    }
+    this.settle(token, {
       kind: "acceptRecording",
       target: {
         kind: "production",
@@ -1386,7 +1436,7 @@ export class ProductionWorkspace extends React.Component<
     review: WorkspaceRunReview,
     decision: "apply" | "discard",
   ): void {
-    this.generation++;
+    this.cancelPreparation();
     this.props.playback.pause();
     this.props.authored({
       kind: "workspaceRunOpenResolved",
@@ -1406,7 +1456,7 @@ export class ProductionWorkspace extends React.Component<
   }
   discardRecording(): void {
     if (this.props.session.pending.kind !== "recording") return;
-    this.generation++;
+    this.cancelPreparation();
     this.props.authored({
       kind: "productionCandidateDiscarded",
       candidate: this.props.session.pending,
