@@ -91,7 +91,8 @@ export type SurfaceExecutorHost = Readonly<{
   notice(message: string): void;
   mounted(): boolean;
   connection(): SimulatorConnection;
-  ovenVisible(): boolean;
+  /** A recipe view is open: it has no agent surface yet. */
+  recipeViewOpen(): boolean;
   playbackTime(): number;
   cameraAvailable(camera: BakeryRecordingCameraView["camera"]): boolean;
   doorInspectionAvailable(): boolean;
@@ -200,11 +201,11 @@ export class SurfaceExecutor {
       invocation.kind === "agent_effect"
         ? invocation.effect.command.kind
         : invocation.command.kind;
-    if (this.host.ovenVisible())
+    if (this.host.recipeViewOpen())
       return rejectedCommand(
         commandKind,
         "unsupported_command",
-        "The persistent oven workspace has no agent controls yet.",
+        "The open recipe view has no agent controls yet.",
       );
     if (invocation.kind === "agent_effect") {
       if (!(await this.effectIsPending(invocation.effect)))
@@ -361,7 +362,7 @@ export class SurfaceExecutor {
   ): Promise<BakerySurfaceCommandResultV1> {
     const refused =
       this.cancelledRefusal(prepared.command.kind, origin) ??
-      this.ovenRefusal(prepared.command.kind) ??
+      this.recipeViewRefusal(prepared.command.kind) ??
       staleSurface(this.host.state(), prepared.command);
     if (refused !== null) return refused;
     // The interior changes no route of the shift.
@@ -402,14 +403,14 @@ export class SurfaceExecutor {
       : null;
   }
 
-  private ovenRefusal(
+  private recipeViewRefusal(
     command: BakerySurfaceCommandV1["kind"],
   ): RejectedBakerySurfaceCommandResultV1 | null {
-    return this.host.ovenVisible()
+    return this.host.recipeViewOpen()
       ? rejectedCommand(
           command,
           "stale_surface",
-          "The operator opened a persistent oven run.",
+          "The operator opened a recipe view.",
         )
       : null;
   }
@@ -420,7 +421,7 @@ export class SurfaceExecutor {
     resolve: Resolve,
     reject: Reject,
   ): void {
-    const oven = this.ovenRefusal(prepared.command.kind);
+    const oven = this.recipeViewRefusal(prepared.command.kind);
     if (oven !== null) {
       resolve(oven);
       return;

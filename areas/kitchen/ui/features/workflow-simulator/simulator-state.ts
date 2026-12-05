@@ -3,6 +3,8 @@ import {
   productionBusy,
   type ProductionActivityKind,
 } from "./production-activity";
+import type { RecipeView } from "./page-view";
+import type { CatalogSection } from "./workflow-catalog";
 import {
   NO_REVIEW,
   rehearsalReview,
@@ -560,6 +562,10 @@ export type SimulatorViewState = Readonly<{
   overviewFits: boolean;
   /** Hidden chrome leaves only the playback bar over the 3D view. */
   chrome: "shown" | "hidden";
+  /** The open recipe view, in the place of the floor or the production. */
+  recipe: RecipeView | null;
+  /** The section of the Recipes list that a production opens on. */
+  catalogSection: CatalogSection | null;
 }>;
 
 /** View choices a person keeps between visits. */
@@ -646,6 +652,9 @@ export type SimulatorShellView = Readonly<{
   playback: PlaybackView;
   sceneView: SceneControlsView;
   recording: RecordingReplayView;
+  /** The open recipe view and the Recipes section of a production. */
+  recipe: SimulatorViewState["recipe"];
+  catalogSection: SimulatorViewState["catalogSection"];
   workcellNotice: string;
   browserJob: SimulatorState["browserJob"];
 }>;
@@ -817,6 +826,8 @@ export function initialSimulatorState(
       minimap: preferences.minimap,
       overviewFits: false,
       chrome: "shown",
+      recipe: null,
+      catalogSection: null,
     },
   };
 }
@@ -901,6 +912,8 @@ export function simulatorShellView(state: SimulatorState): SimulatorShellView {
       overviewAvailable: overviewAvailable(state.view),
     },
     recording: recordingReplayView(state.replay),
+    recipe: state.view.recipe,
+    catalogSection: state.view.catalogSection,
     workcellNotice: state.workcellNotice,
     browserJob: state.browserJob,
   };
@@ -939,6 +952,7 @@ export function applyBakeryWorkspaceAction(
         view: {
           ...state.view,
           camera: state.view.camera === "overhead" ? "overhead" : "perspective",
+          recipe: null,
         },
         workspace: {
           kind: "shift",
@@ -992,6 +1006,8 @@ export function applyBakeryWorkspaceAction(
       if (state.workspace.kind !== "production") return state;
       return {
         ...state,
+        // A recipe view takes the place of the production and ends with it.
+        view: { ...state.view, recipe: null },
         workspace: {
           kind: "rehearsal",
           surfaceSessionId: state.workspace.surfaceSessionId,
@@ -1902,6 +1918,7 @@ export function applySimulatorReplayAction(
         view: {
           ...state.view,
           camera: state.view.camera === "overhead" ? "overhead" : "perspective",
+          recipe: null,
         },
         replay: closePhysicsReplay(state.replay),
       };

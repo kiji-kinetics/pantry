@@ -133,9 +133,6 @@ type Props = Readonly<{
 type ShellState = Readonly<{
   workflowDockPage: "catalog" | "detail";
   workflowDockDetail: WorkflowDockDetail;
-  initialCatalogSection: CatalogSection | null;
-  /** The recipe that the Recipes panel prepared, while its view shows. */
-  preparedRecipe: PreparedRecipe | null;
   /** The results that a person keeps to compare, across recipe views. */
   comparisons: readonly FactoryResult[];
   fileNotice: string;
@@ -152,8 +149,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   state: ShellState = {
     workflowDockPage: "catalog",
     workflowDockDetail: "steps",
-    initialCatalogSection: null,
-    preparedRecipe: null,
     comparisons: [],
     fileNotice: "",
   };
@@ -204,15 +199,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     if (previous.view.recording.open && !this.props.view.recording.open) {
       focusPhysicsTrigger();
     }
-    // The recipe of the floor ends with its view: the next production opens
-    // on its own page.
-    if (
-      this.state.preparedRecipe !== null &&
-      ((previous.view.recording.open && !this.props.view.recording.open) ||
-        (previous.view.workspace.kind === "production" &&
-          this.props.view.workspace.kind !== "production"))
-    )
-      this.setState({ preparedRecipe: null });
     // A newly loaded procedure shows its steps in the Workflow panel.
     const shift = this.props.view.scenario.shift;
     const before = previous.view.scenario.shift;
@@ -247,15 +233,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   private openCatalogSection(section: CatalogSection): void {
     if (section === "active-production" || section === "rehearsal-production") {
       changeView("forward", () => {
-        this.setState({
-          initialCatalogSection: "active-production",
-          preparedRecipe: null,
-        });
-        this.props.actions.shell.openRecording();
-        this.props.actions.workspace({
-          kind: "openProduction",
-          procedure:
-            section === "rehearsal-production" ? "rehearsal" : "financier",
+        this.props.actions.shell.page({
+          kind: "productionOpened",
+          production: {
+            procedure:
+              section === "rehearsal-production" ? "rehearsal" : "financier",
+          },
+          catalogSection: "active-production",
         });
       });
       return;
@@ -274,32 +258,18 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   private prepareRecipe(recipe: PreparedRecipe): void {
     changeView("forward", () => {
       const detail = this.state.workflowDockDetail;
-      this.setState({
-        preparedRecipe: recipe,
-        initialCatalogSection:
+      this.props.actions.shell.page({
+        kind: "recipeOpened",
+        recipe,
+        from: "floor",
+        catalogSection:
           this.state.workflowDockPage === "detail" && detail !== "steps"
             ? detail
             : null,
       });
-      this.props.actions.shell.openRecording();
-      this.props.actions.workspace({
-        kind: "openProduction",
-        procedure: "financier",
-      });
     });
   }
-  /** "Back" of that view: the floor, with its panel as it was. */
-  private returnToSetup(): void {
-    changeView("back", () => {
-      this.setState({ preparedRecipe: null });
-      this.props.actions.workspace({ kind: "closeProduction" });
-      this.props.actions.recording.close();
-      this.props.actions.shell.openDock("workflow");
-    });
-  }
-  private releaseRecipe(): void {
-    this.setState({ preparedRecipe: null });
-  }
+
   private async openRecipeFile(
     event: React.ChangeEvent<HTMLInputElement>,
   ): Promise<void> {
@@ -333,8 +303,11 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     if (this.mounted) this.prepareRecipe({ kind: "oven", value: source });
   }
   private runSpanner(launch: SpannerLaunchRequest): void {
-    this.props.actions.shell.openRecording();
+    this.openRecording();
     this.recording.current?.launchSpanner(launch);
+  }
+  private openRecording(): void {
+    this.props.actions.shell.page({ kind: "recordingOpened" });
   }
   private captureComparison(result: FactoryResult): void {
     const comparisons: FactoryResult[] = [];
@@ -347,28 +320,20 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     this.setState({ comparisons: [] });
   }
   private readonly floorActions = {
-    back: this.returnToSetup.bind(this),
-    released: this.releaseRecipe.bind(this),
     captureComparison: this.captureComparison.bind(this),
     clearComparisons: this.clearComparisons.bind(this),
     open: this.openFromProduction.bind(this),
   };
   private floor(): FloorRecipes {
     return {
-      prepared: this.state.preparedRecipe,
       comparisons: this.state.comparisons,
       ...this.floorActions,
     };
   }
   private returnToCatalog(): void {
     changeView("back", () => {
-      this.setState({
-        workflowDockPage: "catalog",
-        initialCatalogSection: null,
-        preparedRecipe: null,
-      });
-      this.props.actions.workspace({ kind: "closeProduction" });
-      this.props.actions.recording.close();
+      this.setState({ workflowDockPage: "catalog" });
+      this.props.actions.shell.page({ kind: "recordingClosed" });
       this.props.actions.shell.openDock("workflow");
     });
   }
@@ -380,8 +345,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       this.openFinancierMorning();
       return;
     }
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
+    this.props.actions.shell.page({ kind: "recordingClosed" });
     this.openCatalogSection(id);
   }
   private openFinancierMorning(): void {
@@ -389,11 +353,8 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       this.setState({
         workflowDockPage: "detail",
         workflowDockDetail: "steps",
-        initialCatalogSection: null,
-        preparedRecipe: null,
       });
-      this.props.actions.workspace({ kind: "closeProduction" });
-      this.props.actions.recording.close();
+      this.props.actions.shell.page({ kind: "recordingClosed" });
       this.props.actions.shell.openDock("workflow");
     });
   }
@@ -484,7 +445,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               detail={this.state.workflowDockDetail}
               live={
                 !this.props.view.recording.open ||
-                this.state.preparedRecipe !== null
+                this.props.view.recipe?.from === "floor"
               }
               showCatalog={this.showWorkflowCatalog.bind(this)}
               showSteps={this.showWorkflowSteps.bind(this)}
@@ -589,7 +550,9 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
           browserJob={this.props.view.browserJob}
           browser={this.props.actions.browser}
           floor={floor}
-          initialCatalogSection={this.state.initialCatalogSection}
+          recipe={this.props.view.recipe}
+          catalogSection={this.props.view.catalogSection}
+          page={this.props.actions.shell.page}
           returnToCatalog={this.returnToCatalog.bind(this)}
         />
       </div>
@@ -725,7 +688,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     {
                       id: "rehearsal",
                       label: messages.robotRehearsal,
-                      onSelect: this.props.actions.shell.openRecording,
+                      onSelect: this.openRecording.bind(this),
                     },
                   ],
                 },

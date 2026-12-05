@@ -1,5 +1,5 @@
 {
-  "total": {"copies":650,"lines":10883},
+  "total": {"copies":650,"lines":10882},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -157,7 +157,7 @@
     "areas/kitchen/ui/features/production-run/pour-over/pour-over-scene.ts = packages/production-simulation/src/recipes/siphon/model.ts": {"copies":2,"lines":34},
     "areas/kitchen/ui/features/workflow-simulator/bakery-appliance-layout.ts = areas/kitchen/ui/features/workflow-simulator/bakery-appliance-layout.ts": {"copies":1,"lines":10},
     "areas/kitchen/ui/features/workflow-simulator/docks/playback.tsx = areas/kitchen/ui/features/workflow-simulator/equipment-lanes.tsx": {"copies":3,"lines":110},
-    "areas/kitchen/ui/features/workflow-simulator/production-recipe-files.tsx = areas/kitchen/ui/features/workflow-simulator/production-recipe-files.tsx": {"copies":2,"lines":43},
+    "areas/kitchen/ui/features/workflow-simulator/production-recipe-files.tsx = areas/kitchen/ui/features/workflow-simulator/production-recipe-files.tsx": {"copies":2,"lines":42},
     "areas/kitchen/ui/features/workflow-simulator/scene.ts = areas/kitchen/ui/features/workflow-simulator/scene.ts": {"copies":7,"lines":81},
     "areas/kitchen/ui/features/workflow-simulator/scene.ts = areas/kitchen/ui/features/workflow-simulator/spatial/floor-plan.ts": {"copies":1,"lines":21},
     "areas/kitchen/ui/features/workflow-simulator/scene.ts = areas/kitchen/ui/features/workflow-simulator/spatial/physics-factory-scene.ts": {"copies":3,"lines":55},

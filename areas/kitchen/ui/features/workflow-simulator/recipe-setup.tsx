@@ -95,12 +95,6 @@ export type PreparedRecipe = {
 
 /** The link of a production workspace to the floor that opened it. */
 export type FloorRecipes = Readonly<{
-  /** The recipe that the floor prepared; the workspace opens on its view. */
-  prepared: PreparedRecipe | null;
-  /** "Back to recipes" from that view: the floor and its Recipes panel. */
-  back(): void;
-  /** The workspace now shows its production, not the recipe of the floor. */
-  released(): void;
   /** The results that a person keeps to compare, across recipe views. */
   comparisons: readonly FactoryResult[];
   captureComparison(result: FactoryResult): void;

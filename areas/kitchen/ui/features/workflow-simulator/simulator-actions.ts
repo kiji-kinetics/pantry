@@ -17,6 +17,7 @@ import type {
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { SceneLabelMode } from "./simulator-state";
 import type { SimulatorDock as Dock } from "./simulator-state";
+import type { SimulatorPageAction } from "./page-view";
 
 export type RecordingReplayActions = Readonly<{
   nextEvent(): void;
@@ -35,7 +36,6 @@ export type RecordingReplayActions = Readonly<{
 export type BrowserRunActions = Readonly<{
   runProductionInBrowser(): void;
   stopSimulation(): void;
-  persistentOvenVisible(visible: boolean): void;
 }>;
 
 export type WorkflowSimulatorActions = Readonly<{
@@ -79,7 +79,8 @@ export type WorkflowSimulatorActions = Readonly<{
   seekInterval(interval: Interval): void;
   seekStation(station: StationId, time: number): void;
   goTo(time: number): void;
-  openRecording(): void;
+  /** Opens or closes a view of the page. */
+  page(action: SimulatorPageAction): void;
 }>;
 
 export type WorkflowSimulatorActionGroups = Readonly<{
@@ -89,7 +90,7 @@ export type WorkflowSimulatorActionGroups = Readonly<{
     | "dockKeyDown"
     | "resetView"
     | "openDock"
-    | "openRecording"
+    | "page"
     | "toggleChrome"
   >;
   sceneView: Pick<

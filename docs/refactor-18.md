@@ -13,8 +13,9 @@ step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 ([step 6](evidence/refactor-18/step-6.md),
 [step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is in
 progress ([step 10](evidence/refactor-18/step-10.md)): 10a (the agent
-executor and the floor-plan command), 10b (undo entries as data) and 10c (the
-room states in the package) are done and not released. The
+executor and the floor-plan command), 10b (undo entries as data), 10c (the
+room states in the package) and 10d (one view state) are done and not
+released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -696,6 +697,12 @@ the undo of a shown shift moves the draft revision and the epoch on; the new
 `page-undo-browser` journey fails on 10a and passes now. The room states of
 the workers and the customers are in `floor/room-occupants.ts` of the package
 and read the floor plan through `RoomGeometry`; `scene.ts` has 2,211 lines.
+
+As built for 10d (2026-12-06): `page-view.ts` has one action for each open
+and close of the floor, the recording viewer, a production and a recipe view.
+The reducer holds the open recipe view and the Recipes section; the shell, the
+viewer and the production workspace keep no copy, and the route's
+persistent-oven flag is gone. 31 journeys that switch views pass.
 
 ### Step 11 — Rust, release 1: typed phases and removals (F7, F10, F11, F46, F47)
 

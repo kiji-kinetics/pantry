@@ -1,5 +1,10 @@
 import { productionBusy } from "./production-activity";
 import {
+  applySimulatorPageAction,
+  recipeViewOpen,
+  type SimulatorPageAction,
+} from "./page-view";
+import {
   SurfaceExecutor,
   simulationRejected,
   type SurfaceExecutorHost,
@@ -233,7 +238,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private generation = 0;
   private unregisterSurface: (() => void) | null = null;
   private releaseFloorPlan: (() => void) | null = null;
-  private ovenVisible = false;
   private readonly surface: MountedBakerySurface;
   private readonly executor: SurfaceExecutor;
   constructor(props: ViewProps) {
@@ -357,8 +361,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
     this.syncCustomerRushBatchScaling();
-    if (this.props.connection.kind === "workspace")
-      this.unregisterSurface = registerBakerySurface(this.surface);
+    this.registerSurface();
     this.releaseFloorPlan = provideShiftFloorPlan(shiftFloorPlanLayout);
     document.addEventListener("visibilitychange", this.visibility);
     document.addEventListener("keydown", this.shortcut);
@@ -383,6 +386,19 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       previousState.workspace.surfaceEpoch !== this.state.workspace.surfaceEpoch
     )
       notifySurfaceListeners();
+    // A recipe view has no agent surface: the surface leaves with it.
+    if (recipeViewOpen(previousState) !== recipeViewOpen(this.state))
+      this.registerSurface();
+  }
+  private registerSurface(): void {
+    this.unregisterSurface?.();
+    this.unregisterSurface = null;
+    if (
+      this.mounted &&
+      !recipeViewOpen(this.state) &&
+      this.props.connection.kind === "workspace"
+    )
+      this.unregisterSurface = registerBakerySurface(this.surface);
   }
   componentWillUnmount(): void {
     this.unsubscribeTime?.();
@@ -532,23 +548,15 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     });
   }
   private captureSurface() {
-    if (this.ovenVisible)
+    if (recipeViewOpen(this.state))
       return Promise.reject(
-        new Error("The persistent oven workspace has no agent surface yet."),
+        new Error("The recipe view has no agent surface yet."),
       );
     return captureBakerySurface(
       withLiveTime(this.state, this.playback.time.get()),
     );
   }
-  private persistentOvenVisible(visible: boolean): void {
-    if (!this.mounted || visible === this.ovenVisible) return;
-    this.ovenVisible = visible;
-    this.workspace({ kind: "activeRunChanged" });
-    this.unregisterSurface?.();
-    this.unregisterSurface = null;
-    if (!visible && this.props.connection.kind === "workspace")
-      this.unregisterSurface = registerBakerySurface(this.surface);
-  }
+
   private async prepareRunOpen(id: string): Promise<void> {
     if (this.state.workspace.kind !== "production") return;
     const result = await this.executor.execute({
@@ -584,7 +592,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       notice: (message) => this.setState({ workcellNotice: message }),
       mounted: () => this.mounted,
       connection: () => this.props.connection,
-      ovenVisible: () => this.ovenVisible,
+      recipeViewOpen: () => recipeViewOpen(this.state),
       playbackTime: () => this.playback.time.get(),
       cameraAvailable: (camera) =>
         this.shell.current?.cameraAvailable(camera) === true,
@@ -1273,14 +1281,17 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
   }
-  private openRecording(): void {
-    this.stopFrame();
-    this.setState(openRecordingWorkspace);
-  }
   private closeRecording(): void {
-    this.stopBrowserPhysics();
+    this.page({ kind: "recordingClosed" });
+  }
+  /** Opens or closes a view of the page: one action each (F16). */
+  private page(action: SimulatorPageAction): void {
     this.stopFrame();
-    this.setState(closeRecordingWorkspace);
+    if (action.kind !== "recipeReleased") {
+      this.pausePlayback();
+      if (action.kind !== "recordingOpened") this.stopBrowserPhysics();
+    }
+    this.setState(applySimulatorPageAction.bind(null, action));
   }
   private workspace(action: BakeryWorkspaceAction): void {
     // Refactor 18, step 6: the reducer ends an activity and applies its
@@ -1686,7 +1697,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }
     }
     if (
-      this.ovenVisible ||
+      recipeViewOpen(this.state) ||
       event.defaultPrevented ||
       event.repeat ||
       event.altKey ||
@@ -1874,7 +1885,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         dockKeyDown: this.dockKeyDown.bind(this),
         resetView: this.resetView.bind(this),
         openDock: this.openDock.bind(this),
-        openRecording: this.openRecording.bind(this),
+        page: this.page.bind(this),
         toggleChrome: this.toggleChrome.bind(this),
       },
       sceneView: {
@@ -1951,7 +1962,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       browser: {
         runProductionInBrowser: this.runProductionInBrowser.bind(this),
         stopSimulation: this.stopBrowserPhysics.bind(this),
-        persistentOvenVisible: this.persistentOvenVisible.bind(this),
       },
     };
   }
@@ -1994,20 +2004,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
   }
-}
-
-function openRecordingWorkspace(state: State): State {
-  return applyBakeryWorkspaceAction(
-    { kind: "openRehearsal" },
-    applySimulatorReplayAction({ kind: "openRecording" }, state),
-  );
-}
-
-function closeRecordingWorkspace(state: State): State {
-  return applyBakeryWorkspaceAction(
-    { kind: "closeRehearsal" },
-    applySimulatorReplayAction({ kind: "closeRecording" }, state),
-  );
 }
 
 function applyPersonalScenePreferences(

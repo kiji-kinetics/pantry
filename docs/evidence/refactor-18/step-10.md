@@ -147,9 +147,59 @@ each customer stands at one time of a shift. They were 700 lines of
 `store-layout-browser` and `floor-plan-geometry-browser`. The chat journeys
 pass as well.
 
+## 10d. One view state (F16)
+
+### The fault
+
+The view of the page lived in five places: the replay, the workspace kind, the
+prepared recipe of the shell, the recipe of the production workspace, and the
+persistent-oven flag of the route. Each switch was a row of calls in a set
+order, from four components. The shell copied the end of a recipe view back
+into its own state after each update. Any recipe view, not only the oven, set
+the flag, so the agent was refused there with the text "persistent oven".
+
+### The change
+
+- `page-view.ts` is new. `applySimulatorPageAction` is the one transition for
+  each open and close: `recordingOpened`, `recordingClosed`,
+  `productionOpened`, `productionClosed`, `recipeOpened`, `recipeClosed` and
+  `recipeReleased`.
+- The reducer holds the open recipe view (`view.recipe`, with the view it came
+  from) and the Recipes section of a production (`view.catalogSection`). The
+  shell, the recording viewer and the production workspace read them; none of
+  them keeps a copy.
+- The route has one `page` action. It stops the frame, pauses the playback and
+  stops a browser run, and then applies the transition.
+- "A recipe view is open" comes from the reducer (`recipeViewOpen`). The route
+  registers the agent surface when it closes and removes it when it opens; the
+  reducer moves the epoch in the same transition. The agent's refusal names the
+  recipe view.
+- A close of the production or of the recording viewer also closes the recipe
+  view, so no other close can leave the agent refused.
+- The agent's `production_start` uses `productionOpened`.
+
+### Journeys
+
+31 journeys pass, among them every journey that opens or closes a view:
+
+- recording viewer: `recording-rehearsal-browser`, `robot-selection-browser`,
+  `spanner-oven-browser`, `engine-jobs-browser`, `playback-render-browser`,
+  `scene-host-browser`, `floor-plan-geometry-browser`;
+- production and its Recipes list: `oven-workspace-browser`,
+  `appliance-report-browser`, `oven-authoring-browser`,
+  `shared-artifacts-browser`, `session-activity-browser`;
+- rehearsal runs: `ur5e-rack-browser`, `rehearsal-faults-browser`,
+  `tray-layout-drag-browser` and its fallback, `rehearsal-presets-browser`,
+  `run-job-browser`;
+- recipe views and Back: `factory-controls-browser`,
+  `ginger-milk-tea-browser`, `two-cell-workspace-browser`,
+  `black-sesame-browser`, `persistent-chat-browser`;
+- the agent and the history: `chat-production-browser`,
+  `chat-scheduled-browser`, `page-undo-browser`,
+  `simulator-undo-redo-browser`.
+
 ## Not done
 
-- 10d and 10e: one view state (F16) and the forwarders of the production
-  workspace (F43).
+- 10e: the forwarders of the production workspace (F43).
 - F48, second part: `nextPlaybackEvent` and the rush scaling of the route.
 - The run of every browser journey waits for the end of step 10.

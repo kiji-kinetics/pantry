@@ -1,4 +1,5 @@
 import { runJobActive } from "../production-run/run-job";
+import type { RecipeView, SimulatorPageAction } from "./page-view";
 import { simulatorNotices } from "./simulator-notices";
 import { Select } from "@kiji-kinetics/ui/select";
 import type { SceneLife } from "../scene/scene-life";
@@ -339,7 +340,10 @@ type Props = Readonly<{
   browser: BrowserRunActions;
   /** The floor's link to the production workspace: its recipe, its results. */
   floor: FloorRecipes;
-  initialCatalogSection?: CatalogSection | null;
+  /** The open recipe view, and the Recipes section of the production. */
+  recipe: RecipeView | null;
+  catalogSection: CatalogSection | null;
+  page(action: SimulatorPageAction): void;
   returnToCatalog?: () => void;
 }>;
 type Example = PhysicsRequest["bakeryTaskId"] | "oven-cycle" | "rack-cycle";
@@ -843,33 +847,36 @@ export class PhysicsReplay extends React.Component<Props, State> {
   }
 
   private openProduction(): void {
-    this.showProduction({ kind: "openProduction", procedure: "financier" });
+    this.showProduction({ procedure: "financier" });
   }
 
   private openFinancierRobot(): void {
     this.showProduction({
-      kind: "openProduction",
       procedure: "financier",
       financierPreset: "one-batch",
     });
   }
 
   private openRehearsal(): void {
-    this.showProduction({ kind: "openProduction", procedure: "rehearsal" });
+    this.showProduction({ procedure: "rehearsal" });
   }
 
   /** A production takes the place of the recording viewer. */
   private showProduction(
-    action: Variant<BakeryWorkspaceAction, "openProduction">,
+    production: Variant<SimulatorPageAction, "productionOpened">["production"],
   ): void {
     changeView("forward", () => {
       this.disposeScene();
-      this.props.workspaceAction(action);
+      this.props.page({
+        kind: "productionOpened",
+        production,
+        catalogSection: null,
+      });
     });
   }
 
   private closeProduction(): void {
-    this.props.workspaceAction({ kind: "closeProduction" });
+    this.props.page({ kind: "productionClosed" });
   }
 
   /** The close control of a production: back to the recording viewer. */
@@ -917,10 +924,11 @@ export class PhysicsReplay extends React.Component<Props, State> {
           runInBrowser={this.props.browser.runProductionInBrowser}
           stopSimulation={this.props.browser.stopSimulation}
           runSpanner={this.launchSpanner.bind(this)}
-          persistentOvenVisible={this.props.browser.persistentOvenVisible}
           close={this.leaveProduction.bind(this)}
           floor={this.props.floor}
-          initialCatalogSection={this.props.initialCatalogSection}
+          recipe={this.props.recipe}
+          catalogSection={this.props.catalogSection}
+          page={this.props.page}
           returnToCatalog={this.props.returnToCatalog}
         />
       ) : null;

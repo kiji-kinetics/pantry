@@ -1,4 +1,5 @@
 import { applyPlaybackAction } from "./playback-actions.ts";
+import { applySimulatorPageAction } from "./page-view";
 import { applyWorkcellPreparation } from "./workcell-preparation.ts";
 import { layoutTray, selectedTray } from "./scheduled-rehearsal.ts";
 import { exportRehearsalWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
@@ -350,18 +351,18 @@ export function commitBakerySurfaceCommand(
     };
   }
   if (prepared.kind === "production_start") {
-    const opened = applyBakeryWorkspaceAction(
+    const opened = applySimulatorPageAction(
       {
-        kind: "openProduction",
-        procedure: "financier",
-        ...(prepared.command.preset === "one-batch"
-          ? { financierPreset: "one-batch" as const }
-          : {}),
+        kind: "productionOpened",
+        production: {
+          procedure: "financier",
+          ...(prepared.command.preset === "one-batch"
+            ? { financierPreset: "one-batch" as const }
+            : {}),
+        },
+        catalogSection: null,
       },
-      applyBakeryWorkspaceAction(
-        { kind: "openRehearsal" },
-        applySimulatorReplayAction({ kind: "openRecording" }, state),
-      ),
+      state,
     );
     return opened.workspace.kind === "production"
       ? { kind: "applied", state: opened }

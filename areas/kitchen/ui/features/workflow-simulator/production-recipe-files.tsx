@@ -129,14 +129,6 @@ export function filesText(): (typeof FILES_TEXT)["en"] {
   return FILES_TEXT[portalLanguage()];
 }
 
-/** A recipe view takes the place of the production. */
-export function leaveForRecipe(workspace: ProductionWorkspace): void {
-  workspace.props.playback.pause();
-  workspace.props.stopSimulation();
-  workspace.props.persistentOvenVisible(true);
-  workspace.disposeScene();
-}
-
 // A save that did not verify: the reducer sets the identity from its own
 // session, as the props can lag behind it after an await.
 function reportSave(
@@ -157,9 +149,12 @@ export const productionRecipeViews = {
   /** A setup form or a file of this workspace prepared the recipe. */
   showRecipe(this: ProductionWorkspace, recipe: PreparedRecipe): void {
     changeView("forward", () => {
-      leaveForRecipe(this);
-      if (this.state.recipeFromFloor) this.props.floor.released();
-      this.setState({ recipe, recipeFromFloor: false });
+      this.props.page({
+        kind: "recipeOpened",
+        recipe,
+        from: "production",
+        catalogSection: null,
+      });
     });
   },
 
@@ -196,16 +191,13 @@ export const productionRecipeViews = {
   /** "Back" of a recipe view: to the panel that prepared the recipe. */
   closeRecipe(this: ProductionWorkspace): void {
     changeView("back", () => {
-      this.props.persistentOvenVisible(false);
-      if (this.state.recipeFromFloor) this.props.floor.back();
-      else this.setState({ recipe: null });
+      this.props.page({ kind: "recipeClosed" });
     });
   },
 
   /** A recipe result goes to the schedule: the production shows. */
   showProduction(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    if (this.state.recipeFromFloor) this.props.floor.released();
+    this.props.page({ kind: "recipeReleased" });
   },
 
   applyCafeShiftToSchedule(
@@ -227,8 +219,6 @@ export const productionRecipeViews = {
     });
     this.showProduction();
     this.setState({
-      recipe: null,
-      recipeFromFloor: false,
       menuHistory: [
         {
           panel: "workflow",
@@ -274,8 +264,6 @@ export const productionRecipeViews = {
     });
     this.showProduction();
     this.setState({
-      recipe: null,
-      recipeFromFloor: false,
       calibratedBatter: outcome,
       menuHistory: [
         {
@@ -331,8 +319,6 @@ export const productionRecipeViews = {
     });
     this.showProduction();
     this.setState({
-      recipe: null,
-      recipeFromFloor: false,
       calibratedBake: outcome,
       handoffRecoveryPreset: handoffPreset,
       rackCase: handoffPreset === "nominal-handoff" ? "nominal" : "slip",
@@ -420,8 +406,6 @@ export const productionRecipeViews = {
     });
     this.showProduction();
     this.setState({
-      recipe: null,
-      recipeFromFloor: false,
       calibratedPack: outcome,
       menuHistory: [
         {

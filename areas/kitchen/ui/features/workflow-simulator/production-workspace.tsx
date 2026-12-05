@@ -3,6 +3,7 @@ import {
   productionBusy,
   type ProductionActivityKind,
 } from "./production-activity";
+import type { RecipeView, SimulatorPageAction } from "./page-view";
 import { runJobActive } from "../production-run/run-job";
 import { simulatorNotices } from "./simulator-notices";
 import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
@@ -110,7 +111,6 @@ import {
 } from "./production-workspace-queries";
 import {
   productionDefinitionFiles,
-  leaveForRecipe,
   productionRecipeViews,
 } from "./production-recipe-files";
 import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
@@ -266,11 +266,14 @@ type Props = Readonly<{
   runInBrowser(): void;
   stopSimulation(): void;
   runSpanner(launch: SpannerLaunchRequest): void;
-  persistentOvenVisible(visible: boolean): void;
   close(): void;
-  /** The floor that opened this workspace: its recipe and its comparisons. */
+  /** The floor's comparisons and its rows of the Recipes list. */
   floor: FloorRecipes;
-  initialCatalogSection?: CatalogSection | null;
+  /** The recipe view that takes the place of the production. */
+  recipe: RecipeView | null;
+  /** The section of the Recipes list that the workspace opens on. */
+  catalogSection: CatalogSection | null;
+  page(action: SimulatorPageAction): void;
   returnToCatalog?: () => void;
 }>;
 
@@ -285,10 +288,6 @@ type MenuSnapshot = Readonly<{
 type RehearsalAuthoring = Readonly<{
   rackCase: "nominal" | "slip";
   preset: RehearsalPreset;
-  /** The recipe view that takes the place of the production. */
-  recipe: PreparedRecipe | null;
-  /** The floor prepared that recipe; "Back to recipes" returns there. */
-  recipeFromFloor: boolean;
   calibratedBatter: Variant<FinancierBatterOutcome, "completed"> | null;
   calibratedBake: Variant<FinancierBakeOutcome, "completed"> | null;
   calibratedPack: Variant<FinancierPackOutcome, "completed"> | null;
@@ -311,8 +310,6 @@ export class ProductionWorkspace extends React.Component<
   state: RehearsalAuthoring = {
     rackCase: "nominal",
     preset: "two-trays",
-    recipe: this.props.floor.prepared,
-    recipeFromFloor: this.props.floor.prepared !== null,
     calibratedBatter: null,
     calibratedBake: null,
     calibratedPack: null,
@@ -320,7 +317,7 @@ export class ProductionWorkspace extends React.Component<
     authorRoute: "cold-racking",
     timelineOpen: false,
     catalogOpen: false,
-    catalogSection: this.props.initialCatalogSection ?? "active-production",
+    catalogSection: this.props.catalogSection ?? "active-production",
     activeBatchId: null,
     panelHidden: false,
     panelWidth: null,
@@ -350,7 +347,8 @@ export class ProductionWorkspace extends React.Component<
     // The scene follows the live playback time, outside React state.
     this.unsubscribeTime = this.context.subscribe(this.updateScene.bind(this));
     this.updateScene();
-    if (this.state.recipe !== null) leaveForRecipe(this);
+    // The page paused and stopped its runs; the recipe view has no scene.
+    if (this.props.recipe !== null) this.disposeScene();
     this.ensurePrepared();
   }
   /**
@@ -360,7 +358,7 @@ export class ProductionWorkspace extends React.Component<
   private ensurePrepared(): void {
     if (
       this.definitionRequested ||
-      this.state.recipe !== null ||
+      this.props.recipe !== null ||
       this.props.session.data.kind !== "loading"
     )
       return;
@@ -371,25 +369,22 @@ export class ProductionWorkspace extends React.Component<
   }
   componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
     this.showPanelPlace(previous, previousState);
-    if (
-      this.props.initialCatalogSection !== undefined &&
-      this.props.initialCatalogSection !== previous.initialCatalogSection
-    ) {
+    if (this.props.catalogSection !== previous.catalogSection) {
       this.setState({
         catalogOpen: false,
-        catalogSection: this.props.initialCatalogSection ?? "active-production",
+        catalogSection: this.props.catalogSection ?? "active-production",
         activeBatchId: null,
         panelHidden: false,
         menuHistory: [],
         transitionDirection: "forward",
       });
     }
-    // The floor prepared a recipe while this workspace was open.
-    const prepared = this.props.floor.prepared;
-    if (prepared !== null && prepared !== previous.floor.prepared) {
-      leaveForRecipe(this);
-      this.setState({ recipe: prepared, recipeFromFloor: true });
-    }
+    // A recipe view took the place of the production.
+    if (
+      this.props.recipe !== null &&
+      this.props.recipe.recipe !== previous.recipe?.recipe
+    )
+      this.disposeScene();
     // An agent-prepared save opens Files so the operator can review it.
     if (
       this.props.runSaveProposal !== null &&
@@ -674,7 +669,6 @@ export class ProductionWorkspace extends React.Component<
     });
     this.definitionRequested = false;
     this.unsubscribeTime?.();
-    this.props.persistentOvenVisible(false);
   }
   /**
    * Frees the scene; the next updateScene mounts a new one. React can mount
@@ -1565,8 +1559,8 @@ export class ProductionWorkspace extends React.Component<
     }
   }
   private renderSurface(): React.ReactNode {
-    const recipe = this.state.recipe;
-    if (recipe !== null) return this.renderRecipe(recipe);
+    const recipe = this.props.recipe;
+    if (recipe !== null) return this.renderRecipe(recipe.recipe);
     const data = this.props.session.data;
     const activePanel =
       this.props.session.panel === "timeline"
