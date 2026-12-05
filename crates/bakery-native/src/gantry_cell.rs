@@ -319,9 +319,15 @@ impl World {
             saved.definition.station.tray_count,
         )?;
         engine.restore(&saved.integration_state)?;
-        let mut running = saved.running;
-        if let Some(r) = &mut running {
-            r.sequence = sequence;
+        // An operation's checkpoint holds its next segment number, and a
+        // restore names the same number (Refactor 18, step 12; F39).
+        let running = saved.running;
+        match &running {
+            Some(r) => ensure!(
+                r.sequence == sequence,
+                "The segment number differs from the checkpoint"
+            ),
+            None => ensure!(sequence == 0, "An idle gantry checkpoint has no segment"),
         }
         Ok(Self {
             definition: saved.definition,

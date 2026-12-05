@@ -321,6 +321,10 @@ pub struct SavedOperation {
     pub task: BakeryTask,
     pub generation: u32,
     pub dispatched_step: usize,
+    /// The number of the next recording segment. Every cell checkpoint has
+    /// this rule: an operation's checkpoint holds its next segment number,
+    /// and a restore names the same number (Refactor 18, step 12; F39).
+    pub sequence: usize,
     pub start: Start,
     pub plan: Vec<PhasePlan>,
     pub progress: Progress,
@@ -859,6 +863,10 @@ impl Cell {
                     "An executing cell observes no rest"
                 );
                 ensure!(
+                    saved.sequence == sequence,
+                    "The segment number differs from the checkpoint"
+                );
+                ensure!(
                     matches!(
                         saved.start,
                         Start::Ready { .. }
@@ -994,6 +1002,7 @@ impl Cell {
                     task: running.operation.binding().request.bakery_task_id,
                     generation: running.generation,
                     dispatched_step: running.dispatched_step,
+                    sequence: running.sequence,
                     start: running.start.clone(),
                     plan,
                     progress,
@@ -1602,9 +1611,14 @@ impl Cell {
         let Some(running) = self.stage.running_mut() else {
             return Ok(0);
         };
-        // A cut ends a recording interval; no value of the checkpoint changes.
+        // A cut ends a recording interval. The checkpoint at its end holds the
+        // number of the next segment, as every cell checkpoint does.
         let (samples, events) = running.operation.cut(&self.engine);
         let end = running.operation.step();
+        let (number, start) = (running.sequence, running.segment_start);
+        running.sequence += 1;
+        running.segment_start = end;
+        self.changed();
         let checkpoint = self.seal()?;
         let running = self
             .stage
@@ -1612,9 +1626,9 @@ impl Cell {
             .expect("The operation is in the cell");
         segments.push(Segment::new(
             running.operation.binding(),
-            running.sequence,
+            number,
             std::mem::replace(&mut running.predecessor, checkpoint.digest.clone()),
-            running.segment_start,
+            start,
             end,
             samples,
             ContactCapture::Dense {
@@ -1623,8 +1637,6 @@ impl Cell {
             events,
             checkpoint.digest,
         )?);
-        running.sequence += 1;
-        running.segment_start = end;
         Ok(running.sequence)
     }
 }

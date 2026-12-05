@@ -25,8 +25,9 @@ steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
 this Mac needs downloads before that build. The first part of step 12 is
 done on the same branch ([step 12](evidence/refactor-18/step-12.md)): a
 refused change on a busy cell keeps its segment number, the station cells
-share one grinder module, and the robot cell has one `Stage`. F9 and F39 of
-step 12 and step 13 wait for the browser runtime rebuild. The
+share one grinder module, the robot cell has one `Stage`, and every
+checkpoint has one rule for its segment number. F9 of step 12 and step 13
+wait for the browser runtime rebuild. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -778,10 +779,15 @@ As built for 12, part 2 (2026-12-06, same evidence): the robot cell has one
 `Stage` (idle with its rest, executing, held, recovering) and one transition,
 `Stage::next`; the checkpoint keeps its fields. `finish` puts the operation
 and the values before it back when a step of the end fails; no journey makes
-it fail yet. The 22 native journeys keep equal samples. Not done: one `Hand`
-for the appliance lab (F9) and the segment number in every checkpoint (F39).
-Only Wasm journeys move an appliance vessel, and F39 changes the stored
-checkpoint, so both wait for the browser runtime rebuild.
+it fail yet. The 22 native journeys keep equal samples.
+
+As built for 12, part 3 (2026-12-06, same evidence): one rule for the segment
+number. The checkpoint of an operation holds the number of its next segment,
+and a restore names the same number or is refused; the robot cell gained the
+number, and the gantry checks it instead of writing over it.
+`persistent-cell` refuses a restore with another number. Not done: one
+`Hand` for the appliance lab (F9). Only Wasm journeys move an appliance
+vessel, so F9 waits for the browser runtime rebuild.
 
 ### Step 13 — Rust: the gantry on the shared control code (F8, F37)
 
