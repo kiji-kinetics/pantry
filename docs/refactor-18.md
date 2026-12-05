@@ -11,11 +11,10 @@ steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and
 step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
 ([step 6](evidence/refactor-18/step-6.md),
-[step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is in
-progress ([step 10](evidence/refactor-18/step-10.md)): 10a (the agent
-executor and the floor-plan command), 10b (undo entries as data), 10c (the
-room states in the package) and 10d (one view state) are done and not
-released. The
+[step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is
+done ([step 10](evidence/refactor-18/step-10.md)) and not released. Step 16 is
+in progress ([step 16](evidence/refactor-18/step-16.md)): 16A (one playback
+kernel) is done and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -375,13 +374,13 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
-| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Started  |
+| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done     |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
-| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Proposed |
+| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Started  |
 | 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
 | 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Proposed |
 | 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
@@ -704,6 +703,11 @@ The reducer holds the open recipe view and the Recipes section; the shell, the
 viewer and the production workspace keep no copy, and the route's
 persistent-oven flag is gone. 31 journeys that switch views pass.
 
+As built for 10e and F48 (2026-12-06): the 85 forwarders of
+`production-workspace.tsx` are gone (1,945 to 1,543 lines). The mixin methods
+are module functions that take the workspace; they do not yet take a state and
+return actions. `nextEventTime` and `rushScaledSettings` are in the package.
+
 ### Step 11 — Rust, release 1: typed phases and removals (F7, F10, F11, F46, F47)
 
 This release changes no behaviour and no wire label. It repairs the control code
@@ -790,6 +794,14 @@ reports from two calls with the same run and the same demand.
 
 Done when: the six recipe browser journeys give the same samples. A journey steps
 a failed run again and still reads "failed".
+
+As built for 16A (2026-12-06, [evidence](evidence/refactor-18/step-16.md)):
+`recipes/recipe-playback.ts` advances the steps of each of the six models and
+keeps the end, and it holds the one copy of `clamp`, `smoothstep`, `lerp` and
+`lerpVec3`. The new `recipe-model-ends` journey gives equal sample digests
+before and after for 20 runs, and no ended run changes in 3,000 more calls.
+D5: four recipe views say "Modelled". 16B is open: the stage tables as data
+and one timing table for the compiler and the model (F41).
 
 ### Step 17 — One scenario builder module (F42)
 

@@ -198,8 +198,44 @@ the flag, so the agent was refused there with the text "persistent oven".
   `chat-scheduled-browser`, `page-undo-browser`,
   `simulator-undo-redo-browser`.
 
+## 10e. No forwarders in the production workspace (F43)
+
+`production-workspace.tsx` had 85 methods that only forwarded to five mixin
+objects with `.apply(this, args)`. A codemod with the TypeScript parser
+(kept in the session notes, not in the repository) changed three things:
+
+- Each mixin method became a module function that takes the workspace as its
+  first parameter. The functions that only their own module calls are not
+  exported.
+- The 85 forwarders left the class.
+- Each call names the module: `RecipeFiles.showRecipe(this, recipe)`, or a
+  bound function where the page passes a callback.
+
+| Lines                              | Before | After |
+| ---------------------------------- | ------ | ----- |
+| `production-workspace.tsx`         | 1,945  | 1,543 |
+| The workspace and its four modules | 5,882  | 5,613 |
+
+The functions still act on the component: they read its props and state and
+call `setState`. They do not yet take a state and return actions, as the plan
+asks; most of them render or run effects.
+
+## F48, second part
+
+- `nextEventTime` in the package's `playback-state.ts` finds the next event
+  time. The page only chooses the events of the open view.
+- `rushScaledSettings` and the type `RushCapacity` moved from the page to the
+  package's `vitrine-demand.ts`, beside `recommendedCapacityForRushPreset`.
+
+### Journeys
+
+One run on the branch with 10e, the second part of F48 and step 16A
+(`output/journeys/step10e`): 31 journeys passed, none failed, in 1,736 s. The
+run took the 27 journeys of the production workspace, the oven and recipe
+views, the rehearsal, the playback, the shift and the chat, with their
+prerequisites.
+
 ## Not done
 
-- 10e: the forwarders of the production workspace (F43).
-- F48, second part: `nextPlaybackEvent` and the rush scaling of the route.
+- The F43 functions take the workspace, not a state, and return no actions.
 - The run of every browser journey waits for the end of step 10.
