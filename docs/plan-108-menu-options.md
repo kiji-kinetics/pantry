@@ -2,7 +2,8 @@
 
 Status: proposed on 5 December 2026; the owner accepted its decisions on the
 same day. Phases 1 and 2 are live since 5 December 2026 (release of `dev`
-`f1bd0a55f`, 07:04 UTC). Phase 3 is not built.
+`f1bd0a55f`, 07:04 UTC). Phase 3 is built on branch `plan-108`, not pushed
+(6 December 2026).
 
 ## Goal
 
@@ -189,6 +190,48 @@ of the same option id in the latest revision. A new option has none. Phase 3
 adds the stock effect to the draft and to the sheet, with the inventory items
 of the shop's stock snapshot.
 
+As built (phase 3):
+
+- An option has the key `stock`: at most 8 changes `{ kind: "add" | "reduce",
+  inventoryItemId, quantity: { amount, scale, unit } }`, in Commerce's shape,
+  one of each kind for an item (`packages/menu-draft-crdt/src/option-stock.ts`).
+  A new option gets `[]`. `setOptionStock` replaces the whole list. The menu
+  map gets `optionStockInDraft` with the import of D4 and with the first
+  option edit of a draft; the import takes the adjustments of the pinned
+  revision.
+- The one-time fill: a draft of phase 2 (options, no stock flag) reads the
+  live options at the same two moments as the import of D4, with the same
+  light reads, in the same function. Each option without a `stock` key takes
+  the adjustments of the same option in the latest Commerce revision of its
+  group (`[]` when Commerce has none), and the flag is set, in one update. A
+  failed read writes nothing. An option whose Commerce adjustment the draft
+  cannot hold keeps no key.
+- An option with `stock` publishes it; an option without the key keeps the
+  latest revision's adjustments (the rule of phases 1 and 2). The group
+  comparison takes the adjustments in order, with quantities by value and
+  unit. Before any write, the shared executor checks each adjustment of each
+  written group against the stock snapshot: the item exists, is active, and
+  the unit is its base unit. Else nothing is written, and the Portal answers
+  409 `menu_option_stock_invalid` with the option names; the approved agent
+  action ends `absent`, and Sous Chef's proposal refuses the draft first.
+- The Items sheet lists the stock changes under each option row
+  (`menu-option-stock.tsx`): "Uses more" / "Uses less", the stock item, the
+  quantity in the item's base unit as a decimal text, the unit and Remove,
+  then "Add stock change". The stock items come from the GET of
+  `commerce/menu-publication` (`stockItems`, the active items of the stock
+  snapshot that it reads already).
+- Sous Chef: `menu_draft_edit` `set_option_stock` takes the whole list, with
+  each quantity as a decimal text and a unit; `menu_draft_read` gives each
+  option's `stock` in that shape, or `as_published`, and with `stockItems:
+  true` the shop's active stock items from the light catalog read. No new
+  capability.
+- Costs & margins: the overview has `options` for each product that a live
+  café menu sells with groups. The product drawer, the chat view of the page
+  and `costs_read` show, for each option, the price change, the net price
+  change without the included tax and the channel fee, the cost change of its
+  stock lines at each item's effective cost per base unit, and the change of
+  the product's contribution (`packages/kitchen-control-api/src/costs-options.ts`).
+
 ### D9 — Sous Chef edits options through the draft
 
 `menu_draft_read` returns the groups, the options and the links of each item.
@@ -239,7 +282,19 @@ kitchen screen show.
   person's chat: `slack-permission-request.test.ts` covers the capability,
   and the option operations add none.
 - Phase 3: a latte with oat milk reduces whole milk and adds oat milk in the
-  stock, and Costs & margins shows the cost of the option.
+  stock, and Costs & margins shows the cost of the option. Built as
+  `pi-menu-option-stock.test.ts`: a draft of phase 2 gets the live adjustments
+  of its milk choice in one update when the owner opens it, and a second open
+  writes nothing. Sous Chef reads the stock items, adds ミルクの種類 with
+  オーツミルク +¥100 that uses 210 ml less whole milk and 210 ml more oat
+  milk, and links it to the latte; the owner publishes, and the filled milk
+  choice needs no new revision. A latte with oat milk needs 210 ml more oat
+  milk and 210 ml less whole milk than a plain one. With pack prices of ¥200
+  and ¥300 a litre, the page's calculation gives a cost change of ¥21 and a
+  contribution change of ¥68.8 (8 % included tax, 3.2 % channel fee). After
+  Sous Chef sets grams on the whole milk, the publication answers
+  `menu_option_stock_invalid`, and Commerce gets no new group revision and no
+  new menu revision. The artifact is `output/plan-108/pi-menu-option-stock.json`.
 
 ## Cost of each tenant
 
@@ -254,6 +309,18 @@ nothing for an unchanged one. The pinned reads of D2 read more rows only for
 a menu that pins an older revision. An idle Organisation costs the same as
 today.
 
+Phase 3 adds the one-time stock fill. It runs only when a person opens a
+draft of phase 2 as an editor or Sous Chef edits it, so an idle Organisation
+reads and writes nothing for it. The first such open reads one D1 row (the
+merchant binding), the Commerce merchant catalog and the food service
+snapshot, and writes one draft update (one Durable Object row). The draft
+then has the stock flag and never reads for this again. A draft that fails
+the read writes nothing, and the next open tries again. A new draft gets the
+flag with its first option, so it never needs the fill. The Items sheet's
+stock items and the Costs & margins options come from the stock snapshot that
+those pages read already: no new read and no write. Over 30 days an idle
+Organisation costs nothing more.
+
 ## Known limits
 
 - Each Organisation has one menu draft, so the groups belong to its one café
@@ -267,6 +334,14 @@ today.
 - If the stock read fails when an editor first opens a draft, the import waits
   for the next editor. An option edit in that time sets the draft's flag, so
   the live groups do not come in, and the next publication leaves them out.
+- The draft does not check a stock change against the shop's items: a gone
+  item or another unit shows only at the publication
+  (`menu_option_stock_invalid`). The Items sheet offers only the active items
+  in their base units.
+- The Google Sheet push of Costs & margins leaves the options out.
+- An option's cost change counts its stock lines at the effective cost per
+  base unit. It does not count a sell-out, a waste rate of the option or the
+  share of guests who choose it.
 
 ## Decisions of the owner
 

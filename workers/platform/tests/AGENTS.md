@@ -249,6 +249,15 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   its milk tea the seeded milk group through the Commerce API, the owner's next open brings
   the group, linked to the milk tea, in one update, a later open writes nothing, and the
   next publication keeps the group at the same revision for a guest.
+- `e2e/pi-menu-option-stock.test.ts` is the stock journey of Plan 108 phase 3: a draft of
+  phase 2 gets the live adjustments of its milk choice in one update when the owner opens
+  it, and a second open writes nothing. Sous Chef reads the stock items, adds ミルクの種類
+  with オーツミルク +¥100 that uses 210 ml less whole milk and 210 ml more oat milk, and
+  links it to the latte; the owner publishes. A latte with oat milk needs 210 ml more oat
+  milk and 210 ml less whole milk than a plain one, and with pack prices for both milks
+  the page's calculation gives the option's cost and contribution change. After Sous Chef
+  sets grams on the milk, the publication answers `menu_option_stock_invalid` and Commerce
+  gets nothing. It writes `output/plan-108/pi-menu-option-stock.json`.
 - `e2e/cafe-menu-journey-support.ts` holds the person's menu draft socket, the saved draft
   read, the Portal publication, the owner's approval of an agent's proposal and the
   guest's café menu, which the café menu journeys share.
