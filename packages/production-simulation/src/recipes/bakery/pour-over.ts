@@ -24,7 +24,17 @@ import {
   singleStationWorkflow,
   stationCellDefinition,
 } from "./station-recipe.ts";
-import { claim, count, input as lotInput, mass, pool } from "./tea-process.ts";
+import {
+  capacityResource as resource,
+  claim,
+  count,
+  input as lotInput,
+  mass,
+  massProduct as product,
+  materialStorage,
+  openingStock as stock,
+  pool,
+} from "./scenario-builder.ts";
 
 /**
  * The Blue Bottle combination: the Japanese guide's 27 g blend dose with the
@@ -235,9 +245,6 @@ function measuredExit(
     destination: authoredId("destination", name),
   };
 }
-function product(name: string): CompiledScenario["products"][number] {
-  return { id: authoredId("product", name), unit: "milligram" };
-}
 function destination(
   id: string,
   name: string,
@@ -249,40 +256,12 @@ function destination(
     role,
   };
 }
-function resource(name: string): CompiledScenario["resources"][number] {
-  return {
-    kind: "capacity",
-    id: authoredId("resource", name),
-    capacity: 1,
-    configuration: null,
-  };
-}
 function storage(
   id: string,
   name: string,
   amount: number,
 ): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", id),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-function stock(
-  name: string,
-  amount: number,
-  at: string,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", at),
-  };
+  return materialStorage(id, amount, name);
 }
 
 type PourOverShiftInput = Readonly<{

@@ -4,8 +4,9 @@ Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
 done and on `dev` since 2026-12-04, step 7 since 2026-12-05, and step 8 is
-done. Steps 15 and 22 are done and on `dev` since 2026-12-05
-([evidence](evidence/refactor-18/step-22.md)). They are not released. The [order](#order) of the
+done. Steps 15, 17 and 22 are done and on `dev` since 2026-12-05
+([step 17](evidence/refactor-18/step-17.md),
+[step 22](evidence/refactor-18/step-22.md)). They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -371,7 +372,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Proposed |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
 | 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Proposed |
-| 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Proposed |
+| 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
 | 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Proposed |
 | 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
 | 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Proposed |
@@ -721,6 +722,20 @@ a failed run again and still reads "failed".
 Start from `tea-process.ts`. The five recipe files import it.
 
 Done when: the digest of each compiled scenario is equal before and after.
+
+Done on 2026-12-05 ([evidence](evidence/refactor-18/step-17.md)):
+
+- `packages/production-simulation/src/recipes/bakery/scenario-builder.ts` holds
+  the shared quantity, duration, identifier, holder, material, carrier,
+  executor, task, storage, stock and cold-cell helpers.
+- The five F42 files (`tea-process.ts`, `black-sesame.ts`, `pie.ts`,
+  `financier-preparation.ts`, `financier-production.ts`) and five sibling
+  recipe files (`ginger-decoction.ts`, `latte.ts`, `siphon.ts`, `espresso.ts`,
+  `pour-over.ts`) import it. `tea-process.ts` keeps `teaStrainTiming` and its
+  existing tea wrappers and re-exports so no entry importer breaks.
+- All 27 compiled scenarios match byte-for-byte before and after, the 9 Wasm
+  and floor journeys pass, and `scripts/clones-ratchet.json` drops by 5 copies
+  (116 lines).
 
 ### Step 18 — The appliance chain, the workcell type and the staffing mode (F28, F29, F30)
 

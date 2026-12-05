@@ -1,5 +1,4 @@
 import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
-import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import * as d from "../../document-values.ts";
 import {
   authoredId,
@@ -7,24 +6,17 @@ import {
   type Sha256Hex,
   type WorkflowId,
 } from "../../identity.ts";
-import { normalizeQuantity, type MaterialQuantity } from "../../quantity.ts";
+import { addQuantity, type MaterialQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import type {
   CarrierStep,
   CompiledScenario,
-  LotHolder,
   MaterialInput,
   MaterialOutput,
   TaskDefinition,
   TaskExecutor,
 } from "../../scenario.ts";
-import {
-  ZERO_DURATION,
-  ZERO_TIME,
-  durationFromSeconds,
-  modelTimestep,
-  type TickDuration,
-} from "../../time.ts";
+import { ZERO_TIME, type TickDuration } from "../../time.ts";
 import {
   compileFinancierPreparation,
   type FinancierPreparationProblem,
@@ -38,7 +30,21 @@ import {
   preparedFinancierBatter,
   type FinancierFlavour,
 } from "./financier-flavours.ts";
-import { addQuantity } from "../../quantity.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  carrierHolder as carrier,
+  declaredExecutor as passive,
+  exitOutput as exit,
+  input,
+  lotOutput as lot,
+  moveDuration as move,
+  readColdCell,
+  readCount as pieces,
+  readMass as mass,
+  readPositiveDuration as duration,
+  taskKey,
+} from "./scenario-builder.ts";
 import { sharedRecipeRecords } from "./shared-records.ts";
 
 type ColdRackCell = CompiledScenario["cells"][number];
@@ -92,20 +98,6 @@ type FinancierRecipeProblem =
       code: "invalid_recipe" | "bake_mass_balance" | "insufficient_batter";
     }>;
 
-function mass(raw: unknown): MaterialQuantity {
-  return d.value(
-    normalizeQuantity({ amount: d.natural(raw), scale: 3, unit: "gram" }),
-  );
-}
-function pieces(raw: unknown): MaterialQuantity {
-  return d.value(
-    normalizeQuantity({ amount: d.natural(raw), scale: 0, unit: "each" }),
-  );
-}
-function duration(raw: unknown): TickDuration {
-  d.requireValue(typeof raw === "number" && raw > 0);
-  return d.value(durationFromSeconds(raw));
-}
 function mouldId(raw: unknown): CarrierId {
   const id = d.authored("carrier", raw);
   d.requireValue(id.startsWith("mould-"));
@@ -125,25 +117,6 @@ function readMould(raw: unknown): Mould {
     id,
     cavities,
     profile: d.choice(r.profile, "matsunaga-financier-8p"),
-  };
-}
-function readColdCell(rawCell: unknown): ColdRackCell {
-  const definition = parsePersistentCell(rawCell);
-  d.requireValue(
-    definition !== null &&
-      definition.fixture === "persistent-rack/1" &&
-      definition.ingredients.massKg === 1 &&
-      definition.ingredients.forwardMm === 0 &&
-      definition.ingredients.lateralMm === 0 &&
-      definition.clampForceN === 100,
-  );
-  return {
-    id: authoredId("cell", definition.cellId),
-    modelHash: d.digest(definition.modelHash),
-    controllerSourceHash: d.digest(definition.execution.controllerSourceHash),
-    timestepMicroseconds: d.value(modelTimestep(definition.timestep)),
-    carrierSlots: 1,
-    holdModel: authoredId("hold-model", "cold-cell-rest.1"),
   };
 }
 function readCavity(raw: unknown): Cavity {
@@ -254,17 +227,7 @@ function manual(
   start: string,
   finish: string,
 ): TaskExecutor {
-  return {
-    kind: "attended",
-    duration,
-    evidence: "assumed",
-    workers: [authoredId("resource", "baker")],
-    start: authoredId("location", start),
-    finish: authoredId("location", finish),
-  };
-}
-function passive(duration: TickDuration): TaskExecutor {
-  return { kind: "declared", duration, evidence: "assumed" };
+  return attendedExecutor(duration, "baker", start, finish);
 }
 function step(
   key: string,
@@ -276,87 +239,16 @@ function step(
   carriers: readonly CarrierStep[],
   releases: readonly string[],
 ): TaskDefinition {
-  return {
-    key: authoredId("task-key", key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
+  return buildTask({
+    key,
+    previous,
     executor,
-    claims:
-      resource === null
-        ? []
-        : [
-            {
-              resource: authoredId("resource", resource),
-              units: 1,
-              configuration: null,
-            },
-          ],
+    resources: resource === null ? [] : [resource],
     inputs,
     outputs,
     carriers,
-    releases: releases.map(lotKey),
-  };
-}
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-function lotKey(key: string) {
-  return authoredId("lot-key", key);
-}
-function input(key: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "lot", lot: lotKey(key), quantity };
-}
-function carrier(role: "mould" | "grid"): LotHolder {
-  return { kind: "carrier", carrier: authoredId("carrier-role", role) };
-}
-function lot(
-  key: string,
-  product: string,
-  quantity: MaterialQuantity,
-  holder: LotHolder,
-  disposition: "held" | "released",
-  report: string | null,
-): MaterialOutput {
-  return {
-    kind: "lot",
-    lot: lotKey(key),
-    product: authoredId("product", product),
-    quantity,
-    holder,
-    disposition,
-    report: report === null ? null : authoredId("destination", report),
-  };
-}
-function exit(
-  product: string,
-  quantity: MaterialQuantity,
-  destination: string,
-): MaterialOutput {
-  return {
-    kind: "exit",
-    product: authoredId("product", product),
-    quantity,
-    destination: authoredId("destination", destination),
-  };
-}
-function move(
-  role: "mould" | "grid",
-  from: string,
-  to: string,
-  duration: TickDuration,
-): CarrierStep {
-  return {
-    kind: "move",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-    to: authoredId("storage", to),
-    timing: {
-      kind: "declared",
-      pickupAfter: ZERO_DURATION,
-      placementAfter: duration,
-    },
-  };
+    releases,
+  });
 }
 
 function inspectedExit(

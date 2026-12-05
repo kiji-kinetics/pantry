@@ -19,7 +19,17 @@ import {
   singleStationWorkflow,
   stationCellDefinition,
 } from "./station-recipe.ts";
-import { claim, count, input as lotInput, mass, pool } from "./tea-process.ts";
+import {
+  capacityResource as resource,
+  claim,
+  count,
+  input as lotInput,
+  mass,
+  massProduct as product,
+  materialStorage as storage,
+  openingStock as stock,
+  pool,
+} from "./scenario-builder.ts";
 
 export type EspressoRecipe = Readonly<{
   revision: number;
@@ -157,42 +167,6 @@ export async function compileEspresso(
     ],
     availability: [],
     dependencies: [],
-  };
-}
-function product(name: string): CompiledScenario["products"][number] {
-  return { id: authoredId("product", name), unit: "milligram" };
-}
-function resource(name: string): CompiledScenario["resources"][number] {
-  return {
-    kind: "capacity",
-    id: authoredId("resource", name),
-    capacity: 1,
-    configuration: null,
-  };
-}
-function storage(
-  name: string,
-  amount: number,
-): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", name),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-function stock(
-  name: string,
-  amount: number,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", name),
   };
 }
 

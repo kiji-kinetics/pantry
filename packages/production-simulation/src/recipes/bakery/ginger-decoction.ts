@@ -9,9 +9,14 @@ import {
   type MaterialOutput,
   type TaskDefinition,
 } from "../../scenario.ts";
-import { timeFromSeconds, ZERO_DURATION } from "../../time.ts";
+import { timeFromSeconds } from "../../time.ts";
 import { gingerBlackTeaRecipeInput } from "./ginger-black-tea.ts";
 import { gingerMilkTeaRecipeInput } from "./ginger-milk-tea.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  declaredExecutor,
+} from "./scenario-builder.ts";
 import {
   acquire,
   claim,
@@ -82,22 +87,13 @@ function attended(
   resources: readonly string[],
   rest: Pick<TaskDefinition, "inputs" | "outputs" | "carriers" | "releases">,
 ): TaskDefinition {
-  return {
-    key: taskKey(key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
-    claims: resources.map(claim),
-    executor: {
-      kind: "attended",
-      duration: seconds(duration),
-      evidence: "assumed",
-      workers: [authoredId("resource", "baker")],
-      start: authoredId("location", start),
-      finish: authoredId("location", finish),
-    },
+  return buildTask({
+    key,
+    previous,
+    executor: attendedExecutor(seconds(duration), "baker", start, finish),
+    resources,
     ...rest,
-  };
+  });
 }
 function declared(
   key: string,
@@ -106,19 +102,13 @@ function declared(
   resources: readonly string[],
   rest: Pick<TaskDefinition, "inputs" | "outputs" | "carriers" | "releases">,
 ): TaskDefinition {
-  return {
-    key: taskKey(key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
-    claims: resources.map(claim),
-    executor: {
-      kind: "declared",
-      duration: seconds(duration),
-      evidence: "assumed",
-    },
+  return buildTask({
+    key,
+    previous,
+    executor: declaredExecutor(seconds(duration)),
+    resources,
     ...rest,
-  };
+  });
 }
 const NONE = { inputs: [], outputs: [], carriers: [], releases: [] };
 

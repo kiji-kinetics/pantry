@@ -3,7 +3,8 @@
 Status: approved on 5 December 2026 (decisions D1–D9 accepted with their
 defaults; Track A active, Track B on hold). Revised against `origin/dev`
 `9c68b733b` (Plan 106 phase 1 live since 5 December 2026; Refactor 18 Steps
-1–4, 5A, 7, 8, 15 and 22 done). Phase 1A and Refactor 18 Step 17 start first.
+1–4, 5A, 7, 8, 15, 17 and 22 done). Phase 1A (`sku-demand-timeline`) and
+Refactor 18 Step 17 (`scenario-builder.ts`) are on `dev` since 5 December 2026.
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
 (per-SKU demand read in the engine) and Platform (gated Phase 4 container
@@ -11,8 +12,8 @@ execution).
 
 Follows and coordinates with:
 [Refactor 16](refactor-16.md) (Steps 8A, 10 and 15C are on `origin/dev`),
-[Refactor 18](refactor-18.md) (Steps 1–4, 5A, 7, 8, 15 and 22 are done on
-`origin/dev`; Steps 5B, 6, 9–14 and 16–21 are proposed),
+[Refactor 18](refactor-18.md) (Steps 1–4, 5A, 7, 8, 15, 17 and 22 are done on
+`origin/dev`; Steps 5B, 6, 9–14, 16 and 18–21 are proposed),
 [Plan 84](history/plan-84-general-workflow-canvas.md) (editable workflow DAGs),
 [Plan 86](history/plan-86-bakery-costs-and-margins.md) (Costs & margins),
 Plan 102 (Hours & roster, proposed on branch `plan-102`) and

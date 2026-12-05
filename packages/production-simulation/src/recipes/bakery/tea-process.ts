@@ -1,6 +1,3 @@
-import * as d from "../../document-values.ts";
-import { authoredId } from "../../identity.ts";
-import { normalizeQuantity, type MaterialQuantity } from "../../quantity.ts";
 import type { ResourceHistoryView } from "../../resource-history-view.ts";
 import type {
   CompiledScenario,
@@ -9,95 +6,51 @@ import type {
   MaterialOutput,
   TaskDefinition,
 } from "../../scenario.ts";
-import { durationFromSeconds, ZERO_DURATION } from "../../time.ts";
+import {
+  acquire,
+  attendedExecutor,
+  buildTask,
+  carrierHolder,
+  claim,
+  count,
+  declaredExecutor,
+  exitOutput,
+  input,
+  lotOutput,
+  mass,
+  move,
+  pool,
+  release,
+  seconds,
+  taskKey,
+} from "./scenario-builder.ts";
 
-export function mass(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 3, unit: "gram" }));
-}
-export function count(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 0, unit: "each" }));
-}
-export function seconds(value: number) {
-  return d.value(durationFromSeconds(value));
-}
+export {
+  acquire,
+  claim,
+  count,
+  input,
+  mass,
+  move,
+  pool,
+  release,
+  seconds,
+  taskKey,
+};
 
-export function pool(product: string, amount: number): MaterialInput {
-  return {
-    kind: "pool",
-    product: authoredId("product", product),
-    quantity: mass(amount),
-  };
-}
-export function input(lot: string, amount: number): MaterialInput {
-  return {
-    kind: "lot",
-    lot: authoredId("lot-key", lot),
-    quantity: mass(amount),
-  };
-}
 export function lot(
   key: string,
   role: string,
   amount: number,
   disposition: "released" | "held",
 ): MaterialOutput {
-  return {
-    kind: "lot",
-    lot: authoredId("lot-key", key),
-    product: authoredId("product", key),
-    quantity: mass(amount),
-    holder: { kind: "carrier", carrier: authoredId("carrier-role", role) },
-    disposition,
-    report: null,
-  };
-}
-export function loss(product: string, amount: number): MaterialOutput {
-  return {
-    kind: "exit",
-    product: authoredId("product", product),
-    quantity: mass(amount),
-    destination: authoredId("destination", product),
-  };
+  return lotOutput(key, key, amount, carrierHolder(role), disposition);
 }
 
-export function acquire(role: string, from: string): CarrierStep {
-  return {
-    kind: "acquire",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-  };
+export function loss(product: string, amount: number): MaterialOutput {
+  return exitOutput(product, amount);
 }
-export function release(role: string): CarrierStep {
-  return { kind: "release", role: authoredId("carrier-role", role) };
-}
-export function move(
-  role: string,
-  from: string,
-  to: string,
-  duration: number,
-): CarrierStep {
-  return {
-    kind: "move",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-    to: authoredId("storage", to),
-    timing: {
-      kind: "declared",
-      pickupAfter: ZERO_DURATION,
-      placementAfter: seconds(duration),
-    },
-  };
-}
-export function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-export function claim(id: string) {
-  return {
-    resource: authoredId("resource", id),
-    units: 1,
-    configuration: null,
-  };
-}
+
 export function task(
   key: string,
   previous: readonly string[],
@@ -108,28 +61,18 @@ export function task(
   outputs: readonly MaterialOutput[],
   carriers: readonly CarrierStep[],
 ): TaskDefinition {
-  return {
-    key: taskKey(key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
-    claims: resources.map(claim),
+  return buildTask({
+    key,
+    previous,
     executor:
       work === "declared"
-        ? { kind: "declared", duration: seconds(duration), evidence: "assumed" }
-        : {
-            kind: "attended",
-            duration: seconds(duration),
-            evidence: "assumed",
-            workers: [authoredId("resource", "tea-worker")],
-            start: authoredId("location", "tea-station"),
-            finish: authoredId("location", "tea-station"),
-          },
+        ? declaredExecutor(seconds(duration))
+        : attendedExecutor(seconds(duration), "tea-worker", "tea-station"),
+    resources,
     inputs,
     outputs,
     carriers,
-    releases: [],
-  };
+  });
 }
 
 type TeaStrainTiming =

@@ -10,8 +10,19 @@ import {
   type MaterialOutput,
   type TaskDefinition,
 } from "../../scenario.ts";
-import { ZERO_DURATION, ZERO_TIME, timeFromSeconds } from "../../time.ts";
-import { claim, count, mass, pool, seconds } from "./tea-process.ts";
+import { ZERO_TIME, timeFromSeconds } from "../../time.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  capacityResource as equipment,
+  count,
+  declaredExecutor,
+  mass,
+  materialStorage as pantry,
+  openingStock as opening,
+  pool,
+  seconds,
+} from "./scenario-builder.ts";
 
 type LatteRecipe = Readonly<{ revision: number; milkG: number }>;
 
@@ -211,65 +222,14 @@ export async function compileLatte(
 
 function task(step: Step): TaskDefinition {
   const duration = seconds(step.duration);
-  return {
-    key: authoredId("task-key", step.key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: step.after.map(taskKey),
-    claims: step.claims.map(claim),
+  return buildTask({
+    key: step.key,
+    previous: step.after,
+    resources: step.claims,
     executor: step.arm
-      ? {
-          kind: "attended",
-          duration,
-          evidence: "assumed",
-          workers: [COBOT],
-          start: BAR,
-          finish: BAR,
-        }
-      : { kind: "declared", duration, evidence: "assumed" },
-    inputs: step.inputs ?? [],
-    outputs: step.outputs ?? [],
-    releases: [],
-    carriers: [],
-  };
-}
-
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-
-function equipment(name: string): CompiledScenario["resources"][number] {
-  return {
-    id: authoredId("resource", name),
-    kind: "capacity",
-    capacity: 1,
-    configuration: null,
-  };
-}
-
-function pantry(
-  name: string,
-  amount: number,
-): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", name),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-
-function opening(
-  name: string,
-  amount: number,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", name),
-  };
+      ? attendedExecutor(duration, "latte-cobot", "bar")
+      : declaredExecutor(duration),
+    inputs: step.inputs,
+    outputs: step.outputs,
+  });
 }

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":685,"lines":11834},
+  "total": {"copies":680,"lines":11718},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -288,13 +288,10 @@
     "packages/production-simulation/src/inspections.ts = packages/production-simulation/src/runs/oven-live-physics.ts": {"copies":1,"lines":8},
     "packages/production-simulation/src/physics-view.ts = packages/production-simulation/src/runs/oven-live-physics.ts": {"copies":1,"lines":9},
     "packages/production-simulation/src/recipes/bakery/bakery-shift.ts = packages/production-simulation/src/recipes/bakery/mixed-tea.ts": {"copies":1,"lines":12},
-    "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/financier-production.ts": {"copies":1,"lines":24},
-    "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/pie.ts": {"copies":2,"lines":43},
-    "packages/production-simulation/src/recipes/bakery/black-sesame.ts = packages/production-simulation/src/recipes/bakery/tea-process.ts": {"copies":1,"lines":18},
     "packages/production-simulation/src/recipes/bakery/espresso.ts = packages/production-simulation/src/recipes/bakery/pour-over.ts": {"copies":1,"lines":26},
     "packages/production-simulation/src/recipes/bakery/financier-preparation.ts = packages/production-simulation/src/recipes/bakery/ginger-decoction.ts": {"copies":1,"lines":20},
     "packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts = packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts": {"copies":6,"lines":101},
-    "packages/production-simulation/src/recipes/bakery/latte.ts = packages/production-simulation/src/recipes/bakery/siphon.ts": {"copies":2,"lines":48},
+    "packages/production-simulation/src/recipes/bakery/latte.ts = packages/production-simulation/src/recipes/bakery/siphon.ts": {"copies":1,"lines":17},
     "packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts = packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts": {"copies":1,"lines":13},
     "packages/production-simulation/src/recipes/bakery/production-workcells.ts = packages/production-simulation/src/recipes/bakery/production-workcells.ts": {"copies":1,"lines":20},
     "packages/production-simulation/src/recipes/black-sesame/model.ts = packages/production-simulation/src/recipes/financier-bake/model.ts": {"copies":2,"lines":46},
