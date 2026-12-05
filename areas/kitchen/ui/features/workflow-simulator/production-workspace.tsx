@@ -1445,8 +1445,6 @@ export class ProductionWorkspace extends React.Component<
   private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
     const close = this.closeRecipe.bind(this);
     switch (recipe.kind) {
-      case "siphon":
-        return <Views.SiphonWorkspace recipe={recipe.value} close={close} />;
       case "latte":
         return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
       case "blackSesame":

@@ -29,11 +29,6 @@ function lazyView<Props extends object>(
   return View;
 }
 
-export const SiphonWorkspace = lazyView(
-  async () =>
-    (await import("../production-run/siphon/siphon-physics-view"))
-      .SiphonWorkspace,
-);
 export const LatteWorkspace = lazyView(
   async () =>
     (await import("../production-run/latte/latte-physics-view")).LatteWorkspace,

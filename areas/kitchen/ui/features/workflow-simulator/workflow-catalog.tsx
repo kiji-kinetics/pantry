@@ -6,7 +6,6 @@ import {
   CookingPot,
   Croissant,
   Droplets,
-  FlaskConical,
   Flame,
   FolderOpen,
   Gauge,
@@ -36,7 +35,6 @@ export type CatalogSection =
   | "ceiling-gantry"
   | "spanner-oven-cobot"
   | "cafe-shift"
-  | "siphon"
   | "espresso"
   | "latte"
   | "black-sesame"
@@ -96,11 +94,6 @@ const MESSAGES = defineMessages({
     workflows: (count: number) =>
       count === 1 ? "1 workflow" : `${count} workflows`,
     entries: {
-      siphon: {
-        name: "Siphon coffee",
-        does: "Brew a siphon coffee",
-        kit: "Hario ECA-3-B",
-      },
       "pour-over": {
         name: "Pour-over",
         does: "A robot pours a filter coffee",
@@ -202,11 +195,6 @@ const MESSAGES = defineMessages({
     workflowKinds: "ワークフローの種類",
     workflows: (count) => `${count}件のワークフロー`,
     entries: {
-      siphon: {
-        name: "サイフォンコーヒー",
-        does: "サイフォンでコーヒーを淹れます",
-        kit: "Hario ECA-3-B",
-      },
       "pour-over": {
         name: "ハンドドリップ",
         does: "ロボットがドリップコーヒーを淹れます",
@@ -305,11 +293,6 @@ export function catalogName(id: CatalogEntryId, language: Language): string {
  * opens shows the rest of the equipment.
  */
 const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
-  siphon: {
-    kind: "drink",
-    icon: FlaskConical,
-    product: ["siphon"],
-  },
   "pour-over": {
     kind: "drink",
     icon: Droplets,
@@ -391,7 +374,6 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
 
 /** The recipe tasks of the catalog, in the order of the list. */
 const RECIPE_TASKS = [
-  "siphon",
   "pour-over",
   "espresso",
   "latte",

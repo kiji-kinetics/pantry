@@ -1,6 +1,0 @@
-/* The siphon station shows five stages; the shared rules are in
-   shared/recipe-station.css. */
-.siphon-station {
-  --station-card-width: 334px;
-  --station-steps: 5;
-}

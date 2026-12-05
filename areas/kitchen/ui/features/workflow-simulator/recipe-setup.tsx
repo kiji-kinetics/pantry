@@ -8,7 +8,6 @@ import type { FinancierBatterRecipeConfig } from "@kiji-kinetics/production-simu
 import type { FinancierPackRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
 import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -30,7 +29,6 @@ import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pas
 import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
-import { SiphonRecipeAuthor } from "../production-run/siphon/siphon-recipe-author";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
 import type {
@@ -77,7 +75,6 @@ const MESSAGES = defineMessages({
 /** What each recipe view runs: the result of a setup form or of a file. */
 type RecipeSources = Readonly<{
   oven: OvenRunSource;
-  siphon: SiphonRecipeConfig;
   latte: LatteRecipeConfig;
   blackSesame: BlackSesameCobotRecipeConfig;
   gingerTea: GingerTeaCobotRecipeConfig;
@@ -158,12 +155,6 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
           procedure={props.procedure}
           runInViewer={props.runSpanner}
           preparedOven={oven}
-        />
-      );
-    case "siphon":
-      return (
-        <SiphonRecipeAuthor
-          prepared={(value) => prepared({ kind: "siphon", value })}
         />
       );
     case "espresso":

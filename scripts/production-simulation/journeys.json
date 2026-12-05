@@ -2493,23 +2493,6 @@
       }
     },
     {
-      "id": "siphon-browser",
-      "file": "scripts/production-simulation/verify-siphon-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 84",
-      "run": {
-        "tool": "browser",
-        "url": "/factory-acceptance.html"
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 37.5,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
       "id": "six-hour-shift-browser",
       "file": "scripts/production-simulation/verify-six-hour-shift-browser.js",
       "tier": "browser",

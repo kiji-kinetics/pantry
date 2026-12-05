@@ -43,8 +43,6 @@ async function verifyStationScenes(page) {
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
     }
-    const { SIPHON_STATION_SETUP } =
-      await import("/@id/@kiji-kinetics/production-simulation/recipes/siphon/model");
     const { GANTRY_GLB_SHA256 } =
       await import("/@id/@kiji-kinetics/bakery-model/bakery-physics");
     const pourOver = await import(station("pour-over/pour-over-scene.ts"));
@@ -80,7 +78,6 @@ async function verifyStationScenes(page) {
         "PourOverScene",
         [pourOver.INITIAL_POUR_OVER_SETUP],
       ],
-      ["siphon/siphon-scene.ts", "SiphonScene", [SIPHON_STATION_SETUP]],
     ];
     function view() {
       const element = document.createElement("div");

@@ -1,6 +1,6 @@
 import React from "react";
 import { formatSeconds, stageName, type RecipeClock } from "./recipe-workflow";
-import { LiveText, useLiveEffect } from "./shared/live";
+import { LiveText } from "./shared/live";
 import type { LiveSource } from "./shared/live-value";
 import { StageRail, type RailStage } from "./shared/stage-rail";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
@@ -150,38 +150,4 @@ function railStage(stage: Stage, index: number): RailStage {
 
 function committedText(clock: RecipeClock): string {
   return clock.timeS.toFixed(2);
-}
-
-/**
- * A range input on the playback clock. The thumb and the reachable end follow
- * the clock by DOM writes; a person's input seeks.
- */
-export function RecipeScrubber<T>(
-  props: Readonly<{
-    source: LiveSource<T>;
-    label: string;
-    value: (value: T) => number;
-    max: (value: T) => number;
-    step: string;
-    seek(timeS: number): void;
-  }>,
-): React.ReactNode {
-  const input = React.useRef<HTMLInputElement>(null);
-  useLiveEffect(props.source, (value) => {
-    const node = input.current;
-    if (node === null) return;
-    const max = String(props.max(value));
-    if (node.max !== max) node.max = max;
-    node.value = String(props.value(value));
-  });
-  return (
-    <input
-      ref={input}
-      type="range"
-      aria-label={props.label}
-      min="0"
-      step={props.step}
-      onChange={(event) => props.seek(Number(event.currentTarget.value))}
-    />
-  );
 }
