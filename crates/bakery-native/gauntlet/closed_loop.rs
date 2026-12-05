@@ -1,6 +1,6 @@
 //! Unprivileged closed-loop RGB-D + IK + servo controller for `bakery-native`.
 //!
-//! Built directly on `crate::ik::solve`, `crate::servo::command`, and
+//! Built directly on `bakery_native::ik::solve`, `bakery_native::servo::command`, and
 //! `crate::perception`, reading ONLY deployment-visible joint positions and
 //! overhead RGB-D images through the [`ClosedLoopPlant`] trait. Zero `unsafe`
 //! code; compiles for both native targets and `wasm32-unknown-emscripten`.
@@ -9,18 +9,19 @@ use anyhow::{Context, Result};
 use nalgebra::Vector3;
 use std::path::{Path, PathBuf};
 
-use crate::{
+use bakery_native::{
     artifact::BakeryTask,
     assets::Cell,
     ik::{self, Orientation},
     mj::{Data, Model, Object, Spec},
-    perception::{
-        CameraModel, Cloud, FaultMonitor, MBCO4_OVEN_ROOF_CENTER, MBCO4_OVEN_ROOF_ROI, PlaneCal,
-        RoiBox, calibrate_table_plane, measure_ee_z_offset, perceive_fixture_target,
-        perceive_table_target, perceive_tray, spanner_table_roi,
-    },
     robot::Robot,
     servo::{self, Arm, Payload},
+};
+
+use crate::perception::{
+    CameraModel, Cloud, FaultMonitor, MBCO4_OVEN_ROOF_CENTER, MBCO4_OVEN_ROOF_ROI, PlaneCal,
+    RoiBox, calibrate_table_plane, measure_ee_z_offset, perceive_fixture_target,
+    perceive_table_target, perceive_tray, spanner_table_roi,
 };
 
 /// Scalar joint measurements returned on episode start and every control tick.
@@ -213,7 +214,7 @@ impl NominalDynamics {
         })
     }
 
-    /// Compute actuator `ctrl` via `crate::servo::command` using ONLY
+    /// Compute actuator `ctrl` via `bakery_native::servo::command` using ONLY
     /// unprivileged `q_meas` and the nominal model.
     pub fn servo_ctrl(&mut self, q_meas: &[f64; 6], q_cmd: &[f64; 6], carrying: bool) -> [f64; 6] {
         self.model.reset(&mut self.data);
@@ -261,7 +262,7 @@ impl NominalDynamics {
         [s[0], s[1], s[2]]
     }
 
-    /// Solve 6-DOF DLS IK via `crate::ik::solve` with yaw rotation around +Z.
+    /// Solve 6-DOF DLS IK via `bakery_native::ik::solve` with yaw rotation around +Z.
     pub fn solve_ik_yaw(
         &mut self,
         target: [f64; 3],

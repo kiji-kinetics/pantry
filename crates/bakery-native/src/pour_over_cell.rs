@@ -808,7 +808,7 @@ impl World {
         };
         let step = *elapsed + 1;
         if (step - 1).is_multiple_of(CONTROL_STRIDE) {
-            let target = controller.target_for(&self.layout, step, TIMESTEP)?;
+            let target = controller.target_for(&self.layout, step, TIMESTEP);
             let Some(angles) =
                 self.engine
                     .solve_ik(target.point(), &target.rows(), controller.angles)
@@ -819,7 +819,6 @@ impl World {
             controller.angles = angles;
         }
         controller.fingers = controller.fingers_for(step, TIMESTEP);
-        controller.carrying = controller.carrying_for();
         // The declared fault removes the finger contacts during the second pour.
         if self.definition.station.fault == Fault::LostGrip
             && evidence.fault.is_none()
@@ -839,7 +838,7 @@ impl World {
             });
         }
         let (angles, fingers, carrying) =
-            (controller.angles, controller.fingers, controller.carrying);
+            (controller.angles, controller.fingers, controller.phase.carrying());
         self.engine.step(&angles, fingers, carrying)?;
         if let Some(grinder) = &mut self.grinder {
             grinder.step()?;
@@ -916,7 +915,7 @@ impl World {
         }
         if let Some(pair) = collision {
             // A dropped kettle meets the station: the grip failure explains it.
-            let reason = if controller.carrying && !sensed.pads_hold_handle {
+            let reason = if controller.phase.carrying() && !sensed.pads_hold_handle {
                 Failure::LostGrasp
             } else {
                 Failure::Collision

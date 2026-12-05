@@ -287,6 +287,14 @@ pub enum Reply {
         observation: Observation,
     },
     Disposed,
+    /// The command failed and changed nothing. A missing model file names its
+    /// path, so that the browser worker can mount its pack and send the
+    /// command again.
+    Failed {
+        message: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
+    },
 }
 
 struct Prepared {
@@ -443,22 +451,14 @@ impl Host {
     /// leaves its cell unchanged and replies with the reason, so every
     /// transport carries the same exchange.
     pub fn answer(&mut self, input: &[u8]) -> Result<Vec<u8>> {
-        let handled = serde_json::from_slice::<Command>(input)
+        let reply = serde_json::from_slice::<Command>(input)
             .map_err(anyhow::Error::from)
-            .and_then(|command| self.handle(command));
-        Ok(match handled {
-            Ok(reply) => serde_json::to_vec(&reply)?,
-            // A missing model file names its path, so that the browser
-            // worker can mount its pack and send the command again.
-            Err(error) => serde_json::to_vec(&match crate::assets::missing(&error) {
-                Some(path) => serde_json::json!({
-                    "kind": "failed",
-                    "message": error.to_string(),
-                    "missing": path,
-                }),
-                None => serde_json::json!({ "kind": "failed", "message": error.to_string() }),
-            })?,
-        })
+            .and_then(|command| self.handle(command))
+            .unwrap_or_else(|error| Reply::Failed {
+                missing: crate::assets::missing(&error).map(str::to_owned),
+                message: error.to_string(),
+            });
+        Ok(serde_json::to_vec(&reply)?)
     }
 
     fn define(&self, definition: Definition) -> Result<Defined> {

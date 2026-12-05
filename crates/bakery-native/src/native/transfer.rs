@@ -320,10 +320,6 @@ impl Engine {
         self.model.forward(&mut self.live);
     }
 
-    pub fn tray_parked(&self) -> bool {
-        self.parked
-    }
-
     /// The reference body's pose and spatial velocity, in a persistent cell.
     pub fn reference(&self) -> Option<([f64; 7], [f64; 6])> {
         let body = self.reference?;

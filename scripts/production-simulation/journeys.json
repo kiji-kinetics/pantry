@@ -330,7 +330,7 @@
       "dir": "floor-run",
       "status": "passes",
       "lastRun": {
-        "seconds": 1.0,
+        "seconds": 1,
         "date": "2026-12-05",
         "commit": "3486f17d2"
       }
@@ -343,9 +343,7 @@
       "owner": "Refactor 18",
       "run": {
         "tool": "tsx",
-        "args": [
-          "{out}"
-        ]
+        "args": ["{out}"]
       },
       "dir": "recipe-model-ends",
       "status": "passes",
@@ -2698,6 +2696,23 @@
         "seconds": 37.9,
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
+      }
+    },
+    {
+      "id": "gantry-cell",
+      "file": "scripts/production-simulation/verify-gantry-cell-journey.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Plan 24",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 23.1,
+        "date": "2026-12-06",
+        "commit": "563fa7082"
       }
     }
   ]

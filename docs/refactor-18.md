@@ -19,8 +19,10 @@ done ([step 10](evidence/refactor-18/step-10.md)) and not released. Steps 16,
 [step 20](evidence/refactor-18/step-20.md),
 [step 21](evidence/refactor-18/step-21.md)) and not released. Step 21 needs
 its new execution bundle in R2 before a push, and step 19 leaves two release
-steps to the owner: the lifecycle rule of D4 and the measurement of D7. The
-Rust steps 11 to 13 are not started. The
+steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
+11 is done ([step 11](evidence/refactor-18/step-11.md)) on the local branch
+`refactor-18-rust`. It needs a new browser runtime, and the Wasm toolchain on
+this Mac needs downloads before that build. Steps 12 and 13 are not done. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -382,7 +384,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done     |
-| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
+| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Done     |
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
@@ -734,6 +736,17 @@ the waypoints, the espresso recipe and the pours stay where they are.
 
 Done when: the sample comparison of each native journey is equal before and
 after.
+
+As built for 11 (2026-12-06, [evidence](evidence/refactor-18/step-11.md)):
+`PhaseKind` and `Grip` in `transfer.rs`, one step table for the espresso cell,
+the grip and the drain clock in the pour-over phases, `Reply::Failed`, the
+three gauntlet modules in `gauntlet/`, and no function without a caller. The
+journey `gantry-cell` replaces the unit tests of `gantry_cell.rs`.
+`compare-journey-outputs.mjs` compares two runs with the engine identity
+masked: 1,374 of 1,397 files are equal, and the other 23 differ only in
+timings, sizes, paths and the place of the pour-over grip in its checkpoint.
+The browser runtime is not rebuilt, so `browser-linkage` and
+`lint:physics-bundle` fail on this branch until the rebuild.
 
 ### Step 12 — Rust, release 2: the cell lifecycle and one station shell (F6, F9, F38, F39)
 

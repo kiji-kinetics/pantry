@@ -100,12 +100,37 @@ impl Definition {
         Ok(())
     }
 }
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Phase {
     PlaceCup,
     Brew,
     RemoveCup,
+}
+
+// The grinder purges between these steps of placing the cup.
+const PURGE_START_STEP: usize = 2300;
+const PURGE_END_STEP: usize = 2450;
+
+impl Phase {
+    /// The steps of each phase: the one table that `advance` and `restore`
+    /// read (Refactor 18, step 11; F10).
+    const fn steps(self) -> usize {
+        match self {
+            Self::PlaceCup => 2500,
+            Self::Brew => 9000,
+            Self::RemoveCup => 2500,
+        }
+    }
+
+    /// The step of the operation at which the phase starts.
+    const fn offset(self) -> usize {
+        match self {
+            Self::PlaceCup => 0,
+            Self::Brew => Self::PlaceCup.steps(),
+            Self::RemoveCup => Self::PlaceCup.steps() + Self::Brew.steps(),
+        }
+    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(
@@ -245,17 +270,17 @@ impl World {
                 *elapsed += 1;
                 *phase_steps += 1;
                 match phase {
-                    Phase::PlaceCup if *phase_steps == 2300 => {
+                    Phase::PlaceCup if *phase_steps == PURGE_START_STEP => {
                         if let Some(grinder) = &mut self.grinder {
                             grinder.command(&Action::Purge { active: true })?;
                         }
                     }
-                    Phase::PlaceCup if *phase_steps == 2450 => {
+                    Phase::PlaceCup if *phase_steps == PURGE_END_STEP => {
                         if let Some(grinder) = &mut self.grinder {
                             grinder.command(&Action::Purge { active: false })?;
                         }
                     }
-                    Phase::PlaceCup if *phase_steps == 2500 => {
+                    Phase::PlaceCup if *phase_steps == Phase::PlaceCup.steps() => {
                         if let Some(grinder) = &mut self.grinder {
                             let snapshot = grinder.snapshot();
                             let Controller::Motor { motor, .. } = snapshot.controller else {
@@ -278,7 +303,7 @@ impl World {
                         *phase = Phase::Brew;
                         *phase_steps = 0;
                     }
-                    Phase::Brew if *phase_steps == 9000 => {
+                    Phase::Brew if *phase_steps == Phase::Brew.steps() => {
                         self.lab.command(&Action::MoveCup {
                             outlet: Outlet::Left,
                             position: CupPosition::Removed,
@@ -286,7 +311,7 @@ impl World {
                         *phase = Phase::RemoveCup;
                         *phase_steps = 0;
                     }
-                    Phase::RemoveCup if *phase_steps == 2500 => {
+                    Phase::RemoveCup if *phase_steps == Phase::RemoveCup.steps() => {
                         completed = true;
                     }
                     _ => {}
@@ -503,11 +528,7 @@ impl StationWorld for World {
             ..
         } = &saved.operation
         {
-            let (offset, limit) = match phase {
-                Phase::PlaceCup => (0, 2500),
-                Phase::Brew => (2500, 9000),
-                Phase::RemoveCup => (11500, 2500),
-            };
+            let (offset, limit) = (phase.offset(), phase.steps());
             ensure!(
                 *current == sequence
                     && *current <= *elapsed

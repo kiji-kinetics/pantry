@@ -186,15 +186,6 @@ pub fn rack(
     finish(handoff, assets, &mut engine, case, resume, pause)
 }
 
-pub fn continue_returned(
-    handoff: Handoff,
-    assets: &Assets,
-    engine: &mut Engine,
-    case: Case,
-) -> Result<ArtifactOutput> {
-    finish(handoff, assets, engine, case, None, None)
-}
-
 fn finish(
     handoff: Handoff,
     assets: &Assets,

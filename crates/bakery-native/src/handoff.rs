@@ -175,49 +175,10 @@ pub fn unload(
     )
 }
 
-#[derive(Serialize)]
-#[serde(untagged)]
-pub enum CycleOutput {
-    Return(ReturnArtifact),
-    Rack(crate::rack::ArtifactOutput),
-}
-
 #[derive(Clone, Copy)]
 pub enum CycleDestination {
     Table,
     Rack(crate::rack::Case),
-}
-
-pub fn continue_loaded(
-    handoff: Handoff,
-    assets: &Assets,
-    mut engine: Engine,
-    destination: CycleDestination,
-) -> Result<CycleOutput> {
-    let start = handoff.loaded_start(&engine)?;
-    let returned = run_return(
-        handoff,
-        assets,
-        &mut engine,
-        start,
-        None,
-        None,
-        match destination {
-            CycleDestination::Table => Completion::Recording,
-            CycleDestination::Rack(_) => Completion::RetrievalHandoff,
-        },
-    )?;
-    match (destination, returned) {
-        (CycleDestination::Rack(case), ReturnArtifact::RackHandoff { handoff }) => {
-            Ok(CycleOutput::Rack(crate::rack::continue_returned(
-                *handoff,
-                assets,
-                &mut engine,
-                case,
-            )?))
-        }
-        (_, returned) => Ok(CycleOutput::Return(returned)),
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
