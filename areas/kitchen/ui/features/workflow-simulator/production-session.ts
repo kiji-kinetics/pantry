@@ -15,7 +15,7 @@ import type {
   ProductionWorkcells,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { RunSummary } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";

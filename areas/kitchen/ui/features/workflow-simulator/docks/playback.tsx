@@ -20,14 +20,16 @@ import {
   batchAt,
   clock,
   humanResource,
-  snapOrderMinutesToNearestWave,
   metrics,
   taskAt,
-  vitrineStockAt,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { snapOrderMinutesToNearestWave } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import {
   type Batch,
   type HumanResource,
   type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   operationTask,
   selectionContext,

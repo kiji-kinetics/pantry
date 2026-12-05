@@ -9,8 +9,9 @@ done and on `dev` since 2026-12-04, steps 7 and 8 since 2026-12-05, and steps
 [step 22](evidence/refactor-18/step-22.md)). Production runs all of these
 steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and
 step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
-2026-12-05 15:03 UTC (`dev` at `27c797261`). Step 6 is done
-([step 6](evidence/refactor-18/step-6.md)) and not released. The
+2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
+([step 6](evidence/refactor-18/step-6.md),
+[step 14](evidence/refactor-18/step-14.md)) and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -374,7 +375,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
-| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Proposed |
+| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
 | 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Proposed |
 | 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
@@ -734,6 +735,12 @@ The step follows step 22. Then only the robot rehearsal calls the planner, and
 - `schedule.ts` exports the planner only.
 
 Done when: about 10 files import `schedule.ts`, and the financier journeys pass.
+
+As built for 14 (2026-12-06, [evidence](evidence/refactor-18/step-14.md)): a
+codemod pointed each import at the module that defines the name. `schedule.ts`
+has no re-export and exports the planner only. `continuationPrefix` moved to
+`production-workcells.ts`. 5 source files import `schedule.ts` (59 before), and
+16 journey scripts that run the planner. The 8 financier journeys pass.
 
 ### Step 15 — The vitrine demand out of the engine package (F27)
 

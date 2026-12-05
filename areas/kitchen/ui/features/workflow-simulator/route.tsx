@@ -75,9 +75,11 @@ import {
 import {
   VITRINE_RUSH_PRESETS,
   recommendedCapacityForRushPreset,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import {
   type Interval,
   type ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   buildLiveScheduleSpatialLayout,
   getLiveStationWalkLegs,
@@ -116,7 +118,7 @@ import {
   undoRedoTarget,
 } from "./simulator-chrome";
 import type { PlaybackUpdate } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { SceneController } from "./scene-controller";
 import {
   activeRun,

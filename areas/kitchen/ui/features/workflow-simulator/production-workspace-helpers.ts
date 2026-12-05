@@ -3,10 +3,12 @@ import type { ProductionAssignment } from "@kiji-kinetics/bakery-model/bakery-pr
 import {
   describe,
   humanResource,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type Interval,
   type Run,
   type Wait,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   buildFinancierHandoffRecovery,
   type FinancierHandoffRecoveryPreset,

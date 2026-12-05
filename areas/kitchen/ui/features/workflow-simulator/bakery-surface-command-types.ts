@@ -31,7 +31,7 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { RecordingNavigation } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type {
   RecordingAcceptanceTarget,
   PreparedRecordingAcceptance,

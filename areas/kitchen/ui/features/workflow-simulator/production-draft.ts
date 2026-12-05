@@ -2,7 +2,7 @@ import type {
   BakeryProductionReplacement,
   BakeryProductionReplacementSource,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import {
   bakeryFingerprint,
   parseSettings,

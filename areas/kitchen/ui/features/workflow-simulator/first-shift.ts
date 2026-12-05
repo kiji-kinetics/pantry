@@ -1,7 +1,7 @@
 // The floor run is an engine job, so the Simulator mounts when its first run
 // is there. The sample shift takes a few milliseconds.
 import { sampleSettings } from "@kiji-kinetics/bakery-model/bakery";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { useEffect, useState } from "react";
 import { floorRunErrorText, sampleShift } from "./floor-shift";

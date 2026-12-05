@@ -20,7 +20,7 @@ import type {
   WorkcellCapability,
   TaskEvent,
   TaskSnapshot,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { WaitingAttempt } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-attempt";
 import type { ProductionMaterialState } from "@kiji-kinetics/production-simulation/recipes/bakery/production-material";
 import type { Variant } from "@kiji-kinetics/type-utils";

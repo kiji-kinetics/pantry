@@ -44,8 +44,8 @@ import { openPersistentWorkspaceRun } from "./shared-production-run";
 import {
   clock,
   metrics,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { WorkflowSimulatorActionGroups } from "./simulator-actions";
 import {
   type SimulatorConnection,

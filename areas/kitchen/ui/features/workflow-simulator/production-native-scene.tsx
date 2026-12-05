@@ -3,10 +3,8 @@ import type { SceneLife } from "../scene/scene-life";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import { physicsOutcome } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import React from "react";
-import {
-  continuationPrefix,
-  type NativeBakeryTask,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { continuationPrefix } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import { type NativeBakeryTask } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { PhysicsSceneHost } from "./spatial/physics-scene-host";
 import { PlaybackTimeContext } from "./simulator-playback";
 import { defineMessages } from "@kiji-kinetics/std/language";

@@ -3,12 +3,10 @@ import { fields, type SettingsField } from "@kiji-kinetics/bakery-model/bakery";
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { Button, SideDrawer, Switch } from "@kiji-kinetics/ui/index";
-import {
-  VITRINE_RUSH_PRESETS,
-  stations,
-  vitrineStockAt,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { VITRINE_RUSH_PRESETS } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { WorkflowInputView } from "../simulator-state";
 import { DockHeader, SegmentedControl, normalSchedule } from "./shared";

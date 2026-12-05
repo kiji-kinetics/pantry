@@ -10,7 +10,7 @@ import { stationName } from "../shift-words";
 import { floorPlanText } from "./floor-plan-messages";
 import { loadBakeryStation, stationFootprintModel } from "../bakery-assets";
 import { disposeObject } from "../../scene/dispose";
-import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import { bindOvenVisual, updateOvenVisual } from "../../scene/oven-visual";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { planFootprint, type FloorPlanItem } from "./floor-plan-geometry";

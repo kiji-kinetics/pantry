@@ -23,10 +23,12 @@ import {
   taskAt,
   metrics,
   workName,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type Run,
   type Interval,
   type Batch,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { TimelineTrack, WorkerTimelineTrack } from "./timeline";
 import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { ProductionReady as Ready } from "./production-session";

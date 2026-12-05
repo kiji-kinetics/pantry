@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 import { assertNever } from "@kiji-kinetics/std";
 type Readout = {
   readonly material: THREE.MeshStandardMaterial;

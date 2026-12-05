@@ -14,7 +14,7 @@ import starPrinterUrl from "../../../../../assets/bakery-mujoco/star-mcp31lb/sta
 import starDrawerUrl from "../../../../../assets/bakery-mujoco/star-mjd36m/star-mjd36m.glb?url";
 import { disposeObject } from "../scene/dispose";
 import { ensureLivingAssetsLoaded } from "./spatial/living-asset-loader";
-import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 
 const urls: Record<StationId, string> = {
   stage: tableUrl,

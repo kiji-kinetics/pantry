@@ -20,7 +20,7 @@ import {
   pastrySheetActions,
   type PastryBenchDeformationTelemetry,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pastry-bench-execution";
-import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { openExecutionWorker, type ExecutionWorker } from "../execution-client";
 import { interpolateApplianceSample } from "../appliance-sample-three";

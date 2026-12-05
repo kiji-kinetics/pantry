@@ -4,11 +4,9 @@ import {
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import {
-  stationZoneLabel,
-  stations,
-  type HumanResource,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { stationZoneLabel } from "@kiji-kinetics/production-simulation/recipes/bakery/kitchen-zones";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { type HumanResource } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { stationName } from "./shift-words";
 
 /*

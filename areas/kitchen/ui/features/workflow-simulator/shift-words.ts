@@ -4,12 +4,12 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   describe,
   machineAt,
-  plan61ASubstepAt,
-  stationLabel,
   workName,
   type BatchSnapshot,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { plan61ASubstepAt } from "@kiji-kinetics/production-simulation/recipes/bakery/plan-61a-substeps";
+import { stationLabel } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   duration,
   machineAttention,

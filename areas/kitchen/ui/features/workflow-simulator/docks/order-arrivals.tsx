@@ -1,12 +1,12 @@
 import React from "react";
 import { Select } from "@kiji-kinetics/ui/select";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { clock } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
 import {
-  clock,
-  vitrineStockAt,
   type CafeBeverageRecipeId,
   type VitrineOrderChannel,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 import { downloadBakeryFile } from "../../shared/file-download";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";

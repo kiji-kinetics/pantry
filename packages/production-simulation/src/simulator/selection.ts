@@ -1,6 +1,6 @@
 import type { Operation, StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { batchAt } from "../recipes/bakery/schedule-queries.ts";
 import {
-  batchAt,
   type Batch,
   type HumanId,
   type HumanResource,
@@ -9,7 +9,7 @@ import {
   type Run,
   type BakeryTask,
   type BakeryTaskId,
-} from "../recipes/bakery/schedule.ts";
+} from "../recipes/bakery/schedule-types.ts";
 import type {
   WorkcellTaskId,
   WorkcellResourceId,

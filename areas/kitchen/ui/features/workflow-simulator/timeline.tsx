@@ -11,12 +11,14 @@ import {
   humanResource,
   taskAt,
   workerTasks,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type Batch,
   type HumanId,
   type HumanResource,
   type Interval,
   type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { outageResourceName } from "@kiji-kinetics/production-simulation/recipes/bakery/run-faults";
 import {
   intervalSelected,

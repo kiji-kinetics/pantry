@@ -24,11 +24,13 @@ import {
   taskAt,
   clock,
   workName,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type Run,
   type Interval,
   type NativeBakeryTask,
   type Batch,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { ProductionReady as Ready } from "./production-session";
 import { readExample } from "./rehearsal-examples";
 import { stepDisplayName } from "./scheduled-rehearsal";

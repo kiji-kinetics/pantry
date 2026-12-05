@@ -4,12 +4,14 @@ import {
   CAFE_BEVERAGE_ROTATION,
   VITRINE_ORDER_CHANNELS,
   VITRINE_RUSH_PRESETS,
-  clock,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import { clock } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type VitrineStockSnapshot,
   type CafeBeverageRecipeId,
   type VitrineOrderChannel,
   type VitrineRushPresetId,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 
 /*
  * The text that the Details panel of the shift shares with its Inputs tab

@@ -2,15 +2,15 @@ import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { PlaybackCursor } from "./playback-cursor";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { clock } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { snapOrderMinutesToNearestWave } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
 import {
-  clock,
-  snapOrderMinutesToNearestWave,
   stations,
-  vitrineStockAt,
-  type Run,
   type Station,
-  type VitrineStockSnapshot,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type VitrineStockSnapshot } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import {
   equipmentAt,

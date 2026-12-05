@@ -21,7 +21,7 @@ import type {
   RehearsalEdit,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { prepareRehearsalEdit, trayChainEdit } from "./rehearsal-edits";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { ProductionReady as Ready } from "./production-session";
 import {
   handlingChoice,

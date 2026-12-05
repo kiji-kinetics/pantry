@@ -3,7 +3,7 @@ import type {
   ProductionWorkcell,
   ProductionWorkcells,
 } from "../recipes/bakery/production-workcells.ts";
-import type { Handoff, Run } from "../recipes/bakery/schedule.ts";
+import type { Handoff, Run } from "../recipes/bakery/schedule-types.ts";
 import type { WaitingAttempt } from "../recipes/bakery/workcell-attempt.ts";
 
 export type ExecutableProductionOperation = ProductionWorkcell &

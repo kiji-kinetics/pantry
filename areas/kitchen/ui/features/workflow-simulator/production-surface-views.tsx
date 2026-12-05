@@ -24,10 +24,12 @@ import {
   humanResource,
   taskAt,
   workName,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   type Run,
   type Interval,
   type Batch,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { NativeTimelineTrack } from "./timeline";
 import {
   canRerunProductionInBrowser,

@@ -24,10 +24,8 @@ import {
   type ProductionWorkcells,
   type ProductionWorkcellsResult,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import {
-  simulateProduction,
-  type ScheduleSpatialLayout,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { simulateProduction } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { type ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import {
   compileNativeCycleInput,
   compileWorkcellInput,

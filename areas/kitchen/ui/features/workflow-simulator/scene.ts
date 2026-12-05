@@ -93,15 +93,17 @@ import {
   clock,
   doorAt,
   machineAt,
-  plan61ASubstepAt,
-  stations,
-  type Batch,
   type BatchSnapshot,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { plan61ASubstepAt } from "@kiji-kinetics/production-simulation/recipes/bakery/plan-61a-substeps";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import {
+  type Batch,
   type Process,
   type Run,
-  type VitrineCustomerOrder,
-  vitrineStockAt,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type VitrineCustomerOrder } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
 import {
   batchName,
   batchSize,

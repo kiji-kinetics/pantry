@@ -1,38 +1,52 @@
 import React from "react";
 import { Select } from "@kiji-kinetics/ui/select";
 
-import { batchTimeline, duration, machineSummary } from "@kiji-kinetics/production-simulation/simulator/demo";
+import {
+  batchTimeline,
+  duration,
+  machineSummary,
+} from "@kiji-kinetics/production-simulation/simulator/demo";
 import { finishLabel } from "../results";
 import {
   VITRINE_ORDER_CHANNELS,
   VITRINE_RUSH_PRESETS,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import {
   batchAt,
   clock,
-  distance,
-  exportVitrineShiftServiceCsv,
-  exportVitrineShiftServiceJson,
   humanResource,
   machineAt,
   outageAt,
+  taskAt,
+  workerTasks,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
+  distance,
   station,
   stations,
+  type Station,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import {
+  exportVitrineShiftServiceCsv,
+  exportVitrineShiftServiceJson,
   summarizeVitrineShiftService,
-  taskAt,
-  transferZoneHandoff,
-  vitrineStockAt,
-  workerTasks,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
+import { transferZoneHandoff } from "@kiji-kinetics/production-simulation/recipes/bakery/kitchen-zones";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import {
   type Batch,
-  type CafeBeverageRecipeId,
   type Interval,
   type OvenCycle,
   type Run,
-  type Station,
   type BakeryTask,
   type HumanResource,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import {
+  type CafeBeverageRecipeId,
   type VitrineCustomerOrder,
   type VitrineOrderChannel,
   type VitrineRefillWave,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 import { getLiveStationWalkLegs } from "../bakery-appliance-layout";
 import { downloadBakeryFile } from "../../shared/file-download";
 import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
@@ -43,7 +57,7 @@ import { DockHeader, SegmentedControl, taskStatusLabel } from "./shared";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import {
   staffRoleShort,
@@ -1517,9 +1531,12 @@ function TaskInspection(
               <dt>{text.refillWave}</dt>
               <dd>
                 {text.refillWaveValue(
-                  vitrineStockAt(props.run, props.state.time, vitrineDemand()).refillWaves.find(
-                    (w) => w.batchId === task.batch,
-                  )?.waveNumber ?? 1,
+                  vitrineStockAt(
+                    props.run,
+                    props.state.time,
+                    vitrineDemand(),
+                  ).refillWaves.find((w) => w.batchId === task.batch)
+                    ?.waveNumber ?? 1,
                 )}
               </dd>
             </>

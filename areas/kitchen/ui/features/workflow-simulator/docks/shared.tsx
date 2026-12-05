@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type {
   Run,
   TaskSnapshot,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { SimulatorShift } from "../simulator-state";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";

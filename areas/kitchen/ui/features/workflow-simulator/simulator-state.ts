@@ -55,12 +55,12 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery";
 
 import type { ProcedureRun } from "@kiji-kinetics/production-simulation/simulator/procedure";
+import { simulateProduction } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
-  simulateProduction,
   type Run,
-  type ScheduleSpatialLayout,
   type ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import {
   selectionExists,
   selectionForRun,

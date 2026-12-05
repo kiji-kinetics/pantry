@@ -18,13 +18,18 @@ import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   distance,
-  staffRoleProfileFor,
-  transferZoneHandoff,
-  type KitchenZoneId,
   type ScheduleSpatialLayout,
   type Station,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import {
+  staffRoleProfileFor,
+  transferZoneHandoff,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/kitchen-zones";
+import { type KitchenZoneId } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import {
+  BAKERY_FLOOR_PLANS,
+  type BakeryFloorPlanId,
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import type { FactoryStationSource } from "./spatial/factory-stations";
 
 type StationId = Station["id"];
@@ -168,9 +173,7 @@ export function getStorefrontCustomerPoints(
   const storefrontDoorOpen =
     frontDoor === null
       ? true
-      : isDoorOpen(
-          floorPlanWorkspace.progress(doorOpening(planId, frontDoor)),
-        );
+      : isDoorOpen(floorPlanWorkspace.progress(doorOpening(planId, frontDoor)));
   const doorLatchX =
     frontDoor !== null
       ? frontDoor.hingeZ < 0
@@ -187,8 +190,7 @@ export function getStorefrontCustomerPoints(
       ? Number(
           (
             frontDoor.hingeZ +
-            (frontDoor.hingeZ < 0 ? 1 : -1) *
-              (storefrontDoorOpen ? 0.38 : 0.64)
+            (frontDoor.hingeZ < 0 ? 1 : -1) * (storefrontDoorOpen ? 0.38 : 0.64)
           ).toFixed(3),
         )
       : Number((spec.depth / 2 - 0.45).toFixed(3));
@@ -726,7 +728,10 @@ function computeRoomWalkPolyline(
       Number(settled.z.toFixed(3)),
     ];
     if (
-      !nodes.some((existing) => Math.hypot(existing[0] - pt[0], existing[1] - pt[1]) < 0.08)
+      !nodes.some(
+        (existing) =>
+          Math.hypot(existing[0] - pt[0], existing[1] - pt[1]) < 0.08,
+      )
     ) {
       nodes.push(pt);
     }

@@ -550,6 +550,22 @@ export async function compileRehearsalWorkcells(
 }
 
 // The skills that may follow a prepared first skill, in order.
+/**
+ * The seconds of the predecessor recording before this operation starts: 0
+ * for a reset or a restaged start.
+ */
+export function continuationPrefix(operation: ProductionWorkcell): number {
+  switch (operation.start.kind) {
+    case "reset":
+    case "restaged":
+      return 0;
+    case "continuation":
+      return physicsDuration(operation.start.handoff.predecessor);
+    case "continued":
+      return operation.start.prefixSeconds;
+  }
+}
+
 export function successorSkills(
   input: WorkcellInput,
 ): readonly ContinuationSkill["kind"][] {

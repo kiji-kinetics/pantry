@@ -13,7 +13,7 @@ import type { DemoPreset } from "@kiji-kinetics/production-simulation/simulator/
 import type {
   Interval,
   ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { SceneLabelMode } from "./simulator-state";
 import type { SimulatorDock as Dock } from "./simulator-state";

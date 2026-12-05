@@ -9,10 +9,15 @@ import {
   type Settings,
   type SettingsResult,
 } from "@kiji-kinetics/bakery-model/bakery";
-import type { Process, Run, TaskSnapshot, TaskEvent } from "./schedule.ts";
+import type {
+  Process,
+  Run,
+  TaskSnapshot,
+  TaskEvent,
+} from "./schedule-types.ts";
 import type { ScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { FinancierRunInput, ResolvedRunInput } from "./schedule.ts";
+import type { FinancierRunInput, ResolvedRunInput } from "./schedule-types.ts";
 import { compileFinancier, compileProductionFinancier } from "./financier.ts";
 import type { ProductionWorkcells } from "./production-workcells.ts";
 

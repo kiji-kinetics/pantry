@@ -14,7 +14,7 @@ import {
   rehearsalSessionPatch,
 } from "./scheduled-rehearsal.ts";
 import type { SavedWorkspaceRun } from "./workspace-runs-api";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";

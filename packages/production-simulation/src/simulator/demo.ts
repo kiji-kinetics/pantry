@@ -4,13 +4,13 @@ import {
   type Settings,
   type StationId,
 } from "@kiji-kinetics/bakery-model/bakery";
+import { machineAt } from "../recipes/bakery/schedule-queries.ts";
 import {
-  machineAt,
   type Interval,
   type Run,
   type ScheduleVariant,
   type Wait,
-} from "../recipes/bakery/schedule.ts";
+} from "../recipes/bakery/schedule-types.ts";
 import { assertNever } from "@kiji-kinetics/std";
 export function machineSummary(run: Run, id: StationId, time: number): string {
   const status = machineAt(run, id, time);

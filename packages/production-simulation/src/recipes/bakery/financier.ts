@@ -56,17 +56,21 @@ import {
 import {
   station,
   stations,
-  resolveProductionRun,
-  resolveSavedOvenFinancierRun,
   transferTiming,
   travelSeconds,
+  type ResolvedScheduleLayout,
+  type ScheduleSpatialLayout,
+} from "./schedule-layout.ts";
+import {
+  resolveProductionRun,
+  resolveSavedOvenFinancierRun,
+} from "./schedule.ts";
+import {
   type Batch,
   type HumanResource,
   type ResolvedRunInput,
   type FinancierRunInput,
-  type ResolvedScheduleLayout,
-  type ScheduleSpatialLayout,
-} from "./schedule.ts";
+} from "./schedule-types.ts";
 
 const GROUP = authoredId("carrier-role", "tray-group");
 const CONTENTS = authoredId("lot-key", "financiers");

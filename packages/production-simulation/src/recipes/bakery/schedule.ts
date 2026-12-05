@@ -11,10 +11,11 @@ import {
   type StationId,
   type Settings,
 } from "@kiji-kinetics/bakery-model/bakery";
-import type {
-  ProductionWorkcells,
-  ProductionWorkcell,
-  PlannedProductionWorkcell,
+import {
+  continuationPrefix,
+  type ProductionWorkcells,
+  type ProductionWorkcell,
+  type PlannedProductionWorkcell,
 } from "./production-workcells.ts";
 import { physicsDuration, physicsOutcome } from "./physics-playback.ts";
 import { coldCell, type CellId, nativeSkills } from "./workcell-instances.ts";
@@ -48,38 +49,7 @@ import {
   type ScheduleSpatialLayout,
   type Station,
 } from "./schedule-layout.ts";
-export {
-  distance,
-  station,
-  stationLabel,
-  stations,
-  transferTiming,
-  travelSeconds,
-  type ResolvedScheduleLayout,
-  type ScheduleSpatialLayout,
-  type Station,
-} from "./schedule-layout.ts";
-export type {
-  CafeBeverageRecipeId,
-  VitrineCustomerOrder,
-  VitrineDemandHistoryEvent,
-  VitrineDemandPresetSnapshot,
-  VitrineDemandSnapshot,
-  VitrineOrderChannel,
-  VitrineOrderChannelFilter,
-  VitrineOrderOverride,
-  VitrineOrderSchedulePayload,
-  VitrineOrderTemplate,
-  VitrineRefillWave,
-  VitrineRushPresetId,
-  VitrineStockSnapshot,
-} from "./vitrine-types.ts";
 
-export {
-  summarizeVitrineShiftService,
-  exportVitrineShiftServiceJson,
-  exportVitrineShiftServiceCsv,
-} from "./shift-report.ts";
 import { resolved } from "./schedule-types.ts";
 import type {
   BakeryTask,
@@ -131,64 +101,6 @@ import {
   stationFullWait,
   workerWait,
 } from "./schedule-rules.ts";
-export type {
-  BakeryTask,
-  BakeryTaskId,
-  Batch,
-  FinancierRunInput,
-  Handoff,
-  HumanId,
-  HumanResource,
-  Interval,
-  KitchenZoneId,
-  NativeBakeryTask,
-  NativeHold,
-  NativeReservation,
-  OvenCycle,
-  Process,
-  ResolvedRunInput,
-  Run,
-  ScheduleVariant,
-  TaskEvent,
-  TaskSnapshot,
-  Wait,
-  WorkcellCapability,
-} from "./schedule-types.ts";
-export {
-  staffRoleProfileFor,
-  stationZoneLabel,
-  transferZoneHandoff,
-} from "./kitchen-zones.ts";
-export {
-  type BatchSnapshot,
-  type MachineState,
-  batchAt,
-  clock,
-  describe,
-  doorAt,
-  humanResource,
-  machineAt,
-  metrics,
-  outageAt,
-  taskAt,
-  workName,
-  workerTasks,
-} from "./schedule-queries.ts";
-export {
-  PLAN_61A_MASS_BALANCE,
-  plan61AOperationSubsteps,
-  plan61ASubstepAt,
-} from "./plan-61a-substeps.ts";
-export {
-  CAFE_BEVERAGE_ROTATION,
-  VITRINE_ORDER_CHANNELS,
-  VITRINE_ORDER_TEMPLATES_BY_PRESET,
-  VITRINE_RUSH_PRESETS,
-  recommendedCapacityForRushPreset,
-  snapOrderMinutesToNearestWave,
-  type VitrineDemand,
-} from "./vitrine-demand.ts";
-export { vitrineStockAt } from "./vitrine-stock.ts";
 
 const steps = procedureSteps();
 
@@ -282,18 +194,6 @@ function nativeTaskId(operation: ProductionWorkcell): NativeBakeryTask["id"] {
 }
 
 // A continuation's recording contains its predecessor's evidence as a prefix.
-export function continuationPrefix(operation: ProductionWorkcell): number {
-  switch (operation.start.kind) {
-    case "reset":
-    case "restaged":
-      return 0;
-    case "continuation":
-      return physicsDuration(operation.start.handoff.predecessor);
-    case "continued":
-      return operation.start.prefixSeconds;
-  }
-}
-
 function rehearsalBatches(
   plan: ProductionWorkcells,
 ): readonly BatchProcedure[] {

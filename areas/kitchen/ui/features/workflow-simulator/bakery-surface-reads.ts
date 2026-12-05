@@ -84,11 +84,11 @@ import {
   type RecordingDocument,
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import { fields, type Settings } from "@kiji-kinetics/bakery-model/bakery";
+import { metrics } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 import {
-  metrics,
   type Run,
   type BakeryTask,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   activeRun,
   canReplaceProduction,

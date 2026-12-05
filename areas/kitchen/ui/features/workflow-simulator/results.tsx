@@ -6,14 +6,18 @@ import {
 } from "@kiji-kinetics/production-simulation/simulator/demo";
 import {
   clock,
+  metrics,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import {
   exportVitrineShiftServiceCsv,
   exportVitrineShiftServiceJson,
-  metrics,
   summarizeVitrineShiftService,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/shift-report";
+import {
   type Batch,
   type Interval,
   type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { downloadBakeryFile } from "../shared/file-download";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";

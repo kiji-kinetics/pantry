@@ -6,7 +6,7 @@ import {
   type MeasuredShift,
   type MeasuredValue,
 } from "@kiji-kinetics/production-simulation/simulator/measured-shift";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 const MAX_MEASUREMENT_BYTES = 1024 * 1024;

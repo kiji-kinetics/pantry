@@ -12,7 +12,7 @@ import {
   type SpannerRunMode,
   type SpannerScenario,
 } from "../production-run/spanner-oven-cobot";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import { SegmentedControl } from "./docks/shared";
 import { RobotComparison } from "./robot-comparison";

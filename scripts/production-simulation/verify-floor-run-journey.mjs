@@ -40,8 +40,8 @@ import {
 import {
   resolveAuthoredFinancierRun,
   simulateSteps,
-  stations,
 } from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
+import { stations } from "../../packages/production-simulation/src/recipes/bakery/schedule-layout.ts";
 import { summarizeVitrineShiftService } from "../../packages/production-simulation/src/recipes/bakery/shift-report.ts";
 import { presetVitrineDemand } from "../../packages/production-simulation/src/recipes/bakery/vitrine-demand.ts";
 import { evidenceWriter, value } from "./execution-journey.mjs";

@@ -23,11 +23,9 @@ import {
   type ProductionWorkcellsResult,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { supportsRackLayout } from "./rack-layout.ts";
-import {
-  simulateProduction,
-  type Run,
-  type ScheduleSpatialLayout,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { simulateProduction } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import type { WorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";

@@ -2,12 +2,14 @@ import { financierOperations } from "@kiji-kinetics/bakery-model/bakery";
 import React from "react";
 import {
   PLAN_61A_MASS_BALANCE,
-  humanResource,
   plan61AOperationSubsteps,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/plan-61a-substeps";
+import {
+  humanResource,
   taskAt,
-  vitrineStockAt,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   operationTask,
   selectionContext,

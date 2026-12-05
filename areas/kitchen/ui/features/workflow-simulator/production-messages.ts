@@ -1,5 +1,5 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
-import type { taskAt } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { taskAt } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 
 /*
  * The text that several files of the production and rehearsal workspace

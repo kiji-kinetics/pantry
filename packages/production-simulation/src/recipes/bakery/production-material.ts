@@ -9,7 +9,8 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { rackBindings, type WorkcellInput } from "./workcell-input.ts";
 import { workcellAt } from "./workcell-attempt.ts";
-import { continuationPrefix, type Run, type Handoff } from "./schedule.ts";
+import { continuationPrefix } from "./production-workcells.ts";
+import { type Run, type Handoff } from "./schedule-types.ts";
 import type { ProductionWorkcell } from "./production-workcells.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";

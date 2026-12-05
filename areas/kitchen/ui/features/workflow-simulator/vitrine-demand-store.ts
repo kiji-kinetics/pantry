@@ -7,8 +7,10 @@ import {
   VITRINE_ORDER_CHANNELS,
   VITRINE_ORDER_TEMPLATES_BY_PRESET,
   VITRINE_RUSH_PRESETS,
-  type CafeBeverageRecipeId,
   type VitrineDemand,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import {
+  type CafeBeverageRecipeId,
   type VitrineDemandHistoryEvent,
   type VitrineDemandPresetSnapshot,
   type VitrineDemandSnapshot,
@@ -18,7 +20,7 @@ import {
   type VitrineOrderSchedulePayload,
   type VitrineOrderTemplate,
   type VitrineRushPresetId,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
 
 // The browser keeps the simulator's custom vitrine orders under this key.
 const VITRINE_CUSTOM_ORDERS_STORAGE_KEY =

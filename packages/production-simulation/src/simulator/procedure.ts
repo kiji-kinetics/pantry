@@ -3,11 +3,8 @@ import {
   floorShiftRun,
   type FloorRunError,
 } from "../recipes/bakery/floor-run.ts";
-import type {
-  Run,
-  ScheduleSpatialLayout,
-  ScheduleVariant,
-} from "../recipes/bakery/schedule.ts";
+import type { Run, ScheduleVariant } from "../recipes/bakery/schedule-types.ts";
+import type { ScheduleSpatialLayout } from "../recipes/bakery/schedule-layout.ts";
 import { ok, type Result } from "../result.ts";
 export type ProcedureRun = Readonly<{
   source: CompiledProcedure;

@@ -1,7 +1,7 @@
 import React from "react";
 
 import { RunComparison } from "../results";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { ComparisonView } from "../simulator-state";
 import { DockHeader, SegmentedControl } from "./shared";

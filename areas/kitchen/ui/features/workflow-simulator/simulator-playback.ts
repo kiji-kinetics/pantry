@@ -3,7 +3,7 @@ import type {
   PlaybackSnapshot,
   PlaybackUpdate,
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { PlaybackController } from "./playback-controller";
 import {
   LiveValue,

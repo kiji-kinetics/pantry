@@ -3,7 +3,7 @@ import React from "react";
 import { PROCEDURE_PICKER, ScenarioPicker } from "../scenario-picker";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { ScenarioView, SimulatorConnection } from "../simulator-state";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { DockHeader } from "./shared";
 import { AnalyticsImportTrigger } from "./analytics-import-drawer";
 import { ScenarioSweepTrigger } from "./scenario-sweep-drawer";

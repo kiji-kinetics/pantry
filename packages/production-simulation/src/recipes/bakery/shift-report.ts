@@ -3,14 +3,11 @@ import type { LogisticsView } from "../../logistics-view.ts";
 import type { ProductionReport } from "../../production-view.ts";
 import type { ResourceHistoryView } from "../../resource-history-view.ts";
 import type { CompiledScenario } from "../../scenario.ts";
-import {
-  clock,
-  metrics as scheduleBatchMetrics,
-  vitrineStockAt,
-  type Run,
-  type VitrineDemand,
-  type VitrineRushPresetId,
-} from "./schedule.ts";
+import { clock, metrics as scheduleBatchMetrics } from "./schedule-queries.ts";
+import { vitrineStockAt } from "./vitrine-stock.ts";
+import { type Run } from "./schedule-types.ts";
+import { type VitrineDemand } from "./vitrine-demand.ts";
+import { type VitrineRushPresetId } from "./vitrine-types.ts";
 import { measureShift, type ShiftMetrics } from "./shift-metrics.ts";
 import { SIX_HOUR_SHIFT_SECONDS } from "./shift-preset.ts";
 import { buildShiftTaskTrace, type ShiftTrace } from "./shift-trace.ts";
@@ -96,8 +93,9 @@ export function summarizeVitrineShiftService(
     fulfillmentRatePercent:
       stock.orders.length === 0
         ? 100
-        : Math.round((1000 * stock.fulfilledOrders.length) / stock.orders.length) /
-          10,
+        : Math.round(
+            (1000 * stock.fulfilledOrders.length) / stock.orders.length,
+          ) / 10,
     stockoutOrderCount: delayedOrders.length,
     meanStockoutWaitSeconds:
       delayedOrders.length === 0

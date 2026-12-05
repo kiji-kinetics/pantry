@@ -5,7 +5,7 @@ import {
 } from "./production-activity";
 import { runJobActive } from "../production-run/run-job";
 import { simulatorNotices } from "./simulator-notices";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import * as Views from "./workspace-views";
 // Loads here, as before the split, so that the CSS order stays the same.
 import "@kiji-kinetics/ui/select";
@@ -67,10 +67,8 @@ import {
   prepareProductionPreview,
   type ProductionDraftEdit,
 } from "./production-draft";
-import {
-  metrics,
-  type Interval,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { metrics } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { type Interval } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { SceneController } from "./scene-controller";
 import type { SceneLife } from "../scene/scene-life";
 import type { RecordingReplayActions } from "./simulator-actions";

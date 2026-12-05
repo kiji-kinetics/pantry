@@ -17,9 +17,9 @@ import {
 import type {
   FinancierRunInput,
   Run,
-  ScheduleSpatialLayout,
   ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import { procedureRun } from "@kiji-kinetics/production-simulation/simulator/procedure";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
