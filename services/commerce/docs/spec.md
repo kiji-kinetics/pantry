@@ -1431,6 +1431,17 @@ Status: **Partial**.
   day before the window. Above 20,000 orders in the scan, or 10,000 lines in
   the window, it answers `population_limit`. The merchant snapshot returns
   every live record.
+- A caller that sends a command reads the merchant revision
+  (`commerce.merchant-revision.v1`), not the snapshot. A screen that shows
+  what the shop sells reads the merchant catalog
+  (`commerce.merchant-catalog.v1`): the snapshot's locations, sales
+  channels, products, variants, inventory items, offers and stock positions,
+  each variant's consumption plans and each position's usable quantity, with
+  no order, payment, fulfillment or shipment. Neither read grows with the
+  merchant's sales.
+- A command reads only the orders, payments, fulfillments and shipments that
+  it names, and a write of one of them refreshes only the relationships of
+  its order. A command's cost does not grow with the merchant's sales.
 - The entity plane is Commerce's form of metafields and metaobjects:
   custom entities and relationships, system extensions with 12 value kinds,
   Commerce Lists and saved views, queried only through validated query
@@ -1887,6 +1898,8 @@ route table.
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/sales-timeline`                                                     | `read_sales_timeline`                      | orders:read        |                                                  | §14     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/bank-payouts`                                                       | `read_bank_payouts`                        | orders:read        |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/snapshot`                                                                   | `read_snapshot`                            | orders:read        |                                                  | §20     |
+| `GET`    | `/v1/admin/merchants/:merchantId/revision`                                                                   | `read_merchant_revision`                   | catalog:read       |                                                  | §20     |
+| `GET`    | `/v1/admin/merchants/:merchantId/catalog`                                                                    | `read_merchant_catalog`                    | catalog:read       |                                                  | §20     |
 | `GET`    | `/v1/admin/merchants/:merchantId/migration-inventory`                                                        | `read_migration_inventory`                 | operator           |                                                  | §3      |
 | `POST`   | `/v1/admin/merchants/:merchantId/locations`                                                                  | `create_location`                          | settings:write     | `commerce.create-location.v1`                    | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/catalog/listings`                                                           | `prepare_catalog_listing`                  | catalog:write      | `commerce.prepare-catalog-listing.v1`            | §5      |
@@ -2065,7 +2078,7 @@ route table.
 
 | Scope                | Opens                                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog:read`       | Read products, variants, offers, media, collections and the food-service snapshot.                                              |
+| `catalog:read`       | Read products, variants, offers, media, collections, the merchant catalog and revision, and the food-service snapshot.          |
 | `catalog:write`      | Change the catalog: listings, products, variants, offers, prices, media, collections, menus and modifier groups.                |
 | `inventory:read`     | Read the stock snapshot.                                                                                                        |
 | `inventory:write`    | Change stock: items, positions, receipts, counts, recipes, stock policies and production batches.                               |

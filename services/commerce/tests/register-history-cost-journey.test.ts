@@ -22,13 +22,14 @@ import {
   NOW,
   catalogLine,
   merchantId,
+  required,
   startBackend,
   writeEvidence,
   type Evidence,
 } from "./journey-support.ts";
+import { copyPastSales } from "./fixture-worker/journeys/past-sales-fixture.ts";
 import {
   RegisterDesk,
-  copyPastSales,
   publishMenuRegister,
   type RegisterSale,
 } from "./register-desk.ts";
@@ -41,6 +42,8 @@ const ROUNDS = 3;
 const START = Date.parse(NOW);
 
 type Step =
+  | "readRevision"
+  | "readCatalog"
   | "ring"
   | "payCash"
   | "ready"
@@ -86,6 +89,15 @@ it(
       const registerSales: RegisterSale[] = [];
       const onlineOrders: string[] = [];
       const serve = async (times: Times, round: string): Promise<void> => {
+        // What a Register reads for a command and for its screen.
+        await timed(times, "readRevision", () =>
+          required(admin.readMerchantRevision(merchantId)),
+        );
+        const catalog = await timed(times, "readCatalog", () =>
+          required(admin.readMerchantCatalog(merchantId)),
+        );
+        expect(catalog.resources.variants.length).toBeGreaterThan(0);
+        expect(Object.keys(catalog.resources)).not.toContain("orders");
         const sale = await timed(times, "ring", () => desk.ring(COOKIE, 1));
         await timed(times, "payCash", () => desk.payCash(sale));
         await timed(times, "ready", () => desk.ready(sale.orderId));
@@ -121,7 +133,7 @@ it(
       const pastTimes = Array.from({ length: PAST_SALES }, (_, index) =>
         new Date(START - (PAST_SALES - index) * 60_000).toISOString(),
       );
-      copyPastSales(database, model.orderId, pastTimes);
+      copyPastSales(database, merchantId, model.orderId, pastTimes);
       const many = await measure("many");
       const startWithMany = timeStart(database, now());
 
@@ -206,6 +218,8 @@ it(
 
 function emptyTimes(): Times {
   return {
+    readRevision: [],
+    readCatalog: [],
     ring: [],
     payCash: [],
     ready: [],

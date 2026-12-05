@@ -5,6 +5,7 @@ import {
   type CommerceFoodServiceSnapshotV1,
   type CommercePreparationTicketV1,
   type CommerceDeliveryAcknowledgementV1,
+  type CommerceMerchantRevisionV1,
   type CommerceMerchantSnapshotV1,
   type CommerceMigrationInventoryV2,
   type CommerceMerchantProvisioningResultV1,
@@ -235,6 +236,12 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     merchantId: string,
   ): CommerceMerchantSnapshotV1 | undefined {
     return this.commerceSnapshots.readCommandSnapshot(merchantId);
+  }
+
+  readMerchantRevision(
+    merchantId: string,
+  ): CommerceMerchantRevisionV1 | undefined {
+    return this.commerceSnapshots.readMerchantRevision(merchantId);
   }
 
   /** The orders, payments, fulfillments and shipments that a read names. */

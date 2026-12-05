@@ -139,6 +139,28 @@ export async function readSnapshotRoute(
     : jsonResponse(200, snapshot);
 }
 
+/** The merchant revision that a command names, without any record. */
+export async function readMerchantRevisionRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_revision">,
+): Promise<Response> {
+  const revision = ctx.authority.readMerchantRevision(route.merchantId);
+  return revision === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, revision);
+}
+
+/** The catalog of the merchant snapshot, without the order history. */
+export async function readMerchantCatalogRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_catalog">,
+): Promise<Response> {
+  const catalog = ctx.authority.readMerchantCatalog(route.merchantId);
+  return catalog === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, catalog);
+}
+
 export async function readMigrationInventoryRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_migration_inventory">,

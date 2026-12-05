@@ -22,7 +22,11 @@ import {
   type Storefront,
   type VariantShippingSpecification,
 } from "@kiji-kinetics/commerce-contracts";
-import { parseCommerceStockSnapshotV1Record } from "@kiji-kinetics/commerce-contracts/records/api-stock";
+import {
+  parseCommerceMerchantCatalogV1Record,
+  parseCommerceStockSnapshotV1Record,
+  type CommerceMerchantCatalogV1 as MerchantCatalogRecord,
+} from "@kiji-kinetics/commerce-contracts/records/api-stock";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { type CommerceFoodServiceSnapshotV1 } from "./food-service.ts";
 import {
@@ -46,6 +50,7 @@ import {
   parseCommerceInventoryPositionV1 as parseCommerceInventoryPositionV1Record,
   parseCommerceInventoryReceiptPurchaseV1 as parseCommerceInventoryReceiptPurchaseV1Record,
   parseCommerceLocationV1 as parseCommerceLocationV1Record,
+  parseCommerceMerchantRevisionV1 as parseCommerceMerchantRevisionV1Record,
   parseCommerceMerchantSnapshotV1 as parseCommerceMerchantSnapshotV1Record,
   parseCommerceOfferV1 as parseCommerceOfferV1Record,
   parseCommerceOrderV1 as parseCommerceOrderV1Record,
@@ -169,6 +174,11 @@ export type CommerceResourcesV1 =
 export type CommerceMerchantSnapshotV1 =
   ApiResources.CommerceMerchantSnapshotV1;
 
+export type CommerceMerchantRevisionV1 =
+  ApiResources.CommerceMerchantRevisionV1;
+
+export type CommerceMerchantCatalogV1 = MerchantCatalogRecord;
+
 export type CommerceInventoryReceiptPurchase =
   ApiResourcesB.CommerceInventoryReceiptPurchase;
 
@@ -222,6 +232,18 @@ export function parseMerchantSnapshot(
   value: unknown,
 ): CommerceMerchantSnapshotV1 {
   return decodeRecord(parseCommerceMerchantSnapshotV1Record, value);
+}
+
+export function parseMerchantRevision(
+  value: unknown,
+): CommerceMerchantRevisionV1 {
+  return decodeRecord(parseCommerceMerchantRevisionV1Record, value);
+}
+
+export function parseMerchantCatalog(
+  value: unknown,
+): CommerceMerchantCatalogV1 {
+  return decodeRecord(parseCommerceMerchantCatalogV1Record, value);
 }
 
 export function parseInventoryLot(value: unknown): CommerceInventoryLotV1 {

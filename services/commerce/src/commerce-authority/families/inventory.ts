@@ -7,6 +7,8 @@ import type {
   CommerceMutationResultV1,
   CommerceInventoryLotV1,
   CommerceInventoryMovementV1,
+  CommerceMerchantCatalogV1,
+  CommerceResourcesV1,
   CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import { inventoryItemWithId } from "../inventory-items.ts";
@@ -99,8 +101,48 @@ export abstract class InventoryFamily extends IntegrationFamily {
     const commerce = this.readSnapshot(merchantId);
     const foodService = this.readFoodServiceSnapshot(merchantId);
     if (commerce === undefined || foodService === undefined) return undefined;
+    const lots = this.listInventoryLots(merchantId);
+    return {
+      commerce,
+      foodService,
+      ...this.#sellable(merchantId, commerce.resources, lots),
+      lots,
+      movements: this.listInventoryMovements(merchantId),
+      allocations: listInventoryAllocations(this.database, merchantId),
+    };
+  }
+
+  /**
+   * What the shop sells and how much of it it can sell now, with no order
+   * history: a screen that sells reads it at any number of past sales.
+   */
+  readMerchantCatalog(
+    merchantId: string,
+  ): CommerceMerchantCatalogV1 | undefined {
+    const catalog = this.commerceSnapshots.readCatalog(merchantId);
+    if (catalog === undefined) return undefined;
+    return {
+      schemaVersion: "commerce.merchant-catalog.v1",
+      ...catalog,
+      ...this.#sellable(
+        catalog.merchantId,
+        catalog.resources,
+        this.listInventoryLots(catalog.merchantId),
+      ),
+    };
+  }
+
+  /** Each variant's consumption plans, and each position's usable quantity. */
+  #sellable(
+    merchantId: string,
+    resources: Pick<
+      CommerceResourcesV1,
+      "variants" | "inventoryItems" | "inventoryPositions"
+    >,
+    lots: readonly CommerceInventoryLotV1[],
+  ): Pick<CommerceStockSnapshot, "consumptionPlans" | "usable"> {
     const consumptionPlans = [];
-    for (const variant of commerce.resources.variants)
+    for (const variant of resources.variants)
       consumptionPlans.push(
         ...listConsumptionPlansForVariant(
           this.database,
@@ -108,11 +150,10 @@ export abstract class InventoryFamily extends IntegrationFamily {
           variant.id,
         ),
       );
-    const lots = this.listInventoryLots(merchantId);
     const usable = [];
     const observedAt = this.now();
-    for (const position of commerce.resources.inventoryPositions) {
-      const item = commerce.resources.inventoryItems.find(
+    for (const position of resources.inventoryPositions) {
+      const item = resources.inventoryItems.find(
         inventoryItemWithId.bind(null, position.inventoryItemId),
       );
       if (item === undefined) throw new Error("Inventory position has no item");
@@ -121,14 +162,6 @@ export abstract class InventoryFamily extends IntegrationFamily {
         quantity: usableInventoryQuantity(item, position, lots, observedAt),
       });
     }
-    return {
-      commerce,
-      foodService,
-      consumptionPlans,
-      lots,
-      usable,
-      movements: this.listInventoryMovements(merchantId),
-      allocations: listInventoryAllocations(this.database, merchantId),
-    };
+    return { consumptionPlans, usable };
   }
 }

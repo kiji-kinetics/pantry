@@ -6,13 +6,13 @@ import {
 import type {
   CommerceClientError,
   CommerceCounterSaleV1,
-  CommerceMerchantSnapshotV1,
+  CommerceFoodServiceSnapshotV1,
+  CommerceMerchantCatalogV1,
   CommerceOrderV1,
   CommercePaymentV1,
   CommercePickupCheckoutLineV1,
   CommercePickupFulfillmentV1,
   CommerceSoldOutMarksV1,
-  CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import type {
   CounterRegisterMenu,
@@ -86,20 +86,24 @@ export async function loadCounterRegisterSnapshot(
   deps: CounterRegisterDeps,
   requestedLocationId?: string | null,
 ): Promise<CounterRegisterResult<CounterRegisterSnapshot>> {
-  const [stock, marks, queue, library] = await Promise.all([
-    deps.client.readStockSnapshot(deps.merchantId),
+  // The catalog and the menus; neither read holds the shop's orders.
+  const [commerce, foodService, marks, queue, library] = await Promise.all([
+    deps.client.readMerchantCatalog(deps.merchantId),
+    deps.client.readFoodServiceSnapshot(deps.merchantId),
     deps.client.readSoldOutMarks(deps.merchantId),
     deps.client.readPickupQueue(deps.merchantId),
     deps.client.listMedia(deps.merchantId),
   ]);
-  if (!stock.ok) return commerceFail(stock.error);
+  if (!commerce.ok) return commerceFail(commerce.error);
+  if (!foodService.ok) return commerceFail(foodService.error);
   if (!marks.ok) return commerceFail(marks.error);
   if (!queue.ok) return commerceFail(queue.error);
+  const catalog: RegisterCatalog = {
+    commerce: commerce.value,
+    foodService: foodService.value,
+  };
 
-  const locationId = resolveRegisterLocationId(
-    stock.value,
-    requestedLocationId,
-  );
+  const locationId = resolveRegisterLocationId(catalog, requestedLocationId);
   const posConfig =
     locationId.length > 0
       ? await deps.client.readPointOfSaleConfiguration(
@@ -146,14 +150,14 @@ export async function loadCounterRegisterSnapshot(
   const variantPhotos =
     library.ok && commerceBase !== undefined
       ? cafeVariantPhotos(
-          stock.value,
+          catalog.commerce,
           library.value,
           commerceBase,
           deps.merchantId,
         )
       : undefined;
   const menu = buildRegisterMenu(
-    stock.value,
+    catalog,
     marks.value,
     locationId,
     targetMenuId,
@@ -236,12 +240,12 @@ export async function openCounterSale(
     return fail("terminal_assignment_not_found", 409);
   }
 
-  const snapshot = await deps.client.readSnapshot(deps.merchantId);
-  if (!snapshot.ok) return commerceFail(snapshot.error);
+  const revision = await readMerchantRevision(deps);
+  if (!revision.ok) return revision;
 
   const created = await deps.client.createInPersonCheckout({
     merchantId: deps.merchantId,
-    expectedMerchantRevision: snapshot.value.merchantRevision,
+    expectedMerchantRevision: revision.value,
     idempotencyKey: input.idempotencyKey,
     pantryLocationId: input.pantryLocationId,
     posConfigurationRevision: configuration.value.revision,
@@ -268,11 +272,11 @@ export async function recordCounterSaleCash(
     idempotencyKey: string;
   }>,
 ): Promise<CounterRegisterResult<CounterSaleView>> {
-  const snapshot = await deps.client.readSnapshot(deps.merchantId);
-  if (!snapshot.ok) return commerceFail(snapshot.error);
+  const revision = await readMerchantRevision(deps);
+  if (!revision.ok) return revision;
   const settled = await deps.client.recordCounterCashPayment({
     merchantId: deps.merchantId,
-    expectedMerchantRevision: snapshot.value.merchantRevision,
+    expectedMerchantRevision: revision.value,
     idempotencyKey: input.idempotencyKey,
     checkoutId: input.checkoutId,
     checkoutRevision: input.checkoutRevision,
@@ -327,13 +331,13 @@ export async function collectCounterSalePayment(
     return fail("counter_sale_not_collectable", 409, { counterSale: state });
   }
 
-  const snapshot = await deps.client.readSnapshot(deps.merchantId);
-  if (!snapshot.ok) return commerceFail(snapshot.error);
+  const revision = await readMerchantRevision(deps);
+  if (!revision.ok) return revision;
   const paymentAttemptId = `payment_attempt_${input.idempotencyKey}`;
   const providerRequestId = `provider_request_${input.idempotencyKey}`;
   const collected = await deps.client.collectInPersonCheckoutPayment({
     merchantId: deps.merchantId,
-    expectedMerchantRevision: snapshot.value.merchantRevision,
+    expectedMerchantRevision: revision.value,
     idempotencyKey: input.idempotencyKey,
     checkoutId: input.checkoutId,
     checkoutRevision: input.checkoutRevision,
@@ -529,7 +533,7 @@ export async function executeCounterSaleAfterSale(
   }
   const commandBase = {
     merchantId: deps.merchantId,
-    expectedMerchantRevision: placed.value.snapshot.merchantRevision,
+    expectedMerchantRevision: placed.value.merchantRevision,
     idempotencyKey: input.idempotencyKey,
   };
   let mutated;
@@ -645,11 +649,11 @@ async function reconcileGatewayTerminalSale(
 
   if (record.state === "captured") {
     if (attempt.lifecycle.state !== "captured") {
-      const snap = await deps.client.readSnapshot(deps.merchantId);
-      if (!snap.ok) return commerceFail(snap.error);
+      const revision = await readMerchantRevision(deps);
+      if (!revision.ok) return revision;
       const captured = await deps.client.recordCheckoutPaymentCapture({
         merchantId: deps.merchantId,
-        expectedMerchantRevision: snap.value.merchantRevision,
+        expectedMerchantRevision: revision.value,
         idempotencyKey: `${idempotencyKey}_capture`,
         checkoutId: sale.checkout.checkoutId,
         checkoutRevision: sale.checkout.revision,
@@ -678,11 +682,11 @@ async function reconcileGatewayTerminalSale(
       afterCapture.value.checkout.lifecycle.state !== "accepted" &&
       afterCapture.value.paymentAttempt !== null
     ) {
-      const snap = await deps.client.readSnapshot(deps.merchantId);
-      if (!snap.ok) return commerceFail(snap.error);
+      const revision = await readMerchantRevision(deps);
+      if (!revision.ok) return revision;
       const placed = await deps.client.placePaidCheckout({
         merchantId: deps.merchantId,
-        expectedMerchantRevision: snap.value.merchantRevision,
+        expectedMerchantRevision: revision.value,
         idempotencyKey: `${idempotencyKey}_place`,
         checkoutId: sale.checkout.checkoutId,
         checkoutRevision: afterCapture.value.checkout.revision,
@@ -701,11 +705,11 @@ async function reconcileGatewayTerminalSale(
     (record.state === "declined" || record.state === "cancelled") &&
     attempt.lifecycle.state !== "declined"
   ) {
-    const snap = await deps.client.readSnapshot(deps.merchantId);
-    if (!snap.ok) return commerceFail(snap.error);
+    const revision = await readMerchantRevision(deps);
+    if (!revision.ok) return revision;
     await deps.client.resolveCheckoutPayment({
       merchantId: deps.merchantId,
-      expectedMerchantRevision: snap.value.merchantRevision,
+      expectedMerchantRevision: revision.value,
       idempotencyKey: `${idempotencyKey}_decline`,
       checkoutId: sale.checkout.checkoutId,
       checkoutRevision: sale.checkout.revision,
@@ -721,11 +725,11 @@ async function reconcileGatewayTerminalSale(
     record.state === "result_unknown" &&
     attempt.lifecycle.state !== "indeterminate"
   ) {
-    const snap = await deps.client.readSnapshot(deps.merchantId);
-    if (!snap.ok) return commerceFail(snap.error);
+    const revision = await readMerchantRevision(deps);
+    if (!revision.ok) return revision;
     await deps.client.resolveCheckoutPayment({
       merchantId: deps.merchantId,
-      expectedMerchantRevision: snap.value.merchantRevision,
+      expectedMerchantRevision: revision.value,
       idempotencyKey: `${idempotencyKey}_unknown`,
       checkoutId: sale.checkout.checkoutId,
       checkoutRevision: sale.checkout.revision,
@@ -763,7 +767,7 @@ async function reconcileCounterSaleRefundView(
 
 type PlacedCounterSale = Readonly<{
   sale: CommerceCounterSaleV1;
-  snapshot: CommerceMerchantSnapshotV1;
+  merchantRevision: number;
   order: CommerceOrderV1;
   payment: CommercePaymentV1;
   fulfillment: CommercePickupFulfillmentV1;
@@ -779,32 +783,51 @@ async function resolvePlacedCounterSale(
   if (state.orderId === null) {
     return fail("counter_sale_order_not_found", 409);
   }
-  const snapshot = await deps.client.readSnapshot(deps.merchantId);
-  if (!snapshot.ok) return commerceFail(snapshot.error);
-  const order = snapshot.value.resources.orders.find(
-    (o) => o.id === state.orderId,
-  );
-  const payment = snapshot.value.resources.payments.find(
-    (p) => p.orderId === state.orderId,
-  );
-  const fulfillment = snapshot.value.resources.fulfillments.find(
-    (f): f is CommercePickupFulfillmentV1 =>
-      f.orderId === state.orderId && f.kind === "pickup",
-  );
-  if (
-    order === undefined ||
-    payment === undefined ||
-    fulfillment === undefined
-  ) {
-    return fail("counter_sale_after_sale_not_found", 409);
-  }
+  const [revision, records] = await Promise.all([
+    readMerchantRevision(deps),
+    readSaleRecords(deps, state.orderId),
+  ]);
+  if (!revision.ok) return revision;
+  if (!records.ok) return records;
   return ok({
     sale: sale.value,
-    snapshot: snapshot.value,
-    order,
-    payment,
-    fulfillment,
+    merchantRevision: revision.value,
+    ...records.value,
   });
+}
+
+/** The merchant revision that a command names; it reads no order. */
+async function readMerchantRevision(
+  deps: CounterRegisterDeps,
+): Promise<CounterRegisterResult<number>> {
+  const read = await deps.client.readMerchantRevision(deps.merchantId);
+  return read.ok ? ok(read.value.merchantRevision) : commerceFail(read.error);
+}
+
+/** The order of a counter sale, with its payment and pickup fulfillment. */
+async function readSaleRecords(
+  deps: CounterRegisterDeps,
+  orderId: string,
+): Promise<
+  CounterRegisterResult<
+    Pick<PlacedCounterSale, "order" | "payment" | "fulfillment">
+  >
+> {
+  const record = await deps.client.readOrderRecord(deps.merchantId, orderId);
+  if (!record.ok) {
+    return record.error.kind === "http" && record.error.status === 404
+      ? fail("counter_sale_after_sale_not_found", 409)
+      : commerceFail(record.error);
+  }
+  const [payment] = record.value.payments;
+  const fulfillment = record.value.fulfillments.find(
+    (candidate): candidate is CommercePickupFulfillmentV1 =>
+      candidate.kind === "pickup",
+  );
+  if (payment === undefined || fulfillment === undefined) {
+    return fail("counter_sale_after_sale_not_found", 409);
+  }
+  return ok({ order: record.value.order, payment, fulfillment });
 }
 
 async function refundCounterSale(
@@ -825,7 +848,7 @@ async function refundCounterSale(
   if (!configuration.ok) return configuration;
   const payload = {
     merchantId: deps.merchantId,
-    expectedMerchantRevision: placed.snapshot.merchantRevision,
+    expectedMerchantRevision: placed.merchantRevision,
     idempotencyKey,
     orderId: placed.order.id,
     orderRevision: placed.order.revision,
@@ -872,25 +895,9 @@ async function buildCounterSaleView(
   if (state.orderId === null) {
     return ok({ ...state, afterSale: null });
   }
-  const snapshot = await deps.client.readSnapshot(deps.merchantId);
-  if (!snapshot.ok) return commerceFail(snapshot.error);
-  const order = snapshot.value.resources.orders.find(
-    (o) => o.id === state.orderId,
-  );
-  const payment = snapshot.value.resources.payments.find(
-    (p) => p.orderId === state.orderId,
-  );
-  const fulfillment = snapshot.value.resources.fulfillments.find(
-    (f): f is CommercePickupFulfillmentV1 =>
-      f.orderId === state.orderId && f.kind === "pickup",
-  );
-  if (
-    order === undefined ||
-    payment === undefined ||
-    fulfillment === undefined
-  ) {
-    return fail("counter_sale_after_sale_not_found", 409);
-  }
+  const records = await readSaleRecords(deps, state.orderId);
+  if (!records.ok) return records;
+  const { order, payment, fulfillment } = records.value;
   return ok({
     ...state,
     afterSale: {
@@ -926,26 +933,32 @@ function refundStateOf(
   return "none";
 }
 
+/** What the Register shows: the catalog and the food-service menus. */
+type RegisterCatalog = Readonly<{
+  commerce: CommerceMerchantCatalogV1;
+  foodService: CommerceFoodServiceSnapshotV1;
+}>;
+
 function resolveRegisterLocationId(
-  stock: CommerceStockSnapshot,
+  catalog: RegisterCatalog,
   requestedLocationId?: string | null,
 ): string {
   if (requestedLocationId && requestedLocationId.length > 0) {
     return requestedLocationId;
   }
-  const cafeMenu = stock.foodService.resources.menus.find(
+  const cafeMenu = catalog.foodService.resources.menus.find(
     (m) => m.menuId === CAFE_MENU_ID,
   );
   if (cafeMenu?.scope.kind === "location") {
     return cafeMenu.scope.locationId;
   }
-  const anyLocationMenu = stock.foodService.resources.menus.find(
+  const anyLocationMenu = catalog.foodService.resources.menus.find(
     (m) => m.scope.kind === "location",
   );
   if (anyLocationMenu?.scope.kind === "location") {
     return anyLocationMenu.scope.locationId;
   }
-  return stock.commerce.resources.locations[0]?.id ?? "";
+  return catalog.commerce.resources.locations[0]?.id ?? "";
 }
 
 type ProductPhotoMap = ReturnType<typeof cafeProductPhotos>;
@@ -957,25 +970,25 @@ type ProductPhotoMap = ReturnType<typeof cafeProductPhotos>;
  * fails only at checkout. A recipe product counts no stock here.
  */
 function stockCovers(
-  stock: CommerceStockSnapshot,
+  catalog: CommerceMerchantCatalogV1,
   variantId: string,
   locationId: string,
 ): boolean {
   const plan = selectInventoryConsumptionPlan(
-    stock.consumptionPlans,
+    catalog.consumptionPlans,
     variantId,
     locationId,
   );
   if (plan?.mode.kind !== "direct") return true;
   return plan.mode.components.every((component) => {
-    const position = stock.commerce.resources.inventoryPositions.find(
+    const position = catalog.resources.inventoryPositions.find(
       (candidate) =>
         candidate.inventoryItemId === component.inventoryItemId &&
         candidate.locationId === locationId,
     );
     if (position?.balance.kind !== "accounted") return false;
     const usable =
-      stock.usable.find((entry) => entry.positionId === position.id)
+      catalog.usable.find((entry) => entry.positionId === position.id)
         ?.quantity ?? position.balance.available;
     return (
       usable.amount * 10 ** component.quantity.scale >=
@@ -985,25 +998,25 @@ function stockCovers(
 }
 
 function buildRegisterMenu(
-  stock: CommerceStockSnapshot,
+  catalog: RegisterCatalog,
   marks: CommerceSoldOutMarksV1,
   locationId: string,
   menuId: string,
   photos: ProductPhotoMap,
 ): CounterRegisterMenu | null {
   const menu =
-    stock.foodService.resources.menus.find(
+    catalog.foodService.resources.menus.find(
       (candidate) =>
         candidate.menuId === menuId &&
         candidate.lifecycle.state === "published",
     ) ??
-    stock.foodService.resources.menus.find(
+    catalog.foodService.resources.menus.find(
       (candidate) => candidate.lifecycle.state === "published",
     );
   if (menu === undefined) return null;
 
-  const { offers, variants, products } = stock.commerce.resources;
-  const groups = stock.foodService.resources.modifierGroupRevisions;
+  const { offers, variants, products } = catalog.commerce.resources;
+  const groups = catalog.foodService.resources.modifierGroupRevisions;
   const entriesBySection = new Map<string, CounterRegisterMenuEntry[]>();
 
   for (const entry of menu.entries) {
@@ -1058,7 +1071,7 @@ function buildRegisterMenu(
       available:
         soldOutUntil === null &&
         offer.lifecycle.state === "listed" &&
-        stockCovers(stock, variant.id, locationId),
+        stockCovers(catalog.commerce, variant.id, locationId),
       modifierGroups,
     };
     const bucket = entriesBySection.get(entry.sectionId) ?? [];

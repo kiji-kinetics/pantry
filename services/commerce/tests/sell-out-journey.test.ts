@@ -30,7 +30,6 @@ import { expect, it } from "vitest";
 import type { CommerceDatabase } from "../src/database.ts";
 
 import {
-  CHANNEL,
   LOCATION,
   jpy,
   merchantId,
@@ -40,6 +39,8 @@ import {
   writeEvidence,
   type Evidence,
 } from "./journey-support.ts";
+import { copyPastSales } from "./fixture-worker/journeys/past-sales-fixture.ts";
+import { publishMenuRegister } from "./register-desk.ts";
 
 const MENU = "menu_cafe_main";
 const TIME_ZONE = "Asia/Tokyo";
@@ -268,72 +269,18 @@ class Shop {
   }
 
   async openRegister(): Promise<void> {
-    const published = await required(
-      this.client.publishPointOfSaleConfiguration({
-        schemaVersion: "commerce.publish-point-of-sale-configuration.v1",
-        merchantId,
-        expectedRevision: null,
-        publishedAt: this.now(),
-        publishedBy: "operator_manager",
-        configuration: {
-          configurationId: "pos_configuration_register",
-          organisationId,
-          pantryLocationId: LOCATION,
-          salesChannelId: CHANNEL,
-          currency: "JPY",
-          supportedItems: [],
-          catalogScope: {
-            kind: "published_menu",
-            menuId: MENU,
-            maxQuantityPerLine: 20,
-          },
-          cashEnabled: true,
-          quoteTtlSeconds: 900,
-          tax: {
-            kind: "percentage",
-            basisPoints: 1_000,
-            inclusion: "included",
-          },
-          pickupReadyLeadTimeSeconds: 0,
-          afterSalePolicy: {
-            cancellationPolicyId: "cancellation_counter",
-            refundPolicyId: "refund_counter",
-            refundGovernance: { kind: "approval_required" },
-          },
-          presentationPolicy: {
-            locale: "ja-JP",
-            merchantDisplayName: "Kiji Patisserie",
-            termsPolicyId: "terms_counter",
-            privacyPolicyId: "privacy_counter",
-            supportContact: "support@example.test",
-          },
-        },
-      }),
-    );
+    const published = await publishMenuRegister(this.client, {
+      expectedRevision: null,
+      cashEnabled: true,
+      publishedAt: this.now(),
+    });
     expect(published.revision).toBe(1);
   }
 
-  /** Copies of one order row at later times, in the order of time. */
+  /** Copies of one sale at later times, in the order of time. */
   copyOrder(orderId: string, times: readonly string[]): void {
-    const database = this.database;
-    if (database === undefined) throw new Error("The shop is not open");
-    const copy = database.prepare(
-      `INSERT INTO commerce_order (
-         merchant_id, resource_id, revision, sales_channel_id, origin_kind,
-         buyer_kind, lifecycle_state, order_snapshot_json, occurred_at
-       )
-       SELECT merchant_id, ?, revision, sales_channel_id, origin_kind,
-         buyer_kind, lifecycle_state,
-         json_set(order_snapshot_json, '$.id', ?, '$.placedAt', ?, '$.occurredAt', ?),
-         ?
-       FROM commerce_order WHERE merchant_id = ? AND resource_id = ?`,
-    );
-    database.transaction(() => {
-      times.forEach((time, index) => {
-        const id = `order_history_${index + 1}`;
-        copy.run(id, id, time, time, time, merchantId, orderId);
-      });
-    });
+    if (this.database === undefined) throw new Error("The shop is not open");
+    copyPastSales(this.database, merchantId, orderId, times);
   }
 
   /** One Register sale, paid in cash; a pastry is handed over at once. */

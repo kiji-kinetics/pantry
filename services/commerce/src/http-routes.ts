@@ -252,6 +252,8 @@ export type CommerceRoute =
       profile: CommerceDemoProfile;
     }>
   | Readonly<{ kind: "read_snapshot"; merchantId: string }>
+  | Readonly<{ kind: "read_merchant_revision"; merchantId: string }>
+  | Readonly<{ kind: "read_merchant_catalog"; merchantId: string }>
   | Readonly<{ kind: "read_product_sales"; merchantId: string }>
   | Readonly<{ kind: "read_failed_payments"; merchantId: string }>
   | Readonly<{ kind: "read_payments"; merchantId: string }>
@@ -1001,6 +1003,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "read_bank_payouts",
   ),
   route("GET", "/v1/admin/merchants/:merchantId/snapshot", "read_snapshot"),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/revision",
+    "read_merchant_revision",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/catalog",
+    "read_merchant_catalog",
+  ),
   route(
     "GET",
     "/v1/admin/merchants/:merchantId/migration-inventory",

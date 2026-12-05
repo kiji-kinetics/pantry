@@ -94,10 +94,14 @@ import {
   type CommercePickupQueueV2,
 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";
 import {
+  parseMerchantCatalog,
+  parseMerchantRevision,
   parseMerchantSnapshot,
   parsePointOfSaleConfiguration,
   parseStockSnapshot,
   parseStorefront,
+  type CommerceMerchantCatalogV1,
+  type CommerceMerchantRevisionV1,
   type CommerceMerchantSnapshotV1,
   type CommercePreparationTicketV1,
   type CommerceStockSnapshot,
@@ -2277,6 +2281,26 @@ export class CommerceAdminClient {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/snapshot`,
       parseMerchantSnapshot,
+    );
+  }
+
+  /** The merchant revision for a command's `expectedMerchantRevision`. */
+  async readMerchantRevision(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceMerchantRevisionV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/revision`,
+      parseMerchantRevision,
+    );
+  }
+
+  /** The catalog of the snapshot, without the order history. */
+  async readMerchantCatalog(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceMerchantCatalogV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/catalog`,
+      parseMerchantCatalog,
     );
   }
 

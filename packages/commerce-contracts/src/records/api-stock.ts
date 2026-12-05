@@ -1,7 +1,8 @@
 // Plan 78 step 2: the stock snapshot that packages/commerce-client
 // reads in src/commerce-resources.ts (`parseStockSnapshot`): the commerce and
 // food-service snapshots of one merchant revision, and its inventory records.
-import { Type } from "typebox";
+import { Type, type Static } from "typebox";
+import { NonNegativeInteger } from "@kiji-kinetics/contract-schema";
 import {
   inventoryAllocationSchema,
   inventoryConsumptionPlanSchema,
@@ -9,6 +10,7 @@ import {
 import { wireQuantitySchema } from "./api-common.ts";
 import { commerceFoodServiceSnapshotV1Schema } from "./api-food-service.ts";
 import {
+  commerceCatalogResourcesV1Schema,
   commerceInventoryLotV1Schema,
   commerceInventoryMovementV1Schema,
   commerceMerchantSnapshotV1Schema,
@@ -64,4 +66,27 @@ function scopeMismatch(): string {
 
 export const parseCommerceStockSnapshotV1Record = wireRecordParser(
   commerceStockSnapshotV1Schema,
+);
+
+/**
+ * `parseMerchantCatalog`: what the shop sells and how much of it it can sell
+ * now. The catalog of the merchant snapshot with no order history, each
+ * variant's consumption plans, and each position's usable quantity.
+ */
+const commerceMerchantCatalogV1Schema = ReadonlyOpenObject({
+  schemaVersion: Type.Literal("commerce.merchant-catalog.v1"),
+  merchantId: normalizedTextSchema,
+  merchantRevision: NonNegativeInteger,
+  resources: commerceCatalogResourcesV1Schema,
+  consumptionPlans: ImmutableArray(
+    Type.Readonly(inventoryConsumptionPlanSchema),
+  ),
+  usable: ImmutableArray(commerceUsableInventoryV1Schema),
+});
+export type CommerceMerchantCatalogV1 = Static<
+  typeof commerceMerchantCatalogV1Schema
+>;
+
+export const parseCommerceMerchantCatalogV1Record = wireRecordParser(
+  commerceMerchantCatalogV1Schema,
 );

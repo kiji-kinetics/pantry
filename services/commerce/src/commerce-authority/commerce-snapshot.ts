@@ -3,6 +3,7 @@ import {
   parseMerchantSnapshot,
   type CommerceFoodServiceResourcesV1,
   type CommerceFoodServiceSnapshotV1,
+  type CommerceMerchantRevisionV1,
   type CommerceMerchantSnapshotV1,
   type CommercePreparationTicketV1,
 } from "@kiji-kinetics/commerce-client";
@@ -90,6 +91,48 @@ export class CommerceSnapshotReader {
   readCommandSnapshot(
     merchantId: string,
   ): CommerceMerchantSnapshotV1 | undefined {
+    const read = this.#catalog(merchantId);
+    if (read === undefined) return undefined;
+    return {
+      ...read.snapshot,
+      resources: withCommandHistory(
+        read.catalog,
+        this.#options.database,
+        read.snapshot.merchantId,
+      ),
+    };
+  }
+
+  /** The merchant revision that a command names, without any record. */
+  readMerchantRevision(
+    merchantId: string,
+  ): CommerceMerchantRevisionV1 | undefined {
+    const merchant = this.#options.readMerchant(
+      requireIdentity(merchantId, "merchantId"),
+    );
+    return merchant === undefined
+      ? undefined
+      : {
+          schemaVersion: "commerce.merchant-revision.v1",
+          merchantId: merchant.merchantId,
+          merchantRevision: merchant.revision,
+        };
+  }
+
+  /** The catalog of the snapshot, without the order history. */
+  readCatalog(merchantId: string) {
+    const read = this.#catalog(merchantId);
+    return read === undefined
+      ? undefined
+      : {
+          merchantId: read.snapshot.merchantId,
+          merchantRevision: read.snapshot.merchantRevision,
+          resources: read.catalog,
+        };
+  }
+
+  /** The snapshot with no history, and its catalog resources alone. */
+  #catalog(merchantId: string) {
     const snapshot = this.#snapshot(merchantId, () => ({
       orders: [],
       payments: [],
@@ -104,14 +147,7 @@ export class CommerceSnapshotReader {
       shipments: _shipments,
       ...catalog
     } = snapshot.resources;
-    return {
-      ...snapshot,
-      resources: withCommandHistory(
-        catalog,
-        this.#options.database,
-        snapshot.merchantId,
-      ),
-    };
+    return { snapshot, catalog };
   }
 
   #snapshot(

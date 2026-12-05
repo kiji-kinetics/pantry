@@ -357,7 +357,7 @@ export async function readCafeSoldOutMenu(
   const photos: CafeVariantPhotos =
     commerceBase !== undefined && library !== null && library.ok
       ? cafeVariantPhotos(
-          stock.value,
+          stock.value.commerce,
           library.value,
           commerceBase,
           context.merchantId,

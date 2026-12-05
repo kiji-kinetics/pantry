@@ -631,8 +631,8 @@ export const commerceShipmentV1Schema = Type.Union([
 ]);
 export type CommerceShipmentV1 = Static<typeof commerceShipmentV1Schema>;
 
-/** `parseResources`: orders and their effects are optional. */
-const commerceResourcesV1Schema = ReadonlyOpenObject({
+/** The catalog of a merchant: what it sells, where, and its stock positions. */
+const catalogResourceFields = {
   locations: ImmutableArray(wireLocationSchema),
   salesChannels: ImmutableArray(wireSalesChannelSchema),
   products: ImmutableArray(commerceProductV1Schema),
@@ -640,6 +640,14 @@ const commerceResourcesV1Schema = ReadonlyOpenObject({
   inventoryItems: ImmutableArray(commerceInventoryItemV1Schema),
   offers: ImmutableArray(wireOfferSchema),
   inventoryPositions: ImmutableArray(commerceInventoryPositionV1Schema),
+};
+export const commerceCatalogResourcesV1Schema = ReadonlyOpenObject(
+  catalogResourceFields,
+);
+
+/** `parseResources`: orders and their effects are optional. */
+const commerceResourcesV1Schema = ReadonlyOpenObject({
+  ...catalogResourceFields,
   orders: ImmutableArray(commerceOrderV1Schema, { default: [] }),
   payments: ImmutableArray(commercePaymentV1Schema, { default: [] }),
   fulfillments: ImmutableArray(commerceFulfillmentV1Schema, { default: [] }),
@@ -661,6 +669,16 @@ export const commerceMerchantSnapshotV1Schema = ReadonlyOpenObject({
 });
 export type CommerceMerchantSnapshotV1 = Static<
   typeof commerceMerchantSnapshotV1Schema
+>;
+
+/** `parseMerchantRevision`: the revision that a command names. */
+const commerceMerchantRevisionV1Schema = ReadonlyOpenObject({
+  schemaVersion: Type.Literal("commerce.merchant-revision.v1"),
+  merchantId: text,
+  merchantRevision: NonNegativeInteger,
+});
+export type CommerceMerchantRevisionV1 = Static<
+  typeof commerceMerchantRevisionV1Schema
 >;
 
 /** `parseInventoryLot`: a received amount, and one scale and unit. */
@@ -984,6 +1002,10 @@ export const parseCommerceShipmentV1 = recordParser(
 export const parseCommerceMerchantSnapshotV1 = recordParser(
   commerceMerchantSnapshotV1Schema,
   "snapshot",
+);
+export const parseCommerceMerchantRevisionV1 = recordParser(
+  commerceMerchantRevisionV1Schema,
+  "merchantRevision",
 );
 export const parseCommerceInventoryLotV1 = recordParser(
   commerceInventoryLotV1Schema,

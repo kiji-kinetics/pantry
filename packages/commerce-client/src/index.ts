@@ -277,6 +277,8 @@ export {
   type CommerceFirstPartyShipmentV1,
   type CommerceResourcesV1,
   type CommerceMerchantSnapshotV1,
+  type CommerceMerchantRevisionV1,
+  type CommerceMerchantCatalogV1,
   type CommerceStockSnapshot,
   type CommerceMenuV1,
   type CommerceModifierGroupRevisionV1,

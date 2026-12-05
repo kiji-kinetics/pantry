@@ -94,6 +94,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   read_square_device_code: "settings:read",
 
   read_snapshot: "orders:read",
+  read_merchant_revision: "catalog:read",
+  read_merchant_catalog: "catalog:read",
   read_events: "events:read",
   acknowledge_delivery: "events:read",
   create_webhook_subscription: "webhooks:write",

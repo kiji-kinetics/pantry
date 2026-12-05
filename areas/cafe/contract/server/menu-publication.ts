@@ -5,6 +5,7 @@ import type {
   PublishMenuCommand,
   CommerceMediaLibraryV1,
   CommerceAdminClient,
+  CommerceMerchantCatalogV1,
   CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import {
@@ -304,14 +305,19 @@ export type CafeVariantPhotos = ReadonlyMap<
  * order line, a sold-out mark. The photo is the one that Products shows.
  */
 export function cafeVariantPhotos(
-  stock: CommerceStockSnapshot,
+  catalog: Readonly<{
+    resources: Pick<CommerceMerchantCatalogV1["resources"], "variants">;
+  }>,
   library: CommerceMediaLibraryV1,
   commerceBase: string,
   merchantId: string,
 ): CafeVariantPhotos {
   const byProduct = cafeProductPhotos(library, commerceBase, merchantId);
-  const byVariant = new Map<string, Readonly<{ url: string; altText: string }>>();
-  for (const variant of stock.commerce.resources.variants) {
+  const byVariant = new Map<
+    string,
+    Readonly<{ url: string; altText: string }>
+  >();
+  for (const variant of catalog.resources.variants) {
     const photo = byProduct.get(variant.productId);
     if (photo !== undefined) byVariant.set(variant.id, photo);
   }
@@ -323,17 +329,17 @@ export function cafeVariantPhotos(
  * without photos; it does not fail the list.
  */
 export async function readCafeVariantPhotos(
-  client: Pick<CommerceAdminClient, "readStockSnapshot" | "listMedia">,
+  client: Pick<CommerceAdminClient, "readMerchantCatalog" | "listMedia">,
   merchantId: string,
   commerceBase: string | undefined,
 ): Promise<CafeVariantPhotos> {
   if (commerceBase === undefined) return new Map();
-  const [stock, library] = await Promise.all([
-    client.readStockSnapshot(merchantId),
+  const [catalog, library] = await Promise.all([
+    client.readMerchantCatalog(merchantId),
     client.listMedia(merchantId),
   ]);
-  return stock.ok && library.ok
-    ? cafeVariantPhotos(stock.value, library.value, commerceBase, merchantId)
+  return catalog.ok && library.ok
+    ? cafeVariantPhotos(catalog.value, library.value, commerceBase, merchantId)
     : new Map();
 }
 

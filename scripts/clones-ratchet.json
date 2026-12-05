@@ -1,5 +1,5 @@
 {
-  "total": { "copies": 691, "lines": 11925 },
+  "total": { "copies": 690, "lines": 11903 },
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {
       "copies": 1,
@@ -74,8 +74,8 @@
       "lines": 19
     },
     "areas/cafe/server/counter-register.ts = areas/cafe/server/counter-register.ts": {
-      "copies": 2,
-      "lines": 35
+      "copies": 1,
+      "lines": 13
     },
     "areas/cafe/ui/features/menu-boards/board-style-panel.tsx = areas/cafe/ui/features/menu-boards/board-style-panel.tsx": {
       "copies": 1,

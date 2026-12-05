@@ -36,6 +36,7 @@ import { verifyInventoryOutboxMigration } from "./journeys/inventory-outbox-sign
 import { makeMailSupplierAmbiguous, seedMailOrder, seedMailPurchasing } from "./journeys/mail-purchasing-fixture.ts";
 import { resolveAttentionPayment, seedOrderAttention } from "./journeys/order-attention-fixture.ts";
 import { seedOrderCapacity } from "./journeys/order-capacity-fixture.ts";
+import { copyPastSales } from "./journeys/past-sales-fixture.ts";
 
 export type FixtureScenarioContext = Readonly<{
   database: CommerceDatabase;
@@ -130,6 +131,25 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     ),
   mail_supplier_ambiguous: ({ database, merchantId }) => makeMailSupplierAmbiguous(database, merchantId),
   mail_order: ({ database, merchantId }) => seedMailOrder(database, merchantId),
+  /**
+   * { orderId, count }: copies of one sale, one minute apart before now, as
+   * the merchant's past sales.
+   */
+  past_sales: ({ database, merchantId, now }, input) => {
+    const count = input.count;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1)
+      throw new Error("Fixture input count must be a positive integer");
+    const end = Date.parse(now());
+    copyPastSales(
+      database,
+      merchantId,
+      requireText(input.orderId, "orderId"),
+      Array.from({ length: count }, (_, index) =>
+        new Date(end - (count - index) * 60_000).toISOString(),
+      ),
+    );
+    return { pastSales: count };
+  },
   /** An inventory position that reports only its available quantity. */
   inventory_available_only: ({ database, merchantId }, input) => {
     database
