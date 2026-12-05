@@ -1,4 +1,5 @@
 import { productionBusy } from "./production-activity";
+import { reviewBlocks } from "./production-review";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
 import { downloadBakeryFile } from "../shared/file-download";
@@ -867,9 +868,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       session === null ||
       session.data.kind !== "ready" ||
       session.readOnly.length > 0 ||
-      session.pending.kind !== "none" ||
-      session.rehearsalReview !== null ||
-      session.replacement !== null ||
+      reviewBlocks(session) ||
       productionBusy(session) ||
       session.data.plan.fingerprint !== command.planFingerprint
     )
@@ -966,8 +965,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       workspace.kind !== "production" ||
       workspace.production.data.kind !== "ready" ||
       workspace.production.data.plan !== step.plan ||
-      workspace.production.pending.kind !== "none" ||
-      workspace.production.rehearsalReview !== null
+      reviewBlocks(workspace.production)
     ) {
       this.browserProduction.endReview(step.runId);
       this.finishSurfaceSimulation(
@@ -982,7 +980,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       applyBakeryWorkspaceAction.bind(null, {
         kind: "productionSessionChanged",
         patch: {
-          pending: {
+          review: {
             kind: "recording",
             operationId: step.operationId,
             fingerprint: step.plan.fingerprint,
@@ -2389,9 +2387,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       workspace.kind !== "production" ||
       workspace.production.data.kind !== "ready" ||
       workspace.production.readOnly.length > 0 ||
-      workspace.production.pending.kind !== "none" ||
-      workspace.production.rehearsalReview !== null ||
-      workspace.production.replacement !== null ||
+      reviewBlocks(workspace.production) ||
       productionBusy(workspace.production)
     )
       return;

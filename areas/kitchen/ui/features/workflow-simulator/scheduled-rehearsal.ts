@@ -10,10 +10,10 @@ import {
   type ExecutableProductionOperation,
 } from "@kiji-kinetics/production-simulation/simulator/production-execution";
 import type {
-  ProductionPending,
   ProductionReady,
   ProductionSession,
 } from "./production-session.ts";
+import { NO_REVIEW, type RecordingCandidate } from "./production-review.ts";
 import {
   acceptProductionRecording,
   bindProductionSuccessor,
@@ -29,7 +29,6 @@ import {
   type ScheduleSpatialLayout,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { WorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
@@ -139,7 +138,7 @@ export function selectedTray(session: ProductionSession): string | null {
 // Accepting a result that carries a handoff also binds the step it feeds.
 export async function acceptProductionCandidate(
   plan: ProductionWorkcells,
-  candidate: Variant<ProductionPending, "recording">,
+  candidate: RecordingCandidate,
 ): Promise<ProductionWorkcellsResult> {
   const accepted = acceptProductionRecording(
     plan,
@@ -176,8 +175,7 @@ export function rehearsalSessionPatch(
   return {
     data: applied,
     preview: applied,
-    pending: { kind: "none" },
-    rehearsalReview: null,
+    review: NO_REVIEW,
     readOnly,
     notice,
     presentation: rehearsalPositions(plan, session.presentation),

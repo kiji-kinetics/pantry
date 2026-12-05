@@ -1,4 +1,10 @@
 import { productionBusy } from "./production-activity";
+import {
+  layoutReview,
+  NO_REVIEW,
+  rehearsalReview,
+  reviewBlocks,
+} from "./production-review";
 import { runJobActive } from "../production-run/run-job";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
@@ -42,6 +48,7 @@ import {
   prepareRackLayout,
   rackPlacementFit,
   type RackLayoutProposal,
+  type RackLayoutReview,
 } from "./rack-layout";
 import {
   REHEARSAL_PRESETS,
@@ -280,6 +287,17 @@ const REHEARSAL_TEXT = defineMessages({
 
 function rehearsalText(): (typeof REHEARSAL_TEXT)["en"] {
   return REHEARSAL_TEXT[portalLanguage()];
+}
+
+// The layout review replaces no other review: a candidate, a saved run or a
+// change waits for its own decision first.
+function openLayoutReview(
+  workspace: ProductionWorkspace,
+  operationId: string,
+  review: RackLayoutReview,
+): void {
+  if (reviewBlocks(workspace.props.session)) return;
+  workspace.update({ review: { kind: "layout", operationId, review } });
 }
 
 export const productionRehearsalAuthoring = {
@@ -557,7 +575,7 @@ export const productionRehearsalAuthoring = {
     this: ProductionWorkspace,
     decision: "apply" | "discard",
   ): void {
-    const review = this.props.session.rehearsalReview;
+    const review = rehearsalReview(this.props.session);
     if (review !== null)
       this.props.authored({
         kind: "rehearsalReviewResolved",
@@ -567,7 +585,7 @@ export const productionRehearsalAuthoring = {
   },
 
   rehearsalChangeReview(this: ProductionWorkspace): React.ReactNode {
-    const review = this.props.session.rehearsalReview;
+    const review = rehearsalReview(this.props.session);
     if (review === null) return null;
     const text = rehearsalText();
     return (
@@ -601,7 +619,7 @@ export const productionRehearsalAuthoring = {
     return (
       productionBusy(this.props.session) ||
       this.props.session.readOnly.length > 0 ||
-      this.props.session.rehearsalReview !== null ||
+      rehearsalReview(this.props.session) !== null ||
       runJobActive(this.props.browserJob)
     );
   },
@@ -698,8 +716,10 @@ export const productionRehearsalAuthoring = {
   // A rack translation moves one table-to-rack tray's first request.
   trayLayout(this: ProductionWorkspace, data: Ready): React.ReactNode {
     const tray = layoutTray(data.plan, selectedTray(this.props.session));
-    if (tray === null || this.locked()) return null;
-    const layout = this.props.session.layout;
+    // A rack layout review waits while another review is open.
+    if (tray === null || this.locked() || reviewBlocks(this.props.session))
+      return null;
+    const layout = layoutReview(this.props.session);
     return (
       <RackLayoutEditor
         attempt={tray.attempt}
@@ -723,12 +743,11 @@ export const productionRehearsalAuthoring = {
     xMm: number,
     yMm: number,
   ): void {
-    this.update({
-      layout: {
-        operationId: tray.id,
-        review: evaluateRackLayout(tray.attempt, 0, xMm, yMm),
-      },
-    });
+    openLayoutReview(
+      this,
+      tray.id,
+      evaluateRackLayout(tray.attempt, 0, xMm, yMm),
+    );
   },
 
   async prepareTrayLayout(
@@ -739,7 +758,7 @@ export const productionRehearsalAuthoring = {
   ): Promise<void> {
     const draft = evaluateRackLayout(tray.attempt, 0, xMm, yMm);
     if (draft.kind === "invalid") {
-      this.update({ layout: { operationId: tray.id, review: draft } });
+      openLayoutReview(this, tray.id, draft);
       return;
     }
     try {
@@ -751,19 +770,15 @@ export const productionRehearsalAuthoring = {
         !data.plan.operations.includes(tray)
       )
         return;
-      this.update({
-        layout: {
-          operationId: tray.id,
-          review: { kind: "prepared", proposal },
-        },
-      });
+      openLayoutReview(this, tray.id, { kind: "prepared", proposal });
     } catch (error) {
       if (this.mounted) this.update({ notice: message(error) });
     }
   },
 
   discardTrayLayout(this: ProductionWorkspace): void {
-    this.update({ layout: null });
+    if (this.props.session.review.kind === "layout")
+      this.update({ review: NO_REVIEW });
   },
 
   applyTrayLayout(

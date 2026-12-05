@@ -1,9 +1,7 @@
 import type { BakeryProductionPanel } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { SceneLife } from "../scene/scene-life";
 import { IDLE_ACTIVITY, type ProductionActivity } from "./production-activity";
-import type { PreparedProductionReplacement } from "./production-draft";
-import type { PreparedRehearsalReview } from "./rehearsal-edits";
-import type { WorkspaceRunReview } from "./workspace-run-review";
+import { NO_REVIEW, type ProductionReview } from "./production-review";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import type {
   ProductionAssignment,
@@ -11,14 +9,11 @@ import type {
   ProductionPresentation,
   ProductionScenario,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
-import type { NativeContinuation } from "@kiji-kinetics/production-simulation/recipes/bakery/native-continuation";
 import type { PlaybackUpdate } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type {
   ProductionProcedure,
   ProductionWorkcells,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import type { RackLayoutReview } from "./rack-layout";
 import type { RunSummary } from "@kiji-kinetics/production-simulation/simulator/run-comparison";
 import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
@@ -43,38 +38,6 @@ export type ProductionData =
       kind: "loading" | "failed";
       plan?: never;
       run?: never;
-    }>;
-
-export type ProductionPending =
-  | Readonly<{
-      kind: "none";
-      operationId?: never;
-      fingerprint?: never;
-      recording?: never;
-      plan?: never;
-      procedure?: never;
-      review?: never;
-    }>
-  | Readonly<{
-      kind: "recording";
-      operationId: string;
-      fingerprint: string;
-      recording: PhysicsReplay;
-      // A native loading or retrieval result carries the state its successor
-      // resumes from.
-      handoff: NativeContinuation | null;
-      plan?: never;
-      procedure?: never;
-      review?: never;
-    }>
-  | Readonly<{
-      kind: "run";
-      review: WorkspaceRunReview;
-      plan?: never;
-      procedure?: never;
-      operationId?: never;
-      fingerprint?: never;
-      recording?: never;
     }>;
 
 export type ProductionDraftIdentity =
@@ -105,13 +68,10 @@ export type ProductionSession = Readonly<{
   identity: ProductionDraftIdentity;
   sourceProcedure: CompiledProcedure | null;
   preview: ProductionReady | null;
-  pending: ProductionPending;
+  /** The one review that waits for a decision, or none. */
+  review: ProductionReview;
   // A pinned run the current run is compared against, kept until replaced.
   baseline: RunSummary | null;
-  rehearsalReview: PreparedRehearsalReview | null;
-  replacement: PreparedProductionReplacement | null;
-  // A reviewed rack translation for one rehearsal tray's first request.
-  layout: Readonly<{ operationId: string; review: RackLayoutReview }> | null;
   /** What the session does now: a file read, an open, a save or a preparation. */
   activity: ProductionActivity;
   notice: string;
@@ -142,11 +102,8 @@ export function initialProductionSession(
     identity: { kind: "new", id: `production-${crypto.randomUUID()}` },
     sourceProcedure: null,
     preview: null,
-    pending: { kind: "none" },
+    review: NO_REVIEW,
     baseline: null,
-    rehearsalReview: null,
-    replacement: null,
-    layout: null,
     activity: IDLE_ACTIVITY,
     notice: SESSION_TEXT[portalLanguage()].preparing,
     scene: "idle",

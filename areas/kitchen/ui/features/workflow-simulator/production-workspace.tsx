@@ -90,9 +90,14 @@ import type {
 } from "./simulator-state";
 import type {
   FinancierPreset,
-  ProductionPending as Pending,
   ProductionSession as State,
 } from "./production-session";
+import {
+  recordingCandidate,
+  replacementReview,
+  withoutResult,
+  type RecordingCandidate,
+} from "./production-review";
 import { readProductionScenario } from "./production-scenario-api";
 // Loads here, as before the split, so that the CSS order stays the same.
 import "./recording-candidate-preview";
@@ -415,13 +420,13 @@ export class ProductionWorkspace extends React.Component<
       }
     }
     if (
-      previous.session.pending !== this.props.session.pending &&
-      this.props.session.pending.kind === "recording"
+      previous.session.review !== this.props.session.review &&
+      this.props.session.review.kind === "recording"
     )
       this.recordingHeading.current?.focus();
     if (
-      previous.session.pending !== this.props.session.pending &&
-      this.props.session.pending.kind === "run"
+      previous.session.review !== this.props.session.review &&
+      this.props.session.review.kind === "run"
     )
       this.runReviewHeading.current?.focus();
     this.ensurePrepared();
@@ -959,7 +964,7 @@ export class ProductionWorkspace extends React.Component<
     }
   }
   private resolveProductionReplacement(decision: "apply" | "discard"): void {
-    const review = this.props.session.replacement;
+    const review = replacementReview(this.props.session);
     if (review !== null)
       this.props.authored({
         kind: "productionReplacementResolved",
@@ -968,7 +973,7 @@ export class ProductionWorkspace extends React.Component<
       });
   }
   productionReplacementReview(): React.ReactNode {
-    const review = this.props.session.replacement;
+    const review = replacementReview(this.props.session);
     if (review === null) return null;
     const text = WORKSPACE_TEXT[portalLanguage()];
     return (
@@ -1358,12 +1363,12 @@ export class ProductionWorkspace extends React.Component<
       "reading",
       WORKSPACE_TEXT[portalLanguage()].readingFile,
     );
-    this.update({ pending: { kind: "none" } });
+    this.update({ review: withoutResult(session) });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
         throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
       const text = await file.text();
-      const pending = await prepareProductionFile(
+      const review = await prepareProductionFile(
         session,
         this.props.settings,
         text,
@@ -1377,7 +1382,7 @@ export class ProductionWorkspace extends React.Component<
         this.state.rackCase,
       );
       this.settlePatch(token, {
-        pending,
+        review,
         notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
       });
     } catch (error) {
@@ -1385,16 +1390,14 @@ export class ProductionWorkspace extends React.Component<
     }
   }
   // Prepare acceptance and its successor together, then commit against this plan.
-  private async acceptResult(
-    pending: Variant<Pending, "recording">,
-  ): Promise<void> {
+  private async acceptResult(candidate: RecordingCandidate): Promise<void> {
     if (this.props.session.data.kind !== "ready") return;
     const plan = this.props.session.data.plan;
     this.props.playback.pause();
     const token = this.begin("preparing");
     let bound: Awaited<ReturnType<typeof acceptProductionCandidate>>;
     try {
-      bound = await acceptProductionCandidate(plan, pending);
+      bound = await acceptProductionCandidate(plan, candidate);
     } catch (error) {
       this.settlePatch(token, { notice: message(error) });
       return;
@@ -1408,7 +1411,7 @@ export class ProductionWorkspace extends React.Component<
     }
     if (bound.kind === "rejected") {
       this.settlePatch(token, {
-        pending: { kind: "none" },
+        review: withoutResult(this.props.session),
         notice: bound.message,
       });
       return;
@@ -1417,7 +1420,7 @@ export class ProductionWorkspace extends React.Component<
       kind: "acceptRecording",
       target: {
         kind: "production",
-        candidate: pending,
+        candidate,
         accepted: { from: plan, plan: bound.plan },
       },
     });
@@ -1446,21 +1449,15 @@ export class ProductionWorkspace extends React.Component<
   }
   accept(): void {
     if (this.props.session.data.kind !== "ready") return;
-    const pending = this.props.session.pending;
-    if (pending.kind === "none") return;
-    if (pending.kind === "run") {
-      this.resolveRunOpen(pending.review, "apply");
-      return;
-    }
-    void this.acceptResult(pending);
+    const review = this.props.session.review;
+    if (review.kind === "run") this.resolveRunOpen(review.review, "apply");
+    else if (review.kind === "recording") void this.acceptResult(review);
   }
   discardRecording(): void {
-    if (this.props.session.pending.kind !== "recording") return;
+    const candidate = recordingCandidate(this.props.session);
+    if (candidate === null) return;
     this.cancelPreparation();
-    this.props.authored({
-      kind: "productionCandidateDiscarded",
-      candidate: this.props.session.pending,
-    });
+    this.props.authored({ kind: "productionCandidateDiscarded", candidate });
     this.fileInput.current?.focus();
   }
   private recipeWorkspaceFor = {

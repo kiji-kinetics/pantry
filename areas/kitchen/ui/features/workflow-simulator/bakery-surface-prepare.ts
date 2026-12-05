@@ -1,4 +1,5 @@
 import { productionBusy } from "./production-activity";
+import { resultPending } from "./production-review";
 import {
   prepareProductionFile,
   exportProductionFile,
@@ -159,7 +160,7 @@ export async function prepareBakerySurfaceCommand(
         command.action.kind === "import"
           ? {
               kind: "import" as const,
-              pending: await prepareProductionFile(
+              review: await prepareProductionFile(
                 source,
                 normalRun(state).settings,
                 file.text,
@@ -238,7 +239,7 @@ export async function prepareBakerySurfaceCommand(
       !canOpenWorkspaceRun(state) ||
       state.workspace.kind !== "production" ||
       state.workspace.production.data.kind !== "ready" ||
-      state.workspace.production.pending.kind !== "none" ||
+      resultPending(state.workspace.production) ||
       command.runKind !==
         (state.workspace.production.procedure === "rehearsal"
           ? "rehearsal"
@@ -450,7 +451,7 @@ export async function prepareBakerySurfaceCommand(
       return {
         kind: "tray_layout",
         command,
-        baseLayout: scheduled.layout,
+        baseReview: scheduled.review,
         operationId: tray.id,
         proposal: await prepareRackLayout(draft),
       };

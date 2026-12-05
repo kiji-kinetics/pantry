@@ -13,6 +13,7 @@ import {
   type SimulatorState,
 } from "./simulator-state.ts";
 import { canOpenWorkspaceRun } from "./simulator-state.ts";
+import { resultPending, reviewBlocks } from "./production-review.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   BakerySurfaceCommandOrigin,
@@ -197,7 +198,7 @@ export function commitBakerySurfaceCommand(
               {
                 kind: "productionSessionChanged",
                 patch: {
-                  pending: prepared.prepared.pending,
+                  review: prepared.prepared.review,
                   cursor: {
                     time: prepared.source.cursor.time,
                     playback: "paused",
@@ -242,7 +243,8 @@ export function commitBakerySurfaceCommand(
         : layoutTray(session.data.plan, selectedTray(session));
     if (
       session === null ||
-      session.layout !== prepared.baseLayout ||
+      session.review !== prepared.baseReview ||
+      reviewBlocks(session) ||
       tray?.id !== prepared.operationId ||
       tray.attempt !== prepared.proposal.previous
     )
@@ -257,7 +259,8 @@ export function commitBakerySurfaceCommand(
         {
           kind: "productionSessionChanged",
           patch: {
-            layout: {
+            review: {
+              kind: "layout",
               operationId: prepared.operationId,
               review: { kind: "prepared", proposal: prepared.proposal },
             },
@@ -609,7 +612,7 @@ function candidateWasAccepted(
   return (
     next !== previous &&
     next.workspace.kind === "production" &&
-    next.workspace.production.pending.kind === "none" &&
+    !resultPending(next.workspace.production) &&
     next.workspace.production.data.kind === "ready" &&
     next.workspace.production.data.plan !==
       (previous.workspace.kind === "production" &&

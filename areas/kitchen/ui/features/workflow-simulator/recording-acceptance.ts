@@ -56,11 +56,11 @@ function currentCandidate(
   const session = state.workspace.production;
   if (
     session.data.kind !== "ready" ||
-    session.pending.kind !== "recording" ||
-    session.pending.fingerprint !== session.data.plan.fingerprint
+    session.review.kind !== "recording" ||
+    session.review.fingerprint !== session.data.plan.fingerprint
   )
     return null;
-  return { kind: "production", candidate: session.pending };
+  return { kind: "production", candidate: session.review };
 }
 
 function sameCandidate(

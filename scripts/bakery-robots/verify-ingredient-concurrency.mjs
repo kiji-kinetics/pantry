@@ -87,7 +87,8 @@ const reviewed = applyBakeryWorkspaceAction(
   { kind: "rehearsalReviewPrepared", review: fresh.review },
   state,
 );
-assert.equal(reviewed.workspace.production.rehearsalReview, fresh.review);
+assert.equal(reviewed.workspace.production.review.kind, "rehearsal");
+assert.equal(reviewed.workspace.production.review.review, fresh.review);
 // A real job transition can arrive while an asynchronous editor is preparing.
 for (const kind of ["starting", "running"]) {
   const busy = structuredClone(state);

@@ -1,4 +1,5 @@
 import { productionBusy } from "./production-activity";
+import { reviewBlocks } from "./production-review";
 import { runJobActive } from "../production-run/run-job";
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -305,9 +306,7 @@ export const productionSurfaceViews = {
               !canRun ||
               readOnly.length > 0 ||
               productionBusy(this.props.session) ||
-              this.props.session.pending.kind !== "none" ||
-              this.props.session.rehearsalReview !== null ||
-              this.props.session.replacement !== null
+              reviewBlocks(this.props.session)
             }
             onClick={this.runInBrowser.bind(this)}
           >
@@ -531,7 +530,7 @@ export const productionSurfaceViews = {
                   onChange={this.open.bind(this)}
                 />
               </label>
-              {this.props.session.pending.kind === "run" && (
+              {this.props.session.review.kind === "run" && (
                 <section
                   className="workcell-save-review"
                   aria-label={text.reviewSavedRun}
@@ -540,19 +539,19 @@ export const productionSurfaceViews = {
                     {text.reviewSavedRun}
                   </h4>
                   <p>
-                    {this.props.session.pending.review.savedRun?.name ??
+                    {this.props.session.review.review.savedRun?.name ??
                       text.importedRun}
                   </p>
-                  {this.props.session.pending.review.savedRun !== null && (
-                    <code>{this.props.session.pending.review.savedRun.id}</code>
+                  {this.props.session.review.review.savedRun !== null && (
+                    <code>{this.props.session.review.review.savedRun.id}</code>
                   )}
                   <p>
                     {text.replaceSetup(
                       acceptedProductionResults(
-                        this.props.session.pending.review.from.plan,
+                        this.props.session.review.review.from.plan,
                       ),
                       acceptedProductionResults(
-                        this.props.session.pending.review.plan,
+                        this.props.session.review.review.plan,
                       ),
                     )}
                   </p>
@@ -563,7 +562,7 @@ export const productionSurfaceViews = {
                     <button
                       onClick={this.resolveRunOpen.bind(
                         this,
-                        this.props.session.pending.review,
+                        this.props.session.review.review,
                         "discard",
                       )}
                     >
@@ -572,7 +571,7 @@ export const productionSurfaceViews = {
                   </div>
                 </section>
               )}
-              {this.props.session.pending.kind === "recording" && (
+              {this.props.session.review.kind === "recording" && (
                 <section
                   className="workcell-save-review"
                   aria-labelledby="production-recording-review-heading"
@@ -585,10 +584,10 @@ export const productionSurfaceViews = {
                     {text.reviewResult}
                   </h4>
                   <p>
-                    {text.resultMatches(this.props.session.pending.operationId)}
+                    {text.resultMatches(this.props.session.review.operationId)}
                   </p>
                   <RecordingCandidatePreview
-                    recording={this.props.session.pending.recording}
+                    recording={this.props.session.review.recording}
                   />
                   <div className="production-author-actions">
                     <button type="button" onClick={this.accept.bind(this)}>

@@ -1,4 +1,12 @@
 import { productionBusy } from "./production-activity";
+import {
+  layoutReview,
+  rehearsalReview,
+  replacementReview,
+  resultPending,
+  reviewBlocks,
+  runReview,
+} from "./production-review";
 import { runJobActive } from "../production-run/run-job";
 import { HUMAN_CELL_TRANSFER } from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import { sameScenarioCopy } from "./workspace-commands.ts";
@@ -121,11 +129,7 @@ export async function bakerySurfaceContext(
     capturedAt: Date.now(),
     comparison: await productionComparison(state),
     simulation: runningSimulation(state),
-    runOpenReview:
-      state.workspace.kind === "production" &&
-      state.workspace.production.pending.kind === "run"
-        ? workspaceRunReviewSummary(state.workspace.production.pending.review)
-        : null,
+    runOpenReview: runOpenReviewSummary(state),
     supportedCommands: supportedSurfaceCommands(state, candidate),
     active: activeBakerySurface(state, draft, candidate, production),
   };
@@ -198,10 +202,7 @@ function supportedSurfaceCommands(
     "inspect_surface",
     "inspect_scenario_save",
   ];
-  if (
-    canOpenWorkspaceRun(state) &&
-    state.workspace.production.pending.kind === "none"
-  )
+  if (canOpenWorkspaceRun(state) && !resultPending(state.workspace.production))
     commands.push("prepare_run_open");
   if (state.workspace.kind === "production")
     commands.push("list_saved_runs", "inspect_run_save", "file_action");
@@ -222,16 +223,12 @@ function supportedSurfaceCommands(
     const session = state.workspace.production;
     const idle =
       !productionBusy(session) &&
-      session.rehearsalReview === null &&
+      !reviewBlocks(session) &&
       !runJobActive(state.browserJob);
     if (session.data.kind === "ready" && session.readOnly.length === 0) {
       const plan = session.data.plan;
       commands.push("set_view");
-      if (
-        idle &&
-        session.pending.kind === "none" &&
-        pendingSimulation(plan, session.data.run) !== null
-      )
+      if (idle && pendingSimulation(plan, session.data.run) !== null)
         commands.push("simulate_workcell");
       if (idle && layoutTray(plan, selectedTray(session)) !== null)
         commands.push("prepare_layout");
@@ -265,9 +262,7 @@ function supportedSurfaceCommands(
       commands.push("set_view");
       if (
         !productionBusy(session) &&
-        session.pending.kind === "none" &&
-        session.replacement === null &&
-        session.rehearsalReview === null &&
+        !reviewBlocks(session) &&
         session.readOnly.length === 0 &&
         !runJobActive(state.browserJob) &&
         pendingSimulation(session.data.plan, session.data.run) !== null
@@ -425,7 +420,7 @@ function scheduledRehearsalSurface(
     attemptId: null,
     planFingerprint: plan.fingerprint,
     pendingOperation:
-      session.pending.kind === "none" && session.readOnly.length === 0
+      !resultPending(session) && session.readOnly.length === 0
         ? pendingOperationContext(plan, session.data.run)
         : null,
     tasks: [...plan.operations, ...plan.planned]
@@ -435,7 +430,7 @@ function scheduledRehearsalSurface(
     trays: plan.operations.filter(isTrayRoot).map(trayContext),
     bakerCount: plan.settings.workerCount,
     faults: plan.faults,
-    editReview: session.rehearsalReview?.summary ?? null,
+    editReview: rehearsalReview(session)?.summary ?? null,
     candidate,
     runSaveProposal: currentRunSaveProposal(state),
   };
@@ -478,8 +473,8 @@ export function rehearsalEditable(
 ): boolean {
   return (
     !productionBusy(session) &&
-    session.rehearsalReview === null &&
-    session.pending.kind === "none" &&
+    rehearsalReview(session) === null &&
+    !resultPending(session) &&
     !runJobActive(state.browserJob)
   );
 }
@@ -492,7 +487,7 @@ export function authorableProduction(
   const session = state.workspace.production;
   return productionDraftSource(session) !== null &&
     !productionBusy(session) &&
-    session.replacement === null
+    replacementReview(session) === null
     ? session
     : null;
 }
@@ -509,7 +504,7 @@ export function applicablePreview(
     session.data.kind !== "ready" ||
     session.preview === null ||
     session.preview.plan.fingerprint === session.data.plan.fingerprint ||
-    session.pending.kind !== "none" ||
+    resultPending(session) ||
     !session.data.plan.operations.every(awaitingEvidence) ||
     runJobActive(state.browserJob)
   )
@@ -545,7 +540,7 @@ function productionDraftView(
   if (source === null) return null;
   const preview = session.preview;
   return {
-    replacement: session.replacement?.summary ?? null,
+    replacement: replacementReview(session)?.summary ?? null,
     batchCount: source.settings.batchCount,
     traysPerBatch: source.settings.traysPerBatch,
     bakerCount: source.settings.workerCount,
@@ -625,9 +620,10 @@ function trayLayoutContext(
   if (session.data.kind !== "ready") return null;
   const tray = layoutTray(session.data.plan, selectedTray(session));
   if (tray === null) return null;
+  const layout = layoutReview(session);
   const review =
-    session.layout?.operationId === tray.id
-      ? session.layout.review
+    layout?.operationId === tray.id
+      ? layout.review
       : ({ kind: "none" } as const);
   return {
     operationId: tray.id,
@@ -1304,4 +1300,12 @@ export async function inspectScenarioSave(
     manifest: proposal.manifest,
     readback: verified ? "verified" : "unavailable",
   };
+}
+
+function runOpenReviewSummary(
+  state: SimulatorState,
+): ReturnType<typeof workspaceRunReviewSummary> | null {
+  if (state.workspace.kind !== "production") return null;
+  const review = runReview(state.workspace.production);
+  return review === null ? null : workspaceRunReviewSummary(review);
 }

@@ -40,6 +40,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { ReadExample } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import { readyProduction } from "./scheduled-rehearsal.ts";
+import { withoutResult } from "./production-review.ts";
 import {
   compileWorkcellInput,
   type TransferInput,
@@ -424,7 +425,7 @@ export function appliedRunPatch(
   return {
     data: applied,
     cursor: { time: 0, playback: "paused" },
-    pending: { kind: "none" },
+    review: withoutResult(session),
     operationId: operation?.id ?? null,
     selection:
       operation === undefined

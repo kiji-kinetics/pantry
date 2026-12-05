@@ -1,5 +1,5 @@
 import type { BakeryExportFile } from "./production-files.ts";
-import type { ProductionPending } from "./production-session.ts";
+import type { ProductionReview, ResultReview } from "./production-review.ts";
 import type { ScenarioRead } from "./scenario-api.ts";
 import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import type { ProductionNavigation } from "./production-navigation.ts";
@@ -82,7 +82,7 @@ export type PreparedBakerySurfaceCommand =
       prepared:
         | Readonly<{
             kind: "import";
-            pending: Exclude<ProductionPending, { kind: "none" }>;
+            review: ResultReview;
           }>
         | Readonly<{ kind: "export"; file: BakeryExportFile }>;
     }>
@@ -158,7 +158,7 @@ export type PreparedBakerySurfaceCommand =
   | Readonly<{
       kind: "tray_layout";
       command: Variant<BakerySurfaceCommandV1, "prepare_layout">;
-      baseLayout: ProductionSession["layout"];
+      baseReview: ProductionReview;
       operationId: string;
       proposal: RackLayoutProposal;
     }>

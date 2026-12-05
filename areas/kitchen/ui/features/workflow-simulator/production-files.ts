@@ -5,10 +5,8 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import { isRecord } from "@kiji-kinetics/std";
-import type {
-  ProductionPending,
-  ProductionSession,
-} from "./production-session.ts";
+import type { ProductionSession } from "./production-session.ts";
+import type { ResultReview } from "./production-review.ts";
 import {
   acceptProductionRecording,
   editRehearsalWorkcells,
@@ -49,7 +47,7 @@ export async function prepareProductionFile(
   text: string,
   workspace: ProductionFileWorkspace,
   rackCase: "nominal" | "slip",
-): Promise<Exclude<ProductionPending, { kind: "none" }>> {
+): Promise<ResultReview> {
   if (session.data.kind !== "ready") throw new Error(fileText().prepareFirst);
   if (new TextEncoder().encode(text).length > MAX_EXPERIMENT_BYTES)
     throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);

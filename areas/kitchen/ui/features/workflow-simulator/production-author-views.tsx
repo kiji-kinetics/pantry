@@ -1,4 +1,5 @@
 import { productionBusy } from "./production-activity";
+import { replacementReview } from "./production-review";
 import * as Views from "./workspace-views";
 import { Select } from "@kiji-kinetics/ui/select";
 import { SegmentedControl } from "./docks/shared";
@@ -514,7 +515,7 @@ export const productionAuthorViews = {
             onClick={this.applyDraft.bind(this)}
             disabled={
               this.props.session.preview === null ||
-              this.props.session.replacement !== null ||
+              replacementReview(this.props.session) !== null ||
               productionBusy(this.props.session)
             }
           >
