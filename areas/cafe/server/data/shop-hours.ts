@@ -122,6 +122,23 @@ export async function readShopHoursAt(
   };
 }
 
+/** The date of now in the shop, or in UTC before a person saves the hours. */
+function todayOf(
+  stored: Pick<ShopHours, "timeZone"> | null,
+  now: number,
+): string {
+  return shopLocalTime(stored?.timeZone ?? "UTC", now).date;
+}
+
+/** The date of now in the shop: an archived person loses the shifts from it on. */
+export async function readShopToday(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  now: number,
+): Promise<string> {
+  return todayOf(await readWeek(db, organisationId), now);
+}
+
 /**
  * The hours of one week: the week, and the special days from its Monday on.
  * `week` is a date of the week, or null for this week in the shop. The
@@ -135,9 +152,7 @@ export async function readShopHoursOfWeek(
   now: number,
 ): Promise<Readonly<{ weekStart: string; hours: ShopHours | null }>> {
   const stored = await readWeek(db, organisationId);
-  const weekStart = shopWeekStart(
-    week ?? shopLocalTime(stored?.timeZone ?? "UTC", now).date,
-  );
+  const weekStart = shopWeekStart(week ?? todayOf(stored, now));
   return {
     weekStart,
     hours:

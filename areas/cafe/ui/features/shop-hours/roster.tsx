@@ -163,13 +163,20 @@ export function ShiftEditor(
   );
 }
 
-/** What the colours of the lanes mean. */
-export function RosterLegend(): React.ReactNode {
+/**
+ * What the colours mean. The week shows no shift bar, so its legend has no
+ * key for one.
+ */
+export function RosterLegend(
+  props: Readonly<{ shifts: boolean }>,
+): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
   return (
     <p className="shop-hours-legend">
       <span data-swatch="open">{messages.legendOpen}</span>
-      <span data-swatch="shift">{messages.legendShift}</span>
+      {props.shifts ? (
+        <span data-swatch="shift">{messages.legendShift}</span>
+      ) : null}
       <span data-swatch="gap">{messages.legendGap}</span>
     </p>
   );

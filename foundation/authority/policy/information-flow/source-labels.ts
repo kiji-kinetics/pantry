@@ -998,35 +998,32 @@ async function createOrganisationRecordLabel(
   if (!base.ok) return base;
   return createFlowLabel(base.value.policies.map(policyOf));
 }
-function organisationWorkspacePolicy(policy: FlowPolicyInput): FlowPolicyInput {
-  return {
+type OrganisationReaderRole = Extract<
+  FlowPolicyInput["readers"][number],
+  Readonly<{ kind: "organisation_role" }>
+>["role"];
+
+/** The policy of an Organisation record that the members of these roles read. */
+function organisationRolePolicy(
+  roles: readonly OrganisationReaderRole[],
+): (policy: FlowPolicyInput) => FlowPolicyInput {
+  return (policy) => ({
     owner: policy.owner,
-    readers: [
-      { kind: "organisation_role", role: "owner" },
-      { kind: "organisation_role", role: "admin" },
-      { kind: "organisation_role", role: "operator" },
-      { kind: "organisation_role", role: "viewer" },
-    ],
-  };
+    readers: roles.map((role) => ({ kind: "organisation_role", role })),
+  });
 }
+/** A record of each member, such as a workspace record. */
+const organisationWorkspacePolicy = organisationRolePolicy([
+  "owner",
+  "admin",
+  "operator",
+  "viewer",
+]);
 /** A record of the staff and the admins, such as the staff roster. */
-function organisationOperatorPolicy(policy: FlowPolicyInput): FlowPolicyInput {
-  return {
-    owner: policy.owner,
-    readers: [
-      { kind: "organisation_role", role: "owner" },
-      { kind: "organisation_role", role: "admin" },
-      { kind: "organisation_role", role: "operator" },
-    ],
-  };
-}
+const organisationOperatorPolicy = organisationRolePolicy([
+  "owner",
+  "admin",
+  "operator",
+]);
 /** A record of the owner and the admins, such as the billing state. */
-function organisationAdminPolicy(policy: FlowPolicyInput): FlowPolicyInput {
-  return {
-    owner: policy.owner,
-    readers: [
-      { kind: "organisation_role", role: "owner" },
-      { kind: "organisation_role", role: "admin" },
-    ],
-  };
-}
+const organisationAdminPolicy = organisationRolePolicy(["owner", "admin"]);

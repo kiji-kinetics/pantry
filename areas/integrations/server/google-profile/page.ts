@@ -105,8 +105,7 @@ export async function readGoogleProfilePage(
   const hours = stored === null ? null : weekOfShopHours(stored);
   const today =
     stored === null ? "" : shopLocalTime(stored.timeZone, read.now).date;
-  const specialDays =
-    stored === null ? [] : specialDaysOfShop(stored, today);
+  const specialDays = stored === null ? [] : specialDaysOfShop(stored, today);
   const page: GoogleProfilePage = {
     ok: true,
     state: "not_connected",

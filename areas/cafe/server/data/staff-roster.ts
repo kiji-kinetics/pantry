@@ -17,7 +17,7 @@ import {
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { readShopHoursOfWeek } from "./shop-hours";
+import { readShopHoursOfWeek, readShopToday } from "./shop-hours";
 
 /**
  * The staff roster of the café (Plan 102 phase 2): `staff_person` and
@@ -228,6 +228,7 @@ async function applyRosterSave(
   // The people of one save keep the order of the save: the read lists the
   // people by the time when they joined.
   let added = 0;
+  let today: string | undefined;
   for (const change of save.people) {
     const stored = people.get(change.personId);
     const before = stored === undefined ? null : detailsOf(stored);
@@ -236,6 +237,21 @@ async function applyRosterSave(
       return { ok: false, error: "staff_roster_changed" };
     people.set(change.personId, { personId: change.personId, ...change.after });
     if (stored === undefined) added += 1;
+    // An archived person keeps the past shifts and loses the shifts from the
+    // shop's today on, also those of a week that the page did not show.
+    if (stored !== undefined && !stored.archived && change.after.archived)
+      statements.push(
+        db
+          .prepare(
+            `DELETE FROM staff_shift
+              WHERE organisation_id = ? AND staff_person_id = ? AND date >= ?`,
+          )
+          .bind(
+            organisationId,
+            change.personId,
+            (today ??= await readShopToday(db, organisationId, now)),
+          ),
+      );
     statements.push(
       db
         .prepare(

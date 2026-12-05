@@ -5,7 +5,8 @@
 // roster writes nothing, and a save from an old read is refused, so a page
 // cannot overwrite a change made after its read. A viewer reads no roster
 // and saves none. The agent adds a shift with a receipt under the owner's own
-// role, and a viewer's chat message never reaches the agent. The model
+// role, and a viewer's chat message never reaches the agent. An archived
+// person loses each shift from today on, so those hours become gaps. The model
 // answers from a script and only chooses the tool call: product code reads
 // the roster, finds the gaps and writes the shift.
 import { expect, it } from "vitest";
@@ -242,6 +243,30 @@ it(
     expect(journey.outputs.VIEWERSET).toBeUndefined();
     expect(await read(fixture, operator)).toEqual(afterAgent);
 
+    // 10. The operator archives Mei. The save names no shift, as when her
+    //     shifts are in a week that the page did not show; she still loses
+    //     each shift from today on, and the hours that she worked are gaps.
+    const archived = await save(fixture, operator, {
+      people: [
+        {
+          personId: MEI,
+          before: { name: "Mei", role: "Counter", archived: false },
+          after: { name: "Mei", role: "Counter", archived: true },
+        },
+      ],
+      shifts: [],
+    });
+    expect(archived).toEqual({
+      status: 200,
+      body: { ok: true, changed: true },
+    });
+    const withoutMei = await read(fixture, operator);
+    expect(withoutMei.people.map((person) => person.name)).toEqual(["Sota"]);
+    expect(withoutMei.gaps).toEqual([
+      { date: thursday, startsAtMinute: 10 * 60, endsAtMinute: 12 * 60 },
+      { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
+    ]);
+
     await writeArtifact("plan-102/roster.json", {
       weekStart,
       withGap: { shifts: withGap.shifts, gaps: withGap.gaps },
@@ -252,6 +277,7 @@ it(
       viewer: { read: viewerRead.status, save: viewerSave.status },
       agentShift: afterAgent.shifts.filter((shift) => shift.date === thursday),
       viewerChat: "organisation_role_insufficient",
+      afterArchive: { people: withoutMei.people, gaps: withoutMei.gaps },
     });
   },
 );

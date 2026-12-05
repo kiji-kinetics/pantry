@@ -423,8 +423,10 @@ The roster (phase 2):
   and nobody works." The week shows the gaps of the week; a day shows its own.
 - The **Staff** card lists the active people: a person changes a name or a role in
   place, selects **Archive**, or adds a person with a name and a role. An archived
-  person leaves the list and gets no new shift; the page also removes the person's
-  shifts from today on. An archived person with a shift in the week still has a lane.
+  person leaves the list and gets no new shift. The save of the archive deletes the
+  person's shifts from the shop's today on, also in weeks that the page did not show,
+  and the page shows those gaps before the save. An archived person with a shift in
+  the week still has a lane.
 - One **Save** saves the hours and the roster: the roster first, then the hours. A
   viewer sees the hours only: no staff card, no lanes and no error (D5).
 

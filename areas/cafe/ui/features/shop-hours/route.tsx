@@ -520,6 +520,7 @@ function ShopHoursEditor(
               (date) => !shopHoursOn(hours, date).closed,
             )}
             copyLastWeek={() => editRoster(copyLastWeek)}
+            lanes={dayShown !== null}
           />
         )}
       </section>
@@ -596,6 +597,8 @@ function RosterSummary(
     gaps: readonly RosterGap[];
     open: boolean;
     copyLastWeek: () => void;
+    /** True in the Day view, which shows a lane for each person. */
+    lanes: boolean;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
@@ -623,7 +626,7 @@ function RosterSummary(
         ) : null}
       </p>
       <GapNotes gaps={props.gaps} open={props.open} />
-      <RosterLegend />
+      <RosterLegend shifts={props.lanes} />
     </>
   );
 }

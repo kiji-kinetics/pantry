@@ -164,8 +164,11 @@ export function addPerson(
 }
 
 /**
- * Archives a person, and removes the person's shifts that the page shows
- * from a date on, so that the gaps of those dates show at once.
+ * Archives a person, and removes the person's shifts from a date on: the
+ * shifts that the page shows and the changed shifts of each week, so that
+ * the gaps of those dates show at once and the save adds no shift to an
+ * archived person. A person that the draft added loses each shift of the
+ * draft, because the save adds no such person.
  */
 export function archivePerson(
   draft: RosterDraft,
@@ -173,17 +176,25 @@ export function archivePerson(
   person: StaffPerson,
   from: string,
 ): RosterDraft {
+  const { personId } = person;
+  const added = draft.people.get(personId)?.before === null;
   const shown = shownRoster(view, draft);
-  return [...shown.previousWeek, ...shown.shifts]
-    .filter((shift) => shift.personId === person.personId && shift.date >= from)
-    .reduce(
-      (next, shift) =>
-        changeShift(next, view, shift.personId, shift.date, null),
-      changePerson(draft, view, person.personId, {
-        ...detailsOf(person),
-        archived: true,
-      }),
-    );
+  const removed = [
+    ...[...draft.shifts.values()].filter(
+      (change) =>
+        change.personId === personId && (added || change.date >= from),
+    ),
+    ...[...shown.previousWeek, ...shown.shifts].filter(
+      (shift) => shift.personId === personId && shift.date >= from,
+    ),
+  ];
+  return removed.reduce(
+    (next, shift) => changeShift(next, view, personId, shift.date, null),
+    changePerson(draft, view, personId, {
+      ...detailsOf(person),
+      archived: true,
+    }),
+  );
 }
 
 /**
