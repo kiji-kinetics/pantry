@@ -62,7 +62,6 @@ import type {
 import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import {
-  appliedRunPatch,
   compileProductionDraft,
   editProductionDraft,
   prepareProductionPreview,
@@ -95,16 +94,12 @@ import type {
 import {
   recordingCandidate,
   replacementReview,
-  withoutResult,
   type RecordingCandidate,
 } from "./production-review";
 import { readProductionScenario } from "./production-scenario-api";
 // Loads here, as before the split, so that the CSS order stays the same.
 import "./recording-candidate-preview";
-import {
-  acceptProductionCandidate,
-  readyProduction,
-} from "./scheduled-rehearsal";
+import { acceptProductionCandidate } from "./scheduled-rehearsal";
 import type { RehearsalPreset } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -230,7 +225,6 @@ type Props = Readonly<{
   runSaveProposal: AgentRunSaveProposal | null;
   session: State;
   playback: RecordingReplayActions;
-  changed(patch: Partial<State>): void;
   // Commits a prepared tray edit to the plan it was prepared from.
   rehearsalEdited(edit: PreparedRehearsalEdit): void;
   // Financier authoring: a draft edit, a compiled preview, applying it.
@@ -254,6 +248,19 @@ type Props = Readonly<{
       | "productionActivityStarted"
       | "productionActivitySettled"
       | "productionActivityCancelled"
+      | "productionNoticeShown"
+      | "productionSceneChanged"
+      | "financierPresetChosen"
+      | "manualTaskSelected"
+      | "productionPrepared"
+      | "rehearsalPrepared"
+      | "productionPreparationFailed"
+      | "productionDefinitionOpened"
+      | "productionSaveVerified"
+      | "productionSaveReported"
+      | "productionConversionStarted"
+      | "productionReviewOpened"
+      | "productionReviewClosed"
     >,
   ): void;
   browserJob: SimulatorState["browserJob"];
@@ -678,8 +685,9 @@ export class ProductionWorkspace extends React.Component<
   disposeScene(): void {
     this.scene.dispose();
   }
-  update(patch: Partial<State>): void {
-    this.props.changed(patch);
+  /** Shows a notice in the session. */
+  notify(notice: string): void {
+    this.props.authored({ kind: "productionNoticeShown", notice });
   }
   /** Starts a session activity and returns its token (Refactor 18, step 6). */
   begin(kind: ProductionActivityKind, notice?: string): string {
@@ -699,8 +707,9 @@ export class ProductionWorkspace extends React.Component<
   settle(token: string, then: BakeryWorkspaceAction | null = null): void {
     this.props.authored({ kind: "productionActivitySettled", token, then });
   }
-  settlePatch(token: string, patch: Partial<State>): void {
-    this.settle(token, { kind: "productionSessionChanged", patch });
+  /** Ends the activity of this token with a notice. */
+  settleNotice(token: string, notice: string): void {
+    this.settle(token, { kind: "productionNoticeShown", notice });
   }
   /** True while the session runs the activity of this token. */
   holds(token: string): boolean {
@@ -714,7 +723,8 @@ export class ProductionWorkspace extends React.Component<
     });
   }
   private sceneStatus(scene: SceneLife): void {
-    if (this.mounted) this.update({ scene });
+    if (this.mounted)
+      this.props.authored({ kind: "productionSceneChanged", scene });
   }
   select(selection: Selection): void {
     const data = this.props.session.data;
@@ -764,7 +774,7 @@ export class ProductionWorkspace extends React.Component<
     try {
       settings = financierSettings(this.props.settings, preset);
     } catch (error) {
-      this.update({ notice: message(error) });
+      this.notify(message(error));
       return;
     }
     await this.prepareDefinition(
@@ -777,7 +787,7 @@ export class ProductionWorkspace extends React.Component<
   }
   chooseFinancierPreset(value: string | null): void {
     if (value === "procedure" || value === "one-batch")
-      this.update({ financierPreset: value });
+      this.props.authored({ kind: "financierPresetChosen", preset: value });
   }
   startFinancierPreset(): void {
     void this.reviewProductionReplacement(this.props.session.financierPreset);
@@ -803,17 +813,10 @@ export class ProductionWorkspace extends React.Component<
           : await bakeryFingerprint(procedure.revisionKey),
       );
       if (this.holds(token)) this.props.playback.pause();
-      this.settlePatch(
-        token,
-        appliedRunPatch(
-          this.props.session,
-          readyProduction(plan, this.props.layout),
-          notice,
-        ),
-      );
+      this.settle(token, { kind: "productionPrepared", plan, notice });
     } catch (error) {
-      this.settlePatch(token, {
-        data: { kind: "failed" },
+      this.settle(token, {
+        kind: "productionPreparationFailed",
         notice: message(error),
       });
     }
@@ -952,15 +955,14 @@ export class ProductionWorkspace extends React.Component<
         this.props.session.sourceProcedure ?? this.props.procedure,
         this.props.layout,
       );
-      if (result.kind === "rejected")
-        this.settlePatch(token, { notice: result.message });
+      if (result.kind === "rejected") this.settleNotice(token, result.message);
       else
         this.settle(token, {
           kind: "productionReplacementPrepared",
           review: result.review,
         });
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   }
   private resolveProductionReplacement(decision: "apply" | "discard"): void {
@@ -1022,7 +1024,7 @@ export class ProductionWorkspace extends React.Component<
         preview === null ? null : { kind: "productionPreviewed", preview },
       );
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   }
   showRecipe(...args: Parameters<typeof productionRecipeViews.showRecipe>) {
@@ -1345,7 +1347,7 @@ export class ProductionWorkspace extends React.Component<
       const file = exportProductionFile(this.props.session, kind);
       downloadBakeryFile(file.name, file.text);
     } catch (error) {
-      this.update({ notice: message(error) });
+      this.notify(message(error));
     }
   }
   async open(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -1354,7 +1356,7 @@ export class ProductionWorkspace extends React.Component<
     if (file === undefined || this.props.session.data.kind !== "ready") return;
     // A file candidate would race the run's own results (Refactor 18, 5B).
     if (runJobActive(this.props.browserJob)) {
-      this.update({ notice: simulatorNotices().fileDuringRun });
+      this.notify(simulatorNotices().fileDuringRun);
       return;
     }
     const session = this.props.session;
@@ -1363,7 +1365,10 @@ export class ProductionWorkspace extends React.Component<
       "reading",
       WORKSPACE_TEXT[portalLanguage()].readingFile,
     );
-    this.update({ review: withoutResult(session) });
+    this.props.authored({
+      kind: "productionReviewClosed",
+      kinds: ["recording", "run"],
+    });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
         throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
@@ -1381,12 +1386,13 @@ export class ProductionWorkspace extends React.Component<
           : { kind: "local" },
         this.state.rackCase,
       );
-      this.settlePatch(token, {
+      this.settle(token, {
+        kind: "productionReviewOpened",
         review,
         notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
       });
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   }
   // Prepare acceptance and its successor together, then commit against this plan.
@@ -1399,7 +1405,7 @@ export class ProductionWorkspace extends React.Component<
     try {
       bound = await acceptProductionCandidate(plan, candidate);
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
       return;
     }
     if (
@@ -1410,8 +1416,9 @@ export class ProductionWorkspace extends React.Component<
       return;
     }
     if (bound.kind === "rejected") {
-      this.settlePatch(token, {
-        review: withoutResult(this.props.session),
+      this.settle(token, {
+        kind: "productionReviewClosed",
+        kinds: ["recording"],
         notice: bound.message,
       });
       return;
@@ -1430,8 +1437,8 @@ export class ProductionWorkspace extends React.Component<
     this.downloadFile("handoff");
   }
   startFromConversion(): void {
-    this.update({
-      readOnly: [],
+    this.props.authored({
+      kind: "productionConversionStarted",
       notice: WORKSPACE_TEXT[portalLanguage()].startedFromConversion,
     });
   }

@@ -92,7 +92,6 @@ import "./physics-replay.css";
 import { ProductionWorkspace } from "./production-workspace";
 import type { FloorRecipes } from "./recipe-setup";
 import type { CatalogSection } from "./workflow-catalog";
-import type { ProductionSession } from "./production-session";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";
@@ -878,9 +877,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
     changeView("back", this.closeProduction.bind(this));
   }
 
-  private productionChanged(patch: Partial<ProductionSession>): void {
-    this.props.workspaceAction({ kind: "productionSessionChanged", patch });
-  }
   private rehearsalEdited(edit: PreparedRehearsalEdit): void {
     this.props.workspaceAction({ kind: "rehearsalEdited", edit });
   }
@@ -914,7 +910,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
           }
           session={this.props.workspace.production}
           playback={this.props.actions}
-          changed={this.productionChanged.bind(this)}
           rehearsalEdited={this.rehearsalEdited.bind(this)}
           authored={this.props.workspaceAction}
           browserJob={this.props.browserJob}

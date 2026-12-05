@@ -196,16 +196,13 @@ export function commitBakerySurfaceCommand(
           ? state
           : applyBakeryWorkspaceAction(
               {
-                kind: "productionSessionChanged",
-                patch: {
-                  review: prepared.prepared.review,
-                  cursor: {
-                    time: prepared.source.cursor.time,
-                    playback: "paused",
-                  },
-                  panel: "files",
-                  notice: "Attached file checked. Review it before applying.",
+                kind: "productionReviewOpened",
+                review: prepared.prepared.review,
+                cursor: {
+                  time: prepared.source.cursor.time,
+                  playback: "paused",
                 },
+                notice: "Attached file checked. Review it before applying.",
               },
               state,
             ),
@@ -257,14 +254,11 @@ export function commitBakerySurfaceCommand(
       kind: "applied",
       state: applyBakeryWorkspaceAction(
         {
-          kind: "productionSessionChanged",
-          patch: {
-            review: {
-              kind: "layout",
-              operationId: prepared.operationId,
-              review: { kind: "prepared", proposal: prepared.proposal },
-            },
-            panel: "author",
+          kind: "productionReviewOpened",
+          review: {
+            kind: "layout",
+            operationId: prepared.operationId,
+            review: { kind: "prepared", proposal: prepared.proposal },
           },
         },
         state,

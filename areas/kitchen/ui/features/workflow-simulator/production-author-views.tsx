@@ -191,7 +191,8 @@ function sharedText(): (typeof PRODUCTION_TEXT)["en"] {
 
 export const productionAuthorViews = {
   selectManualTask(this: ProductionWorkspace, value: string | null): void {
-    if (value !== null) this.update({ manualTaskId: value });
+    if (value !== null)
+      this.props.authored({ kind: "manualTaskSelected", id: value });
   },
 
   editManualTask(this: ProductionWorkspace, task: ProductionManualTask): void {

@@ -437,6 +437,28 @@ export function appliedRunPatch(
   };
 }
 
+/** True while the draft is the unsaved copy of this id. */
+export function currentDraft(
+  identity: ProductionDraftIdentity,
+  id: string,
+): boolean {
+  return identity.kind !== "saved" && identity.id === id;
+}
+
+/**
+ * The identity after a save of draft `id` that did not verify. An unchanged
+ * draft becomes uncertain; a changed draft becomes a new copy.
+ */
+export function identityAfterSave(
+  identity: ProductionDraftIdentity,
+  id: string,
+  unchanged: boolean,
+): ProductionDraftIdentity {
+  if (!currentDraft(identity, id)) return identity;
+  if (!unchanged) return newDraftIdentity();
+  return { kind: "uncertain", id };
+}
+
 export function newDraftIdentity(): ProductionDraftIdentity {
   return { kind: "new", id: `production-${crypto.randomUUID()}` };
 }

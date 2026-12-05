@@ -7,8 +7,10 @@ done and on `dev` since 2026-12-04, steps 7 and 8 since 2026-12-05, and steps
 9, 15, 17 and 22 since 2026-12-05 ([step 9](evidence/refactor-18/step-9.md),
 [step 17](evidence/refactor-18/step-17.md),
 [step 22](evidence/refactor-18/step-22.md)). Production runs all of these
-steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`). Step
-5B is done ([step 5B](evidence/refactor-18/step-5b.md)) and not released. The
+steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and
+step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
+2026-12-05 15:03 UTC (`dev` at `27c797261`). Step 6 is done
+([step 6](evidence/refactor-18/step-6.md)) and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -364,7 +366,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done     |
 | 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done     |
 | 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Done     |
-| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
+| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Done     |
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
@@ -567,6 +569,17 @@ D8 (B) keeps the robot rehearsal on the planner, so the step runs as written.
 
 Done when: the production authoring journeys pass. A journey edits the draft
 during a file read, and Run works after the read ends.
+
+As built for 6 (2026-12-06, [evidence](evidence/refactor-18/step-6.md)): three
+commits. `production-activity.ts` holds the activity with its token, and
+`productionBusy` is the one busy rule. `production-review.ts` holds the one
+review; a rack layout review waits while another review waits. No component
+sends a patch: the components send typed actions, and the reducer builds each
+change from its own session, so a save outcome or a prepared run cannot use
+props that lag behind the state. The journey `session-activity-browser` edits
+the draft during a held file read; the old code fails it. The journey
+`oven-authoring-browser` now also saves a scenario copy, edits the draft during
+the held save, and opens the copy.
 
 ### Step 7 — One run session on the run page (F19, F22, F23)
 
@@ -996,6 +1009,10 @@ not:
   appliance bundle.
 - **Step 5B:** Stop shows at once after Run. A file candidate cannot open during
   a run. The page warns before a reload during a run.
+- **Step 6:** a draft edit during a file read no longer locks the page. A
+  session shows one review: a rack layout review waits while a candidate, a
+  saved run, a rehearsal change or a replacement waits, and a new review closes
+  the layout review. A browser run result also waits for an open replacement.
 - **Step 7:** a control that the page cannot apply gives a message. An expired
   proposal goes away.
 - **Step 8:** a new recipe starts a new run in every recipe view.

@@ -1,7 +1,6 @@
 import { productionBusy } from "./production-activity";
 import {
   layoutReview,
-  NO_REVIEW,
   rehearsalReview,
   reviewBlocks,
 } from "./production-review";
@@ -31,7 +30,6 @@ import {
 } from "./production-fault-inputs";
 import {
   layoutTray,
-  rehearsalSessionPatch,
   selectedTray,
   stepDisplayName,
 } from "./scheduled-rehearsal";
@@ -289,15 +287,16 @@ function rehearsalText(): (typeof REHEARSAL_TEXT)["en"] {
   return REHEARSAL_TEXT[portalLanguage()];
 }
 
-// The layout review replaces no other review: a candidate, a saved run or a
-// change waits for its own decision first.
+// The reducer refuses a layout review while another review waits.
 function openLayoutReview(
   workspace: ProductionWorkspace,
   operationId: string,
   review: RackLayoutReview,
 ): void {
-  if (reviewBlocks(workspace.props.session)) return;
-  workspace.update({ review: { kind: "layout", operationId, review } });
+  workspace.props.authored({
+    kind: "productionReviewOpened",
+    review: { kind: "layout", operationId, review },
+  });
 }
 
 export const productionRehearsalAuthoring = {
@@ -324,12 +323,13 @@ export const productionRehearsalAuthoring = {
           : PRODUCTION_TEXT[portalLanguage()].presetOpened(presetName(preset)),
       );
     } catch (error) {
-      this.settlePatch(
-        token,
-        this.props.session.data.kind === "ready"
-          ? { notice: message(error) }
-          : { data: { kind: "failed" }, notice: message(error) },
-      );
+      this.settle(token, {
+        kind:
+          this.props.session.data.kind === "ready"
+            ? "productionNoticeShown"
+            : "productionPreparationFailed",
+        notice: message(error),
+      });
     }
   },
 
@@ -355,17 +355,13 @@ export const productionRehearsalAuthoring = {
     readOnly: readonly string[] = [],
   ): void {
     if (this.holds(token)) this.props.playback.pause();
-    this.settlePatch(
-      token,
-      rehearsalSessionPatch(
-        this.props.session,
-        plan,
-        notice,
-        keepView,
-        this.props.layout,
-        readOnly,
-      ),
-    );
+    this.settle(token, {
+      kind: "rehearsalPrepared",
+      plan,
+      notice,
+      keepView,
+      readOnly,
+    });
   },
 
   // Chat prepares the same edits; the workspace commits them.
@@ -379,11 +375,10 @@ export const productionRehearsalAuthoring = {
     const token = this.begin("preparing");
     try {
       const result = await prepareRehearsalEdit(plan, edit, notice);
-      if (result.kind === "rejected")
-        this.settlePatch(token, { notice: result.message });
+      if (result.kind === "rejected") this.settleNotice(token, result.message);
       else this.settle(token, { kind: "rehearsalEdited", edit: result.edit });
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   },
 
@@ -391,7 +386,7 @@ export const productionRehearsalAuthoring = {
     try {
       await this.editRehearsal(await trayChainEdit(this.state.rackCase));
     } catch (error) {
-      if (this.mounted) this.update({ notice: message(error) });
+      if (this.mounted) this.notify(message(error));
     }
   },
 
@@ -416,7 +411,7 @@ export const productionRehearsalAuthoring = {
       });
       void this.editRehearsal({ kind: "ingredients", batchId, ingredients });
     } catch (error) {
-      this.update({ notice: message(error) });
+      this.notify(message(error));
     }
   },
 
@@ -516,7 +511,7 @@ export const productionRehearsalAuthoring = {
     const value = Number(event.currentTarget.value);
     if (value === operation.earliestStartSeconds) return;
     if (!Number.isInteger(value) || value < 0) {
-      this.update({ notice: rehearsalText().wholeSeconds });
+      this.notify(rehearsalText().wholeSeconds);
       return;
     }
     void this.editRehearsal({
@@ -559,15 +554,14 @@ export const productionRehearsalAuthoring = {
     const token = this.begin("preparing");
     try {
       const result = await prepareRehearsalReview(data.plan, change);
-      if (result.kind === "rejected")
-        this.settlePatch(token, { notice: result.message });
+      if (result.kind === "rejected") this.settleNotice(token, result.message);
       else
         this.settle(token, {
           kind: "rehearsalReviewPrepared",
           review: result.review,
         });
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   },
 
@@ -772,13 +766,12 @@ export const productionRehearsalAuthoring = {
         return;
       openLayoutReview(this, tray.id, { kind: "prepared", proposal });
     } catch (error) {
-      if (this.mounted) this.update({ notice: message(error) });
+      if (this.mounted) this.notify(message(error));
     }
   },
 
   discardTrayLayout(this: ProductionWorkspace): void {
-    if (this.props.session.review.kind === "layout")
-      this.update({ review: NO_REVIEW });
+    this.props.authored({ kind: "productionReviewClosed", kinds: ["layout"] });
   },
 
   applyTrayLayout(
@@ -791,9 +784,7 @@ export const productionRehearsalAuthoring = {
       proposal.previous !== tray.attempt ||
       rackPlacementFit(proposal.layout).kind === "blocked"
     ) {
-      this.update({
-        notice: rehearsalText().stale,
-      });
+      this.notify(rehearsalText().stale);
       return;
     }
     void this.editRehearsal({
@@ -846,7 +837,7 @@ export const productionRehearsalAuthoring = {
     const value = wholeSeconds(event.currentTarget.value);
     if (outage === null || value === outage[edge]) return;
     if (value === null) {
-      this.update({ notice: rehearsalText().wholeSeconds });
+      this.notify(rehearsalText().wholeSeconds);
       return;
     }
     this.editFaults(
@@ -888,7 +879,7 @@ export const productionRehearsalAuthoring = {
     const value = wholeSeconds(event.currentTarget.value);
     if (failure === null || value === failure.afterSeconds) return;
     if (value === null) {
-      this.update({ notice: rehearsalText().wholeSeconds });
+      this.notify(rehearsalText().wholeSeconds);
       return;
     }
     this.editFaults(
@@ -926,7 +917,7 @@ export const productionRehearsalAuthoring = {
     const value = wholeSeconds(event.currentTarget.value);
     if (recovery === null || value === recovery.seconds) return;
     if (value === null) {
-      this.update({ notice: rehearsalText().wholeSeconds });
+      this.notify(rehearsalText().wholeSeconds);
       return;
     }
     this.editFaults(

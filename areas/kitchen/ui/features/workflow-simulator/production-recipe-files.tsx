@@ -24,23 +24,20 @@ import {
   parseProductionScenario,
   productionDefinitionFingerprint,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import { attachProductionScenario } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import { compileProductionDraft } from "./production-draft";
+import {
+  attachProductionScenario,
+  type ProductionWorkcells,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import { compileProductionDraft, currentDraft } from "./production-draft";
 import { saveProductionScenario } from "./production-scenario-api";
 import { readProductionScenario } from "./production-scenario-api";
 import { openPersistentWorkspaceRun } from "./shared-production-run";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
-import { readyProduction } from "./scheduled-rehearsal";
 import { productionChoices, renderItem } from "./production-workspace-choices";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
 import type { PreparedRecipe } from "./recipe-setup";
-import {
-  currentDraft,
-  identityAfterSave,
-  message,
-  settingsMatch,
-} from "./production-workspace-queries";
+import { message, settingsMatch } from "./production-workspace-queries";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
@@ -138,6 +135,22 @@ export function leaveForRecipe(workspace: ProductionWorkspace): void {
   workspace.props.stopSimulation();
   workspace.props.persistentOvenVisible(true);
   workspace.disposeScene();
+}
+
+// A save that did not verify: the reducer sets the identity from its own
+// session, as the props can lag behind it after an await.
+function reportSave(
+  workspace: ProductionWorkspace,
+  draftId: string,
+  unchanged: boolean,
+  notice: string,
+): void {
+  workspace.props.authored({
+    kind: "productionSaveReported",
+    draftId,
+    unchanged,
+    notice,
+  });
 }
 
 export const productionRecipeViews = {
@@ -490,13 +503,13 @@ export const productionDefinitionFiles = {
     const token = this.begin("reading", filesText().checkingRoute);
     try {
       const source = await readOvenRunFile(file);
-      if (!source.ok) this.settlePatch(token, { notice: source.error });
+      if (!source.ok) this.settleNotice(token, source.error);
       else {
         if (this.mounted && this.holds(token)) this.showOven(source.value);
         this.settle(token);
       }
     } catch (error) {
-      this.settlePatch(token, { notice: message(error) });
+      this.settleNotice(token, message(error));
     }
   },
 
@@ -524,7 +537,7 @@ export const productionDefinitionFiles = {
       const definition = opened.definition;
       if (definition.route === "oven-rack") {
         const source = await prepareOvenDefinition(definition);
-        if (!source.ok) this.settlePatch(token, { notice: source.error });
+        if (!source.ok) this.settleNotice(token, source.error);
         else {
           if (this.mounted && this.holds(token)) this.showOven(source.value);
           this.settle(token);
@@ -539,22 +552,15 @@ export const productionDefinitionFiles = {
         definition.manualTasks,
         definition.sourceFingerprint,
       );
-      this.settlePatch(token, {
-        draft: definition.assignments,
-        manualTasks: definition.manualTasks,
-        presentation: definition.presentation,
-        draftVariant: definition.variant,
-        draftName: definition.name,
-        draftNote: definition.note,
-        identity: { kind: "saved", definition },
-        sourceProcedure: opened.procedure,
-        preview: readyProduction(plan, this.props.layout),
+      this.settle(token, {
+        kind: "productionDefinitionOpened",
+        definition,
+        procedure: opened.procedure,
+        plan,
         notice: filesText().opened(definition.name),
       });
     } catch (error) {
-      this.settlePatch(token, {
-        notice: filesText().unchanged(message(error)),
-      });
+      this.settleNotice(token, filesText().unchanged(message(error)));
     }
   },
 
@@ -576,9 +582,7 @@ export const productionDefinitionFiles = {
     )
       return;
     if (!settingsMatch(procedure.settings, preview.plan.settings)) {
-      this.update({
-        notice: filesText().inputsDiffer,
-      });
+      this.notify(filesText().inputsDiffer);
       return;
     }
     const token = this.begin("saving", filesText().saving);
@@ -598,9 +602,7 @@ export const productionDefinitionFiles = {
           sourceFingerprint !==
             this.props.session.data.plan.source.definition.sourceFingerprint)
       ) {
-        this.update({
-          notice: filesText().openSource,
-        });
+        this.notify(filesText().openSource);
         return;
       }
       const definitionFingerprint = await productionDefinitionFingerprint(
@@ -625,9 +627,7 @@ export const productionDefinitionFiles = {
         presentation: this.props.session.presentation,
       });
       if (definition === null) {
-        this.update({
-          notice: filesText().enterName,
-        });
+        this.notify(filesText().enterName);
         return;
       }
       if (!saveCurrent()) return;
@@ -650,17 +650,16 @@ export const productionDefinitionFiles = {
             if (attached.kind === "rejected") throw new Error(attached.message);
             if (!this.mounted) break;
             if (!saveCurrent()) {
-              this.update({
-                identity: identityAfterSave(
-                  this.props.session.identity,
-                  identity.id,
-                  false,
-                ),
-                notice: filesText().savedNewer(definition.name, definition.id),
-              });
+              reportSave(
+                this,
+                identity.id,
+                false,
+                filesText().savedNewer(definition.name, definition.id),
+              );
               break;
             }
             const active = this.props.session.data;
+            let data: ProductionWorkcells | null = null;
             if (
               active.kind === "ready" &&
               active.plan.fingerprint === preview.plan.fingerprint
@@ -672,65 +671,44 @@ export const productionDefinitionFiles = {
               if (current.kind === "rejected") throw new Error(current.message);
               if (!this.mounted) break;
               if (!saveCurrent()) {
-                this.update({
-                  identity: identityAfterSave(
-                    this.props.session.identity,
-                    identity.id,
-                    false,
-                  ),
-                  notice: filesText().savedNewer(
-                    definition.name,
-                    definition.id,
-                  ),
-                });
+                reportSave(
+                  this,
+                  identity.id,
+                  false,
+                  filesText().savedNewer(definition.name, definition.id),
+                );
                 break;
               }
-              this.update({
-                data: readyProduction(current.plan, this.props.layout),
-              });
+              data = current.plan;
             }
-            this.update({
-              identity: { kind: "saved", definition: result.definition },
-              preview: readyProduction(attached.plan, this.props.layout),
+            this.props.authored({
+              kind: "productionSaveVerified",
+              definition: result.definition,
+              preview: attached.plan,
+              data,
               notice: filesText().verified(definition.name, definition.id),
             });
           } else {
-            this.update({
-              identity: identityAfterSave(
-                this.props.session.identity,
-                identity.id,
-                false,
-              ),
-              notice: filesText().verifiedNewer(definition.name, definition.id),
-            });
+            reportSave(
+              this,
+              identity.id,
+              false,
+              filesText().verifiedNewer(definition.name, definition.id),
+            );
           }
           break;
         }
         case "saved-readback-failed":
         case "outcome-unknown":
-          this.update({
-            identity: identityAfterSave(
-              this.props.session.identity,
-              identity.id,
-              saveCurrent(),
-            ),
-            notice: result.message,
-          });
+          reportSave(this, identity.id, saveCurrent(), result.message);
           break;
         case "failed-before-save":
-          this.update({ notice: result.message });
+          this.notify(result.message);
           break;
       }
     } catch (error) {
       if (this.mounted)
-        this.update({
-          identity: identityAfterSave(
-            this.props.session.identity,
-            identity.id,
-            saveCurrent(),
-          ),
-          notice: message(error),
-        });
+        reportSave(this, identity.id, saveCurrent(), message(error));
     } finally {
       this.settle(token);
     }

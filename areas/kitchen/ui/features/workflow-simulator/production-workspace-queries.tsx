@@ -20,7 +20,6 @@ import type {
   ProductionWorkcells,
   ProductionWorkcell,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import { newDraftIdentity } from "./production-draft";
 import {
   taskAt,
   clock,
@@ -30,10 +29,7 @@ import {
   type NativeBakeryTask,
   type Batch,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import type {
-  ProductionDraftIdentity as DraftIdentity,
-  ProductionReady as Ready,
-} from "./production-session";
+import type { ProductionReady as Ready } from "./production-session";
 import { readExample } from "./rehearsal-examples";
 import { stepDisplayName } from "./scheduled-rehearsal";
 import {
@@ -231,18 +227,6 @@ export function runEnd(summary: RunSummary): string {
 export function resourceChoice(resource: OutageResource): SelectChoice {
   return { value: resource, label: outageResourceName(resource) };
 }
-export function currentDraft(identity: DraftIdentity, id: string): boolean {
-  return identity.kind !== "saved" && identity.id === id;
-}
-export function identityAfterSave(
-  identity: DraftIdentity,
-  id: string,
-  unchanged: boolean,
-): DraftIdentity {
-  if (!currentDraft(identity, id)) return identity;
-  if (!unchanged) return newDraftIdentity();
-  return { kind: "uncertain", id };
-}
 export function matchesOperation(
   id: string | null,
   operation: ProductionWorkcell,
@@ -269,7 +253,10 @@ export function operationChoice(
 export function batchTask(batch: string, interval: Interval): boolean {
   return interval.batch === batch && interval.kind !== "wait";
 }
-export function batchWaits(run: Run, batch: string): readonly BatchWaitSummary[] {
+export function batchWaits(
+  run: Run,
+  batch: string,
+): readonly BatchWaitSummary[] {
   const totals = new Map<string, BatchWaitSummary>();
   for (const interval of run.intervals) {
     if (interval.kind !== "wait" || interval.batch !== batch) continue;
@@ -288,7 +275,10 @@ function longestWaitFirst(
 ): number {
   return right.seconds - left.seconds;
 }
-export function batchHold(batch: string, hold: Run["nativeHolds"][number]): boolean {
+export function batchHold(
+  batch: string,
+  hold: Run["nativeHolds"][number],
+): boolean {
   return hold.operation.batchId === batch;
 }
 export function nativeFailureLabel(
@@ -395,7 +385,10 @@ export function hasPredecessor(operation: ProductionWorkcell): boolean {
   return operation.dependsOn.length > 0;
 }
 
-export function manualTaskWithId(id: string, task: ProductionManualTask): boolean {
+export function manualTaskWithId(
+  id: string,
+  task: ProductionManualTask,
+): boolean {
   return task.bakeryTaskId === id;
 }
 export function otherTask(id: string, task: ProductionTaskChoice): boolean {

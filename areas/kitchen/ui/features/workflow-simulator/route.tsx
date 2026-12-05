@@ -978,18 +978,15 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     }
     this.setState(
       applyBakeryWorkspaceAction.bind(null, {
-        kind: "productionSessionChanged",
-        patch: {
-          review: {
-            kind: "recording",
-            operationId: step.operationId,
-            fingerprint: step.plan.fingerprint,
-            recording: step.outcome.recording,
-            handoff: step.handoff,
-          },
-          panel: "files",
-          notice: simulatorNotices().browserResultReady,
+        kind: "productionReviewOpened",
+        review: {
+          kind: "recording",
+          operationId: step.operationId,
+          fingerprint: step.plan.fingerprint,
+          recording: step.outcome.recording,
+          handoff: step.handoff,
         },
+        notice: simulatorNotices().browserResultReady,
       }),
       this.scheduledCandidateShown.bind(this, step),
     );
@@ -2263,8 +2260,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     )
       this.stopBrowserPhysics();
     if (
-      (action.kind === "productionSessionChanged" &&
-        action.patch.data !== undefined) ||
+      action.kind === "productionPrepared" ||
+      action.kind === "rehearsalPrepared" ||
+      action.kind === "productionPreparationFailed" ||
+      (action.kind === "productionSaveVerified" && action.data !== null) ||
       action.kind === "rehearsalEdited" ||
       (action.kind === "rehearsalReviewResolved" &&
         action.decision === "apply") ||
@@ -2795,8 +2794,8 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       if (this.state.workspace.kind === "production")
         this.setState(
           applyBakeryWorkspaceAction.bind(null, {
-            kind: "productionSessionChanged",
-            patch: { notice },
+            kind: "productionNoticeShown",
+            notice,
           }),
         );
       return;
