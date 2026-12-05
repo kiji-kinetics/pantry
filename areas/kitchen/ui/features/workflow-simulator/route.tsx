@@ -6,6 +6,7 @@ import {
 } from "./surface-executor";
 import { reviewBlocks } from "./production-review";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
+import { applyPageHistory } from "./page-history";
 import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
 import type { BakeryWorkspaceViewAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { assertNever } from "@kiji-kinetics/std";
@@ -41,8 +42,6 @@ import {
   floorInputs,
   procedureShift,
   rerunShift,
-  rerunShiftInputs,
-  runFloorInputs,
   sampleShift,
   shiftInputs,
   rushScaledSettings,
@@ -210,6 +209,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private unsubscribeVitrineRush: (() => void) | null = null;
   private unsubscribeInterior: (() => void) | null = null;
   private unsubscribeHistory: (() => void) | null = null;
+  private detachPageHistory: (() => void) | null = null;
   private deferSpatialRecalc = false;
   private lastWalkLegKey = "";
   state: State;
@@ -348,6 +348,14 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.unsubscribeHistory = floorPlanWorkspace.subscribeHistory(() => {
       if (this.mounted && !this.deferSpatialRecalc) notifySurfaceListeners();
     });
+    this.detachPageHistory = floorPlanWorkspace.attachPageHistory(
+      applyPageHistory.bind(null, {
+        stopFrame: this.stopFrame.bind(this),
+        update: (update) => this.setState(update),
+        applied: this.applied.bind(this),
+        floorJob: this.floorJob.bind(this),
+      }),
+    );
     this.syncCustomerRushBatchScaling();
     if (this.props.connection.kind === "workspace")
       this.unregisterSurface = registerBakerySurface(this.surface);
@@ -391,6 +399,8 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.unsubscribeInterior = null;
     this.unsubscribeHistory?.();
     this.unsubscribeHistory = null;
+    this.detachPageHistory?.();
+    this.detachPageHistory = null;
     this.mounted = false;
     this.floorJobs.close();
     this.executor.close();
@@ -764,26 +774,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.setState(
       applySimulatorReplayAction.bind(null, { kind: "compareOutage" }),
     );
-    floorPlanWorkspace.recordHistory({
+    floorPlanWorkspace.recordPageHistory({
       label: simulatorNotices().history.compareOutage,
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...applySimulatorReplayAction(
-            { kind: "chooseVariant", variant: prevVariant },
-            prev,
-          ),
-          view: { ...prev.view, dock: prevDock },
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(
-          applySimulatorReplayAction.bind(null, { kind: "compareOutage" }),
-        );
-      },
+      undo: { kind: "variant", variant: prevVariant, dock: prevDock },
+      redo: { kind: "compareOutage" },
     });
   }
   private changeCopyName(event: React.ChangeEvent<HTMLInputElement>): void {
@@ -1016,30 +1010,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     const after = shiftInputs(action.shift);
     this.stopFrame();
     await this.applied(applySimulatorExperimentAction.bind(null, action));
-    floorPlanWorkspace.recordHistory({
+    floorPlanWorkspace.recordPageHistory({
       label,
-      undo: () => {
-        if (!this.mounted) return;
-        this.floorJob(runFloorInputs.bind(null, before), (run) => {
-          this.stopFrame();
-          return this.applied((prev) => ({ ...prev, run, scenario }));
-        });
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.floorJob(rerunShiftInputs.bind(null, after), (shift) => {
-          // A demo is a sample shift, and its inputs give a sample shift.
-          const again =
-            action.kind === "experimentApplied"
-              ? { ...action, shift }
-              : shift.kind === "sample"
-                ? { ...action, shift }
-                : null;
-          if (again === null) return;
-          this.stopFrame();
-          return this.applied(applySimulatorExperimentAction.bind(null, again));
-        });
-      },
+      undo: { kind: "floorInputs", inputs: before, scenario },
+      redo: { kind: "shift", inputs: after, action },
     });
   }
   private selectScene(
@@ -1112,28 +1086,12 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     );
     if (prevDraft.get(field) !== draft.get(field)) {
       const nextDraft = new Map(draft);
-      floorPlanWorkspace.recordHistory({
+      floorPlanWorkspace.recordPageHistory({
         label: `Edit ${field} assumption`,
         coalesceKey: `assumption-draft:${field}`,
         coalesceWindowMs: 800,
-        undo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(prevDraft),
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(nextDraft),
-            }),
-          );
-        },
+        undo: { kind: "draft", draft: prevDraft },
+        redo: { kind: "draft", draft: nextDraft },
       });
     }
   }
@@ -1153,26 +1111,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
     const nextDraft = new Map(draft);
-    floorPlanWorkspace.recordHistory({
+    floorPlanWorkspace.recordPageHistory({
       label: simulatorNotices().history.stageMeasured,
-      undo: () => {
-        if (!this.mounted) return;
-        this.setState(
-          applySimulatorExperimentAction.bind(null, {
-            kind: "assumptionDraftChanged",
-            draft: new Map(prevDraft),
-          }),
-        );
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.setState(
-          applySimulatorExperimentAction.bind(null, {
-            kind: "assumptionDraftChanged",
-            draft: new Map(nextDraft),
-          }),
-        );
-      },
+      undo: { kind: "draft", draft: prevDraft },
+      redo: { kind: "draft", draft: nextDraft },
     });
   }
   private discardAssumptions(): void {
@@ -1183,25 +1125,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       }),
     );
     if (prevDraft.size > 0) {
-      floorPlanWorkspace.recordHistory({
+      floorPlanWorkspace.recordPageHistory({
         label: simulatorNotices().history.discardDraft,
-        undo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(prevDraft),
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftDiscarded",
-            }),
-          );
-        },
+        undo: { kind: "draft", draft: prevDraft },
+        redo: { kind: "draftDiscarded" },
       });
     }
   }
@@ -1675,28 +1602,10 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       applySimulatorReplayAction.bind(null, { kind: "chooseVariant", variant }),
     );
     if (prevVariant !== variant) {
-      floorPlanWorkspace.recordHistory({
+      floorPlanWorkspace.recordPageHistory({
         label: `Switch to ${variant} shift`,
-        undo: () => {
-          if (!this.mounted) return;
-          this.stopFrame();
-          this.setState(
-            applySimulatorReplayAction.bind(null, {
-              kind: "chooseVariant",
-              variant: prevVariant,
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.stopFrame();
-          this.setState(
-            applySimulatorReplayAction.bind(null, {
-              kind: "chooseVariant",
-              variant,
-            }),
-          );
-        },
+        undo: { kind: "variant", variant: prevVariant, dock: null },
+        redo: { kind: "variant", variant, dock: null },
       });
     }
   }

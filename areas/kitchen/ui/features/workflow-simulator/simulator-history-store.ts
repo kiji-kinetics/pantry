@@ -62,12 +62,25 @@ export const HISTORY_WORDS = defineMessages({
   },
 });
 
+/**
+ * An entry of a module store (the floor plan, the vitrine demand). The store
+ * lives as long as the page module, so its entry may hold functions.
+ */
 export type SimulatorHistoryEntry = Readonly<{
   label: string;
   coalesceKey?: string;
   coalesceWindowMs?: number;
   undo: () => void;
   redo: () => void;
+}>;
+
+/** An entry of a page: data that the attached page applies. */
+export type PageHistoryEntry<Page> = Readonly<{
+  label: string;
+  coalesceKey?: string;
+  coalesceWindowMs?: number;
+  undo: Page;
+  redo: Page;
 }>;
 
 export type SimulatorHistoryActionFeedback = Readonly<{
@@ -103,19 +116,23 @@ type SimulatorHistoryStoreHooks = Readonly<{
   clearCustomLayout: () => void;
 }>;
 
-type StoredHistoryItem = {
+type HistoryStep<Page> =
+  | Readonly<{ kind: "store"; undo: () => void; redo: () => void }>
+  | Readonly<{ kind: "page"; undo: Page; redo: Page }>;
+
+type StoredHistoryItem<Page> = {
   label: string;
   coalesceKey?: string;
   timestamp: number;
-  undo: () => void;
-  redo: () => void;
+  step: HistoryStep<Page>;
 };
 
 /** Owns bounded undo/redo history, coalescing, timeline snapshots and layout reset coordination. */
-export class SimulatorHistoryStore {
+export class SimulatorHistoryStore<Page = never> {
   private readonly hooks: SimulatorHistoryStoreHooks;
-  private readonly undoStack: StoredHistoryItem[] = [];
-  private readonly redoStack: StoredHistoryItem[] = [];
+  private undoStack: StoredHistoryItem<Page>[] = [];
+  private redoStack: StoredHistoryItem<Page>[] = [];
+  private page: ((action: Page) => void) | null = null;
   private readonly listeners = new Set<() => void>();
   private version = 0;
   private isRestoring = false;
@@ -228,6 +245,49 @@ export class SimulatorHistoryStore {
   };
 
   readonly record = (entry: SimulatorHistoryEntry): void => {
+    this.push(entry, { kind: "store", undo: entry.undo, redo: entry.redo });
+  };
+
+  /** Records a page entry, while a page is attached. */
+  readonly recordPage = (entry: PageHistoryEntry<Page>): void => {
+    if (this.page === null) return;
+    this.push(entry, { kind: "page", undo: entry.undo, redo: entry.redo });
+  };
+
+  /**
+   * Attaches the page that applies page entries. The returned function
+   * detaches it, and the page's entries leave the history.
+   */
+  readonly attachPage = (apply: (action: Page) => void): (() => void) => {
+    this.page = apply;
+    return this.detachPage.bind(this, apply);
+  };
+
+  private detachPage(apply: (action: Page) => void): void {
+    if (this.page !== apply) return;
+    this.page = null;
+    const undo = this.undoStack.filter(isStoreItem);
+    const redo = this.redoStack.filter(isStoreItem);
+    if (
+      undo.length === this.undoStack.length &&
+      redo.length === this.redoStack.length
+    )
+      return;
+    this.undoStack = undo;
+    this.redoStack = redo;
+    this.refresh();
+  }
+
+  private run(item: StoredHistoryItem<Page>, direction: "undo" | "redo") {
+    const step = item.step;
+    if (step.kind === "store") step[direction]();
+    else this.page?.(step[direction]);
+  }
+
+  private push(
+    entry: Omit<SimulatorHistoryEntry, "undo" | "redo">,
+    step: HistoryStep<Page>,
+  ): void {
     if (this.isRestoring) return;
     this.lastAction = null;
     const now = Date.now();
@@ -236,11 +296,12 @@ export class SimulatorHistoryStore {
       entry.coalesceKey !== undefined &&
       top !== undefined &&
       top.coalesceKey === entry.coalesceKey &&
+      top.step.kind === step.kind &&
       (entry.coalesceWindowMs === undefined ||
         now - top.timestamp <= entry.coalesceWindowMs)
     ) {
       top.label = entry.label;
-      top.redo = entry.redo;
+      top.step = withRedo(top.step, step);
       top.timestamp = now;
       this.redoStack.length = 0;
       this.refresh();
@@ -252,22 +313,21 @@ export class SimulatorHistoryStore {
         ? { coalesceKey: entry.coalesceKey }
         : {}),
       timestamp: now,
-      undo: entry.undo,
-      redo: entry.redo,
+      step,
     });
     if (this.undoStack.length > 100) {
       this.undoStack.shift();
     }
     this.redoStack.length = 0;
     this.refresh();
-  };
+  }
 
   readonly undo = (): boolean => {
     const entry = this.undoStack.pop();
     if (entry === undefined) return false;
     this.isRestoring = true;
     try {
-      entry.undo();
+      this.run(entry, "undo");
     } finally {
       this.isRestoring = false;
     }
@@ -286,7 +346,7 @@ export class SimulatorHistoryStore {
     if (entry === undefined) return false;
     this.isRestoring = true;
     try {
-      entry.redo();
+      this.run(entry, "redo");
     } finally {
       this.isRestoring = false;
     }
@@ -320,7 +380,7 @@ export class SimulatorHistoryStore {
           const entry = this.undoStack.pop();
           if (entry === undefined) break;
           if (i === 0) singleLabel = entry.label;
-          entry.undo();
+          this.run(entry, "undo");
           this.redoStack.push(entry);
         }
       } finally {
@@ -345,7 +405,7 @@ export class SimulatorHistoryStore {
         const entry = this.redoStack.pop();
         if (entry === undefined) break;
         lastAppliedLabel = entry.label;
-        entry.redo();
+        this.run(entry, "redo");
         this.undoStack.push(entry);
       }
     } finally {
@@ -384,7 +444,7 @@ export class SimulatorHistoryStore {
       try {
         while (this.undoStack.length > 0) {
           const entry = this.undoStack.pop();
-          entry?.undo();
+          if (entry !== undefined) this.run(entry, "undo");
         }
       } finally {
         this.isRestoring = false;
@@ -403,8 +463,24 @@ export class SimulatorHistoryStore {
   };
 }
 
-export function useSimulatorHistoryStore(
-  store: SimulatorHistoryStore,
+function isStoreItem<Page>(item: StoredHistoryItem<Page>): boolean {
+  return item.step.kind === "store";
+}
+
+/** The older entry's undo with the newer entry's redo. */
+function withRedo<Page>(
+  older: HistoryStep<Page>,
+  newer: HistoryStep<Page>,
+): HistoryStep<Page> {
+  if (older.kind === "store" && newer.kind === "store")
+    return { kind: "store", undo: older.undo, redo: newer.redo };
+  if (older.kind === "page" && newer.kind === "page")
+    return { kind: "page", undo: older.undo, redo: newer.redo };
+  return newer;
+}
+
+export function useSimulatorHistoryStore<Page>(
+  store: SimulatorHistoryStore<Page>,
 ): SimulatorHistorySnapshot &
   Readonly<{
     undo: () => boolean;

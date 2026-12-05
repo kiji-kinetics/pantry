@@ -1505,6 +1505,23 @@
       }
     },
     {
+      "id": "page-undo-browser",
+      "file": "scripts/bakery-robots/verify-page-undo-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "browser",
+        "url": "/workflow-preview.html"
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 10,
+        "date": "2026-12-06",
+        "commit": "1874e5523"
+      }
+    },
+    {
       "id": "robot-selection-browser",
       "file": "scripts/bakery-robots/verify-robot-selection-browser.js",
       "tier": "browser",

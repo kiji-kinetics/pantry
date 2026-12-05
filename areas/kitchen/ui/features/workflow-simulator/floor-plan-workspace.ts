@@ -12,7 +12,10 @@ import {
   type ApplianceId,
   type AppliancePose,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
-import { getApplianceBox, type Box2D } from "@kiji-kinetics/production-simulation/floor/collisions";
+import {
+  getApplianceBox,
+  type Box2D,
+} from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   findFloorPlanOpening,
   maxUnobstructedDoorProgress,
@@ -23,9 +26,11 @@ import {
   SimulatorHistoryStore,
   useSimulatorHistoryStore,
   type SimulatorHistoryActionFeedback,
+  type PageHistoryEntry,
   type SimulatorHistoryEntry,
   type SimulatorHistorySnapshot,
 } from "./simulator-history-store";
+import type { PageHistoryAction } from "./page-history";
 import { floorPlanText } from "./spatial/floor-plan-messages";
 import { applianceName } from "./station-names";
 import {
@@ -78,7 +83,7 @@ export class FloorPlanWorkspace {
   private readonly placementListeners = new Set<() => void>();
   private placementVersion = 0;
   private openingVersion = 0;
-  readonly history: SimulatorHistoryStore;
+  readonly history: SimulatorHistoryStore<PageHistoryAction>;
 
   readonly canUndo: () => boolean;
   readonly canRedo: () => boolean;
@@ -88,6 +93,12 @@ export class FloorPlanWorkspace {
   readonly getHistorySnapshot: () => SimulatorHistorySnapshot;
   readonly subscribeHistory: (listener: () => void) => () => void;
   readonly recordHistory: (entry: SimulatorHistoryEntry) => void;
+  readonly recordPageHistory: (
+    entry: PageHistoryEntry<PageHistoryAction>,
+  ) => void;
+  readonly attachPageHistory: (
+    apply: (action: PageHistoryAction) => void,
+  ) => () => void;
   readonly undo: () => boolean;
   readonly redo: () => boolean;
   readonly jumpToHistory: (targetIndex: number) => number;
@@ -96,7 +107,7 @@ export class FloorPlanWorkspace {
 
   constructor(planId: BakeryFloorPlanId, preserveActivePlan = false) {
     this.activePlan = planId;
-    this.history = new SimulatorHistoryStore({
+    this.history = new SimulatorHistoryStore<PageHistoryAction>({
       hasCustomLayout: () => this.hasCustomPlacements(),
       clearCustomLayout: () => this.clearActivePlanPlacements(),
     });
@@ -108,6 +119,8 @@ export class FloorPlanWorkspace {
     this.getHistorySnapshot = this.history.getSnapshot;
     this.subscribeHistory = this.history.subscribe;
     this.recordHistory = this.history.record;
+    this.recordPageHistory = this.history.recordPage;
+    this.attachPageHistory = this.history.attachPage;
     this.undo = this.history.undo;
     this.redo = this.history.redo;
     this.jumpToHistory = this.history.jumpTo;

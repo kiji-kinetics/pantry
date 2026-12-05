@@ -711,6 +711,13 @@ export type SimulatorExperimentAction =
       notice: string;
     }>
   | Readonly<{
+      // An undo of a shown shift: the runs of kept inputs and the scenario of
+      // that time. The draft revision and the epoch move on.
+      kind: "shiftRestored";
+      run: RunSourceState;
+      scenario: ScenarioDraftState;
+    }>
+  | Readonly<{
       // The layout moved without a change of walk times; runs stay.
       kind: "spatialLayoutChanged";
       layout: ScheduleSpatialLayout | null;
@@ -2195,6 +2202,18 @@ export function applySimulatorExperimentAction(
         "normal",
         action.copyId,
         action.notice,
+      );
+    case "shiftRestored":
+      return applyBakeryWorkspaceAction(
+        { kind: "activeRunChanged" },
+        {
+          ...state,
+          run: action.run,
+          scenario: {
+            ...action.scenario,
+            draftRevision: state.scenario.draftRevision + 1,
+          },
+        },
       );
     case "spatialLayoutChanged":
       return { ...state, run: { ...state.run, layout: action.layout } };
