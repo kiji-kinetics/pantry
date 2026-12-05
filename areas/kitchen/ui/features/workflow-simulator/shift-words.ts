@@ -10,6 +10,7 @@ import {
 import { plan61ASubstepAt } from "@kiji-kinetics/production-simulation/recipes/bakery/plan-61a-substeps";
 import { stationLabel } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import type { CustomerStatus } from "@kiji-kinetics/production-simulation/floor/room-occupants";
 import {
   duration,
   machineAttention,
@@ -205,6 +206,24 @@ const CUSTOMER_WORDS = defineMessages({
 /** The words of the customers of the café in the scene, and of the scene. */
 export function customerWords(): (typeof CUSTOMER_WORDS)["en"] {
   return CUSTOMER_WORDS[portalLanguage()];
+}
+
+/** What a customer in the room does, in the page language. */
+export function customerStatusText(
+  status: CustomerStatus,
+  channelLabel: string,
+): string {
+  const words = customerWords();
+  switch (status.kind) {
+    case "arriving":
+      return words.arriving(channelLabel);
+    case "brewing":
+      return words.brewing(status.beverage);
+    case "enjoying":
+      return words.enjoying(status.beverage);
+    default:
+      return words[status.kind];
+  }
 }
 
 function shiftWords(): (typeof SHIFT_WORDS)["en"] {

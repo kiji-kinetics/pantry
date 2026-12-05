@@ -83,9 +83,73 @@ of null (reading 'capture')". The dev server had served a hot-updated copy of
 the surface registry, so the journey and the route held two registries. A new
 dev server fixed it; no code changed.
 
+## 10b. Undo entries as data (F17)
+
+### The fault
+
+An undo entry of the Simulator page was a closure over the page. The entries
+stayed in the history after the page unmounted, and each then did nothing. An
+undo of a shown shift wrote the old `run` and `scenario` back whole, so the
+draft revision went down. The agent uses that revision as a token, so a draft
+that it read before could look current again. The undo also kept the surface
+epoch.
+
+### The change
+
+- `page-history.ts` is new. A page entry is data: a label and two page actions
+  (`variant`, `compareOutage`, `draft`, `draftDiscarded`, `floorInputs`,
+  `shift`). `applyPageHistory` is the one function that applies them.
+- The history store keeps two kinds of entry. A store entry (the floor plan, the
+  vitrine demand) acts on a module store that lives as long as the page module,
+  so it keeps its functions. A page entry is data, and the store applies it
+  through the page that is attached.
+- The route attaches its applier on mount. On unmount it detaches it, and the
+  store drops the page entries.
+- An undo of a shown shift is the reducer action `shiftRestored`. It restores
+  the runs and the scenario, moves the draft revision on and moves the epoch.
+- The undo of "Compare outage" now keeps the selection that the reducer gives
+  for the restored run. Before, it wrote the old view back over it.
+
+### Journey
+
+`page-undo-browser` is new. It mounts the page with a workspace connection,
+edits Batches, applies it, undoes the run, and then mounts the page again.
+
+| Check                                     | 10b               | 10a                   |
+| ----------------------------------------- | ----------------- | --------------------- |
+| Draft revision: start, edit, Apply, undo  | 0, 1, 2, 3        | 0, 1, 2, 1            |
+| Surface epoch after Apply, after the undo | 1, 2              | the undo keeps it     |
+| Finish after the undo                     | ~07:42, as before | not reached           |
+| Undo after the page mounts again          | disabled          | not reached           |
+| The journey                               | passes            | fails at the revision |
+
+On 10a the journey stops with "The undo moved the draft revision back: 2 to
+1." `simulator-undo-redo-browser` and `store-layout-browser` pass with 10b.
+
+## 10c. The room states in the package (F48, first part)
+
+`customerRoomStatesAt` and `workerRoomStateAt` decide where each worker and
+each customer stands at one time of a shift. They were 700 lines of
+`scene.ts` and used no browser global.
+
+- They moved to `packages/production-simulation/src/floor/room-occupants.ts`.
+- They read the open floor plan through `RoomGeometry`: the walk, the hand-off
+  points, the poses and the stand points. The page builds it with
+  `roomGeometry(planId, obstacles)` from its floor-plan store.
+- A customer has a `status` value, not a text. The page writes it in its
+  language (`customerStatusText`).
+- Three repeated walk blocks became `walkingState` and `benchWalk`; the clone
+  baseline went down by two pairs.
+
+`scene.ts` went from 2,943 to 2,211 lines. The scene journeys pass:
+`scene-host-browser`, `spatial-events-browser`, `playback-render-browser`,
+`scene-lighting-browser`, `morning-shift-browser`, `six-hour-shift-browser`,
+`store-layout-browser` and `floor-plan-geometry-browser`. The chat journeys
+pass as well.
+
 ## Not done
 
-- 10b to 10e: undo entries as data (F17), the room states in the package
-  (F48), one view state (F16) and the forwarders of the production workspace
-  (F43).
+- 10d and 10e: one view state (F16) and the forwarders of the production
+  workspace (F43).
+- F48, second part: `nextPlaybackEvent` and the rush scaling of the route.
 - The run of every browser journey waits for the end of step 10.

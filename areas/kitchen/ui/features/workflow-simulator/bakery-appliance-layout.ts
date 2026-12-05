@@ -15,6 +15,7 @@ import {
   isDoorOpen,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
+import type { RoomGeometry } from "@kiji-kinetics/production-simulation/floor/room-occupants";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   distance,
@@ -69,7 +70,7 @@ export function getApplianceHandoffPoint(
   ];
 }
 
-export function getApplianceLocalHandoffPoint(
+function getApplianceLocalHandoffPoint(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
   lateralOffset: number,
@@ -104,7 +105,7 @@ export function getApplianceLocalHandoffPoint(
   };
 }
 
-export function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -137,7 +138,7 @@ export function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   };
 }
 
-export function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -149,6 +150,12 @@ export function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
   };
 }
 
+/**
+ * Where a customer enters, orders and waits on a floor plan.
+ *
+ * @public `scripts/bakery-robots/verify-store-layout-browser.js` imports this
+ * module in the browser and calls this function at run time.
+ */
 export function getStorefrontCustomerPoints(
   planId: BakeryFloorPlanId,
 ): Readonly<{
@@ -241,7 +248,7 @@ export function getStorefrontCustomerPoints(
   };
 }
 
-export function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -502,7 +509,7 @@ const WORKER_READY_SLOTS: Readonly<
  * kitchen zone (`stage` for Prep & Portioning, `cool` for Hearth & Cooling,
  * `pack` for Packing & Vitrine), kept clear of all room obstacles.
  */
-export function getWorkerReadyPoint(
+function getWorkerReadyPoint(
   planId: BakeryFloorPlanId,
   workerIndex: number,
 ): readonly [number, number] {
@@ -1179,4 +1186,23 @@ export function getLiveStationWalkLegs(
       walkSeconds: Math.ceil(dist / 0.8),
     };
   });
+}
+
+/** The positions of a floor plan for the room states of a shift. */
+export function roomGeometry(
+  planId: BakeryFloorPlanId,
+  obstacles: readonly ApplianceId[],
+): RoomGeometry {
+  return {
+    walk: (from, to, u) => interpolateRoomWalk(planId, from, to, u, obstacles),
+    handoff: (id) => getApplianceHandoffPoint(planId, id),
+    localHandoff: (id, offset) =>
+      getApplianceLocalHandoffPoint(planId, id, offset),
+    pose: (id) => floorPlanWorkspace.getPose(planId, id),
+    workerReady: (index) => getWorkerReadyPoint(planId, index),
+    coldStorage: () => getColdStorageStandPoint(planId),
+    washSink: () => getWashSinkStandPoint(planId),
+    vitrine: () => getVitrineStandPoint(planId),
+    storefront: () => getStorefrontCustomerPoints(planId),
+  };
 }

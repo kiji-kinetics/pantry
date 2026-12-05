@@ -12,8 +12,9 @@ step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
 ([step 6](evidence/refactor-18/step-6.md),
 [step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is in
-progress ([step 10](evidence/refactor-18/step-10.md)): 10a, the agent executor
-and the floor-plan command, is done and not released. The
+progress ([step 10](evidence/refactor-18/step-10.md)): 10a (the agent
+executor and the floor-plan command), 10b (undo entries as data) and 10c (the
+room states in the package) are done and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -688,6 +689,13 @@ entry. The step also fixes a fault that step 22 added: a floor-plan command of
 the agent answered before the engine job that moves the epoch, so the server
 refused each receipt and the chat showed an unknown outcome after 20 s. The
 executor now answers after the job.
+
+As built for 10b and 10c (2026-12-06): a page undo entry is data
+(`page-history.ts`). The store drops the entries of a page that unmounts, and
+the undo of a shown shift moves the draft revision and the epoch on; the new
+`page-undo-browser` journey fails on 10a and passes now. The room states of
+the workers and the customers are in `floor/room-occupants.ts` of the package
+and read the floor plan through `RoomGeometry`; `scene.ts` has 2,211 lines.
 
 ### Step 11 — Rust, release 1: typed phases and removals (F7, F10, F11, F46, F47)
 
