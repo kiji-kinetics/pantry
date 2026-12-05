@@ -25,7 +25,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   lists the groups and their options in one flat list after the sections, and each item
   row has one **Options** field.
 - The first draft takes the live options: before an editor's socket opens the draft, and
-  before a Sous Chef edit, a draft without options reads the stock snapshot. When the
+  before a Sous Chef edit, a draft without options reads the merchant catalog and the food
+  service snapshot, which hold no order history. When the
   live menu pins groups, one update brings them, at the pinned revisions, with their
   translations as a person's, and links each item to the groups of the live entry with its
   id, or else of its product. A shop with no live group gets no write. A failed read

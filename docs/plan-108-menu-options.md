@@ -146,7 +146,8 @@ groups writes nothing.
 
 As built: the room runs the import before an editor's socket opens and before
 a Sous Chef edit, while the draft has no `optionsInDraft` flag. It reads the
-stock snapshot, takes each group at the revision that the live menu pins, with
+merchant catalog and the food service snapshot, which hold no order history,
+takes each group at the revision that the live menu pins, with
 its translations as a person's, and links each draft item to the groups of the
 live entry with the item's id, or else with the item's product. A failed read
 leaves the draft as it is; the next editor tries again.
@@ -247,8 +248,9 @@ The plan adds no cron trigger, no alarm, no poll and no queue message. The
 import of D4 writes one draft update one time, and only for a shop with live
 groups. It runs only when a person opens the draft as an editor or Sous Chef
 edits it, so an idle Organisation reads and writes nothing for it. While a
-draft has no options, each such open reads one D1 row (the merchant binding)
-and one Commerce stock snapshot. A publication writes one Commerce row for each changed group, and
+draft has no options, each such open reads one D1 row (the merchant binding),
+the Commerce merchant catalog and the food service snapshot; neither read grows
+with the shop's sales. A publication writes one Commerce row for each changed group, and
 nothing for an unchanged one. The pinned reads of D2 read more rows only for
 a menu that pins an older revision. An idle Organisation costs the same as
 today.
