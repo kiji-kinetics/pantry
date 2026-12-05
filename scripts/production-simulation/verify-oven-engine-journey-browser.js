@@ -27,6 +27,41 @@ async function ovenEngineBrowser() {
   });
   if (refused.kind !== "refused")
     throw new Error("Invalid definition reused an earlier result");
+  // The worker checks a station with the cell contract and names the field
+  // that it refuses (Refactor 18, step 21).
+  const malformed = [
+    {
+      kind: "define",
+      cell: "pour-over-1",
+      fixture: "pour-over",
+      station: { kettleWaterG: 500.5, drainage: "nominal", fault: "none" },
+    },
+    {
+      kind: "define",
+      cell: "gantry-1",
+      fixture: "gantry",
+      station: {
+        mount: "option-a1",
+        mode: "full-bake-cycle",
+        fault: "none",
+        trayCount: 5,
+      },
+    },
+  ];
+  const refusals = [];
+  for (const request of malformed) {
+    const reply = await prepared.value.request(request);
+    if (
+      reply.kind !== "refused" ||
+      reply.reason !== "invalid_cell_configuration" ||
+      typeof reply.detail !== "string" ||
+      !reply.detail.startsWith("/")
+    )
+      throw new Error(
+        `A malformed station was defined: ${JSON.stringify(reply)}`,
+      );
+    refusals.push({ cell: request.cell, detail: reply.detail });
+  }
   const cell = { ...defined.definition, runId: "oven-engine-cell" };
   prepared.value.terminate();
   const compiled = coldCellJourneyAdapter.compile(
@@ -237,6 +272,7 @@ async function ovenEngineBrowser() {
     continued,
     stops,
     saves,
+    refusals,
     seconds: continued.position.time / 1_000_000,
   };
 }

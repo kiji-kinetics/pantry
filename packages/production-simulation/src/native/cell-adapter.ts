@@ -1,9 +1,4 @@
-import {
-  hasExactKeys,
-  isNonNegativeInteger,
-  isRecord,
-  sha256Hex,
-} from "@kiji-kinetics/std";
+import { isNonNegativeInteger, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   AdvanceResult,
@@ -41,6 +36,15 @@ import {
   type StationNamespace,
 } from "./station-registry.ts";
 import { parseStationReply } from "./station-replies.ts";
+import {
+  isCellFixture,
+  parseGantryStation,
+  parseGrinderModel,
+  parsePourOverStation,
+  type GantryStation,
+  type GrinderModel,
+  type PourOverStation,
+} from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 
 /**
  * The execution adapter over the shared Rust controller's cell protocol. A
@@ -51,40 +55,6 @@ import { parseStationReply } from "./station-replies.ts";
 
 export type CellTransport = Readonly<{
   send(command: Readonly<Record<string, unknown>>): Promise<unknown>;
-}>;
-
-export type GrinderModel =
-  | "option-o-lagom-casa"
-  | "timemore-bricks-01s"
-  | "fellow-opus-2"
-  | "miicoffee-df64-gen2";
-
-function parseGrinderModel(raw: unknown): GrinderModel {
-  if (
-    raw === "option-o-lagom-casa" ||
-    raw === "timemore-bricks-01s" ||
-    raw === "fellow-opus-2" ||
-    raw === "miicoffee-df64-gen2"
-  )
-    return raw;
-  throw new TypeError("Unsupported grinder model");
-}
-
-/** The prepared pour-over station a human set out before the robot starts. */
-export type PourOverStation = Readonly<{
-  kettleWaterG: number;
-  kettleWaterC: 93;
-  coffeeG: 27;
-  drainage: "nominal" | "reduced";
-  fault: "none" | "lost-grip";
-  grinder?: GrinderModel;
-}>;
-
-export type GantryStation = Readonly<{
-  mount: "option-a1" | "option-a2";
-  mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
-  fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
-  trayCount: 1 | 2 | 3 | 4;
 }>;
 
 /** A cell world's definition as the controller pinned it to its own build. */
@@ -134,72 +104,9 @@ function isStation(definition: NativeCell): boolean {
   return isStationFixture(definition.fixture);
 }
 
-export function parseGantryStation(raw: unknown): GantryStation {
-  if (
-    !isRecord(raw) ||
-    (!hasExactKeys(raw, ["mount", "mode", "fault"]) &&
-      !hasExactKeys(raw, ["mount", "mode", "fault", "trayCount"]))
-  )
-    throw new TypeError("A ceiling gantry station names mount, mode and fault");
-  const { mount, mode, fault } = raw;
-  const trayCount = raw.trayCount === undefined ? 1 : raw.trayCount;
-  if (
-    (mount !== "option-a1" && mount !== "option-a2") ||
-    (mode !== "full-bake-cycle" &&
-      mode !== "load-oven" &&
-      mode !== "unload-to-rack") ||
-    (fault !== "none" &&
-      fault !== "closed-door" &&
-      fault !== "blocked-rack" &&
-      fault !== "lost-grip") ||
-    (trayCount !== 1 && trayCount !== 2 && trayCount !== 3 && trayCount !== 4)
-  )
-    throw new TypeError("Unsupported ceiling gantry station");
-  return { mount, mode, fault, trayCount };
-}
-
-/** The station a pour-over definition prepares, parsed exactly. */
-export function parsePourOverStation(raw: unknown): PourOverStation {
-  if (
-    !isRecord(raw) ||
-    (!hasExactKeys(raw, [
-      "kettleWaterG",
-      "kettleWaterC",
-      "coffeeG",
-      "drainage",
-      "fault",
-    ]) &&
-      !hasExactKeys(raw, [
-        "kettleWaterG",
-        "kettleWaterC",
-        "coffeeG",
-        "drainage",
-        "fault",
-        "grinder",
-      ]))
-  )
-    throw new TypeError("A pour-over station names its preparation");
-  const { kettleWaterG, kettleWaterC, coffeeG, drainage, fault } = raw;
-  if (
-    !isNonNegativeInteger(kettleWaterG) ||
-    kettleWaterG < 420 ||
-    kettleWaterG > 700 ||
-    kettleWaterC !== 93 ||
-    coffeeG !== 27 ||
-    (drainage !== "nominal" && drainage !== "reduced") ||
-    (fault !== "none" && fault !== "lost-grip")
-  )
-    throw new TypeError("Unsupported pour-over station");
-  const grinder =
-    raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
-  return {
-    kettleWaterG,
-    kettleWaterC,
-    coffeeG,
-    drainage,
-    fault,
-    ...(grinder === undefined ? {} : { grinder }),
-  };
+function stationOrThrow<Station>(station: Station | null, message: string) {
+  if (station === null) throw new TypeError(message);
+  return station;
 }
 
 function digestAt(record: Record<string, unknown>, key: string): Sha256Hex {
@@ -237,15 +144,7 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
     if (!isRecord(raw)) throw new TypeError("A cell definition is an object");
     const execution = recordAt(raw, "execution");
     const fixture = raw.fixture;
-    if (
-      fixture !== "persistent-rack/1" &&
-      fixture !== "persistent-oven-rack/1" &&
-      fixture !== "persistent-spanner-oven-rack/1" &&
-      fixture !== "persistent-pan-staging/1" &&
-      fixture !== "persistent-espresso/1" &&
-      fixture !== "persistent-pour-over/1" &&
-      fixture !== "persistent-gantry-bake/1"
-    )
+    if (!isCellFixture(fixture))
       throw new TypeError("Unsupported persistent fixture");
     const cellId = parseId("cell", raw.cellId);
     if (!cellId.ok)
@@ -265,7 +164,12 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
       if (appliance !== "linea" && appliance !== "eagle-one")
         throw new TypeError("Unsupported espresso appliance");
       const grinder =
-        raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
+        raw.grinder === undefined
+          ? undefined
+          : stationOrThrow(
+              parseGrinderModel(raw.grinder),
+              "Unsupported grinder model",
+            );
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         throw new TypeError("Espresso grinder requires a matching model hash");
       return ok({
@@ -285,7 +189,10 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
     if (fixture === "persistent-pour-over/1") {
       if (raw.robot !== "fairino-fr10")
         throw new TypeError("The pour-over station uses the FR10");
-      const station = parsePourOverStation(raw.station);
+      const station = stationOrThrow(
+        parsePourOverStation(raw.station),
+        "Unsupported pour-over station",
+      );
       if (
         (station.grinder !== undefined) !==
         (raw.grinderModelHash !== undefined)
@@ -305,7 +212,10 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
         throw new TypeError("The ceiling gantry station uses the FR10");
       return ok({
         fixture,
-        station: parseGantryStation(raw.station),
+        station: stationOrThrow(
+          parseGantryStation(raw.station),
+          "Unsupported ceiling gantry station",
+        ),
         visualGlbSha256: digestAt(raw, "visualGlbSha256"),
         ...common,
       });

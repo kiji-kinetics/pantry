@@ -1,4 +1,13 @@
 import { ROBOTS, parseRobotModel, type RobotModel } from "./bakery-robots.ts";
+import {
+  parseGantryStation,
+  parseGrinderModel,
+  parsePourOverStation,
+  type EspressoMachine,
+  type GantryStation,
+  type GrinderModel,
+  type PourOverStation,
+} from "./bakery-cell-definition.ts";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import {
@@ -286,12 +295,6 @@ export type PersistentPanCell = PersistentCellBase &
     robot: "fairino-fr10";
     ingredients: Readonly<{ massKg: 0; forwardMm: 0; lateralMm: 0 }>;
   }>;
-export type EspressoMachine = "linea" | "eagle-one";
-type GrinderModel =
-  | "option-o-lagom-casa"
-  | "timemore-bricks-01s"
-  | "fellow-opus-2"
-  | "miicoffee-df64-gen2";
 export function espressoVisualHash(appliance: EspressoMachine): string {
   switch (appliance) {
     case "linea":
@@ -301,15 +304,10 @@ export function espressoVisualHash(appliance: EspressoMachine): string {
   }
 }
 
-function parseGrinderModel(value: unknown): GrinderModel {
-  if (
-    value === "option-o-lagom-casa" ||
-    value === "timemore-bricks-01s" ||
-    value === "fellow-opus-2" ||
-    value === "miicoffee-df64-gen2"
-  )
-    return value;
-  throw new Error("Unsupported grinder model.");
+function grinderModel(value: unknown): GrinderModel {
+  const grinder = parseGrinderModel(value);
+  if (grinder === null) throw new Error("Unsupported grinder model.");
+  return grinder;
 }
 
 export type PersistentEspressoCell = Omit<
@@ -327,15 +325,6 @@ export type PersistentEspressoCell = Omit<
     clampForceN?: never;
     timestep?: never;
   }>;
-/** The prepared pour-over station a human set out before the robot starts. */
-type PourOverStation = Readonly<{
-  kettleWaterG: number;
-  kettleWaterC: 93;
-  coffeeG: 27;
-  drainage: "nominal" | "reduced";
-  fault: "none" | "lost-grip";
-  grinder?: GrinderModel;
-}>;
 export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
   Readonly<{
     fixture: "persistent-pour-over/1";
@@ -346,14 +335,6 @@ export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
-export type GantryTrayCount = 1 | 2 | 3 | 4;
-
-export type GantryStation = Readonly<{
-  mount: "option-a1" | "option-a2";
-  mode: "full-bake-cycle" | "load-oven" | "unload-to-rack";
-  fault: "none" | "closed-door" | "blocked-rack" | "lost-grip";
-  trayCount: GantryTrayCount;
-}>;
 export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
   Readonly<{
     fixture: "persistent-gantry-bake/1";
@@ -373,69 +354,16 @@ export type PersistentCell =
   | PersistentPourOverCell
   | PersistentGantryCell;
 
-function parseGantryStation(value: unknown): GantryStation {
-  const raw = object(value);
-  keys(raw, [
-    "mount",
-    "mode",
-    "fault",
-    ...(raw.trayCount === undefined ? [] : ["trayCount"]),
-  ]);
-  const trayCount = raw.trayCount === undefined ? 1 : raw.trayCount;
-  if (
-    (raw.mount !== "option-a1" && raw.mount !== "option-a2") ||
-    (raw.mode !== "full-bake-cycle" &&
-      raw.mode !== "load-oven" &&
-      raw.mode !== "unload-to-rack") ||
-    (raw.fault !== "none" &&
-      raw.fault !== "closed-door" &&
-      raw.fault !== "blocked-rack" &&
-      raw.fault !== "lost-grip") ||
-    (trayCount !== 1 && trayCount !== 2 && trayCount !== 3 && trayCount !== 4)
-  )
-    throw new Error("Unsupported ceiling gantry station.");
-  return Object.freeze({
-    mount: raw.mount,
-    mode: raw.mode,
-    fault: raw.fault,
-    trayCount,
-  });
+function gantryStation(value: unknown): GantryStation {
+  const station = parseGantryStation(value);
+  if (station === null) throw new Error("Unsupported ceiling gantry station.");
+  return station;
 }
 
-function parsePourOverStation(value: unknown): PourOverStation {
-  const raw = object(value);
-  keys(raw, [
-    "kettleWaterG",
-    "kettleWaterC",
-    "coffeeG",
-    "drainage",
-    "fault",
-    ...(raw.grinder === undefined ? [] : ["grinder"]),
-  ]);
-  const kettleWaterG = boundedLoad(
-    raw.kettleWaterG,
-    420,
-    700,
-    "Kettle water (g)",
-  );
-  if (
-    !Number.isInteger(kettleWaterG) ||
-    raw.kettleWaterC !== 93 ||
-    raw.coffeeG !== 27 ||
-    (raw.drainage !== "nominal" && raw.drainage !== "reduced") ||
-    (raw.fault !== "none" && raw.fault !== "lost-grip")
-  )
-    throw new Error("Unsupported pour-over station.");
-  const grinder =
-    raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
-  return Object.freeze({
-    kettleWaterG,
-    kettleWaterC: 93,
-    coffeeG: 27,
-    drainage: raw.drainage,
-    fault: raw.fault,
-    ...(grinder === undefined ? {} : { grinder }),
-  });
+function pourOverStation(value: unknown): PourOverStation {
+  const station = parsePourOverStation(value);
+  if (station === null) throw new Error("Unsupported pour-over station.");
+  return station;
 }
 
 export function parsePersistentCell(value: unknown): PersistentCell | null {
@@ -469,7 +397,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         robot: "fairino-fr10",
         cellId: requestId(raw.cellId),
         runId: requestId(raw.runId),
-        station: parseGantryStation(raw.station),
+        station: gantryStation(raw.station),
         timestep: 0.002,
         modelHash: hash(raw.modelHash),
         visualGlbSha256: hash(raw.visualGlbSha256),
@@ -502,7 +430,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         execution.backend === "unknown"
       )
         return null;
-      const station = parsePourOverStation(raw.station);
+      const station = pourOverStation(raw.station);
       if (
         (station.grinder !== undefined) !==
         (raw.grinderModelHash !== undefined)
@@ -546,7 +474,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
       const appliance = raw.appliance === undefined ? "linea" : raw.appliance;
       if (appliance !== "linea" && appliance !== "eagle-one") return null;
       const grinder =
-        raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
+        raw.grinder === undefined ? undefined : grinderModel(raw.grinder);
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         return null;
       const execution = parseExecutionIdentity(raw.execution, 7);

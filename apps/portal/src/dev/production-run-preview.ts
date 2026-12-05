@@ -12,7 +12,8 @@ import {
   coldCellJourneyAdapter,
   coldCellJourneySnapshot,
 } from "@kiji-kinetics/production-simulation/recipes/cold-cell-journey";
-import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import type { HostRequest } from "@kiji-kinetics/production-simulation";
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
 import {
@@ -40,6 +41,7 @@ type View = HostView;
 
 type Saved = Readonly<{
   document: Readonly<Record<string, unknown>>;
+  snapshot: string;
   checkpoints: readonly Readonly<{ digest: string; content: string }>[];
 }>;
 
@@ -237,7 +239,12 @@ async function scenarioFor(
   };
 }
 
-function identity(execution: number, parent: unknown) {
+type BeginRequest = Variant<HostRequest, "begin">;
+
+function identity(
+  execution: number,
+  parent: BeginRequest["identity"]["parent"],
+): BeginRequest["identity"] {
   return {
     runId: "production-run-preview",
     executionId: `browser-${execution}`,
@@ -264,8 +271,8 @@ async function begin(
   worker: ExecutionWorker,
   execution: number,
   definition: unknown,
-  origin: unknown,
-  parent: unknown,
+  origin: BeginRequest["origin"],
+  parent: BeginRequest["identity"]["parent"],
 ): Promise<View> {
   const began = await worker.request({
     kind: "begin",
@@ -289,8 +296,14 @@ async function saveNow(worker: ExecutionWorker): Promise<void> {
   if (isRecord(paused) && Array.isArray(paused.events))
     session.events.push(...paused.events);
   const saved = await worker.request({ kind: "save" });
-  if (!isRecord(saved) || saved.kind !== "saved" || !isRecord(saved.document))
+  if (
+    !isRecord(saved) ||
+    saved.kind !== "saved" ||
+    !isRecord(saved.document) ||
+    typeof saved.document.snapshot !== "string"
+  )
     throw new Error(JSON.stringify(saved));
+  const snapshot = saved.document.snapshot;
   if (!Array.isArray(saved.artifacts))
     throw new Error("The save has no artifacts.");
   for (const raw of saved.artifacts) {
@@ -304,9 +317,9 @@ async function saveNow(worker: ExecutionWorker): Promise<void> {
       throw new Error(`The save is missing ${cell.id}'s checkpoint.`);
     checkpoints.push({ digest: artifact.digest, content: artifact.content });
   }
-  session.saved = { document: saved.document, checkpoints };
+  session.saved = { document: saved.document, snapshot, checkpoints };
   session.lifecycle = { kind: "saved", worker };
-  session.notice = `Saved snapshot ${String(saved.document.snapshot).slice(0, 12)}.`;
+  session.notice = `Saved snapshot ${snapshot.slice(0, 12)}.`;
 }
 
 async function readArtifact(raw: unknown): Promise<StoredArtifact> {
@@ -469,7 +482,7 @@ async function continueRun(): Promise<void> {
       document: saved.document,
       checkpoints: saved.checkpoints,
     },
-    { snapshot: saved.document.snapshot, execution: previous },
+    { snapshot: saved.snapshot, execution: previous },
   );
   session.timings.push({
     execution: session.execution,
@@ -808,8 +821,7 @@ function render(): void {
   data.checkpoint = cell?.checkpoint ?? "";
   data.hold = cell?.hold ?? "";
   data.cellSteps = String(cell?.steps ?? 0);
-  data.snapshot =
-    session.saved === null ? "" : String(session.saved.document.snapshot);
+  data.snapshot = session.saved === null ? "" : session.saved.snapshot;
 
   data.recovery = view?.recoveries[0]?.kind ?? "";
   data.recoveryPhase = view?.recoveries[0]?.phase ?? "";

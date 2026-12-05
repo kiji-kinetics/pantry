@@ -3,9 +3,9 @@ import * as d from "../../document-values.ts";
 import { authoredId } from "../../identity.ts";
 import type {
   GrinderModel,
-  NativeCell,
   PourOverStation,
-} from "../../native/cell-adapter.ts";
+} from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { NativeCell } from "../../native/cell-adapter.ts";
 import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,

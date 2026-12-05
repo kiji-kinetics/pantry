@@ -1,5 +1,5 @@
 import React from "react";
-import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import { prepareNativeRecipe } from "../oven-recipe-file";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { preloadEspressoVisual } from "./espresso-scene";

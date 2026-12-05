@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { GantryStation } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { GantryStation } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";

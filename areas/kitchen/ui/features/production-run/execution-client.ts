@@ -12,6 +12,7 @@ import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import { MAX_ENCODED_ARTIFACT_BYTES } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
 import { MODEL_INDEX_FILE } from "@kiji-kinetics/production-simulation/native/model-packs";
+import { isBootedReply, type ExecutionRequest } from "./execution-protocol";
 
 /**
  * The Portal's side of a production execution. The Portal runs one engine:
@@ -27,7 +28,7 @@ export type ExecutionWorker = Readonly<{
   manifest: ExecutionManifest;
   artifacts: RunArtifactStore;
   /** Sends one protocol request and resolves with the worker's reply. */
-  request(request: Readonly<Record<string, unknown>>): Promise<unknown>;
+  request(request: ExecutionRequest): Promise<unknown>;
   /** Ends the worker at once. Every world it holds is lost. */
   terminate(): void;
 }>;
@@ -166,7 +167,7 @@ class WorkerConnection implements ExecutionWorker {
     return new Promise(this.send.bind(this, request));
   }
 
-  request(request: Readonly<Record<string, unknown>>): Promise<unknown> {
+  request(request: ExecutionRequest): Promise<unknown> {
     const reply = this.tail.then(this.execute.bind(this, request));
     this.tail = reply.then(discardReply, discardReply);
     return reply;
@@ -272,7 +273,7 @@ export async function openExecutionWorker(
     files: Object.fromEntries(kept),
   });
   signal?.removeEventListener("abort", abandon);
-  if (!isRecord(booted) || booted.kind !== "booted") {
+  if (!isBootedReply(booted)) {
     worker.terminate();
     return { ok: false, error: { code: "worker_not_started", detail: booted } };
   }

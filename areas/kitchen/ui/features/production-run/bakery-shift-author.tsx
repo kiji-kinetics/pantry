@@ -1,6 +1,6 @@
 import React from "react";
 import { Select } from "@kiji-kinetics/ui/select";
-import type { GrinderModel } from "@kiji-kinetics/production-simulation/native/cell-adapter";
+import type { GrinderModel } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import {
   morningShiftRecipeInput,
   sixHourShiftRecipeInput,

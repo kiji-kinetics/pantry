@@ -22,6 +22,7 @@
       "floor-run",
       "authoring",
       "material",
+      "cell-definitions",
       "recovery-native",
       "recovery-wasm",
       "robot-selection-browser",
@@ -279,6 +280,24 @@
         "date": "2026-12-05",
         "commit": "dfa8d4f13"
       }
+    },
+    {
+      "id": "cell-definitions",
+      "file": "scripts/production-simulation/verify-cell-definitions-journey.mjs",
+      "tier": "fast",
+      "backend": "wasm",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "tsx",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 0.6,
+        "date": "2026-12-06",
+        "commit": "9a867ac28"
+      },
+      "notes": "Defines one cell of each fixture on the pinned runtime and records what the bakery model, the engine and the replay read from each stored definition (parses.json). To compare two builds, pass the definitions.json of the first run as the second argument."
     },
     {
       "id": "financier",

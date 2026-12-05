@@ -31,6 +31,15 @@ import {
   type PersistentCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
+import { parseCellConfiguration } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  checkWorkerRequest,
+  type JobRequest,
+  type WorkerRequest,
+} from "./execution-protocol";
+
+type DefineRequest = Variant<WorkerRequest, "define">;
 import { workerResultStore } from "./opfs-result-files";
 import { EnginePrograms } from "./engine-programs";
 
@@ -418,63 +427,15 @@ function sceneStem(
   }
 }
 
-// A cell definition as this runtime pins it to its own build.
-async function define(
-  state: Booted,
-  request: Readonly<Record<string, unknown>>,
-) {
-  const cell = request.cell;
+// A cell definition as this runtime pins it to its own build. The contract
+// of the bakery model checks the configuration that the controller defines
+// the cell from; a refusal names the field that the schema refuses.
+async function define(state: Booted, request: DefineRequest) {
+  const { cell } = request;
   const fixture = request.fixture ?? "rack";
-  const robot = request.robot ?? "fairino-fr10";
-  if (typeof cell !== "string" || !/^[A-Za-z0-9_-]{1,80}$/u.test(cell))
-    return refused("invalid_cell", null);
-  if (
-    (fixture !== "rack" &&
-      fixture !== "oven-rack" &&
-      fixture !== "spanner-oven-rack" &&
-      fixture !== "pan-staging" &&
-      fixture !== "espresso" &&
-      fixture !== "pour-over" &&
-      fixture !== "gantry") ||
-    typeof robot !== "string"
-  )
-    return refused("invalid_cell_configuration", null);
-  if (
-    fixture === "espresso" &&
-    request.appliance !== "linea" &&
-    request.appliance !== "eagle-one"
-  )
-    return refused("invalid_cell_configuration", null);
-  const station = request.station;
-  if (
-    fixture === "pour-over" &&
-    (!isRecord(station) ||
-      typeof station.kettleWaterG !== "number" ||
-      !Number.isInteger(station.kettleWaterG) ||
-      (station.drainage !== "nominal" && station.drainage !== "reduced") ||
-      (station.fault !== "none" && station.fault !== "lost-grip"))
-  )
-    return refused("invalid_cell_configuration", null);
-  if (
-    fixture === "gantry" &&
-    (!isRecord(station) ||
-      (station.mount !== "option-a1" && station.mount !== "option-a2") ||
-      (station.mode !== "full-bake-cycle" &&
-        station.mode !== "load-oven" &&
-        station.mode !== "unload-to-rack") ||
-      (station.fault !== "none" &&
-        station.fault !== "closed-door" &&
-        station.fault !== "blocked-rack" &&
-        station.fault !== "lost-grip") ||
-      (station.trayCount !== undefined &&
-        station.trayCount !== 1 &&
-        station.trayCount !== 2 &&
-        station.trayCount !== 3 &&
-        station.trayCount !== 4))
-  )
-    return refused("invalid_cell_configuration", null);
-  const definition =
-    fixture === "gantry" && isRecord(station)
+  const station = request.station ?? {};
+  const configuration = parseCellConfiguration(
+    fixture === "gantry"
       ? {
           fixture,
           cell,
@@ -485,7 +446,7 @@ async function define(
             ? {}
             : { trayCount: station.trayCount }),
         }
-      : fixture === "pour-over" && isRecord(station)
+      : fixture === "pour-over"
         ? {
             fixture,
             cell,
@@ -495,9 +456,14 @@ async function define(
           }
         : fixture === "espresso"
           ? { fixture, cell, appliance: request.appliance }
-          : { fixture, cell, robot };
+          : { fixture, cell, robot: request.robot ?? "fairino-fr10" },
+  );
+  if (!configuration.ok)
+    return refused("invalid_cell_configuration", configuration.error);
   const reply = parseJson(
-    await state.raw.exchange(JSON.stringify({ op: "define", definition })),
+    await state.raw.exchange(
+      JSON.stringify({ op: "define", definition: configuration.value }),
+    ),
   );
   if (!isRecord(reply) || reply.kind !== "defined")
     return refused("invalid_cell_configuration", null);
@@ -506,14 +472,8 @@ async function define(
 
 async function runAppliance(
   state: Booted,
-  request: Readonly<Record<string, unknown>>,
+  request: Variant<WorkerRequest, "appliance-run">,
 ) {
-  if (
-    typeof request.file !== "string" ||
-    request.file.length < 2 ||
-    request.file.length > 16 * 1024 * 1024
-  )
-    return refused("invalid_appliance_request", null);
   const input = parseJson(request.file);
   if (!isRecord(input)) return refused("invalid_appliance_request", null);
   const reply = parseJson(
@@ -534,70 +494,74 @@ async function runAppliance(
 }
 
 /** A one-shot job: open, start, advance and close (engine-programs.ts). */
-function job(state: Booted, request: Readonly<Record<string, unknown>>) {
-  const id = request.job;
-  if (typeof id !== "string" || !/^[a-z0-9-]{1,80}$/u.test(id))
-    return Promise.resolve(refused("invalid_job", null));
+function job(state: Booted, request: JobRequest) {
   switch (request.kind) {
     case "job-open":
-      return state.programs.open(id, request.task);
+      return state.programs.open(request.job, request.task);
     case "job-start":
-      return state.programs.start(id);
+      return state.programs.start(request.job);
     case "job-advance":
-      return typeof request.steps === "number" &&
-        Number.isSafeInteger(request.steps) &&
-        request.steps >= 1 &&
-        request.steps <= 100_000
-        ? state.programs.advance(id, request.steps)
-        : Promise.resolve(refused("invalid_job", null));
+      return state.programs.advance(request.job, request.steps);
+    case "job-close":
+      return state.programs.close(request.job);
     default:
-      return state.programs.close(id);
+      return assertNever(request);
   }
 }
 
-async function answer(request: unknown): Promise<unknown> {
-  if (!isRecord(request)) return refused("invalid_request", null);
-  if (request.kind === "boot") {
+/** A station cell observed in its own namespace. */
+async function observe(
+  state: Booted,
+  namespace: "gantry" | "pour-over" | "espresso",
+  cell: string,
+) {
+  const reply = await state.transport.send({
+    op: namespace,
+    command: { op: "observe", cell },
+  });
+  return isRecord(reply) && reply.kind === namespace ? reply.reply : reply;
+}
+
+/** One request of the worker's own kinds, after its schema accepted it. */
+function answerWorker(state: Booted, request: WorkerRequest): Promise<unknown> {
+  switch (request.kind) {
+    case "boot":
+      return Promise.resolve(refused("already_booted", null));
+    case "define":
+      return define(state, request);
+    case "scene":
+      return scene(state, request.cell);
+    case "appliance-run":
+      return runAppliance(state, request);
+    case "reset":
+      return reset(state);
+    case "job-open":
+    case "job-start":
+    case "job-advance":
+    case "job-close":
+      return job(state, request);
+    case "gantry-observation":
+      return observe(state, "gantry", request.cell);
+    case "pour-over-observation":
+      return observe(state, "pour-over", request.cell);
+    case "appliance-observation":
+      return observe(state, "espresso", request.cell);
+    default:
+      return assertNever(request);
+  }
+}
+
+async function answer(raw: unknown): Promise<unknown> {
+  const checked = checkWorkerRequest(raw);
+  if (checked.kind === "refused") return checked.reply;
+  if (checked.kind === "worker" && checked.request.kind === "boot") {
     if (booted !== null) return refused("already_booted", null);
+    const request = checked.request;
     return boot(request.manifest, request.runtimeUrl, request.files);
   }
   if (booted === null) return refused("not_booted", null);
-  if (request.kind === "define") return define(booted, request);
-  if (request.kind === "scene") return scene(booted, request.cell);
-  if (request.kind === "appliance-run") return runAppliance(booted, request);
-  if (request.kind === "reset") return reset(booted);
-  if (
-    request.kind === "job-open" ||
-    request.kind === "job-start" ||
-    request.kind === "job-advance" ||
-    request.kind === "job-close"
-  )
-    return job(booted, request);
-  if (request.kind === "gantry-observation") {
-    if (typeof request.cell !== "string") return refused("invalid_cell", null);
-    const reply = await booted.transport.send({
-      op: "gantry",
-      command: { op: "observe", cell: request.cell },
-    });
-    return isRecord(reply) && reply.kind === "gantry" ? reply.reply : reply;
-  }
-  if (request.kind === "pour-over-observation") {
-    if (typeof request.cell !== "string") return refused("invalid_cell", null);
-    const reply = await booted.transport.send({
-      op: "pour-over",
-      command: { op: "observe", cell: request.cell },
-    });
-    return isRecord(reply) && reply.kind === "pour-over" ? reply.reply : reply;
-  }
-  if (request.kind === "appliance-observation") {
-    if (typeof request.cell !== "string") return refused("invalid_cell", null);
-    const reply = await booted.transport.send({
-      op: "espresso",
-      command: { op: "observe", cell: request.cell },
-    });
-    return isRecord(reply) && reply.kind === "espresso" ? reply.reply : reply;
-  }
-  const reply = await booted.host.handle(request);
+  if (checked.kind === "worker") return answerWorker(booted, checked.request);
+  const reply = await booted.host.handle(checked.request);
   // Other workers and later pages read the results after a run ends.
   if (
     reply.kind === "disposed" ||

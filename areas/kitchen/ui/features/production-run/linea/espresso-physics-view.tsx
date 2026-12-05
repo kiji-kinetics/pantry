@@ -10,9 +10,9 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import {
   espressoVisualHash,
-  type EspressoMachine,
   type PersistentEspressoCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import {
   EspressoScene,
   parseEspressoLiveTelemetry,

@@ -1,4 +1,4 @@
-import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import {
   RecipePlayback,
   clamp,

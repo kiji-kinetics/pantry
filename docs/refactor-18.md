@@ -14,9 +14,11 @@ step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 [step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is
 done ([step 10](evidence/refactor-18/step-10.md)) and not released. Step 16 is
 in progress ([step 16](evidence/refactor-18/step-16.md)): 16A (one playback
-kernel) is done and not released. Steps 18 and 20 are done
+kernel) is done and not released. Steps 18, 20 and 21 are done
 ([step 18](evidence/refactor-18/step-18.md),
-[step 20](evidence/refactor-18/step-20.md)) and not released. The
+[step 20](evidence/refactor-18/step-20.md),
+[step 21](evidence/refactor-18/step-21.md)) and not released; step 21 needs
+its new execution bundle in R2 before a push. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -387,7 +389,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Done     |
 | 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
 | 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Done     |
-| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Proposed |
+| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Done     |
 | 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done     |
 
 ### Step 1 — Three small repairs (F2, F14, F5)
@@ -890,6 +892,16 @@ before and after.
 
 Done when: the worker refuses a malformed `define` request through the schema,
 and stored cell definitions parse to the same values.
+
+As built (2026-12-06, [evidence](evidence/refactor-18/step-21.md)):
+`bakery-cell-definition.ts` holds the fixture table and the schemas of the
+stations and of a cell configuration; the bakery model, the cell adapter and
+the replay read a cell with it. Each host request is a schema in
+`host-protocol.ts`, and the worker's own requests are schemas in
+`execution-protocol.ts`; a refusal names the path of the field. The replies
+stay TypeScript types, because the Portal reads the replies of older bundles.
+The readers agree on 20 of 23 stored definitions; the replay now refuses the
+other 3, which the other two readers already refused.
 
 ### Step 22 — The floor shift on the engine (F33 for the floor, F27, F17)
 

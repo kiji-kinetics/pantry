@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
   GANTRY_GLB_SHA256,
-  type GantryTrayCount,
   type PersistentGantryCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { GantryTrayCount } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { GantrySample } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
 import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import {

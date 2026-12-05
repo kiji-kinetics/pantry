@@ -1,4 +1,4 @@
-import { assertNever, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { ExecutionAdapter, ExecutionFailure } from "./adapters.ts";
 import { cellAttempt, loadedCell, storedRun } from "./cell-phase.ts";
@@ -8,7 +8,13 @@ import { InvalidDocument } from "./document-values.ts";
 import { submitCommand } from "./engine-commands.ts";
 import { executionView } from "./execution-view.ts";
 import { openRun, prepareBegin } from "./host-begin.ts";
-import { refused, type HostArtifact, type HostReply } from "./host-protocol.ts";
+import {
+  checkHostRequest,
+  refused,
+  type HostArtifact,
+  type HostReply,
+  type HostRequest,
+} from "./host-protocol.ts";
 import {
   closePack,
   offerArtifact,
@@ -90,7 +96,19 @@ export type SessionStep = Readonly<{ session: Session; reply: HostReply }>;
 
 export const EMPTY_SESSION: Session = { kind: "empty" };
 
-type Request = Readonly<Record<string, unknown>>;
+/** A request before its schema checks it: the session reads its kind. */
+type RawRequest = Readonly<Record<string, unknown>> &
+  Readonly<{ kind: string }>;
+function isRawRequest(value: unknown): value is RawRequest {
+  return isRecord(value) && typeof value.kind === "string";
+}
+type CommandRequest = Exclude<
+  HostRequest,
+  Readonly<{
+    kind:
+      "begin" | "dispose" | "drive" | "save" | "artifact" | "observe" | "state";
+  }>
+>;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -126,15 +144,17 @@ export async function sessionStep(
 async function step(
   transport: CellTransport,
   session: Session,
-  request: unknown,
+  raw: unknown,
 ): Promise<SessionStep> {
-  if (!isRecord(request) || typeof request.kind !== "string")
+  // The state of the session answers first. The schema of its kind checks a
+  // request before the session acts on it.
+  if (!isRawRequest(raw))
     return { session, reply: refused("invalid_request", null) };
   switch (session.kind) {
     case "empty":
-      switch (request.kind) {
+      switch (raw.kind) {
         case "begin":
-          return begin(transport, request);
+          return begin(transport, raw);
         case "dispose":
           return { session, reply: { kind: "disposed" } };
         case "artifact":
@@ -144,11 +164,11 @@ async function step(
       }
     case "live": {
       const live = session.live;
-      if (request.kind === "begin")
+      if (raw.kind === "begin")
         return { session, reply: refused("already_begun", null) };
-      if (request.kind === "dispose")
+      if (raw.kind === "dispose")
         return closeCells(live.adapter, live.cells, null);
-      const answered = await answer(live, request);
+      const answered = await answer(live, raw);
       if (answered.ok) return { session, reply: answered.value };
       return {
         session: {
@@ -161,7 +181,7 @@ async function step(
       };
     }
     case "faulted":
-      switch (request.kind) {
+      switch (raw.kind) {
         case "dispose":
           return closeCells(session.adapter, session.cells, session.fault);
         // The recordings of a lost run are in no save.
@@ -209,8 +229,13 @@ async function closeCells(
 /** `begin` from an empty session. A refused `begin` leaves no cell open. */
 async function begin(
   transport: CellTransport,
-  request: Request,
+  raw: RawRequest,
 ): Promise<SessionStep> {
+  const checked = checkHostRequest(raw);
+  if (!checked.ok) return { session: EMPTY_SESSION, reply: checked.error };
+  const request = checked.value;
+  if (request.kind !== "begin")
+    throw new Error(`begin received a ${request.kind} request`);
   const prepared = await prepareBegin(transport, request);
   if (!prepared.ok) return { session: EMPTY_SESSION, reply: prepared.error };
   const { adapter, cellIds } = prepared.value;
@@ -243,19 +268,22 @@ async function begin(
 /** One request to a live session. An error is a fault: it ends the run. */
 async function answer(
   live: Live,
-  request: Request,
+  raw: RawRequest,
 ): Promise<Result<HostReply, Fault>> {
   // The inputs of the save run first. A command of the caller would
   // change them, and a save would hold a part of them.
   if (
     live.replay !== null &&
     live.replay.report === null &&
-    request.kind !== "artifact" &&
-    request.kind !== "drive" &&
-    request.kind !== "observe" &&
-    request.kind !== "state"
+    raw.kind !== "artifact" &&
+    raw.kind !== "drive" &&
+    raw.kind !== "observe" &&
+    raw.kind !== "state"
   )
     return ok(refused("replaying", null));
+  const checked = checkHostRequest(raw);
+  if (!checked.ok) return ok(checked.error);
+  const request = checked.value;
   switch (request.kind) {
     case "artifact":
       return ok(offerArtifact(live.recordings, request.acknowledged));
@@ -274,8 +302,6 @@ async function answer(
     case "save":
       return ok(await save(live));
     case "observe": {
-      if (typeof request.at !== "number")
-        return ok(refused("invalid_observation_time", null));
       const at = logicalTime(request.at);
       if (!at.ok || at.value > live.run.position.time)
         return ok(refused("invalid_observation_time", null));
@@ -290,8 +316,12 @@ async function answer(
         view: executionView(live.run),
         run: storedRun(live.run),
       });
+    // The session answers these before it asks the run.
+    case "begin":
+    case "dispose":
+      throw new Error(`answer received a ${request.kind} request`);
     default:
-      return ok(refused("unknown_request", request.kind));
+      return assertNever(request);
   }
 }
 
@@ -304,15 +334,13 @@ function unreported(state: Live): RunState["events"] {
 
 async function drive(
   state: Live,
-  request: Request,
+  request: Readonly<{ turns: number; until: number }>,
 ): Promise<Result<HostReply, Fault>> {
   const recordings = state.recordings;
   if (recordings.pending.length > 0)
     return ok(refused("artifact_pending", null));
-  const until =
-    typeof request.until === "number" ? logicalTime(request.until) : null;
-  if (until === null || !until.ok || !isPositiveInteger(request.turns))
-    return ok(refused("invalid_drive", null));
+  const until = logicalTime(request.until);
+  if (!until.ok) return ok(refused("invalid_drive", null));
   // A pack that the queue did not take goes first. Its refusal leaves the
   // run where it is.
   if (packDue(recordings)) {
@@ -458,7 +486,7 @@ async function save(state: Live): Promise<HostReply> {
   return { kind: "saved", document, artifacts: [] };
 }
 
-function command(state: Live, raw: Request): HostReply {
+function command(state: Live, raw: CommandRequest): HostReply {
   let expectedControlRevision =
     raw.expectedControlRevision !== undefined
       ? raw.expectedControlRevision
@@ -495,7 +523,7 @@ function command(state: Live, raw: Request): HostReply {
 }
 
 /** Protocol 1 keeps its stationary command and adds a worker recovery command. */
-function recoveryHostCommand(raw: Request) {
+function recoveryHostCommand(raw: CommandRequest) {
   if (raw.kind === "recover")
     return { ...raw, attendance: { kind: "in-place" } };
   if (raw.kind === "recover-with-worker") {

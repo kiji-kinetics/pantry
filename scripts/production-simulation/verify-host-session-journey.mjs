@@ -213,6 +213,69 @@ const finished = await toEnd(reference.host);
   report.disposeInEachState = true;
 }
 
+// The schema of each kind refuses a malformed request and names the field
+// (Refactor 18, step 21). A refused request changes nothing: the run then
+// ends as the reference does.
+{
+  const { host, open } = await controller();
+  const refusalOf = async (request) => {
+    const reply = await host.handle(request);
+    assert.equal(reply.kind, "refused", JSON.stringify(reply));
+    assert.equal(typeof reply.detail, "string", JSON.stringify(reply));
+    return { reason: reply.reason, detail: reply.detail };
+  };
+  const { cells: _cells, ...withoutCells } = {
+    kind: "begin",
+    bundle,
+    cells,
+    identity: identity("malformed", null),
+    origin: { kind: "scenario", scenario },
+  };
+  const refusals = {
+    beginWithoutCells: await refusalOf(withoutCells),
+    beginWithUnknownOrigin: await refusalOf({
+      ...withoutCells,
+      cells,
+      origin: { kind: "forecast", scenario },
+    }),
+  };
+  assert.deepEqual(await open(), [], "a malformed begin opens no cell");
+  assert.equal((await begin(host, "malformed", scenario)).kind, "began");
+  Object.assign(refusals, {
+    driveWithNoTurns: await refusalOf({
+      kind: "drive",
+      turns: 0,
+      until: UNTIL,
+    }),
+    pauseWithARunId: await refusalOf({
+      kind: "pause",
+      commandId: "pause-malformed",
+      runId: "host-session",
+    }),
+    observeAtText: await refusalOf({ kind: "observe", at: "0" }),
+    artifactWithNoAcknowledgement: await refusalOf({ kind: "artifact" }),
+  });
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.entries(refusals).map(([name, { reason, detail }]) => [
+        name,
+        [reason, detail.split(":")[0]],
+      ]),
+    ),
+    {
+      beginWithoutCells: ["invalid_cells", "/"],
+      beginWithUnknownOrigin: ["invalid_origin", "/origin/kind"],
+      driveWithNoTurns: ["invalid_drive", "/turns"],
+      pauseWithARunId: ["invalid_command", "/runId"],
+      observeAtText: ["invalid_observation_time", "/at"],
+      artifactWithNoAcknowledgement: ["invalid_artifact_acknowledgement", "/"],
+    },
+  );
+  sameRun(await toEnd(host), finished, "a refused request changes nothing");
+  await host.handle({ kind: "dispose" });
+  report.malformedRequests = refusals;
+}
+
 // The engine refuses an operation that the cell cannot do. The host is
 // faulted, a dispose closes its cells, and the same host runs again.
 {

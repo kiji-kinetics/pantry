@@ -6,7 +6,6 @@ import {
 import { parseId } from "../identity.ts";
 import type { CarrierDisposition, Measurement } from "../physics.ts";
 import { normalizeQuantity } from "../quantity.ts";
-import { err, ok, type Result } from "../result.ts";
 
 /** Every persistent station fixture registered on the native host. */
 export type StationFixture =
@@ -25,9 +24,6 @@ type StationOutcome =
       reason: string;
     }>;
 
-type StationReplayConfig = Readonly<Record<string, unknown>> &
-  Readonly<{ fixture: StationNamespace; cell: string }>;
-
 /**
  * Declarative contract of one persistent station cell. Adding a new station
  * registers its wire namespace, recording shape, task skill, outcome parser,
@@ -43,10 +39,6 @@ export type StationSpec = Readonly<{
   denseContacts: boolean;
   idleFormat: "endpoints" | "dense";
   parseOutcome(record: Record<string, unknown>): StationOutcome;
-  replayConfig(
-    cell: string,
-    raw: Record<string, unknown>,
-  ): Result<StationReplayConfig, string>;
 }>;
 
 const DISPOSITIONS: Readonly<Record<string, CarrierDisposition>> = {
@@ -140,15 +132,6 @@ const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
     denseContacts: false,
     idleFormat: "endpoints",
     parseOutcome: (record) => parseSimpleStationOutcome(record, "espresso"),
-    replayConfig(cell, raw) {
-      return ok({
-        fixture: "espresso",
-        cell,
-        // A definition from before the second machine names no appliance.
-        appliance: raw.appliance === undefined ? "linea" : raw.appliance,
-        ...(raw.grinder === undefined ? {} : { grinder: raw.grinder }),
-      });
-    },
   },
   "persistent-pour-over/1": {
     fixture: "persistent-pour-over/1",
@@ -159,18 +142,6 @@ const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
     denseContacts: true,
     idleFormat: "dense",
     parseOutcome: parsePourOverOutcome,
-    replayConfig(cell, raw) {
-      const station = raw.station;
-      if (!isRecord(station)) return err("A pour-over cell has no station.");
-      return ok({
-        fixture: "pour-over",
-        cell,
-        kettleWaterG: station.kettleWaterG,
-        drainage: station.drainage,
-        fault: station.fault,
-        ...(station.grinder === undefined ? {} : { grinder: station.grinder }),
-      });
-    },
   },
   "persistent-gantry-bake/1": {
     fixture: "persistent-gantry-bake/1",
@@ -181,21 +152,6 @@ const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
     denseContacts: true,
     idleFormat: "dense",
     parseOutcome: (record) => parseSimpleStationOutcome(record, "gantry"),
-    replayConfig(cell, raw) {
-      const station = raw.station;
-      if (!isRecord(station))
-        return err("A ceiling gantry cell has no station.");
-      return ok({
-        fixture: "gantry",
-        cell,
-        mount: station.mount,
-        mode: station.mode,
-        fault: station.fault,
-        ...(station.trayCount === undefined
-          ? {}
-          : { trayCount: station.trayCount }),
-      });
-    },
   },
 };
 

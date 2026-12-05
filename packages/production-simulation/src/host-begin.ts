@@ -7,7 +7,12 @@ import { continueRun } from "./engine-physics.ts";
 import { startRun, type OpenedCell } from "./engine.ts";
 import { parseExecutionBundle } from "./execution-bundle.ts";
 import { executionView } from "./execution-view.ts";
-import { refused, type HostReply } from "./host-protocol.ts";
+import {
+  refused,
+  type HostIdentity,
+  type HostReply,
+  type HostRequest,
+} from "./host-protocol.ts";
 import { newRecordings } from "./host-recordings.ts";
 import type { Live } from "./host-session.ts";
 import { parseId, type CellId, type Sha256Hex } from "./identity.ts";
@@ -33,6 +38,9 @@ import { openResumable, openSaved, type ArtifactEntry } from "./saved-run.ts";
 import { readScenario } from "./scenario-document.ts";
 import type { CompiledScenario } from "./scenario.ts";
 import type { ExecutionIdentity, RunState } from "./state.ts";
+import type { Variant } from "@kiji-kinetics/type-utils";
+
+type BeginRequest = Variant<HostRequest, "begin">;
 
 /**
  * The `begin` request of the host protocol, in two parts. `prepareBegin`
@@ -42,10 +50,9 @@ import type { ExecutionIdentity, RunState } from "./state.ts";
  */
 
 function parseIdentity(
-  raw: unknown,
+  raw: HostIdentity,
   bundle: Sha256Hex,
 ): ExecutionIdentity | null {
-  if (!isRecord(raw)) return null;
   const runId = parseId("run", raw.runId);
   const executionId = parseId("execution", raw.executionId);
   const hostSession = parseId("host-session", raw.hostSession);
@@ -57,7 +64,6 @@ function parseIdentity(
     bundle,
   };
   if (raw.parent === null) return { ...head, parent: null };
-  if (!isRecord(raw.parent)) return null;
   const snapshot = parseId("snapshot", raw.parent.snapshot);
   const execution = parseId("execution", raw.parent.execution);
   return snapshot.ok && execution.ok
@@ -177,7 +183,7 @@ export type PreparedBegin = Readonly<{
   /** The cells as this build defines them, in the order of the request. */
   cells: readonly NativeCell[];
   bindings: ReadonlyMap<CellId, CellBinding>;
-  origin: Readonly<Record<string, unknown>>;
+  origin: BeginRequest["origin"];
   adapter: ExecutionAdapter;
   /** Each cell that the adapter can open. */
   cellIds: readonly CellId[];
@@ -188,21 +194,19 @@ export type Begun = Readonly<{ live: Live; reply: HostReply }>;
 /** Reads a `begin` request and builds the adapter. It opens no cell. */
 export async function prepareBegin(
   transport: CellTransport,
-  request: Readonly<Record<string, unknown>>,
+  request: BeginRequest,
 ): Promise<Result<PreparedBegin, HostReply>> {
   const bundle = parseExecutionBundle(request.bundle);
   if (bundle === null) return err(refused("invalid_bundle", null));
   const identity = parseIdentity(request.identity, bundle.id);
   if (identity === null) return err(refused("invalid_identity", null));
   let cells: NativeCell[] = [];
-  if (!Array.isArray(request.cells)) return err(refused("invalid_cells", null));
   for (const raw of request.cells) {
     const cell = parseNativeCell(raw);
     if (!cell.ok) return err(refused("invalid_cells", cell.error));
     cells.push(cell.value);
   }
   const origin = request.origin;
-  if (!isRecord(origin)) return err(refused("invalid_origin", null));
   // A new run takes the cells of any build: this controller defines them
   // again. A snapshot restores checkpoints, which only their build reads.
   let bindings: ReadonlyMap<CellId, CellBinding> = new Map();
@@ -312,20 +316,13 @@ export async function openRun(
     });
   }
 
-  if (origin.kind !== "snapshot" || !Array.isArray(origin.checkpoints))
-    return err(refused("invalid_origin", null));
   const document = await openResumable(origin.document, bundle.backend, [
     bundle,
   ]);
   if (!document.ok) return err(refused("save_not_opened", document.error));
   const contents = new Map<string, string>();
   for (const checkpoint of origin.checkpoints)
-    if (
-      isRecord(checkpoint) &&
-      typeof checkpoint.digest === "string" &&
-      typeof checkpoint.content === "string"
-    )
-      contents.set(checkpoint.digest, checkpoint.content);
+    contents.set(checkpoint.digest, checkpoint.content);
   const read = runFromStored(document.value.state);
   if (!read.ok) return err(refused("save_not_opened", read.error));
   const saved = read.value;

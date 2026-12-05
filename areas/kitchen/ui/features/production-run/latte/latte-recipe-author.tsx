@@ -1,5 +1,5 @@
 import React from "react";
-import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-physics";
+import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import { preloadEspressoVisual } from "../linea/espresso-scene";
 import type {
   LatteProcessCheck,

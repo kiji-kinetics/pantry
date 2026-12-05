@@ -1,7 +1,8 @@
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import * as d from "../../document-values.ts";
 import { authoredId } from "../../identity.ts";
-import type { GantryStation, NativeCell } from "../../native/cell-adapter.ts";
+import type { GantryStation } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { NativeCell } from "../../native/cell-adapter.ts";
 import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,
