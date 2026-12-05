@@ -1,10 +1,13 @@
 # Plan 106 — Sell-outs, the demand after them, and the bake level
 
 Status: proposed on 4 December 2026, measured on `origin/dev` `d8a2b01cd`. The owner
-approved the defaults of D1–D5 and phase 1 on 5 December 2026. Phase 1 is built on the
-branch `plan-106-sellout-demand`; it is not released. "As built" below gives each change
-from this design. On 5 December 2026 the owner's mock of the bake plan added D6–D10 to
-phase 2.
+approved the defaults of D1–D5 and phase 1 on 5 December 2026. Phase 1 is live since
+5 December 2026 (Platform `14fa8639`, engine `4009793b`). "As built" below gives each
+change from this design. On 5 December 2026 the owner's mock of the bake plan added D6–D10
+to phase 2. On 6 December 2026 the owner asked for five parts of the mock in this design:
+the deadline card (D11), the oven check (D10), the price at the limit (D12), shelf life
+with Keep (D9) and the paid-off line of each product (D7). The same day the owner
+cancelled wholesale between shops; this plan is the only feature of that request.
 
 Owner: Kitchen (the Bakes page, the levels and the report), Café (the ask on the
 Register) and Commerce (the records in the engine).
@@ -95,10 +98,31 @@ Waste:
 
 Other:
 
-- Shop hours are not built (Plan 102). A menu has serving hours (`validity` with a
-  `schedule`), in the shop's time zone.
+- Shop hours are live since 5 December 2026 (Plan 102 phase 1): `shop_hours` keeps the
+  open hours of each weekday and `shop_special_day` the special days. A menu also has
+  serving hours (`validity` with a `schedule`), in the shop's time zone.
 - No email leaves production: the engine has no email binding. Plan 104 built no
   customer sign-in. So a customer alert has no channel today.
+
+The mock parts of 6 December 2026:
+
+- **A card at a time.** `deliverOperationsCard`
+  (`foundation/actor-runtime/actors/operations-channel.ts`) posts a Slack card to the
+  operations channel with no agent turn. Device alerts (Plan 85) use it, and
+  `DeviceFleetActor` arms its alarm only when an alert is due. The 15-minute cron runs
+  `runScheduleDispatch` for `schedule_binding` rows, but each binding starts an agent
+  turn, so a daily binding costs one inference every day.
+- **The oven.** A recipe workflow's procedure (`packages/bakery-model/src/bakery-procedure.ts`)
+  needs `capacity_trays` for each station; the oven is the station `bake`. Each step has
+  `minutes` (1 to 60). Since Plan 107 phase 1B (live 5 December 2026),
+  `kitchen_product_workflow` binds a product at a location to one workflow. A hand bake
+  (Plan 24) records `mould_groups` and `pieces_per_group` of one bake, but no oven, no
+  bake time and no limit.
+- **The price.** `menu_board_propose_price` (`areas/cafe/server/agent-tools/drafts/drafts.ts`)
+  records a price proposal, and an owner or admin approves the exact change on its card.
+  No record keeps the most pieces that a shop can make of a product in one day.
+- **Keep.** "Keep" in Close the day writes nothing. The pieces stay in their lots until
+  they sell, a person discards them or the lot expires.
 
 ## Design
 
@@ -137,7 +161,9 @@ For one product on one day with a sell-out:
 3. The share of traffic that it missed is `m = s(back or close) − s(sold_out_at)`.
 4. Lost by traffic: `sold_before × m / s(sold_out_at)`.
 5. Lost pieces: the larger of the asks and the lost by traffic. The lost by traffic is at
-   most `sold_before`, so a day never more than doubles.
+   most `sold_before`, so a day never more than doubles. The asks only raise the
+   estimate: a shop whose staff never tap **Customer asked** still gets the lost by
+   traffic.
 
 Example: 36 croissants sold by 10:00. On Saturdays 40% of the orders come before 10:00
 and the shop closes at 17:00. Lost by traffic: 36 × 0.6 / 0.4 = 54, capped at 36. With 9
@@ -186,23 +212,79 @@ expiry keeps 1 day.
 - A product that keeps 2 days or more: a leftover sells the next day, so the target is
   no sell-out. Each sell-out is a reason to raise. The lower rule counts only the pieces
   that leave as waste when a lot expires, not the pieces left at close.
+- Keep in Close the day needs no record for this rule. A financier that keeps 5 days and
+  that staff keep stays in its lot; it counts as waste only if the lot expires or a
+  person discards it. So the rule does not lower the level of a product for the pieces
+  that staff keep. A 1-day product that staff keep counts as left at close, as today.
 
 **The decide-by time (D8).** Some products are made the day before: croissant dough is
 laminated in the evening. A level gets an optional decide-by time and a day (the same
 day or the day before). The suggestion for a day then shows "Decide by 16:00 today" on
 the day before, and an Accept after that time changes the next same weekday. Without a
-time, a suggestion has no deadline line.
+time, a suggestion has no deadline line. The Today page shows the same line in its Bake
+rows, so staff who open the shop see it.
+
+**The deadline card (D11).** A line on a page reaches the owner only if the owner opens
+the page before the deadline. So Pantry also sends the suggestion as a Slack card, 2
+hours before the decide-by time:
+
+- One Durable Object for each Organisation (`BakePlanActor`) keeps one alarm. It arms the
+  alarm when a person saves a level with a decide-by time, and for the next deadline
+  after each run. An Organisation with no decide-by time has no alarm.
+- At the alarm it computes the suggestions of the products whose deadline is next. If
+  one exists, it records the proposal as an operator configuration draft, as
+  `bake_stock_level_propose` does, and posts the draft's Slack confirm card
+  (`surfaces/slack/server/configuration-presentation.ts`) with `deliverOperationsCard`.
+  The owner or an admin accepts it on that card. If no suggestion exists, it writes
+  nothing and sends nothing.
+- The card names the product, the level → the suggested level, the reason line and the
+  deadline: "Decide by 16:00 today. The croissant dough is laminated tonight."
+- It sends only inside the shop hours of that day (Plan 102). The alarm stops when no
+  level has a decide-by time, or when the location had no sale in the last 7 days. The
+  next save of a level, or the next read of the Bakes page, arms it again.
+- A shop without Slack gets no card. It keeps the lines on the Bakes and Today pages.
+- An agent schedule (`schedule_binding`) is not used: it would run one agent turn each
+  day, which costs inference also on days with no suggestion.
 
 **The paid-off line (D7).** After a person accepts a step, the page compares each later
 same weekday with the old level: the pieces sold above the old level × the margin of one
 piece. For example: "Last Saturday you accepted 30 → 36 croissants. They sold out at
 11:20, not 09:55: +¥1,560. Since 1 November: +¥14,300." A busy day also sells more, so
 the line says "about". It reads the level receipts and the sales, and it writes
-nothing.
+nothing. The page shows the sum of all products; the drawer of each product shows one
+line for each accepted step of that product, and `sell_out_report_read` gives the same
+lines to the agent.
+
+**The price at the limit (D12).** A level can get an optional limit: the most pieces
+that the shop can make of the product in one day (for example 30 canelé moulds). A
+person sets it, as the decide-by time. When the rule would raise a level above its
+limit, Pantry suggests a price instead:
+
+- "Canelé: at its limit of 30. Sold out at 11:30 on 4 of 4 Saturdays. Price ¥340 →
+  ¥360."
+- The step is one price step of 5% of the price, rounded to ¥10. A product that sells
+  out on all of the last 4 same weekdays gets the suggestion; a product that sold out
+  less often keeps its price.
+- Accept opens the price proposal of `menu_board_propose_price`; an owner or admin
+  approves the exact change on its card, as for every price. The Bakes page changes no
+  price itself.
+- The paid-off line (D7) of a price step compares the sales of the later same weekdays
+  at the new price with the old price.
+
+**The oven check (D10, phase 3).** A raise must fit the oven. A product with a workflow
+binding (`kitchen_product_workflow`) has an oven (`capacity_trays` of the station
+`bake`) and a bake time (`minutes` of its oven step). For the products that share one
+oven, Pantry adds the oven minutes of the levels of a day, by the bake hour of each
+workflow, and compares them with the oven minutes of the window. A raise that does not
+fit moves oven time from a product with leftovers to the product that sells out:
+"Baguette 30 → 25, croissant 36 → 43. Fits your oven: 88% → 91% from 06:00 to 09:00." A
+product with no workflow binding (a hand bake) has no oven time, so the check leaves it
+out and its row says so. It reads only, and it writes nothing.
 
 This is the newsvendor rule in its simplest form. One more piece pays when the chance to
 sell it is higher than its cost share. It is not a forecast model. Pantry computes the
-suggestions when a person reads the page and stores nothing until a person accepts one.
+suggestions when a person reads the page or when the deadline card runs (D11), and stores
+nothing until a person accepts one.
 
 The suggestion shows its reason in one line, for example:
 
@@ -235,7 +317,10 @@ suggestion's reason in the receipt.
   the reason in a side drawer: the reason lines and a chart of the pieces sold, the
   demand on a day with no sell-out, the pieces baked and the suggested level. **Accept
   all** accepts only the rows on the screen, with one receipt for each row, so D1 holds.
-  A dismissed suggestion comes back only after 4 more weeks of data.
+  A dismissed suggestion comes back only after 4 more weeks of data. A product at its
+  limit (D12) shows the price step in place of the level step, with **Propose price** in
+  place of **Accept**. The edit of a level holds the decide-by time (D8) and the limit
+  (D12), both optional.
 
 ### The agent
 
@@ -291,9 +376,13 @@ suggestion's reason in the receipt.
 | A busy shop                  | ~5 sell-out rows and ~20 ask rows a day: ~750 rows | ~$0.001 |
 | A read of the page or tool   | One scan of up to 8 weeks of orders                | ~$0     |
 | An accepted suggestion       | One level row, as a level change today             | ~$0     |
+| The deadline card (D11)      | 30 alarms, 30 alarm rows, ≤30 cards with receipts  | ~$0.001 |
+| The oven check (D10)         | A read of the workflows of the location            | ~$0     |
 
-The plan adds no cron, no alarm, no poll and no queue message. The weekly report is a
-read, not a message.
+The deadline card is the only alarm, and only an Organisation with a decide-by time has
+it. An Organisation with no decide-by time, and a location with no sale in 7 days, has no
+alarm, so a shop where nothing changes still costs $0. The plan adds no cron, no poll and
+no queue message. The weekly report is a read, not a message.
 
 ## Phases
 
@@ -304,10 +393,15 @@ read, not a message.
 2. **Suggest.** The level for each day of the week (regional D1 change with its patch
    script, `pnpm lint:d1-patch`), the rule, Accept and Dismiss, and `weekday` on the
    level proposal tool; the curve of the product, shelf life and the target sell-out,
-   the decide-by time, the paid-off line and the reason drawer (D6–D9). Rough cost: 4.5
-   to 5.5 days. Start it after phase 1 has run in a shop for 4 weeks, so that the rule
-   meets real data.
-3. **Later, not built.**
+   the decide-by time, the paid-off line and the reason drawer (D6–D9); the deadline card
+   (D11, 1 to 1.5 days); the limit and the price step (D12, about 1 day); shop hours
+   (Plan 102) as the close of a sell-out period. Rough cost: 6.5 to 8 days. Start it
+   after phase 1 has run in a shop for 4 weeks, so that the rule meets real data.
+3. **The oven check (D10).** The oven minutes of the levels of a day for the products
+   with a workflow binding, and the move of oven time from a product with leftovers to
+   one that sells out. Rough cost: 2 to 3 days. Start it when the main products of a
+   pilot shop have workflow bindings; until then the check has nothing to read.
+4. **Later, not built.**
    - The customer alert. It needs the engine's email binding and a customer sign-in
      (Plan 104 decision D1), or a LINE channel. A bakery alert must arrive within the
      hour of the batch. The 5–15% figure comes from online shops.
@@ -316,12 +410,10 @@ read, not a message.
    - The refused slots of order ahead (Plan 104 `checkout.pickupFull`).
    - A Monday summary in Slack. It needs one cron run each week (about 4 runs a month
      for each Organisation).
-   - Shop hours from Plan 102 as the close time.
-   - Oven time and price (D10): move oven time from a product with leftovers to one that
-     sells out ("fewer baguettes, more croissants in the same oven"), and suggest a
-     higher price when a product is at its limit (the canelé moulds). The bakery model
-     knows the oven trays (`capacity_trays`) only for the equipment of a recipe workflow,
-     not for hand bakes, and a price change goes through the approval card of Commerce.
+   - An oven check for hand bakes. It needs an oven and a bake time for each hand-baked
+     product, which no record keeps.
+   - Wholesale between shops. The owner cancelled it on 6 December 2026: the shop has no
+     network of shops to sell to.
 
 ## Proof
 
@@ -344,7 +436,12 @@ read, not a message.
   Last 7 days in yen (lost profit ¥2,066, waste ¥2,832 in the artifact), and the agent
   reads it with `sell_out_report_read`. The artifact is `output/plan-106/sell-outs.json`.
   The journey is in the groups `cafe` and `kitchen` of
-  `workers/platform/tests/e2e-journeys.json`. Phase 2 adds the suggestion steps.
+  `workers/platform/tests/e2e-journeys.json`. Phase 2 adds the suggestion steps: a
+  product with no asks still gets a raise from the lost by traffic; the deadline card
+  reaches the fake Slack once, 2 hours before the decide-by time, and a day with no
+  suggestion sends nothing and writes nothing; an Organisation with no decide-by time
+  has no alarm; a product at its limit gets a price proposal that a viewer cannot
+  approve.
 - **Browser:** the repository has no Register browser journey. The `/demo` shop answers
   the asks, Last 7 days and Close the day. In the built-in browser a discard of the
   matcha financiers turned their Register key to Sold out, Customer asked showed 1, and
@@ -378,15 +475,28 @@ read, not a message.
 - **D9. Shelf life.** Recommendation and default: take it from the lots, with no new
   field. Cost: about 1 day. A shelf-life setting for each product comes later, if lots
   are missing.
-- **D10. Oven time and price.** Recommendation and default: later, not in phase 2. They
-  need the oven trays and the bake times of hand bakes, and a price change needs the
-  approval of Commerce.
+- **D10. The oven check.** Recommendation and default: phase 3, only for the products
+  with a workflow binding. Cost: 2 to 3 days. Hand bakes keep no oven and no bake time,
+  so the check leaves them out and says so. The other choice, an oven and a bake time on
+  each level, adds two fields that a person must keep correct.
+- **D11. The deadline card.** Recommendation and default: build it in phase 2, as one
+  alarm for each Organisation that has a decide-by time, and a Slack card 2 hours before
+  the deadline, inside shop hours. Cost: 1 to 1.5 days, and about $0.001 a month for a
+  shop that uses it; $0 for a shop that does not. The other choice, a daily agent
+  schedule, costs one inference every day, also on days with no suggestion.
+- **D12. The price at the limit.** Recommendation and default: build it in phase 2, with
+  a limit on the level that a person sets, a step of 5% rounded to ¥10, and the approval
+  card of the price proposal. Cost: about 1 day. Without the limit, Pantry cannot tell a
+  product that cannot grow from one that can.
 
 ## What a pilot still needs
 
 - Counted stock for the fresh products. A level, and so a suggestion, needs it.
 - Lots with an expiry date for the fresh products, for the shelf life (D9).
-- A decide-by time for each product that is made the day before (D8).
+- A decide-by time for each product that is made the day before (D8), and a Slack
+  connection for the deadline card (D11).
+- A limit for each product that cannot grow, such as the moulds of the canelé (D12).
+- Workflow bindings for the main products, for the oven check (D10, phase 3).
 - Recipe costs in Costs & margins for the main products.
 - The release order: the engine (`pantry-commerce`), then the Platform. Phase 2 also
   needs its regional D1 patch applied to each regional database before the Platform
