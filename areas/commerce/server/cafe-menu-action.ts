@@ -3,7 +3,10 @@
 // card, so an approval signs what goes live. Draft edits after the proposal
 // stay in the draft for a later publication.
 import { isRecord } from "@kiji-kinetics/std";
-import { parsePublishMenuCommand } from "@kiji-kinetics/commerce-client";
+import {
+  parseCreateModifierGroupRevisionCommand,
+  parsePublishMenuCommand,
+} from "@kiji-kinetics/commerce-client";
 
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { CAFE_MENU_ID, type CafeMenuDefinition } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
@@ -46,6 +49,64 @@ function parseMenu(value: unknown): CafeMenuDefinition | null {
   }
 }
 
+type GroupWrite = PublishCafeMenuAction["groupWrites"][number];
+type PriceChange = PublishCafeMenuAction["priceChanges"][number];
+
+/** The Commerce parser is the one rule for the shape of a group too. */
+function parseGroupWrite(value: unknown): GroupWrite | null {
+  if (!isRecord(value)) return null;
+  const expectedRevision =
+    value.expectedRevision === null ? null : positiveInteger(value.expectedRevision);
+  if (value.expectedRevision !== null && expectedRevision === null) return null;
+  try {
+    return {
+      modifierGroupRevision: parseCreateModifierGroupRevisionCommand({
+        schemaVersion: "commerce.create-modifier-group-revision.v1",
+        merchantId: "merchant_action_path",
+        expectedMerchantRevision: 1,
+        idempotencyKey: "cafe_menu_action_path",
+        requestedAt: "2026-01-01T00:00:00.000Z",
+        modifierGroupRevision: value.modifierGroupRevision,
+      }).modifierGroupRevision,
+      expectedRevision,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function parseMoney(value: unknown): PriceChange["after"] | null {
+  return isRecord(value) &&
+    typeof value.amountMinor === "number" &&
+    Number.isSafeInteger(value.amountMinor) &&
+    typeof value.currency === "string"
+    ? { amountMinor: value.amountMinor, currency: value.currency }
+    : null;
+}
+
+function parsePriceChange(value: unknown): PriceChange | null {
+  if (!isRecord(value) || typeof value.group !== "string" || typeof value.option !== "string")
+    return null;
+  const after = parseMoney(value.after);
+  const before = value.before === null ? null : parseMoney(value.before);
+  return after === null || (value.before !== null && before === null)
+    ? null
+    : { group: value.group, option: value.option, before, after };
+}
+
+/** A list of `parse`; an absent list is empty, as in an action of before Plan 108. */
+function parseList<T>(value: unknown, parse: (item: unknown) => T | null): readonly T[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  const parsed: T[] = [];
+  for (const item of value) {
+    const one = parse(item);
+    if (one === null) return null;
+    parsed.push(one);
+  }
+  return parsed;
+}
+
 export function parsePublishCafeMenuRequest(
   raw: Record<string, unknown>,
 ): Result<PublishCafeMenuAction, ParseError> {
@@ -78,6 +139,10 @@ export function parsePublishCafeMenuRequest(
   if (entryNames.length !== entryIds.size) return invalid("entryNames");
   if (!isTextList(raw.addedEntryIds) || !isTextList(raw.removedNames))
     return invalid("changes");
+  const groupWrites = parseList(raw.groupWrites, parseGroupWrite);
+  if (groupWrites === null) return invalid("groupWrites");
+  const priceChanges = parseList(raw.priceChanges, parsePriceChange);
+  if (priceChanges === null) return invalid("priceChanges");
   return {
     ok: true,
     value: {
@@ -88,6 +153,8 @@ export function parsePublishCafeMenuRequest(
       entryNames,
       addedEntryIds: raw.addedEntryIds,
       removedNames: raw.removedNames,
+      groupWrites,
+      priceChanges,
     },
   };
 }
@@ -104,6 +171,8 @@ export function cafeMenuActionPath(action: PublishCafeMenuAction): string {
       entryNames: action.entryNames,
       addedEntryIds: action.addedEntryIds,
       removedNames: action.removedNames,
+      groupWrites: action.groupWrites,
+      priceChanges: action.priceChanges,
     }),
   });
   return `/menus/${encodeURIComponent(action.menu.menuId)}/publication?${params.toString()}`;

@@ -80,6 +80,7 @@ import {
   CAFE_STOREFRONT_ID,
   planCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { priceChangeText } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
@@ -686,8 +687,10 @@ export async function proposeCafeMenuPublicationForHarness(
     })),
     addedEntryIds: plan.addedEntryIds,
     removedNames: plan.removedNames,
+    groupWrites: plan.groupWrites,
+    priceChanges: plan.priceChanges,
   };
-  return recordCommerceProposal(input, origin, {
+  const recorded = await recordCommerceProposal(input, origin, {
     organisation,
     request: action,
     integrationAccountId: commerceAuthority.integrationAccountId,
@@ -697,6 +700,10 @@ export async function proposeCafeMenuPublicationForHarness(
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildCafeMenuActionDraft(action),
   });
+  // Plan 108 D3: the agent names each option price change to the person.
+  return plan.priceChanges.length === 0
+    ? recorded
+    : { ...recorded, optionPriceChanges: plan.priceChanges.map(priceChangeText) };
 }
 
 /**

@@ -46,6 +46,8 @@ const MESSAGES = defineMessages({
     section: "Section",
     itemName: "Item name",
     description: "Description",
+    optionGroup: "Option group",
+    option: "Option",
     translationOf: (label: string, language: string) => `${label} in ${language}`,
     state: {
       missing: "Not translated: guests read the source text",
@@ -75,6 +77,8 @@ const MESSAGES = defineMessages({
     section: "セクション",
     itemName: "商品名",
     description: "説明",
+    optionGroup: "オプショングループ",
+    option: "オプション",
     translationOf: (label, language) => `${label}（${language}）`,
     state: {
       missing: "未翻訳：お客様には元の文が表示されます",
@@ -324,6 +328,14 @@ function textLabel(
         ? messages.description
         : `${messages.description} · ${item.displayName}`;
     }
+    case "option_group_name":
+      return messages.optionGroup;
+    case "option_name": {
+      const group = draft.optionGroups?.find((candidate) => candidate.id === target.groupId);
+      return group === undefined
+        ? messages.option
+        : `${messages.option} · ${group.name}`;
+    }
     default:
       return assertNever(target);
   }
@@ -356,6 +368,10 @@ function targetKey(target: MenuTextTarget): string {
       return `name:${target.itemId}`;
     case "item_description":
       return `description:${target.itemId}`;
+    case "option_group_name":
+      return `option-group:${target.groupId}`;
+    case "option_name":
+      return `option:${target.groupId}:${target.optionId}`;
     default:
       return assertNever(target);
   }

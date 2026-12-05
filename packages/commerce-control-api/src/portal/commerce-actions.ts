@@ -66,6 +66,14 @@ type CafeMenuEntryName = Readonly<{
   displayName: string;
 }>;
 
+/** Plan 108: a changed or new option price; `before` is null for a new option. */
+export type CafeOptionPriceChangeDetails = Readonly<{
+  group: string;
+  option: string;
+  before: Readonly<{ amountMinor: number; currency: string }> | null;
+  after: Readonly<{ amountMinor: number; currency: string }>;
+}>;
+
 /** What the approval card shows of the menu that the approval signs. */
 type CafeMenuDetails = Readonly<{
   menuId: string;
@@ -185,6 +193,9 @@ export type CommerceActionDetails =
       readonly entryNames: readonly CafeMenuEntryName[];
       readonly addedEntryIds: readonly string[];
       readonly removedNames: readonly string[];
+      /** Plan 108: the names of the option groups that change with the menu. */
+      readonly changedOptionGroups: readonly string[];
+      readonly priceChanges: readonly CafeOptionPriceChangeDetails[];
     }
   | {
       readonly kind: "install_merchant_plugin";
@@ -717,7 +728,11 @@ function parseCafeMenuDetails(
       "entryNames",
       "addedEntryIds",
       "removedNames",
+      "groupWrites",
+      "priceChanges",
     ]) ||
+    !Array.isArray(raw.groupWrites) ||
+    !Array.isArray(raw.priceChanges) ||
     !isPositiveInteger(raw.documentRevision) ||
     (raw.expectedMenuRevision !== null &&
       !isPositiveInteger(raw.expectedMenuRevision)) ||
@@ -778,7 +793,44 @@ function parseCafeMenuDetails(
     }),
     addedEntryIds: raw.addedEntryIds,
     removedNames: raw.removedNames,
+    changedOptionGroups: raw.groupWrites.map((write: unknown) => {
+      const group = isRecord(write) ? write.modifierGroupRevision : undefined;
+      if (!isRecord(group) || typeof group.name !== "string")
+        throw new Error("Menu option group is invalid.");
+      return group.name;
+    }),
+    priceChanges: raw.priceChanges.map(parseOptionPriceChange),
   };
+}
+
+function parseOptionPriceChange(raw: unknown): CafeOptionPriceChangeDetails {
+  if (
+    !isRecord(raw) ||
+    typeof raw.group !== "string" ||
+    typeof raw.option !== "string" ||
+    (raw.before !== null && !isMoney(raw.before)) ||
+    !isMoney(raw.after)
+  )
+    throw new Error("Menu option price is invalid.");
+  return {
+    group: raw.group,
+    option: raw.option,
+    before:
+      raw.before === null
+        ? null
+        : { amountMinor: raw.before.amountMinor, currency: raw.before.currency },
+    after: { amountMinor: raw.after.amountMinor, currency: raw.after.currency },
+  };
+}
+
+function isMoney(
+  value: unknown,
+): value is Readonly<{ amountMinor: number; currency: string }> {
+  return (
+    isRecord(value) &&
+    typeof value.amountMinor === "number" &&
+    typeof value.currency === "string"
+  );
 }
 
 function parseMerchantPluginHandler(

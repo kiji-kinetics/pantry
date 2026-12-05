@@ -52,6 +52,15 @@ createRoot(root).render(
           ],
           addedEntryIds: ["item_ginger"],
           removedNames: ["Sesame cookie"],
+          changedOptionGroups: ["Milk"],
+          priceChanges: [
+            {
+              group: "Milk",
+              option: "Oat milk",
+              before: { amountMinor: 100, currency: "JPY" },
+              after: { amountMinor: 120, currency: "JPY" },
+            },
+          ],
         }}
       />
     </section>

@@ -4,6 +4,7 @@ import type {
   CommerceActionDetails,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
@@ -50,6 +51,31 @@ export function CafeMenuPublicationDetails(input: {
             <dt>{text.removed}</dt>
             <dd>
               <bdi>{details.removedNames.join(", ")}</bdi>
+            </dd>
+          </div>
+        )}
+        {details.changedOptionGroups.length === 0 ? null : (
+          <div>
+            <dt>{text.optionGroups}</dt>
+            <dd>
+              <bdi>{details.changedOptionGroups.join(", ")}</bdi>
+            </dd>
+          </div>
+        )}
+        {details.priceChanges.length === 0 ? null : (
+          <div>
+            <dt>{text.optionPrices}</dt>
+            <dd>
+              <ul>
+                {details.priceChanges.map((change) => (
+                  <li key={`${change.group}:${change.option}`}>
+                    <bdi>{change.option}</bdi>:{" "}
+                    {change.before === null
+                      ? `${formatMoneyMinorEnglish(change.after.amountMinor, change.after.currency)} (${text.newOption})`
+                      : `${formatMoneyMinorEnglish(change.before.amountMinor, change.before.currency)} → ${formatMoneyMinorEnglish(change.after.amountMinor, change.after.currency)}`}
+                  </li>
+                ))}
+              </ul>
             </dd>
           </div>
         )}

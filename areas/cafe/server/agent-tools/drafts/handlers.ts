@@ -103,7 +103,15 @@ export async function editMenuDraftForEmbeddedHarness(
         return storedAccessEnded("menu draft");
       if (result.error.code === "record_conflict")
         throw new MenuDraftRequestError(
-          "That section or item is not in the menu now. Read the menu again before you choose a new edit.",
+          "That section, item, option group or option is not in the menu now. Read the menu again before you choose a new edit.",
+        );
+      if (result.error.code === "invalid_document_shape")
+        throw new MenuDraftRequestError(
+          "That change breaks a rule of the menu. An option group has a minimum from 0 to its maximum and a maximum from 1 to 12, an item has at most 4 different option groups, and a price change is a whole number from 0 to 1000000. Read the menu again and correct the edit.",
+        );
+      if (result.error.code === "collection_limit")
+        throw new MenuDraftRequestError(
+          "The menu is full: it has at most 20 sections, 200 items, 20 option groups and 12 options in a group. Remove one first.",
         );
       throw new Error(`Menu draft edit failed: ${result.error.code}`);
     },

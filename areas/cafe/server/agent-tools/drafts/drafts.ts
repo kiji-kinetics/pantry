@@ -6,6 +6,15 @@ import {
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { menuDraftReadWithTranslations } from "./menu-draft-agent-read";
 import {
+  isMenuOptionEditKind,
+  MENU_OPTION_EDIT_DESCRIPTION,
+  MENU_OPTION_EDIT_FIELDS,
+  MENU_OPTION_EDIT_KINDS,
+  MENU_OPTION_EDIT_PROPERTIES,
+  menuOptionEditFields,
+  parseMenuOptionEdit,
+} from "./menu-option-edits";
+import {
   isMenuBoardFrameId,
   isMenuBoardItemRow,
   isMenuBoardStackAlign,
@@ -129,6 +138,7 @@ export const menuDraftRead = defineMenuTool({
   description:
     "Read the current organisation shared menu, including item positions, document identity, revision, and observation time. " +
     "It also gives the menu's sourceLanguage, its translation languages and, for each text, its translation in each language with its state (current, outdated or missing); menu_translation_write writes translations. " +
+    "optionGroups lists the option groups (id, name, minimum, maximum and options with id, name and price, the price change in the minor unit), and each item names its groups in optionGroupIds; optionGroups is null until the menu has options. " +
     "Use a fresh read after human edits or a conversation fork.",
   input: jsonSchema({
     type: "object",
@@ -157,6 +167,7 @@ export const menuDraftEdit = defineMenuTool({
     "Make one change to the organisation's shared menu draft, in the room that people edit, and get the menu back. Open Menus pages show the change at once. " +
     "kind rename_menu: give title. add_section: give title. add_item: give productId, title (the display name), description and sectionId. " +
     "rename_item: give itemId and title. describe_item: give itemId and description. move_item: give itemId, sectionId and order. remove_item: give itemId. " +
+    MENU_OPTION_EDIT_DESCRIPTION +
     "Set every other field to null. Use ids from menu_draft_read. A productId comes from commerce_entity_context. " +
     "This changes the draft only, and it never changes a price or the live menu. To put the draft live, call commerce_propose_menu_publication." +
     STORED_ACCESS_ENDED_NOTE,
@@ -173,6 +184,7 @@ export const menuDraftEdit = defineMenuTool({
           "describe_item",
           "move_item",
           "remove_item",
+          ...MENU_OPTION_EDIT_KINDS,
         ],
       },
       itemId: {
@@ -190,6 +202,7 @@ export const menuDraftEdit = defineMenuTool({
       title: textLimit({ type: ["string", "null"], maxLength: 1000 }),
       description: textLimit({ type: ["string", "null"], maxLength: 1000 }),
       order: { type: ["integer", "null"], minimum: 0, maximum: 1000000 },
+      ...MENU_OPTION_EDIT_PROPERTIES,
     },
     required: [
       "kind",
@@ -199,6 +212,7 @@ export const menuDraftEdit = defineMenuTool({
       "title",
       "description",
       "order",
+      ...MENU_OPTION_EDIT_FIELDS,
     ],
     additionalProperties: false,
   }),
@@ -696,33 +710,34 @@ function menuTextArg(raw: Record<string, unknown>, key: string): string {
 /** Each kind reads its own fields, and every other field must be null. */
 function parseMenuDraftEditArgs(args: readonly unknown[]): MenuDraftEdit {
   const raw = args[0];
-  if (
-    args.length !== 1 ||
-    !isRecord(raw) ||
-    !hasExactKeys(raw, [
-      "kind",
-      "itemId",
-      "sectionId",
-      "productId",
-      "title",
-      "description",
-      "order",
-    ])
-  ) {
-    throw new TypeError("menu_draft_edit arguments are invalid");
-  }
-  const edit = menuDraftEditOfKind(raw);
-  for (const key of [
+  const fields = [
     "itemId",
     "sectionId",
     "productId",
     "title",
     "description",
     "order",
-  ]) {
-    const used =
-      key === "title" ? "title" in edit || "displayName" in edit : key in edit;
-    if (!used && raw[key] !== null) {
+  ];
+  // A script of before Plan 108 leaves out the option fields.
+  if (
+    args.length !== 1 ||
+    !isRecord(raw) ||
+    (!hasExactKeys(raw, ["kind", ...fields]) &&
+      !hasExactKeys(raw, ["kind", ...fields, ...MENU_OPTION_EDIT_FIELDS]))
+  ) {
+    throw new TypeError("menu_draft_edit arguments are invalid");
+  }
+  const kind = raw.kind;
+  const edit = isMenuOptionEditKind(kind)
+    ? parseMenuOptionEdit(kind, raw)
+    : menuDraftEditOfKind(raw);
+  const used = isMenuOptionEditKind(kind)
+    ? menuOptionEditFields(kind)
+    : fields.filter((key) =>
+        key === "title" ? "title" in edit || "displayName" in edit : key in edit,
+      );
+  for (const key of [...fields, ...MENU_OPTION_EDIT_FIELDS]) {
+    if (!used.includes(key) && raw[key] !== null && raw[key] !== undefined) {
       throw new TypeError(
         `menu_draft_edit ${key} must be null for ${edit.kind}`,
       );

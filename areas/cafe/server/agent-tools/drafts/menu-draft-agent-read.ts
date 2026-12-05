@@ -111,12 +111,20 @@ function agentTranslations(
   );
 }
 
-/** The draft without its stored translations: `texts` gives them once. */
+/**
+ * The draft without its stored translations: `texts` gives them once. The
+ * option groups are null until the draft holds options (Plan 108).
+ */
 function withoutTranslations(draft: MenuDraftSnapshot): unknown {
   return {
     title: draft.title,
     sections: draft.sections.map(({ translations: _, ...section }) => section),
     items: draft.items.map(({ translations: _, ...item }) => item),
+    optionGroups:
+      draft.optionGroups?.map(({ translations: _, options, ...group }) => ({
+        ...group,
+        options: options.map(({ translations: __, ...option }) => option),
+      })) ?? null,
   };
 }
 
@@ -129,6 +137,11 @@ function targetId(target: MenuTextTarget): string | null {
     case "item_name":
     case "item_description":
       return target.itemId;
+    case "option_group_name":
+      return target.groupId;
+    // An option id is unique only in its group, so its id names both.
+    case "option_name":
+      return `${target.groupId}/${target.optionId}`;
     default:
       return assertNever(target);
   }

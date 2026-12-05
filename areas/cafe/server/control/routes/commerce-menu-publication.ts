@@ -19,6 +19,7 @@ import {
   planCafeMenu,
   publishedCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
 import {
   cafeServingHours,
   orderPageUrl,
@@ -148,10 +149,12 @@ export async function handleCommerceMenuPublicationControlRoute(
       `${authorized.organisationId}:${documentRevision}:${expectedMenuRevision ?? 0}:${JSON.stringify(hours ?? null)}`,
     )
   ).slice(0, 32)}`;
-  const result = await merchant.client.publishMenu({
+  // Plan 108: the changed option groups first, then the menu that pins them.
+  const result = await executeCafeMenuPublication(merchant.client, {
     merchantId: merchant.merchantId,
-    expectedMerchantRevision: stock.value.commerce.merchantRevision,
+    stock: stock.value,
     idempotencyKey,
+    groupWrites: plan.groupWrites,
     menu: {
       ...plan.menu,
       validity:
@@ -169,22 +172,24 @@ export async function handleCommerceMenuPublicationControlRoute(
                 })),
               },
     },
-    ...(expectedMenuRevision === undefined ? {} : { expectedMenuRevision }),
+    expectedMenuRevision,
   });
-  if (!result.ok) return controlError("commerce_unavailable", 503);
-  if (result.value.outcome === "rejected")
+  if (result.kind === "unavailable")
+    return controlError("commerce_unavailable", 503);
+  if (result.kind === "rejected")
     return controlJson(
       {
         ok: false,
         error:
-          "field" in result.value.error &&
-          result.value.error.field === "menu.validity"
+          "field" in result.error && result.error.field === "menu.validity"
             ? "menu_hours_invalid"
-            : result.value.error.code === "stale_merchant_revision" ||
-                result.value.error.code === "stale_resource_revision"
+            : result.error.code === "stale_merchant_revision" ||
+                result.error.code === "stale_resource_revision"
               ? "menu_publication_conflict"
-              : "menu_publication_refused",
-        detail: result.value.error.code,
+              : result.step === "group"
+                ? "menu_options_refused"
+                : "menu_publication_refused",
+        detail: result.error.code,
       },
       409,
     );
@@ -200,6 +205,8 @@ export async function handleCommerceMenuPublicationControlRoute(
       entries: plan.menu.entries.length,
       documentRevision,
       sourceTextCounts: plan.sourceTextCounts,
+      // Plan 108 D3: each changed or new option price, for the person.
+      priceChanges: plan.priceChanges,
     },
   });
 }

@@ -28,12 +28,16 @@ const DRAFT_TARGETS = [
   "section_title",
   "item_name",
   "item_description",
+  "option_group_name",
+  "option_name",
 ] as const;
 /** Each text prop of a board element that a translation can target. */
 const BOARD_TEXT_PROPS = [
   ...new Set(Object.values(MENU_BOARD_TEXT_PROPS).flat()),
 ];
 const ID_PATTERN = /^[A-Za-z0-9_:-]{1,128}$/u;
+/** A draft text id; an option's id is `<groupId>/<optionId>` (Plan 108). */
+const DRAFT_ID = "^[A-Za-z0-9_:-]{1,128}(?:/[A-Za-z0-9_:-]{1,128})?$";
 const WRITE_LIMIT = 200;
 
 /** One call writes the translations of one document: the menu or one board. */
@@ -49,7 +53,7 @@ export const menuTranslationWrite = defineMenuTool({
   name: "menu_translation_write",
   description:
     "Write translations of the shared menu's texts or of one menu board's texts, many in one call, in the room that people edit. One call writes one document. " +
-    "For the menu, give boardId null; each translation names target (menu_title, section_title, item_name or item_description), id (the sectionId for section_title, the itemId for an item, null for menu_title), prop null, language and text. menu_draft_read lists these texts. " +
+    "For the menu, give boardId null; each translation names target (menu_title, section_title, item_name, item_description, option_group_name or option_name), id (the sectionId for section_title, the itemId for an item, the groupId for option_group_name, groupId/optionId for option_name, null for menu_title), prop null, language and text. menu_draft_read lists these texts with their ids. " +
     "For a board, give the boardId; each translation names target board_text, id (the elementId), prop (the text prop of that element, for example a heading's title or detail), language and text. menu_board_read lists each board's texts with elementId and prop. A board shows item names and section titles from the menu, so translate those with boardId null. " +
     "The language must be one of the menu's languages in menu_draft_read; a person adds a language in Menu items. An empty text deletes a translation. A board text has at most 280 characters. " +
     "Each read gives each text's translation state: current, outdated (the source text changed after the translation) or missing. A guest reads the source text for an outdated or missing translation. " +
@@ -70,7 +74,7 @@ export const menuTranslationWrite = defineMenuTool({
             target: { type: "string", enum: [...DRAFT_TARGETS, "board_text"] },
             id: {
               type: ["string", "null"],
-              pattern: "^[A-Za-z0-9_:-]{1,128}$",
+              pattern: DRAFT_ID,
             },
             prop: {
               type: ["string", "null"],
@@ -209,6 +213,20 @@ function parseDraftTarget(kind: unknown, id: unknown): MenuTextTarget {
       throw new TypeError("menu_translation_write id must be null for menu_title");
     return { kind: target };
   }
+  if (target === "option_name") {
+    const [groupId, optionId, rest] = typeof id === "string" ? id.split("/") : [];
+    if (
+      groupId === undefined ||
+      optionId === undefined ||
+      rest !== undefined ||
+      !ID_PATTERN.test(groupId) ||
+      !ID_PATTERN.test(optionId)
+    )
+      throw new TypeError(
+        "menu_translation_write id must be groupId/optionId for option_name",
+      );
+    return { kind: target, groupId, optionId };
+  }
   if (typeof id !== "string" || !ID_PATTERN.test(id))
     throw new TypeError(`menu_translation_write id is invalid for ${target}`);
   switch (target) {
@@ -217,6 +235,8 @@ function parseDraftTarget(kind: unknown, id: unknown): MenuTextTarget {
     case "item_name":
     case "item_description":
       return { kind: target, itemId: id };
+    case "option_group_name":
+      return { kind: target, groupId: id };
     default:
       return assertNever(target);
   }

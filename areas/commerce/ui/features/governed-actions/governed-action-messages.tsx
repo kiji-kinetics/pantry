@@ -271,6 +271,9 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       menu: "Menu",
       added: " (new)",
       removed: "Removed from the live menu",
+      optionGroups: "Options that change",
+      optionPrices: "Option prices",
+      newOption: "new",
     },
     routes: {
       off: "Off",
@@ -531,6 +534,9 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       menu: "メニュー",
       added: "（新規）",
       removed: "公開中のメニューから削除",
+      optionGroups: "変更されるオプション",
+      optionPrices: "オプションの価格",
+      newOption: "新規",
     },
     routes: {
       off: "オフ",

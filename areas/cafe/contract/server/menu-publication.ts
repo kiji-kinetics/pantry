@@ -10,12 +10,18 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import {
   sourceTextCounts,
-  translationState,
   type MenuDraftSnapshot,
   type MenuTranslations,
 } from "@kiji-kinetics/menu-draft-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import { cafeMediaBaseFor } from "./media";
+import {
+  currentTranslation,
+  planCafeMenuOptions,
+  type CafeMenuOptionPlan,
+  type CafeModifierGroupWrite,
+  type CafeOptionPriceChange,
+} from "./menu-options";
 import { productPhotos } from "@kiji-kinetics/area-kitchen-contract/server/inventory-overview";
 
 export type CafeMenuDefinition = PublishMenuCommand["menu"];
@@ -46,6 +52,13 @@ type CafeMenuPlan =
        * outdated. The publication does not stop for them.
        */
       sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
+      /**
+       * Plan 108: the group revisions to write before the menu, in order,
+       * and each changed or new option price of a written group. Both are
+       * empty for a draft without options.
+       */
+      groupWrites: readonly CafeModifierGroupWrite[];
+      priceChanges: readonly CafeOptionPriceChange[];
     }>
   | Readonly<{ kind: "empty" }>
   | Readonly<{ kind: "not_sellable"; items: readonly string[] }>;
@@ -71,14 +84,22 @@ export function planCafeMenu(
   if (draft.items.length === 0) return { kind: "empty" };
   const published = publishedCafeMenu(stock);
   const languages = menuLanguages(draft);
-  const entries: MenuEntryInput[] = [];
+  // A draft with options is their source; without them, the live ones stay.
+  const withOptions = draft.optionGroups !== undefined;
+  const sold: { entry: MenuEntryInput; item: MenuDraftSnapshot["items"][number] }[] = [];
   const unsellable: string[] = [];
   for (const item of draft.items) {
-    const entry = cafeMenuEntry(stock, cafe, item, published);
+    const entry = cafeMenuEntry(stock, cafe, item, withOptions ? undefined : published);
     if (entry === null) unsellable.push(item.displayName);
-    else entries.push(withItemText(entry, item, languages));
+    else sold.push({ entry, item });
   }
   if (unsellable.length > 0) return { kind: "not_sellable", items: unsellable };
+  const options = withOptions
+    ? planCafeMenuOptions(draft, stock, languages, offerCurrency(stock, sold[0]?.entry.offerId))
+    : null;
+  const entries = sold.map(({ entry, item }) =>
+    withItemText(options === null ? entry : withOptionPins(entry, item, options), item, languages),
+  );
   const sectionIds = new Set(entries.map((entry) => entry.sectionId));
   const sections = draft.sections
     .filter((section) => sectionIds.has(section.id))
@@ -122,7 +143,30 @@ export function planCafeMenu(
       .filter((entry) => !publishedOffers.has(entry.offerId))
       .map((entry) => entry.menuEntryId),
     sourceTextCounts: sourceTextCounts(draft),
+    groupWrites: options?.writes ?? [],
+    priceChanges: options?.priceChanges ?? [],
   };
+}
+
+/** The groups that an item links, at the revisions that the plan pins. */
+function withOptionPins(
+  entry: MenuEntryInput,
+  item: MenuDraftSnapshot["items"][number],
+  options: CafeMenuOptionPlan,
+): MenuEntryInput {
+  return {
+    ...entry,
+    modifierGroupRevisions: (item.optionGroupIds ?? []).flatMap((modifierGroupId) => {
+      const revision = options.pins.get(modifierGroupId);
+      return revision === undefined ? [] : [{ modifierGroupId, revision }];
+    }),
+  };
+}
+
+/** The currency of the shop's offers: an option's price change uses it. */
+function offerCurrency(stock: CommerceStockSnapshot, offerId: string | undefined): string {
+  const offers = stock.commerce.resources.offers;
+  return (offers.find((offer) => offer.id === offerId) ?? offers[0])?.price.currency ?? "JPY";
 }
 
 /** The translation languages of a draft that names its source language. */
@@ -130,28 +174,6 @@ function menuLanguages(draft: MenuDraftSnapshot): readonly MenuLanguage[] {
   return draft.sourceLanguage === null || draft.sourceLanguage === undefined
     ? []
     : (draft.languages ?? []);
-}
-
-/**
- * The translation of a field that a buyer may read: it translates the
- * source text as it is now (Plan 103 D6). An old translation stays in the
- * draft, and a buyer reads the source text.
- */
-function currentTranslation<Field extends string>(
-  source: string,
-  translations: MenuTranslations<Field> | undefined,
-  language: MenuLanguage,
-  field: Field,
-): string | undefined {
-  const translation = translations?.[language]?.[field];
-  if (
-    translation === undefined ||
-    source.trim().length === 0 ||
-    translationState(source, translation) !== "current"
-  )
-    return undefined;
-  const text = translation.text.trim();
-  return text.length > 0 ? text : undefined;
 }
 
 function nameTranslations(
@@ -227,10 +249,11 @@ function offerTitle(stock: CommerceStockSnapshot, offerId: string): string {
 
 /**
  * The café entry of a draft item: the product's listed offer in the café
- * sales channel and the variant's active consumption plan at the café. An
- * entry that the published menu already sells keeps its modifier groups, at
- * their latest revisions: a publication is the step that shows a guest a
- * changed group (Plan 108).
+ * sales channel and the variant's active consumption plan at the café. With
+ * `published`, an entry that the published menu already sells keeps its
+ * modifier groups, at their latest revisions: a publication is the step that
+ * shows a guest a changed group (Plan 108). A draft with options passes no
+ * menu, and the plan pins the draft's groups.
  */
 export function cafeMenuEntry(
   stock: CommerceStockSnapshot,
