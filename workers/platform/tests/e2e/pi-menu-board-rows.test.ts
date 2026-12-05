@@ -15,12 +15,13 @@ import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
-  BoardPeer,
   boardIdOf,
+  BoardPeer,
   delivered,
   draftItemId,
   feed,
   installBoardJourney,
+  menuDraftEditArgs,
   menuRevision,
   pairScreen,
   publishBoard,
@@ -205,19 +206,19 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 2:
       return openRouterToolCall(
         "menu_draft_edit",
-        draftEdit({ kind: "add_section", title: "Drinks" }),
+        menuDraftEditArgs({ kind: "add_section", title: "Drinks" }),
         "rw_drinks",
       );
     case 3:
       return openRouterToolCall(
         "menu_draft_edit",
-        draftEdit({ kind: "add_section", title: "Pastries" }),
+        menuDraftEditArgs({ kind: "add_section", title: "Pastries" }),
         "rw_pastries",
       );
     case 4:
       return openRouterToolCall(
         "menu_draft_edit",
-        draftEdit({
+        menuDraftEditArgs({
           kind: "add_item",
           sectionId: sectionIdOf(last, "Drinks"),
           productId: script.products.get(TARO),
@@ -230,7 +231,7 @@ function respond(script: Script, body: Record<string, unknown>): Response {
       draftItemId(last, TARO);
       return openRouterToolCall(
         "menu_draft_edit",
-        draftEdit({
+        menuDraftEditArgs({
           kind: "add_item",
           sectionId: sectionIdOf(last, "Pastries"),
           productId: script.products.get(FINANCIER),
@@ -313,21 +314,6 @@ const SECTION_IDS: { drinks: string; pastries: string } = {
   drinks: "",
   pastries: "",
 };
-
-function draftEdit(
-  fields: Readonly<Record<string, unknown>>,
-): Record<string, unknown> {
-  return {
-    kind: "add_item",
-    itemId: null,
-    sectionId: null,
-    productId: null,
-    title: null,
-    description: null,
-    order: null,
-    ...fields,
-  };
-}
 
 function rowEdit(script: Script, row: string): Record<string, unknown> {
   return {

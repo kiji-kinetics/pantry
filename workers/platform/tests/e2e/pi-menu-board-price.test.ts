@@ -16,8 +16,8 @@ import { isRecord } from "@kiji-kinetics/std";
 import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import {
-  BASE,
   actionState,
+  BASE,
   boardIdOf,
   click,
   delivered,
@@ -25,6 +25,7 @@ import {
   entryOf,
   feed,
   installBoardJourney,
+  menuDraftEditArgs,
   menuRevision,
   offer,
   pairScreen,
@@ -273,15 +274,13 @@ async function respond(
     case 2:
       return openRouterToolCall(
         "menu_draft_edit",
-        {
+        menuDraftEditArgs({
           kind: "add_item",
-          itemId: null,
           sectionId: SECTION,
           productId: script.taroProductId,
           title: ITEM,
           description: "Nutty taro and Assam tea.",
-          order: null,
-        },
+        }),
         "pb_add_item",
       );
     case 3:

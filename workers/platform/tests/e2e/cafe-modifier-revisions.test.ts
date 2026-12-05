@@ -5,10 +5,8 @@
 // Portal then pins the new revision; the next guest pays +¥120, and the first
 // order keeps its price. A second write that names the old revision is
 // refused.
-import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
-  CommerceStorefrontClient,
   type CommerceBuyerMenuV1,
 } from "@kiji-kinetics/commerce-client";
 import type { CounterRegisterSnapshot } from "@kiji-kinetics/control-api";
@@ -18,6 +16,10 @@ import {
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 import { placePickupOrder } from "./cafe-order-support";
+import {
+  catalogSnapshotExpires,
+  guestCafeMenu,
+} from "./cafe-menu-journey-support";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -91,7 +93,7 @@ it(
 
     // 2. No publication yet: a guest and the Register still see +¥100, and
     //    the guest pays it.
-    const before = oatAsGuestSees(await guestMenu(merchantId));
+    const before = oatAsGuestSees(await guestCafeMenu(merchantId));
     expect(before).toEqual({ revision: 1, oat: 100 });
     expect(oatAtRegister(await register(base, staff.session))).toEqual({
       revision: 1,
@@ -162,7 +164,7 @@ it(
     // 4. After the publication, the next guest and the Register see +¥120,
     //    and the guest pays ¥20 more than the first guest.
     await catalogSnapshotExpires();
-    const after = oatAsGuestSees(await guestMenu(merchantId));
+    const after = oatAsGuestSees(await guestCafeMenu(merchantId));
     expect(after).toEqual({ revision: 2, oat: 120 });
     expect(oatAtRegister(await register(base, staff.session))).toEqual({
       revision: 2,
@@ -196,30 +198,6 @@ it(
     };
   },
 );
-
-/** The café menu that a guest's catalog read gives. */
-async function guestMenu(merchantId: string): Promise<CommerceBuyerMenuV1> {
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "http://commerce.test",
-    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-  });
-  const session = await buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
-    schemaVersion: "commerce.create-buyer-session.v1",
-    buyer: { kind: "guest" },
-  });
-  if (!session.ok) throw new Error(JSON.stringify(session.error));
-  const catalog = await buyer.readCatalog(
-    merchantId,
-    CAFE_STOREFRONT_ID,
-    session.value.token,
-  );
-  if (!catalog.ok) throw new Error(JSON.stringify(catalog.error));
-  const menu = catalog.value.menus.find(
-    (candidate) => candidate.menuId === MENU_ID,
-  );
-  if (menu === undefined) throw new Error("The guest sees no café menu");
-  return menu;
-}
 
 /** The milk revision and the oat milk price that a guest sees on the drink. */
 function oatAsGuestSees(menu: CommerceBuyerMenuV1) {
@@ -274,7 +252,3 @@ function orderOatLatte(merchantId: string, key: string) {
   );
 }
 
-/** Commerce serves a buyer catalog from a snapshot for a few seconds. */
-function catalogSnapshotExpires(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 6_000));
-}

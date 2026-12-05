@@ -237,6 +237,21 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   refused. Until the café menu publication pins revision 2, a guest and the Register
   see +¥100 and the guest pays it; after it, the next order costs ¥20 more before tax,
   and the first order keeps its price.
+- `e2e/pi-menu-options.test.ts` is the options journey of Plan 108 phase 2: the owner
+  adds ミルクの種類 with オーツミルク +¥100 and 豆乳 +¥80 to a milk tea in a Japanese menu
+  with English, through the draft socket. Sous Chef translates the names in one
+  `menu_translation_write` call and proposes the publication, whose result names the new
+  prices; the owner approves. An English guest reads "Oat milk" and orders it, and the
+  kitchen screen shows オーツミルク. The owner raises oat milk to ¥120: the publication
+  answer names "¥100 → ¥120", and the next order costs ¥20 more before tax.
+- `e2e/cafe-menu-options-import.test.ts` is the import journey of Plan 108 phase 2: a
+  draft open of a shop whose live menu has no option writes nothing; after the shop gives
+  its milk tea the seeded milk group through the Commerce API, the owner's next open brings
+  the group, linked to the milk tea, in one update, a later open writes nothing, and the
+  next publication keeps the group at the same revision for a guest.
+- `e2e/cafe-menu-journey-support.ts` holds the person's menu draft socket, the saved draft
+  read, the Portal publication, the owner's approval of an agent's proposal and the
+  guest's café menu, which the café menu journeys share.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and

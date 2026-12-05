@@ -26,6 +26,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
+import { menuDraftEditArgs } from "./menu-board-journey-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -90,15 +91,7 @@ it(
       () =>
         openRouterToolCall(
           "menu_draft_edit",
-          {
-            kind: "rename_menu",
-            itemId: null,
-            sectionId: null,
-            productId: null,
-            title: "Secret menu",
-            description: null,
-            order: null,
-          },
+          menuDraftEditArgs({ kind: "rename_menu", title: "Secret menu" }),
           "edit_menu",
         ),
       record("I asked first."),

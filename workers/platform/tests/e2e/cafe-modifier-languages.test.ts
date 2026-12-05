@@ -6,16 +6,15 @@
 // modifier option with two translations in one language.
 import { expect, it } from "vitest";
 import {
-  CommerceStorefrontClient,
   localizeBuyerMenu,
   type CommerceBuyerMenuV1,
 } from "@kiji-kinetics/commerce-client";
 import { parseOrderQueueEntries } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { env } from "cloudflare:workers";
 
 import { placePickupOrder } from "./cafe-order-support";
+import { guestCafeMenu } from "./cafe-menu-journey-support";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -175,7 +174,7 @@ it(
     // 3. A guest reads the menu. In English the group and oat milk have their
     //    English names, and soy milk its Japanese name; in Japanese every
     //    name is the source.
-    const guest = await guestMenu(merchantId);
+    const guest = await guestCafeMenu(merchantId);
     const english = drinkAsShown(localizeBuyerMenu(guest, "en"));
     const japanese = drinkAsShown(localizeBuyerMenu(guest, "ja"));
     expect(english).toEqual({
@@ -233,30 +232,6 @@ it(
     };
   },
 );
-
-/** The café menu that a guest's catalog read gives. */
-async function guestMenu(merchantId: string): Promise<CommerceBuyerMenuV1> {
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "http://commerce.test",
-    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-  });
-  const session = await buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
-    schemaVersion: "commerce.create-buyer-session.v1",
-    buyer: { kind: "guest" },
-  });
-  if (!session.ok) throw new Error(JSON.stringify(session.error));
-  const catalog = await buyer.readCatalog(
-    merchantId,
-    CAFE_STOREFRONT_ID,
-    session.value.token,
-  );
-  if (!catalog.ok) throw new Error(JSON.stringify(catalog.error));
-  const menu = catalog.value.menus.find(
-    (candidate) => candidate.menuId === MENU_ID,
-  );
-  if (menu === undefined) throw new Error("The guest sees no café menu");
-  return menu;
-}
 
 /** The drink as a guest reads it: its name, its group and its options. */
 function drinkAsShown(menu: CommerceBuyerMenuV1) {

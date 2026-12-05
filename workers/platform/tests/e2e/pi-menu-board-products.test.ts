@@ -15,13 +15,14 @@ import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
-  BoardPeer,
   boardIdOf,
+  BoardPeer,
   delivered,
   draftItemId,
   entryOf,
   feed,
   installBoardJourney,
+  menuDraftEditArgs,
   menuRevision,
   pairScreen,
   publishBoard,
@@ -202,11 +203,11 @@ function respond(script: Script, body: Record<string, unknown>): Response {
     case 1:
       return openRouterToolCall("tool_search", { query: "menu_draft_edit", limit: 1 }, "pd_discover_draft");
     case 2:
-      return openRouterToolCall("menu_draft_edit", draftEdit({ kind: "add_section", title: "Drinks" }), "pd_drinks");
+      return openRouterToolCall("menu_draft_edit", menuDraftEditArgs({ kind: "add_section", title: "Drinks" }), "pd_drinks");
     case 3:
       return openRouterToolCall(
         "menu_draft_edit",
-        draftEdit({
+        menuDraftEditArgs({
           kind: "add_item",
           sectionId: sectionIdOf(last, "Drinks"),
           productId: script.products.get(TARO),
@@ -260,10 +261,6 @@ function boardEdit(script: Script, fields: Readonly<Record<string, unknown>>): R
     ...TILE,
     ...fields,
   };
-}
-
-function draftEdit(fields: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return { kind: "add_item", itemId: null, sectionId: null, productId: null, title: null, description: null, order: null, ...fields };
 }
 
 function sectionIdOf(toolText: string, title: string): string {

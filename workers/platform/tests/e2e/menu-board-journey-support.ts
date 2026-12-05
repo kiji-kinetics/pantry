@@ -330,6 +330,32 @@ function member(
   ];
 }
 
+/**
+ * The arguments of a model's menu_draft_edit call. The tool schema is
+ * strict, so a model sends every field; each field that the call does not
+ * give is null.
+ */
+export function menuDraftEditArgs(
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return {
+    kind: "add_item",
+    itemId: null,
+    sectionId: null,
+    productId: null,
+    title: null,
+    description: null,
+    order: null,
+    groupId: null,
+    optionId: null,
+    price: null,
+    minimum: null,
+    maximum: null,
+    groupIds: null,
+    ...fields,
+  };
+}
+
 /** The text that the tool returned, without the model request's wrapper. */
 export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
