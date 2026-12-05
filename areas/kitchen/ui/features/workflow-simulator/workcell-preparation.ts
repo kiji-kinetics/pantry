@@ -1,3 +1,4 @@
+import { runJobActive } from "../production-run/run-job";
 import { readExample } from "./rehearsal-examples.ts";
 import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { BakeryWorkcellPreparation } from "@kiji-kinetics/bakery-model/bakery-surface";
@@ -35,8 +36,7 @@ export function canPrepareWorkcell(state: SimulatorState): boolean {
   const save = state.workspace.runSaves.rehearsal;
   return (
     state.workspace.kind !== "production" &&
-    state.browserJob.kind !== "running" &&
-    state.browserJob.kind !== "loading" &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
     save.kind !== "outcome-unknown" &&

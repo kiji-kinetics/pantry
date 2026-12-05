@@ -1,3 +1,4 @@
+import { runJobActive } from "../production-run/run-job";
 import { HUMAN_CELL_TRANSFER } from "@kiji-kinetics/production-simulation/recipes/bakery/human-cell-transfer";
 import { sameScenarioCopy } from "./workspace-commands.ts";
 import { sameDefinition } from "./production-scenario-api.ts";
@@ -129,10 +130,15 @@ export async function bakerySurfaceContext(
   };
 }
 
+// The wire keeps the name `generation` for the run id of the job. A run that
+// has not yet picked its operation, or that stops, offers no stop command.
 function runningSimulation(state: SimulatorState) {
   const job = state.browserJob;
-  return job.kind === "loading" || job.kind === "running"
-    ? { generation: job.generation, operationId: job.operationId }
+  return (job.kind === "starting" ||
+    job.kind === "running" ||
+    job.kind === "reviewing") &&
+    job.operationId !== null
+    ? { generation: job.runId, operationId: job.operationId }
     : null;
 }
 
@@ -216,8 +222,7 @@ function supportedSurfaceCommands(
     const idle =
       !session.reading &&
       session.rehearsalReview === null &&
-      state.browserJob.kind !== "loading" &&
-      state.browserJob.kind !== "running";
+      !runJobActive(state.browserJob);
     if (session.data.kind === "ready" && session.readOnly.length === 0) {
       const plan = session.data.plan;
       commands.push("set_view");
@@ -264,8 +269,7 @@ function supportedSurfaceCommands(
         session.replacement === null &&
         session.rehearsalReview === null &&
         session.readOnly.length === 0 &&
-        state.browserJob.kind !== "loading" &&
-        state.browserJob.kind !== "running" &&
+        !runJobActive(state.browserJob) &&
         pendingSimulation(session.data.plan, session.data.run) !== null
       )
         commands.push("simulate_workcell");
@@ -452,7 +456,9 @@ function trayContext(root: ProductionWorkcell): BakerySurfaceRehearsalTray {
   };
 }
 
-export function scheduledSession(state: SimulatorState): ScheduledSession | null {
+export function scheduledSession(
+  state: SimulatorState,
+): ScheduledSession | null {
   if (state.workspace.kind !== "production") return null;
   const session = state.workspace.production;
   if (
@@ -474,13 +480,14 @@ export function rehearsalEditable(
     !session.reading &&
     session.rehearsalReview === null &&
     session.pending.kind === "none" &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running"
+    !runJobActive(state.browserJob)
   );
 }
 
 // A financier draft chat may edit or preview: no read, open or save runs.
-export function authorableProduction(state: SimulatorState): ProductionSession | null {
+export function authorableProduction(
+  state: SimulatorState,
+): ProductionSession | null {
   if (state.workspace.kind !== "production") return null;
   const session = state.workspace.production;
   return productionDraftSource(session) !== null &&
@@ -495,7 +502,9 @@ export function authorableProduction(state: SimulatorState): ProductionSession |
 // Applying a preview replaces the run and its native requests, so chat
 // applies one only while the run holds no result, accepted or under review,
 // and no browser job runs.
-export function applicablePreview(state: SimulatorState): ProductionReady | null {
+export function applicablePreview(
+  state: SimulatorState,
+): ProductionReady | null {
   const session = authorableProduction(state);
   if (
     session === null ||
@@ -504,15 +513,16 @@ export function applicablePreview(state: SimulatorState): ProductionReady | null
     session.preview.plan.fingerprint === session.data.plan.fingerprint ||
     session.pending.kind !== "none" ||
     !session.data.plan.operations.every(awaitingEvidence) ||
-    state.browserJob.kind === "loading" ||
-    state.browserJob.kind === "running"
+    runJobActive(state.browserJob)
   )
     return null;
   return session.preview;
 }
 
 // A preview that would replace accepted results; the operator reviews it.
-export function reviewablePreview(state: SimulatorState): ProductionReady | null {
+export function reviewablePreview(
+  state: SimulatorState,
+): ProductionReady | null {
   const session = authorableProduction(state);
   if (
     session === null ||
@@ -556,7 +566,9 @@ function productionDraftView(
 }
 
 // What a production command binds: the draft chat sees, in its copy.
-export function productionDraftMaterial(session: ProductionSession): string | null {
+export function productionDraftMaterial(
+  session: ProductionSession,
+): string | null {
   const view = productionDraftView(session);
   const identity = session.identity;
   return view === null

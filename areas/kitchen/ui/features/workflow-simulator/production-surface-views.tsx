@@ -1,3 +1,4 @@
+import { runJobActive } from "../production-run/run-job";
 import { jobStepLabel } from "../production-run/job-progress";
 import { Select } from "@kiji-kinetics/ui/select";
 import type { FinancierHandoffRecoveryPreset } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
@@ -57,8 +58,11 @@ const SURFACE_TEXT = defineMessages({
     timeline: "Shared resource timeline",
     readOnly: (reasons: string) =>
       `Read-only conversion. ${reasons} To run it, open Details, then Inputs, and start a new rehearsal from it.`,
+    startingMuJoCo: "Starting MuJoCo in this browser.",
     runningMuJoCo: (steps: string) =>
       `Running MuJoCo in this browser${steps}. Each accepted result updates the production run.`,
+    reviewingResult: "Showing the browser result for review.",
+    stoppingMuJoCo: "Stopping the browser run after its current step.",
     runAgain: (message: string) => `${message} Run in browser runs them again.`,
     runIdle:
       "Run in browser executes each native operation when the scheduler dispatches it.",
@@ -140,8 +144,11 @@ const SURFACE_TEXT = defineMessages({
     timeline: "共有資源のタイムライン",
     readOnly: (reasons) =>
       `読み取り専用の変換です。${reasons} 実行するには、「詳細」の「条件」で新しいリハーサルを始めます。`,
+    startingMuJoCo: "このブラウザーで MuJoCo を起動しています。",
     runningMuJoCo: (steps) =>
       `このブラウザーで MuJoCo を実行中${steps}。受け入れた結果ごとに製造の実行を更新します。`,
+    reviewingResult: "ブラウザーの結果を確認用に表示しています。",
+    stoppingMuJoCo: "ブラウザーでの実行を、今のステップの後で止めています。",
     runAgain: (message) =>
       `${message} 「ブラウザーで実行」でもう一度実行します。`,
     runIdle:
@@ -246,10 +253,7 @@ export const productionSurfaceViews = {
   },
 
   executing(this: ProductionWorkspace): boolean {
-    return (
-      this.props.browserJob.kind === "loading" ||
-      this.props.browserJob.kind === "running"
-    );
+    return runJobActive(this.props.browserJob);
   },
 
   browserExecution(this: ProductionWorkspace, data: Ready): React.ReactNode {
@@ -258,17 +262,18 @@ export const productionSurfaceViews = {
       next.kind === "complete" && canRerunProductionInBrowser(data.plan);
     const canRun = next.kind === "execute" || rerun;
     const executing = this.executing();
+    const job = this.props.browserJob;
     const readOnly = this.props.session.readOnly;
     const text = surfaceText();
     let status: string;
     let idle = false;
     if (readOnly.length > 0) status = text.readOnly(readOnly.join(" "));
-    else if (this.props.browserJob.kind === "failed")
-      status = this.props.browserJob.message;
-    else if (executing)
-      status = text.runningMuJoCo(
-        jobStepLabel(this.props.browserJob.steps, portalLanguage()),
-      );
+    else if (job.kind === "failed") status = job.message;
+    else if (job.kind === "starting") status = text.startingMuJoCo;
+    else if (job.kind === "running")
+      status = text.runningMuJoCo(jobStepLabel(job.steps, portalLanguage()));
+    else if (job.kind === "reviewing") status = text.reviewingResult;
+    else if (job.kind === "stopping") status = text.stoppingMuJoCo;
     else if (this.props.browserNotice !== "") status = this.props.browserNotice;
     else if (rerun) status = text.runAgain(next.message);
     else if (next.kind !== "execute") status = next.message;
@@ -280,11 +285,13 @@ export const productionSurfaceViews = {
       <div
         className="production-browser-run"
         aria-label={text.browserExecution}
+        data-run-job={job.kind}
       >
         {executing ? (
           <button
             type="button"
             className="production-primary"
+            disabled={job.kind === "stopping"}
             onClick={this.props.stopSimulation}
           >
             {text.stop}
@@ -520,7 +527,7 @@ export const productionSurfaceViews = {
                   ref={this.fileInput}
                   type="file"
                   accept=".json,application/json"
-                  disabled={this.props.session.reading}
+                  disabled={this.props.session.reading || this.executing()}
                   onChange={this.open.bind(this)}
                 />
               </label>

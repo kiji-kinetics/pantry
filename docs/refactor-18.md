@@ -6,7 +6,9 @@ D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
 done and on `dev` since 2026-12-04, steps 7 and 8 since 2026-12-05, and steps
 9, 15, 17 and 22 since 2026-12-05 ([step 9](evidence/refactor-18/step-9.md),
 [step 17](evidence/refactor-18/step-17.md),
-[step 22](evidence/refactor-18/step-22.md)). They are not released. The
+[step 22](evidence/refactor-18/step-22.md)). Production runs all of these
+steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`). Step
+5B is done ([step 5B](evidence/refactor-18/step-5b.md)) and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -361,7 +363,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 2     | 3    | One host session                                                   | F3                      | 2–3 days  | —           | Done     |
 | 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done     |
 | 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done     |
-| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Proposed |
+| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Done     |
 | 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
@@ -537,6 +539,18 @@ past its limit ends the worker that it waits on: the engine worker, the start
 of one, or the worker of an older appliance bundle. The journey
 `engine-jobs-browser` makes a worker stop answering, and the next job runs on a
 new worker.
+
+As built for 5B (2026-12-05, [evidence](evidence/refactor-18/step-5b.md)):
+`production-run/run-job.ts` holds `RunJob` and `stepRunJob`.
+`BrowserProductionRun` keeps the job beside its engine jobs: Run makes it
+"starting" at once, and the run's own loop ends it, also after a Stop
+("stopping" until the loop leaves its step) and after an agent review. The
+route has no run counter, and a result commits only while the job of its run
+is starting or running. One difference from the plan: the page state still
+holds the job, because the pure checks of the page read it; only the runner's
+listener writes it. While a job holds the page, the file inputs refuse a file
+and a reload asks first. The journey `run-job-browser` holds a rerun in its
+reset: Stop shows at once, and the old code showed Run and no Stop there.
 
 ### Step 6 — The production session as activity and review (F13)
 

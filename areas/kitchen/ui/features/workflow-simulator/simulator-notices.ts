@@ -70,6 +70,7 @@ const NOTICES = defineMessages({
       "Tray A opened from the recording with its result accepted. Clear its results to run it in browser MuJoCo.",
     browserStoppedChanged:
       "Browser simulation stopped because the production run changed. Run in browser executes the new requests.",
+    fileDuringRun: "Stop the browser run before you open a file.",
     saveInterrupted:
       "The save response was interrupted. Resume the same exact copy to reconcile it.",
     copySaved: "The exact scenario copy was saved and verified.",
@@ -145,6 +146,7 @@ const NOTICES = defineMessages({
       "記録から天板Aを開き、その結果を受け入れました。ブラウザの MuJoCo で実行するには、結果を消去してください。",
     browserStoppedChanged:
       "製造の実行が変わったので、ブラウザのシミュレーションを止めました。「ブラウザで実行」で新しい依頼を実行します。",
+    fileDuringRun: "ファイルを開く前に、ブラウザの実行を止めてください。",
     saveInterrupted:
       "保存の応答が途切れました。同じコピーの保存を再開して、結果をそろえてください。",
     copySaved: "シナリオのコピーを保存し、確認しました。",

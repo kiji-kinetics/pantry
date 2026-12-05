@@ -1,3 +1,5 @@
+import { runJobActive } from "../production-run/run-job";
+import { simulatorNotices } from "./simulator-notices";
 import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import * as Views from "./workspace-views";
 // Loads here, as before the split, so that the CSS order stays the same.
@@ -1298,6 +1300,11 @@ export class ProductionWorkspace extends React.Component<
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file === undefined || this.props.session.data.kind !== "ready") return;
+    // A file candidate would race the run's own results (Refactor 18, 5B).
+    if (runJobActive(this.props.browserJob)) {
+      this.update({ notice: simulatorNotices().fileDuringRun });
+      return;
+    }
     const session = this.props.session;
     const generation = ++this.generation;
     this.props.playback.pause();

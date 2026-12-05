@@ -5,6 +5,13 @@ import type {
   JobProgress,
 } from "../production-run/engine-jobs";
 import {
+  IDLE_RUN_JOB,
+  runJobActive,
+  stepRunJob,
+  type RunJob,
+  type RunJobEvent,
+} from "../production-run/run-job";
+import {
   canRerunProductionInBrowser,
   nextProductionExecution,
   type ExecutableProductionOperation,
@@ -60,27 +67,31 @@ function browserText(): (typeof BROWSER_TEXT)["en"] {
 type Physics = Pick<EngineJobs, "execute" | "stop" | "running">;
 type Handlers = Readonly<{
   commit(
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
   ): Promise<boolean>;
   reset?(
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
   ): Promise<boolean>;
-  progress(operationId: string, progress: JobProgress): void;
   finished(message: string): void;
   failed(message: string): void;
-  // Review mode hands one step's checked result back unaccepted.
+  // Review mode hands one step's checked result back unaccepted. The page
+  // then calls `endReview` or `fail` with the run id of the step.
   reviewed?(step: ProductionStepResult): void;
 }>;
 export type ProductionStepResult = Readonly<{
+  runId: number;
   plan: ProductionWorkcells;
   operationId: string;
   outcome: BrowserPhysicsOutcome;
   handoff: BrowserPhysicsOutcome["handoff"];
 }>;
 type Execution = {
+  readonly runId: number;
   plan: ProductionWorkcells;
   layout: ScheduleSpatialLayout | null;
   handlers: Handlers;
@@ -89,35 +100,101 @@ type Execution = {
 
 // The route owns this runner. The runner owns its physics jobs, and its Stop
 // ends only them. The production scheduler chooses each native operation;
-// only committed results survive Stop.
+// only committed results survive Stop. The runner keeps the one `RunJob` of
+// the page (Refactor 18, step 5B): Run makes it "starting" at once, and the
+// run's own loop ends it.
 export class BrowserProductionRun {
+  /** The loop that may still change the run; null after Stop or the end. */
   private active: Execution | null = null;
+  private current: RunJob = IDLE_RUN_JOB;
+  private runs = 0;
+  private readonly listeners = new Set<(job: RunJob) => void>();
   private readonly physics: Physics;
   constructor(physics: Physics) {
     this.physics = physics;
   }
 
+  get job(): RunJob {
+    return this.current;
+  }
+
+  /** A run holds the page, from Run until its loop has ended. */
   get running(): boolean {
-    return this.active !== null;
+    return runJobActive(this.current);
+  }
+
+  /** True while the job of this run holds the page. */
+  holds(runId: number): boolean {
+    return this.running && this.current.runId === runId;
+  }
+
+  /** Hears each change of the job; returns the function that stops it. */
+  subscribe(listener: (job: RunJob) => void): () => void {
+    this.listeners.add(listener);
+    return this.listeners.delete.bind(this.listeners, listener);
   }
 
   // Review mode runs only the named awaited step and does not accept it.
+  // Returns the run id, or null when a job already holds the page.
   start(
     plan: ProductionWorkcells,
     layout: ScheduleSpatialLayout | null,
     handlers: Handlers,
     review: string | null = null,
-  ): void {
-    if (this.running || this.physics.running) return;
-    const execution: Execution = { plan, layout, handlers, review };
+  ): number | null {
+    if (this.running || this.physics.running) return null;
+    const runId = ++this.runs;
+    const execution: Execution = { runId, plan, layout, handlers, review };
     this.active = execution;
+    this.apply({ kind: "start", runId });
     void this.advance(execution);
+    return runId;
   }
 
+  /** Stops the run. A loop that waits on a step ends the job when it leaves. */
   stop(): void {
     if (!this.running) return;
+    const runId = this.current.runId!;
+    const loop = this.active;
     this.active = null;
-    this.physics.stop(this);
+    this.apply({ kind: "stop", runId });
+    if (loop === null) this.apply({ kind: "end", runId });
+    else this.physics.stop(this);
+  }
+
+  /** The page fails the run, for example when workspace access ends. */
+  fail(message: string): void {
+    if (!this.running) return;
+    const runId = this.current.runId!;
+    const loop = this.active;
+    this.active = null;
+    this.apply({ kind: "fail", runId, message });
+    if (loop !== null) this.physics.stop(this);
+  }
+
+  /** The page showed the reviewed result of this run. */
+  endReview(runId: number): void {
+    if (this.current.kind === "reviewing") this.apply({ kind: "end", runId });
+  }
+
+  /** The page replaced the run: a failed job goes away. */
+  clear(): void {
+    this.apply({ kind: "clear" });
+  }
+
+  private apply(event: RunJobEvent): void {
+    const next = stepRunJob(this.current, event);
+    if (next === this.current) return;
+    this.current = next;
+    for (const listener of [...this.listeners]) listener(next);
+  }
+
+  private progress(
+    runId: number,
+    operationId: string,
+    progress: JobProgress,
+  ): void {
+    this.apply({ kind: "progress", runId, operationId, progress });
   }
 
   private async advance(execution: Execution): Promise<void> {
@@ -139,6 +216,7 @@ export class BrowserProductionRun {
           if (this.active !== execution) return;
           if (cleared.kind === "rejected") throw new Error(cleared.message);
           const accepted = await execution.handlers.reset(
+            execution.runId,
             execution.plan,
             cleared.plan,
           );
@@ -151,6 +229,7 @@ export class BrowserProductionRun {
         if (next.kind !== "execute") {
           if (execution.review !== null) throw new Error(next.message);
           this.active = null;
+          this.apply({ kind: "end", runId: execution.runId });
           execution.handlers.finished(
             next.kind === "complete"
               ? browserText().complete(next.message)
@@ -166,7 +245,7 @@ export class BrowserProductionRun {
           this,
           next.task,
           this.prepared.bind(this, execution, operation),
-          execution.handlers.progress.bind(null, operation.id),
+          this.progress.bind(this, execution.runId, operation.id),
         );
         if (this.active !== execution) return;
         // Keep continuation state only where a planned successor consumes it.
@@ -183,7 +262,13 @@ export class BrowserProductionRun {
         if (execution.review !== null) {
           if (accepted.kind === "rejected") throw new Error(accepted.message);
           this.active = null;
+          this.apply({
+            kind: "review",
+            runId: execution.runId,
+            operationId: operation.id,
+          });
           execution.handlers.reviewed?.({
+            runId: execution.runId,
             plan: execution.plan,
             operationId: operation.id,
             outcome,
@@ -200,9 +285,14 @@ export class BrowserProductionRun {
     } catch (error) {
       if (this.active !== execution) return;
       this.active = null;
-      execution.handlers.failed(
-        error instanceof Error ? error.message : browserText().failed,
-      );
+      const message =
+        error instanceof Error ? error.message : browserText().failed;
+      this.apply({ kind: "fail", runId: execution.runId, message });
+      execution.handlers.failed(message);
+    } finally {
+      // A stopped run ends its job only when its loop has left the run.
+      if (this.current.kind === "stopping")
+        this.apply({ kind: "end", runId: execution.runId });
     }
   }
 
@@ -255,6 +345,7 @@ export class BrowserProductionRun {
     if (this.active !== execution) return false;
     if (result.kind === "rejected") throw new Error(result.message);
     const committed = await execution.handlers.commit(
+      execution.runId,
       execution.plan,
       result.plan,
       operationId,

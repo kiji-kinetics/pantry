@@ -1,3 +1,5 @@
+import { runJobActive } from "../production-run/run-job";
+import { simulatorNotices } from "./simulator-notices";
 import { Select } from "@kiji-kinetics/ui/select";
 import type { SceneLife } from "../scene/scene-life";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
@@ -560,7 +562,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
   ): Promise<void> {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
-    if (file === undefined) return;
+    if (file === undefined || this.refusedDuringRun()) return;
     const text =
       file.size > MAX_RUN_FILE_BYTES
         ? Promise.reject(new Error(replayText().fileTooLarge))
@@ -569,7 +571,15 @@ export class PhysicsReplay extends React.Component<Props, State> {
   }
 
   private async loadExample(task: Example): Promise<void> {
+    if (this.refusedDuringRun()) return;
     await this.readFile(readExample(task));
+  }
+
+  /** A file cannot open while the page's browser run holds it (Refactor 18, 5B). */
+  private refusedDuringRun(): boolean {
+    if (!runJobActive(this.props.browserJob)) return false;
+    this.setState({ notice: simulatorNotices().fileDuringRun });
+    return true;
   }
 
   private chooseSpannerRobot(value: string | null): void {
@@ -1221,7 +1231,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
                     ref={this.file}
                     type="file"
                     accept=".json,application/json"
-                    disabled={busy}
+                    disabled={busy || runJobActive(this.props.browserJob)}
                     aria-invalid={error !== ""}
                     aria-describedby="physics-import-error"
                     onChange={this.importFile.bind(this)}

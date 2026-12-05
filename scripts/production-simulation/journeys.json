@@ -1452,6 +1452,23 @@
       }
     },
     {
+      "id": "run-job-browser",
+      "file": "scripts/bakery-robots/verify-run-job-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "browser",
+        "url": "/workflow-preview.html"
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 13.5,
+        "date": "2026-12-05",
+        "commit": "0bbb726b1"
+      }
+    },
+    {
       "id": "rehearsal-presets-browser",
       "file": "scripts/bakery-robots/verify-rehearsal-presets-browser.js",
       "tier": "browser",

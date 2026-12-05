@@ -1,4 +1,8 @@
-import type { JobProgress } from "../production-run/job-progress";
+import {
+  IDLE_RUN_JOB,
+  runJobActive,
+  type RunJob,
+} from "../production-run/run-job";
 import type { SceneLife } from "../scene/scene-life";
 import { simulatorNotices } from "./simulator-notices";
 import type {
@@ -97,7 +101,7 @@ import {
   type RecordingReplayView,
   type ReplayState,
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import type { Variant, StrictUnion } from "@kiji-kinetics/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
 type BakeryWorkspaceIdentity = Readonly<{
@@ -487,34 +491,12 @@ export type SimulatorState = Readonly<{
   view: SimulatorViewState;
   // Browser MuJoCo runs of the open production or rehearsal run.
   workcellNotice: string;
-  browserJob: StrictUnion<
-    | Readonly<{ kind: "idle" }>
-    | Readonly<{
-        kind: "loading" | "running";
-        generation: number;
-        operationId: string;
-        /** The step of the running operation, and its expected length. */
-        steps?: Readonly<{ step: number; planned: number }>;
-      }>
-    | Readonly<{ kind: "failed"; message: string }>
-  >;
+  /**
+   * The job of the page's browser production run. Only the route writes it,
+   * from the runner's job (Refactor 18, step 5B); reducers read it.
+   */
+  browserJob: RunJob;
 }>;
-
-/** The browser job of a production run as one engine job reports it. */
-export function jobState(
-  generation: number,
-  operationId: string,
-  progress: JobProgress,
-): SimulatorState["browserJob"] {
-  return progress.stage === "loading"
-    ? { kind: "loading", generation, operationId }
-    : {
-        kind: "running",
-        generation,
-        operationId,
-        steps: { step: progress.step, planned: progress.planned },
-      };
-}
 
 export type WorkflowInputView = Pick<RunSourceState, "shift" | "variant"> &
   Pick<ReplayState, "time"> &
@@ -712,7 +694,7 @@ export function initialSimulatorState(
     },
     replay: initialPlaybackSession(),
     workcellNotice: "",
-    browserJob: { kind: "idle" },
+    browserJob: IDLE_RUN_JOB,
     scene: { status: "idle" },
     procedureLoad: { kind: "idle" },
     scenario: {
@@ -1216,11 +1198,7 @@ export function applyBakeryWorkspaceAction(
     }
     case "rehearsalEdited": {
       if (state.workspace.kind !== "production") return state;
-      if (
-        state.browserJob.kind === "loading" ||
-        state.browserJob.kind === "running"
-      )
-        return state;
+      if (runJobActive(state.browserJob)) return state;
       const session = state.workspace.production;
       if (
         session.procedure !== "rehearsal" ||
@@ -2455,8 +2433,7 @@ export function canOpenWorkspaceRun(state: SimulatorState): boolean {
     session.pending.kind !== "recording" &&
     session.rehearsalReview === null &&
     session.replacement === null &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     state.workspace.scenarioSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
@@ -2475,8 +2452,7 @@ export function canReviewRehearsal(state: SimulatorState): boolean {
     session.readOnly.length === 0 &&
     !session.reading &&
     session.pending.kind === "none" &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
     save.kind !== "outcome-unknown" &&
@@ -2495,8 +2471,7 @@ export function canReplaceProduction(state: SimulatorState): boolean {
     !session.reading &&
     !session.openingDefinition &&
     !session.savingDefinition &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     state.workspace.scenarioSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
@@ -2510,11 +2485,8 @@ export function applySimulatorBrowserStop(
   state: SimulatorState,
 ): SimulatorState {
   const message = wasRunning ? simulatorNotices().browserStopped : "";
-  const stopped: SimulatorState = {
-    ...state,
-    browserJob: { kind: "idle" },
-    workcellNotice: message,
-  };
+  // The runner moves the job; the page only says that the run stopped.
+  const stopped: SimulatorState = { ...state, workcellNotice: message };
   return wasRunning && state.workspace.kind === "production"
     ? applyBakeryWorkspaceAction(
         { kind: "productionSessionChanged", patch: { notice: message } },

@@ -57,7 +57,7 @@ void savedWithDraftId;
 
 const runningBrowserJob: SimulatorState["browserJob"] = {
   kind: "running",
-  generation: 3,
+  runId: 3,
   operationId: "batch:A:native:1",
 };
 // @ts-expect-error A stopped job carries no execution identity.
@@ -65,7 +65,7 @@ const idleWithExecution: SimulatorState["browserJob"] = {
   ...runningBrowserJob,
   kind: "idle",
 };
-// @ts-expect-error A running job must identify its exact execution generation.
+// @ts-expect-error A running job must identify its exact run.
 const runningWithoutGeneration: SimulatorState["browserJob"] = {
   kind: "running",
   operationId: "batch:A:native:1",

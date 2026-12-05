@@ -1,3 +1,4 @@
+import { runJobActive } from "../production-run/run-job";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   HUMAN_CELL_TRANSFER,
@@ -603,8 +604,7 @@ export const productionRehearsalAuthoring = {
       this.props.session.reading ||
       this.props.session.readOnly.length > 0 ||
       this.props.session.rehearsalReview !== null ||
-      this.props.browserJob.kind === "running" ||
-      this.props.browserJob.kind === "loading"
+      runJobActive(this.props.browserJob)
     );
   },
 
@@ -1081,10 +1081,7 @@ export const productionRehearsalAuthoring = {
     });
   },
 
-  baselineComparison(
-    this: ProductionWorkspace,
-    data: Ready,
-  ): React.ReactNode {
+  baselineComparison(this: ProductionWorkspace, data: Ready): React.ReactNode {
     const run = this.props.session.preview?.run ?? data.run;
     const baseline = this.props.session.baseline;
     const current = summarizeRun(run);

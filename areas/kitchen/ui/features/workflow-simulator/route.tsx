@@ -63,7 +63,8 @@ import type {
   BakerySurfaceEffectV1,
   ExecutableBakerySurfaceEffectV1,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
-import { EngineJobs, type JobProgress } from "../production-run/engine-jobs";
+import { EngineJobs } from "../production-run/engine-jobs";
+import { runJobActive, type RunJob } from "../production-run/run-job";
 import {
   recordingReplayView,
   workflowReplay,
@@ -129,7 +130,6 @@ import {
   applySimulatorWorkspaceAction,
   defaultViewPreferences,
   initialSimulatorState,
-  jobState,
   normalRun,
   overviewShown,
   simulatorShellView,
@@ -276,6 +276,12 @@ function rehearsedRecording(
     : state;
 }
 
+/** Asks the browser to confirm a reload or a close while a run holds the page. */
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  event.returnValue = "";
+}
+
 class WorkflowSimulator extends React.Component<ViewProps, State> {
   static contextType = UserPreferencesContext;
   declare context: React.ContextType<typeof UserPreferencesContext>;
@@ -299,7 +305,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private readonly browserProduction = new BrowserProductionRun(
     this.browserPhysics,
   );
-  private browserRunGeneration = 0;
+  private unsubscribeRunJob: (() => void) | null = null;
   private surfaceSimulation: SurfaceSimulation | null = null;
   private readonly cancelledSurfaceEffects = new Map<string, number>();
   private scenarioSaveInFlight: string | null = null;
@@ -381,6 +387,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.syncViewPreferences();
     void this.context?.load("kitchen");
     this.mounted = true;
+    this.unsubscribeRunJob = this.browserProduction.subscribe(
+      this.runJobChanged.bind(this),
+    );
     this.floorJobs.reopen();
     this.playback.synced();
     this.unsubscribeTime = this.playback.time.subscribe(
@@ -474,6 +483,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.attachedFile = null;
     this.attachmentGeneration++;
     this.stopBrowserPhysics();
+    this.unsubscribeRunJob?.();
+    this.unsubscribeRunJob = null;
+    window.removeEventListener("beforeunload", warnBeforeUnload);
     this.browserPhysics.dispose();
     this.generation++;
     this.stopFrame();
@@ -907,42 +919,46 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     resolve: (result: BakerySurfaceCommandResultV1) => void,
   ): void {
     this.surfaceSimulation = { command, effect, resolve };
-    const generation = ++this.browserRunGeneration;
-    this.browserProduction.start(
+    const runId = this.browserProduction.start(
       plan,
       this.state.run.layout,
       {
-        commit: this.commitBrowserProductionRun.bind(this, generation),
-        progress: this.browserProgress.bind(this, generation),
+        commit: this.commitBrowserProductionRun.bind(this),
         finished: this.browserRunFinished.bind(this),
         failed: this.scheduledSimulationFailed.bind(this),
-        reviewed: this.scheduledSimulationReviewed.bind(this, generation),
+        reviewed: this.scheduledSimulationReviewed.bind(this),
       },
       command.operationId,
     );
+    if (runId === null)
+      this.finishSurfaceSimulation(
+        this.simulationRejected(
+          "unsupported_command",
+          "A browser simulation is already running.",
+        ),
+      );
   }
   private scheduledSimulationFailed(message: string): void {
-    if (this.mounted)
-      this.setState({
-        browserJob: { kind: "failed", message },
-        workcellNotice: message,
-      });
+    if (this.mounted) this.setState({ workcellNotice: message });
     this.finishSurfaceSimulation(
       this.simulationRejected("simulation_failed", message),
     );
   }
+  // The job stays "reviewing" until the page shows the result; each way out
+  // ends the review or fails the job.
   private async scheduledSimulationReviewed(
-    generation: number,
     step: ProductionStepResult,
   ): Promise<void> {
     const pending = this.surfaceSimulation;
     if (
       pending === null ||
       pending.command.schemaVersion !== 2 ||
-      generation !== this.browserRunGeneration ||
-      !(await this.verifySurfaceSimulationAccess())
-    )
+      !this.browserProduction.holds(step.runId)
+    ) {
+      this.browserProduction.endReview(step.runId);
       return;
+    }
+    if (!(await this.verifySurfaceSimulationAccess())) return;
     const workspace = this.state.workspace;
     if (
       !this.mounted ||
@@ -952,6 +968,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       workspace.production.pending.kind !== "none" ||
       workspace.production.rehearsalReview !== null
     ) {
+      this.browserProduction.endReview(step.runId);
       this.finishSurfaceSimulation(
         this.simulationRejected(
           "stale_surface",
@@ -981,6 +998,15 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private async scheduledCandidateShown(
     step: ProductionStepResult,
   ): Promise<void> {
+    try {
+      await this.showScheduledCandidate(step);
+    } finally {
+      this.browserProduction.endReview(step.runId);
+    }
+  }
+  private async showScheduledCandidate(
+    step: ProductionStepResult,
+  ): Promise<void> {
     const pending = this.surfaceSimulation;
     if (pending === null || pending.command.schemaVersion !== 2) return;
     try {
@@ -1003,7 +1029,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         return;
       }
       this.setState({
-        browserJob: { kind: "idle" },
         workcellNotice: `Browser simulation complete in ${(step.outcome.elapsedMs / 1000).toFixed(1)} s. Review the result before accepting it.`,
       });
       this.finishSurfaceSimulation({
@@ -1058,11 +1083,8 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     if (authorized) return true;
     const message =
       "Workspace access could not be verified. The simulation result was not applied. Check your connection and workspace access before trying again.";
-    if (this.mounted)
-      this.setState({
-        browserJob: { kind: "failed", message },
-        workcellNotice: message,
-      });
+    this.browserProduction.fail(message);
+    if (this.mounted) this.setState({ workcellNotice: message });
     this.finishSurfaceSimulation(
       this.simulationRejected("stale_surface", message),
     );
@@ -2323,7 +2345,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   private productionRunReplaced(): void {
     const running = this.browserProduction.running;
     if (running) {
-      this.browserRunGeneration++;
       this.browserProduction.stop();
       this.finishSurfaceSimulation(
         this.simulationRejected(
@@ -2332,14 +2353,9 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
         ),
       );
     }
-    if (
-      this.mounted &&
-      (running ||
-        this.state.browserJob.kind !== "idle" ||
-        this.state.workcellNotice !== "")
-    )
+    this.browserProduction.clear();
+    if (this.mounted && (running || this.state.workcellNotice !== ""))
       this.setState({
-        browserJob: { kind: "idle" },
         workcellNotice: running ? simulatorNotices().browserStoppedChanged : "",
       });
   }
@@ -2356,21 +2372,29 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     )
       return;
     if (this.browserProduction.running || this.browserPhysics.running) return;
-    const generation = ++this.browserRunGeneration;
     this.browserProduction.start(
       workspace.production.data.plan,
       this.state.run.layout,
       {
-        commit: this.commitBrowserProductionRun.bind(this, generation),
-        reset: this.resetBrowserProductionRun.bind(this, generation),
-        progress: this.browserProgress.bind(this, generation),
+        commit: this.commitBrowserProductionRun.bind(this),
+        reset: this.resetBrowserProductionRun.bind(this),
         finished: this.browserRunFinished.bind(this),
         failed: this.browserFailed.bind(this),
       },
     );
   }
+  /** True while this run may change the production run: not after Stop. */
+  private runCommits(runId: number, operationId: string | null): boolean {
+    const job = this.browserProduction.job;
+    return (
+      this.mounted &&
+      (job.kind === "starting" || job.kind === "running") &&
+      job.runId === runId &&
+      (operationId === null || job.operationId === operationId)
+    );
+  }
   private resetBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
   ): Promise<boolean> {
@@ -2378,9 +2402,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     return new Promise((resolve) => {
       this.setState(
         (state) =>
-          !this.mounted ||
-          generation !== this.browserRunGeneration ||
-          !this.browserProduction.running
+          !this.runCommits(runId, null)
             ? state
             : applyBakeryWorkspaceAction(
                 { kind: "productionBrowserReset", previous, next },
@@ -2391,7 +2413,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     });
   }
   private async commitBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
@@ -2401,7 +2423,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     return new Promise(
       this.applyBrowserProductionRun.bind(
         this,
-        generation,
+        runId,
         previous,
         next,
         operationId,
@@ -2409,7 +2431,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     );
   }
   private applyBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
@@ -2418,7 +2440,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.setState(
       this.updateBrowserProductionRun.bind(
         this,
-        generation,
+        runId,
         previous,
         next,
         operationId,
@@ -2427,22 +2449,13 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     );
   }
   private updateBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
     state: State,
   ): State {
-    const job = state.browserJob;
-    if (
-      !this.mounted ||
-      generation !== this.browserRunGeneration ||
-      (job.kind !== "loading" && job.kind !== "running") ||
-      job.generation !== generation ||
-      job.operationId !== operationId ||
-      !this.browserProduction.running
-    )
-      return state;
+    if (!this.runCommits(runId, operationId)) return state;
     return applyBakeryWorkspaceAction(
       { kind: "productionBrowserCommitted", previous, next, operationId },
       state,
@@ -2460,35 +2473,22 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     );
   }
   private browserRunFinished(message: string): void {
-    if (this.mounted)
-      this.setState({ browserJob: { kind: "idle" }, workcellNotice: message });
+    if (this.mounted) this.setState({ workcellNotice: message });
+  }
+  // The page shows the job of its runner; nothing else writes `browserJob`.
+  // A reload during a run would lose the steps that it has not committed.
+  private runJobChanged(job: RunJob): void {
+    if (runJobActive(job))
+      window.addEventListener("beforeunload", warnBeforeUnload);
+    else window.removeEventListener("beforeunload", warnBeforeUnload);
+    if (this.mounted) this.setState({ browserJob: job });
   }
   private finishSurfaceSimulation(result: BakerySurfaceCommandResultV1): void {
     const pending = this.surfaceSimulation;
     this.surfaceSimulation = null;
     pending?.resolve(result);
   }
-  private browserProgress(
-    generation: number,
-    operationId: string,
-    progress: JobProgress,
-  ): void {
-    const job = jobState(generation, operationId, progress);
-    if (this.mounted)
-      this.setState(this.updateBrowserProgress.bind(this, generation, job));
-  }
-  private updateBrowserProgress(
-    generation: number,
-    browserJob: State["browserJob"],
-    state: State,
-  ): State | null {
-    return this.mounted && generation === this.browserRunGeneration
-      ? { ...state, browserJob }
-      : null;
-  }
   private browserFailed(message: string): void {
-    if (this.mounted)
-      this.setState({ browserJob: { kind: "failed", message } });
     this.finishSurfaceSimulation(
       this.simulationRejected("simulation_failed", message),
     );
@@ -2496,7 +2496,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   // Stops the page's browser production run. The job of another view, such
   // as the robot comparison, belongs to that view (Refactor 18, step 5A).
   private stopBrowserPhysics(): void {
-    this.browserRunGeneration++;
     const wasRunning = this.browserProduction.running;
     this.browserProduction.stop();
     if (this.mounted)

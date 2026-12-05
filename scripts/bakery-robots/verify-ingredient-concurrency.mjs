@@ -89,9 +89,9 @@ const reviewed = applyBakeryWorkspaceAction(
 );
 assert.equal(reviewed.workspace.production.rehearsalReview, fresh.review);
 // A real job transition can arrive while an asynchronous editor is preparing.
-for (const kind of ["loading", "running"]) {
+for (const kind of ["starting", "running"]) {
   const busy = structuredClone(state);
-  busy.browserJob = { kind, generation: 1, operationId: "batch:A:native:1" };
+  busy.browserJob = { kind, runId: 1, operationId: "batch:A:native:1" };
   const edit = await prepareRehearsalEdit(busy.workspace.production.data.plan, {
     kind: "ingredients",
     batchId: "A",
