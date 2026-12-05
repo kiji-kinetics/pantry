@@ -1,4 +1,5 @@
 import { floorPlanWorkspace } from "../floor-plan-workspace";
+import { applyFloorPlanCommand } from "../floor-plan-commands";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import React from "react";
 import {
@@ -229,7 +230,8 @@ export function SceneViewControls(props: Props): React.ReactNode {
                 id,
                 label: BAKERY_FLOOR_PLANS[id].shortLabel,
                 description: BAKERY_FLOOR_PLANS[id].location,
-                onSelect: () => floorPlanWorkspace.setActivePlan(id),
+                onSelect: () =>
+                  applyFloorPlanCommand({ kind: "select", floorPlan: id }),
               })),
             },
             {
@@ -252,7 +254,10 @@ export function SceneViewControls(props: Props): React.ReactNode {
                   description: messages.resetHint,
                   icon: <RotateCcw size={15} />,
                   onSelect: () =>
-                    floorPlanWorkspace.resetPlacements(floorPlanId),
+                    applyFloorPlanCommand({
+                      kind: "reset",
+                      action: "reset_appliances",
+                    }),
                 },
               ],
             },

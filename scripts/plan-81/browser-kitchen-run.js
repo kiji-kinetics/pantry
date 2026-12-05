@@ -577,9 +577,7 @@ async (page) => {
       await this.ask(FLOOR_PLAN);
       await this.answer(FLOOR_PLAN_ANSWER, 120_000);
       await this.capture("08b-floor-plan-2d-kinshicho");
-      await page
-        .getByRole("button", { name: "3D view", exact: true })
-        .click();
+      await page.getByRole("button", { name: "3D view", exact: true }).click();
       this.check(
         "The room switcher shows Kinshicho 6992842011",
         await page
@@ -741,11 +739,14 @@ async (page) => {
             `${WORKER}/v1/control/organisations/${this.fixtures.organisationId}/chat/surface-effects?${effectsQuery}`,
           )
           .then((res) => res.json());
+        // An operator may read the effects of their own browser (FND-05);
+        // the refused request left none for the member or the owner.
         this.check(
           "A non-admin member stays refused and the room stays Asakusabashi",
           canvasAnswered &&
-            memberEffectsResponse.status() === 404 &&
-            memberEffects?.error === "organisation_role_insufficient" &&
+            memberEffectsResponse.status() === 200 &&
+            Array.isArray(memberEffects?.effects) &&
+            memberEffects.effects.length === 0 &&
             Array.isArray(ownerEffects.effects) &&
             ownerEffects.effects.length === 0 &&
             (await memberPage

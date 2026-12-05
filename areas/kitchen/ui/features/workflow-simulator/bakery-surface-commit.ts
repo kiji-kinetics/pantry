@@ -18,15 +18,11 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   BakerySurfaceCommandOrigin,
   BakerySurfaceCommandTransition,
+  CommittedBakerySurfaceCommand,
   PreparedBakerySurfaceCommand,
 } from "./bakery-surface-command-types.ts";
 import {
-  equipmentAngleRejected,
-  equipmentMoveRejected,
-  equipmentRotationRejected,
-  floorPlanResetRejected,
   matchingProposal,
-  openingToggleRejected,
   scenarioSaveSourceKey,
   staleSurface,
 } from "./bakery-surface-prepare.ts";
@@ -39,19 +35,13 @@ import {
   rehearsalSaveSource,
   rejectedCommand,
   scheduledSession,
-  shiftLayout,
   shiftSelection,
   simulationMatches,
 } from "./bakery-surface-reads.ts";
 
 export function commitBakerySurfaceCommand(
   state: SimulatorState,
-  prepared: Exclude<
-    PreparedBakerySurfaceCommand,
-    {
-      kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection";
-    }
-  >,
+  prepared: CommittedBakerySurfaceCommand,
   origin: BakerySurfaceCommandOrigin,
 ): BakerySurfaceCommandTransition {
   const stale = staleSurface(state, prepared.command);
@@ -412,84 +402,6 @@ export function commitBakerySurfaceCommand(
         compared,
       ),
     };
-  }
-  if (prepared.kind === "equipment_rotation") {
-    const layout = shiftLayout();
-    const rejected =
-      layout?.floorPlan === prepared.floorPlan
-        ? equipmentRotationRejected(prepared.command, layout)
-        : rejectedCommand(
-            prepared.command.kind,
-            "stale_surface",
-            "The floor plan changed before the equipment could turn.",
-          );
-    return rejected ?? { kind: "applied", state };
-  }
-  if (prepared.kind === "equipment_move") {
-    const layout = shiftLayout();
-    const rejected =
-      layout?.floorPlan === prepared.floorPlan
-        ? equipmentMoveRejected(prepared.command, layout)
-        : rejectedCommand(
-            prepared.command.kind,
-            "stale_surface",
-            "The floor plan changed before the equipment could move.",
-          );
-    return rejected ?? { kind: "applied", state };
-  }
-  if (prepared.kind === "opening_toggle") {
-    const layout = shiftLayout();
-    const rejected =
-      layout?.floorPlan === prepared.floorPlan
-        ? openingToggleRejected(prepared.command, layout)
-        : rejectedCommand(
-            prepared.command.kind,
-            "stale_surface",
-            "The floor plan changed before the opening could toggle.",
-          );
-    return rejected ?? { kind: "applied", state };
-  }
-  if (prepared.kind === "floor_plan_select") {
-    return shiftLayout() === null
-      ? rejectedCommand(
-          prepared.command.kind,
-          "unsupported_command",
-          "The floor plan is not open.",
-        )
-      : { kind: "applied", state };
-  }
-  if (prepared.kind === "equipment_angle") {
-    const layout = shiftLayout();
-    const rejected =
-      layout?.floorPlan === prepared.floorPlan
-        ? equipmentAngleRejected(prepared.command, layout)
-        : rejectedCommand(
-            prepared.command.kind,
-            "stale_surface",
-            "The floor plan changed before the equipment angle could be set.",
-          );
-    return rejected ?? { kind: "applied", state };
-  }
-  if (prepared.kind === "interior_configure") {
-    return shiftLayout() === null
-      ? rejectedCommand(
-          prepared.command.kind,
-          "unsupported_command",
-          "The floor plan is not open.",
-        )
-      : { kind: "applied", state };
-  }
-  if (prepared.kind === "floor_plan_reset") {
-    const layout = shiftLayout();
-    const rejected =
-      layout?.floorPlan === prepared.floorPlan
-        ? floorPlanResetRejected(prepared.command, layout)
-        : rejectedCommand(
-            prepared.command.kind,
-            "stale_surface",
-            "The floor plan changed before the reset could run.",
-          );
-    return rejected ?? { kind: "applied", state };
   }
   if (prepared.kind === "shift_run") {
     if (

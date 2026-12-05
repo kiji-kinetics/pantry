@@ -337,3 +337,30 @@ export type ScheduledSession = ProductionSession &
   }>;
 
 export type ProductionDraftView = Omit<BakerySurfaceProductionDraft, "digest">;
+
+/** The floor-plan commands; `floor-plan-commands.ts` runs them. */
+export type FloorPlanSurfaceCommand = Extract<
+  PreparedBakerySurfaceCommand,
+  Readonly<{
+    kind:
+      | "equipment_rotation"
+      | "equipment_angle"
+      | "equipment_move"
+      | "opening_toggle"
+      | "floor_plan_select"
+      | "interior_configure"
+      | "floor_plan_reset";
+  }>
+>;
+
+/**
+ * A prepared command that the page state commits: not a read, and not a
+ * floor-plan command, which answers only after the floor plan changed.
+ */
+export type CommittedBakerySurfaceCommand = Exclude<
+  PreparedBakerySurfaceCommand,
+  | FloorPlanSurfaceCommand
+  | Readonly<{
+      kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection";
+    }>
+>;

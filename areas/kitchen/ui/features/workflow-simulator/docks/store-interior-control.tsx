@@ -1,4 +1,5 @@
-import { floorPlanWorkspace } from "../floor-plan-workspace";
+import type { BakeryStoreInteriorAction } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { applyFloorPlanCommand } from "../floor-plan-commands";
 import React from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Armchair, Check, RotateCcw } from "lucide-react";
@@ -10,11 +11,9 @@ import {
   STORE_INTERIOR_PRESET_ORDER,
   WALL_HEIGHT_CHOICES,
   WALL_MATERIAL_CHOICES,
-  applyStoreInteriorPreset,
   getStoreInteriorDesign,
   interiorText,
   subscribeStoreInteriorDesign,
-  updateStoreInteriorDesign,
   type FixtureFinishId,
   type FloorMaterialId,
   type InteriorChoice,
@@ -146,7 +145,9 @@ export function StoreInteriorDesignControl(
                 <DropdownMenu.RadioItem
                   key={presetId}
                   value={presetId}
-                  onSelect={() => applyStoreInteriorPreset(presetId)}
+                  onSelect={() =>
+                    interior({ kind: "apply_preset", preset: presetId })
+                  }
                 >
                   <span className="workflow-speed-indicator">
                     <DropdownMenu.ItemIndicator>
@@ -170,7 +171,7 @@ export function StoreInteriorDesignControl(
             {FLOOR_MATERIAL_CHOICES.map((choice) =>
               renderChoiceItem(
                 (floorMaterial: FloorMaterialId) =>
-                  updateStoreInteriorDesign({ floorMaterial }),
+                  interior({ kind: "set_floor_material", floorMaterial }),
                 choice,
               ),
             )}
@@ -184,7 +185,7 @@ export function StoreInteriorDesignControl(
             {WALL_MATERIAL_CHOICES.map((choice) =>
               renderChoiceItem(
                 (wallMaterial: WallMaterialId) =>
-                  updateStoreInteriorDesign({ wallMaterial }),
+                  interior({ kind: "set_wall_material", wallMaterial }),
                 choice,
               ),
             )}
@@ -198,7 +199,7 @@ export function StoreInteriorDesignControl(
             {FIXTURE_FINISH_CHOICES.map((choice) =>
               renderChoiceItem(
                 (fixtureFinish: FixtureFinishId) =>
-                  updateStoreInteriorDesign({ fixtureFinish }),
+                  interior({ kind: "set_fixture_finish", fixtureFinish }),
                 choice,
               ),
             )}
@@ -212,7 +213,7 @@ export function StoreInteriorDesignControl(
             {LIGHTING_STYLE_CHOICES.map((choice) =>
               renderChoiceItem(
                 (lightingStyle: LightingStyleId) =>
-                  updateStoreInteriorDesign({ lightingStyle }),
+                  interior({ kind: "set_lighting_style", lightingStyle }),
                 choice,
               ),
             )}
@@ -226,7 +227,7 @@ export function StoreInteriorDesignControl(
             {WALL_HEIGHT_CHOICES.map((choice) =>
               renderChoiceItem(
                 (wallHeightMode: WallHeightMode) =>
-                  updateStoreInteriorDesign({ wallHeightMode }),
+                  interior({ kind: "set_wall_height", wallHeightMode }),
                 choice,
               ),
             )}
@@ -236,7 +237,8 @@ export function StoreInteriorDesignControl(
           <DropdownMenu.CheckboxItem
             checked={design.showFurnishings}
             onCheckedChange={(checked) =>
-              updateStoreInteriorDesign({
+              interior({
+                kind: "set_furnishings",
                 showFurnishings: Boolean(checked),
               })
             }
@@ -253,9 +255,10 @@ export function StoreInteriorDesignControl(
           </DropdownMenu.CheckboxItem>
           <DropdownMenu.Item
             onSelect={() =>
-              floorPlanWorkspace.resetPlacements(
-                floorPlanWorkspace.getActivePlan(),
-              )
+              applyFloorPlanCommand({
+                kind: "reset",
+                action: "reset_appliances",
+              })
             }
           >
             <span className="workflow-speed-indicator">
@@ -270,4 +273,9 @@ export function StoreInteriorDesignControl(
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
+}
+
+// The person and the agent change the interior through one command.
+function interior(action: BakeryStoreInteriorAction): void {
+  applyFloorPlanCommand({ kind: "interior", action });
 }

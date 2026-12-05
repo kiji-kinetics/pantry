@@ -11,7 +11,9 @@ steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and
 step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
 ([step 6](evidence/refactor-18/step-6.md),
-[step 14](evidence/refactor-18/step-14.md)) and not released. The
+[step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is in
+progress ([step 10](evidence/refactor-18/step-10.md)): 10a, the agent executor
+and the floor-plan command, is done and not released. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -371,7 +373,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
-| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Proposed |
+| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Started  |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
@@ -676,6 +678,16 @@ forwarders and the functions of F48 do not wait.
 
 Done when: the undo journey, the floor plan journeys and the chat journeys pass.
 `route.tsx` is below 2,200 lines, and the ratchet is updated.
+
+As built for 10a (2026-12-06, [evidence](evidence/refactor-18/step-10.md)): the
+agent executor is `surface-executor.ts`, and the route gives it a host object.
+`floor-plan-commands.ts` is the one floor-plan command function for the person
+and the agent; the reducer no longer answers for a floor-plan command.
+`route.tsx` has 2,117 lines and no file is over 3,000, so the ratchet needs no
+entry. The step also fixes a fault that step 22 added: a floor-plan command of
+the agent answered before the engine job that moves the epoch, so the server
+refused each receipt and the chat showed an unknown outcome after 20 s. The
+executor now answers after the job.
 
 ### Step 11 — Rust, release 1: typed phases and removals (F7, F10, F11, F46, F47)
 
