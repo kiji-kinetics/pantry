@@ -3,7 +3,8 @@
 Status: proposed on 4 December 2026, measured on `origin/dev` `d8a2b01cd`. The owner
 approved the defaults of D1–D5 and phase 1 on 5 December 2026. Phase 1 is built on the
 branch `plan-106-sellout-demand`; it is not released. "As built" below gives each change
-from this design.
+from this design. On 5 December 2026 the owner's mock of the bake plan added D6–D10 to
+phase 2.
 
 Owner: Kitchen (the Bakes page, the levels and the report), Café (the ask on the
 Register) and Commerce (the records in the engine).
@@ -166,7 +167,38 @@ For each counted product with a level, and each day of the week, the rule reads 
   and the product did not sell out. The step is the middle value of the leftovers,
   rounded down to whole trays.
 - Each step is at least one tray and at most 20% of the level. If no rule fits, Pantry
-  makes no suggestion.
+  makes no suggestion. A level of 36 rises to 43, not to the estimate of 54; the next
+  step comes only if 43 also sells out.
+
+**The curve of the product (D6).** Phase 1 counts the lost pieces with the shop's curve
+of all orders. Phase 2 uses the product's own curve when the product has at least 2 of
+the last 8 same weekdays with no sell-out and at least 20 pieces sold on those days. A
+day with a sell-out cannot give the shape of the demand, so only those days count.
+Otherwise the rule uses the shop's curve. The reason line names the curve that it used.
+
+**Shelf life and the target sell-out (D9).** Pantry has no shelf-life field, but each lot
+has its receipt and its expiry. The shelf life of a counted product is the middle value
+of (expiry − receipt) of its lots of the last 8 weeks. A product whose lots have no
+expiry keeps 1 day.
+
+- A product that keeps 1 day: a sell-out in the last 60 minutes of the menu's serving
+  hours is on target. It is not a reason to raise, and the row says "on target".
+- A product that keeps 2 days or more: a leftover sells the next day, so the target is
+  no sell-out. Each sell-out is a reason to raise. The lower rule counts only the pieces
+  that leave as waste when a lot expires, not the pieces left at close.
+
+**The decide-by time (D8).** Some products are made the day before: croissant dough is
+laminated in the evening. A level gets an optional decide-by time and a day (the same
+day or the day before). The suggestion for a day then shows "Decide by 16:00 today" on
+the day before, and an Accept after that time changes the next same weekday. Without a
+time, a suggestion has no deadline line.
+
+**The paid-off line (D7).** After a person accepts a step, the page compares each later
+same weekday with the old level: the pieces sold above the old level × the margin of one
+piece. For example: "Last Saturday you accepted 30 → 36 croissants. They sold out at
+11:20, not 09:55: +¥1,560. Since 1 November: +¥14,300." A busy day also sells more, so
+the line says "about". It reads the level receipts and the sales, and it writes
+nothing.
 
 This is the newsvendor rule in its simplest form. One more piece pays when the chance to
 sell it is higher than its cost share. It is not a forecast model. Pantry computes the
@@ -193,10 +225,17 @@ suggestion's reason in the receipt.
   A product with nothing left has no row.
 - **Bakes page, Last 7 days.** One table: product, sell-outs (the days and times), asks,
   lost profit, left over and waste. Above the table there is one line: "Lost profit
-  ¥12,400 · Waste ¥3,100". The yen columns follow the read rule of Costs & margins. A
-  person without that right sees pieces only.
-- **Phase 2:** each suggestion is a row above the levels, with **Accept** and
-  **Dismiss**. A dismissed suggestion comes back only after 4 more weeks of data.
+  ¥12,400 · Waste ¥3,100". Every member sees the yen columns (see "As built").
+- **Phase 2, the bake plan.** One list for the next day, one row for each product with a
+  level: the last 4 same weekdays as one short state ("Sold out 11:20 · 4 of 4",
+  "6 left over a day", "Sold out 17:20 · on target"), the level → the suggested level,
+  and **Accept** or **Keep**. One line above the list gives the lost margin and the waste
+  of the last 4 weeks, in the same size as the text, with no large number tiles. The
+  decide-by line and the paid-off line sit above and below the list. A tap on a row opens
+  the reason in a side drawer: the reason lines and a chart of the pieces sold, the
+  demand on a day with no sell-out, the pieces baked and the suggested level. **Accept
+  all** accepts only the rows on the screen, with one receipt for each row, so D1 holds.
+  A dismissed suggestion comes back only after 4 more weeks of data.
 
 ### The agent
 
@@ -264,8 +303,10 @@ read, not a message.
    cost: 3 to 4 days.
 2. **Suggest.** The level for each day of the week (regional D1 change with its patch
    script, `pnpm lint:d1-patch`), the rule, Accept and Dismiss, and `weekday` on the
-   level proposal tool. Rough cost: 2 to 3 days. Start it after phase 1 has run in a
-   shop for 4 weeks, so that the rule meets real data.
+   level proposal tool; the curve of the product, shelf life and the target sell-out,
+   the decide-by time, the paid-off line and the reason drawer (D6–D9). Rough cost: 4.5
+   to 5.5 days. Start it after phase 1 has run in a shop for 4 weeks, so that the rule
+   meets real data.
 3. **Later, not built.**
    - The customer alert. It needs the engine's email binding and a customer sign-in
      (Plan 104 decision D1), or a LINE channel. A bakery alert must arrive within the
@@ -276,6 +317,11 @@ read, not a message.
    - A Monday summary in Slack. It needs one cron run each week (about 4 runs a month
      for each Organisation).
    - Shop hours from Plan 102 as the close time.
+   - Oven time and price (D10): move oven time from a product with leftovers to one that
+     sells out ("fewer baguettes, more croissants in the same oven"), and suggest a
+     higher price when a product is at its limit (the canelé moulds). The bakery model
+     knows the oven trays (`capacity_trays`) only for the equipment of a recipe workflow,
+     not for hand bakes, and a price change goes through the approval card of Commerce.
 
 ## Proof
 
@@ -320,10 +366,27 @@ read, not a message.
   cost exists, which hides most products in a new shop.
 - **D5. Where the report lives.** Recommendation and default: the Bakes page, beside the
   levels that it changes. A card on the Today page costs one more block on a full page.
+- **D6. The curve of the product.** Recommendation and default: the product's own curve
+  when it has 2 days with no sell-out, else the shop's curve. Cost: about half a day. A
+  product curve alone is too noisy for a product with few sales.
+- **D7. The paid-off line.** Recommendation and default: build it. Cost: about half a
+  day. It shows the owner what an accepted step earned.
+- **D8. The decide-by time.** Recommendation and default: an optional time on the level,
+  set by a person; empty means no deadline line. Cost: about half a day, in the same
+  regional D1 patch as the weekday levels. Pantry has no dough or production time to
+  read it from.
+- **D9. Shelf life.** Recommendation and default: take it from the lots, with no new
+  field. Cost: about 1 day. A shelf-life setting for each product comes later, if lots
+  are missing.
+- **D10. Oven time and price.** Recommendation and default: later, not in phase 2. They
+  need the oven trays and the bake times of hand bakes, and a price change needs the
+  approval of Commerce.
 
 ## What a pilot still needs
 
 - Counted stock for the fresh products. A level, and so a suggestion, needs it.
+- Lots with an expiry date for the fresh products, for the shelf life (D9).
+- A decide-by time for each product that is made the day before (D8).
 - Recipe costs in Costs & margins for the main products.
 - The release order: the engine (`pantry-commerce`), then the Platform. Phase 2 also
   needs its regional D1 patch applied to each regional database before the Platform
