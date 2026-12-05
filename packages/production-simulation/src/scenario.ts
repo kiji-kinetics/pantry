@@ -245,6 +245,11 @@ export type UnconditionalExecutor = StrictUnion<
       evidence: Provenance;
       /** First available in this order. A single entry pins an assignment. */
       workers: readonly [ResourceId, ...ResourceId[]];
+      /**
+       * A choice by place. The first entry whose worker is free and waits at
+       * `at` gets the task. Without a matching entry, `workers` order decides.
+       */
+      preference?: readonly WorkerPreference[];
       start: LocationId;
       finish: LocationId;
     }>
@@ -253,6 +258,9 @@ export type UnconditionalExecutor = StrictUnion<
       operation: NativeOperation;
     }>
 >;
+
+/** One candidate of an attended task: a worker that waits at a place. */
+export type WorkerPreference = Readonly<{ worker: ResourceId; at: LocationId }>;
 
 /** A decision can omit process work. Carrier routes and release gates stay unconditional. */
 export type TaskExecutor = StrictUnion<

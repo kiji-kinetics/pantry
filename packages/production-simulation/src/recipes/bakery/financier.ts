@@ -43,8 +43,10 @@ import {
   type TaskDefinition,
   type TaskExecutor,
   type TravelRoute,
+  type WorkerPreference,
   type WorkflowDefinition,
 } from "../../scenario.ts";
+import { bakerScore } from "./schedule-rules.ts";
 import {
   durationFromSeconds,
   interval,
@@ -183,11 +185,54 @@ function attended(
   return {
     kind: "attended",
     workers,
+    ...(input.layout === undefined || rest.length === 0
+      ? {}
+      : { preference: bakerPreference(input.resources, to, input.layout) }),
     start: authoredId("location", from),
     finish: authoredId("location", to),
     duration: duration(seconds),
     evidence: "assumed",
   };
+}
+
+/**
+ * The planner's baker choice on an edited floor plan, as engine policy: each
+ * baker at each place where a baker can wait, best score first.
+ */
+function bakerPreference(
+  resources: readonly HumanResource[],
+  target: StationId,
+  layout: ResolvedScheduleLayout,
+): readonly WorkerPreference[] {
+  const scored: { entry: WorkerPreference; score: number; order: number }[] =
+    [];
+  for (const [order, resource] of resources.entries()) {
+    const worker = resourceId(resource);
+    scored.push({
+      entry: { worker, at: authoredId("location", `${resource.id}-start`) },
+      score: bakerScore(resource.id, resource.start, target, layout),
+      order,
+    });
+    for (const item of stations) {
+      const place = station(item.id, layout);
+      scored.push({
+        entry: { worker, at: authoredId("location", place.id) },
+        score: bakerScore(resource.id, place.handoff, target, layout),
+        order,
+      });
+    }
+  }
+  scored.sort(byScore);
+  return scored.map(scoredEntry);
+}
+function byScore(
+  a: Readonly<{ score: number; order: number }>,
+  b: Readonly<{ score: number; order: number }>,
+): number {
+  return b.score - a.score || a.order - b.order;
+}
+function scoredEntry(item: Readonly<{ entry: WorkerPreference }>) {
+  return item.entry;
 }
 
 function resourceId(resource: HumanResource) {

@@ -64,7 +64,7 @@ export type AdmissionProblem = Readonly<{ where: string }> &
     | Readonly<{
         code: "invalid_worker";
         resource: ResourceId;
-        reason: "not_worker" | "claimed_as_capacity";
+        reason: "not_worker" | "claimed_as_capacity" | "not_candidate";
       }>
     | Readonly<{
         code: "invalid_worker_route";
@@ -431,6 +431,14 @@ function checkWorkers(
           });
         seen.add(id);
       }
+      for (const entry of executor.preference ?? [])
+        if (!seen.has(entry.worker))
+          problems.push({
+            code: "invalid_worker",
+            resource: entry.worker,
+            reason: "not_candidate",
+            where,
+          });
     }
   }
   for (const worker of resources.values()) {

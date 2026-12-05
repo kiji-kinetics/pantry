@@ -19,6 +19,7 @@
     ],
     "ci-2": [
       "schedule-layout",
+      "floor-run",
       "native-financier",
       "authoring",
       "material",
@@ -298,6 +299,24 @@
         "seconds": 6.7,
         "date": "2026-12-04",
         "commit": "8c46b63b7"
+      }
+    },
+    {
+      "id": "floor-run",
+      "file": "scripts/production-simulation/verify-floor-run-journey.mjs",
+      "tier": "fast",
+      "backend": "none",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "tsx",
+        "args": ["{out}"]
+      },
+      "dir": "floor-run",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 1.0,
+        "date": "2026-12-05",
+        "commit": "3486f17d2"
       }
     },
     {
