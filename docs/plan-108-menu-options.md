@@ -1,8 +1,8 @@
 # Plan 108 — Options for menu items
 
 Status: proposed on 5 December 2026; the owner accepted its decisions on the
-same day. Nothing is built. Phase 2 needs Plan 103 phase 3, which is on
-branch `plan-103` and not yet on `dev`.
+same day. Phase 1 is on `dev` (5 December 2026), and nothing is released.
+Phase 2 can start: Plan 103 phase 3, which it needs, is on `dev`.
 
 ## Goal
 
@@ -93,6 +93,10 @@ number of options, as Commerce requires.
   and each older revision that a published menu pins.
 - A new revision then changes nothing for a guest until a menu publication
   pins it. An open checkout keeps its quote.
+- Until phase 2, the café menu publication of the Portal (`cafeMenuEntry`)
+  keeps the groups of each item that the live menu sells, and it pins their
+  latest revisions. Without this, a publication after a new revision would
+  be refused, because a publication pins only the latest revision.
 
 The other choice is a new group id for each change. Commerce then needs no
 change, but the sales of one option split across ids, and so do Costs &
