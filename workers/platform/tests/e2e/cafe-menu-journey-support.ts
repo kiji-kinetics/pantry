@@ -18,14 +18,10 @@ import {
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { mutationHeaders } from "./access-route-support";
-import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { applied } from "./menu-board-journey-support";
-import { OWNER, postControl } from "./pi-sdk-effect-support";
-import { ORGANISATION_ID } from "./slack-journey-support";
+import { approveAsOwner, postControl } from "./pi-sdk-effect-support";
 
 const CAFE_MENU_ID = "menu_cafe_main";
 
@@ -173,36 +169,7 @@ export async function approveAndExecute(
   name: string,
   options: Readonly<{ expectedStatus: number }> = { expectedStatus: 200 },
 ): Promise<unknown> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
-    now: Date.now(),
-  });
-  if (!action.ok) throw new Error(action.error.code);
-  const config = googleConfig(env);
-  if (config === null) throw new Error("Missing approval configuration");
-  const grant = await completeCommerceApprovalFixture({
-    db: env.DB,
-    config,
-    action: action.value.action,
-    userId: OWNER,
-    subject: "e2e-slack-actor",
-    email: "e2e-slack-actor@example.invalid",
-    stepUpId: `pi-menu-${name}-step-up`,
-  });
-  const approved = await postControl(
-    session,
-    `/${nonce}/approval`,
-    {},
-    `pi-menu-${name}-approve`,
-    grant,
-  );
-  expect(approved.status, await approved.clone().text()).toBe(200);
+  await approveAsOwner(session, nonce, `pi-menu-${name}`);
   const executed = await postControl(
     session,
     `/${nonce}/execute`,

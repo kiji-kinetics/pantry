@@ -475,6 +475,7 @@
     "workers/platform/src/actors/case.ts": "workers/platform",
     "workers/platform/src/actors/connector.ts": "workers/platform",
     "workers/platform/src/actors/bake-run.ts": "workers/platform",
+    "workers/platform/src/actors/bake-plan.ts": "workers/platform",
     "workers/platform/src/actors/organisation.ts": "workers/platform",
     "workers/platform/src/actors/organisation/organisation-actor-base.ts": "workers/platform",
     "workers/platform/src/actors/organisation/schema.ts": "workers/platform",

@@ -1,20 +1,29 @@
-// The proposals of the Orders page that Commerce, not a local record, checks
-// (Plan 98 Slice 3): the record of a refund that staff made in KOMOJU, and
-// the resolution of a payment that placed no order. The route reads Commerce
-// now and freezes the exact change, so that the approval signs it.
+// The proposals of a person that Commerce, not a local record, checks: the
+// record of a refund that staff made in KOMOJU and the resolution of a payment
+// that placed no order (Plan 98 Slice 3, the Orders page), and the price step
+// of the Bakes page (Plan 106 D12). The route reads Commerce now and freezes
+// the exact change, so that the approval signs it.
 import { ACTION_PROPOSAL_EXPIRY_MS } from "@kiji-kinetics/authority/actors/action-ledger";
 import type { ProviderCapabilityDefinition } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
-import type { CommerceActionError } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type {
+  ChangeMenuPriceAction,
+  CommerceActionError,
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import {
+  buildMenuPriceActionDraft,
   buildOrderRefundActionDraft,
   buildUnplacedCaptureActionDraft,
 } from "../../../action-model";
+import {
+  parseChangeMenuPriceRequest,
+  planMenuPriceAction,
+} from "../../../menu-price-action";
 import {
   isProviderRefundReference,
   planProviderRefundAction,
@@ -33,7 +42,8 @@ import {
 export type EngineProposalRequest =
   | (Readonly<{ kind: "record_provider_refund" }> & ProviderRefundRecordRequest)
   | (Readonly<{ kind: "resolve_unplaced_capture" }> &
-      UnplacedCaptureResolutionRequest);
+      UnplacedCaptureResolutionRequest)
+  | ChangeMenuPriceAction;
 
 function invalid(field: string): Result<never, CommerceActionError> {
   return { ok: false, error: { code: "commerce_action_invalid", field } };
@@ -46,6 +56,8 @@ function invalid(field: string): Result<never, CommerceActionError> {
 export function parseEngineProposalRequest(
   body: Record<string, unknown>,
 ): Result<EngineProposalRequest, CommerceActionError> | null {
+  if (body.kind === "change_menu_price")
+    return parseChangeMenuPriceRequest(body);
   if (body.kind === "resolve_unplaced_capture") {
     // A signed resolution carries its money; the page sends none.
     if ("amountMinor" in body) return null;
@@ -125,9 +137,11 @@ export async function proposeEngineAction(
   let planned;
   try {
     planned =
-      request.kind === "resolve_unplaced_capture"
-        ? await planCaptureResolutionAction(client, merchantId, request)
-        : await planProviderRefundAction(client, merchantId, request);
+      request.kind === "change_menu_price"
+        ? await planMenuPriceAction(client, merchantId, request)
+        : request.kind === "resolve_unplaced_capture"
+          ? await planCaptureResolutionAction(client, merchantId, request)
+          : await planProviderRefundAction(client, merchantId, request);
   } catch (error) {
     if (error instanceof ToolRequestError)
       return controlJson(
@@ -137,9 +151,11 @@ export async function proposeEngineAction(
     return controlError("commerce_unavailable", 503);
   }
   const draft =
-    planned.kind === "resolve_unplaced_capture"
-      ? await buildUnplacedCaptureActionDraft(planned)
-      : await buildOrderRefundActionDraft(planned);
+    planned.kind === "change_menu_price"
+      ? await buildMenuPriceActionDraft(planned)
+      : planned.kind === "resolve_unplaced_capture"
+        ? await buildUnplacedCaptureActionDraft(planned)
+        : await buildOrderRefundActionDraft(planned);
   if (!draft.ok) return controlError("commerce_action_invalid", 422);
   const now = Date.now();
   return recordMerchantProposal(admission, {
@@ -157,9 +173,11 @@ export async function proposeEngineAction(
     workspaceRevision: `commerce:${authority.value.integrationAccountId}`,
     expiresAt: now + ACTION_PROPOSAL_EXPIRY_MS,
     sourceRevision:
-      planned.kind === "resolve_unplaced_capture"
-        ? planned.expectedRevision
-        : planned.expectedOrderRevision,
+      planned.kind === "change_menu_price"
+        ? planned.expectedOfferRevision
+        : planned.kind === "resolve_unplaced_capture"
+          ? planned.expectedRevision
+          : planned.expectedOrderRevision,
     now,
     refused,
   });

@@ -18,6 +18,8 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import { writeOrganisationCapabilityPolicy } from "@kiji-kinetics/authority/data/capability-policy";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { requireUserId } from "../test-ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import {
@@ -89,7 +91,7 @@ export async function installEffectAuthority(
       .bind(now, ORGANISATION_ID),
     fixtureDatabase()
       .prepare(
-        `INSERT INTO organisation_onboarding_selection (
+        `INSERT OR IGNORE INTO organisation_onboarding_selection (
        organisation_id, policy_template_id, policy_template_version, cue_preset_id,
        cue_preset_version, cue_workspace_id, cue_channel_id,
        selected_by_user_id, selected_at
@@ -584,8 +586,27 @@ export async function postControl(
   identity: string,
   approvalGrant = "",
 ): Promise<Response> {
+  return postCommerceAction(
+    ORGANISATION_ID,
+    session,
+    suffix,
+    body,
+    identity,
+    approvalGrant,
+  );
+}
+
+/** A POST to the commerce actions route of one Organisation. */
+export async function postCommerceAction(
+  organisationId: string,
+  session: IssuedControlSession,
+  suffix: string,
+  body: unknown,
+  identity: string,
+  approvalGrant = "",
+): Promise<Response> {
   return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/commerce/actions${suffix}`,
+    `https://localhost/v1/control/organisations/${organisationId}/commerce/actions${suffix}`,
     {
       method: "POST",
       headers: {
@@ -609,14 +630,38 @@ export async function approveAsOwner(
   nonce: string,
   name: string,
 ): Promise<void> {
+  const approved = await approveCommerceAction({
+    organisationId: ORGANISATION_ID,
+    userId: OWNER,
+    session,
+    nonce,
+    name,
+  });
+  expect(approved.status, await approved.clone().text()).toBe(200);
+}
+
+/**
+ * A member's step-up approval of one waiting commerce action of an
+ * Organisation; the answer of the approval route. `name` names the keys.
+ */
+export async function approveCommerceAction(
+  input: Readonly<{
+    organisationId: OrganisationId;
+    userId: UserId;
+    session: IssuedControlSession;
+    nonce: string;
+    name: string;
+  }>,
+): Promise<Response> {
+  const { organisationId } = input;
   const organisation = await requireActiveOrganisationActor({
     env,
-    organisationId: ORGANISATION_ID,
+    organisationId,
     now: Date.now(),
   });
   const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
+    organisationId,
+    nonce: input.nonce,
     now: Date.now(),
   });
   if (!action.ok) throw new Error(action.error.code);
@@ -626,19 +671,19 @@ export async function approveAsOwner(
     db: env.DB,
     config,
     action: action.value.action,
-    userId: OWNER,
+    userId: input.userId,
     subject: "e2e-slack-actor",
     email: "e2e-slack-actor@example.invalid",
-    stepUpId: `${name}-step-up`,
+    stepUpId: `${input.name}-step-up`,
   });
-  const approved = await postControl(
-    session,
-    `/${nonce}/approval`,
+  return postCommerceAction(
+    input.organisationId,
+    input.session,
+    `/${input.nonce}/approval`,
     {},
-    `${name}-approve`,
+    `${input.name}-approve`,
     grant,
   );
-  expect(approved.status, await approved.clone().text()).toBe(200);
 }
 
 /**

@@ -1,6 +1,6 @@
-/* The Bakes page: three views. Bake is in bake-tab.css; the two others are
-   quiet lists, with a row's facts in a side drawer. Colors come from the
-   portal theme tokens. */
+/* The Bakes page: five views. Bake is in bake-tab.css; the others are quiet
+   lists, with a row's facts in a side drawer. Colors come from the portal
+   theme tokens. */
 .bakes {
   display: grid;
   gap: 32px;
@@ -183,4 +183,185 @@
 .bakes-close-day-error {
   grid-column: 1 / -1;
   color: var(--danger-text);
+}
+
+/* Plan 106 phase 2: the Plan view. One quiet list; the facts of the list are
+   lines in the size of the text above and below it. */
+.bakes-plan-line,
+.bakes-plan-quiet {
+  margin: 0;
+  font-size: 15px;
+}
+
+.bakes-plan-quiet {
+  color: var(--ink-2);
+}
+
+.bakes-plan-deadline {
+  color: var(--pantry-state-warn-text);
+  font-weight: 500;
+}
+
+/* The rows share the columns of the list, so each level stands in one
+   column, whether its row has buttons or not. */
+.bakes-plan-rows {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+/* A row: the product, its state and its level open the drawer; the two
+   buttons stay at the end of the row. */
+.bakes-plan-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  row-gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.bakes-plan-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: var(--pantry-radius-control);
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
+  text-align: start;
+  white-space: normal;
+}
+
+.bakes-plan-open:hover {
+  background: var(--surface);
+}
+
+.bakes-plan-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.bakes-plan-main {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bakes-plan-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.bakes-plan-state {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.bakes-plan-state[data-tone="warn"] {
+  color: var(--pantry-state-warn-text);
+}
+
+.bakes-plan-state[data-tone="ok"] {
+  color: var(--pantry-state-ok-text);
+}
+
+.bakes-plan-change {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 2px;
+  max-inline-size: 45%;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.bakes-plan-level[data-suggested="true"] {
+  font-weight: 500;
+}
+
+.bakes-plan-note {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.bakes-plan-actions {
+  display: flex;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: 8px;
+}
+
+.bakes-plan-row > .bakes-plan-problem,
+.bakes-plan-row > .bakes-plan-sent {
+  grid-column: 1 / -1;
+  margin: 0 8px 4px;
+  font-size: 14px;
+}
+
+.bakes-plan-sent {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* A narrow list puts the two buttons below their product. */
+@container (max-width: 560px) {
+  .bakes-plan-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bakes-plan-row > .bakes-plan-actions {
+    grid-column: 1;
+  }
+
+  .bakes-plan-actions {
+    padding: 0 8px 4px;
+  }
+}
+
+/* The drawer of one product: its reasons, its chart and its steps. */
+.bakes-plan-part h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.bakes-plan-part .pantry-chart-legend {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  white-space: normal;
+}
+
+.bakes-plan-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 15px;
+}
+
+.bakes-plan-days,
+.bakes-day-levels {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bakes-plan-days {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
 }

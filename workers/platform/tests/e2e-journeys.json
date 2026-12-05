@@ -126,7 +126,8 @@
         "portal-order-cancel",
         "chat-agent-order-*",
         "google-profile",
-        "sell-outs"
+        "sell-outs",
+        "bake-plan"
       ]
     },
     "kitchen": {

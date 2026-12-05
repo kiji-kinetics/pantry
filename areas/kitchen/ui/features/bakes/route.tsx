@@ -31,14 +31,23 @@ import { BakeAuthorityList } from "./authority";
 import { BakeTab } from "./bake-tab";
 import { BakeRunPanel } from "./run-panel";
 import { SellOutsView } from "./sell-outs";
+import { PlanView } from "./plan";
+import {
+  clockOfMinute,
+  dateWords,
+  localToday,
+  weekdayName,
+} from "./plan-words";
 import "./bakes.css";
 
 /**
- * The Bakes page of Kitchen (Plan 24), with four views. Bake says how many
+ * The Bakes page of Kitchen (Plan 24), with five views. Bake says how many
  * pieces to bake and records the bakes that a person makes by hand. Stock
  * levels holds the level of each fresh product, which an admin sets.
  * Sell-outs (Plan 106) gives what the sell-outs and the waste of the last 7
- * days cost, and an operator closes the day there. Robot
+ * days cost, and an operator closes the day there. Plan (Plan 106 phase 2)
+ * suggests the level of each product for tomorrow, and an admin accepts or
+ * keeps each suggestion. Robot
  * bakes holds the proposals that a fall of the counter stock opens, and the
  * authority of each kitchen; a shop with no robot kitchen does not see it. An
  * operator, an admin or the owner approves or rejects an open proposal in its
@@ -54,7 +63,7 @@ const ROBOTS_REFRESH_MS = 15_000;
  */
 const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
-type BakesView = "bake" | "levels" | "sellOuts" | "robots";
+type BakesView = "bake" | "levels" | "sellOuts" | "plan" | "robots";
 
 export function BakesRoute(
   props: Readonly<{ organisationId: string }>,
@@ -113,6 +122,7 @@ export function BakesRoute(
             tab("bake"),
             tab("levels"),
             tab("sellOuts"),
+            tab("plan"),
             ...(robots ? [tab("robots")] : []),
           ]}
         />
@@ -160,6 +170,13 @@ export function BakesRoute(
           organisationId={organisationId}
           board={board}
           mayCloseDay={mayDecide}
+          reloadBoard={() => void reload()}
+        />
+      ) : null}
+      {view === "plan" ? (
+        <PlanView
+          organisationId={organisationId}
+          mayEdit={mayEditLevels}
           reloadBoard={() => void reload()}
         />
       ) : null}
@@ -396,7 +413,30 @@ type LevelForm = Readonly<{
   baker: "person" | "robots";
   workflowId: string;
   kitchenLocation: string;
+  /** Plan 106 D8: `HH:MM`, or empty for no deadline. */
+  decideTime: string;
+  decideDay: "before" | "same";
+  /** Plan 106 D12: the most pieces in one day, or empty for no limit. */
+  limitPieces: string;
 }>;
+
+/** D8: minutes from 00:00 of the sale day; negative on the day before. */
+function decideByMinuteOf(form: LevelForm): number | null {
+  const match = /^(\d{2}):(\d{2})$/u.exec(form.decideTime);
+  if (match === null) return null;
+  const minute = Number(match[1]) * 60 + Number(match[2]);
+  return form.decideDay === "before" ? minute - 1440 : minute;
+}
+
+/** D12: a whole number of pieces, null when empty, or "invalid". */
+function limitOf(form: LevelForm): number | null | "invalid" {
+  const text = form.limitPieces.trim();
+  if (text === "") return null;
+  const value = Number(text);
+  return Number.isInteger(value) && value >= 1 && value <= 10_000
+    ? value
+    : "invalid";
+}
 
 function LevelDrawer(
   props: Readonly<{
@@ -415,15 +455,26 @@ function LevelDrawer(
   const [form, setForm] = React.useState<LevelForm>(() => ({
     inventoryItemId:
       existing?.inventoryItemId ?? board.products[0]?.inventoryItemId ?? "",
-    levelPieces: String(existing?.levelPieces ?? 12),
+    // The form sets the one level; a weekday's own level comes from the plan.
+    levelPieces: String(existing?.baseLevelPieces ?? 12),
     piecesPerGroup: String(existing?.piecesPerGroup ?? 6),
     baker: (existing?.workflowId ?? null) === null ? "person" : "robots",
     workflowId: existing?.workflowId ?? board.workflows[0]?.workflowId ?? "",
     kitchenLocation:
       existing?.kitchenLocation ?? board.kitchenLocations[0] ?? "",
+    decideTime:
+      existing?.decideByMinute == null
+        ? ""
+        : clockOfMinute(existing.decideByMinute),
+    decideDay: (existing?.decideByMinute ?? -1) < 0 ? "before" : "same",
+    limitPieces:
+      existing?.limitPieces == null ? "" : String(existing.limitPieces),
   }));
-  const save = useMutation((input: LevelForm, idempotencyKey: string) =>
-    saveBakeLevel(
+  const limit = limitOf(form);
+  const save = useMutation((input: LevelForm, idempotencyKey: string) => {
+    // Save takes no invalid limit: its button is off until the field is right.
+    const pieces = limitOf(input);
+    return saveBakeLevel(
       props.organisationId,
       {
         inventoryItemId: input.inventoryItemId,
@@ -442,10 +493,12 @@ function LevelDrawer(
               kitchenLocation: input.kitchenLocation,
             }),
         expectedRevision: existing?.revision ?? null,
+        decideByMinute: decideByMinuteOf(input),
+        limitPieces: pieces === "invalid" ? null : pieces,
       },
       idempotencyKey,
-    ),
-  );
+    );
+  });
   const state = save.state("level");
   const productItems = board.products.map((product) => ({
     value: product.inventoryItemId,
@@ -468,8 +521,13 @@ function LevelDrawer(
     (locationItems.length > 0 && workflowItems.length > 0) ||
     (existing?.workflowId ?? null) !== null;
   const byRobots = form.baker === "robots";
+  const decideDays = [
+    { value: "before", label: words.dayBefore },
+    { value: "same", label: words.sameDay },
+  ];
   const set =
-    (field: Exclude<keyof LevelForm, "baker">) => (value: string | null) => {
+    (field: Exclude<keyof LevelForm, "baker" | "decideDay">) =>
+    (value: string | null) => {
       if (value !== null)
         setForm((current) => ({ ...current, [field]: value }));
     };
@@ -482,7 +540,7 @@ function LevelDrawer(
         mayEdit ? (
           <Button
             variant="primary"
-            disabled={state.kind === "running"}
+            disabled={state.kind === "running" || limit === "invalid"}
             onClick={() => {
               void save.run("level", form).then((outcome) => {
                 if (outcome.kind === "done") props.saved();
@@ -552,18 +610,73 @@ function LevelDrawer(
                 />
               </>
             ) : null}
+            <label className="bakes-field">
+              {words.decideBy}
+              <input
+                type="time"
+                value={form.decideTime}
+                onChange={(event) => set("decideTime")(event.target.value)}
+              />
+            </label>
+            {form.decideTime === "" ? null : (
+              <SelectField
+                className="bakes-field"
+                label={words.decideOn}
+                items={decideDays}
+                value={form.decideDay}
+                onChange={(value) => {
+                  if (value === "before" || value === "same")
+                    setForm((current) => ({ ...current, decideDay: value }));
+                }}
+              />
+            )}
+            <label className="bakes-field">
+              {words.limit}
+              <input
+                inputMode="numeric"
+                value={form.limitPieces}
+                aria-invalid={limit === "invalid"}
+                onChange={(event) => set("limitPieces")(event.target.value)}
+              />
+            </label>
+            {limit === "invalid" ? (
+              <p className="bakes-refusal" role="alert">
+                {words.limitInvalid}
+              </p>
+            ) : null}
             {state.kind === "failed" ? (
               <p className="bakes-refusal" role="alert">
                 {refusalText(state.error)}
               </p>
             ) : null}
+            {existing === null || existing.dayLevels.length === 0 ? null : (
+              <dl className="bakes-facts">
+                <DayLevels level={existing} text={text} />
+              </dl>
+            )}
           </>
         ) : existing === null ? null : (
           <dl className="bakes-facts">
             <dt>{words.level}</dt>
-            <dd>{words.pieces(existing.levelPieces)}</dd>
+            <dd>{words.pieces(existing.baseLevelPieces)}</dd>
+            <DayLevels level={existing} text={text} />
             <dt>{byRobots ? words.mouldGroup : words.tray}</dt>
             <dd>{words.pieces(existing.piecesPerGroup)}</dd>
+            <dt>{words.decideBy}</dt>
+            <dd>
+              {existing.decideByMinute === null
+                ? words.noDeadline
+                : words.decideAt(
+                    clockOfMinute(existing.decideByMinute),
+                    existing.decideByMinute < 0,
+                  )}
+            </dd>
+            <dt>{words.limitShort}</dt>
+            <dd>
+              {existing.limitPieces === null
+                ? words.noLimit
+                : words.pieces(existing.limitPieces)}
+            </dd>
             <dt>{words.recipe}</dt>
             <dd>{recipeText(existing, text)}</dd>
             <dt>{words.bakedBy}</dt>
@@ -572,6 +685,45 @@ function LevelDrawer(
         )}
       </div>
     </SideDrawer>
+  );
+}
+
+/**
+ * Plan 106: the level of each weekday that has its own, from an accepted
+ * suggestion of the plan, and the one level of the other days. A level from
+ * a later date names that date.
+ */
+function DayLevels(
+  props: Readonly<{ level: BakeStockLevelView; text: BakesText }>,
+): React.ReactNode {
+  const { level } = props;
+  const words = props.text.levelDrawer;
+  if (level.dayLevels.length === 0) return null;
+  const today = localToday();
+  // Monday first, as a week of the shop.
+  const days = [...level.dayLevels].sort(
+    (first, second) => ((first.weekday + 6) % 7) - ((second.weekday + 6) % 7),
+  );
+  return (
+    <>
+      <dt>{words.dayLevels}</dt>
+      <dd>
+        <ul className="bakes-day-levels">
+          {days.map((day) => (
+            <li key={day.weekday}>
+              {words.dayLevel(
+                weekdayName(day.weekday),
+                day.levelPieces,
+                day.effectiveFrom > today
+                  ? dateWords(day.effectiveFrom, "short")
+                  : null,
+              )}
+            </li>
+          ))}
+          <li>{words.otherDays(level.baseLevelPieces)}</li>
+        </ul>
+      </dd>
+    </>
   );
 }
 

@@ -6,6 +6,7 @@ import { isRead, NOT_SAVED, ok, refused, type DemoArea } from "./answers";
 import { STOCKED } from "./catalogue";
 import { DAY, MINUTE } from "./clock";
 import { demoText } from "./language";
+import { planLevelFields } from "./bake-plan";
 import {
   bakedByRobot,
   DEMO_PERSON,
@@ -46,6 +47,7 @@ function level(
     setAt: shop.dayStart - 12 * DAY,
     counterPieces: shop.counter(item),
     toBakePieces: shop.toBake(item),
+    ...planLevelFields(shop, item),
   };
   return bakedByRobot(item)
     ? {

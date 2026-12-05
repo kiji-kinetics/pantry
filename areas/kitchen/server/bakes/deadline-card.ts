@@ -38,6 +38,11 @@ const SLACK_MS = 5 * 60_000;
 /** A shop with no sale in this many days gets no card. */
 const QUIET_DAYS = 7;
 
+/** The call of the Organisation's deadline Actor that this module makes. */
+export interface BakePlanAlarmRpc {
+  arm(input: Readonly<{ organisationId: string }>): Promise<void>;
+}
+
 /** The delivery ids of the card, which the Slack delivery gives a button. */
 const BAKE_PLAN_CARD_PREFIX = "bake_plan_notice_";
 

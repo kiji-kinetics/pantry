@@ -28,6 +28,7 @@ import { devicesArea } from "./devices";
 import { evalsArea } from "./evals";
 import { inboxArea } from "./inbox";
 import { kitchenArea } from "./kitchen";
+import { bakePlanArea } from "./bake-plan";
 import { sellOutsArea } from "./sell-outs";
 import { demoRoom, menusArea, participant } from "./menus";
 import { storedDocument, storeDocument } from "./preferences";
@@ -54,6 +55,7 @@ const AREAS: readonly DemoArea[] = [
   workflowsArea,
   // Before the Kitchen and Café areas, which refuse the other paths they own.
   sellOutsArea,
+  bakePlanArea,
   kitchenArea,
   cafeArea,
   shopHoursArea,

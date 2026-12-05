@@ -378,6 +378,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   outcomes. Artifact: `output/plan-24/cafe-day.json`. Each S6 journey needs
   `cargo` and `MUJOCO_DIR` (or
   `PANTRY_COBOT_CONTROLLER_BINARY`).
+- `e2e/sell-outs.test.ts` is the journey of Plan 106 phase 1, and
+  `e2e/bake-plan.test.ts` is the journey of phase 2 and the oven line of
+  phase 3. `e2e/sell-out-support.ts` holds the pâtisserie that both open. The
+  bake plan journey gives the shop five weeks of tomorrow's weekday through
+  the fixture Worker's `past_sales_at`, `past_stock_movements` and
+  `past_sell_out_asks` scenarios: copies of real QR orders, bakes and
+  discards, and asks at past times, in time order. It proves a raise to the
+  20% cap (also for a week with no ask), a lower step, a price step at the
+  limit, a product on target, the product's own curve, the paid-off line of a
+  stored step, the oven load, one deadline card in Slack, Accept and Keep with
+  their refusals, and the agent's level card. The artifact is
+  `output/plan-106/bake-plan.json`.
 - `e2e/merchant-webhooks.test.ts`, `e2e/storefront-site-origins.test.ts` and
   `e2e/pi-webhooks.test.ts` are the journeys of the Webhooks page, the site lists and
   their agent tools (Plan 98 Slice 4): a secret is in exactly one answer, a receiver

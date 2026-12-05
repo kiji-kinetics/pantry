@@ -8,8 +8,12 @@ import {
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { nextCardTime, runDeadlineCards } from "../bakes/deadline-card";
-import { listBakeStockLevels } from "../bakes/records";
+import {
+  nextCardTime,
+  runDeadlineCards,
+  type BakePlanAlarmRpc,
+} from "@kiji-kinetics/area-kitchen/server/bakes/deadline-card";
+import { listBakeStockLevels } from "@kiji-kinetics/area-kitchen/server/bakes/records";
 
 const ORGANISATION_KEY = "organisationId";
 
@@ -21,11 +25,11 @@ const ORGANISATION_KEY = "organisationId";
  * or a sale in the last 7 days it deletes its alarm, and it writes nothing
  * more. Idle cost: one alarm a day for a shop that uses deadlines, none for
  * any other.
- *
- * @public The Worker runtime starts it by its class name (`BakePlanActor` in
- * workers/platform/wrangler.jsonc), through the export of integration-gateway.ts.
  */
-export class BakePlanActor extends DurableObject<Env> {
+export class BakePlanActor
+  extends DurableObject<Env>
+  implements BakePlanAlarmRpc
+{
   /** Sets the alarm at the next card time; writes only when it changes. */
   async arm(input: Readonly<{ organisationId: string }>): Promise<void> {
     const organisationId = parseOrganisationId(input.organisationId);
@@ -93,11 +97,5 @@ export class BakePlanActor extends DurableObject<Env> {
       organisationId,
     );
     return scope.ok ? scope.value : null;
-  }
-}
-
-declare module "@kiji-kinetics/kernel/env" {
-  interface Env {
-    BAKE_PLAN?: DurableObjectNamespace<BakePlanActor>;
   }
 }

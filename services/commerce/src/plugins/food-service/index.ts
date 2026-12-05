@@ -71,6 +71,7 @@ export {
   type SellOutQuery,
 } from "./sell-out-report.ts";
 export { readShopHours, setShopHours, shopHoursOf } from "./shop-hours.ts";
+export { writeSellOutAsk } from "./sell-out-asks.ts";
 export * from "./entity-plane.ts";
 export { FOOD_SERVICE_SCHEMA } from "./schema.ts";
 export {

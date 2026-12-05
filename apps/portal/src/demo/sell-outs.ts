@@ -6,56 +6,46 @@ import { isRecord } from "@kiji-kinetics/std";
 
 import { isRead, ok, refused, type DemoArea } from "./answers";
 import { STOCKED, type DemoItem } from "./catalogue";
-import { DAY, iso, localDay, MINUTE } from "./clock";
+import { DAY, iso, localDay } from "./clock";
 import { localText } from "./language";
-import { trayOf, type DemoShop } from "./shop";
-import { numbers } from "./generate/random";
+import type { DemoShop } from "./shop";
+import { bakeDay, itemMoney } from "./generate/bake-days";
 
 /*
  * Plan 106 in the demo shop: the sell-outs of the last 7 days on the Bakes
- * page, the asks on the Register's sold-out keys, and Close the day.
+ * page, the asks on the Register's sold-out keys, and Close the day. The days
+ * come from `generate/bake-days.ts`, which the bake plan reads too.
  */
-
-/** Pastries take 8% tax for take-away; the cost is about 30% of the price. */
-const TAX = 1.08;
-const COST_SHARE = 0.3;
 
 function sellOutRow(
   shop: DemoShop,
   item: DemoItem,
   days: number,
 ): SellOutBoardProduct | null {
-  const random = numbers("sell-outs", item.slug, shop.dayStart);
   const sellOuts: SellOutBoardProduct["sellOuts"][number][] = [];
   let soldPieces = 0;
   let asks = 0;
   let lostPieces = 0;
   let wastePieces = 0;
   for (let back = days - 1; back >= 0; back -= 1) {
-    const dayStart = shop.dayStart - back * DAY;
-    const level = item.level ?? trayOf(item);
-    soldPieces += Math.round(level * (0.7 + random.next() * 0.3));
-    if (back > 0 && random.chance(item.weight / 30)) {
-      const at = dayStart + (10 * 60 + random.whole(0, 10) * 30) * MINUTE;
-      const backAt = random.chance(0.4)
-        ? at + random.whole(2, 4) * 30 * MINUTE
-        : null;
-      const dayAsks = random.whole(0, 4);
+    const day = bakeDay(shop, item, shop.dayStart - back * DAY);
+    if (day === null) continue;
+    soldPieces += day.sold;
+    asks += day.asks;
+    lostPieces += day.lost;
+    wastePieces += day.waste;
+    if (day.soldOutAt !== null)
       sellOuts.push({
-        localDate: localDay(dayStart),
-        at: iso(at),
-        backAt: backAt === null ? null : iso(backAt),
-        source: random.chance(0.7) ? "stock" : "mark",
+        localDate: localDay(day.dayStart),
+        at: iso(day.soldOutAt),
+        backAt: day.backAt === null ? null : iso(day.backAt),
+        source: day.source,
       });
-      asks += dayAsks;
-      lostPieces += Math.max(dayAsks, random.whole(2, Math.ceil(level / 4)));
-    } else if (back > 0 && random.chance(0.4))
-      wastePieces += random.whole(1, Math.max(1, Math.floor(trayOf(item) / 2)));
   }
   asks += shop.sellOutAsks.get(item.variantId)?.length ?? 0;
   if (sellOuts.length === 0 && asks === 0 && wastePieces === 0) return null;
-  const priceMinor = Math.round(item.priceMinor / TAX);
-  const costMinor = Math.round(priceMinor * COST_SHARE);
+  const money = itemMoney(item);
+  const lost = Math.max(lostPieces, asks);
   return {
     variantId: item.variantId,
     productId: item.productId,
@@ -64,15 +54,12 @@ function sellOutRow(
     soldPieces,
     sellOuts,
     asks,
-    lostPieces: Math.max(lostPieces, asks),
+    lostPieces: lost,
     wastePieces,
     money: {
-      priceMinor,
-      costMinor,
-      // The pies have no recipe cost yet in the demo shop.
-      costSource: item.slug.startsWith("pie_") ? "shop_average" : "recipe",
-      lostProfitMinor: Math.max(lostPieces, asks) * (priceMinor - costMinor),
-      wasteMinor: wastePieces * costMinor,
+      ...money,
+      lostProfitMinor: lost * (money.priceMinor - money.costMinor),
+      wasteMinor: wastePieces * money.costMinor,
     },
   };
 }

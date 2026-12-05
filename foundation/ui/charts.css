@@ -7,6 +7,12 @@
      (packages/frontend-themes/pastels.css). */
   --pantry-chart-ok: var(--pantry-state-ok);
   --pantry-chart-warn: var(--pantry-state-warn);
+  /* The light step of the accent: a second part beside a filled one. */
+  --pantry-chart-accent-soft: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 45%,
+    var(--paper)
+  );
 }
 
 /* ----- the card ----- */
@@ -99,6 +105,25 @@
 .pantry-chart-legend [data-mark="dash"] {
   border-top: 2px dashed var(--pantry-chart-accent-line);
   opacity: 0.7;
+}
+
+.pantry-chart-legend [data-mark="fill"],
+.pantry-chart-legend [data-mark="faint"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--pantry-chart-accent);
+}
+
+.pantry-chart-legend [data-mark="faint"] {
+  box-sizing: border-box;
+  border: 1px dashed var(--pantry-chart-accent-line);
+  background: var(--pantry-chart-accent-soft);
+}
+
+.pantry-chart-legend [data-mark="tick"] {
+  height: 2px;
+  background: var(--ink);
 }
 
 /* ----- text inside a chart ----- */
@@ -380,13 +405,31 @@
   font-weight: 500;
 }
 
+/* ----- demand bars ----- */
+.pantry-demand-sold {
+  fill: var(--pantry-chart-accent);
+}
+
+/* The pieces lost after a sell-out: demand that the shop did not meet. */
+.pantry-demand-lost {
+  fill: var(--pantry-chart-accent-soft);
+  stroke: var(--pantry-chart-accent-line);
+  stroke-dasharray: 3 2;
+}
+
+.pantry-demand-level {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 /* ----- mix chart ----- */
 .pantry-mix-tile[data-shade="0"] {
   fill: var(--pantry-chart-accent);
 }
 
 .pantry-mix-tile[data-shade="1"] {
-  fill: color-mix(in oklab, var(--pantry-chart-accent) 45%, var(--paper));
+  fill: var(--pantry-chart-accent-soft);
 }
 
 .pantry-mix-tile[data-shade="2"] {

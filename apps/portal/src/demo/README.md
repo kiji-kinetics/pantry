@@ -72,6 +72,11 @@ seed. It keeps no state, and it gives the same records on each load.
 - `stock.ts` makes the history of a stock row. The bakes and the orders of the
   shop decide most of it: a sale at the Register holds its pieces until the
   hand-over, and it shows as a movement of the product and of each ingredient.
+- `bake-days.ts` makes one day of a counted product: the pieces sold, the
+  sell-out, the asks, the pieces lost after it and the waste. The Sell-outs
+  view (`sell-outs.ts`) and the bake plan (`bake-plan.ts`) read the same days.
+  The last same weekdays of tomorrow follow the stories of the plan's
+  examples, so the two views agree on them.
 
 To fill a page that shows an empty state:
 

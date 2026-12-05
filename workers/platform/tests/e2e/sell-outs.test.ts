@@ -9,20 +9,13 @@
 // and a viewer cannot. Every member then reads the sell-outs, the asks, the
 // pieces lost and the waste, in yen, and so does the agent. Only the model
 // answers from a script. The artifact is `output/plan-106/sell-outs.json`.
-import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
 import {
-  CommerceEntityPlaneClient,
-  configurePatisserieMenu,
-} from "@kiji-kinetics/commerce-client";
-import {
   parseSellOutBoard,
-  type BakeBoard,
   type SellOutBoard,
   type SellOutBoardProduct,
 } from "@kiji-kinetics/kitchen-control-api";
-import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
 import {
   chatThrough,
@@ -35,13 +28,8 @@ import {
   type Journey,
   type Script,
 } from "./bake-support";
-import {
-  placePickupOrder,
-  publishCafeMenu,
-  required,
-} from "./cafe-order-support";
+import { required } from "./cafe-order-support";
 import { agentReceipts } from "./chat-journey-support";
-import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -50,9 +38,15 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { providerClient } from "./pi-sdk-effect-support";
+import {
+  countedProduct,
+  openPatisserie,
+  orderFromMenu,
+  PATISSERIE_TIME_ZONE as TIME_ZONE,
+  variantOf,
+} from "./sell-out-support";
 
 const MERCHANT_ID = "merchant_sell_outs";
-const TIME_ZONE = "Asia/Tokyo";
 const HOTCAKE = "Hotcake financier";
 const HOUJICHA = "Houjicha financier";
 const PIE = "Steak and pepper pie";
@@ -98,7 +92,7 @@ async function sellOutJourney(): Promise<void> {
       replyToModel.bind(null, journey, scripts.bind(null, journey)),
     ),
   );
-  await openPatisserie(organisationId, owner);
+  await openPatisserie(organisationId, owner, MERCHANT_ID);
   const snapshot = await required(
     providerClient().readStockSnapshot(MERCHANT_ID),
   );
@@ -106,19 +100,9 @@ async function sellOutJourney(): Promise<void> {
     (location) => location.id,
   );
   expect(locations).toHaveLength(2);
-  const variantOf = (title: string): string => {
-    const product = snapshot.commerce.resources.products.find(
-      (candidate) => candidate.title === title,
-    );
-    const variant = snapshot.commerce.resources.variants.find(
-      (candidate) => candidate.productId === product?.id,
-    );
-    if (variant === undefined) throw new Error(`No variant of ${title}`);
-    return variant.id;
-  };
-  const hotcake = variantOf(HOTCAKE);
-  const houjicha = variantOf(HOUJICHA);
-  journey.pieVariantId = variantOf(PIE);
+  const hotcake = variantOf(snapshot, HOTCAKE);
+  const houjicha = variantOf(snapshot, HOUJICHA);
+  journey.pieVariantId = variantOf(snapshot, PIE);
 
   const base = controlBase(organisationId);
   const asksUrl = (variantId: string) =>
@@ -149,8 +133,8 @@ async function sellOutJourney(): Promise<void> {
       .counterPieces;
 
   // 1. Two QR orders take the six hotcake financiers.
-  await order("first", "hotcake_financier", 2);
-  await order("second", "hotcake_financier", 4);
+  await orderFromMenu(MERCHANT_ID, "first", "hotcake_financier", 2);
+  await orderFromMenu(MERCHANT_ID, "second", "hotcake_financier", 4);
   await reconcileFeed();
   expect(await counter(HOTCAKE)).toBe(0);
 
@@ -322,98 +306,4 @@ async function sellOutJourney(): Promise<void> {
     agentAskReceipts: askReceipts,
     board,
   });
-}
-
-/**
- * The pâtisserie of the Costs journeys: 24 items with recipes and supply
- * prices, served all day. Its online orders ship from a second location.
- */
-async function openPatisserie(
-  organisationId: string,
-  owner: Member,
-): Promise<void> {
-  await connectCommerceFixture(organisationId, owner.userId, MERCHANT_ID);
-  const admin = providerClient();
-  await required(
-    admin.provisionDemo({
-      schemaVersion: "commerce.provision-demo.v2",
-      externalReference: organisationId,
-      merchantId: MERCHANT_ID,
-      profile: "cafe_patisserie",
-      createdAt: new Date().toISOString(),
-    }),
-  );
-  // The journey gives the same result at any hour.
-  await publishCafeMenu(MERCHANT_ID, {
-    kind: "schedule",
-    timeZone: TIME_ZONE,
-    slots: [
-      {
-        days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
-        startsAt: "00:00",
-        endsAt: "24:00",
-      },
-    ],
-  });
-  await configurePatisserieMenu(admin, MERCHANT_ID, new Date(), 14, {
-    entityPlane: {
-      client: new CommerceEntityPlaneClient({
-        baseUrl: "http://commerce.test",
-        serviceToken: "commerce-e2e-token",
-        fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-      }),
-      organisationId,
-      principalId: owner.userId,
-    },
-  });
-  const opened = new Date().toISOString();
-  const online = await required(
-    admin.createLocation({
-      merchantId: MERCHANT_ID,
-      expectedMerchantRevision: (
-        await required(admin.readStockSnapshot(MERCHANT_ID))
-      ).commerce.merchantRevision,
-      idempotencyKey: "sell_outs_online_location",
-      location: {
-        id: "location_online_orders",
-        revision: 1,
-        name: "Online orders",
-        kind: "fulfillment_center",
-        lifecycle: { state: "active", activeAt: opened },
-        occurredAt: opened,
-      },
-    }),
-  );
-  expect(online.outcome).not.toBe("rejected");
-  await reconcileFeed();
-}
-
-/** One paid QR pickup order for one item of the pâtisserie menu. */
-async function order(key: string, slug: string, quantity: number) {
-  await placePickupOrder(
-    MERCHANT_ID,
-    CAFE_STOREFRONT_ID,
-    [
-      {
-        kind: "menu",
-        menuId: "menu_cafe_main",
-        menuEntryId: `menu_entry_patisserie_${slug}`,
-        modifierOptionIds: [],
-        quantity,
-      },
-    ],
-    { key, email: "sell-outs@example.test" },
-  );
-}
-
-function countedProduct(
-  board: BakeBoard,
-  name: string,
-): BakeBoard["products"][number] {
-  const product = board.products.find((candidate) => candidate.name === name);
-  if (product === undefined)
-    throw new Error(
-      `No counted ${name}: ${board.products.map((item) => item.name).join(", ")}`,
-    );
-  return product;
 }

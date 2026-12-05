@@ -37,6 +37,12 @@ import { makeMailSupplierAmbiguous, seedMailOrder, seedMailPurchasing } from "./
 import { resolveAttentionPayment, seedOrderAttention } from "./journeys/order-attention-fixture.ts";
 import { seedOrderCapacity } from "./journeys/order-capacity-fixture.ts";
 import { copyPastSales } from "./journeys/past-sales-fixture.ts";
+import {
+  keepTimeOrder,
+  pastInstants,
+  writePastSellOutAsks,
+  writePastStockMovements,
+} from "./journeys/sell-out-history-fixture.ts";
 
 export type FixtureScenarioContext = Readonly<{
   database: CommerceDatabase;
@@ -150,6 +156,27 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     );
     return { pastSales: count };
   },
+  /**
+   * { orderId, times }: copies of one sale at the given past ISO times, as the
+   * merchant's past sales (Plan 106: the sales of past same weekdays).
+   */
+  past_sales_at: ({ database, merchantId, now }, input) => {
+    const times = pastInstants(input.times, now());
+    database.transaction(() => {
+      copyPastSales(database, merchantId, requireText(input.orderId, "orderId"), times);
+      keepTimeOrder(database, merchantId, "commerce_order");
+    });
+    return { pastSales: times.length };
+  },
+  /**
+   * { movements: [{ inventoryItemId, kind: "bake" | "waste", pieces, at }] }:
+   * a person's stock changes of past days on the item's counted position.
+   */
+  past_stock_movements: ({ database, merchantId }, input) =>
+    writePastStockMovements(database, merchantId, input.movements),
+  /** { asks: [{ askId, locationId, variantId, at }] }: asks of past days. */
+  past_sell_out_asks: ({ database, merchantId }, input) =>
+    writePastSellOutAsks(database, merchantId, input.asks),
   /** An inventory position that reports only its available quantity. */
   inventory_available_only: ({ database, merchantId }, input) => {
     database

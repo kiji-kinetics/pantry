@@ -56,6 +56,7 @@ import {
   slackMayApproveAction,
 } from "../action-model";
 import { isEngineAction } from "../engine-action";
+import { readMenuPriceItem } from "../menu-price-action";
 import type {
   ChangeMenuPriceAction,
   CommerceActionError,
@@ -734,48 +735,19 @@ export async function proposeMenuPriceForHarness(
     client,
   } = await openMerchantProposal(input, "menu price proposal");
   await requireSessionExecution(input.execution, input.lease);
-  const [stock, draft] = await Promise.all([
-    client.readStockSnapshot(merchantId),
+  const [item, draft] = await Promise.all([
+    readMenuPriceItem(client, merchantId, request.itemId),
     organisation.readMenuDraft({ organisationId }),
   ]);
   await requireSessionExecution(input.execution, input.lease);
-  if (!stock.ok) throw new Error("menu price stock read failed");
-  const menu = stock.value.foodService.resources.menus.find(
-    (candidate) =>
-      candidate.menuId === CAFE_MENU_ID &&
-      candidate.lifecycle.state === "published",
-  );
-  const entry = menu?.entries.find(
-    (candidate) =>
-      candidate.menuEntryId === request.itemId &&
-      candidate.lifecycle === "active",
-  );
-  if (entry === undefined)
-    throw new MenuBoardRequestError(
-      "That item is not on the published menu. Read the boards again with menu_board_read and use an itemId from its items.",
-    );
-  const offer = stock.value.commerce.resources.offers.find(
-    (candidate) => candidate.id === entry.offerId,
-  );
-  if (offer === undefined || offer.lifecycle.state !== "listed")
-    throw new MenuBoardRequestError(
-      "That item has no listed price now, so its price cannot change here.",
-    );
-  const before = {
-    price: offer.price,
-    compareAtPrice:
-      offer.compareAtPrice !== null &&
-      offer.compareAtPrice.amountMinor > offer.price.amountMinor
-        ? offer.compareAtPrice
-        : null,
-  };
+  const { before } = item;
   const wasPrice = before.compareAtPrice ?? before.price;
   if (request.deal && request.priceMinor >= wasPrice.amountMinor)
     throw new MenuBoardRequestError(
       `A deal price must be lower than ${wasPrice.amountMinor} ${wasPrice.currency} minor units, the price that the board shows as the earlier price.`,
     );
   const after = {
-    price: { amountMinor: request.priceMinor, currency: offer.price.currency },
+    price: { amountMinor: request.priceMinor, currency: before.price.currency },
     compareAtPrice: request.deal ? wasPrice : null,
   };
   if (
@@ -788,22 +760,16 @@ export async function proposeMenuPriceForHarness(
     );
   const itemName =
     (draft.ok
-      ? draft.value.draft.items.find((item) => item.id === entry.menuEntryId)
+      ? draft.value.draft.items.find((entry) => entry.id === item.menuEntryId)
           ?.displayName
       : undefined) ??
-    stock.value.commerce.resources.products.find(
-      (product) =>
-        product.id ===
-        stock.value.commerce.resources.variants.find(
-          (variant) => variant.id === offer.variantId,
-        )?.productId,
-    )?.title ??
-    entry.menuEntryId;
+    item.productTitle ??
+    item.menuEntryId;
   const action: ChangeMenuPriceAction = {
     kind: "change_menu_price",
-    offerId: offer.id,
-    expectedOfferRevision: offer.revision,
-    menuEntryId: entry.menuEntryId,
+    offerId: item.offerId,
+    expectedOfferRevision: item.offerRevision,
+    menuEntryId: item.menuEntryId,
     itemName: itemName.slice(0, 280),
     before,
     after,
@@ -814,7 +780,7 @@ export async function proposeMenuPriceForHarness(
     integrationAccountId: commerceAuthority.integrationAccountId,
     commerceAuthority,
     provenance: null,
-    resourceId: offer.id,
+    resourceId: item.offerId,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildMenuPriceActionDraft(action),
   });

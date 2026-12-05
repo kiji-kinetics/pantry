@@ -399,6 +399,9 @@ that the page calculated and reads nothing.
   value; a tile that is too small for its words shows none.
 - `HeatGrid` is a grid of shares, one cell for each row and column, with a
   frame around one cell.
+- `DemandBars` is the pieces sold on some days, with a lighter top for the
+  pieces lost after a sell-out, a mark for the level of each day and a dashed
+  line for a target level. Each bar sits on whole pixels.
 
 Say each fact of a chart in words beside it, at the size of the text. Do not
 add a second chart library; build a new chart in `charts.tsx` on visx.

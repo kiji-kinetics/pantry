@@ -24,6 +24,7 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { BAKES_MESSAGES } from "./bakes-messages";
 import { decideBake, readBakes, refusalText } from "./requests";
+import { clockOfMinute } from "./plan-words";
 import { runStateWords } from "./run-words";
 import "./today-bakes.css";
 
@@ -37,7 +38,8 @@ import "./today-bakes.css";
  * quantity, and a person who may decide approves it here, as "Approve bake"
  * does on the Bakes page. The label is "Start" only where an approval sends
  * the bake to the oven; in shadow mode it is "Approve". A product whose
- * counted stock is at its level is no work, so it has no row.
+ * counted stock is at its level is no work, so it has no row. A level whose
+ * deadline for tomorrow (Plan 106 D8) is later today says so on its row.
  *
  * `TodayCounter` is the "On the counter" card: each product with a level, its
  * photo in a ring that fills with the counter stock against the level, and
@@ -101,6 +103,8 @@ const MESSAGES = defineMessages({
     bakeRun: BAKES_MESSAGES.en.run.bakeRun,
     run: (name: string, words: string) => `${name}: ${words.toLowerCase()}.`,
     withProblem: (words: string, problem: string) => `${words} ${problem}`,
+    withDeadline: (note: string | null, time: string) =>
+      `${note === null ? "" : `${note} · `}Decide by ${time} today`,
   },
   ja: {
     kind: "焼成",
@@ -144,6 +148,8 @@ const MESSAGES = defineMessages({
     bakeRun: BAKES_MESSAGES.ja.run.bakeRun,
     run: (name, words) => `${name}: ${words}。`,
     withProblem: (words, problem) => `${words}${problem}`,
+    withDeadline: (note, time) =>
+      `${note === null ? "" : `${note} · `}今日の${time}までに決めてください`,
   },
 });
 
@@ -379,12 +385,29 @@ function bakeRows(
   text: Text,
 ): readonly WorkListRow[] {
   const active = activeProposals(board);
+  const now = Date.now();
   return board.levels.map((level) => {
     const proposal = active.get(level.inventoryItemId);
-    return proposal === undefined
-      ? levelRow(level, bakesHref, text)
-      : proposalRow(proposal, board, bakesHref, approval, text);
+    const row =
+      proposal === undefined
+        ? levelRow(level, bakesHref, text)
+        : proposalRow(proposal, board, bakesHref, approval, text);
+    const deadline = deadlineToday(level, now);
+    return deadline === null
+      ? row
+      : { ...row, note: text.withDeadline(row.note, deadline) };
   });
+}
+
+/**
+ * Plan 106 D8: the time of the deadline of tomorrow's level, when it is on
+ * the day before and still ahead on this screen's clock; else null.
+ */
+function deadlineToday(level: BakeStockLevelView, now: number): string | null {
+  const minute = level.decideByMinute;
+  if (minute === null || minute >= 0) return null;
+  const at = startOfDay(now) + (1440 + minute) * 60_000;
+  return now < at ? clockOfMinute(minute) : null;
 }
 
 /**

@@ -42,6 +42,8 @@ export class DemoShop {
   readonly soldOut = new Map<string, number>();
   /** The asks of today on the Register's sold-out keys, by variant (Plan 106). */
   readonly sellOutAsks = new Map<string, readonly string[]>();
+  /** The suggestions of the bake plan that a person accepted or kept, by product. */
+  readonly planDecisions = new Map<string, "accepted" | "kept">();
   readonly proposals: BakeProposalView[] = [];
   readonly handRecords: BakeHandRecordView[] = [];
   readonly runStarts = new Map<string, number>();

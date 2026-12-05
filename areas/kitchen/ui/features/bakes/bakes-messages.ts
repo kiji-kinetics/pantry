@@ -16,6 +16,35 @@ function minutesEnglish(count: number): string {
   return count === 1 ? "1 minute" : `${count} minutes`;
 }
 
+function daysEnglish(count: number): string {
+  return count === 1 ? "1 day" : `${count} days`;
+}
+
+/** Why a product with a recipe workflow has no oven time (Plan 106 D10). */
+const OVEN_GAPS_EN: Readonly<Record<string, string>> = {
+  recipe_not_applied: "its recipe workflow has no applied revision",
+  recipe_unreadable: "its recipe could not be read",
+  bake_step_missing: "its recipe has no bake step with a time",
+  oven_missing: "its bake step names no oven",
+  oven_ambiguous: "its bake step names more than one oven",
+  oven_too_small: "one batch is larger than the oven",
+  pieces_missing: "its bake step makes no counted pieces",
+  pieces_ambiguous: "its bake step makes more than one product",
+  pieces_measured: "its bake step counts the pieces only when it runs",
+};
+
+const OVEN_GAPS_JA: Readonly<Record<string, string>> = {
+  recipe_not_applied: "レシピのワークフローに適用済みの版がありません",
+  recipe_unreadable: "レシピを読み込めませんでした",
+  bake_step_missing: "レシピに時間のある焼成ステップがありません",
+  oven_missing: "焼成ステップにオーブンがありません",
+  oven_ambiguous: "焼成ステップに複数のオーブンがあります",
+  oven_too_small: "1回分がオーブンより大きいです",
+  pieces_missing: "焼成ステップに数える商品がありません",
+  pieces_ambiguous: "焼成ステップが複数の商品を作ります",
+  pieces_measured: "焼成ステップは実行時に個数を数えます",
+};
+
 export const BAKES_MESSAGES = defineMessages({
   en: {
     loading: "Loading bakes",
@@ -25,7 +54,156 @@ export const BAKES_MESSAGES = defineMessages({
       bake: "Bake",
       levels: "Stock levels",
       sellOuts: "Sell-outs",
+      plan: "Plan",
       robots: "Robot bakes",
+    },
+    plan: {
+      title: (day: string) => `Plan for ${day}`,
+      /** Sentences in one line: English puts a space between them. */
+      sentences: (lines: readonly string[]) => lines.join(" "),
+      loading: "Loading the bake plan",
+      failed: "The bake plan could not be read.",
+      totals: (lost: string, waste: string) =>
+        `Last 4 weeks: lost profit ${lost} · waste ${waste}`,
+      noMoney:
+        "Add the recipe costs in Costs & margins to see the lost profit and the waste in money.",
+      decideBy: (time: string, today: boolean, names: string) =>
+        `Decide by ${time} ${today ? "today" : "tomorrow"}: ${names}.`,
+      list: (weekday: string) => `The level of each product on ${weekday}`,
+      none: "No stock levels",
+      noneDetail:
+        "Add a level for each fresh product. The plan then suggests a level for each day of the week.",
+      state: {
+        soldOut: (at: string, days: number, of: number) =>
+          `Sold out ${at} · ${days} of ${of}`,
+        onTarget: (at: string) => `Sold out ${at} · on target`,
+        leftOver: (pieces: number, days: number, of: number) =>
+          `${pieces} left over · ${days} of ${of}`,
+        steady: "No sell-out, little left",
+        needsDays: (needed: number, days: number) =>
+          `Needs ${needed} days of sales · ${days} so far`,
+        needsCost: "Needs a price and a cost",
+      },
+      firstDate: (date: string) => `from ${date}`,
+      gives: (name: string, from: number, to: number) =>
+        `${name} ${from} → ${to} for oven time`,
+      keptUntil: (date: string) => `Kept until ${date}`,
+      accept: "Accept",
+      keep: "Keep",
+      proposePrice: "Propose price",
+      acceptAll: (count: number) => `Accept all ${count}`,
+      acceptFor: (name: string) => `Accept the suggestion for ${name}`,
+      keepFor: (name: string) => `Keep the level of ${name}`,
+      priceFor: (name: string) => `Propose price for ${name}`,
+      priceScope: "for this product only",
+      priceSent:
+        "Price proposal sent. An owner or an admin approves the new price on its card.",
+      readOnly: "An owner or an admin accepts a suggestion.",
+      oven: (name: string, percent: number, from: string, to: string) =>
+        `${name}: ${percent}% from ${from} to ${to}`,
+      noOven: (names: string) => `No oven time: ${names}.`,
+      ovenGap: (reason: string) =>
+        OVEN_GAPS_EN[reason] ?? "its recipe gives no oven time",
+      reason: {
+        soldOut: (times: string, days: number, of: number, weekday: string) =>
+          `Sold out at ${times} on ${days} of the last ${of} ${weekday}s.`,
+        asks: (asks: number) => (asks === 1 ? "1 ask." : `${asks} asks.`),
+        leftOver: (
+          fewest: number,
+          most: number,
+          days: number,
+          of: number,
+          weekday: string,
+        ) =>
+          `${fewest === most ? most : `${fewest} to ${most}`} left at close on ${days} of the last ${of} ${weekday}s.`,
+        nothingLeft: "Nothing left at close.",
+        noSellOut: "No sell-out.",
+        atLimit: (limit: number) => `At its limit of ${limit} a day.`,
+        productCurve: "Lost pieces from the sales curve of this product.",
+        shopCurve: "Lost pieces from the sales curve of the whole shop.",
+        keeps: (days: number) =>
+          `Keeps ${daysEnglish(days)}, so the aim is no sell-out.`,
+        oven: (
+          name: string,
+          before: number,
+          after: number,
+          from: string,
+          to: string,
+        ) => `Fits ${name}: ${before}% → ${after}% from ${from} to ${to}.`,
+      },
+      paidOff: {
+        level: (name: string, from: number, to: number, weekday: string) =>
+          `You accepted ${name} ${from} → ${to} for ${weekday}s.`,
+        price: (name: string, from: string, to: string, weekday: string) =>
+          `You raised the price of ${name} ${from} → ${to} for ${weekday}s.`,
+        day: (
+          day: string,
+          sold: number,
+          at: string | null,
+          before: string | null,
+          gain: string,
+        ) =>
+          at === null
+            ? `On ${day} it sold ${sold}: about +${gain}.`
+            : before === null
+              ? `On ${day} it sold out at ${at}: about +${gain}.`
+              : `On ${day} it sold out at ${at}, not ${before}: about +${gain}.`,
+        since: (date: string, gain: string) => `Since ${date}: about +${gain}.`,
+        step: (
+          weekday: string,
+          from: string,
+          to: string,
+          date: string,
+          days: number,
+          gain: string,
+        ) =>
+          `${weekday}s ${from} → ${to} from ${date}: about +${gain} on ${daysEnglish(days)}`,
+        noDays: (weekday: string, from: string, to: string, date: string) =>
+          `${weekday}s ${from} → ${to} from ${date}: no sales yet`,
+      },
+      drawer: {
+        level: (weekday: string) => `Level on ${weekday}`,
+        suggestion: "Suggestion",
+        state: (count: number, weekday: string) => `Last ${count} ${weekday}s`,
+        keeps: "Keeps",
+        keepsDays: (days: number) => daysEnglish(days),
+        limit: "Most pieces a day",
+        decideBy: "Decide by",
+        deadline: (time: string, today: boolean, passed: boolean) =>
+          passed
+            ? `Passed at ${time}. Accept changes the next same day.`
+            : `${time} ${today ? "today" : "tomorrow"}`,
+        oven: "Oven",
+        ovenLoad: (name: string, batches: number, minutes: number) =>
+          `${name} · ${batches} ${batches === 1 ? "batch" : "batches"}, ${minutes} min`,
+        byHand: "Baked by hand: no oven time",
+        noOvenTime: (reason: string) => `No oven time: ${reason}`,
+        why: "Why",
+        noSuggestion: "No suggestion for this day.",
+        chart: (count: number, weekday: string) => `Last ${count} ${weekday}s`,
+        chartLabel: (count: number, weekday: string) =>
+          `Pieces sold and lost on the last ${count} ${weekday}s, against the level of each day`,
+        sold: "Sold",
+        lost: "Lost after a sell-out",
+        dayLevel: "Level that day",
+        suggested: "Suggested level",
+        dayLine: (
+          day: string,
+          sold: number,
+          at: string | null,
+          lost: number,
+          left: number,
+          level: number,
+        ) =>
+          [
+            `${day}: ${sold} sold`,
+            ...(at === null ? [] : [`sold out ${at}`]),
+            ...(lost === 0 ? [] : [`about ${lost} lost`]),
+            ...(left === 0 ? [] : [`${left} left`]),
+            `level ${level}`,
+          ].join(", "),
+        paidOff: "What accepted steps earned",
+      },
     },
     sellOuts: {
       title: "Last 7 days",
@@ -136,6 +314,21 @@ export const BAKES_MESSAGES = defineMessages({
       tray: "Tray",
       recipe: "Recipe",
       pieces: (count: number) => `${count} pieces`,
+      decideBy: "Decide by (optional)",
+      decideOn: "Decide on",
+      dayBefore: "The day before",
+      sameDay: "The same day",
+      decideAt: (time: string, dayBefore: boolean) =>
+        `${time} ${dayBefore ? "the day before" : "the same day"}`,
+      noDeadline: "No deadline",
+      limit: "Most pieces a day (optional)",
+      limitShort: "Most pieces a day",
+      noLimit: "No limit",
+      limitInvalid: "Enter a whole number of pieces, or leave it empty.",
+      dayLevels: "Level of each day",
+      otherDays: (pieces: number) => `Each other day: ${pieces}`,
+      dayLevel: (day: string, pieces: number, from: string | null) =>
+        from === null ? `${day}: ${pieces}` : `${day}: ${pieces} from ${from}`,
     },
     proposalDrawer: {
       title: "Bake proposal",
@@ -290,7 +483,123 @@ export const BAKES_MESSAGES = defineMessages({
       bake: "焼成",
       levels: "店頭在庫の目安",
       sellOuts: "売り切れ",
+      plan: "計画",
       robots: "ロボット焼成",
+    },
+    plan: {
+      title: (day) => `${day}の計画`,
+      sentences: (lines) => lines.join(""),
+      loading: "焼成の計画を読み込み中",
+      failed: "焼成の計画を読み込めませんでした。",
+      totals: (lost, waste) =>
+        `過去4週間: 売り逃した利益 ${lost} · 廃棄 ${waste}`,
+      noMoney:
+        "売り逃した利益と廃棄を金額で見るには、コストと利益率でレシピの原価を入力してください。",
+      decideBy: (time, today, names) =>
+        `${today ? "今日" : "明日"}の${time}までに決めてください: ${names}。`,
+      list: (weekday) => `${weekday}の各商品の目安`,
+      none: "目安がありません",
+      noneDetail:
+        "日持ちしない商品ごとに目安を追加してください。追加すると、曜日ごとの目安が提案されます。",
+      state: {
+        soldOut: (at, days, of) => `${at}に売り切れ · ${of}回中${days}回`,
+        onTarget: (at) => `${at}に売り切れ · 狙いどおり`,
+        leftOver: (pieces, days, of) => `${pieces}個残り · ${of}回中${days}回`,
+        steady: "売り切れなし、残りわずか",
+        needsDays: (needed, days) =>
+          `${needed}日分の売上が必要 · 現在${days}日分`,
+        needsCost: "価格と原価が必要",
+      },
+      firstDate: (date) => `${date}から`,
+      gives: (name, from, to) =>
+        `${name} ${from} → ${to}（オーブンの時間を空けます）`,
+      keptUntil: (date) => `${date}まで現状維持`,
+      accept: "採用",
+      keep: "このまま",
+      proposePrice: "価格を提案",
+      acceptAll: (count) => `${count}件をすべて採用`,
+      acceptFor: (name) => `${name}の提案を採用`,
+      keepFor: (name) => `${name}の目安をこのままにする`,
+      priceFor: (name) => `${name}の価格を提案`,
+      priceScope: "この商品だけを対象に",
+      priceSent:
+        "価格の提案を送りました。新しい価格は、オーナーか管理者がカードで承認します。",
+      readOnly: "提案の採用は、オーナーか管理者が行います。",
+      oven: (name, percent, from, to) =>
+        `${name}: ${from}〜${to}の使用率 ${percent}%`,
+      noOven: (names) => `オーブンの時間がない商品: ${names}。`,
+      ovenGap: (reason) =>
+        OVEN_GAPS_JA[reason] ?? "レシピにオーブンの時間がありません",
+      reason: {
+        soldOut: (times, days, of, weekday) =>
+          `直近${of}回の${weekday}のうち${days}回、${times}に売り切れ。`,
+        asks: (asks) => `希望${asks}件。`,
+        leftOver: (fewest, most, days, of, weekday) =>
+          `直近${of}回の${weekday}のうち${days}回、閉店時に${
+            fewest === most ? most : `${fewest}〜${most}`
+          }個残り。`,
+        nothingLeft: "閉店時の残りはなし。",
+        noSellOut: "売り切れなし。",
+        atLimit: (limit) => `1日の上限${limit}個に達しています。`,
+        productCurve: "売り逃しは、この商品の売れ方から計算。",
+        shopCurve: "売り逃しは、店全体の売れ方から計算。",
+        keeps: (days) => `${days}日もつため、売り切れなしを目指します。`,
+        oven: (name, before, after, from, to) =>
+          `${name}に収まります: ${from}〜${to}の使用率 ${before}% → ${after}%。`,
+      },
+      paidOff: {
+        level: (name, from, to, weekday) =>
+          `${weekday}の${name}の目安を${from}個から${to}個にしました。`,
+        price: (name, from, to, weekday) =>
+          `${weekday}の${name}の価格を${from}から${to}にしました。`,
+        day: (day, sold, at, before, gain) =>
+          at === null
+            ? `${day}は${sold}個売れました。約+${gain}。`
+            : before === null
+              ? `${day}は${at}に売り切れました。約+${gain}。`
+              : `${day}は${at}に売り切れました（以前は${before}）。約+${gain}。`,
+        since: (date, gain) => `${date}以降の合計: 約+${gain}。`,
+        step: (weekday, from, to, date, days, gain) =>
+          `${weekday} ${from} → ${to}（${date}から）: ${days}日で約+${gain}`,
+        noDays: (weekday, from, to, date) =>
+          `${weekday} ${from} → ${to}（${date}から）: まだ売上がありません`,
+      },
+      drawer: {
+        level: (weekday) => `${weekday}の目安`,
+        suggestion: "提案",
+        state: (count, weekday) => `直近${count}回の${weekday}`,
+        keeps: "日持ち",
+        keepsDays: (days) => `${days}日`,
+        limit: "1日の最大個数",
+        decideBy: "決定の期限",
+        deadline: (time, today, passed) =>
+          passed
+            ? `${time}に期限が過ぎました。採用すると、次の同じ曜日から変わります。`
+            : `${today ? "今日" : "明日"}の${time}`,
+        oven: "オーブン",
+        ovenLoad: (name, batches, minutes) =>
+          `${name} · ${batches}回、${minutes}分`,
+        byHand: "手作業で焼成: オーブンの時間なし",
+        noOvenTime: (reason) => `オーブンの時間なし: ${reason}`,
+        why: "理由",
+        noSuggestion: "この曜日の提案はありません。",
+        chart: (count, weekday) => `直近${count}回の${weekday}`,
+        chartLabel: (count, weekday) =>
+          `直近${count}回の${weekday}の販売数と売り逃し、その日の目安`,
+        sold: "販売数",
+        lost: "売り切れ後の売り逃し",
+        dayLevel: "その日の目安",
+        suggested: "提案の目安",
+        dayLine: (day, sold, at, lost, left, level) =>
+          [
+            `${day}: ${sold}個販売`,
+            ...(at === null ? [] : [`${at}に売り切れ`]),
+            ...(lost === 0 ? [] : [`約${lost}個の売り逃し`]),
+            ...(left === 0 ? [] : [`${left}個残り`]),
+            `目安${level}個`,
+          ].join("、"),
+        paidOff: "採用した変更の成果",
+      },
     },
     sellOuts: {
       title: "過去7日間",
@@ -400,6 +709,22 @@ export const BAKES_MESSAGES = defineMessages({
       tray: "トレイ",
       recipe: "レシピ",
       pieces: (count) => `${count}個`,
+      decideBy: "決定の期限（任意）",
+      decideOn: "決定する日",
+      dayBefore: "前日",
+      sameDay: "当日",
+      decideAt: (time, dayBefore) => `${dayBefore ? "前日" : "当日"}の${time}`,
+      noDeadline: "期限なし",
+      limit: "1日の最大個数（任意）",
+      limitShort: "1日の最大個数",
+      noLimit: "上限なし",
+      limitInvalid: "個数を整数で入力するか、空欄にしてください。",
+      dayLevels: "曜日ごとの目安",
+      otherDays: (pieces) => `ほかの曜日: ${pieces}個`,
+      dayLevel: (day, pieces, from) =>
+        from === null
+          ? `${day}: ${pieces}個`
+          : `${day}: ${from}から${pieces}個`,
     },
     proposalDrawer: {
       title: "焼成の提案",

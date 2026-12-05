@@ -24,6 +24,7 @@ import {
   shopHoursOn,
   type ShopHours,
 } from "@kiji-kinetics/contract-schema/shop-hours";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   BakePlan,
   BakePlanOvenLoad,
@@ -188,16 +189,19 @@ function rowOf(input: BakePlanInput, context: RowContext): BakePlanRow {
   const decideBy = decideByOf(level, date, input);
   const firstDate =
     decideBy !== null && decideBy.passed ? shiftDate(date, 7) : date;
+  // The days since the last change of the level count; older days show
+  // what the old level did, and the rule waits for the new one. A price step
+  // whose new price holds changes the price of every weekday, so the rule
+  // also waits for days at the new price (D12).
   const lastStep = input.steps
     .filter(
       (step) =>
-        step.kind === "level" &&
         step.inventoryItemId === level.inventoryItemId &&
-        step.weekday === weekday,
+        (step.kind === "level"
+          ? step.weekday === weekday
+          : context.price?.priceMinor === step.toValue),
     )
     .at(-1);
-  // The days since the last change of the level count; older days show
-  // what the old level did, and the rule waits for the new one.
   const pastDates = Array.from({ length: PAST_WEEKS }, (_, index) =>
     shiftDate(date, -7 * (index + 1)),
   );
@@ -419,7 +423,7 @@ function suggestionOf(
       limit ?? Number.MAX_SAFE_INTEGER,
     );
     let oven: BakePlanReason[] = [];
-    let lower: Extract<BakePlanSuggestion, { kind: "level" }>["lower"] = null;
+    let lower: Variant<BakePlanSuggestion, "level">["lower"] = null;
     let ovenFull = false;
     if (!atLimit) {
       const moved = ovenMove(args.input, context, levelPieces, toPieces);
@@ -536,7 +540,7 @@ function ovenMove(
 ): Readonly<{
   fits: boolean;
   reason: BakePlanReason;
-  lower: Extract<BakePlanSuggestion, { kind: "level" }>["lower"];
+  lower: Variant<BakePlanSuggestion, "level">["lower"];
 }> | null {
   if (input.ovens === null) return null;
   const profile = input.ovens.profiles.find(
@@ -712,7 +716,11 @@ function paidOffOf(
   });
 }
 
-/** The lost margin and the waste of the last 28 days, every product. */
+/**
+ * The lost margin and the waste of the last 28 days, every product. A day's
+ * lost pieces come from the same curve as the rows (D6), so the line agrees
+ * with the rows below it.
+ */
 function lastFourWeeksOf(
   input: BakePlanInput,
   items: ReadonlyMap<string, ItemDays>,
@@ -727,8 +735,9 @@ function lastFourWeeksOf(
     if (priced === undefined) continue;
     for (const day of item.days.values()) {
       if (day.localDate < start || day.localDate >= today) continue;
+      const curve = curveOf(input.report, item, weekdayOf(day.localDate));
       lostProfitMinor +=
-        lostPiecesOf(day, input.report, false, input.now) *
+        lostPiecesOf(day, curve.report, false, input.now) *
         Math.max(0, priced.priceMinor - priced.costMinor);
       wasteMinor += day.wastePieces * priced.costMinor;
     }
@@ -890,7 +899,7 @@ function levelText(
   fromPieces: number,
   toPieces: number,
   reasons: readonly BakePlanReason[],
-  lower: Extract<BakePlanSuggestion, { kind: "level" }>["lower"],
+  lower: Variant<BakePlanSuggestion, "level">["lower"],
 ): string {
   const day = WEEKDAYS[context.weekday] ?? "Day";
   const lines = [
@@ -910,7 +919,7 @@ function levelText(
 function priceText(
   level: BakeStockLevel,
   context: RowContext,
-  soldOut: Extract<BakePlanReason, { kind: "sold_out" }>,
+  soldOut: Variant<BakePlanReason, "sold_out">,
   toMinor: number,
   limit: number | null,
 ): string {

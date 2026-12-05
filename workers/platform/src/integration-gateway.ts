@@ -110,7 +110,7 @@ export { ConversationResidencyActor } from "@kiji-kinetics/actor-runtime/actors/
 
 export { DeviceFleetActor } from "@kiji-kinetics/area-devices/server/actors/device-fleet";
 export { BakeRunActor } from "./actors/bake-run";
-export { BakePlanActor } from "@kiji-kinetics/area-kitchen/server/actors/bake-plan-actor";
+export { BakePlanActor } from "./actors/bake-plan";
 
 export { SessionDO } from "./actors/agent-session";
 

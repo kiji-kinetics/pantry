@@ -411,9 +411,15 @@ D6–D12, before 4 weeks of real data. The rule meets real data only in a pilot.
   save of a level with a deadline arms it; a failed run stops it until the next
   read or save.
 - **D12.** The price step opens the Commerce action `change_menu_price` from the
-  page, which an owner or an admin approves on its card; the page then records
-  the step. A product with a deal gets no price step. A raise that the oven
-  cannot take also gives a price step when the product sold out on every day.
+  page (`POST …/commerce/actions`), which an owner or an admin approves on its
+  card; the page then records the step. The route checks the change against the
+  live offer now (its revision and its price) and refuses a changed price. The
+  agent's `menu_board_propose_price` and this route read the item through one
+  function (`readMenuPriceItem`). A person proposes as for every Commerce
+  action: `commerce.action.propose` on, and a grant on the Commerce account; the
+  page shows the permission prompt when the capability is off. A product with a
+  deal gets no price step. A raise that the oven cannot take also gives a price
+  step when the product sold out on every day.
 - **D10 (phase 3).** `oven-time.ts` reads the oven of each product with a
   workflow binding from the applied revision of its Plan 84 workflow: the `bake`
   step's time, its one claimed resource and its counted pieces. The window is

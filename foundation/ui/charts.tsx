@@ -63,7 +63,8 @@ export function ChartLine(
   return <p className="pantry-chart-line">{props.children}</p>;
 }
 
-type LegendMark = "line" | "dots" | "dash";
+/** A line, a dotted or a dashed line, a bar, a light bar, or a level mark. */
+type LegendMark = "line" | "dots" | "dash" | "fill" | "faint" | "tick";
 
 /** The names of the lines of a chart. */
 export function ChartLegend(
@@ -739,6 +740,158 @@ export function DayBars(
         </li>
       ))}
     </ol>
+  );
+}
+
+/** One day of a `DemandBars` chart. */
+type DemandDay = Readonly<{
+  /** The short name of the day: "30 Nov". */
+  label: string;
+  sold: number;
+  /** The pieces that customers still wanted after a sell-out. */
+  lost: number;
+  /** The level of that day. */
+  level: number;
+}>;
+
+/**
+ * The pieces sold on some days against the level of each day: the bars of
+ * the bake plan. A bar is the pieces sold, and its lighter top the pieces
+ * lost after a sell-out, so the whole bar is the demand. A short line marks
+ * the level of each day, and a dashed line the level of `target`. Each bar
+ * sits on whole pixels.
+ */
+export function DemandBars(
+  props: Readonly<{
+    height: number;
+    /** In the order of time. */
+    days: readonly DemandDay[];
+    /** A level across all days, such as a suggested one; null for none. */
+    target: Readonly<{ value: number; label: string }> | null;
+    /** What the chart shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const { days, height, target } = props;
+  const top = Math.max(
+    1,
+    target?.value ?? 0,
+    ...days.map((day) => Math.max(day.sold + day.lost, day.level)),
+  );
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 32;
+        const base = Math.round(height - 22);
+        const plot = width - gutter;
+        const y = scaleLinear({ domain: [0, top], range: [base, 16], nice: 4 });
+        const x = scaleBand({
+          domain: days.map((_, index) => index),
+          range: [0, plot],
+          padding: 0.4,
+        });
+        const rows = y.ticks(3).filter((value) => value > 0);
+        const at = (value: number): number => Math.round(y(value));
+        const bar = Math.max(2, Math.round(x.bandwidth()));
+        const targetAt = target === null ? null : at(target.value);
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            <GridRows
+              scale={y}
+              width={plot}
+              tickValues={rows}
+              stroke="var(--border)"
+              strokeDasharray="2 4"
+            />
+            {rows.map((value) => (
+              <text
+                key={value}
+                className="pantry-chart-tick"
+                x={width}
+                y={y(value) + 4}
+                textAnchor="end"
+              >
+                {value}
+              </text>
+            ))}
+            <line x1={0} x2={plot} y1={base} y2={base} stroke="var(--border)" />
+            {days.map((day, index) => {
+              const left = Math.round(x(index) ?? 0);
+              const sold = at(day.sold);
+              const demand = at(day.sold + day.lost);
+              const level = at(day.level);
+              return (
+                <Group key={day.label}>
+                  {day.lost > 0 && sold - demand > 2 ? (
+                    // A dashed edge of one pixel: inset by half a pixel, so
+                    // that it stays sharp.
+                    <rect
+                      className="pantry-demand-lost"
+                      x={left + 0.5}
+                      y={demand + 0.5}
+                      width={bar - 1}
+                      height={sold - demand - 2}
+                      rx={3}
+                    />
+                  ) : null}
+                  {base - sold > 0 ? (
+                    <rect
+                      className="pantry-demand-sold"
+                      x={left}
+                      y={sold}
+                      width={bar}
+                      height={base - sold}
+                      rx={3}
+                    />
+                  ) : null}
+                  <line
+                    className="pantry-demand-level"
+                    x1={left - 5}
+                    x2={left + bar + 5}
+                    y1={level}
+                    y2={level}
+                  />
+                  <text
+                    className="pantry-chart-tick"
+                    x={left + bar / 2}
+                    y={height - 4}
+                    textAnchor="middle"
+                  >
+                    {day.label}
+                  </text>
+                </Group>
+              );
+            })}
+            {target === null || targetAt === null ? null : (
+              <>
+                <line
+                  x1={0}
+                  x2={plot}
+                  y1={targetAt}
+                  y2={targetAt}
+                  stroke={ACCENT_LINE}
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                />
+                <text
+                  className="pantry-chart-mark"
+                  x={plot}
+                  y={Math.max(12, targetAt - 6)}
+                  textAnchor="end"
+                >
+                  {target.label}
+                </text>
+              </>
+            )}
+          </svg>
+        );
+      }}
+    </Sized>
   );
 }
 
