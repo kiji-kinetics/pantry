@@ -372,7 +372,11 @@ hours of the whole week at a glance. A day opens alone, with its editor, and **W
 goes back. In a day, a person changes the opening or the closing in steps of 30 minutes,
 or selects **Close the shop**. The change applies to **Only <date>** (a special day, with
 an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
-special day of that date. A list shows the special days to come. A shop with no saved
+special day of that date. The bar says if the shop is open now, by the saved hours, and a line marks the time of now on the
+line of today. In a day, **Copy to…** gives its hours to Monday to Friday, to Saturday and
+Sunday, or to every day. A card lists the special days to come; days in a row with the
+same hours are one line, and a line opens its first day. **Add a closed period** in that
+card closes each day from a date to a date, 31 days at most, with one reason. A shop with no saved
 hours sees suggested hours, 10:00 to 19:00 each day, in the time zone of the browser.
 
 - The records are the regional tables `shop_hours` (the time zone and the seven days,

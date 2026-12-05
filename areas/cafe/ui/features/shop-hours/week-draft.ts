@@ -60,6 +60,62 @@ export function changeDay(
   );
 }
 
+/** Monday to Friday, and Saturday and Sunday, as numbers of a weekday. */
+export const WORK_WEEKDAYS: readonly number[] = [0, 1, 2, 3, 4];
+export const WEEKEND_WEEKDAYS: readonly number[] = [5, 6];
+export const ALL_WEEKDAYS: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
+
+/** Gives the hours of a date to each of the weekdays. */
+export function copyDayToWeekdays(
+  hours: ShopHours,
+  date: string,
+  weekdays: readonly number[],
+): ShopHours {
+  const { closed, opensAtMinute, closesAtMinute } = shopHoursOn(hours, date);
+  return weekdays.reduce(
+    (next, weekday) =>
+      applyShopHoursChange(next, {
+        kind: "weekday",
+        weekday,
+        day: { closed, opensAtMinute, closesAtMinute },
+      }),
+    hours,
+  );
+}
+
+/** A closed period has a maximum of 31 days. */
+export const CLOSED_PERIOD_DAYS = 31;
+
+/** The count of days from a date to a date, both counted. */
+export function periodDays(from: string, to: string): number {
+  return (
+    Math.round(
+      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+        86_400_000,
+    ) + 1
+  );
+}
+
+/** Closes each date of a period as a special day with one reason. */
+export function closePeriod(
+  hours: ShopHours,
+  from: string,
+  to: string,
+  reason: string,
+): ShopHours {
+  let next = hours;
+  for (let date = from; date <= to; date = addShopDays(date, 1)) {
+    const { opensAtMinute, closesAtMinute } = shopHoursOn(next, date);
+    next = applyShopHoursChange(next, {
+      kind: "date",
+      date,
+      day: { closed: true, opensAtMinute, closesAtMinute },
+      reason,
+    });
+  }
+  return next;
+}
+
 export function weekDates(weekStart: string): readonly string[] {
   return Array.from({ length: 7 }, (_, index) => addShopDays(weekStart, index));
 }

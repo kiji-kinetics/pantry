@@ -4,6 +4,7 @@ import {
   addShopDays,
   shopLocalTime,
   shopMinuteText,
+  shopOpenState,
   shopWeekStart,
   type ShopDay,
   type ShopHours,
@@ -14,23 +15,32 @@ import {
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import {
+  ActionMenu,
   Button,
   SegmentedChoice,
   useLatestRead,
   useMutation,
+  useNow,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { readShopHours, writeShopHours } from "./requests";
 import { SHOP_HOURS_MESSAGES } from "./shop-hours-messages";
 import {
+  ALL_WEEKDAYS,
   changeDay,
+  CLOSED_PERIOD_DAYS,
+  closePeriod,
+  copyDayToWeekdays,
   firstHours,
+  periodDays,
   sameHours,
   shopHoursOn,
   specialDayRuns,
   specialDaysFrom,
   weekAxis,
   weekDates,
+  WEEKEND_WEEKDAYS,
+  WORK_WEEKDAYS,
   type ChangeScope,
   type DayChange,
 } from "./week-draft";
@@ -170,8 +180,10 @@ function ShopHoursEditor(
   );
   const [draft, setDraft] = React.useState<ShopHours | null>(null);
   const hours = draft ?? stored;
-  const today = shopLocalTime(hours.timeZone, Date.now()).date;
+  const now = useNow(60_000);
+  const { date: today, minute: nowMinute } = shopLocalTime(hours.timeZone, now);
   const thisWeek = shopWeekStart(today);
+  const bar = React.useRef<HTMLDivElement>(null);
   const [weekStart, setWeekStart] = React.useState(thisWeek);
   // The day that is open alone; null shows the week.
   const [dayShown, setDayShown] = React.useState<string | null>(null);
@@ -214,11 +226,15 @@ function ShopHoursEditor(
       addShopDays(weekStart, days),
       dayShown === null ? null : addShopDays(dayShown, days),
     );
+  const openDay = (date: string): void => {
+    moveWeek(shopWeekStart(date), date);
+    bar.current?.scrollIntoView({ block: "nearest" });
+  };
   const browserZone = browserTimeZone();
 
   return (
     <div className="shop-hours">
-      <div className="shop-hours-bar">
+      <div className="shop-hours-bar" ref={bar}>
         {dayShown === null ? null : (
           <Button
             variant="secondary"
@@ -264,6 +280,9 @@ function ShopHoursEditor(
             </Button>
           )}
         </span>
+        {view.hours === null ? null : (
+          <OpenStatus hours={view.hours} now={now} />
+        )}
         <span className="shop-hours-actions">
           {draft !== null ? (
             <Button variant="link" onClick={() => setDraft(null)}>
@@ -311,6 +330,7 @@ function ShopHoursEditor(
             hours={hours}
             dates={dates}
             today={today}
+            nowMinute={nowMinute}
             focusDate={cameFrom}
             showDay={setDayShown}
           />
@@ -319,6 +339,7 @@ function ShopHoursEditor(
             hours={hours}
             dates={dates}
             date={dayShown}
+            nowMinute={dayShown === today ? nowMinute : null}
             showDay={setDayShown}
           />
         )}
@@ -343,13 +364,49 @@ function ShopHoursEditor(
               change={(scope, change) =>
                 edit(changeDay(hours, dayShown, scope, change))
               }
+              copy={(weekdays) =>
+                edit(copyDayToWeekdays(hours, dayShown, weekdays))
+              }
             />
           </div>
         )}
       </section>
 
-      <SpecialDays hours={hours} today={today} />
+      <SpecialDays
+        hours={hours}
+        today={today}
+        openDay={openDay}
+        closePeriod={(from, to, reason) =>
+          edit(closePeriod(hours, from, to, reason))
+        }
+      />
     </div>
+  );
+}
+
+/** If the shop is open now, by the saved hours, and when that changes. */
+function OpenStatus(
+  props: Readonly<{ hours: ShopHours; now: number }>,
+): React.ReactNode {
+  const messages = useMessages(SHOP_HOURS_MESSAGES);
+  const state = shopOpenState(props.hours, props.now);
+  const next = state.nextOpening;
+  return (
+    <span
+      className="shop-hours-status"
+      data-open={state.open ? "true" : undefined}
+    >
+      {state.open
+        ? messages.openNow(shopMinuteText(state.today.closesAtMinute))
+        : next === null
+          ? messages.closedNow
+          : next.date === state.today.date
+            ? messages.opensToday(shopMinuteText(next.minute))
+            : messages.opensOn(
+                dateText(messages, next.date, { weekday: "long" }),
+                shopMinuteText(next.minute),
+              )}
+    </span>
   );
 }
 
@@ -366,6 +423,9 @@ function timeLine(hours: ShopHours, dates: readonly string[]) {
     if (minute % 120 === 0) ticks.push(minute);
   return {
     share,
+    /** True for a minute that the line shows. */
+    shows: (minute: number): boolean =>
+      minute >= axis.from && minute <= axis.to,
     ticks,
     hourLines: {
       "--shop-hours-lines": (axis.to - axis.from) / 60,
@@ -389,10 +449,15 @@ function Ticks(props: Readonly<{ line: TimeLine }>): React.ReactNode {
 
 /** The open hours of one day as a band on the time line. */
 function Band(
-  props: Readonly<{ line: TimeLine; day: ShopDay }>,
+  props: Readonly<{
+    line: TimeLine;
+    day: ShopDay;
+    /** The minute of now, on the line of today; null on each other line. */
+    nowMinute: number | null;
+  }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const { day, line } = props;
+  const { day, line, nowMinute } = props;
   const tag = tagText(messages, day);
   return (
     <span className="shop-hours-track" style={line.hourLines}>
@@ -411,6 +476,13 @@ function Band(
         <span>{hoursText(messages, day)}</span>
         {tag === null ? null : <span className="shop-hours-tag">{tag}</span>}
       </span>
+      {nowMinute !== null && line.shows(nowMinute) ? (
+        <span
+          className="shop-hours-now"
+          title={messages.now}
+          style={{ left: line.share(nowMinute) }}
+        />
+      ) : null}
     </span>
   );
 }
@@ -420,6 +492,7 @@ function WeekLines(
     hours: ShopHours;
     dates: readonly string[];
     today: string;
+    nowMinute: number;
     /** The line that takes the focus when the week shows again. */
     focusDate: string | null;
     showDay: (date: string) => void;
@@ -453,7 +526,11 @@ function WeekLines(
               <span className="shop-hours-day-name">
                 {dateText(messages, date, { weekday: "short", day: "numeric" })}
               </span>
-              <Band line={line} day={day} />
+              <Band
+                line={line}
+                day={day}
+                nowMinute={date === props.today ? props.nowMinute : null}
+              />
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           );
@@ -468,6 +545,7 @@ function DayLine(
     hours: ShopHours;
     dates: readonly string[];
     date: string;
+    nowMinute: number | null;
     showDay: (date: string) => void;
   }>,
 ): React.ReactNode {
@@ -502,7 +580,11 @@ function DayLine(
           </span>
           <span className="shop-hours-line shop-hours-one-day">
             <span className="shop-hours-day-name">{messages.shopOpen}</span>
-            <Band line={line} day={shopHoursOn(props.hours, props.date)} />
+            <Band
+              line={line}
+              day={shopHoursOn(props.hours, props.date)}
+              nowMinute={props.nowMinute}
+            />
             <span />
           </span>
         </div>
@@ -553,6 +635,8 @@ function DayEditor(
     hours: ShopHours;
     date: string;
     change: (scope: ChangeScope, change: DayChange) => void;
+    /** Gives the hours of this day to the weekdays. */
+    copy: (weekdays: readonly number[]) => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
@@ -618,6 +702,38 @@ function DayEditor(
           apply({}, next);
         }}
       />
+      {scope === "weekday" ? (
+        <ActionMenu
+          label={messages.copyLabel}
+          trigger={
+            <Button variant="secondary" aria-label={messages.copyLabel}>
+              {messages.copyTo}
+            </Button>
+          }
+          sections={[
+            {
+              id: "days",
+              items: [
+                {
+                  id: "work-week",
+                  label: messages.copyWorkWeek,
+                  onSelect: () => props.copy(WORK_WEEKDAYS),
+                },
+                {
+                  id: "weekend",
+                  label: messages.copyWeekend,
+                  onSelect: () => props.copy(WEEKEND_WEEKDAYS),
+                },
+                {
+                  id: "all",
+                  label: messages.copyAll,
+                  onSelect: () => props.copy(ALL_WEEKDAYS),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
       {scope === "date" ? (
         <label className="shop-hours-reason">
           {messages.reason}
@@ -635,7 +751,12 @@ function DayEditor(
 
 /** The special days from today on; days in a row with the same hours are one line. */
 function SpecialDays(
-  props: Readonly<{ hours: ShopHours; today: string }>,
+  props: Readonly<{
+    hours: ShopHours;
+    today: string;
+    openDay: (date: string) => void;
+    closePeriod: (from: string, to: string, reason: string) => void;
+  }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
   const runs = specialDayRuns(specialDaysFrom(props.hours, props.today));
@@ -660,12 +781,18 @@ function SpecialDays(
             {runs.map((run) => (
               <tr key={run.from}>
                 <td>
-                  {run.from === run.to
-                    ? specialDate(messages, run.from)
-                    : messages.days(
-                        specialDate(messages, run.from),
-                        specialDate(messages, run.to),
-                      )}
+                  <button
+                    type="button"
+                    className="shop-hours-date"
+                    onClick={() => props.openDay(run.from)}
+                  >
+                    {run.from === run.to
+                      ? specialDate(messages, run.from)
+                      : messages.days(
+                          specialDate(messages, run.from),
+                          specialDate(messages, run.to),
+                        )}
+                  </button>
                 </td>
                 <td className="shop-hours-time">
                   {hoursText(messages, run.day)}
@@ -680,7 +807,76 @@ function SpecialDays(
           </tbody>
         </table>
       )}
+      <ClosedPeriodForm today={props.today} close={props.closePeriod} />
       <p className="shop-hours-small">{messages.usedBy}</p>
     </section>
+  );
+}
+
+/** Closes each day of a period in one step, such as a New Year break. */
+function ClosedPeriodForm(
+  props: Readonly<{
+    today: string;
+    close: (from: string, to: string, reason: string) => void;
+  }>,
+): React.ReactNode {
+  const messages = useMessages(SHOP_HOURS_MESSAGES);
+  const [from, setFrom] = React.useState("");
+  const [to, setTo] = React.useState("");
+  const [reason, setReason] = React.useState("");
+  const complete = from !== "" && to !== "" && from <= to;
+  const tooLong = complete && periodDays(from, to) > CLOSED_PERIOD_DAYS;
+  return (
+    <form
+      className="shop-hours-period"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!complete || tooLong) return;
+        props.close(from, to, reason.trim());
+        setFrom("");
+        setTo("");
+        setReason("");
+      }}
+    >
+      <strong className="shop-hours-edit-title">{messages.closedPeriod}</strong>
+      <label className="shop-hours-reason">
+        {messages.periodFrom}
+        <input
+          type="date"
+          min={props.today}
+          value={from}
+          onChange={(event) => {
+            setFrom(event.target.value);
+            if (to === "" || to < event.target.value) setTo(event.target.value);
+          }}
+        />
+      </label>
+      <label className="shop-hours-reason">
+        {messages.periodTo}
+        <input
+          type="date"
+          min={from === "" ? props.today : from}
+          value={to}
+          onChange={(event) => setTo(event.target.value)}
+        />
+      </label>
+      <label className="shop-hours-reason">
+        {messages.reason}
+        <input
+          value={reason}
+          maxLength={80}
+          placeholder={messages.reasonExample}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </label>
+      <Button type="submit" variant="secondary" disabled={!complete || tooLong}>
+        {messages.periodAdd}
+      </Button>
+      {tooLong ? (
+        <span className="shop-hours-note" role="alert">
+          {messages.periodTooLong}
+        </span>
+      ) : null}
+    </form>
   );
 }

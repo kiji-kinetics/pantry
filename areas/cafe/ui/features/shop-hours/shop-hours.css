@@ -73,6 +73,31 @@
   margin-inline-start: auto;
 }
 
+/* If the shop is open now: a dot and one short sentence. */
+.shop-hours-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pantry-ink-muted);
+  white-space: nowrap;
+}
+
+.shop-hours-status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pantry-hairline);
+  content: "";
+}
+
+.shop-hours-status[data-open] {
+  color: var(--pantry-state-ok-text);
+}
+
+.shop-hours-status[data-open]::before {
+  background: var(--pantry-state-ok-line);
+}
+
 /* ----- text ----- */
 
 .shop-hours-note {
@@ -256,6 +281,18 @@
   color: var(--pantry-ink-muted);
 }
 
+/* The time of now, on the line of today. */
+.shop-hours-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-inline-start: -1px;
+  border-radius: 1px;
+  background: var(--pantry-ink-strong);
+  pointer-events: none;
+}
+
 /* ----- the days of the week, above the one day ----- */
 
 .shop-hours-days {
@@ -392,4 +429,40 @@
   padding: 10px 12px 10px 0;
   border-top: 1px solid var(--pantry-border);
   vertical-align: top;
+}
+
+.shop-hours-date {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--pantry-ink);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--pantry-border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.shop-hours-date:hover {
+  color: var(--pantry-ink-strong);
+  text-decoration-color: currentColor;
+}
+
+/* ----- a closed period in one step ----- */
+
+.shop-hours-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--pantry-ground);
+}
+
+.shop-hours-period input[type="date"] {
+  width: auto;
+  font-variant-numeric: tabular-nums;
 }
