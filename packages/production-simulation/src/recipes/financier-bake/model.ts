@@ -4,7 +4,19 @@ import {
   smoothstep,
   lerp,
   lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
 } from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const FINANCIER_BAKE_STAGES = recipeStages([
+  ["deposit-moulds", 16],
+  ["load-oven", 12],
+  ["convection-bake", 20],
+  ["unload-cool", 12],
+]);
+
 export type FinancierBakeMode = "convection" | "conventional";
 export type FinancierMouldCount = 1 | 2 | 3;
 export type FinancierRackSlot = 2 | 3 | 4;
@@ -188,26 +200,22 @@ export function financierBakeTimelineStages(): readonly FinancierBakeTimelineSta
     {
       id: "deposit-moulds",
       label: "1 · Ohaus Tare & Matsunaga 8P Cavity Dosing",
-      startS: 0,
-      endS: 16,
+      ...stageSpan(FINANCIER_BAKE_STAGES, "deposit-moulds", "deposit-moulds"),
     },
     {
       id: "load-oven",
       label: "2 · Carrier Transfer & Maruzen MBCO-5E Rack Load",
-      startS: 16,
-      endS: 28,
+      ...stageSpan(FINANCIER_BAKE_STAGES, "load-oven", "load-oven"),
     },
     {
       id: "convection-bake",
       label: "3 · MBCO-5E Bake · Bosse Rise & Maillard Crust",
-      startS: 28,
-      endS: 48,
+      ...stageSpan(FINANCIER_BAKE_STAGES, "convection-bake", "convection-bake"),
     },
     {
       id: "unload-cool",
       label: "4 · Inspection, Unload & In-Mould Wire Grid Cool",
-      startS: 48,
-      endS: 60,
+      ...stageSpan(FINANCIER_BAKE_STAGES, "unload-cool", "unload-cool"),
     },
   ];
 }
@@ -342,9 +350,10 @@ export class FinancierBakeSimulationEngine {
       [0.048, 0.096],
     ];
 
+    const at = stageAt(FINANCIER_BAKE_STAGES, t);
     if (t <= 0.0001) {
       this.peakOvenTempC = baseTargetTempC;
-    } else if (t < 16.0) {
+    } else if (at.id === "deposit-moulds") {
       // STAGE 1: Ohaus Tare & Confectionery Piston Funnel Dosing across 8 cavities (0..16 s)
       phase = "deposit-moulds";
       holding = "depositor";
@@ -456,7 +465,7 @@ export class FinancierBakeSimulationEngine {
             "FR10 seating filled Matsunaga 8P mould onto 600 × 400 mm Maruzen oven carrier";
         }
       }
-    } else if (t < 28.0) {
+    } else if (at.id === "load-oven") {
       // STAGE 2: Unlatch & open Maruzen MBCO-5E door, load 600x400 mm carrier into rack slot, close door (16..28 s)
       phase = "load-oven";
       for (let i = 0; i < 8; i++) cavityFillFractions[i] = 1.0;
@@ -466,7 +475,7 @@ export class FinancierBakeSimulationEngine {
       displayedG = 0;
       panDeflectionM = 0;
 
-      const loadT = t - 16.0;
+      const loadT = at.elapsedS;
       if (loadT < 3.2) {
         // 16..19.2 s: Rotate handle & swing Maruzen MBCO-5E door open to 100 deg
         const u = smoothstep(loadT / 3.2);
@@ -541,7 +550,7 @@ export class FinancierBakeSimulationEngine {
         stage =
           "Closing Maruzen MBCO-5E double-glazed door · starting 12–15 min bake program";
       }
-    } else if (t < 48.0) {
+    } else if (at.id === "convection-bake") {
       // STAGE 3: Convection Bake · Central Bosse Rise & Hazelnut-Gold Maillard Crust (28..48 s)
       phase = "convection-bake";
       for (let i = 0; i < 8; i++) cavityFillFractions[i] = 1.0;
@@ -560,11 +569,11 @@ export class FinancierBakeSimulationEngine {
       handleAngleRad = 0;
       holding = "none";
 
-      const bakeU = clamp((t - 28.0) / 20.0, 0, 1);
+      const bakeU = clamp(at.progress, 0, 1);
       toolZUp = lerpVec3(
         ovenHandleClosedZUp,
         homeParkZUp,
-        smoothstep(clamp((t - 28.0) / 3.0, 0, 1)),
+        smoothstep(clamp(at.elapsedS / 3.0, 0, 1)),
       );
 
       // Chamber temperature recovers from door-open dip (-10 °C) back to target
@@ -599,7 +608,7 @@ export class FinancierBakeSimulationEngine {
       }
     } else {
       // STAGE 4: First Inspection Window, Unload Carrier to Wire Cooling Grid & Complete (48..60 s)
-      const endT = clamp(t - 48.0, 0, 12.0);
+      const endT = clamp(at.elapsedS, 0, at.seconds);
       for (let i = 0; i < 8; i++) cavityFillFractions[i] = 1.0;
       depositedG = targetDepositedG;
       funnelBatterG = initialBatterPoolG - targetDepositedG;
@@ -709,7 +718,7 @@ export class FinancierBakeSimulationEngine {
           handoffPresetForBakeCheck(this.recipe.check),
         );
 
-        if (t >= 60.0 - 1e-6) {
+        if (t >= FINANCIER_BAKE_STAGES.endS - 1e-6) {
           phase = "completed";
           stage =
             handoffRecovery.preset === "nominal-handoff"

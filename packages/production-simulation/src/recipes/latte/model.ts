@@ -5,7 +5,10 @@ import {
   smoothstep,
   lerp,
   lerpVec3,
+  stageAt,
+  stageSpan,
 } from "../recipe-playback";
+import { LATTE_STAGES } from "./stages.ts";
 
 export type LatteProcessCheck =
   "none" | "overheated-milk" | "low-steam-pressure";
@@ -107,32 +110,27 @@ export function latteTimelineStages(): readonly LatteTimelineStage[] {
     {
       id: "espresso",
       label: "1 · Place cup & 9-bar shot",
-      startS: 0,
-      endS: 20,
+      ...stageSpan(LATTE_STAGES, "place-cup", "transfer-cup"),
     },
     {
       id: "stretch",
       label: "2 · Pitcher grasp & steam stretch",
-      startS: 20,
-      endS: 31,
+      ...stageSpan(LATTE_STAGES, "grasp-pitcher", "steam-stretch"),
     },
     {
       id: "whirlpool",
       label: "3 · Whirlpool microfoam roll",
-      startS: 31,
-      endS: 41,
+      ...stageSpan(LATTE_STAGES, "steam-whirlpool", "steam-whirlpool"),
     },
     {
       id: "pour",
       label: "4 · Rosetta free-pour latte art",
-      startS: 41,
-      endS: 53,
+      ...stageSpan(LATTE_STAGES, "pour-latte", "pour-latte"),
     },
     {
       id: "serve",
       label: "5 · Return pitcher & serve latte",
-      startS: 53,
-      endS: 56,
+      ...stageSpan(LATTE_STAGES, "return-pitcher", "return-pitcher"),
     },
   ];
 }
@@ -202,7 +200,8 @@ export class LatteSimulationEngine {
       "Prepared station · porcelain latte bowl & chilled milk pitcher";
     let brewPressureBar = 0;
     let shotElapsedS = 0;
-    const shotDurationS = 16;
+    const shotDurationS = LATTE_STAGES.seconds["espresso-shot"];
+    const at = stageAt(LATTE_STAGES, t);
     let coffeeBoilerC = 93.0;
     let steamBoilerC =
       this.recipe.check === "low-steam-pressure" ? 107.5 : 126.0;
@@ -234,20 +233,20 @@ export class LatteSimulationEngine {
       this.cupTempC = 22.0;
       this.peakMilkTempC = 4.0;
       this.latteArtProgress = 0;
-    } else if (t < 2.4) {
+    } else if (at.id === "place-cup") {
       // 1a. Place porcelain latte bowl onto left group drip grate (0..2.4 s)
       phase = "place-cup";
-      const u = smoothstep(t / 2.4);
+      const u = smoothstep(at.progress);
       cupPosZUp = lerpVec3(coasterCupZUp, dripCupZUp, u);
       toolZUp = [cupPosZUp[0], cupPosZUp[1], cupPosZUp[2] + 0.004];
       holding = "cup";
       fingerOpeningM = 0.024;
       stage = "FR10 placing 240 mL porcelain latte bowl on drip grate";
-    } else if (t < 18.4) {
+    } else if (at.id === "espresso-shot") {
       // 1b. 16-second 9-bar double espresso extraction (2.4..18.4 s)
       phase = "espresso-shot";
       cupPosZUp = dripCupZUp;
-      shotElapsedS = clamp(t - 2.4, 0, shotDurationS);
+      shotElapsedS = clamp(at.elapsedS, 0, shotDurationS);
       brewPressureBar =
         shotElapsedS < 1.2
           ? lerp(0, 9.0, shotElapsedS / 1.2)
@@ -283,23 +282,23 @@ export class LatteSimulationEngine {
         holding = "cup";
         stage = "Completing 36 g espresso base · grasping latte bowl";
       }
-    } else if (t < 20.6) {
+    } else if (at.id === "transfer-cup") {
       // 1c. Transfer espresso bowl to front brass coaster (18.4..20.6 s)
       phase = "transfer-cup";
       shotElapsedS = shotDurationS;
       this.cupEspressoG = 36.0;
-      const u = smoothstep((t - 18.4) / 2.2);
+      const u = smoothstep(at.progress);
       cupPosZUp = lerpVec3(dripCupZUp, coasterCupZUp, u);
       toolZUp = [cupPosZUp[0], cupPosZUp[1], cupPosZUp[2] + 0.004];
       holding = "cup";
       fingerOpeningM = 0.024;
       stage = "FR10 transferring 36 g espresso bowl to front service coaster";
-    } else if (t < 23.2) {
+    } else if (at.id === "grasp-pitcher") {
       // 2a. Move across bar, grasp 600 mL stainless milk pitcher, and position at right steam wand (20.6..23.2 s)
       phase = "grasp-pitcher";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
-      const sub = (t - 20.6) / 2.6;
+      const sub = at.progress;
       if (sub < 0.55) {
         const u = smoothstep(sub / 0.55);
         const arcZ = Math.sin(u * Math.PI) * 0.07;
@@ -323,14 +322,14 @@ export class LatteSimulationEngine {
         holding = "pitcher";
         stage = "Submerging right steam wand tip below chilled milk meniscus";
       }
-    } else if (t < 31.0) {
+    } else if (at.id === "steam-stretch") {
       // 2b. Steam stretch / paper-tearing microfoam aeration (23.2..31.0 s)
       phase = "steam-stretch";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
       steamValveOpen = true;
       wandAngleDeg = 22;
-      const stretchProgress = clamp((t - 23.2) / 7.8, 0, 1);
+      const stretchProgress = clamp(at.progress, 0, 1);
       pitcherPosZUp = [
         wandSteamZUp[0],
         wandSteamZUp[1],
@@ -366,12 +365,12 @@ export class LatteSimulationEngine {
           ? 0.38
           : 1.38 - stretchProgress * 0.06;
       stage = `Steam aeration stretch · entraining microfoam (${this.milkTempC.toFixed(1)} °C · ${Math.round((this.foamExpansion - 1) * 100)}% expansion)`;
-    } else if (t < 41.0) {
+    } else if (at.id === "steam-whirlpool") {
       // 3. Whirlpool texturing roll to target sweetness temperature (31.0..41.0 s)
       phase = "steam-whirlpool";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
-      const rollProgress = clamp((t - 31.0) / 10.0, 0, 1);
+      const rollProgress = clamp(at.progress, 0, 1);
       steamValveOpen = rollProgress < 0.88;
       wandAngleDeg =
         rollProgress < 0.88 ? 22 : lerp(22, 0, (rollProgress - 0.88) / 0.12);
@@ -415,14 +414,14 @@ export class LatteSimulationEngine {
       } else {
         stage = `Whirlpool microfoam texturing roll (${this.milkTempC.toFixed(1)} °C / ${finalTargetC.toFixed(0)} °C)`;
       }
-    } else if (t < 53.0) {
+    } else if (at.id === "pour-latte") {
       // 4. Free-pour Rosetta latte art into the 36 g espresso bowl (41.0..53.0 s)
       phase = "pour-latte";
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
       wandAngleDeg = 0;
       steamValveOpen = false;
-      const pourWindow = (t - 41.0) / 12.0;
+      const pourWindow = at.progress;
 
       // Pitcher spout targets just above the cup rim `[-0.055, -0.375, 0.305 -> 0.276]`.
       const highPourZUp: readonly [number, number, number] = [
@@ -499,7 +498,7 @@ export class LatteSimulationEngine {
       fingerOpeningM = 0.025;
     } else {
       // 5. Return empty stainless pitcher to counter rinser & retract Cobot (53.0..56.0 s)
-      const rawU = clamp((t - 53.0) / 3.0, 0, 1);
+      const rawU = clamp(at.progress, 0, 1);
       shotElapsedS = shotDurationS;
       cupPosZUp = coasterCupZUp;
       const pourEndZUp: readonly [number, number, number] = [
@@ -545,7 +544,7 @@ export class LatteSimulationEngine {
         fingerOpeningM = 0.036;
       }
 
-      if (t >= 56.0 - 1e-6) {
+      if (t >= LATTE_STAGES.endS - 1e-6) {
         if (this.recipe.check === "overheated-milk") {
           phase = "failed";
           const reason =

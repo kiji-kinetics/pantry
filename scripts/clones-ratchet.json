@@ -1,5 +1,5 @@
 {
-  "total": {"copies":640,"lines":10626},
+  "total": {"copies":639,"lines":10609},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -286,7 +286,6 @@
     "packages/production-simulation/src/recipes/bakery/espresso.ts = packages/production-simulation/src/recipes/bakery/pour-over.ts": {"copies":1,"lines":26},
     "packages/production-simulation/src/recipes/bakery/financier-preparation.ts = packages/production-simulation/src/recipes/bakery/ginger-decoction.ts": {"copies":1,"lines":20},
     "packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts = packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts": {"copies":6,"lines":101},
-    "packages/production-simulation/src/recipes/bakery/latte.ts = packages/production-simulation/src/recipes/bakery/siphon.ts": {"copies":1,"lines":17},
     "packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts = packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts": {"copies":1,"lines":13},
     "packages/production-simulation/src/recipes/cafe-shift/model.ts = packages/production-simulation/src/recipes/siphon/model.ts": {"copies":1,"lines":8},
     "packages/production-simulation/src/resource-history-view.ts = packages/production-simulation/src/scheduling-history-document.ts": {"copies":1,"lines":9},

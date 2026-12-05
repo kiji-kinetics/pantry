@@ -4,7 +4,20 @@ import {
   smoothstep,
   lerp,
   lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
 } from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const FINANCIER_BATTER_STAGES = recipeStages([
+  ["brown-butter", 14],
+  ["charge-dry-whites", 14],
+  ["mix-paste", 12],
+  ["temper-butter", 11],
+  ["homogenize", 9],
+]);
+
 export type FinancierHobModel =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type FinancierMixerTool = "beater" | "whip";
@@ -131,32 +144,31 @@ export function financierBatterTimelineStages(): readonly FinancierBatterTimelin
     {
       id: "brown-butter",
       label: "1 · Scale tare & 152 °C beurre noisette",
-      startS: 0,
-      endS: 14,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "brown-butter", "brown-butter"),
     },
     {
       id: "charge-dry-whites",
       label: "2 · Charge 395 g almond-sugar & 181 g whites",
-      startS: 14,
-      endS: 28,
+      ...stageSpan(
+        FINANCIER_BATTER_STAGES,
+        "charge-dry-whites",
+        "charge-dry-whites",
+      ),
     },
     {
       id: "mix-paste",
       label: "3 · Guard lock, bowl lift & Speed 2 paste mix",
-      startS: 28,
-      endS: 40,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "mix-paste", "mix-paste"),
     },
     {
       id: "temper-butter",
       label: "4 · Stream 150 g warm beurre noisette",
-      startS: 40,
-      endS: 51,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "temper-butter", "temper-butter"),
     },
     {
       id: "homogenize",
       label: "5 · Speed 1 ribbon fold & batter release",
-      startS: 51,
-      endS: 60,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "homogenize", "homogenize"),
     },
   ];
 }
@@ -267,14 +279,15 @@ export class FinancierBatterSimulationEngine {
     let holding: "dry-vessel" | "whites-vessel" | "pan" | "none" = "none";
     let outcome: FinancierBatterOutcome | null = null;
 
+    const at = stageAt(FINANCIER_BATTER_STAGES, t);
     if (t <= 0.0001) {
       this.orbitAngleRad = 0;
       this.spinAngleRad = 0;
       this.peakButterTempC = 64.0;
-    } else if (t < 14.0) {
+    } else if (at.id === "brown-butter") {
       // STAGE 1: Tare Ohaus scale, verify 395 g tant-pour-tant dry blend & brown butter to 152 °C (0..14 s)
       phase = "brown-butter";
-      const u = clamp(t / 14.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       coilActive = true;
       powerKw =
         this.recipe.hob === "maruzen"
@@ -334,7 +347,7 @@ export class FinancierBatterSimulationEngine {
           stage = `Hazelnut Maillard peak reached (${butterTempC.toFixed(1)} °C · ${(rawButterG - evaporatedG).toFixed(0)} g amber beurre noisette)`;
         }
       }
-    } else if (t < 28.0) {
+    } else if (at.id === "charge-dry-whites") {
       // STAGE 2: Charge 395 g almond-sugar dry blend & 181 g egg whites into Hobart HL200 bowl (14..28 s)
       phase = "charge-dry-whites";
       tared = true;
@@ -342,9 +355,9 @@ export class FinancierBatterSimulationEngine {
       butterMassG = rawButterG - targetEvapG;
       browningProgress = 1.0;
       foamIntensity = 0.15;
-      butterTempC = lerp(this.recipe.targetButterC, 143.0, (t - 14.0) / 14.0);
+      butterTempC = lerp(this.recipe.targetButterC, 143.0, at.progress);
 
-      const subT = t - 14.0;
+      const subT = at.elapsedS;
       if (subT < 7.0) {
         // 14..21 s: Lift dry vessel off Ohaus scale, pour 395 g into Hobart bowl, return vessel
         dryVesselOnScale = false;
@@ -428,7 +441,7 @@ export class FinancierBatterSimulationEngine {
           whitesPosZUp[2] + 0.02,
         ];
       }
-    } else if (t < 40.0) {
+    } else if (at.id === "mix-paste") {
       // STAGE 3: Close wire guard, lift bowl carriage & run Speed 1 -> Speed 2 planetary mixing (28..40 s)
       phase = "mix-paste";
       tared = true;
@@ -437,13 +450,13 @@ export class FinancierBatterSimulationEngine {
       evaporatedG = targetEvapG;
       butterMassG = rawButterG - targetEvapG;
       browningProgress = 1.0;
-      butterTempC = lerp(143.0, 136.0, (t - 28.0) / 12.0);
+      butterTempC = lerp(143.0, 136.0, at.progress);
       dryChargedG = dryMixG;
       dryRemainingG = 0;
       whitesChargedG = eggWhitesG;
       whitesRemainingG = 0;
 
-      const mixT = t - 28.0;
+      const mixT = at.elapsedS;
       if (mixT < 2.4) {
         // Close wire safety guard & raise bowl lift
         const u = smoothstep(mixT / 2.4);
@@ -484,7 +497,7 @@ export class FinancierBatterSimulationEngine {
           stage = `Hobart HL200 Speed ${speedSetting} (${rpm} RPM planetary / ${rpm * 4} RPM ${this.recipe.tool}) · hydrating almond-egg paste (${Math.round(emulsification * 100)}%)`;
         }
       }
-    } else if (t < 51.0) {
+    } else if (at.id === "temper-butter") {
       // STAGE 4: Grasp induction pan & stream 150 g warm beurre noisette into Hobart HL200 on Speed 1 (40..51 s)
       phase = "temper-butter";
       tared = true;
@@ -504,7 +517,7 @@ export class FinancierBatterSimulationEngine {
       this.orbitAngleRad += omega * this.dt;
       this.spinAngleRad = -4 * this.orbitAngleRad;
 
-      const subT = t - 40.0;
+      const subT = at.elapsedS;
       const panPourZUp: readonly [number, number, number] = [0.19, -0.25, 0.46];
 
       if (subT < 2.2) {
@@ -547,7 +560,7 @@ export class FinancierBatterSimulationEngine {
       toolZUp = [panPosZUp[0] - 0.16, panPosZUp[1] - 0.02, panPosZUp[2] + 0.05];
     } else {
       // STAGE 5: Final Speed 1 ribbon homogenization, lower bowl & complete (51..60 s)
-      const endT = clamp(t - 51.0, 0, 9.0);
+      const endT = clamp(at.elapsedS, 0, at.seconds);
       tared = true;
       displayedG = 0;
       panDeflectionM = 0.0003;
@@ -600,7 +613,7 @@ export class FinancierBatterSimulationEngine {
         );
         const mouldCavitiesYield = Math.floor(totalBatterG / 25);
 
-        if (t >= 60.0 - 1e-6) {
+        if (t >= FINANCIER_BATTER_STAGES.endS - 1e-6) {
           phase = "completed";
           stage = `Financier batter complete · ${totalBatterG} g glossy noisette batter (${mouldCavitiesYield} cavities @ 25 g)`;
           outcome = {

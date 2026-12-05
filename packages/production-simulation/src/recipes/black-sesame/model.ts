@@ -4,7 +4,20 @@ import {
   smoothstep,
   lerp,
   lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
 } from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const BLACK_SESAME_STAGES = recipeStages([
+  ["grind-sesame", 12],
+  ["cook-slurry", 12],
+  ["blend-standardize", 14],
+  ["cold-carrier-transfer", 10],
+  ["heated-mixer-service", 12],
+]);
+
 export type BlackSesameHobModel =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type BlackSesameRoastMode = "skip" | "refresh";
@@ -151,32 +164,39 @@ export function blackSesameTimelineStages(): readonly BlackSesameTimelineStage[]
     {
       id: "grind-sesame",
       label: "1 · Waring WSG60 4 × 55 g sesame grind",
-      startS: 0,
-      endS: 12,
+      ...stageSpan(BLACK_SESAME_STAGES, "grind-sesame", "grind-sesame"),
     },
     {
       id: "cook-slurry",
       label: "2 · 542 g rice-flour sweet slurry cook",
-      startS: 12,
-      endS: 24,
+      ...stageSpan(BLACK_SESAME_STAGES, "cook-slurry", "cook-slurry"),
     },
     {
       id: "blend-standardize",
       label: "3 · Vitamix Quiet One blend & 760 g Ohaus tare",
-      startS: 24,
-      endS: 38,
+      ...stageSpan(
+        BLACK_SESAME_STAGES,
+        "blend-standardize",
+        "blend-standardize",
+      ),
     },
     {
       id: "cold-carrier-transfer",
       label: "4 · FR10 cold-carrier transfer to Hoshizaki 3 °C",
-      startS: 38,
-      endS: 48,
+      ...stageSpan(
+        BLACK_SESAME_STAGES,
+        "cold-carrier-transfer",
+        "cold-carrier-transfer",
+      ),
     },
     {
       id: "heated-mixer-service",
       label: "5 · Severin SM 3587 76 g + 210 g milk service",
-      startS: 48,
-      endS: 60,
+      ...stageSpan(
+        BLACK_SESAME_STAGES,
+        "heated-mixer-service",
+        "heated-mixer-service",
+      ),
     },
   ];
 }
@@ -318,14 +338,15 @@ export class BlackSesameCobotSimulationEngine {
       | "none" = "none";
     let outcome: BlackSesameCobotOutcome | null = null;
 
+    const at = stageAt(BLACK_SESAME_STAGES, t);
     if (t <= 0.0001) {
       this.grinderBladeRad = 0;
       this.blenderBladeRad = 0;
       this.stirrerAngleRad = 0;
-    } else if (t < 12.0) {
+    } else if (at.id === "grind-sesame") {
       // STAGE 1: Waring WSG60 4 × 55 g pulse grinding (0..12 s)
       phase = "grind-sesame";
-      const u = clamp(t / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       const rawIdx = Math.min(4, Math.floor(u * 4) + 1);
       loadIndex = (
         rawIdx === 1 ? 1 : rawIdx === 2 ? 2 : rawIdx === 3 ? 3 : 4
@@ -361,11 +382,11 @@ export class BlackSesameCobotSimulationEngine {
       const roastNote =
         this.recipe.roast === "refresh" ? "160 °C refreshed seeds · " : "";
       stage = `Waring WSG60 pulse load ${loadIndex}/4 (${(sesameTotalG / 4).toFixed(0)} g) · ${roastNote}${sesameGroundG.toFixed(0)} / ${sesameTotalG} g milled`;
-    } else if (t < 24.0) {
+    } else if (at.id === "cook-slurry") {
       // STAGE 2: Cook 542 g sweet rice-flour slurry on Maruzen / Vollrath hob & charge Vitamix (12..24 s)
       phase = "cook-slurry";
       sesameGroundG = sesameTotalG;
-      const u = clamp((t - 12.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
 
       if (u < 0.55) {
         const sub = u / 0.55;
@@ -413,13 +434,13 @@ export class BlackSesameCobotSimulationEngine {
         wristPitchRad = Math.PI * 0.45 + panTiltRad * 0.45;
         stage = `FR10 streaming ${cookedSlurryG.toFixed(0)} g cooked rice-flour slurry into Vitamix Advance container (${containerMassG.toFixed(0)} g)`;
       }
-    } else if (t < 38.0) {
+    } else if (at.id === "blend-standardize") {
       // STAGE 3: Vitamix The Quiet One high-shear blending & 760 g standardization on Ohaus scale (24..38 s)
       phase = "blend-standardize";
       sesameGroundG = sesameTotalG;
       evaporatedG = evapTargetG;
       slurryMassG = residueAndSpillG;
-      const u = clamp((t - 24.0) / 14.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
 
       if (u < 0.55) {
         const sub = u / 0.55;
@@ -487,7 +508,7 @@ export class BlackSesameCobotSimulationEngine {
           stage = `Ohaus Ranger 3000 standardization: +${waterTopUpG.toFixed(1)} g water top-up → ${standardizedMassG.toFixed(1)} g concentrate`;
         }
       }
-    } else if (t < 48.0) {
+    } else if (at.id === "cold-carrier-transfer") {
       // STAGE 4: Fill 2 × 380 g bottles & FAIRINO FR10 cold-carrier transfer into Hoshizaki RT-120SNJ (38..48 s)
       phase = "cold-carrier-transfer";
       sesameGroundG = sesameTotalG;
@@ -499,7 +520,7 @@ export class BlackSesameCobotSimulationEngine {
       displayedG = targetStandardG;
       concentrateTempC = 4.0;
 
-      const u = clamp((t - 38.0) / 10.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       if (u < 0.35) {
         const sub = u / 0.35;
         bottleAMassG = Number((380 * smoothstep(sub)).toFixed(1));
@@ -538,7 +559,7 @@ export class BlackSesameCobotSimulationEngine {
       }
     } else {
       // STAGE 5: Severin SM 3587 Spuma 700 Plus heated drink service: 76 g concentrate + 210 g milk = 286 g at 65 °C (48..60 s)
-      const u = clamp((t - 48.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       phase = u >= 1.0 ? "completed" : "heated-mixer-service";
       sesameGroundG = sesameTotalG;
       evaporatedG = evapTargetG;

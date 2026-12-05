@@ -4,7 +4,20 @@ import {
   smoothstep,
   lerp,
   lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
 } from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const GINGER_TEA_STAGES = recipeStages([
+  ["stage-clean-pans", 12],
+  ["weigh-and-simmer-ginger", 12],
+  ["extract-tea", 12],
+  ["strain-and-inspect", 12],
+  ["finish-and-serve", 12],
+]);
+
 export type GingerTeaWorkflowMode = "black-tea" | "two-pan-milk-tea";
 export type GingerTeaHobModel =
   "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
@@ -146,32 +159,35 @@ export function gingerTeaTimelineStages(
       {
         id: "stage-clean-pans",
         label: "1 · FR10 MuJoCo clean-pan & receiver staging",
-        startS: 0,
-        endS: 12,
+        ...stageSpan(GINGER_TEA_STAGES, "stage-clean-pans", "stage-clean-pans"),
       },
       {
         id: "weigh-and-simmer-ginger",
         label: "2 · 15 g ginger + 450 g water simmer on hob",
-        startS: 12,
-        endS: 24,
+        ...stageSpan(
+          GINGER_TEA_STAGES,
+          "weigh-and-simmer-ginger",
+          "weigh-and-simmer-ginger",
+        ),
       },
       {
         id: "extract-tea",
         label: "3 · Heat-off Assam/CTC steeping & off-hob rest",
-        startS: 24,
-        endS: 36,
+        ...stageSpan(GINGER_TEA_STAGES, "extract-tea", "extract-tea"),
       },
       {
         id: "strain-and-inspect",
         label: "4 · Immediate fine-mesh strain & deadline review",
-        startS: 36,
-        endS: 48,
+        ...stageSpan(
+          GINGER_TEA_STAGES,
+          "strain-and-inspect",
+          "strain-and-inspect",
+        ),
       },
       {
         id: "finish-and-serve",
         label: "5 · Dissolve 20 g brown sugar, serve 435 g & wash",
-        startS: 48,
-        endS: 60,
+        ...stageSpan(GINGER_TEA_STAGES, "finish-and-serve", "finish-and-serve"),
       },
     ];
   }
@@ -179,32 +195,35 @@ export function gingerTeaTimelineStages(
     {
       id: "stage-clean-pans",
       label: "1 · Dirty-pan wash & FR10 rigid-insert pan-b staging",
-      startS: 0,
-      endS: 12,
+      ...stageSpan(GINGER_TEA_STAGES, "stage-clean-pans", "stage-clean-pans"),
     },
     {
       id: "weigh-and-simmer-ginger",
       label: "2 · 15 g ginger + 400 g water simmer in pan-a",
-      startS: 12,
-      endS: 24,
+      ...stageSpan(
+        GINGER_TEA_STAGES,
+        "weigh-and-simmer-ginger",
+        "weigh-and-simmer-ginger",
+      ),
     },
     {
       id: "extract-tea",
       label: "3 · 9 g Assam gentle 3-min simmer in pan-a",
-      startS: 24,
-      endS: 36,
+      ...stageSpan(GINGER_TEA_STAGES, "extract-tea", "extract-tea"),
     },
     {
       id: "strain-and-inspect",
       label: "4 · Strain pan-a → clean pan-b & deadline review",
-      startS: 36,
-      endS: 48,
+      ...stageSpan(
+        GINGER_TEA_STAGES,
+        "strain-and-inspect",
+        "strain-and-inspect",
+      ),
     },
     {
       id: "finish-and-serve",
       label: "5 · 180 g milk + 25 g sugar to 78 °C & 300 g cup preheat",
-      startS: 48,
-      endS: 60,
+      ...stageSpan(GINGER_TEA_STAGES, "finish-and-serve", "finish-and-serve"),
     },
   ];
 }
@@ -351,12 +370,13 @@ export class GingerTeaSimulationEngine {
       | "none" = "none";
     let outcome: GingerTeaCobotOutcome | null = null;
 
+    const at = stageAt(GINGER_TEA_STAGES, t);
     if (t <= 0.0001) {
       // Initial frame
-    } else if (t < 12.0) {
+    } else if (at.id === "stage-clean-pans") {
       // STAGE 1: Wash initial dirty pan (if 61D) & FAIRINO FR10 MuJoCo staging of clean pan in rigid tray insert (0..12 s)
       phase = "stage-clean-pans";
-      const u = clamp(t / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
 
       if (isMilkTea && this.recipe.initialDirtyPan && u < 0.35) {
         const sub = u / 0.35;
@@ -431,7 +451,7 @@ export class GingerTeaSimulationEngine {
             : `FR10 MuJoCo pan-staging cell staging clean saucepan & serving pot to preparation position (${Math.round(sub * 100)}%)`;
         }
       }
-    } else if (t < 24.0) {
+    } else if (at.id === "weigh-and-simmer-ginger") {
       // STAGE 2: Weigh 15 g sliced/crushed ginger on Ohaus Ranger 3000 & simmer with water in pan-a on hob (12..24 s)
       phase = "weigh-and-simmer-ginger";
       panCleaned = true;
@@ -441,7 +461,7 @@ export class GingerTeaSimulationEngine {
       stagedAtReceiver = true;
       if (this.recipe.check === "dropped-pan-recovery") recoveryAttempt = 1;
 
-      const u = clamp((t - 12.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       if (u < 0.35) {
         const sub = u / 0.35;
         gingerG = Number((gingerGTarget * smoothstep(sub)).toFixed(1));
@@ -482,7 +502,7 @@ export class GingerTeaSimulationEngine {
                 : "Panasonic KZ-CK1402";
         stage = `Simmering ${waterG} g water + 15 g ginger in pan-a on ${hobLabel} (${panATempC.toFixed(0)} °C · ${evaporatedG.toFixed(1)} g steam loss)`;
       }
-    } else if (t < 36.0) {
+    } else if (at.id === "extract-tea") {
       // STAGE 3: Tea extraction — Plan 61C heat-off steeping on heatproof rest vs Plan 61D 3-min gentle tea simmer on hob (24..36 s)
       phase = "extract-tea";
       panCleaned = true;
@@ -494,7 +514,7 @@ export class GingerTeaSimulationEngine {
       evaporatedG = evapTargetG;
       if (this.recipe.check === "dropped-pan-recovery") recoveryAttempt = 1;
 
-      const u = clamp((t - 24.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       teaG = Number((teaGTarget * smoothstep(Math.min(1, u * 3))).toFixed(1));
       displayedG = teaG;
       panDeflectionM = 0.0002 + (displayedG / 100) * 0.001;
@@ -533,7 +553,7 @@ export class GingerTeaSimulationEngine {
           this.recipe.tea === "assam" ? "8 g Assam leaf" : "8 g fine CTC tea";
         stage = `Plan 61C heat-off steeping (${this.recipe.steepSeconds} s): ${teaLabel} covered in pan-a on heatproof rest · hob freed for Batch 2`;
       }
-    } else if (t < 48.0) {
+    } else if (at.id === "strain-and-inspect") {
       // STAGE 4: Immediate straining through fine mesh strainer & extraction deadline inspection (36..48 s)
       phase = "strain-and-inspect";
       panCleaned = true;
@@ -546,7 +566,7 @@ export class GingerTeaSimulationEngine {
       evaporatedG = evapTargetG;
       if (this.recipe.check === "dropped-pan-recovery") recoveryAttempt = 1;
 
-      const u = clamp((t - 36.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       const fromPos = isMilkTea ? hobCenterZUp : heatproofRestZUp;
 
       if (this.recipe.check === "late-straining-hold") {
@@ -595,7 +615,7 @@ export class GingerTeaSimulationEngine {
       }
     } else {
       // STAGE 5: Finish & serve — Plan 61C sugar + 2 cups (435 g) vs Plan 61D pan-a wash + 300 g cup preheat + pan-b 180 g milk + 25 g sugar to 78 °C (48..60 s)
-      const u = clamp((t - 48.0) / 12.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       phase = u >= 1.0 ? "completed" : "finish-and-serve";
       panCleaned = true;
       gingerG = gingerGTarget;
