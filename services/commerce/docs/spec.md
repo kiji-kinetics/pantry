@@ -1493,6 +1493,13 @@ who paused the plugin ships nothing either.
   title. Shopify reads one language for each request
   (`@inContext(language:)`); here the buyer page chooses, so one cached
   catalog serves every language and a change of language reads nothing.
+  A modifier group and each of its options can carry the `translations` of
+  their names, at most one in each language, or the command is refused with
+  `resource_relationship_invalid`. A group has no languages of its own: its
+  names are in the source language of the menus that use it, and a buyer
+  page shows the translation in the buyer's language when the menu has that
+  language. A group revision does not change, so its translations always
+  translate its names. An order line keeps the source name of each option.
 - Pickup queue: `GET …/food-service/pickup-queue` lists the open pickups,
   oldest first in each stage: `preparing` (`requested`) and `ready`
   (`ready_for_pickup`). Each entry has the order's pickup code, its lines and

@@ -517,7 +517,13 @@ function buyerMenus(
             modifierOptionId: option.modifierOptionId,
             name: option.name,
             priceDelta: option.priceDelta,
+            ...(option.translations === undefined
+              ? {}
+              : { translations: option.translations }),
           })),
+          ...(group.translations === undefined
+            ? {}
+            : { translations: group.translations }),
         });
       }
       if (!groupsValid) continue;

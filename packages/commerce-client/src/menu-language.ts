@@ -6,9 +6,10 @@ import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   CommerceBuyerMenuEntryV1,
   CommerceBuyerMenuV1,
+  CommerceBuyerModifierGroupV1,
 } from "./storefront-client.ts";
 
-/** A menu's or a section's name in another language. */
+/** The name of a menu, a section, a modifier group or an option in another language. */
 export type CommerceMenuNameTranslationV1 = Readonly<{
   language: MenuLanguage;
   name: string;
@@ -45,7 +46,8 @@ export function buyerMenuLanguages(
 
 /**
  * The menu with its names and descriptions in `language`: each translation
- * that the menu has, and the source text for every other field.
+ * that the menu has, and the source text for every other field. The names
+ * of the modifier groups and their options follow the same rule.
  */
 export function localizeBuyerMenu(
   menu: CommerceBuyerMenuV1,
@@ -70,13 +72,29 @@ function localizeEntry(
   const translation = entry.translations?.find(
     (candidate) => candidate.language === language,
   );
-  if (translation === undefined) return entry;
   return {
     ...entry,
-    ...(translation.name === undefined ? {} : { name: translation.name }),
-    ...(translation.description === undefined
+    ...(translation?.name === undefined ? {} : { name: translation.name }),
+    ...(translation?.description === undefined
       ? {}
       : { description: translation.description }),
+    modifierGroups: entry.modifierGroups.map(
+      localizeModifierGroup.bind(null, language),
+    ),
+  };
+}
+
+function localizeModifierGroup(
+  language: MenuLanguage,
+  group: CommerceBuyerModifierGroupV1,
+): CommerceBuyerModifierGroupV1 {
+  return {
+    ...group,
+    name: translatedName(group.translations, language) ?? group.name,
+    options: group.options.map((option) => ({
+      ...option,
+      name: translatedName(option.translations, language) ?? option.name,
+    })),
   };
 }
 

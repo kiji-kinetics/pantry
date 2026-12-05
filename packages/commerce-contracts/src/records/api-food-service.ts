@@ -212,6 +212,8 @@ const modifierOptionInputSchema = ReadonlyOpenObject({
   name: text,
   priceDelta: moneySchema,
   requirementAdjustments: ImmutableArray(adjustmentSchema),
+  /** Plan 103: the option's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierOptionInput = Static<typeof modifierOptionInputSchema>;
 
@@ -221,6 +223,8 @@ const modifierGroupRevisionInputSchema = ReadonlyOpenObject({
   minimumSelections: NonNegativeInteger,
   maximumSelections: PositiveInteger,
   options: ImmutableArray(modifierOptionInputSchema),
+  /** Plan 103: the group's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevisionInput = Static<
   typeof modifierGroupRevisionInputSchema
@@ -558,6 +562,7 @@ const modifierGroupRevisionResourceSchema =
       maximumSelections: PositiveInteger,
       options: ImmutableArray(modifierOptionInputSchema),
       lifecycle: revisionLifecycleSchema,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   );
 

@@ -133,8 +133,10 @@ const buyerModifierGroupSchema = ReadonlyOpenObject({
       modifierOptionId: text,
       name: displayText,
       priceDelta: money,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   ),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 
 const buyerMenuEntrySchema = ReadonlyOpenObject({

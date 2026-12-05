@@ -909,12 +909,7 @@ export function cafeCheckoutReviewLines(
         return {
           key: `menu:${line.menuId}:${line.menuEntryId}`,
           label: item.title,
-          detail: cafeReviewLineDetail(
-            line.modifierOptionIds,
-            item.preparation,
-            copy,
-            language,
-          ),
+          detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
           quantity: line.quantity,
           total: line.lineTotal,
           imageUrl: item.imageUrl,
@@ -935,25 +930,26 @@ export function cafeCheckoutReviewLines(
 }
 
 export function cafeReviewLineDetail(
-  modifierOptionIds: readonly string[],
+  modifiers: readonly string[],
   preparation: CafeProductConfiguration["preparation"],
   copy: CafeInterfaceCopy,
-  language: Language,
 ): string {
-  const names = modifierOptionIds
-    .map((modifierOptionId) => cafeModifierName(language, modifierOptionId, ""))
-    .filter(hasText);
-  return [names.join(", "), cafeProductPreparation(copy, preparation).label]
+  return [modifiers.join(", "), cafeProductPreparation(copy, preparation).label]
     .filter(hasText)
     .join(" · ");
 }
 
 /**
  * What a quote's menu line shows. On a shop's order page it is the item's
- * listing; the demo shops show their own products' copy and art.
+ * listing; the demo shops show their own products' copy and art. The chosen
+ * options show by their names in `language` (Plan 103).
  */
 export function menuLineItem(
-  line: Readonly<{ menuEntryId: string; variantId: string }>,
+  line: Readonly<{
+    menuEntryId: string;
+    variantId: string;
+    modifierOptionIds: readonly string[];
+  }>,
   catalog: CommerceBuyerCatalogV1,
   config: StorefrontConfiguration,
   language: Language,
@@ -961,7 +957,24 @@ export function menuLineItem(
   title: string;
   imageUrl: string | undefined;
   preparation: CafeProductConfiguration["preparation"];
+  modifiers: readonly string[];
 }> {
+  const entry = localizedCatalog(catalog, language)
+    .menus.flatMap((menu) => menu.entries)
+    .find((candidate) => candidate.menuEntryId === line.menuEntryId);
+  const options = (entry?.modifierGroups ?? []).flatMap(
+    (group) => group.options,
+  );
+  const modifiers = line.modifierOptionIds
+    .map((modifierOptionId) =>
+      cafeModifierName(
+        language,
+        modifierOptionId,
+        options.find((option) => option.modifierOptionId === modifierOptionId)
+          ?.name ?? "",
+      ),
+    )
+    .filter(hasText);
   const menuEntryId =
     config.kind === "cafe" && config.presentation === "menu"
       ? undefined
@@ -975,12 +988,10 @@ export function menuLineItem(
       title: cafeProductCopy(language, menuEntryId).title,
       imageUrl: demo.imageUrl,
       preparation: demo.preparation,
+      modifiers,
     };
   const listing = uniqueListing(catalog.listings, line.variantId);
   if (listing !== undefined) {
-    const entry = localizedCatalog(catalog, language)
-      .menus.flatMap((menu) => menu.entries)
-      .find((candidate) => candidate.menuEntryId === line.menuEntryId);
     const item = publishedMenuConfiguration(
       {
         menuEntryId: line.menuEntryId,
@@ -992,12 +1003,14 @@ export function menuLineItem(
       title: item.copy?.title ?? listing.title,
       imageUrl: item.imageUrl,
       preparation: item.preparation,
+      modifiers,
     };
   }
   return {
     title: language === "ja" ? "メニュー商品" : "Menu item",
     imageUrl: undefined,
     preparation: "made_to_order",
+    modifiers,
   };
 }
 

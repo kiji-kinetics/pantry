@@ -109,12 +109,16 @@ export type ModifierGroupRevisionInput = Readonly<{
   minimumSelections: number;
   maximumSelections: number;
   options: readonly ModifierOptionInput[];
+  /** Plan 103: the group's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type ModifierOptionInput = Readonly<{
   modifierOptionId: string;
   name: string;
   priceDelta: Readonly<{ amountMinor: number; currency: string }>;
   requirementAdjustments: readonly InventoryRequirementAdjustment[];
+  /** Plan 103: the option's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type RecipeRevisionInput = Readonly<{
   recipeId: string;

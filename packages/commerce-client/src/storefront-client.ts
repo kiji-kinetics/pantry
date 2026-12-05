@@ -257,7 +257,11 @@ export type CommerceBuyerModifierGroupV1 = Readonly<{
     modifierOptionId: string;
     name: string;
     priceDelta: Readonly<{ amountMinor: number; currency: string }>;
+    /** Plan 103: the option's name in other languages. */
+    translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
+  /** Plan 103: the group's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
 export type CommerceBuyerCheckoutIdentityV1 =

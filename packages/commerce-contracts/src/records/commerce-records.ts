@@ -1364,6 +1364,8 @@ const modifierOptionSchema = OpenObject({
   name: Type.String(),
   priceDelta: moneySchema,
   requirementAdjustments: Type.Array(inventoryRequirementAdjustmentSchema),
+  /** Plan 103: the option's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierOption = Static<typeof modifierOptionSchema>;
 
@@ -1388,6 +1390,8 @@ const modifierGroupRevisionSchema = OpenObject({
   maximumSelections: SafeInteger,
   options: Type.Array(modifierOptionSchema),
   lifecycle: modifierGroupRevisionLifecycleSchema,
+  /** Plan 103: the group's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevision = Static<typeof modifierGroupRevisionSchema>;
 

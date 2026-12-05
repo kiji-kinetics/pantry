@@ -330,11 +330,15 @@ export function validateModifierGroupRevisionInput(
     return "modifierGroupRevision.cardinality";
   if (input.maximumSelections > input.options.length)
     return "modifierGroupRevision.cardinality";
+  if (!translatesOnce(input.translations))
+    return "modifierGroupRevision.translations";
   const optionIds = new Set<string>();
   for (const option of input.options) {
     if (optionIds.has(option.modifierOptionId))
       return "modifierGroupRevision.options.modifierOptionId";
     optionIds.add(option.modifierOptionId);
+    if (!translatesOnce(option.translations))
+      return "modifierGroupRevision.options.translations";
     const adjustmentIds = new Set<string>();
     for (const adjustment of option.requirementAdjustments) {
       if (adjustmentIds.has(adjustment.inventoryItemId)) {
@@ -424,20 +428,33 @@ function menuLanguagesError(
     ...input.entries.map((entry) => entry.translations),
   ];
   for (const translations of translationLists) {
-    const seen = new Set<string>();
-    for (const translation of translations ?? []) {
-      if (
-        seen.has(translation.language) ||
-        !languages.some((language) => language === translation.language)
+    if (
+      !translatesOnce(translations) ||
+      (translations ?? []).some(
+        (translation) =>
+          !languages.some((language) => language === translation.language),
       )
-        return {
-          code: "resource_relationship_invalid",
-          field: "menu.translations",
-        };
-      seen.add(translation.language);
-    }
+    )
+      return {
+        code: "resource_relationship_invalid",
+        field: "menu.translations",
+      };
   }
   return undefined;
+}
+
+/**
+ * Plan 103: a name has at most one translation in each language. A modifier
+ * group has no languages of its own: a menu shows the translation in each
+ * of the menu's languages, and its source text in every other language.
+ */
+function translatesOnce(
+  translations: readonly Readonly<{ language: string }>[] | undefined,
+): boolean {
+  const languages = (translations ?? []).map(
+    (translation) => translation.language,
+  );
+  return new Set(languages).size === languages.length;
 }
 
 export function validateMenuConfiguration(

@@ -215,12 +215,7 @@ export function pickupReceipt(
       const item = menuLineItem(line, context.catalog, config, language);
       return {
         label: item.title,
-        detail: cafeReviewLineDetail(
-          line.modifierOptionIds,
-          item.preparation,
-          copy,
-          language,
-        ),
+        detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
         quantity: line.quantity,
         totalMinor: line.lineTotal.amountMinor,
         currency: line.lineTotal.currency,

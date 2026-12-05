@@ -227,6 +227,11 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   journeys of Plan 103 phases 1 and 2. In phase 2, Sous Chef translates a board heading
   in one call after a refused write in the source language, and two paired TVs show the
   board in English and in 日本語 + English, as the TV player localizes the feed.
+- `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
+  group in Japanese with English names, on a menu in Japanese with English. An English
+  guest reads "Oat milk" and the source name of an untranslated option, orders oat
+  milk, and the kitchen screen shows オーツミルク. Commerce refuses an option with two
+  English names.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and

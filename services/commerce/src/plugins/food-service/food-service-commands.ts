@@ -317,8 +317,14 @@ export class FoodServiceCommandAuthority {
       options: command.modifierGroupRevision.options.map((option) => ({
         ...option,
         requirementAdjustments: [...option.requirementAdjustments],
+        ...(option.translations === undefined
+          ? {}
+          : { translations: [...option.translations] }),
       })),
       lifecycle: { state: "active", activeAt: committedAt },
+      ...(command.modifierGroupRevision.translations === undefined
+        ? {}
+        : { translations: [...command.modifierGroupRevision.translations] }),
     };
     return this.#options.commit({
       kind: "resource",

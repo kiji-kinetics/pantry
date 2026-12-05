@@ -27,7 +27,7 @@ export const menuLanguagesSchema = ImmutableArray(menuLanguageSchema, {
   maxItems: MENU_TRANSLATION_LIMIT,
 });
 
-/** The name of a menu or a section in other languages. */
+/** The name of a menu, a section, a modifier group or an option in other languages. */
 export const menuNameTranslationsSchema = ImmutableArray(
   ReadonlyOpenObject({
     language: menuLanguageSchema,
