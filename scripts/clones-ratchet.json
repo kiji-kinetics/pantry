@@ -1,5 +1,5 @@
 {
-  "total": { "copies": 694, "lines": 11963 },
+  "total": { "copies": 691, "lines": 11925 },
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {
       "copies": 1,
@@ -65,21 +65,9 @@
       "copies": 1,
       "lines": 14
     },
-    "areas/cafe/server/control/routes/order-queue.ts = areas/cafe/server/control/routes/sold-out.ts": {
-      "copies": 1,
-      "lines": 13
-    },
-    "areas/cafe/server/control/routes/order-queue.ts = areas/cafe/server/control/routes/terminal-operations.ts": {
-      "copies": 1,
-      "lines": 13
-    },
     "areas/cafe/server/control/routes/order-times.ts = areas/commerce/server/control/routes/bank-payouts.ts": {
       "copies": 1,
       "lines": 13
-    },
-    "areas/cafe/server/control/routes/sold-out.ts = areas/cafe/server/control/routes/terminal-operations.ts": {
-      "copies": 1,
-      "lines": 12
     },
     "areas/cafe/server/control/routes/terminal-operations.ts = areas/cafe/server/control/routes/terminal-operations.ts": {
       "copies": 1,
