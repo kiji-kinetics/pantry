@@ -11,6 +11,7 @@
     },
     "./execution-entry": "./src/execution-entry.ts",
     "./analytics-demand": "./src/analytics-demand.ts",
+    "./customer-scenario-compiler": "./src/recipes/bakery/customer-scenario-compiler.ts",
     "./recorded-execution": "./src/recorded-execution.ts",
     "./native/cell-adapter": "./src/native/cell-adapter.ts",
     "./native/wasm-transport": "./src/native/wasm-transport.ts",

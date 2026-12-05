@@ -10,8 +10,12 @@ import {
 import {
   KitchenScenarioRequestError,
   defineKitchenTool,
+  type KitchenFloorLayoutReadRequest,
+  type KitchenFloorLayoutSetRequest,
   type KitchenProductWorkflowsReadRequest,
   type KitchenProductWorkflowsSetRequest,
+  type KitchenScenarioSaveRequest,
+  type KitchenScenarioSweepToolRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 const LOCATION_ID = textLimit({
@@ -192,6 +196,203 @@ export const kitchenScenarioFromAnalytics = defineKitchenTool({
       ? undefined
       : (request) => runKitchenScenarioFromAnalytics(request),
 });
+
+const ID_PATTERN = "^[a-z0-9][a-z0-9-]{0,127}$";
+
+export const kitchenFloorLayoutRead = defineKitchenTool({
+  name: "kitchen_floor_layout_read",
+  description:
+    "List tenant-authored Kitchen floor layouts for a location, or read one full FloorLayoutDocument by layoutId.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      locationId: LOCATION_ID,
+      layoutId: { type: ["string", "null"], pattern: ID_PATTERN },
+    },
+    required: ["locationId", "layoutId"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseFloorLayoutReadArgs,
+  effect: "read",
+  rerun: { kind: "any_caller", reason: "A read changes nothing." },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.kitchenScenarioRead,
+  },
+  unavailable: "Kitchen floor layout read is unavailable",
+  handler: ({ readKitchenFloorLayout }) =>
+    readKitchenFloorLayout === undefined
+      ? undefined
+      : (request) => readKitchenFloorLayout(request),
+});
+
+export const kitchenFloorLayoutSet = defineKitchenTool({
+  name: "kitchen_floor_layout_set",
+  description:
+    "Save a tenant-authored FloorLayoutDocument (floor_layout.v1) with custom room dimensions, walls, doors and equipment ratedKw. Operators and admins may edit layouts; pass expectedRevision null for a new layout.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      document: { type: "object" },
+      expectedRevision: { type: ["integer", "null"], minimum: 1 },
+    },
+    required: ["document", "expectedRevision"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseFloorLayoutSetArgs,
+  effect: "draft",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
+  },
+  unavailable: "Kitchen floor layout save is unavailable",
+  prepare: ({ setKitchenFloorLayout }) =>
+    setKitchenFloorLayout === undefined
+      ? undefined
+      : (request) => setKitchenFloorLayout(request),
+});
+
+export const kitchenScenarioSave = defineKitchenTool({
+  name: "kitchen_scenario_save",
+  description:
+    "Save a named CustomerScenarioDocument (customer_scenario.v1) revision referencing a saved FloorLayoutDocument. Restricted to owners and admins; pass expectedRevision null for a new scenario.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      document: { type: "object" },
+      expectedRevision: { type: ["integer", "null"], minimum: 1 },
+    },
+    required: ["document", "expectedRevision"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseScenarioSaveArgs,
+  effect: "draft",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.kitchenScenarioEdit,
+  },
+  unavailable: "Kitchen scenario save is unavailable",
+  prepare: ({ saveKitchenScenario }) =>
+    saveKitchenScenario === undefined
+      ? undefined
+      : (request) => saveKitchenScenario(request),
+});
+
+export const kitchenScenarioSweep = defineKitchenTool({
+  name: "kitchen_scenario_sweep",
+  description:
+    "Run a bounded Tier-1 what-if sweep (1 to 16 variants varying staffCount, equipmentCapacityOverrides, demandScalePct or walkSpeedPreset) on a saved customer scenario without an open browser. Returns finish time, late orders, max wait, stockouts, predicted waste, worker utilization, energy kWh and bottlenecks.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      scenarioId: { type: "string", pattern: ID_PATTERN },
+      variants: {
+        type: "array",
+        minItems: 1,
+        maxItems: 16,
+        items: { type: "object" },
+      },
+    },
+    required: ["scenarioId", "variants"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseScenarioSweepArgs,
+  effect: "read",
+  rerun: {
+    kind: "any_caller",
+    reason: "A Tier-1 scenario sweep changes no state.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.kitchenScenarioRun,
+  },
+  unavailable: "Kitchen scenario sweep is unavailable",
+  handler: ({ sweepKitchenScenario }) =>
+    sweepKitchenScenario === undefined
+      ? undefined
+      : (request) => sweepKitchenScenario(request),
+});
+
+function parseFloorLayoutReadArgs(input: unknown): KitchenFloorLayoutReadRequest {
+  if (
+    !isRecord(input) ||
+    !hasExactKeys(input, ["locationId", "layoutId"]) ||
+    (input.locationId !== null && typeof input.locationId !== "string") ||
+    (input.layoutId !== null && typeof input.layoutId !== "string")
+  ) {
+    throw new KitchenScenarioRequestError(
+      "kitchen_floor_layout_read expects locationId and layoutId (string or null).",
+    );
+  }
+  return {
+    locationId:
+      input.locationId !== null && input.locationId.trim().length > 0
+        ? input.locationId.trim()
+        : null,
+    layoutId:
+      input.layoutId !== null && input.layoutId.trim().length > 0
+        ? input.layoutId.trim()
+        : null,
+  };
+}
+
+function parseDocumentSaveArgs(
+  input: unknown,
+  label: string,
+): Readonly<{
+  document: Readonly<Record<string, unknown>>;
+  expectedRevision: number | null;
+}> {
+  if (
+    !isRecord(input) ||
+    !hasExactKeys(input, ["document", "expectedRevision"]) ||
+    !isRecord(input.document) ||
+    (input.expectedRevision !== null &&
+      (typeof input.expectedRevision !== "number" ||
+        !Number.isInteger(input.expectedRevision) ||
+        input.expectedRevision < 1))
+  ) {
+    throw new KitchenScenarioRequestError(`${label} arguments are invalid.`);
+  }
+  return {
+    document: input.document,
+    expectedRevision: input.expectedRevision,
+  };
+}
+
+function parseFloorLayoutSetArgs(input: unknown): KitchenFloorLayoutSetRequest {
+  return parseDocumentSaveArgs(input, "kitchen_floor_layout_set");
+}
+
+function parseScenarioSaveArgs(input: unknown): KitchenScenarioSaveRequest {
+  return parseDocumentSaveArgs(input, "kitchen_scenario_save");
+}
+
+function parseScenarioSweepArgs(input: unknown): KitchenScenarioSweepToolRequest {
+  if (
+    !isRecord(input) ||
+    !hasExactKeys(input, ["scenarioId", "variants"]) ||
+    typeof input.scenarioId !== "string" ||
+    !Array.isArray(input.variants) ||
+    input.variants.length === 0 ||
+    input.variants.length > 16 ||
+    !input.variants.every(isRecord)
+  ) {
+    throw new KitchenScenarioRequestError(
+      "kitchen_scenario_sweep requires scenarioId and 1 to 16 variant objects.",
+    );
+  }
+  return {
+    scenarioId: input.scenarioId,
+    variants: input.variants,
+  };
+}
 
 function parseReadArgs(input: unknown): KitchenProductWorkflowsReadRequest {
   if (

@@ -1,24 +1,22 @@
 import React from "react";
-import {
-  parseAnalyticsScenarioRunResponse,
-  parseKitchenProductWorkflowListResponse,
-  type AnalyticsScenarioDemandMode,
-  type AnalyticsScenarioRunResponse,
-  type KitchenProductWorkflow,
-  type KitchenProductWorkflowListResponse,
+import type {
+  AnalyticsScenarioDemandMode,
+  AnalyticsScenarioRunResponse,
+  KitchenProductWorkflow,
+  KitchenProductWorkflowListResponse,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  ControlApiError,
-  controlMutation,
-  controlRead,
-  controlSignal,
-} from "@kiji-kinetics/control/portal/control-client";
-import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import { Button, SideDrawer, Switch } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { SimulatorConnection } from "../simulator-state";
+import {
+  deleteProductWorkflowBinding,
+  putProductWorkflowBinding,
+  readProductWorkflows,
+  runAnalyticsScenarioRequest,
+} from "./scenario-requests";
 
 const UNLINKED_VALUE = "__unlinked__";
 
@@ -176,7 +174,7 @@ function formatFinishSeconds(seconds: number): string {
   return `${hours}h ${String(mins).padStart(2, "0")}m`;
 }
 
-function errorMessage(error: unknown, fallback: string): string {
+function formatControlError(error: unknown, fallback: string): string {
   return error instanceof ControlApiError && error.message.length > 0
     ? error.message
     : fallback;
@@ -256,14 +254,10 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
       setLoadingBoard(true);
       setBoardError(null);
       try {
-        const query =
-          requestedLocationId && requestedLocationId.length > 0
-            ? `?locationId=${encodeURIComponent(requestedLocationId)}`
-            : "";
-        const raw = await controlRead(
-          `${controlPath(props.organisationId, "kitchen/product-workflows")}${query}`,
+        const parsed = await readProductWorkflows(
+          props.organisationId,
+          requestedLocationId,
         );
-        const parsed = parseKitchenProductWorkflowListResponse(raw);
         if (parsed === null) {
           setBoardError(text.loadFailed);
           return;
@@ -275,7 +269,7 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
             : (parsed.locationId ?? parsed.locations[0]?.locationId ?? "");
         setLocationId(nextLocation);
       } catch (error) {
-        setBoardError(errorMessage(error, text.loadFailed));
+        setBoardError(formatControlError(error, text.loadFailed));
       } finally {
         setLoadingBoard(false);
       }
@@ -308,28 +302,21 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
       setSavingItemId(inventoryItemId);
       setLinkStatus(text.savingLink);
       try {
-        const path = controlPath(
-          props.organisationId,
-          "kitchen/product-workflows",
-        );
         if (nextWorkflowId === UNLINKED_VALUE) {
           if (existing === undefined) return;
-          await controlMutation(
-            path,
-            "DELETE",
+          await deleteProductWorkflowBinding(
+            props.organisationId,
             {
               locationId,
               inventoryItemId,
               expectedRevision: existing.revision,
             },
-            undefined,
-            { kind: "prepared", idempotencyKey: crypto.randomUUID() },
+            crypto.randomUUID(),
           );
           setLinkStatus(text.linkRemoved);
         } else {
-          await controlMutation(
-            path,
-            "PUT",
+          await putProductWorkflowBinding(
+            props.organisationId,
             {
               locationId,
               inventoryItemId,
@@ -337,14 +324,13 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
               outputDestinationId: existing?.outputDestinationId ?? null,
               expectedRevision: existing?.revision ?? null,
             },
-            undefined,
-            { kind: "prepared", idempotencyKey: crypto.randomUUID() },
+            crypto.randomUUID(),
           );
           setLinkStatus(text.linkSaved);
         }
         await loadBoard(locationId);
       } catch (error) {
-        setLinkStatus(errorMessage(error, text.loadFailed));
+        setLinkStatus(formatControlError(error, text.loadFailed));
       } finally {
         setSavingItemId(null);
       }
@@ -367,30 +353,26 @@ function AnalyticsImportDrawer(props: DrawerProps): React.ReactNode {
     setRunning(true);
     setRunError(null);
     try {
-      const raw = await controlSignal(
-        controlPath(props.organisationId, "kitchen/scenarios/from-analytics"),
-        {
-          locationId,
-          timeZone: activeTimeZone,
-          mode,
-          localDate: mode === "historical_day" ? localDate : null,
-          targetWeekday: mode === "weekday_curve" ? targetWeekday : null,
-          lookbackDays: mode === "weekday_curve" ? lookbackDays : null,
-          demandScalePct,
-          shiftStartMinute: null,
-          shiftHorizonSeconds: null,
-          includeUncensoredDemand,
-          seed: null,
-        },
-      );
-      const parsed = parseAnalyticsScenarioRunResponse(raw);
+      const parsed = await runAnalyticsScenarioRequest(props.organisationId, {
+        locationId,
+        timeZone: activeTimeZone,
+        mode,
+        localDate: mode === "historical_day" ? localDate : null,
+        targetWeekday: mode === "weekday_curve" ? targetWeekday : null,
+        lookbackDays: mode === "weekday_curve" ? lookbackDays : null,
+        demandScalePct,
+        shiftStartMinute: null,
+        shiftHorizonSeconds: null,
+        includeUncensoredDemand,
+        seed: null,
+      });
       if (parsed === null) {
         setRunError(text.runFailed);
         return;
       }
       setRunResult(parsed);
     } catch (error) {
-      setRunError(errorMessage(error, text.runFailed));
+      setRunError(formatControlError(error, text.runFailed));
     } finally {
       setRunning(false);
     }

@@ -36,22 +36,34 @@ function seconds(ticks: number): number {
   return ticks / 1_000_000;
 }
 
+type SemanticDestinationRole =
+  | "serving"
+  | "packed"
+  | "waste"
+  | "intermediate";
+
 /** For each arrival that serves a customer, the steps that hand over a serving. */
 function servingTasks(
   scenario: CompiledScenario,
+  semanticDestinations?: Readonly<Record<string, SemanticDestinationRole>>,
 ): ReadonlyMap<string, readonly string[]> {
   const byWorkflow = new Map<string, string[]>();
   for (const workflow of scenario.workflows)
     for (const task of workflow.tasks)
       for (const output of task.outputs)
-        if (
-          "destination" in output &&
-          SERVED_DESTINATION.test(String(output.destination))
-        )
-          byWorkflow.set(String(workflow.id), [
-            ...(byWorkflow.get(String(workflow.id)) ?? []),
-            String(task.key),
-          ]);
+        if ("destination" in output) {
+          const dest = String(output.destination);
+          const explicit = semanticDestinations?.[dest];
+          const isServing =
+            explicit !== undefined
+              ? explicit === "serving"
+              : SERVED_DESTINATION.test(dest);
+          if (isServing)
+            byWorkflow.set(String(workflow.id), [
+              ...(byWorkflow.get(String(workflow.id)) ?? []),
+              String(task.key),
+            ]);
+        }
   const arrivals = new Map<string, readonly string[]>();
   for (const arrival of scenario.arrivals) {
     const keys = byWorkflow.get(String(arrival.workflow));
@@ -64,9 +76,10 @@ function servingTasks(
 export function lateOrders(
   view: HostView,
   scenario: CompiledScenario,
+  semanticDestinations?: Readonly<Record<string, SemanticDestinationRole>>,
 ): readonly RunFinding[] {
   if (view.production.kind !== "available") return [];
-  const serving = servingTasks(scenario);
+  const serving = servingTasks(scenario, semanticDestinations);
   const finished = new Map<string, number>();
   if (view.logistics.kind === "available")
     for (const task of view.logistics.tasks)

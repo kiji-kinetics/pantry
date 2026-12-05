@@ -23,27 +23,39 @@ import {
 // The browser keeps the simulator's custom vitrine orders under this key.
 const VITRINE_CUSTOM_ORDERS_STORAGE_KEY =
   "pantry.kitchen.vitrineCustomOrders.v1";
+const VITRINE_CUSTOM_ORDERS_ORG_PREFIX =
+  "pantry.kitchen.vitrineCustomOrders.v2:";
 // The key before the product names changed; its value moves one time.
 const RENAMED_VITRINE_CUSTOM_ORDERS_STORAGE_KEY =
   "pantry.bakeryos.vitrineCustomOrders.v1";
 
+let activeVitrineOrganisationId: string | null = null;
+
+function vitrineStorageKey(): string {
+  return activeVitrineOrganisationId === null
+    ? VITRINE_CUSTOM_ORDERS_STORAGE_KEY
+    : `${VITRINE_CUSTOM_ORDERS_ORG_PREFIX}${encodeURIComponent(activeVitrineOrganisationId)}`;
+}
+
 /** The stored custom orders, or null when the browser keeps none. */
 function readStoredVitrineOrders(): string | null {
   if (typeof globalThis.localStorage === "undefined") return null;
-  moveStoredValue(
-    globalThis.localStorage,
-    RENAMED_VITRINE_CUSTOM_ORDERS_STORAGE_KEY,
-    VITRINE_CUSTOM_ORDERS_STORAGE_KEY,
-  );
-  return globalThis.localStorage.getItem(VITRINE_CUSTOM_ORDERS_STORAGE_KEY);
+  if (activeVitrineOrganisationId === null) {
+    moveStoredValue(
+      globalThis.localStorage,
+      RENAMED_VITRINE_CUSTOM_ORDERS_STORAGE_KEY,
+      VITRINE_CUSTOM_ORDERS_STORAGE_KEY,
+    );
+  }
+  return globalThis.localStorage.getItem(vitrineStorageKey());
 }
 
 /** Stores the custom orders, or removes them when `json` is null. */
 function writeStoredVitrineOrders(json: string | null): void {
   if (typeof globalThis.localStorage === "undefined") return;
-  if (json === null)
-    globalThis.localStorage.removeItem(VITRINE_CUSTOM_ORDERS_STORAGE_KEY);
-  else globalThis.localStorage.setItem(VITRINE_CUSTOM_ORDERS_STORAGE_KEY, json);
+  const key = vitrineStorageKey();
+  if (json === null) globalThis.localStorage.removeItem(key);
+  else globalThis.localStorage.setItem(key, json);
 }
 
 let activeVitrineRushPreset: VitrineRushPresetId = "normal";
@@ -138,6 +150,36 @@ function loadCustomVitrineOrdersFromStorage(): void {
 }
 
 loadCustomVitrineOrdersFromStorage();
+
+/** Scopes custom vitrine order edits to the active workspace organisation. */
+export function setVitrineDemandOrganisation(
+  organisationId: string | null,
+): void {
+  const normalized =
+    organisationId !== null && organisationId.trim().length > 0
+      ? organisationId.trim()
+      : null;
+  if (activeVitrineOrganisationId === normalized) return;
+  activeVitrineOrganisationId = normalized;
+  const presets: readonly VitrineRushPresetId[] = [
+    "quiet",
+    "normal",
+    "weekend-rush",
+  ];
+  for (const p of presets) {
+    customOrderOverridesByPreset[p].clear();
+    customAddedOrdersByPreset[p].length = 0;
+  }
+  loadCustomVitrineOrdersFromStorage();
+  vitrineDemandRevision += 1;
+  for (const listener of vitrineRushListeners) {
+    try {
+      listener();
+    } catch {
+      // Keep remaining subscribers intact.
+    }
+  }
+}
 
 function notifyVitrineDemandListeners(): void {
   saveCustomVitrineOrdersToStorage();

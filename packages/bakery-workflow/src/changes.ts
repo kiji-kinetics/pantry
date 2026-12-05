@@ -28,6 +28,10 @@ export type WorkflowChange =
       label: string;
       stepKind: "work" | "wait";
       seconds: number;
+      claims?: readonly Readonly<{ resource: string; units: number }>[];
+      inputs?: readonly Readonly<Record<string, unknown>>[];
+      outputs?: readonly Readonly<Record<string, unknown>>[];
+      carriers?: readonly Readonly<Record<string, unknown>>[];
     }>
   | Readonly<{
       kind: "add_decision";
@@ -51,6 +55,7 @@ export type WorkflowChange =
       label: string | null;
       seconds: number | null;
       workers: readonly string[] | null;
+      claims?: readonly Readonly<{ resource: string; units: number }>[] | null;
     }>;
 
 const STEP_KEY = /^[a-z0-9][a-z0-9-]{0,99}$/u;
@@ -204,6 +209,14 @@ export function applyWorkflowChanges(
           kind: change.kind === "add_decision" ? "decision" : change.stepKind,
           label: change.label,
           seconds: change.kind === "add_step" ? change.seconds : 1,
+          ...(change.kind === "add_step"
+            ? {
+                claims: change.claims,
+                inputs: change.inputs,
+                outputs: change.outputs,
+                carriers: change.carriers,
+              }
+            : {}),
         });
         if (node === null) {
           problems.push({
@@ -258,6 +271,20 @@ export function applyWorkflowChanges(
         let body: DraftNode["body"] | null = node.body;
         if (change.seconds !== null && body !== null)
           body = withStepSeconds(body, change.seconds);
+        if (
+          change.claims !== undefined &&
+          change.claims !== null &&
+          body !== null
+        ) {
+          body = {
+            ...body,
+            claims: change.claims.map((claim) => ({
+              resource: claim.resource,
+              units: claim.units,
+              configuration: null,
+            })),
+          };
+        }
         if (change.workers !== null && body !== null)
           body = withStepWorkers(body, change.workers);
         if (body === null) {

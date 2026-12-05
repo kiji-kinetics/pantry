@@ -6,6 +6,8 @@ type ApplianceFootprint = Readonly<{
   halfWidth: number;
   halfDepth: number;
   handoffOffset: readonly [number, number];
+  /** Rated active electrical power draw in kW (single source of truth for Plan 86 energy). */
+  ratedKw: number;
 }>;
 
 export type AppliancePose = Readonly<{
@@ -23,6 +25,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0,
   },
   portion: {
     id: "portion",
@@ -30,6 +33,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0,
   },
   bake: {
     id: "bake",
@@ -37,6 +41,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.425,
     handoffOffset: [0, 0.84],
+    ratedKw: 4.2,
   },
   cool: {
     id: "cool",
@@ -44,6 +49,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.263,
     halfDepth: 0.366,
     handoffOffset: [0, 0.78],
+    ratedKw: 0,
   },
   pack: {
     id: "pack",
@@ -51,6 +57,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, -0.76],
+    ratedKw: 0,
   },
   "robot-cell": {
     id: "robot-cell",
@@ -58,6 +65,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.48,
     handoffOffset: [0, 0.8],
+    ratedKw: 0.85,
   },
 
   // Morning Shift stations & cobot cells
@@ -67,6 +75,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0.02,
   },
   "station-mixer": {
     id: "station-mixer",
@@ -74,6 +83,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0.75,
   },
   "station-sesame-prep": {
     id: "station-sesame-prep",
@@ -81,6 +91,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 1.2,
   },
   "station-hob": {
     id: "station-hob",
@@ -88,6 +99,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 3.5,
   },
   "station-oven": {
     id: "station-oven",
@@ -95,6 +107,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.425,
     handoffOffset: [0, 0.84],
+    ratedKw: 4.2,
   },
   "station-chiller": {
     id: "station-chiller",
@@ -102,6 +115,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.78,
     halfDepth: 0.36,
     handoffOffset: [0, 0.78],
+    ratedKw: 0.45,
   },
   "station-wash": {
     id: "station-wash",
@@ -109,6 +123,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.64,
     halfDepth: 0.33,
     handoffOffset: [0, 0.76],
+    ratedKw: 3.2,
   },
   "station-beverage-bar": {
     id: "station-beverage-bar",
@@ -116,6 +131,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.78,
     halfDepth: 0.34,
     handoffOffset: [0, -0.76],
+    ratedKw: 2.8,
   },
   "espresso-cell": {
     id: "espresso-cell",
@@ -123,6 +139,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.26,
     halfDepth: 0.26,
     handoffOffset: [0, 0.58],
+    ratedKw: 2.2,
   },
   "pour-over-cell": {
     id: "pour-over-cell",
@@ -130,6 +147,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.54,
     halfDepth: 0.34,
     handoffOffset: [0, -0.72],
+    ratedKw: 1.5,
   },
   "tea-pan-cell": {
     id: "tea-pan-cell",
@@ -137,6 +155,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.46,
     handoffOffset: [0, 0.78],
+    ratedKw: 1.8,
   },
   "cell-1": {
     id: "cell-1",
@@ -144,6 +163,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.46,
     handoffOffset: [0, 0.78],
+    ratedKw: 0.85,
   },
   "cell-2": {
     id: "cell-2",
@@ -151,6 +171,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.46,
     handoffOffset: [0, 0.78],
+    ratedKw: 0.85,
   },
 
   // Financier Factory stations
@@ -160,6 +181,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0.1,
   },
   "station-mould-cooling": {
     id: "station-mould-cooling",
@@ -167,6 +189,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, 0.76],
+    ratedKw: 0,
   },
   "station-cooling-rack": {
     id: "station-cooling-rack",
@@ -174,6 +197,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.263,
     halfDepth: 0.366,
     handoffOffset: [0, 0.78],
+    ratedKw: 0,
   },
   "station-packing": {
     id: "station-packing",
@@ -181,6 +205,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.6,
     halfDepth: 0.325,
     handoffOffset: [0, -0.76],
+    ratedKw: 0,
   },
 
   // Store interior furnishings & decor
@@ -190,6 +215,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.56,
     halfDepth: 0.21,
     handoffOffset: [0, -0.5],
+    ratedKw: 0,
   },
   "decor-vitrine": {
     id: "decor-vitrine",
@@ -197,6 +223,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.56,
     halfDepth: 0.25,
     handoffOffset: [0, -0.55],
+    ratedKw: 0.35,
   },
   "decor-planter": {
     id: "decor-planter",
@@ -204,6 +231,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.2,
     halfDepth: 0.2,
     handoffOffset: [0, -0.35],
+    ratedKw: 0,
   },
 } as const satisfies Readonly<Record<string, ApplianceFootprint>>;
 

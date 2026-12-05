@@ -20,7 +20,9 @@
     "./bakery-canvas-source": "./src/bakery-canvas-source.ts",
     "./bakery-robots": "./src/bakery-robots.ts",
     "./bakery-load-assessment": "./src/bakery-load-assessment.ts",
-    "./bakery-margins": "./src/bakery-margins.ts"
+    "./bakery-margins": "./src/bakery-margins.ts",
+    "./bakery-floor-layout": "./src/bakery-floor-layout.ts",
+    "./bakery-customer-scenario": "./src/bakery-customer-scenario.ts"
   },
   "scripts": {
     "check:types": "tsrs --noEmit"

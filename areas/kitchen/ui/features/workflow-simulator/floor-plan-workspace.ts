@@ -40,6 +40,7 @@ export type {
 };
 
 const FLOOR_PLAN_WORKSPACE_STORAGE_KEY = "pantry:floor-plan-workspace:v1";
+const FLOOR_PLAN_ORG_STORAGE_PREFIX = "pantry:floor-plan-workspace:v2:";
 
 function isFloorPlanId(value: unknown): value is BakeryFloorPlanId {
   for (const id of BAKERY_FLOOR_PLAN_ORDER) {
@@ -60,6 +61,7 @@ type Animation =
 
 /** Owns shared room geometry, appliance placements and door openings for the Portal workspace. */
 export class FloorPlanWorkspace {
+  private organisationId: string | null = null;
   private activePlan: BakeryFloorPlanId;
   private readonly planListeners = new Set<
     (planId: BakeryFloorPlanId) => void
@@ -122,6 +124,26 @@ export class FloorPlanWorkspace {
         redo: () => restoreVitrineDemandSnapshot(event.after),
       });
     });
+  }
+
+  readonly setOrganisationId = (organisationId: string | null): void => {
+    const normalized =
+      organisationId !== null && organisationId.trim().length > 0
+        ? organisationId.trim()
+        : null;
+    if (this.organisationId === normalized) return;
+    this.organisationId = normalized;
+    this.placements.clear();
+    this.openings.clear();
+    this.reloadFromStorage(false);
+    this.notifyPlacements();
+    for (const listener of this.planListeners) listener(this.activePlan);
+  };
+
+  private storageKey(): string {
+    return this.organisationId === null
+      ? FLOOR_PLAN_WORKSPACE_STORAGE_KEY
+      : `${FLOOR_PLAN_ORG_STORAGE_PREFIX}${encodeURIComponent(this.organisationId)}`;
   }
 
   private clearActivePlanPlacements(): void {
@@ -391,7 +413,7 @@ export class FloorPlanWorkspace {
     if (typeof window === "undefined") return;
     let raw: string | null = null;
     try {
-      raw = window.localStorage.getItem(FLOOR_PLAN_WORKSPACE_STORAGE_KEY);
+      raw = window.localStorage.getItem(this.storageKey());
     } catch {
       return;
     }
@@ -500,7 +522,7 @@ export class FloorPlanWorkspace {
         };
       }
       window.localStorage.setItem(
-        FLOOR_PLAN_WORKSPACE_STORAGE_KEY,
+        this.storageKey(),
         JSON.stringify({
           version: 1,
           activePlan: this.activePlan,

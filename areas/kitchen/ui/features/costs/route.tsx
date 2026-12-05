@@ -1370,7 +1370,10 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             {state.tab === "actuals" ? (
               <CostsActualsKpiStrip actuals={actualsCalculation} />
             ) : state.tab === "forecast" ? (
-              <CostsForecastKpiStrip forecast={forecastCalculation} />
+              <CostsForecastKpiStrip
+                forecast={forecastCalculation}
+                organisationId={this.props.organisationId}
+              />
             ) : (
               <CostsKpiStrip
                 calculation={calculation}
@@ -1849,6 +1852,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
           <CostsBomDrawer
             open={showDrawer}
+            organisationId={this.props.organisationId}
             product={selectedProduct}
             recipe={selectedRecipe}
             actualsRow={selectedActualsRow}

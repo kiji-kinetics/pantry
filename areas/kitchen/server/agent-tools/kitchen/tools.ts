@@ -29,7 +29,11 @@ export {
 } from "./bakes";
 export { kitchenScheduleRun } from "./schedule-run";
 export {
+  kitchenFloorLayoutRead,
+  kitchenFloorLayoutSet,
   kitchenProductWorkflowsRead,
   kitchenProductWorkflowsSet,
   kitchenScenarioFromAnalytics,
+  kitchenScenarioSave,
+  kitchenScenarioSweep,
 } from "./scenarios";

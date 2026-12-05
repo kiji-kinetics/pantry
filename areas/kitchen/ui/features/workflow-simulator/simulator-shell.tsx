@@ -31,6 +31,9 @@ import { InputsDock } from "./docks/workflow-inputs";
 import { WorkflowDock, type WorkflowDockDetail } from "./docks/workflow-dock";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { releasePhysicsResultCache } from "../production-run/physics-result-directory";
+import { floorPlanWorkspace } from "./floor-plan-workspace";
+import { setVitrineDemandOrganisation } from "./vitrine-demand-store";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
@@ -165,12 +168,39 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   }
   componentDidMount(): void {
     this.mounted = true;
+    this.syncOrganisationScope(null);
   }
   componentWillUnmount(): void {
     this.mounted = false;
     this.fileGeneration++;
   }
+  private syncOrganisationScope(previousOrgId: string | null): void {
+    const nextOrgId =
+      this.props.connection.kind === "workspace"
+        ? this.props.connection.organisationId
+        : null;
+    floorPlanWorkspace.setOrganisationId(nextOrgId);
+    setVitrineDemandOrganisation(nextOrgId);
+    if (
+      previousOrgId !== null &&
+      nextOrgId !== null &&
+      previousOrgId !== nextOrgId
+    ) {
+      void releasePhysicsResultCache();
+    }
+  }
   componentDidUpdate(previous: Props): void {
+    const prevOrgId =
+      previous.connection.kind === "workspace"
+        ? previous.connection.organisationId
+        : null;
+    const nextOrgId =
+      this.props.connection.kind === "workspace"
+        ? this.props.connection.organisationId
+        : null;
+    if (prevOrgId !== nextOrgId) {
+      this.syncOrganisationScope(prevOrgId);
+    }
     if (previous.view.recording.open && !this.props.view.recording.open) {
       focusPhysicsTrigger();
     }

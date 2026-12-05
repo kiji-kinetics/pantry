@@ -24,6 +24,7 @@ import {
   formatSignedMoneyRounded as fmtSignedIfNegative,
 } from "@kiji-kinetics/ui/formatting";
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
+import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { minorToMajorString } from "./costs-sheet-draft";
 import {
   handleCellBoxMouseDown,
@@ -67,6 +68,7 @@ function formatMajorGrouped(minor: number, digits: number): string {
 export function CostsForecastKpiStrip(
   props: Readonly<{
     forecast: Bakery12WeekForecastCalculation;
+    organisationId?: string;
   }>,
 ): React.ReactNode {
   const { summary } = props.forecast;
@@ -213,6 +215,9 @@ export function CostsForecastKpiStrip(
           <span>{endingNote}</span>
         </span>
       </div>
+      {props.organisationId !== undefined && (
+        <CostsSimulationOverlay organisationId={props.organisationId} />
+      )}
     </div>
   );
 }

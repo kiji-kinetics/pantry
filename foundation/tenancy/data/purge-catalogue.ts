@@ -287,6 +287,16 @@ export const PURGE_R2_PREFIXES = [
     holds:
       "The recipe workflow revisions, the proposal documents and the findings.",
   },
+  {
+    root: "bakery-layouts",
+    encoded: true,
+    holds: "The tenant-authored Kitchen floor layout documents.",
+  },
+  {
+    root: "bakery-scenarios",
+    encoded: true,
+    holds: "The tenant-authored Kitchen customer scenario revisions.",
+  },
 ] as const satisfies readonly PurgeR2Prefix[];
 
 /** The R2 prefix of one entry for one Organisation. */

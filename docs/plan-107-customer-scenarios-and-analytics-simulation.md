@@ -3,8 +3,16 @@
 Status: approved on 5 December 2026 (decisions D1–D9 accepted with their
 defaults; Track A active, Track B on hold). Revised against `origin/dev`
 `9c68b733b` (Plan 106 phase 1 live since 5 December 2026; Refactor 18 Steps
-1–4, 5A, 7, 8, 15, 17 and 22 done). Phase 1A (`sku-demand-timeline`) and
-Refactor 18 Step 17 (`scenario-builder.ts`) are on `dev` since 5 December 2026.
+1–4, 5A, 7, 8, 9, 15, 17 and 22 done). All of Track A (Phase 1A
+`sku-demand-timeline`, Refactor 18 Step 17 `scenario-builder.ts`, Phase 1B
+analytics replay and product-workflow links, and Phase 2 custom floor layouts,
+scenario sweeps and Costs simulation overlay) is on `dev` since 5 December 2026.
+Note on pinned execution bundle: `scenario.ts` (`MAX_EVENT_CAP = 10_000`) and
+`opfs-result-files.ts` remain untouched so `lint:physics-bundle` stays green
+without an R2 execution bundle upload; cross-organisation browser isolation uses
+org-scoped `localStorage` keys (`:v2:<orgId>`) and releases cached OPFS results
+on organisation switch. Raising `MAX_EVENT_CAP` to `50_000` and partitioning
+OPFS subdirectories require one execution bundle rebuild and R2 upload.
 
 Owner: Kitchen (Simulator, Scenarios, Bakes, Costs & margins), Commerce
 (per-SKU demand read in the engine) and Platform (gated Phase 4 container

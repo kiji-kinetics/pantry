@@ -52,9 +52,13 @@ import {
 } from "./workflow-canvas-handlers";
 import { runKitchenScheduleForEmbeddedHarness } from "./schedule-run-handlers";
 import {
+  readKitchenFloorLayoutForEmbeddedHarness,
   readKitchenProductWorkflowsForEmbeddedHarness,
   runKitchenScenarioFromAnalyticsForEmbeddedHarness,
+  saveKitchenScenarioForEmbeddedHarness,
+  setKitchenFloorLayoutForEmbeddedHarness,
   setKitchenProductWorkflowForEmbeddedHarness,
+  sweepKitchenScenarioForEmbeddedHarness,
 } from "./scenario-handlers";
 
 type RecipeWorkflowProposalRequest = Parameters<
@@ -169,6 +173,10 @@ export function kitchenToolServices(
     runKitchenScenarioFromAnalytics: tool(
       runKitchenScenarioFromAnalyticsForEmbeddedHarness,
     ),
+    readKitchenFloorLayout: tool(readKitchenFloorLayoutForEmbeddedHarness),
+    setKitchenFloorLayout: tool(setKitchenFloorLayoutForEmbeddedHarness),
+    saveKitchenScenario: tool(saveKitchenScenarioForEmbeddedHarness),
+    sweepKitchenScenario: tool(sweepKitchenScenarioForEmbeddedHarness),
   };
 }
 

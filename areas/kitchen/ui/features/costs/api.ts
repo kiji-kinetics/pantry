@@ -1,8 +1,15 @@
-import type {
-  CostUnit,
-  CostsSheetSaved,
+import {
+  parseKitchenScenarioListResponse,
+  type CostUnit,
+  type CostsSheetSaved,
+  type KitchenScenarioListResponse,
+  type SimulationCostProjection,
 } from "@kiji-kinetics/kitchen-control-api";
-import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
+import {
+  controlRead,
+  type ControlMutationIntent,
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
@@ -139,4 +146,35 @@ export function savedNotice(savedSummary: string, result: unknown): {
     };
   }
   return { notice: savedSummary, isError: false };
+}
+
+/** Plan 107 Phase 2: list saved Kitchen scenarios for the Simulated Costs overlay. */
+export async function readSimulatedScenarios(
+  organisationId: string,
+  signal?: AbortSignal,
+): Promise<KitchenScenarioListResponse | null> {
+  const raw = await controlRead(
+    controlPath(organisationId, "kitchen/scenarios"),
+    signal,
+  );
+  return parseKitchenScenarioListResponse(raw);
+}
+
+/** Plan 107 Phase 2: fetch the Simulated Costs & margins projection of one scenario. */
+export async function readScenarioCostsProjection(
+  organisationId: string,
+  scenarioId: string,
+  signal?: AbortSignal,
+): Promise<SimulationCostProjection | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}/costs-projection`,
+    ),
+    signal,
+  );
+  if (isRecord(raw) && raw.ok === true && isRecord(raw.projection)) {
+    return raw.projection as SimulationCostProjection;
+  }
+  return null;
 }

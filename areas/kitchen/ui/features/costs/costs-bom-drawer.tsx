@@ -14,11 +14,13 @@ import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatCostQuantity } from "./api";
 import { COSTS_MESSAGES } from "./costs-messages";
+import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 
 export function CostsBomDrawer(
   props: Readonly<{
     open: boolean;
+    organisationId?: string;
     product: CalculatedProductMargin | null;
     recipe: CalculatedRecipeCost | null;
     actualsRow?: ProductPlanVsActualRow | null;
@@ -275,6 +277,13 @@ export function CostsBomDrawer(
             </div>
           );
         })()}
+        {props.organisationId !== undefined && (
+          <CostsSimulationOverlay
+            organisationId={props.organisationId}
+            productId={product.productId}
+            productTitle={product.productTitle}
+          />
+        )}
       </div>
     </SideDrawer>
   );

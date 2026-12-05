@@ -6,6 +6,7 @@ import type { ScenarioView, SimulatorConnection } from "../simulator-state";
 import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { DockHeader } from "./shared";
 import { AnalyticsImportTrigger } from "./analytics-import-drawer";
+import { ScenarioSweepTrigger } from "./scenario-sweep-drawer";
 import { MeasuredShiftImport } from "./measured-shift-import";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -108,6 +109,7 @@ export function ScenariosDock(props: Props): React.ReactNode {
           connection={props.connection}
           onVerifyInBrowser={props.onVerifyInBrowser}
         />
+        <ScenarioSweepTrigger connection={props.connection} />
         <MeasuredShiftImport
           run={props.run}
           sourceKind={props.state.shift.kind}

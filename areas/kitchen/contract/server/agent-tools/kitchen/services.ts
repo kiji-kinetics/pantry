@@ -405,6 +405,26 @@ export type KitchenProductWorkflowsSetRequest =
 
 export type KitchenScenarioFromAnalyticsRequest = AnalyticsScenarioRunRequest;
 
+export type KitchenFloorLayoutReadRequest = Readonly<{
+  locationId: string | null;
+  layoutId: string | null;
+}>;
+
+export type KitchenFloorLayoutSetRequest = Readonly<{
+  document: Readonly<Record<string, unknown>>;
+  expectedRevision: number | null;
+}>;
+
+export type KitchenScenarioSaveRequest = Readonly<{
+  document: Readonly<Record<string, unknown>>;
+  expectedRevision: number | null;
+}>;
+
+export type KitchenScenarioSweepToolRequest = Readonly<{
+  scenarioId: string;
+  variants: readonly Readonly<Record<string, unknown>>[];
+}>;
+
 type KitchenProductWorkflowsReadTool = (
   request: KitchenProductWorkflowsReadRequest,
 ) => Promise<unknown>;
@@ -415,6 +435,22 @@ type KitchenProductWorkflowsSetTool = (
 
 type KitchenScenarioFromAnalyticsTool = (
   request: KitchenScenarioFromAnalyticsRequest,
+) => Promise<unknown>;
+
+type KitchenFloorLayoutReadTool = (
+  request: KitchenFloorLayoutReadRequest,
+) => Promise<unknown>;
+
+type KitchenFloorLayoutSetTool = (
+  request: KitchenFloorLayoutSetRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenScenarioSaveTool = (
+  request: KitchenScenarioSaveRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenScenarioSweepTool = (
+  request: KitchenScenarioSweepToolRequest,
 ) => Promise<unknown>;
 
 /** A Kitchen scenario or product-workflow request refused in words the agent can act on. */
@@ -456,6 +492,10 @@ export type KitchenToolServices = {
   readonly readKitchenProductWorkflows?: KitchenProductWorkflowsReadTool;
   readonly setKitchenProductWorkflow?: KitchenProductWorkflowsSetTool;
   readonly runKitchenScenarioFromAnalytics?: KitchenScenarioFromAnalyticsTool;
+  readonly readKitchenFloorLayout?: KitchenFloorLayoutReadTool;
+  readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
+  readonly saveKitchenScenario?: KitchenScenarioSaveTool;
+  readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
 };
 
 export const defineKitchenTool =

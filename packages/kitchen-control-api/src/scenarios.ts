@@ -293,3 +293,143 @@ export type AnalyticsScenarioRunResponse = Static<
 export const parseAnalyticsScenarioRunResponse = nullableParser(
   recordParser(analyticsScenarioRunResponseSchema),
 );
+
+// --- Plan 107 Phase 2: Floor layouts, customer scenarios, and multi-variant sweeps ---
+
+const digestHex = Type.String({ pattern: "^[0-9a-f]{64}$" });
+const demandKindSchema = Type.Union([
+  Type.Literal("manual"),
+  Type.Literal("historical_day"),
+  Type.Literal("weekday_curve"),
+  Type.Literal("production_plan"),
+]);
+
+const kitchenFloorLayoutSummarySchema = Type.Object(
+  {
+    layoutId: workflowId,
+    locationId,
+    title: shortText,
+    currentRevision: PositiveInteger,
+    currentDigest: digestHex,
+    updatedBy: shortText,
+    updatedAt: NonNegativeInteger,
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenFloorLayoutSummary = Static<
+  typeof kitchenFloorLayoutSummarySchema
+>;
+
+const kitchenFloorLayoutListResponseSchema = Type.Object(
+  {
+    ok: Type.Literal(true),
+    layouts: Type.Array(kitchenFloorLayoutSummarySchema),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenFloorLayoutListResponse = Static<
+  typeof kitchenFloorLayoutListResponseSchema
+>;
+
+export const parseKitchenFloorLayoutListResponse = nullableParser(
+  recordParser(kitchenFloorLayoutListResponseSchema),
+);
+
+const kitchenScenarioSummarySchema = Type.Object(
+  {
+    scenarioId: workflowId,
+    locationId,
+    title: shortText,
+    layoutId: workflowId,
+    demandKind: demandKindSchema,
+    currentRevision: PositiveInteger,
+    currentDigest: digestHex,
+    scenarioDigest: digestHex,
+    appliedBy: shortText,
+    appliedAt: NonNegativeInteger,
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioSummary = Static<
+  typeof kitchenScenarioSummarySchema
+>;
+
+const kitchenScenarioListResponseSchema = Type.Object(
+  {
+    ok: Type.Literal(true),
+    scenarios: Type.Array(kitchenScenarioSummarySchema),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioListResponse = Static<
+  typeof kitchenScenarioListResponseSchema
+>;
+
+export const parseKitchenScenarioListResponse = nullableParser(
+  recordParser(kitchenScenarioListResponseSchema),
+);
+
+const sweepBottleneckSchema = Type.Object(
+  {
+    resource: shortText,
+    capacity: PositiveInteger,
+    claimedShare: Type.Number({ minimum: 0 }),
+    occupiedSeconds: Type.Number({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+const kitchenScenarioSweepVariantResultSchema = Type.Object(
+  {
+    variantId: workflowId,
+    label: shortText,
+    staffCount: PositiveInteger,
+    demandScalePct: PositiveInteger,
+    status: shortText,
+    completedAtSeconds: Type.Number({ minimum: 0 }),
+    ordersCompleted: NonNegativeInteger,
+    ordersTotal: NonNegativeInteger,
+    lateOrders: NonNegativeInteger,
+    maxWaitSeconds: Type.Number({ minimum: 0 }),
+    producedPieces: NonNegativeInteger,
+    stockoutPieces: NonNegativeInteger,
+    predictedWastePieces: NonNegativeInteger,
+    workerUtilizationPct: Type.Number({ minimum: 0, maximum: 100 }),
+    energyKwh: Type.Number({ minimum: 0 }),
+    estimatedImpactMinor: NonNegativeInteger,
+    currency: shortText,
+    bottlenecks: Type.Array(sweepBottleneckSchema),
+    verifiedNativeTasks: NonNegativeInteger,
+    unverifiedNativeTasks: NonNegativeInteger,
+    unverifiedBanner: Type.Union([shortText, Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioSweepVariantResult = Static<
+  typeof kitchenScenarioSweepVariantResultSchema
+>;
+
+const kitchenScenarioSweepResponseSchema = Type.Object(
+  {
+    ok: Type.Literal(true),
+    scenarioId: workflowId,
+    scenarioTitle: shortText,
+    scenarioRevision: PositiveInteger,
+    layoutId: workflowId,
+    variants: Type.Array(kitchenScenarioSweepVariantResultSchema),
+  },
+  { additionalProperties: false },
+);
+
+export type KitchenScenarioSweepResponse = Static<
+  typeof kitchenScenarioSweepResponseSchema
+>;
+
+export const parseKitchenScenarioSweepResponse = nullableParser(
+  recordParser(kitchenScenarioSweepResponseSchema),
+);

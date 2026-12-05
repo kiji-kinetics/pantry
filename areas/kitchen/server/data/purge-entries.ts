@@ -39,6 +39,24 @@ export const KITCHEN_PURGE_ENTRIES = [
     statement: "DELETE FROM kitchen_product_workflow",
   },
   {
+    order: 246,
+    table: "kitchen_scenario_revision",
+    action: "erase",
+    statement: "DELETE FROM kitchen_scenario_revision",
+  },
+  {
+    order: 247,
+    table: "kitchen_scenario",
+    action: "erase",
+    statement: "DELETE FROM kitchen_scenario",
+  },
+  {
+    order: 248,
+    table: "kitchen_floor_layout",
+    action: "erase",
+    statement: "DELETE FROM kitchen_floor_layout",
+  },
+  {
     order: 250,
     table: "bake_authority",
     action: "erase",
