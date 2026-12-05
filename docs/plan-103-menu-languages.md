@@ -1,7 +1,8 @@
 # Plan 103 — Menus in several languages
 
-Status: phase 1 built on branch `plan-103` (4 December 2026); phase 2 in
-progress; phase 3 not started. Nothing is released.
+Status: phases 1, 2 and 3 are on `dev` (5 December 2026). Phase 3 has
+English and Japanese only (the owner's choice, 5 December 2026). Nothing is
+released.
 
 ## Goal
 
@@ -87,13 +88,13 @@ for each language of Japanese text. A real board has much less text.
 
 ### D3 — Where each text lives
 
-| Text                                       | Edited in                         | Read by                                 |
-| ------------------------------------------ | --------------------------------- | --------------------------------------- |
-| Menu title, section titles                 | Menu draft                        | Commerce menu, boards, order page       |
-| Item name and description                  | Menu draft                        | Commerce menu entry, boards, order page |
-| Board text (headings, notes, QR, alt text) | Board                             | Board release, TV                       |
-| Modifier group and option names            | Commerce modifier group (phase 3) | Order page, Register                    |
-| Product listing title and description      | Not in this plan                  | Online shop pages                       |
+| Text                                       | Edited in                                          | Read by                                 |
+| ------------------------------------------ | -------------------------------------------------- | --------------------------------------- |
+| Menu title, section titles                 | Menu draft                                         | Commerce menu, boards, order page       |
+| Item name and description                  | Menu draft                                         | Commerce menu entry, boards, order page |
+| Board text (headings, notes, QR, alt text) | Board                                              | Board release, TV                       |
+| Modifier group and option names            | Commerce modifier group, when it is made (phase 3) | Order page, Register                    |
+| Product listing title and description      | Not in this plan                                   | Online shop pages                       |
 
 Each text has one place. A translation lives beside its source text in the
 same document or record.
@@ -215,11 +216,11 @@ or number changes with the menu language.
 
 ## Phases
 
-| Phase | What a guest or a person can do after it                                                                                                                                                                  | Main code                                                                                                                                                                            |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | An owner sets the menu languages. People and Sous Chef translate the menu items and sections in **Menu items**. A guest reads the QR order page in English or Japanese, with the same names as the board. | `packages/menu-draft-crdt`, `areas/cafe/contract/server/menu-publication.ts`, `services/commerce` (food service, buyer catalog, spec), `packages/commerce-client`, `apps/storefront` |
-| 2     | People and Sous Chef translate the board text on the canvas. Each screen shows one or two languages.                                                                                                      | `packages/menu-board-crdt`, `packages/cafe-control-api`, `areas/cafe/ui/features/menu-boards`, `surfaces/portal/ui/tv`                                                               |
-| 3     | Modifier names have translations. The order page and the boards offer more languages, for example Traditional Chinese, Simplified Chinese and Korean.                                                     | `services/commerce` (modifier groups), `packages/std/src/language.ts`, `apps/storefront/src/cafe-copy.ts`, `apps/storefront/src/order-ahead.tsx`                                     |
+| Phase | What a guest or a person can do after it                                                                                                                                                                            | Main code                                                                                                                                                                            |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | An owner sets the menu languages. People and Sous Chef translate the menu items and sections in **Menu items**. A guest reads the QR order page in English or Japanese, with the same names as the board.           | `packages/menu-draft-crdt`, `areas/cafe/contract/server/menu-publication.ts`, `services/commerce` (food service, buyer catalog, spec), `packages/commerce-client`, `apps/storefront` |
+| 2     | People and Sous Chef translate the board text on the canvas. Each screen shows one or two languages.                                                                                                                | `packages/menu-board-crdt`, `packages/cafe-control-api`, `areas/cafe/ui/features/menu-boards`, `surfaces/portal/ui/tv`                                                               |
+| 3     | Modifier group and option names have translations. A guest reads them in the guest's language; the kitchen screen and the Register show the source names. More languages wait for a new decision (open decision 2). | `services/commerce` (modifier groups, spec §21), `packages/commerce-client` (`localizeBuyerMenu`), `apps/storefront/src/storefront-basket.tsx`                                       |
 
 Phase 1 includes the fix of D7 (a saved choice is no longer replaced) and the
 fix of D4 (one item name).
@@ -240,8 +241,11 @@ screenshots and a JSON file of the names that the guest and the screen show.
   one in English. Both show the translated sections; the two-line screen shows
   both names of each item. A board with a missing translation shows the
   source text on the English screen.
-- Phase 3: a guest orders a latte with an oat milk option in Korean, and the
-  kitchen screen shows the source names.
+- Phase 3: a menu in Japanese with English has a modifier group in Japanese
+  with English names. An English guest reads "Oat milk" and the Japanese
+  name of an option that nobody translated, orders a latte with oat milk, and
+  the kitchen screen shows オーツミルク. Commerce refuses an option with two
+  English names. (`cafe-modifier-languages.test.ts`)
 
 ## Cost of each tenant
 
@@ -260,7 +264,12 @@ same as today.
   be wrong. Structured allergens are separate work.
 - The kitchen screen, the Register and the receipts show the variant title in
   the source language. This title can differ from the menu name of D4; that
-  gap exists today and stays.
+  gap exists today and stays. They show the option names in the source
+  language too.
+- No Portal page and no Sous Chef tool makes a modifier group, and a group
+  never changes after Commerce makes it. So a group gets its translations only
+  when the Commerce API makes it, and nobody translates a group in the Portal.
+  A modifier group editor is separate work.
 - Nobody reviews the translations of Sous Chef, except the person who checks
   them in the editor.
 
@@ -270,10 +279,9 @@ same as today.
    Recommendation: yes, because an old description can name a wrong
    ingredient. Cost: a guest can see two languages on one page for some time.
    Default: the source text.
-2. More guest languages in phase 3. Recommendation: Traditional Chinese,
-   Simplified Chinese and Korean, for guests in Japan and for shops in APAC.
-   Cost: 101 interface strings for each language, written by an agent, and the
-   menu translations of each shop. Default: English and Japanese only, until
-   the owner names the languages.
+2. More guest languages. Decided for phase 3: English and Japanese only (the
+   owner, 5 December 2026). Traditional Chinese, Simplified Chinese and Korean
+   need a new decision. Cost: 101 interface strings for each language, written
+   by an agent, and the menu translations of each shop.
 3. A badge "Translated by Sous Chef" on the guest's page. Recommendation: no;
    the mark stays in the editor. Default: no badge.
