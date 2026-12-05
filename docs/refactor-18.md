@@ -12,17 +12,20 @@ step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
 2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
 ([step 6](evidence/refactor-18/step-6.md),
 [step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is
-done ([step 10](evidence/refactor-18/step-10.md)) and not released. Step 16 is
-in progress ([step 16](evidence/refactor-18/step-16.md)): 16A (one playback
-kernel) is done and not released. Steps 18, 20 and 21 are done
-([step 18](evidence/refactor-18/step-18.md),
+done ([step 10](evidence/refactor-18/step-10.md)) and not released. Steps 16,
+18, 19, 20 and 21 are done ([step 16](evidence/refactor-18/step-16.md),
+[step 18](evidence/refactor-18/step-18.md),
+[step 19](evidence/refactor-18/step-19.md),
 [step 20](evidence/refactor-18/step-20.md),
-[step 21](evidence/refactor-18/step-21.md)) and not released; step 21 needs
-its new execution bundle in R2 before a push. The
+[step 21](evidence/refactor-18/step-21.md)) and not released. Step 21 needs
+its new execution bundle in R2 before a push, and step 19 leaves two release
+steps to the owner: the lifecycle rule of D4 and the measurement of D7. The
+Rust steps 11 to 13 are not started. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
-engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
+engine (step 22), and the robot rehearsal stays on the planner. D7 is open;
+step 19 keeps the copy of D4, which is its default.
 
 The findings come from a read-only review of the simulation code on `dev` at
 `357d76781`: the TypeScript engine, the Rust MuJoCo crate, the Simulator page, the
@@ -384,10 +387,10 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
-| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Started  |
+| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Done     |
 | 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
 | 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Done     |
-| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Proposed |
+| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Done     |
 | 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Done     |
 | 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Done     |
 | 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done     |
@@ -804,8 +807,15 @@ As built for 16A (2026-12-06, [evidence](evidence/refactor-18/step-16.md)):
 keeps the end, and it holds the one copy of `clamp`, `smoothstep`, `lerp` and
 `lerpVec3`. The new `recipe-model-ends` journey gives equal sample digests
 before and after for 20 runs, and no ended run changes in 3,000 more calls.
-D5: four recipe views say "Modelled". 16B is open: the stage tables as data
-and one timing table for the compiler and the model (F41).
+D5: four recipe views say "Modelled".
+
+As built for 16B (2026-12-06): each of the six models reads its stages from a
+stage table (`recipeStages`), and its view's timeline comes from the same
+table; the samples of the 20 runs are equal before and after. The latte has
+one table for the model and the scenario compiler (F41): the compiler now
+gives the pitcher grasp 2.6 s and the steam stretch 7.8 s, as the model does.
+The other five compilers take the authored lengths of a real batch, so their
+models keep their own 60-second table.
 
 ### Step 17 — One scenario builder module (F42)
 
@@ -864,6 +874,15 @@ seven appliance reports are equal before and after.
 Done when: each of the two route files only parses the request, checks
 authorization, calls one domain function and maps its result. A journey abandons a
 save, and the artifact shows where its objects go.
+
+As built (2026-12-06, [evidence](evidence/refactor-18/step-19.md)):
+`bakery/saved-run.ts` holds the saved-run functions, `SavedRunState` and its
+moves; the two route files parse, authorize, call one function and map its
+result. Publication copies the artifacts to the run and removes the staging
+(D4), and a run published before this step still reads its artifacts in the
+staging. The shapes of a saved run are in `kitchen-control-api/saved-runs.ts`.
+`bakery-run-artifacts.test.ts` abandons a save and records where its objects
+are. The lifecycle rule of D4 and the measurement of D7 are release steps.
 
 ### Step 20 — A surface effect machine and one tool factory (F32)
 
