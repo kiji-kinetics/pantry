@@ -121,6 +121,18 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.kitchenScheduleRun)
         ? ` When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page, ask for ${CAPABILITY_KEYS.kitchenScheduleRun}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioRead)
+        ? ` When the work reads Kitchen product-workflow bindings, custom floor layouts or saved scenarios, ask for ${CAPABILITY_KEYS.kitchenScenarioRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenProductWorkflowEdit)
+        ? ` When an owner or administrator binds a product to a Kitchen workflow, ask for ${CAPABILITY_KEYS.kitchenProductWorkflowEdit}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioRun)
+        ? ` When the work runs an analytics-informed Kitchen scenario or what-if sweep, ask for ${CAPABILITY_KEYS.kitchenScenarioRun}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioEdit)
+        ? ` When the work saves a Kitchen floor layout or customer scenario revision, ask for ${CAPABILITY_KEYS.kitchenScenarioEdit}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.devicePause)
         ? ` When the work pauses a shop device, ask for ${CAPABILITY_KEYS.devicePause}.`
         : "") +

@@ -76,6 +76,10 @@ export const CAPABILITY_KEYS = {
   kitchenScheduleRun: "kitchen.schedule.run",
   shopHoursRead: "organisation.shop_hours.read",
   shopHoursPropose: "organisation.shop_hours.propose",
+  kitchenScenarioRead: "kitchen.scenario.read",
+  kitchenProductWorkflowEdit: "kitchen.product_workflow.edit",
+  kitchenScenarioRun: "kitchen.scenario.run",
+  kitchenScenarioEdit: "kitchen.scenario.edit",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -433,6 +437,46 @@ const CAPABILITY_SEEDS = {
       "Run a Kitchen recipe or workflow schedule on the server using stored physics operation summaries, without an open browser page. Native tasks with no stored summary use declared durations and are marked not verified.",
     category: "commerce",
     risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRead]: {
+    label: "Read Kitchen scenarios and layouts",
+    description:
+      "Read Kitchen product-workflow bindings, custom floor layouts and saved customer scenarios for this Organisation.",
+    category: "commerce",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenProductWorkflowEdit]: {
+    label: "Set Kitchen product-workflow bindings",
+    description:
+      "Bind or unbind a shop inventory item at a location to an applied Kitchen recipe workflow. Restricted to owners and administrators.",
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRun]: {
+    label: "Run analytics-informed Kitchen scenarios",
+    description:
+      "Compile and run Tier-1 Kitchen scenarios and multi-variant sweeps from Kiji Pantry sales, stock, waste and Plan 106 sell-out analytics without mutating live stock or orders.",
+    category: "commerce",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioEdit]: {
+    label: "Save Kitchen scenarios and floor layouts",
+    description:
+      "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.",
+    category: "commerce",
+    risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",

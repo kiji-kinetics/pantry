@@ -96,3 +96,17 @@ export * from "./recipes.ts";
 export * from "./bakes.ts";
 export * from "./bake-runs.ts";
 export * from "./sell-outs.ts";
+export {
+  parseAnalyticsScenarioRunRequest,
+  parseAnalyticsScenarioRunResponse,
+  parseDeleteKitchenProductWorkflowInput,
+  parseKitchenProductWorkflowListResponse,
+  parseSetKitchenProductWorkflowInput,
+  type AnalyticsScenarioDemandMode,
+  type AnalyticsScenarioRunRequest,
+  type AnalyticsScenarioRunResponse,
+  type DeleteKitchenProductWorkflowInput,
+  type KitchenProductWorkflow,
+  type KitchenProductWorkflowListResponse,
+  type SetKitchenProductWorkflowInput,
+} from "./scenarios.ts";

@@ -6,6 +6,7 @@ import type {
   BakeProposal,
   BakeProposalState,
 } from "@kiji-kinetics/area-kitchen-contract/server/bake-proposals";
+import { upsertProductWorkflowForBakeLevel } from "../scenarios/product-workflows";
 
 /**
  * The records of Plan 24 S1: the stock level of each fresh product and the
@@ -100,8 +101,17 @@ type ProposalRow = Readonly<{
   end_reason: string | null;
 }>;
 
-const LEVEL_COLUMNS = `inventory_item_id, product_name, level_pieces,
-  pieces_per_group, workflow_id, kitchen_location, revision, set_by, set_at`;
+const LEVEL_SELECT = `SELECT
+  b.inventory_item_id, b.product_name, b.level_pieces,
+  b.pieces_per_group, pw.workflow_id, b.kitchen_location,
+  b.revision, b.set_by, b.set_at
+  FROM bake_stock_level AS b
+  LEFT JOIN kitchen_product_workflow AS pw
+    ON pw.organisation_id = b.organisation_id
+   AND pw.location_id = b.kitchen_location
+   AND pw.inventory_item_id = b.inventory_item_id`;
+const LEVEL_WRITE_COLUMNS = `inventory_item_id, product_name, level_pieces,
+  pieces_per_group, kitchen_location, revision, set_by, set_at`;
 const PROPOSAL_COLUMNS = `proposal_id, inventory_item_id, product_name, state,
   origin, case_id, workflow_id, workflow_revision, workflow_digest,
   quantity_pieces, mould_groups, pieces_per_group, kitchen_location,
@@ -175,8 +185,8 @@ export async function listBakeStockLevels(
 ): Promise<readonly BakeStockLevel[]> {
   const rows = await db
     .prepare(
-      `SELECT ${LEVEL_COLUMNS} FROM bake_stock_level
-        WHERE organisation_id = ? ORDER BY product_name, inventory_item_id`,
+      `${LEVEL_SELECT}
+        WHERE b.organisation_id = ? ORDER BY b.product_name, b.inventory_item_id`,
     )
     .bind(organisationId)
     .all<LevelRow>();
@@ -190,8 +200,8 @@ export async function readBakeStockLevel(
 ): Promise<BakeStockLevel | null> {
   const row = await db
     .prepare(
-      `SELECT ${LEVEL_COLUMNS} FROM bake_stock_level
-        WHERE organisation_id = ? AND inventory_item_id = ?`,
+      `${LEVEL_SELECT}
+        WHERE b.organisation_id = ? AND b.inventory_item_id = ?`,
     )
     .bind(organisationId, inventoryItemId)
     .first<LevelRow>();
@@ -211,9 +221,9 @@ export async function readBakeStockLevelsOf(
   if (ids.length === 0) return [];
   const rows = await db
     .prepare(
-      `SELECT ${LEVEL_COLUMNS} FROM bake_stock_level
-        WHERE organisation_id = ?
-          AND inventory_item_id IN (${ids.map(() => "?").join(", ")})`,
+      `${LEVEL_SELECT}
+        WHERE b.organisation_id = ?
+          AND b.inventory_item_id IN (${ids.map(() => "?").join(", ")})`,
     )
     .bind(organisationId, ...ids)
     .all<LevelRow>();
@@ -261,13 +271,12 @@ export async function writeBakeStockLevel(
   const revision = (current?.revision ?? 0) + 1;
   const written = await db
     .prepare(
-      `INSERT INTO bake_stock_level (organisation_id, ${LEVEL_COLUMNS})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO bake_stock_level (organisation_id, ${LEVEL_WRITE_COLUMNS})
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (organisation_id, inventory_item_id) DO UPDATE SET
          product_name = excluded.product_name,
          level_pieces = excluded.level_pieces,
          pieces_per_group = excluded.pieces_per_group,
-         workflow_id = excluded.workflow_id,
          kitchen_location = excluded.kitchen_location,
          revision = excluded.revision,
          set_by = excluded.set_by,
@@ -280,7 +289,6 @@ export async function writeBakeStockLevel(
       level.productName,
       level.levelPieces,
       level.piecesPerGroup,
-      level.workflowId,
       level.kitchenLocation,
       revision,
       setBy,
@@ -297,6 +305,17 @@ export async function writeBakeStockLevel(
         level.inventoryItemId,
       ),
     };
+  if (level.workflowId !== null && level.kitchenLocation !== null) {
+    await upsertProductWorkflowForBakeLevel(
+      db,
+      organisationId,
+      level.kitchenLocation,
+      level.inventoryItemId,
+      level.workflowId,
+      setBy,
+      now,
+    );
+  }
   return {
     kind: "written",
     level: { ...level, revision, setBy, setAt: now },

@@ -60,6 +60,10 @@ import {
   matchBakeryPhysicsSummariesRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-physics-summaries";
 import {
+  handleKitchenScenarioControlRoute,
+  matchKitchenScenarioControlRoute,
+} from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-scenarios";
+import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
@@ -316,6 +320,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchBakeryPhysicsSummariesRoute,
     handleBakeryPhysicsSummariesRoute,
+  ),
+  controlRouteFamily(
+    matchKitchenScenarioControlRoute,
+    handleKitchenScenarioControlRoute,
   ),
   controlRouteFamily(matchBakeryRunRoute, handleBakeryRunRoute),
   controlRouteFamily(matchBakeryRunArtifactRoute, handleBakeryRunArtifactRoute),

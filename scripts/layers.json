@@ -272,6 +272,7 @@
     "held_output_request": "foundation/authority",
     "integration_account": "foundation/connections",
     "mail_assistant_eligibility": "areas/inbox",
+    "kitchen_product_workflow": "areas/kitchen",
     "mail_classification": "areas/inbox",
     "mail_classification_eligibility": "areas/integrations",
     "mailbox_ingress_policy": "areas/inbox",

@@ -5,6 +5,7 @@ import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { ScenarioView, SimulatorConnection } from "../simulator-state";
 import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { DockHeader } from "./shared";
+import { AnalyticsImportTrigger } from "./analytics-import-drawer";
 import { MeasuredShiftImport } from "./measured-shift-import";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -79,6 +80,7 @@ type Props = Readonly<{
   /** The run that real shift data is compared with. */
   run: Run;
   stageMeasuredSettings: WorkflowSimulatorActions["stageMeasuredSettings"];
+  onVerifyInBrowser?: () => void;
 }>;
 
 export function ScenariosDock(props: Props): React.ReactNode {
@@ -102,6 +104,10 @@ export function ScenariosDock(props: Props): React.ReactNode {
           {scenarioStatusText(props.state)}
         </p>
         <ProcedureSource {...props} />
+        <AnalyticsImportTrigger
+          connection={props.connection}
+          onVerifyInBrowser={props.onVerifyInBrowser}
+        />
         <MeasuredShiftImport
           run={props.run}
           sourceKind={props.state.shift.kind}

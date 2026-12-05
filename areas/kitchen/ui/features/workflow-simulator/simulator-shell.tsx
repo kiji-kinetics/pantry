@@ -499,6 +499,10 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               stageMeasuredSettings={
                 this.props.actions.workflowInput.stageMeasuredSettings
               }
+              onVerifyInBrowser={this.openCatalogSection.bind(
+                this,
+                "active-production",
+              )}
             />
             <InspectorDock
               connection={this.props.connection}

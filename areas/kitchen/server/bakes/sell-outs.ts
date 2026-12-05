@@ -251,7 +251,7 @@ function sellOutBoard(
  * so a day never counts more than twice its sales before the sell-out. The
  * customers who asked are a floor.
  */
-function lostPiecesOf(
+export function lostPiecesOf(
   day: CommerceSellOutDayV1,
   report: Pick<CommerceSellOutReportV1, "orderCurves" | "timeZone">,
   isToday: boolean,

@@ -26,6 +26,8 @@ export async function readMemberRecord<Value>(
       | "jev_settings"
       | "shop_hours"
       | "bake_board"
+      | "kitchen_scenario"
+      | "kitchen_floor_layout"
       | "billing_account"
       | "ingress";
     recordId: string;

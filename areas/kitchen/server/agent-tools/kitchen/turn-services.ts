@@ -51,6 +51,11 @@ import {
   readWorkflowCanvasForEmbeddedHarness,
 } from "./workflow-canvas-handlers";
 import { runKitchenScheduleForEmbeddedHarness } from "./schedule-run-handlers";
+import {
+  readKitchenProductWorkflowsForEmbeddedHarness,
+  runKitchenScenarioFromAnalyticsForEmbeddedHarness,
+  setKitchenProductWorkflowForEmbeddedHarness,
+} from "./scenario-handlers";
 
 type RecipeWorkflowProposalRequest = Parameters<
   KitchenToolServices["proposeRecipeWorkflow"]
@@ -157,6 +162,13 @@ export function kitchenToolServices(
     readBakeRun: tool(readBakeRunForEmbeddedHarness),
     pauseBakeRun: tool(pauseBakeRunForEmbeddedHarness),
     runKitchenSchedule: tool(runKitchenScheduleForEmbeddedHarness),
+    readKitchenProductWorkflows: tool(
+      readKitchenProductWorkflowsForEmbeddedHarness,
+    ),
+    setKitchenProductWorkflow: tool(setKitchenProductWorkflowForEmbeddedHarness),
+    runKitchenScenarioFromAnalytics: tool(
+      runKitchenScenarioFromAnalyticsForEmbeddedHarness,
+    ),
   };
 }
 

@@ -28,3 +28,8 @@ export {
   sellOutReportRead,
 } from "./bakes";
 export { kitchenScheduleRun } from "./schedule-run";
+export {
+  kitchenProductWorkflowsRead,
+  kitchenProductWorkflowsSet,
+  kitchenScenarioFromAnalytics,
+} from "./scenarios";

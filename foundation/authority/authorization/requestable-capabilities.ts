@@ -42,6 +42,10 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.kitchenScheduleRun,
   CAPABILITY_KEYS.shopHoursRead,
   CAPABILITY_KEYS.shopHoursPropose,
+  CAPABILITY_KEYS.kitchenScenarioRead,
+  CAPABILITY_KEYS.kitchenProductWorkflowEdit,
+  CAPABILITY_KEYS.kitchenScenarioRun,
+  CAPABILITY_KEYS.kitchenScenarioEdit,
 ] as const;
 
 export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];

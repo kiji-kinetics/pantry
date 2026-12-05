@@ -327,6 +327,10 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.kitchenScheduleRun:
     case CAPABILITY_KEYS.shopHoursRead:
     case CAPABILITY_KEYS.shopHoursPropose:
+    case CAPABILITY_KEYS.kitchenScenarioRead:
+    case CAPABILITY_KEYS.kitchenProductWorkflowEdit:
+    case CAPABILITY_KEYS.kitchenScenarioRun:
+    case CAPABILITY_KEYS.kitchenScenarioEdit:
     case CAPABILITY_KEYS.marketingEmailDraftEdit:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.messageAttachmentInspect:

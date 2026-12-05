@@ -4711,19 +4711,38 @@ CREATE INDEX idx_bakery_lot_invoice_cost_item
 -- of the bake and the Devices location of the kitchen, and a fall of the
 -- counter stock below it opens a bake proposal. A level that names neither is
 -- a hand level: a person bakes the product, and a fall opens no proposal.
+-- Plan 107 phase 1B (D2): single Kitchen owner of
+-- (organisation_id, location_id, inventory_item_id) -> workflow_id.
+-- Replaces bake_stock_level.workflow_id; Commerce product/variant/recipe/price
+-- relations are resolved live rather than copied here.
+CREATE TABLE kitchen_product_workflow (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  location_id TEXT NOT NULL CHECK (length(location_id) BETWEEN 1 AND 128),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  workflow_id TEXT NOT NULL CHECK (length(workflow_id) BETWEEN 1 AND 128),
+  output_destination_id TEXT CHECK (
+    output_destination_id IS NULL OR length(output_destination_id) BETWEEN 1 AND 128
+  ),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  set_by TEXT NOT NULL,
+  set_at INTEGER NOT NULL CHECK (set_at >= 0),
+  PRIMARY KEY (organisation_id, location_id, inventory_item_id)
+);
+
+CREATE INDEX idx_kitchen_product_workflow_org_workflow
+  ON kitchen_product_workflow (organisation_id, workflow_id);
+
 CREATE TABLE bake_stock_level (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
   product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
   level_pieces INTEGER NOT NULL CHECK (level_pieces BETWEEN 1 AND 10000),
   pieces_per_group INTEGER NOT NULL CHECK (pieces_per_group BETWEEN 1 AND 1000),
-  workflow_id TEXT CHECK (workflow_id IS NULL OR length(workflow_id) BETWEEN 1 AND 128),
   kitchen_location TEXT CHECK (kitchen_location IS NULL OR length(kitchen_location) BETWEEN 1 AND 64),
   revision INTEGER NOT NULL CHECK (revision > 0),
   set_by TEXT NOT NULL,
   set_at INTEGER NOT NULL CHECK (set_at >= 0),
-  PRIMARY KEY (organisation_id, inventory_item_id),
-  CHECK ((workflow_id IS NULL) = (kitchen_location IS NULL))
+  PRIMARY KEY (organisation_id, inventory_item_id)
 );
 
 -- Plan 24, hand bakes: one bake that a person made and recorded. The row holds

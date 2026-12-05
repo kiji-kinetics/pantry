@@ -93,6 +93,18 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
+      /** Kitchen customer scenarios and product-workflow links, which every member may read. */
+      kind: "kitchen_scenario";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
+      /** Kitchen tenant floor layouts, which every member may read. */
+      kind: "kitchen_floor_layout";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
       /** The Jev settings of Settings › Jev, which every member may read. */
       kind: "jev_settings";
       db: OrganisationDatabase;
@@ -162,6 +174,8 @@ export async function createCurrentSourceFlowLabel(
     case "device_fleet":
     case "recipe_workflow":
     case "bake_board":
+    case "kitchen_scenario":
+    case "kitchen_floor_layout":
     case "jev_settings":
     case "shop_hours":
       return createSavedBakeryRunLabel(input);
@@ -943,6 +957,8 @@ type OrganisationRecordInput = Variant<
   | "device_fleet"
   | "recipe_workflow"
   | "bake_board"
+  | "kitchen_scenario"
+  | "kitchen_floor_layout"
   | "jev_settings"
   | "shop_hours"
   | "billing_account"
