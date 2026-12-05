@@ -1,5 +1,6 @@
 import {
   parseMenuTranslationsJson,
+  parseOptionStock,
   type MenuDraftSnapshot,
   type MenuItem,
   type MenuOption,
@@ -149,8 +150,14 @@ function parseOptionGroups(value: unknown): readonly MenuOptionGroup[] | null {
       const optionTranslations = isRecord(option)
         ? parseMenuTranslationsJson(option.translations, ["name"])
         : null;
+      // Phase 3: the stock effect, when the option has one in the draft.
+      const stock =
+        isRecord(option) && Object.hasOwn(option, "stock")
+          ? parseOptionStock(option.stock)
+          : undefined;
       if (
         optionTranslations === null ||
+        stock === null ||
         !isRecord(option) ||
         typeof option.id !== "string" ||
         typeof option.name !== "string" ||
@@ -163,6 +170,7 @@ function parseOptionGroups(value: unknown): readonly MenuOptionGroup[] | null {
         name: option.name,
         price: option.price,
         order: option.order,
+        ...(stock === undefined ? {} : { stock }),
         ...(Object.hasOwn(option, "translations")
           ? { translations: optionTranslations }
           : {}),

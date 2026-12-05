@@ -1,9 +1,10 @@
-// The option groups of a café menu publication (Plan 108 phase 2). The draft
-// is the source of the groups: a publication writes a group revision only
-// when the draft differs from the latest Commerce revision (D3), and each
-// entry pins the groups that its item links. A draft without options keeps
-// the live options. The import (D4) is the other direction: the groups that
-// the live menu pins come into a draft that has no options yet.
+// The option groups of a café menu publication (Plan 108 phases 2 and 3).
+// The draft is the source of the groups: a publication writes a group
+// revision only when the draft differs from the latest Commerce revision
+// (D3), and each entry pins the groups that its item links. A draft without
+// options keeps the live options. The import (D4) is the other direction:
+// the groups that the live menu pins come into a draft that has no options
+// yet, and a draft of phase 2 gets the stock effect of its options one time.
 import type {
   CommerceStockSnapshot,
   CreateModifierGroupRevisionCommand,
@@ -13,11 +14,13 @@ import {
   type MenuDraftSnapshot,
   type MenuOptionGroup,
   type MenuOptionImport,
+  type MenuOptionStockChange,
   type MenuTranslations,
 } from "@kiji-kinetics/menu-draft-crdt";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 
 type GroupInput = CreateModifierGroupRevisionCommand["modifierGroupRevision"];
+type Adjustment = GroupInput["options"][number]["requirementAdjustments"][number];
 type GroupRevision =
   CommerceStockSnapshot["foodService"]["resources"]["modifierGroupRevisions"][number];
 type PublishedMenu =
@@ -46,6 +49,13 @@ type Money = Readonly<{ amountMinor: number; currency: string }>;
 export type CafeModifierGroupWrite = Readonly<{
   modifierGroupRevision: GroupInput;
   expectedRevision: number | null;
+}>;
+
+/** A stock item that an option's stock effect can name, in its base unit. */
+export type MenuStockItem = Readonly<{
+  id: string;
+  name: string;
+  unit: MenuOptionStockChange["quantity"]["unit"];
 }>;
 
 /** A changed or new option price of a written group. */
@@ -90,9 +100,10 @@ export function currentTranslation<Field extends string>(
  * The group writes and the pins of a draft that holds options. Each group
  * that an item links, with a name and at least one named option, is compared
  * with its latest Commerce revision: the name, the limits, the options in
- * order and the current translations in the menu's languages. An option
- * keeps the stock adjustments of the same option in the latest revision
- * (D8); a new option has none.
+ * order, their stock effects and the current translations in the menu's
+ * languages. An option publishes its stock effect; an option without one in
+ * the draft keeps the adjustments of the same option in the latest revision
+ * (D8).
  */
 export function planCafeMenuOptions(
   draft: MenuDraftSnapshot,
@@ -159,11 +170,50 @@ export function sameModifierGroup(
         option.name === stored.name &&
         option.priceDelta.amountMinor === stored.priceDelta.amountMinor &&
         option.priceDelta.currency === stored.priceDelta.currency &&
-        JSON.stringify(option.requirementAdjustments) ===
-          JSON.stringify(stored.requirementAdjustments) &&
+        sameAdjustments(option.requirementAdjustments, stored.requirementAdjustments) &&
         sameNames(option.translations, stored.translations, languages)
       );
     })
+  );
+}
+
+/**
+ * The names of the options of the written groups whose stock effect names an
+ * item that the shop no longer has, an inactive item, or another unit than
+ * the item's base unit. Commerce refuses such a group; the executor checks
+ * this before any write, so a publication then writes nothing.
+ */
+export function invalidOptionStock(
+  writes: readonly CafeModifierGroupWrite[],
+  stock: Pick<CommerceStockSnapshot, "commerce">,
+): readonly string[] {
+  const items = new Map(
+    stock.commerce.resources.inventoryItems.map((item) => [item.id, item] as const),
+  );
+  const names: string[] = [];
+  for (const write of writes)
+    for (const option of write.modifierGroupRevision.options)
+      if (
+        option.requirementAdjustments.some((adjustment) => {
+          const item = items.get(adjustment.inventoryItemId);
+          return (
+            item === undefined ||
+            item.lifecycle !== "active" ||
+            item.baseUnit !== adjustment.quantity.unit
+          );
+        }) &&
+        !names.includes(option.name)
+      )
+        names.push(option.name);
+  return names;
+}
+
+/** The shop's active stock items, for the Items sheet and Sous Chef. */
+export function menuStockItems(
+  items: CommerceStockSnapshot["commerce"]["resources"]["inventoryItems"],
+): readonly MenuStockItem[] {
+  return items.flatMap((item) =>
+    item.lifecycle === "active" ? [{ id: item.id, name: item.name, unit: item.baseUnit }] : [],
   );
 }
 
@@ -181,17 +231,18 @@ export function latestGroupRevision(
 
 /**
  * The groups that the live menu pins, at the pinned revisions, and the
- * groups of each live entry, for the import of D4. Null when the live menu
- * pins no group.
+ * groups of each live entry, for the import of D4; and the stock effect of
+ * each option in the latest revision of each group, for the one-time stock
+ * fill. No groups when the shop has no live menu or the menu pins none.
  */
 export function liveMenuOptionImport(
   stock: CafeMenuOptionSource,
   published: PublishedMenu | undefined,
-): MenuOptionImport | null {
-  if (published === undefined) return null;
+): MenuOptionImport {
   const groups = new Map<string, MenuOptionImport["groups"][number]>();
   const links: MenuOptionImport["links"][number][] = [];
-  for (const entry of published.entries) {
+  const latestStock = latestOptionStock(stock.foodService.resources.modifierGroupRevisions);
+  for (const entry of published?.entries ?? []) {
     if (entry.lifecycle !== "active") continue;
     const groupIds: string[] = [];
     for (const reference of entry.modifierGroupRevisions) {
@@ -213,6 +264,7 @@ export function liveMenuOptionImport(
             id: option.modifierOptionId,
             name: option.name,
             price: option.priceDelta.amountMinor,
+            stock: draftStock(option.requirementAdjustments),
             translations: option.translations ?? [],
           })),
         });
@@ -224,7 +276,60 @@ export function liveMenuOptionImport(
         groupIds,
       });
   }
-  return groups.size === 0 ? null : { groups: [...groups.values()], links };
+  return { groups: [...groups.values()], links, latestStock };
+}
+
+/** The stock effect of each option in the latest revision of each group. */
+function latestOptionStock(
+  revisions: readonly GroupRevision[],
+): MenuOptionImport["latestStock"] {
+  const latest = new Map<string, GroupRevision>();
+  for (const revision of revisions) {
+    const known = latest.get(revision.modifierGroupId);
+    if (known === undefined || revision.revision > known.revision)
+      latest.set(revision.modifierGroupId, revision);
+  }
+  return [...latest.values()].flatMap((revision) =>
+    revision.options.map((option) => ({
+      groupId: revision.modifierGroupId,
+      optionId: option.modifierOptionId,
+      stock: draftStock(option.requirementAdjustments),
+    })),
+  );
+}
+
+/** Commerce adjustments as draft stock changes, in Commerce's key order. */
+function draftStock(adjustments: readonly Adjustment[]): readonly MenuOptionStockChange[] {
+  return adjustments.map((adjustment) => ({
+    kind: adjustment.kind,
+    inventoryItemId: adjustment.inventoryItemId,
+    quantity: {
+      amount: adjustment.quantity.amount,
+      scale: adjustment.quantity.scale,
+      unit: adjustment.quantity.unit,
+    },
+  }));
+}
+
+/**
+ * The same adjustments in the same order: the kind, the item and the
+ * quantity by value and unit, so 210 ml and 210.0 ml are equal.
+ */
+function sameAdjustments(first: readonly Adjustment[], second: readonly Adjustment[]): boolean {
+  return (
+    first.length === second.length &&
+    first.every((adjustment, index) => {
+      const stored = second[index];
+      return (
+        stored !== undefined &&
+        adjustment.kind === stored.kind &&
+        adjustment.inventoryItemId === stored.inventoryItemId &&
+        adjustment.quantity.unit === stored.quantity.unit &&
+        BigInt(adjustment.quantity.amount) * 10n ** BigInt(stored.quantity.scale) ===
+          BigInt(stored.quantity.amount) * 10n ** BigInt(adjustment.quantity.scale)
+      );
+    })
+  );
 }
 
 /** "Oat milk: ¥100 → ¥120", or "Soy milk: ¥80 (new)" for a new option. */
@@ -273,8 +378,10 @@ function groupInput(
         name: option.name.trim(),
         priceDelta: { amountMinor: option.price, currency },
         requirementAdjustments:
+          option.stock ??
           latest?.options.find((stored) => stored.modifierOptionId === option.id)
-            ?.requirementAdjustments ?? [],
+            ?.requirementAdjustments ??
+          [],
         ...(translations.length === 0 ? {} : { translations }),
       };
     }),

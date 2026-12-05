@@ -8,7 +8,8 @@
 // The menu map gets `optionsInDraft: true` the first time the draft holds
 // options: the import of the live options (D4) or the first option edit. A
 // read gives the groups and the links only then, so an older draft reads as
-// before this plan.
+// before this plan. An option's `stock` key holds its stock effect (phase 3,
+// `option-stock.ts`).
 import {
   normalizePlainText,
   sharedDocFailure as failure,
@@ -25,6 +26,14 @@ import {
   type MenuTranslations,
 } from "./translations.ts";
 import { MENU_TEXT_LIMIT, validId, validOrder, validText } from "./values.ts";
+import {
+  markOptionStock,
+  optionStockInDraft,
+  parseOptionStock,
+  readOptionStock,
+  validStoredOptionStock,
+  type MenuOptionStockChange,
+} from "./option-stock.ts";
 
 export const MENU_OPTION_GROUP_LIMIT = 20;
 export const MENU_OPTION_LIMIT = 12;
@@ -43,6 +52,11 @@ export type MenuOption = Readonly<{
   /** The price change, from 0, in the minor unit of the shop's currency. */
   price: number;
   order: number;
+  /**
+   * Phase 3: the option's stock effect. Absent on an option of a draft of
+   * phase 2 before the one-time fill: it then keeps the latest revision's.
+   */
+  stock?: readonly MenuOptionStockChange[];
   translations?: MenuTranslations<"name">;
 }>;
 
@@ -95,7 +109,10 @@ type MenuOptionNameTranslation = Readonly<{
 
 /**
  * The live options of a shop (Plan 108 D4): the groups that its live menu
- * pins, and the groups of each live menu entry, in order.
+ * pins, with the stock effect of each option at the pinned revision, and the
+ * groups of each live menu entry, in order. `latestStock` is the stock effect
+ * of each option in the latest revision of each Commerce group, for the
+ * one-time fill of a draft of phase 2.
  */
 export type MenuOptionImport = Readonly<{
   groups: readonly Readonly<{
@@ -108,6 +125,7 @@ export type MenuOptionImport = Readonly<{
       id: string;
       name: string;
       price: number;
+      stock: readonly MenuOptionStockChange[];
       translations: readonly MenuOptionNameTranslation[];
     }>[];
   }>[];
@@ -116,6 +134,11 @@ export type MenuOptionImport = Readonly<{
     /** The product of the entry's offer, when the stock names it. */
     productId: string | null;
     groupIds: readonly string[];
+  }>[];
+  latestStock: readonly Readonly<{
+    groupId: string;
+    optionId: string;
+    stock: readonly MenuOptionStockChange[];
   }>[];
 }>;
 
@@ -166,7 +189,8 @@ export function validateOptionGroups(
         !validText(option.get("name")) ||
         !validPrice(option.get("price")) ||
         !validOrder(option.get("order")) ||
-        !hasOnlyKnownKeys(option, ["name", "price", "order"], NAME_FIELDS, validText)
+        !validStoredOptionStock(option.get("stock")) ||
+        !hasOnlyKnownKeys(option, ["name", "price", "order", "stock"], NAME_FIELDS, validText)
       )
         return "invalid_document_shape";
     }
@@ -201,11 +225,13 @@ export function readOptionGroups(
     if (stored instanceof Y.Map) {
       for (const [optionId, option] of stored) {
         if (!(option instanceof Y.Map)) continue;
+        const stock = readOptionStock(option);
         options.push({
           id: optionId,
           name: String(option.get("name")),
           price: Number(option.get("price")),
           order: Number(option.get("order")),
+          ...(stock === undefined ? {} : { stock }),
           ...nameTranslations(option, languages),
         });
       }
@@ -329,7 +355,25 @@ export function addOption(groupId: string, input: MenuOptionInput, doc: Y.Doc): 
   if (options.has(input.id)) return failure("record_conflict");
   if (options.size >= MENU_OPTION_LIMIT) return failure("collection_limit");
   doc.transact(() => {
-    options.set(input.id, newOption({ ...input, name }));
+    options.set(input.id, newOption({ ...input, name }, []));
+    markOptions(doc);
+  });
+  return success(null);
+}
+
+/** Phase 3: replaces the whole stock effect of an option; [] means none. */
+export function setOptionStock(
+  groupId: string,
+  optionId: string,
+  stock: readonly MenuOptionStockChange[],
+  doc: Y.Doc,
+): OptionResult<null> {
+  const option = optionRecord(doc, groupId, optionId);
+  if (option === null) return failure("record_conflict");
+  const parsed = parseOptionStock(stock);
+  if (parsed === null) return failure("invalid_document_shape");
+  doc.transact(() => {
+    option.set("stock", parsed);
     markOptions(doc);
   });
   return success(null);
@@ -387,15 +431,59 @@ export function setItemOptionGroups(
   return success(null);
 }
 
+/** Whether the draft waits for the live options: the import of D4 or the stock fill. */
+export function needsLiveOptions(menu: Y.Map<unknown>): boolean {
+  return !optionsInDraft(menu) || !optionStockInDraft(menu);
+}
+
+/**
+ * The live options into the draft, in one change. A draft with no options
+ * imports the live groups (D4). A draft of phase 2, with options but no stock
+ * flag, gets the one-time stock fill. False when it changes nothing: the
+ * draft needs neither, or the shop has no live group to import.
+ */
+export function takeLiveOptions(live: MenuOptionImport, doc: Y.Doc): OptionResult<boolean> {
+  const menu = doc.getMap("menu");
+  if (!optionsInDraft(menu)) return importOptionGroups(live, doc);
+  if (optionStockInDraft(menu)) return success(false);
+  fillOptionStock(live, doc);
+  return success(true);
+}
+
+/**
+ * Phase 3, the one-time fill: each option without a `stock` key gets the
+ * stock effect of the same option in the latest Commerce revision of its
+ * group, or none when Commerce has no such option, and the menu gets the
+ * stock flag. An option whose Commerce effect the draft cannot hold keeps no
+ * key, so the publication keeps the latest revision's (D8).
+ */
+function fillOptionStock(live: MenuOptionImport, doc: Y.Doc): void {
+  doc.transact(() => {
+    for (const [groupId, group] of doc.getMap("optionGroups")) {
+      const options = group instanceof Y.Map ? group.get("options") : undefined;
+      if (!(options instanceof Y.Map)) continue;
+      for (const [optionId, option] of options) {
+        if (!(option instanceof Y.Map) || option.get("stock") !== undefined) continue;
+        const latest = live.latestStock.find(
+          (candidate) => candidate.groupId === groupId && candidate.optionId === optionId,
+        );
+        const stock = parseOptionStock(latest?.stock ?? []);
+        if (stock !== null) option.set("stock", stock);
+      }
+    }
+    markOptionStock(doc.getMap("menu"));
+  });
+}
+
 /**
  * Takes the live options into a draft that has none yet, in one change: the
- * groups, their translations as a person's, and the links. An entry links
- * the draft item with its id, or else each draft item of its product. False
- * when the draft has options already, or when the shop has no live group.
+ * groups, the stock effect of each option, their translations as a person's,
+ * and the links. An entry links the draft item with its id, or else each
+ * draft item of its product. False when the shop has no live group.
  */
-export function importOptionGroups(live: MenuOptionImport, doc: Y.Doc): OptionResult<boolean> {
+function importOptionGroups(live: MenuOptionImport, doc: Y.Doc): OptionResult<boolean> {
   const menu = doc.getMap("menu");
-  if (optionsInDraft(menu) || live.groups.length === 0) return success(false);
+  if (live.groups.length === 0) return success(false);
   const groups = doc.getMap("optionGroups");
   const imported = new Set<string>();
   doc.transact(() => {
@@ -425,12 +513,15 @@ export function importOptionGroups(live: MenuOptionImport, doc: Y.Doc): OptionRe
         const optionName = importedText(option.name);
         optionMap.set(
           option.id,
-          newOption({
-            id: option.id,
-            name: optionName,
-            price: Math.min(Math.max(Math.round(option.price), 0), MENU_OPTION_PRICE_LIMIT),
-            order,
-          }),
+          newOption(
+            {
+              id: option.id,
+              name: optionName,
+              price: Math.min(Math.max(Math.round(option.price), 0), MENU_OPTION_PRICE_LIMIT),
+              order,
+            },
+            parseOptionStock(option.stock),
+          ),
         );
         const value = optionMap.get(option.id);
         if (value instanceof Y.Map) writeImportedTranslations(value, optionName, option.translations);
@@ -448,13 +539,20 @@ export function importOptionGroups(live: MenuOptionImport, doc: Y.Doc): OptionRe
       if (groupIds.length > 0) item.set("optionGroupIds", [...new Set(groupIds)]);
     }
     menu.set(FLAG, true);
+    markOptionStock(menu);
   });
   return success(true);
 }
 
+/**
+ * The first option edit of a draft sets both flags: a draft with no options
+ * has no stock effect to fill. A later edit leaves the stock flag as it is.
+ */
 function markOptions(doc: Y.Doc): void {
   const menu = doc.getMap("menu");
-  if (!optionsInDraft(menu)) menu.set(FLAG, true);
+  if (optionsInDraft(menu)) return;
+  menu.set(FLAG, true);
+  markOptionStock(menu);
 }
 
 function newGroup(input: MenuOptionGroupInput): Y.Map<unknown> {
@@ -467,11 +565,16 @@ function newGroup(input: MenuOptionGroupInput): Y.Map<unknown> {
   return group;
 }
 
-function newOption(input: MenuOptionInput): Y.Map<unknown> {
+/** A new option; a null stock (an effect that the draft cannot hold) sets no key. */
+function newOption(
+  input: MenuOptionInput,
+  stock: readonly MenuOptionStockChange[] | null,
+): Y.Map<unknown> {
   const option = new Y.Map<unknown>();
   option.set("name", input.name);
   option.set("price", input.price);
   option.set("order", input.order);
+  if (stock !== null) option.set("stock", stock);
   return option;
 }
 

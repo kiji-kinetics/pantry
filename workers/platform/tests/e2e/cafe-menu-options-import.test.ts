@@ -2,8 +2,9 @@
 // its menu draft one time. The owner writes the café menu and publishes it
 // with no option; opening the draft again writes nothing. The shop then
 // gives its milk tea the seeded milk choice through the Commerce API. When
-// the owner opens the draft, one update brings the milk group, linked to
-// the milk tea; a later open writes nothing more. The next publication from
+// the owner opens the draft, one update brings the milk group with the stock
+// effect of its oat milk, linked to the milk tea; a later open writes nothing
+// more. The next publication from
 // the draft keeps the group at the same revision, and a guest sees it on the
 // milk tea.
 import { expect, it } from "vitest";
@@ -161,7 +162,27 @@ it(
         order: 0,
         minimum: 0,
         maximum: 1,
-        options: [{ id: OAT, name: "Oat milk", price: 100, order: 0 }],
+        options: [
+          {
+            id: OAT,
+            name: "Oat milk",
+            price: 100,
+            order: 0,
+            // Phase 3: the stock effect of the pinned revision comes too.
+            stock: [
+              {
+                kind: "reduce",
+                inventoryItemId: "inventory_whole_milk",
+                quantity: { amount: 210, scale: 0, unit: "milliliter" },
+              },
+              {
+                kind: "add",
+                inventoryItemId: "inventory_oat_milk",
+                quantity: { amount: 210, scale: 0, unit: "milliliter" },
+              },
+            ],
+          },
+        ],
       },
     ]);
     const links = Object.fromEntries(

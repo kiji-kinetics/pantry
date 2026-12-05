@@ -80,7 +80,10 @@ import {
   CAFE_STOREFRONT_ID,
   planCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { priceChangeText } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
+import {
+  invalidOptionStock,
+  priceChangeText,
+} from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
@@ -675,6 +678,12 @@ export async function proposeCafeMenuPublicationForHarness(
   if (plan.kind === "not_sellable")
     throw new MenuDraftRequestError(
       `The café cannot sell these items now, because each one needs a listed offer and a stock plan: ${plan.items.join(", ")}. Tell the person, or remove them from the draft.`,
+    );
+  // Plan 108 phase 3: the publication would write nothing, so say it now.
+  const invalidStock = invalidOptionStock(plan.groupWrites, stock.value);
+  if (invalidStock.length > 0)
+    throw new MenuDraftRequestError(
+      `The stock change of these options names a stock item that is gone or that uses another unit: ${invalidStock.join(", ")}. Read the stock items with menu_draft_read (stockItems true) and correct each one with set_option_stock.`,
     );
   const action: PublishCafeMenuAction = {
     kind: "publish_cafe_menu",

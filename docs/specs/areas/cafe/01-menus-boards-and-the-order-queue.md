@@ -24,13 +24,26 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   holds options; a read gives the groups and the links only then. The Menu items sheet
   lists the groups and their options in one flat list after the sections, and each item
   row has one **Options** field.
+- The stock effect of an option (Plan 108 phase 3): an option's `stock` holds at most 8
+  changes `{ kind: "add" | "reduce", inventoryItemId, quantity: { amount, scale, unit } }`
+  in Commerce's shape, one of each kind for an item. A new option has none (`[]`). The
+  menu map gets `optionStockInDraft` when every option's stock effect is in the draft:
+  the import, or the first option edit of a draft. Under each option row, the sheet lists
+  its stock changes ("Uses more", "Uses less", the stock item, the quantity in the item's
+  unit, Remove) and "Add stock change"; the stock items come from the publication read
+  (`stockItems`). An option without the key says "Stock as published".
 - The first draft takes the live options: before an editor's socket opens the draft, and
   before a Sous Chef edit, a draft without options reads the merchant catalog and the food
   service snapshot, which hold no order history. When the
   live menu pins groups, one update brings them, at the pinned revisions, with their
-  translations as a person's, and links each item to the groups of the live entry with its
-  id, or else of its product. A shop with no live group gets no write. A failed read
-  leaves the draft as it is, and the next editor tries again.
+  stock effects and their translations as a person's, and links each item to the groups
+  of the live entry with its id, or else of its product. A shop with no live group gets
+  no write. A failed read leaves the draft as it is, and the next editor tries again.
+- A draft of phase 2 (options, no `optionStockInDraft`) gets the stock effects one time,
+  at the same two moments and with the same reads: each option without a `stock` key
+  takes the adjustments of the same option in the latest Commerce revision of its group
+  (none when Commerce has no such option), and the flag is set, in one update. A draft
+  with the flag never reads for this again.
 - The Menus page opens on the board canvas. **Menu items** and **Screens** open sheets in
   the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
@@ -47,8 +60,14 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   names, the limits, the options and prices, and the current translations in the menu's
   languages); an equal group is pinned, and a different one is written first as the next
   revision or a new group (`menu-publication-executor.ts`, which the approved agent action
-  runs too). Each option keeps the stock adjustments of the same option. A failed group
-  write publishes no menu (`menu_options_refused`). The answer lists each changed or new
+  runs too). An option publishes its `stock` as its requirement adjustments; an option
+  without the key keeps the adjustments of the same option in the latest revision. The
+  comparison takes the adjustments in order, with each quantity by value and unit.
+  Before any write, the executor checks each adjustment of each written group against
+  the stock snapshot: the item exists, is active and has the quantity's unit as its base
+  unit. Else the publication writes nothing and answers 409 `menu_option_stock_invalid`
+  with `options`, the option names; Sous Chef's proposal refuses the same draft. A failed
+  group write publishes no menu (`menu_options_refused`). The answer lists each changed or new
   option price (`priceChanges`). A repeated click on the same draft and menu revision
   replays.
 - Serving hours: a publication with no `hours` field keeps the menu's hours, `null`
@@ -459,8 +478,8 @@ day on a card. The person who asked confirms it; an operator may. The capabiliti
 
 | Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                       |
 | ----------------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups and each item's `optionGroupIds` (Plan 108)                                                                 |
-| `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups` |
+| `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items |
+| `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit) |
 | `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                             |
 | `menu_board_read`                   | `commerce.menu_draft.read`      | Read     | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                     |
 | `menu_translation_write`            | `commerce.menu_draft.edit`      | Draft    | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text                 |

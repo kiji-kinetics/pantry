@@ -34,14 +34,16 @@ import {
   deleteOptionGroup,
   editOption,
   editOptionGroup,
-  importOptionGroups,
   MENU_OPTIONS_FLAG,
+  needsLiveOptions,
   optionNameRecords,
   optionRecord,
   optionsInDraft,
   readItemOptionGroupIds,
   readOptionGroups,
   setItemOptionGroups,
+  setOptionStock,
+  takeLiveOptions,
   validateOptionGroups,
   validOptionGroupIds,
   validOptionsFlag,
@@ -52,6 +54,11 @@ import {
   type MenuOptionImport,
   type MenuOptionInput,
 } from "./options.ts";
+import {
+  MENU_OPTION_STOCK_FLAG,
+  validOptionStockFlag,
+  type MenuOptionStockChange,
+} from "./option-stock.ts";
 import {
   isStoredMenuLanguage,
   validId,
@@ -74,6 +81,15 @@ export {
   type MenuOptionImport,
   type MenuOptionInput,
 } from "./options.ts";
+export {
+  MENU_OPTION_STOCK_LIMIT,
+  MENU_STOCK_UNITS,
+  parseOptionStock,
+  parseStockQuantity,
+  stockQuantityText,
+  type MenuOptionStockChange,
+  type MenuStockUnit,
+} from "./option-stock.ts";
 export {
   parseMenuTranslationsJson,
   translatedText,
@@ -343,17 +359,27 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     return this.mutate(setItemOptionGroups.bind(null, itemId, groupIds));
   }
 
-  /**
-   * Plan 108 D4: the live options of the shop, in one change, into a draft
-   * that has no options yet. Null when it changes nothing.
-   */
-  importOptionGroups(live: MenuOptionImport): MenuDraftCrdtResult<MenuDraftUpdate | null> {
-    return this.mutateIfChanged(importOptionGroups.bind(null, live));
+  /** Plan 108 phase 3: the whole stock effect of an option; [] means none. */
+  setOptionStock(
+    groupId: string,
+    optionId: string,
+    stock: readonly MenuOptionStockChange[],
+  ): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(setOptionStock.bind(null, groupId, optionId, stock));
   }
 
-  /** Whether the draft holds options: the import of D4 then waits for nothing. */
-  hasOptions(): boolean {
-    return optionsInDraft(this.doc.getMap("menu"));
+  /**
+   * Plan 108: the live options of the shop, in one change: the import of D4
+   * into a draft that has no options yet, or the one-time stock fill of a
+   * draft of phase 2. Null when it changes nothing.
+   */
+  takeLiveOptions(live: MenuOptionImport): MenuDraftCrdtResult<MenuDraftUpdate | null> {
+    return this.mutateIfChanged(takeLiveOptions.bind(null, live));
+  }
+
+  /** Whether the draft waits for the live options; else no read of them is necessary. */
+  needsLiveOptions(): boolean {
+    return needsLiveOptions(this.doc.getMap("menu"));
   }
 }
 
@@ -459,8 +485,13 @@ function validMenuMap(menu: Y.Map<unknown>): boolean {
     (source === undefined || parseMenuLanguageList(languages, source) === null)
   )
     return false;
-  return validOptionsFlag(menu) &&
-    hasOnlyKnownKeys(menu, ["title", "sourceLanguage", "languages", MENU_OPTIONS_FLAG], TITLE_FIELDS, validText);
+  return validOptionsFlag(menu) && validOptionStockFlag(menu) &&
+    hasOnlyKnownKeys(
+      menu,
+      ["title", "sourceLanguage", "languages", MENU_OPTIONS_FLAG, MENU_OPTION_STOCK_FLAG],
+      TITLE_FIELDS,
+      validText,
+    );
 }
 
 function validSectionMap(id: string, section: Y.Map<unknown>): boolean {

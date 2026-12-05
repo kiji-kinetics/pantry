@@ -6,6 +6,7 @@ import {
   type MenuDraftCrdtResult,
   type MenuDraftSnapshot,
   type MenuOptionImport,
+  type MenuOptionStockChange,
   type MenuDraftStateVector,
   type MenuDraftUpdate,
   type MenuPresenceSelection,
@@ -117,7 +118,14 @@ export type MenuOptionEdit =
       price: number | null;
     }>
   | Readonly<{ kind: "remove_option"; groupId: string; optionId: string }>
-  | Readonly<{ kind: "set_item_option_groups"; itemId: string; groupIds: readonly string[] }>;
+  | Readonly<{ kind: "set_item_option_groups"; itemId: string; groupIds: readonly string[] }>
+  /** Phase 3: the whole stock effect of an option; [] means none. */
+  | Readonly<{
+      kind: "set_option_stock";
+      groupId: string;
+      optionId: string;
+      stock: readonly MenuOptionStockChange[];
+    }>;
 
 export type MenuDraftAgentEdit = Readonly<{
   agent: CollaborationAgent;
@@ -161,8 +169,9 @@ export class MenuDraftRooms {
     });
     if (identity === null || identity.displayName.length > 256)
       return controlError("access_revoked", 403);
-    // Plan 108 D4: an editor's draft gets the live options before its first
-    // options edit. A viewer changes nothing.
+    // Plan 108 D4 and phase 3: an editor's draft gets the live options, or
+    // the one-time stock fill, before its first options edit. A viewer
+    // changes nothing.
     if (authorized.membership.role !== "viewer") {
       const created = this.#storage.transactionSync(
         initializeMenuDraft.bind(null, this.#storage.sql, authorized.authenticated.session.userId),
@@ -296,11 +305,13 @@ export class MenuDraftRooms {
   }
 
   /**
-   * Plan 108 D4: the live options of the shop into a draft that holds no
-   * options yet, in one update that open pages get. It reads Commerce only
-   * while the draft has no options, and it writes nothing for a shop with
-   * no live group. A failed read leaves the draft as it is: the next editor
-   * tries again.
+   * Plan 108: the live options of the shop into the draft, in one update
+   * that open pages get: the import of D4 into a draft that holds no options
+   * yet, or the one-time stock fill of a draft of phase 2 (each option's stock
+   * effect from the latest Commerce revision). It reads Commerce only while
+   * the draft waits for one of them, and the import writes nothing for a
+   * shop with no live group. A failed read leaves the draft as it is: the
+   * next editor tries again.
    */
   async #importLiveOptions(
     organisationId: OrganisationId,
@@ -308,16 +319,17 @@ export class MenuDraftRooms {
   ): Promise<void> {
     const stored = readMenuDraft(this.#storage.sql);
     if (!stored.ok) return;
-    const imported = stored.value.document.hasOptions();
+    const waits = stored.value.document.needsLiveOptions();
     stored.value.document.destroy();
-    if (imported) return;
+    if (!waits) return;
     const live = await readLiveMenuOptions(this.#env, authority.scope);
-    if (live === "unavailable")
+    if (live === "unavailable") {
       traceWarn("menu_draft.option_import_unavailable", {
         requestId: newRequestId(),
         organisation_id: String(organisationId),
       });
-    if (live === null || live === "unavailable") return;
+      return;
+    }
     const result = await this.#room(organisationId).mutate(
       authority,
       applyOptionImport.bind(null, this.#storage.sql, live, authority.userId),
@@ -483,6 +495,7 @@ function menuEditTarget(edit: MenuDraftEdit): string {
     case "add_option":
     case "edit_option":
     case "remove_option":
+    case "set_option_stock":
       return edit.groupId;
     default:
       return assertNever(edit);
@@ -588,12 +601,14 @@ function menuEditUpdate(
       return document.deleteOption(edit.groupId, edit.optionId);
     case "set_item_option_groups":
       return document.setItemOptionGroups(edit.itemId, edit.groupIds);
+    case "set_option_stock":
+      return document.setOptionStock(edit.groupId, edit.optionId, edit.stock);
     default:
       return assertNever(edit);
   }
 }
 
-/** Plan 108 D4: one stored update with the live options, or no write. */
+/** Plan 108: one stored update with the live options or the stock fill, or no write. */
 function applyOptionImport(
   sql: SqlStorage,
   live: MenuOptionImport,
@@ -605,7 +620,7 @@ function applyOptionImport(
   if (!stored.ok) return stored;
   const document = stored.value.document;
   try {
-    const update = document.importOptionGroups(live);
+    const update = document.takeLiveOptions(live);
     if (!update.ok) return update;
     if (update.value === null) return { ok: true, value: { value: null, update: null } };
     persistMenuDraft(sql, document, userId);

@@ -20,6 +20,7 @@ import {
   publishedCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
+import { menuStockItems } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import {
   cafeServingHours,
   orderPageUrl,
@@ -176,6 +177,12 @@ export async function handleCommerceMenuPublicationControlRoute(
   });
   if (result.kind === "unavailable")
     return controlError("commerce_unavailable", 503);
+  // Plan 108 phase 3: a stock effect that names a gone item or another unit.
+  if (result.kind === "option_stock_invalid")
+    return controlJson(
+      { ok: false, error: "menu_option_stock_invalid", options: result.options },
+      409,
+    );
   if (result.kind === "rejected")
     return controlJson(
       {
@@ -284,6 +291,8 @@ async function readCafeMenuOptions(
         ? null
         : { revision: published.revision, entries: published.entries.length },
     hours: cafeServingHours(stock.value),
+    // Plan 108 phase 3: the items that an option's stock effect can name.
+    stockItems: menuStockItems(stock.value.commerce.resources.inventoryItems),
   });
 }
 
