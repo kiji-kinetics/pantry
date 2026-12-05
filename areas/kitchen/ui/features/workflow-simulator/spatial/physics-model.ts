@@ -1,7 +1,7 @@
 import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import * as THREE from "three";
-import { disposeObject } from "../../scene/dispose";
+import { disposeObject } from "../../scene/dispose.ts";
 import type { WorkcellResourceId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import type {
   PhysicsPose,
