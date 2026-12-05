@@ -125,7 +125,8 @@
         "paid-receipt-outbox",
         "portal-order-cancel",
         "chat-agent-order-*",
-        "google-profile"
+        "google-profile",
+        "pi-menu-languages"
       ]
     },
     "kitchen": {
