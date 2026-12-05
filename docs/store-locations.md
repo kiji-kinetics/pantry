@@ -9,7 +9,7 @@ This document tracks candidate Tokyo shop locations for Seams Pantry's first bak
 ## 1. Current Summary
 
 - **Top 2 modeled Kinshicho/Yokogawa candidates — BOTH unavailable as of 2026-11-26:**
-  - **La Bertie Kinshi Koen 1F (`yokogawa-215128041`):** Confirmed **unavailable** — still occupied by `Patisserie maru's` (stale `ielove` listing). Keep the 3D hybrid storefront render (`inset alcove + timber runways + bi-fold window + front espresso bar`) as our reusable design reference for future units.
+  - **La Bertie Kinshi Koen 1F (`yokogawa-215128041`):** Confirmed **unavailable** — still occupied by `Patisserie maru's` (stale `ielove` listing). Keep the 3D hybrid storefront render (`inset alcove + timber runways + bi-fold window + front espresso bar`) as our reusable design reference for future units. The renders are in [`store-renders/`](store-renders/README.md).
   - **Hata Bldg (畑ビル) 102 1F (`kinshicho-6992842011`):** **Effectively gone** — currently has **3 pending applications (`1番手〜3番手`)** ahead of us (`4番手` only). Treat as closed and move on.
 - **Real estate agent's 5 listings:** All 5 are eliminated (2 underground B1F, 1 tiny 2F office, 1 windowless 10-min-walk snack bar, and 1 viable 1F unit in Machiya eliminated by a ~1-hour commute).
 - **Asakusabashi t101940 (Higashi-Kanda Naito Bldg 1F):** Still live on `i-tenpo.com` as of 2026-11-23, but last updated **2026-07-29** (`確認中/現状渡し`). Needs REINS / agent vacancy confirmation (outside the strict Kinshicho/Skytree/Kameido walking box).
