@@ -3,6 +3,8 @@
 // each rule names the IANA time zone that it reads the clock in.
 import type { MenuValidity } from "@kiji-kinetics/commerce-contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { isKnownTimeZone } from "../../commerce-authority/local-order-window.ts";
+export { isKnownTimeZone };
 
 type MenuSchedule = Variant<MenuValidity, "schedule">;
 
@@ -13,15 +15,6 @@ const MINUTE = 60_000;
 const DAY_MINUTES = 1_440;
 
 type LocalClock = Readonly<{ weekday: string; minutes: number }>;
-
-export function isKnownTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** A slot ends on the day it starts: a slot past midnight is two slots. */
 export function menuScheduleIsValid(schedule: MenuSchedule): boolean {

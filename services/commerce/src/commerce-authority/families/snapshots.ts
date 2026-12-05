@@ -15,10 +15,14 @@ import {
   type CommercePaymentsV1,
   type CommerceOrderTimesV1,
   type CommerceSalesTimelineV1,
+  type CommerceSkuDemandTimelineV1,
   type CommercePickupQueueV2,
   type CommerceCounterCashTenderV1,
 } from "@kiji-kinetics/commerce-client";
-import type { Checkout, CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
+import type {
+  Checkout,
+  CheckoutPaymentAttempt,
+} from "@kiji-kinetics/commerce-contracts";
 import type { FailedPaymentsWindow } from "../../payments/failed-payments.ts";
 import { readManualTender } from "../../payments/manual-tender.ts";
 import {
@@ -30,6 +34,7 @@ import {
   type ProductSalesWindow,
   type ProductSalesReport,
 } from "../product-sales.ts";
+import type { SkuDemandTimelineQuery } from "../sku-demand-timeline.ts";
 import {
   ArchiveAuthority,
   type ArchiveOptions,
@@ -52,9 +57,7 @@ import type { SellOutQuery } from "../../plugins/food-service/index.ts";
  * Reads of the merchant's records, deliveries, provisioning and the archive.
  */
 export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
-  provisionMerchant(
-    rawCommand: unknown,
-  ): CommerceMerchantProvisioningResultV1 {
+  provisionMerchant(rawCommand: unknown): CommerceMerchantProvisioningResultV1 {
     return this.provisioning.provisionMerchant(rawCommand);
   }
 
@@ -62,9 +65,7 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.provisioning.provisionDemo(rawCommand);
   }
 
-  acknowledgeDelivery(
-    rawCommand: unknown,
-  ): CommerceDeliveryAcknowledgementV1 {
+  acknowledgeDelivery(rawCommand: unknown): CommerceDeliveryAcknowledgementV1 {
     const command: AcknowledgeCommerceDeliveryV1 =
       parseAcknowledgeDeliveryCommand(rawCommand);
     return this.acknowledgeStoredDelivery(command, "observation_outbox");
@@ -270,6 +271,13 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readSalesTimeline(merchantId, window);
   }
 
+  readSkuDemandTimeline(
+    merchantId: string,
+    query: SkuDemandTimelineQuery,
+  ): CommerceSkuDemandTimelineV1 | undefined {
+    return this.commerceSnapshots.readSkuDemandTimeline(merchantId, query);
+  }
+
   readFailedPayments(
     merchantId: string,
     window: FailedPaymentsWindow,
@@ -312,9 +320,7 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readPickupQueue(merchantId);
   }
 
-  pendingDeliveries(
-    merchantId: string,
-  ): readonly CommerceDeliveryV1[] {
+  pendingDeliveries(merchantId: string): readonly CommerceDeliveryV1[] {
     const normalized = requireIdentity(merchantId, "merchantId");
     const rows = this.database
       .prepare(

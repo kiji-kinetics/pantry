@@ -37,9 +37,14 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import { readOrderTimes, type OrderTimesWindow } from "./order-times.ts";
 import { readSalesTimeline } from "./sales-timeline.ts";
+import {
+  readSkuDemandTimeline,
+  type SkuDemandTimelineQuery,
+} from "./sku-demand-timeline.ts";
 import type {
   CommerceOrderTimesV1,
   CommerceSalesTimelineV1,
+  CommerceSkuDemandTimelineV1,
 } from "@kiji-kinetics/commerce-client";
 import {
   readPickupQueue,
@@ -278,6 +283,24 @@ export class CommerceSnapshotReader {
       merchant.revision,
       window,
     );
+  }
+
+  readSkuDemandTimeline(
+    merchantId: string,
+    query: SkuDemandTimelineQuery,
+  ): CommerceSkuDemandTimelineV1 | undefined {
+    const merchant = this.#options.readMerchant(
+      requireIdentity(merchantId, "merchantId"),
+    );
+    if (merchant === undefined) return undefined;
+    const { database } = this.#options;
+    return readSkuDemandTimeline({
+      database,
+      merchantId: merchant.merchantId,
+      merchantRevision: merchant.revision,
+      locations: listLocations(database, merchant.merchantId),
+      query,
+    });
   }
 
   readFailedPayments(

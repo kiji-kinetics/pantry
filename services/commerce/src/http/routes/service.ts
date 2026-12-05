@@ -110,6 +110,7 @@ import {
   readOrderRecordRoute,
   readOrderTimesRoute,
   readSalesTimelineRoute,
+  readSkuDemandTimelineRoute,
   readPaymentsRoute,
   readPickupQueueRoute,
   readPreparationTicketRoute,
@@ -240,6 +241,8 @@ export async function handleServiceRoute(
       return readOrderTimesRoute(ctx, url, route);
     case "read_sales_timeline":
       return readSalesTimelineRoute(ctx, url, route);
+    case "read_sku_demand_timeline":
+      return readSkuDemandTimelineRoute(ctx, url, route);
     case "read_bank_payouts":
       return readBankPayoutsRoute(ctx, url, route);
     case "read_snapshot":

@@ -1168,7 +1168,18 @@ rates; food import rules.
   fulfillment, and it looks at the 20,000 newest orders at most; `truncated`
   says when the window held more. It holds no order, no line and no buyer.
 
-Proof: `order-times-journey.test.ts`, `plan33-core-acceptance.test.ts`, `market-shipping-journey.test.ts`,
+- SKU demand timeline (Plan 107 phase 1A):
+  `GET …/reports/sku-demand-timeline?locationId=&timeZone=&start=&end=&mode=&bucketMinutes=`
+  reads one location's non-cancelled order lines newest first (at most 60,000
+  orders) using the same location rule as `sell-outs` (section 21). In `buckets`
+  mode (default, window at most 57 days, `bucketMinutes` `15`, `30` or `60`),
+  it totals whole pieces and distinct orders by local date, weekday, local
+  bucket start minute, `variantId` and channel. In `exact` mode (window at most
+  48 hours), it returns anonymized second offsets from `start` by `variantId`
+  and channel. It computes no sell-outs and holds no `orderId` or buyer.
+
+Proof: `order-times-journey.test.ts`, `sku-demand-timeline-journey.test.ts`,
+`plan33-core-acceptance.test.ts`, `market-shipping-journey.test.ts`,
 `japan-export-pause-journey.test.ts`.
 
 ## 15. Cancellations, refunds, returns and exchanges
@@ -1915,6 +1926,7 @@ route table.
 | `POST`   | `/v1/admin/merchants/:merchantId/unplaced-captures/:paymentAttemptId/resolution`                             | `resolve_unplaced_capture`                 | orders:write       |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/order-times`                                                        | `read_order_times`                         | orders:read        |                                                  | §14     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/sales-timeline`                                                     | `read_sales_timeline`                      | orders:read        |                                                  | §14     |
+| `GET`    | `/v1/admin/merchants/:merchantId/reports/sku-demand-timeline`                                                | `read_sku_demand_timeline`                 | orders:read        |                                                  | §14     |
 | `GET`    | `/v1/admin/merchants/:merchantId/reports/bank-payouts`                                                       | `read_bank_payouts`                        | orders:read        |                                                  | §12     |
 | `GET`    | `/v1/admin/merchants/:merchantId/snapshot`                                                                   | `read_snapshot`                            | orders:read        |                                                  | §20     |
 | `GET`    | `/v1/admin/merchants/:merchantId/revision`                                                                   | `read_merchant_revision`                   | catalog:read       |                                                  | §20     |

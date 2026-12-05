@@ -149,6 +149,7 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   resolve_unplaced_capture: "orders:write",
   read_order_times: "orders:read",
   read_sales_timeline: "orders:read",
+  read_sku_demand_timeline: "orders:read",
   read_bank_payouts: "orders:read",
   edit_order: "orders:write",
   cancel_order: "orders:write",

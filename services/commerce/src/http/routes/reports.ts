@@ -1,5 +1,6 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseProductSalesWindow } from "../../commerce-authority/product-sales.ts";
+import { parseSkuDemandTimelineQuery } from "../../commerce-authority/sku-demand-timeline.ts";
 import { parseSellOutQuery } from "../../plugins/food-service/index.ts";
 import { parseBankPayoutWindow } from "../../payments/bank-payouts.ts";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -102,6 +103,26 @@ export async function readSalesTimelineRoute(
     : jsonResponse(200, timeline);
 }
 
+export async function readSkuDemandTimelineRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_sku_demand_timeline"
+  >,
+): Promise<Response> {
+  const query = parseSkuDemandTimelineQuery(url.searchParams);
+  if (query === null)
+    return jsonResponse(422, {
+      message:
+        "locationId, a known IANA timeZone and a valid UTC start/end window (<= 57 days for buckets with 15/30/60 minute buckets, <= 48 hours for exact) are required",
+    });
+  const timeline = ctx.authority.readSkuDemandTimeline(route.merchantId, query);
+  return timeline === undefined
+    ? jsonResponse(404, { message: "Merchant or location not found" })
+    : jsonResponse(200, timeline);
+}
+
 export async function readBankPayoutsRoute(
   ctx: HttpRouteContext,
   url: URL,
@@ -163,7 +184,10 @@ export async function readMerchantCatalogRoute(
 
 export async function readMigrationInventoryRoute(
   ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_migration_inventory">,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_migration_inventory"
+  >,
 ): Promise<Response> {
   const inventory = ctx.authority.readMigrationInventory(route.merchantId);
   return inventory === undefined
@@ -173,7 +197,10 @@ export async function readMigrationInventoryRoute(
 
 export async function readFoodServiceSnapshotRoute(
   ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_food_service_snapshot">,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_food_service_snapshot"
+  >,
 ): Promise<Response> {
   const snapshot = ctx.authority.readFoodServiceSnapshot(route.merchantId);
   return snapshot === undefined

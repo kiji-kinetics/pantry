@@ -701,6 +701,13 @@ export {
   type CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 export {
+  type CommerceDemandChannel,
+  type CommerceSkuDemandArrivalV1,
+  type CommerceSkuDemandBucketMinutes,
+  type CommerceSkuDemandBucketV1,
+  type CommerceSkuDemandTimelineV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sku-demand-timeline";
+export {
   type CommerceOrderCurveV1,
   type CommerceSellOutDayV1,
   type CommerceSellOutPeriodV1,

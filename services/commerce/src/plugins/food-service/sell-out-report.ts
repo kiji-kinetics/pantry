@@ -18,16 +18,23 @@ import type {
 
 import { listConsumptionPlansForVariant } from "../../checkout-persistence.ts";
 import { consumptionPlanAppliesToLocation } from "../../commerce-authority/checkout-planning.ts";
+import {
+  fulfillmentLocations,
+  isKnownTimeZone,
+  localClockReader,
+  orderBelongsToLocation,
+  orderLines,
+  type LocalClock,
+  type LocationOrderRow,
+} from "../../commerce-authority/local-order-window.ts";
 import { scanNewestFirst } from "../../commerce-authority/newest-first-scan.ts";
 import { ORDER_PLACED_AT_SQL } from "../../commerce-authority/order-times.ts";
 import type { CommerceDatabase } from "../../database.ts";
-import { isKnownTimeZone } from "./menu-schedule.ts";
 import { menuIsAtLocation } from "./menus.ts";
 import { readSellOutAsks } from "./sell-out-asks.ts";
 import { readSoldOutMarkPeriods } from "./sold-out-marks.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
-const HOUR_MS = 60 * 60_000;
 /** The curves come from the orders of the 8 weeks that end at `end`. */
 const CURVE_WEEKS = 8;
 /** The longest window: 8 weeks and a day for a clock change. */
@@ -68,13 +75,7 @@ export function parseSellOutQuery(
   };
 }
 
-type OrderRow = Readonly<{
-  orderId: string;
-  placedAt: string;
-  state: string;
-  originKind: string;
-  originLocationId: string | null;
-}>;
+type OrderRow = LocationOrderRow;
 
 type LineRow = OrderRow & Readonly<{ lines: string }>;
 
@@ -139,10 +140,7 @@ export function readSellOutReport(
     Math.min(start, end - CURVE_WEEKS * 7 * DAY_MS),
   );
   const atLocation = (row: OrderRow): boolean =>
-    row.originKind === "point_of_sale"
-      ? row.originLocationId === query.locationId
-      : onlyLocation ||
-        (fulfilledAt.get(row.orderId)?.has(query.locationId) ?? false);
+    orderBelongsToLocation(row, query.locationId, onlyLocation, fulfilledAt);
   const orderColumns = `o.resource_id AS orderId, ${ORDER_PLACED_AT_SQL} AS placedAt,
     o.lifecycle_state AS state, o.origin_kind AS originKind,
     json_extract(o.order_snapshot_json, '$.origin.locationId') AS originLocationId`;
@@ -330,51 +328,6 @@ export function readSellOutReport(
   };
 }
 
-type LocalClock = Readonly<{ date: string; weekday: number; halfHour: number }>;
-
-/**
- * The local date, weekday and half hour of an instant in one time zone. The
- * offset is read once for each UTC hour, so a read of weeks of orders calls
- * `Intl` a few hundred times, not once for each order.
- */
-function localClockReader(timeZone: string): (instant: number) => LocalClock {
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  const offsets = new Map<number, number>();
-  return (instant) => {
-    const hour = Math.floor(instant / HOUR_MS);
-    let offset = offsets.get(hour);
-    if (offset === undefined) {
-      const parts = format.formatToParts(hour * HOUR_MS);
-      const part = (type: Intl.DateTimeFormatPartTypes): number =>
-        Number(parts.find((candidate) => candidate.type === type)?.value);
-      offset =
-        Date.UTC(
-          part("year"),
-          part("month") - 1,
-          part("day"),
-          part("hour"),
-          part("minute"),
-        ) -
-        hour * HOUR_MS;
-      offsets.set(hour, offset);
-    }
-    const local = new Date(instant + offset);
-    return {
-      date: local.toISOString().slice(0, 10),
-      weekday: local.getUTCDay(),
-      halfHour: local.getUTCHours() * 2 + (local.getUTCMinutes() >= 30 ? 1 : 0),
-    };
-  };
-}
-
 function buildOrderCurves(
   rows: readonly OrderRow[],
   clock: (instant: number) => LocalClock,
@@ -397,63 +350,6 @@ function buildOrderCurves(
     days: curve.dates.size,
     halfHourOrders: curve.halfHourOrders,
   }));
-}
-
-/** The variant and the whole pieces of each line of an order snapshot. */
-function orderLines(
-  json: string,
-): readonly Readonly<{ variantId: string; pieces: number }>[] {
-  const lines: unknown = JSON.parse(json);
-  if (!Array.isArray(lines)) return [];
-  const result: { variantId: string; pieces: number }[] = [];
-  for (const line of lines as readonly unknown[]) {
-    if (typeof line !== "object" || line === null) continue;
-    const { source, quantity } = line as {
-      source?: { variantId?: unknown };
-      quantity?: { amount?: unknown; scale?: unknown };
-    };
-    const variantId = source?.variantId;
-    const amount = quantity?.amount;
-    const scale = quantity?.scale;
-    if (
-      typeof variantId !== "string" ||
-      typeof amount !== "number" ||
-      typeof scale !== "number"
-    )
-      continue;
-    result.push({ variantId, pieces: Math.round(amount / 10 ** scale) });
-  }
-  return result;
-}
-
-/**
- * The locations of each order's fulfillments that changed since `since`. A
- * fulfillment starts with its order, so an order placed since then has its
- * fulfillments here. The fulfillment table has no index by order, so the read
- * takes the merchant's rows once.
- */
-function fulfillmentLocations(
-  database: CommerceDatabase,
-  merchantId: string,
-  since: number,
-): ReadonlyMap<string, ReadonlySet<string>> {
-  const locations = new Map<string, Set<string>>();
-  for (const row of database
-    .prepare(
-      `SELECT order_id AS orderId, location_id AS locationId
-       FROM fulfillment
-       WHERE merchant_id = ? AND occurred_at >= ?`,
-    )
-    .all<Readonly<{ orderId: string; locationId: string }>>(
-      merchantId,
-      new Date(since).toISOString(),
-    )) {
-    const known = locations.get(row.orderId);
-    if (known === undefined)
-      locations.set(row.orderId, new Set([row.locationId]));
-    else known.add(row.locationId);
-  }
-  return locations;
 }
 
 /**
