@@ -73,7 +73,6 @@ export {
   type MenuOptionGroupInput,
   type MenuOptionImport,
   type MenuOptionInput,
-  type MenuOptionNameTranslation,
 } from "./options.ts";
 export {
   parseMenuTranslationsJson,

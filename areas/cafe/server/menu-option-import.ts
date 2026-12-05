@@ -11,7 +11,7 @@ import { publishedCafeMenu } from "@kiji-kinetics/area-cafe-contract/server/menu
 import { liveMenuOptionImport } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 
-export type LiveMenuOptionsEnv = Parameters<typeof createCommerceClient>[0];
+type LiveMenuOptionsEnv = Parameters<typeof createCommerceClient>[0];
 
 /**
  * The groups that the shop's live café menu pins, with the groups of each

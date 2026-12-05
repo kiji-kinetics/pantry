@@ -1,5 +1,5 @@
 {
-  "total": { "copies": 687, "lines": 11859 },
+  "total": { "copies": 685, "lines": 11836 },
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {
       "copies": 1,
@@ -40,10 +40,6 @@
     "areas/cafe/server/actors/menu-boards.ts = areas/kitchen/server/actors/costs-sheet-draft.ts": {
       "copies": 1,
       "lines": 14
-    },
-    "areas/cafe/server/actors/menu-draft.ts = areas/commerce/server/actors/product-description-draft.ts": {
-      "copies": 1,
-      "lines": 10
     },
     "areas/cafe/server/actors/menu-draft.ts = areas/inbox/server/actors/email-draft.ts": {
       "copies": 1,
@@ -1344,10 +1340,6 @@
     "surfaces/slack/server/interactions.ts = surfaces/slack/server/interactions.ts": {
       "copies": 2,
       "lines": 33
-    },
-    "surfaces/voice/ui/features/voice/control.tsx = surfaces/voice/ui/features/voice/control.tsx": {
-      "copies": 1,
-      "lines": 13
     },
     "surfaces/webhooks/server/gateway/admin/actor-relocation.ts = surfaces/webhooks/server/gateway/admin/actor-relocation.ts": {
       "copies": 1,

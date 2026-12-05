@@ -67,7 +67,7 @@ type CafeMenuEntryName = Readonly<{
 }>;
 
 /** Plan 108: a changed or new option price; `before` is null for a new option. */
-export type CafeOptionPriceChangeDetails = Readonly<{
+type CafeOptionPriceChangeDetails = Readonly<{
   group: string;
   option: string;
   before: Readonly<{ amountMinor: number; currency: string }> | null;

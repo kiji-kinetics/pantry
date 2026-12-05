@@ -88,7 +88,7 @@ export type MenuOptionChange = Readonly<{
 }>;
 
 /** A name in another language, as Commerce keeps it. */
-export type MenuOptionNameTranslation = Readonly<{
+type MenuOptionNameTranslation = Readonly<{
   language: string;
   name: string;
 }>;

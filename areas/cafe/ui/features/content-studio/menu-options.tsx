@@ -287,13 +287,7 @@ export function MenuItemOptionsField(props: Readonly<{
             }
           </Select.Value>
         </Select.Trigger>
-        <Select.Popup>
-          {items.map((item) => (
-            <Select.Item key={item.value} value={item.value}>
-              {item.label}
-            </Select.Item>
-          ))}
-        </Select.Popup>
+        <Select.ItemsPopup items={items} />
       </Select.Root>
     </div>
   );

@@ -17,12 +17,12 @@ import {
   type CafeModifierGroupWrite,
 } from "./menu-options";
 
-export type CafeMenuPublicationClient = Pick<
+type CafeMenuPublicationClient = Pick<
   CommerceAdminClient,
   "createModifierGroupRevision" | "publishMenu"
 >;
 
-export type CafeMenuPublication = Readonly<{
+type CafeMenuPublication = Readonly<{
   merchantId: string;
   /** The stock snapshot that the caller read just before. */
   stock: CommerceStockSnapshot;
@@ -33,7 +33,7 @@ export type CafeMenuPublication = Readonly<{
   expectedMenuRevision: number | undefined;
 }>;
 
-export type CafeMenuPublicationOutcome =
+type CafeMenuPublicationOutcome =
   | Readonly<{
       kind: "published";
       result: VariantBy<CommerceMutationResultV1, "outcome", "applied" | "replayed">;
