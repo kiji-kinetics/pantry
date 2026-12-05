@@ -25,27 +25,19 @@ import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
 import { assertNever } from "@kiji-kinetics/std";
 import type { BuyerCheckoutProfileClaims } from "./types.ts";
 
-export function onlyBuyerOrder(
-  orders: readonly CommerceOrderV1[],
+/** The order of a buyer's checkout, when it came from that checkout. */
+export function buyerOrderOf(
+  order: CommerceOrderV1 | undefined,
   storefrontId: string,
   checkoutId: string,
-  orderId: string,
   checkoutProfile: CheckoutProfileReference,
 ): CommerceOrderV1 | undefined {
-  let match: CommerceOrderV1 | undefined;
-  for (const order of orders) {
-    if (
-      order.id !== orderId ||
-      !checkoutOrderProfileMatches(order.origin, checkoutProfile) ||
-      order.origin.storefrontId !== storefrontId ||
-      order.origin.checkoutId !== checkoutId
-    ) {
-      continue;
-    }
-    if (match !== undefined) return undefined;
-    match = order;
-  }
-  return match;
+  return order !== undefined &&
+    checkoutOrderProfileMatches(order.origin, checkoutProfile) &&
+    order.origin.storefrontId === storefrontId &&
+    order.origin.checkoutId === checkoutId
+    ? order
+    : undefined;
 }
 
 export function orderBuyer(

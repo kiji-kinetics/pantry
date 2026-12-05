@@ -33,6 +33,7 @@ import {
   readInventoryLot,
   readInventoryPositionForItemLocation,
 } from "../../inventory-persistence.ts";
+import { commandHistory } from "../../commerce-authority/command-history.ts";
 
 export type ProductionBatchPlan = Readonly<{
   batch: ProductionBatch;
@@ -57,9 +58,7 @@ export function planProductionBatch(
     command.demand.kind === "shipment" ? command.demand : undefined;
   if (
     shipmentDemand !== undefined &&
-    resources.shipments.every(
-      (shipment) => shipment.id !== shipmentDemand.shipmentId,
-    )
+    commandHistory(resources).shipment(shipmentDemand.shipmentId) === undefined
   ) {
     return {
       kind: "rejected",

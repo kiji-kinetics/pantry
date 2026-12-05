@@ -43,6 +43,7 @@ import {
   sha256,
   timestampAtOrBefore,
 } from "../../commerce-authority/checkout-shared.ts";
+import { commandHistory } from "../../commerce-authority/command-history.ts";
 
 export type PreparationTicketPlan = Readonly<{
   ticket: CommercePreparationTicketV1;
@@ -68,12 +69,9 @@ export function planPreparationTicketCreate(
       "Preparation ticket create planner received another operation",
     );
   }
-  const order = resources.orders.find(
-    (candidate) => candidate.id === operation.orderId,
-  );
-  const fulfillment = resources.fulfillments.find(
-    (candidate) => candidate.id === operation.fulfillmentId,
-  );
+  const history = commandHistory(resources);
+  const order = history.order(operation.orderId);
+  const fulfillment = history.fulfillment(operation.fulfillmentId);
   const station = foodService.preparationStations.find(
     (candidate) => candidate.stationId === operation.stationId,
   );
@@ -273,12 +271,9 @@ export function planPreparationTicketComplete(
   if (!timestampAtOrBefore(complete.from.startedAt, command.requestedAt)) {
     return preparationTicketRejected("preparationTicket.lifecycle.startedAt");
   }
-  const order = resources.orders.find(
-    (candidate) => candidate.id === ticket.orderId,
-  );
-  const fulfillment = resources.fulfillments.find(
-    (candidate) => candidate.id === ticket.fulfillmentId,
-  );
+  const history = commandHistory(resources);
+  const order = history.order(ticket.orderId);
+  const fulfillment = history.fulfillment(ticket.fulfillmentId);
   if (
     order === undefined ||
     (order.origin.kind !== "online" && order.origin.kind !== "point_of_sale")

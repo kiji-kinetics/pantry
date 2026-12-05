@@ -61,13 +61,13 @@ import {
   checkoutQuoteDigest,
   amountDue,
   definedMutationError,
-  findResource,
   orderLineIdFor,
   sameMoney,
   sha256,
   timestampAtOrBefore,
   timestampBefore,
 } from "./checkout-shared.ts";
+import { commandHistory } from "./command-history.ts";
 import { orderWithAddedPayment } from "./order-changes.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
 import { dueTimes } from "../payments/due-payments.ts";
@@ -398,41 +398,38 @@ export function existingPlacementResource(
   /** A balance payment joins an order that exists; only its payment is new. */
   balance: boolean,
 ): CommerceMutationErrorV1 | undefined {
+  const history = commandHistory(resources);
   const payment = {
     kind: "payment",
     id: command.paymentId,
-    resources: resources.payments,
+    read: history.payment,
   };
   const candidates: readonly Readonly<{
     kind: string;
     id: string;
-    resources: readonly Readonly<{ id: string }>[];
+    read: (id: string) => unknown;
   }>[] = balance
     ? [payment]
     : [
-        {
-          kind: "commerce_order",
-          id: command.orderId,
-          resources: resources.orders,
-        },
+        { kind: "commerce_order", id: command.orderId, read: history.order },
         payment,
         {
           kind: "fulfillment",
           id: command.fulfillmentId,
-          resources: resources.fulfillments,
+          read: history.fulfillment,
         },
         ...(command.placement.kind === "shipping"
           ? [
               {
                 kind: "shipment",
                 id: command.placement.shipmentId,
-                resources: resources.shipments,
+                read: history.shipment,
               },
             ]
           : []),
       ];
   for (const candidate of candidates) {
-    if (findResource(candidate.resources, candidate.id) !== undefined) {
+    if (candidate.read(candidate.id) !== undefined) {
       return {
         code: "resource_already_exists",
         kind: candidate.kind,
@@ -1157,7 +1154,7 @@ function planBalancePlacement(
     paymentAttempt.lifecycle.state !== "captured"
   )
     return placementRejected("checkout.orderBalance");
-  const order = findResource(resources.orders, command.orderId);
+  const order = commandHistory(resources).order(command.orderId);
   if (order === undefined)
     return placementRejected("checkout.orderBalance.order");
   const payBalance = commerceTransition(

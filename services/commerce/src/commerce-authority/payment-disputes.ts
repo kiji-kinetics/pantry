@@ -23,6 +23,7 @@ import { amountDue, sameMoney } from "./checkout-shared.ts";
 import { storedValuePaymentId } from "../plugins/stored-value/index.ts";
 import { listOrderChanges, readPaymentChange } from "./order-changes.ts";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
+import { commandHistory } from "./command-history.ts";
 
 type PaymentDisputeCorrelation = Readonly<{
   order: CommerceOrderV1;
@@ -69,7 +70,8 @@ export function resolvePaymentDisputeCorrelation(
   ) {
     return rejectedPaymentDisputeCorrelation("paymentAttemptId");
   }
-  const order = findOrder(resources.orders, checkout.lifecycle.orderId);
+  const history = commandHistory(resources);
+  const order = history.order(checkout.lifecycle.orderId);
   // A card-present sale can be disputed too, so correlation resolves the
   // Checkout from whichever channel placed the Order.
   if (
@@ -88,11 +90,14 @@ export function resolvePaymentDisputeCorrelation(
     ),
   );
   const payment = findOnlyPaymentForOrder(
-    resources.payments.filter(
-      (item) =>
-        !storedValuePayments.has(item.id) &&
-        readPaymentChange(database, command.merchantId, item.id) === undefined,
-    ),
+    history
+      .paymentsOf(order.id)
+      .filter(
+        (item) =>
+          !storedValuePayments.has(item.id) &&
+          readPaymentChange(database, command.merchantId, item.id) ===
+            undefined,
+      ),
     order.id,
   );
   if (payment === undefined)
@@ -128,16 +133,6 @@ function rejectedPaymentDisputeCorrelation(
     kind: "rejected",
     error: { code: "resource_relationship_invalid", field },
   };
-}
-
-function findOrder(
-  orders: readonly CommerceOrderV1[],
-  orderId: string,
-): CommerceOrderV1 | undefined {
-  for (const order of orders) {
-    if (order.id === orderId) return order;
-  }
-  return undefined;
 }
 
 function findOnlyPaymentForOrder(

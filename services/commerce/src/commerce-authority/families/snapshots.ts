@@ -43,6 +43,7 @@ import {
   parseStoredDelivery,
 } from "../deliveries.ts";
 import { CommerceAuthorityBase } from "./base.ts";
+import { readHistory, type CommandHistory } from "../command-history.ts";
 
 /**
  * Reads of the merchant's records, deliveries, provisioning and the archive.
@@ -222,6 +223,21 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
 
   readSnapshot(merchantId: string): CommerceMerchantSnapshotV1 | undefined {
     return this.commerceSnapshots.readSnapshot(merchantId);
+  }
+
+  /**
+   * The snapshot of a command: its history records load only when the
+   * command names them (`readCommandSnapshot`).
+   */
+  readCommandSnapshot(
+    merchantId: string,
+  ): CommerceMerchantSnapshotV1 | undefined {
+    return this.commerceSnapshots.readCommandSnapshot(merchantId);
+  }
+
+  /** The orders, payments, fulfillments and shipments that a read names. */
+  readHistory(merchantId: string): CommandHistory {
+    return readHistory(this.database, merchantId);
   }
 
   readProductSales(

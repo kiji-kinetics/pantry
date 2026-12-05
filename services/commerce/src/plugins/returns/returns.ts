@@ -34,6 +34,7 @@ import {
   beginSnapshotCommand,
   type MerchantCommandPorts,
 } from "../../commerce-authority/merchant-command.ts";
+import { commandHistory } from "../../commerce-authority/command-history.ts";
 
 export type ReturnCommitRequest = Readonly<{
   command: CommerceReturnCommandV1;
@@ -82,7 +83,7 @@ export class ReturnCommandAuthority {
             kind: "return",
             id: command.returnId,
           };
-        const order = findResource(resources.orders, command.orderId);
+        const order = commandHistory(resources).order(command.orderId);
         if (order === undefined)
           return {
             code: "resource_not_found",
@@ -226,7 +227,7 @@ export class ReturnCommandAuthority {
             kind: "location",
             id: command.locationId,
           };
-        const order = findResource(resources.orders, current.orderId);
+        const order = commandHistory(resources).order(current.orderId);
         if (order === undefined) throw new Error("A return lost its order");
         const lines: CommerceReturnLineV1[] = current.lines.map((line) => ({
           ...line,

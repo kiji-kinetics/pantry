@@ -556,7 +556,7 @@ export abstract class PaymentFamily extends CheckoutFamily {
         merchantId: command.merchantId,
       });
     }
-    const snapshot = this.readSnapshot(command.merchantId);
+    const snapshot = this.readCommandSnapshot(command.merchantId);
     if (snapshot === undefined) {
       return rejected({
         code: "merchant_not_found",

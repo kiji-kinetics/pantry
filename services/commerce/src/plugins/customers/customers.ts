@@ -23,7 +23,7 @@ import {
 } from "@kiji-kinetics/commerce-contracts";
 
 import { readRefundAttempt } from "../../payments/payment-records.ts";
-import { listOrders, listShipments } from "../../commerce-persistence.ts";
+import { readHistory } from "../../commerce-authority/command-history.ts";
 import { refundAttemptMoney } from "../../payments/position.ts";
 import type { CustomerVault, SealedCustomerKey } from "./customer-vault.ts";
 import type { CommerceDatabase } from "../../database.ts";
@@ -551,19 +551,14 @@ export class CustomerAuthority {
     if (row?.state !== "active") return undefined;
     const { profile } = this.#open(merchantId, row);
     const links = this.#linked(merchantId, customerId, "order");
-    const orders = new Map(
-      listOrders(this.#options.database, merchantId).map((order) => [
-        order.id,
-        order,
-      ]),
-    );
+    const history = readHistory(this.#options.database, merchantId);
     return {
       schemaVersion: "commerce.buyer-customer.v1",
       email: profile.email,
       name: profile.name,
       addresses: profile.addresses,
       orders: links.flatMap((link) => {
-        const order = orders.get(link.subjectId);
+        const order = history.order(link.subjectId);
         return order === undefined
           ? []
           : [
@@ -731,9 +726,8 @@ export class CustomerAuthority {
         : this.#row(item.merchantId, item.customerId);
     if (row?.state !== "active" || item.orderId === null) return undefined;
     const { profile } = this.#open(item.merchantId, row);
-    const order = listOrders(this.#options.database, item.merchantId).find(
-      (candidate) => candidate.id === item.orderId,
-    );
+    const history = readHistory(this.#options.database, item.merchantId);
+    const order = history.order(item.orderId);
     if (order === undefined) return undefined;
     const total = `${order.totals.total.amountMinor} ${order.totals.total.currency}`;
     switch (item.kind) {
@@ -750,8 +744,8 @@ export class CustomerAuthority {
           text: `Your order ${order.id} is ready for pickup.`,
         };
       case "order_shipped": {
-        const tracking = listShipments(this.#options.database, item.merchantId)
-          .filter((shipment) => shipment.orderId === order.id)
+        const tracking = history
+          .shipmentsOf(order.id)
           .map(trackingNumberOf)
           .find((number) => number !== null);
         return {

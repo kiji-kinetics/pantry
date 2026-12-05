@@ -118,7 +118,7 @@ export abstract class OrderFamily extends InventoryFamily {
     const start = beginSnapshotCommand(
       {
         ...this.ledger.commandPorts,
-        readSnapshot: (merchantId) => this.readSnapshot(merchantId),
+        readSnapshot: (merchantId) => this.readCommandSnapshot(merchantId),
       },
       rawCommand,
       parseRecordOrderManualPaymentCommand,

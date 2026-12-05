@@ -31,6 +31,7 @@ import {
 import { readMerchant, readSystemEntity } from "./entities.ts";
 import { validateCommerceRelationshipWithLexicon } from "./lexicon.ts";
 import { refreshCommerceAttributeRelation } from "./commerce-attribute-relation.ts";
+import { SYSTEM_RELATIONSHIP_ENDPOINTS } from "@kiji-kinetics/commerce-contracts/relationships";
 import {
   relationshipDefinitionReference,
   sameRelationshipDefinitionRef,
@@ -199,7 +200,10 @@ export function initializeCommerceRelationshipRelation(
     }
     assertCommerceRelationshipRelation(database, expectedViewSql);
     assertCanonicalRelationshipProvenance(database);
-    refreshCommerceRelationshipRelation(database);
+    // Each write keeps the relation current, so a start reads it again only
+    // when the view or the relation changed.
+    if (viewNeedsInstall || installed?.version !== RELATION_SCHEMA_VERSION)
+      refreshCommerceRelationshipRelation(database);
   });
 }
 
@@ -285,6 +289,99 @@ export function refreshCommerceRelationshipRelation(
     desired,
   );
   refreshCommerceAttributeRelation(database, merchantId);
+}
+
+/**
+ * The stored system relationships from an order, from its fulfillments and
+ * from its shipments. Each branch names every column of the source index, so
+ * the read finds the order's rows and never walks the merchant's.
+ */
+const ORDER_RELATIONSHIPS = `relationship_origin = 'system' AND (
+    ${fromSource("order", "source_entity_id = ?")} OR
+    ${fromSource(
+      "fulfillment",
+      `source_entity_id IN (
+        SELECT resource_id FROM fulfillment WHERE merchant_id = ? AND order_id = ?
+      )`,
+    )} OR
+    ${fromSource(
+      "shipment",
+      `source_entity_id IN (
+        SELECT resource_id FROM shipment WHERE merchant_id = ? AND order_id = ?
+      )`,
+    )}
+  )`;
+
+function fromSource(
+  type: SystemCommerceEntityRef["typeId"],
+  entity: string,
+): string {
+  const definitions = Object.entries(SYSTEM_RELATIONSHIP_ENDPOINTS)
+    .filter(([, endpoints]) => endpoints.source === type)
+    .map(([definitionId]) => `'${definitionId}'`);
+  return `(merchant_id = ? AND definition_origin = 'system'
+      AND definition_id IN (${definitions.join(", ")})
+      AND definition_revision = 1 AND source_origin = 'system'
+      AND source_type_id = '${type}' AND ${entity})`;
+}
+
+/**
+ * Brings the system relationships of one order to the source view: those
+ * from the order, from its fulfillments and from its shipments. A write of
+ * an order, a fulfillment or a shipment changes no other relationship, so the
+ * refresh reads only the rows of that order, whatever the merchant's history.
+ * The writer has already brought the attributes of the written entity
+ * (`writeCommerceEntityRelationText`), and no other attribute row follows it.
+ */
+export function refreshOrderRelationships(
+  database: CommerceDatabase,
+  merchantId: string,
+  orderId: string,
+): void {
+  const order = [merchantId, orderId];
+  const shipmentIds = database
+    .prepare(
+      `SELECT resource_id AS shipmentId FROM shipment
+     WHERE merchant_id = ? AND order_id = ?`,
+    )
+    .all<Readonly<{ shipmentId: string }>>(...order)
+    .map((row) => row.shipmentId);
+  // The production batches made for the order's shipments; none without one.
+  const batches = `${latestFoodServiceResources(["production_batch"])}
+       ${
+         shipmentIds.length === 0
+           ? "AND 0"
+           : `AND resource.merchant_id = ?
+       AND json_extract(resource.resource_json, '$.demand.shipmentId')
+         IN (${shipmentIds.map(() => "?").join(", ")})`
+       }`;
+  const sources: RelationshipSources = {
+    orders: "commerce_order WHERE merchant_id = ? AND resource_id = ?",
+    fulfillments: "fulfillment WHERE merchant_id = ? AND order_id = ?",
+    shipments: "shipment WHERE merchant_id = ? AND order_id = ?",
+    foodService: batches,
+    customRelationships: "0",
+  };
+  const desired = database
+    .prepare(relationshipSourceSql(sources))
+    .all<Readonly<Record<string, CommerceSqlValue>>>(
+      ...order,
+      ...order,
+      ...order,
+      ...(shipmentIds.length === 0 ? [] : [merchantId, ...shipmentIds]),
+    )
+    .map((row) =>
+      RELATIONSHIP_RELATION_COLUMNS.map((column) => row[column] ?? null),
+    );
+  syncDerivedRelationRows(
+    database,
+    RELATIONSHIP_RELATION,
+    {
+      predicate: ORDER_RELATIONSHIPS,
+      bindings: [...order, merchantId, ...order, merchantId, ...order],
+    },
+    desired,
+  );
 }
 
 export function hydrateCommerceRelationshipRelationRow(
@@ -504,26 +601,56 @@ function createCommerceRelationshipRelationSourceViewSql(): string {
   payload_json,
   provenance_json
 ) AS
-WITH canonical_transaction_entity AS (
+${relationshipSourceSql(allRelationshipSources())};`;
+}
+
+/**
+ * Where the relation's source rows come from: each FROM of the source view,
+ * with its filter. The view reads every row; a write of one order reads that
+ * order's rows (`refreshOrderRelationships`).
+ */
+type RelationshipSources = Readonly<{
+  orders: string;
+  fulfillments: string;
+  shipments: string;
+  foodService: string;
+  customRelationships: string;
+}>;
+
+function allRelationshipSources(): RelationshipSources {
+  return {
+    orders: "commerce_order",
+    fulfillments: "fulfillment",
+    shipments: "shipment",
+    foodService: latestFoodServiceResources([
+      "recipe_revision",
+      "production_batch",
+    ]),
+    customRelationships: "relationship.lifecycle_state = 'active'",
+  };
+}
+
+function relationshipSourceSql(sources: RelationshipSources): string {
+  return `WITH canonical_transaction_entity AS (
   SELECT merchant_id, 'order' AS entity_type, resource_id AS entity_id,
          revision, occurred_at, order_snapshot_json AS payload_json,
          'commerce_order' AS resource_type
-  FROM commerce_order
+  FROM ${sources.orders}
   UNION ALL
   SELECT merchant_id, 'fulfillment', resource_id, revision, occurred_at,
          fulfillment_snapshot_json, 'fulfillment'
-  FROM fulfillment
+  FROM ${sources.fulfillments}
   UNION ALL
   SELECT merchant_id, 'shipment', resource_id, revision, occurred_at,
          shipment_snapshot_json, 'shipment'
-  FROM shipment
+  FROM ${sources.shipments}
 ), canonical_entity AS (
   SELECT merchant_id, entity_type, entity_id, revision, occurred_at, payload_json, resource_type
   FROM canonical_transaction_entity
   UNION ALL
   SELECT merchant_id, resource_kind, resource_id, revision,
          json_extract(resource_json, '$.occurredAt'), resource_json, resource_kind
-  FROM ${latestFoodServiceResources(["recipe_revision", "production_batch"])}
+  FROM ${sources.foodService}
 ), canonical_transaction_edge AS (
   SELECT source.merchant_id, 'order_shipment' AS definition_id,
          source.entity_type AS source_type_id, source.entity_id AS source_entity_id,
@@ -536,14 +663,11 @@ WITH canonical_transaction_entity AS (
          target.entity_type AS target_type_id, target.entity_id AS target_entity_id,
          target.payload_json AS target_payload_json
   FROM canonical_entity AS source
+  JOIN shipment AS link
+    ON link.merchant_id = source.merchant_id AND link.order_id = source.entity_id
   JOIN canonical_entity AS target
-    ON target.merchant_id = source.merchant_id AND target.entity_type = 'shipment'
-   AND EXISTS (
-     SELECT 1 FROM shipment
-     WHERE shipment.merchant_id = source.merchant_id
-       AND shipment.resource_id = target.entity_id
-       AND shipment.order_id = source.entity_id
-   )
+    ON target.merchant_id = link.merchant_id AND target.entity_type = 'shipment'
+   AND target.entity_id = link.resource_id
   WHERE source.entity_type = 'order'
   UNION ALL
   SELECT source.merchant_id, 'order_fulfillment', source.entity_type, source.entity_id,
@@ -551,14 +675,11 @@ WITH canonical_transaction_entity AS (
          target.revision, target.occurred_at, target.resource_type, source.payload_json,
          target.entity_type, target.entity_id, target.payload_json
   FROM canonical_entity AS source
+  JOIN fulfillment AS link
+    ON link.merchant_id = source.merchant_id AND link.order_id = source.entity_id
   JOIN canonical_entity AS target
-    ON target.merchant_id = source.merchant_id AND target.entity_type = 'fulfillment'
-   AND EXISTS (
-     SELECT 1 FROM fulfillment
-     WHERE fulfillment.merchant_id = source.merchant_id
-       AND fulfillment.resource_id = target.entity_id
-       AND fulfillment.order_id = source.entity_id
-   )
+    ON target.merchant_id = link.merchant_id AND target.entity_type = 'fulfillment'
+   AND target.entity_id = link.resource_id
   WHERE source.entity_type = 'order'
   UNION ALL
   SELECT source.merchant_id, 'fulfillment_shipment', source.entity_type, source.entity_id,
@@ -566,14 +687,12 @@ WITH canonical_transaction_entity AS (
          target.revision, target.occurred_at, target.resource_type, source.payload_json,
          target.entity_type, target.entity_id, target.payload_json
   FROM canonical_entity AS source
+  JOIN shipment AS link
+    ON link.merchant_id = source.merchant_id
+   AND link.fulfillment_id = source.entity_id
   JOIN canonical_entity AS target
-    ON target.merchant_id = source.merchant_id AND target.entity_type = 'shipment'
-   AND EXISTS (
-     SELECT 1 FROM shipment
-     WHERE shipment.merchant_id = source.merchant_id
-       AND shipment.resource_id = target.entity_id
-       AND shipment.fulfillment_id = source.entity_id
-   )
+    ON target.merchant_id = link.merchant_id AND target.entity_type = 'shipment'
+   AND target.entity_id = link.resource_id
   WHERE source.entity_type = 'fulfillment'
 ), canonical_production_edge AS (
   SELECT source.merchant_id, 'shipment_production_batch', source.entity_type, source.entity_id,
@@ -632,7 +751,7 @@ WITH canonical_transaction_entity AS (
    AND definition.relationship_definition_id = relationship.relationship_definition_id
    AND definition.revision = relationship.relationship_definition_revision
    AND definition.lifecycle_state = 'published'
-  WHERE relationship.lifecycle_state = 'active'
+  WHERE ${sources.customRelationships}
 )
 SELECT merchant_id, relationship_origin, relationship_id, relationship_revision,
        definition_origin, definition_id, definition_revision, sensitivity,
@@ -657,7 +776,7 @@ SELECT edge.merchant_id, 'system',
          'observedAt', edge.source_occurred_at
        )
 FROM canonical_edge AS edge
-JOIN merchant ON merchant.merchant_id = edge.merchant_id;`;
+JOIN merchant ON merchant.merchant_id = edge.merchant_id`;
 }
 
 function assertCanonicalRelationshipProvenance(

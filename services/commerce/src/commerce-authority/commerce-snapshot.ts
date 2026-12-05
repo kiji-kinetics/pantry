@@ -8,6 +8,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
 import { requireIdentity } from "./command-guards.ts";
+import { withCommandHistory } from "./command-history.ts";
 import type { CommerceSigner } from "./contracts.ts";
 import {
   listFulfillments,
@@ -68,13 +69,66 @@ export class CommerceSnapshotReader {
   }
 
   readSnapshot(merchantId: string): CommerceMerchantSnapshotV1 | undefined {
+    const { database } = this.#options;
+    return this.#snapshot(merchantId, (id) => ({
+      orders: listOrders(database, id),
+      payments: listPayments(database, id),
+      fulfillments: listFulfillments(database, id),
+      shipments: listShipments(database, id),
+    }));
+  }
+
+  /**
+   * The snapshot that a command plans against: the catalog as `readSnapshot`
+   * gives it, and the orders, payments, fulfillments and shipments read only
+   * when a planner asks for them (`withCommandHistory`). A command's cost
+   * does not grow with the merchant's sales.
+   */
+  readCommandSnapshot(
+    merchantId: string,
+  ): CommerceMerchantSnapshotV1 | undefined {
+    const snapshot = this.#snapshot(merchantId, () => ({
+      orders: [],
+      payments: [],
+      fulfillments: [],
+      shipments: [],
+    }));
+    if (snapshot === undefined) return undefined;
+    const {
+      orders: _orders,
+      payments: _payments,
+      fulfillments: _fulfillments,
+      shipments: _shipments,
+      ...catalog
+    } = snapshot.resources;
+    return {
+      ...snapshot,
+      resources: withCommandHistory(
+        catalog,
+        this.#options.database,
+        snapshot.merchantId,
+      ),
+    };
+  }
+
+  #snapshot(
+    merchantId: string,
+    history: (
+      merchantId: string,
+    ) => Pick<
+      CommerceMerchantSnapshotV1["resources"],
+      "orders" | "payments" | "fulfillments" | "shipments"
+    >,
+  ): CommerceMerchantSnapshotV1 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
     );
     if (merchant === undefined) return undefined;
+    const { database } = this.#options;
+    const id = merchant.merchantId;
     return parseMerchantSnapshot({
       schemaVersion: "commerce.commerce-snapshot.v2",
-      merchantId: merchant.merchantId,
+      merchantId: id,
       merchantRevision: merchant.revision,
       deliverySigner: {
         keyId: this.#options.signer.keyId,
@@ -82,29 +136,14 @@ export class CommerceSnapshotReader {
         publicKeyB64: this.#options.signer.publicKeyB64,
       },
       resources: {
-        locations: listLocations(this.#options.database, merchant.merchantId),
-        salesChannels: listSalesChannels(
-          this.#options.database,
-          merchant.merchantId,
-        ),
-        products: listProducts(this.#options.database, merchant.merchantId),
-        variants: listVariants(this.#options.database, merchant.merchantId),
-        inventoryItems: listInventoryItems(
-          this.#options.database,
-          merchant.merchantId,
-        ),
-        offers: listOffers(this.#options.database, merchant.merchantId),
-        inventoryPositions: listInventoryPositions(
-          this.#options.database,
-          merchant.merchantId,
-        ),
-        orders: listOrders(this.#options.database, merchant.merchantId),
-        payments: listPayments(this.#options.database, merchant.merchantId),
-        fulfillments: listFulfillments(
-          this.#options.database,
-          merchant.merchantId,
-        ),
-        shipments: listShipments(this.#options.database, merchant.merchantId),
+        locations: listLocations(database, id),
+        salesChannels: listSalesChannels(database, id),
+        products: listProducts(database, id),
+        variants: listVariants(database, id),
+        inventoryItems: listInventoryItems(database, id),
+        offers: listOffers(database, id),
+        inventoryPositions: listInventoryPositions(database, id),
+        ...history(id),
       },
     });
   }
