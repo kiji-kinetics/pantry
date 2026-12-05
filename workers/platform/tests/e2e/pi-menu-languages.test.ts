@@ -326,4 +326,3 @@ function delivered(slack: ReturnType<typeof slackSimulator>): string {
 function entryNames(menu: CommerceBuyerMenuV1): readonly (string | undefined)[] {
   return menu.entries.map((entry) => entry.name);
 }
-

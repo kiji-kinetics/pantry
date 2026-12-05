@@ -251,4 +251,3 @@ function orderOatLatte(merchantId: string, key: string) {
     { key, email: "buyer-private@example.test" },
   );
 }
-

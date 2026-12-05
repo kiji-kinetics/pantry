@@ -23,6 +23,20 @@ type GroupRevision =
 type PublishedMenu =
   CommerceStockSnapshot["foodService"]["resources"]["menus"][number];
 type NameTranslation = Readonly<{ language: MenuLanguage; name: string }>;
+/**
+ * What the import reads: the food service resources and the catalog's
+ * offers and variants. A stock snapshot has them, and so do the light
+ * catalog and food service reads, which hold no order history.
+ */
+type CafeMenuOptionSource = Readonly<{
+  foodService: Pick<CommerceStockSnapshot["foodService"], "resources">;
+  commerce: Readonly<{
+    resources: Pick<
+      CommerceStockSnapshot["commerce"]["resources"],
+      "offers" | "variants"
+    >;
+  }>;
+}>;
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
 /**
@@ -171,7 +185,7 @@ export function latestGroupRevision(
  * pins no group.
  */
 export function liveMenuOptionImport(
-  stock: CommerceStockSnapshot,
+  stock: CafeMenuOptionSource,
   published: PublishedMenu | undefined,
 ): MenuOptionImport | null {
   if (published === undefined) return null;
@@ -292,7 +306,7 @@ function sameNames(
   );
 }
 
-function productOfOffer(stock: CommerceStockSnapshot, offerId: string): string | null {
+function productOfOffer(stock: CafeMenuOptionSource, offerId: string): string | null {
   const offer = stock.commerce.resources.offers.find((candidate) => candidate.id === offerId);
   const variant = stock.commerce.resources.variants.find(
     (candidate) => candidate.id === offer?.variantId,

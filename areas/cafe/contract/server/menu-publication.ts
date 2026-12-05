@@ -65,7 +65,9 @@ type CafeMenuPlan =
 
 /** The published café menu, when the shop has one. */
 export function publishedCafeMenu(
-  stock: CommerceStockSnapshot,
+  stock: Readonly<{
+    foodService: Pick<CommerceStockSnapshot["foodService"], "resources">;
+  }>,
 ): PublishedMenu | undefined {
   return stock.foodService.resources.menus.find(
     (menu) => menu.menuId === CAFE_MENU_ID,

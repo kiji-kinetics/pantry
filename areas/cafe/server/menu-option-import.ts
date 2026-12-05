@@ -41,7 +41,16 @@ export async function readLiveMenuOptions(
     organisationId: String(scope.organisationId),
   });
   if (client === null) return null;
-  const stock = await client.readStockSnapshot(binding.value.merchantId);
-  if (!stock.ok) return "unavailable";
-  return liveMenuOptionImport(stock.value, publishedCafeMenu(stock.value));
+  // The light reads: no order history, so the read does not grow with the
+  // shop's sales.
+  const [catalog, foodService] = await Promise.all([
+    client.readMerchantCatalog(binding.value.merchantId),
+    client.readFoodServiceSnapshot(binding.value.merchantId),
+  ]);
+  if (!catalog.ok || !foodService.ok) return "unavailable";
+  const source = {
+    foodService: foodService.value,
+    commerce: { resources: catalog.value.resources },
+  };
+  return liveMenuOptionImport(source, publishedCafeMenu(source));
 }
