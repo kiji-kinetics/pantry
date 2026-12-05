@@ -121,7 +121,44 @@
   min-width: 0;
 }
 
+/* Phase 3: the stock changes of an option, set in under it. */
+.menu-option-stock-row,
+.menu-option-stock-add-row {
+  display: grid;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 4px 14px 4px 56px;
+}
+
+.menu-option-stock-row {
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto auto;
+}
+
+.menu-option-stock-add-row {
+  padding-block-end: 8px;
+}
+
+.menu-option-stock-add-row > button.pantry-button {
+  justify-self: start;
+}
+
+.menu-option-stock-note {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: var(--pantry-text-caption);
+}
+
+.menu-option-stock-row button:where(.pantry-select-trigger) {
+  width: 100%;
+  min-width: 0;
+}
+
 @media (max-width: 640px) {
+  .menu-option-stock-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline-start: 32px;
+  }
+
   .menu-option-group-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

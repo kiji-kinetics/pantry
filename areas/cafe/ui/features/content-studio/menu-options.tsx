@@ -1,6 +1,7 @@
 // The options of the menu draft (Plan 108 D5): one flat list after the
 // sections. Each group is a row with its name, "Choose up to", "Required" and
-// Remove, and its options follow as rows with a name and a price change. Each
+// Remove, and its options follow as rows with a name and a price change, each
+// with its stock changes under it (phase 3, `menu-option-stock.tsx`). Each
 // item row has one Options field. No nested drawer and no expander.
 import React from "react";
 import { Button, Switch } from "@kiji-kinetics/ui/index";
@@ -19,6 +20,7 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { MenuDraftClient } from "./menu-client";
+import { MenuOptionStockRows, type MenuStockItem } from "./menu-option-stock";
 import "./menu-options.css";
 
 const MESSAGES = defineMessages({
@@ -77,6 +79,8 @@ export function MenuOptionsPanel(props: Readonly<{
   draft: MenuDraftSnapshot;
   readOnly: boolean;
   client: Client;
+  /** The shop's stock items, which a stock change of an option names. */
+  stockItems: readonly MenuStockItem[];
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const groups = props.draft.optionGroups ?? [];
@@ -102,6 +106,7 @@ export function MenuOptionsPanel(props: Readonly<{
             <MenuOptionGroupRows
               key={group.id}
               group={group}
+              stockItems={props.stockItems}
               readOnly={props.readOnly}
               client={props.client}
             />
@@ -121,6 +126,7 @@ export function MenuOptionsPanel(props: Readonly<{
 
 function MenuOptionGroupRows(props: Readonly<{
   group: MenuOptionGroup;
+  stockItems: readonly MenuStockItem[];
   readOnly: boolean;
   client: Client;
 }>): React.ReactNode {
@@ -181,13 +187,21 @@ function MenuOptionGroupRows(props: Readonly<{
         </Button>
       </li>
       {group.options.map((option) => (
-        <MenuOptionRow
-          key={option.id}
-          group={group}
-          option={option}
-          readOnly={props.readOnly}
-          client={client}
-        />
+        <React.Fragment key={option.id}>
+          <MenuOptionRow
+            group={group}
+            option={option}
+            readOnly={props.readOnly}
+            client={client}
+          />
+          <MenuOptionStockRows
+            group={group}
+            option={option}
+            stockItems={props.stockItems}
+            readOnly={props.readOnly}
+            client={client}
+          />
+        </React.Fragment>
       ))}
       <li className="menu-option-add-row">
         <Button

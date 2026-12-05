@@ -33,6 +33,7 @@ import {
 } from "./menu-languages";
 import { OrderAheadPanel } from "./order-ahead-panel";
 import { MenuItemOptionsField, MenuOptionsPanel } from "./menu-options";
+import { parseMenuStockItems, type MenuStockItem } from "./menu-option-stock";
 import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
@@ -141,6 +142,8 @@ const MESSAGES = defineMessages({
     },
     notSellable: (items: readonly string[]) =>
       `The café does not sell ${items.join(", ")}. Remove these items, or add them again from the product list.`,
+    optionStockInvalid: (options: readonly string[]) =>
+      `The stock change of ${options.join(", ")} names a stock item that is gone or that uses another unit.`,
     notPublished: "The items could not be published. Try again.",
     reviewSnapshot: "Review snapshot",
     reviewNote: "A copy of the saved items. It does not publish them.",
@@ -236,6 +239,8 @@ const MESSAGES = defineMessages({
     },
     notSellable: (items) =>
       `カフェでは${items.join("、")}を販売していません。これらの商品を外すか、商品の一覧からもう一度追加してください。`,
+    optionStockInvalid: (options) =>
+      `${options.join("、")}の在庫の増減に、ない在庫品目か単位の違う在庫品目があります。`,
     notPublished: "商品を公開できませんでした。もう一度お試しください。",
     reviewSnapshot: "スナップショットを確認",
     reviewNote: "保存した商品のコピーです。公開はしません。",
@@ -279,6 +284,8 @@ type CafeMenuOptions =
       shopUrl: string | null;
       /** The shop name and its order page address; null without a domain. */
       shopName: ShopNameAddress | null;
+      /** Plan 108 phase 3: the stock items that an option's stock change names. */
+      stockItems: readonly MenuStockItem[];
     }>
   | Readonly<{ kind: "failed" }>;
 
@@ -464,7 +471,12 @@ function MenuDraftEditor(
         <div className="content-studio-menu-board">
           {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
         </div>
-        <MenuOptionsPanel draft={view.draft} readOnly={readOnly} client={client} />
+        <MenuOptionsPanel
+          draft={view.draft}
+          readOnly={readOnly}
+          client={client}
+          stockItems={options.kind === "ready" ? options.stockItems : []}
+        />
       </>
     ) : (
       <MenuTranslationSheet draft={view.draft} language={translationShown(view.draft, showing) ?? "en"} readOnly={readOnly} client={client} />
@@ -747,7 +759,8 @@ export async function readCafeMenuOptions(organisationId: string): Promise<CafeM
     ? { name: raw.shopName.name, prefix: raw.shopName.prefix, suffix: raw.shopName.suffix }
     : null;
   const hours = parseMenuHours(raw.hours);
-  return { kind: "ready", products, published, hours, shopUrl, shopName };
+  const stockItems = parseMenuStockItems(raw.stockItems);
+  return { kind: "ready", products, published, hours, shopUrl, shopName, stockItems };
 }
 
 function productPhoto(value: unknown): CafeMenuProduct["image"] {
@@ -819,6 +832,14 @@ function publicationFailure(status: number, raw: unknown): string {
         ? raw.items.filter(isMenuText)
         : [];
     return messages.notSellable(items);
+  }
+  // Plan 108 phase 3: the options whose stock change Commerce would refuse.
+  if (error === "menu_option_stock_invalid") {
+    const options =
+      isRecord(raw) && Array.isArray(raw.options)
+        ? raw.options.filter(isMenuText)
+        : [];
+    return messages.optionStockInvalid(options);
   }
   return (
     wordsForCode(messages.publicationFailure, error) ?? messages.notPublished

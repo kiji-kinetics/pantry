@@ -9,6 +9,7 @@ import {
   type MenuOptionGroupChange,
   type MenuOptionGroupInput,
   type MenuOptionInput,
+  type MenuOptionStockChange,
   type MenuPresenceSelection,
   type MenuSection,
   type MenuTextTarget,
@@ -169,6 +170,11 @@ export class MenuDraftClient {
 
   setItemOptionGroups(itemId: string, groupIds: readonly string[]): void {
     this.#client.edit(this.#client.replica.setItemOptionGroups(itemId, groupIds));
+  }
+
+  /** Plan 108 phase 3: the whole stock effect of an option; [] means none. */
+  setOptionStock(groupId: string, optionId: string, stock: readonly MenuOptionStockChange[]): void {
+    this.#client.edit(this.#client.replica.setOptionStock(groupId, optionId, stock));
   }
 
   /** Plan 103: the source language and the translation languages. */
