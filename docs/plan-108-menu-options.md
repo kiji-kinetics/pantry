@@ -1,7 +1,8 @@
 # Plan 108 — Options for menu items
 
-Status: proposed on 5 December 2026. Nothing is built. Phase 2 needs Plan 103
-phase 3, which is on branch `plan-103` and not yet on `dev`.
+Status: proposed on 5 December 2026; the owner accepted its decisions on the
+same day. Nothing is built. Phase 2 needs Plan 103 phase 3, which is on
+branch `plan-103` and not yet on `dev`.
 
 ## Goal
 
@@ -149,7 +150,7 @@ its translation.
 ### D7 — A price change is zero or more
 
 An option adds zero or more to the item price, in the shop's currency. A
-negative change, for example "no syrup −¥50", waits for open decision 3.
+negative change, for example "no syrup −¥50", needs a new decision.
 
 ### D8 — The stock effect of an option is phase 3
 
@@ -228,18 +229,14 @@ today.
 - Commerce never deletes a revision. A group that no item uses stays in
   Commerce, unused.
 
-## Open decisions
+## Decisions of the owner
 
-1. Revisions or a new group id for each change (D2). Recommendation:
-   revisions, so that the sales of one option stay together. Cost: one
-   change to a Commerce command and pinned reads in three readers, about one
-   day of work. Default: revisions.
-2. The automatic import of the live options (D4) or a button.
-   Recommendation: the automatic import, so that the first publication keeps
-   the demo's milk choice. Cost: one draft write, one time, for a shop with
-   live groups. Default: the automatic import.
-3. Negative price changes (D7). Recommendation: not in phase 2. Cost:
-   Commerce must then check that a line total stays at zero or more.
-   Default: zero or more only.
-4. The words on the page. Recommendation: "Options" and "オプション", because
-   a guest and a person at the counter know these words. Default: "Options".
+On 5 December 2026 the owner accepted the four defaults:
+
+1. A change of a group is a new revision of the same group, not a new group
+   id (D2). The sales of one option stay together.
+2. The live options of a shop come into its draft automatically, one time
+   (D4).
+3. A price change is zero or more (D7). A negative change needs a new
+   decision.
+4. The page says "Options" and "オプション".
