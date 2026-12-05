@@ -337,7 +337,7 @@ function financierRun(
   };
 }
 
-export function resolveProductionRun(
+function resolveProductionRun(
   plan: ProductionWorkcells,
   spatial: ScheduleSpatialLayout | null,
 ): ResolvedRunInput {
@@ -761,12 +761,12 @@ export function* simulateSteps(
         continue;
       }
       if (step.kind === "native") {
-        const attempt = step.operation.attempt;
-        if (attempt.kind === "awaiting-evidence") {
+        const operation = step.operation;
+        if (operation.state === "bound") {
           const hold: NativeHold = {
             kind: "awaiting-evidence",
-            operation: step.operation,
-            attemptId: attempt.input.request.attemptId,
+            operation,
+            attemptId: operation.attempt.input.request.attemptId,
             start: time,
           };
           nativeHolds.push(hold);
@@ -782,11 +782,8 @@ export function* simulateSteps(
             location: destination,
             hold,
           };
-        } else if (
-          attempt.kind === "completed" ||
-          attempt.kind === "recovery-required"
-        ) {
-          const recording = attempt.recording;
+        } else {
+          const recording = operation.attempt.recording;
           const task: NativeBakeryTask = {
             id: nativeTaskId(step.operation),
             kind: "native",
@@ -800,7 +797,7 @@ export function* simulateSteps(
                 physicsDuration(recording) - continuationPrefix(step.operation),
               ),
             attended: false,
-            operation: { ...step.operation, attempt },
+            operation,
             recording,
             outcome: physicsOutcome(recording).kind,
           };
@@ -808,10 +805,6 @@ export function* simulateSteps(
           taskEvents.push({ kind: "started", time, task });
           checkpoints.add(task.end);
           item.state = { kind: "running", index, task };
-        } else {
-          throw new Error(
-            "Production requires a settled cold transfer attempt",
-          );
         }
         continue;
       }

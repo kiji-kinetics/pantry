@@ -419,8 +419,8 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
     `verify-workflow-edit-browser.js`, `verify-workflow-branch-browser.js`,
     `verify-workflow-engine-edit-browser.js`, `verify-recipe-workflow-browser.js` and
     `verify-recipe-split-browser.js`.
-  - Plan 61A: `verify-financier-journey.mjs`, `verify-native-financier-journey.mjs`,
-    `verify-oven-financier-journey.mjs`, `verify-financier-cold-handling.mjs`,
+  - Plan 61A: `verify-financier-journey.mjs`, `verify-oven-financier-journey.mjs`,
+    `verify-financier-cold-handling.mjs`,
     `verify-financier-journey-browser.js` and `verify-oven-financier-browser.js`.
   - Plan 61E: `verify-bakery-shift-journey.mjs`, `verify-morning-shift-journey.mjs`,
     `verify-six-hour-shift-journey.mjs`, `verify-recipe-appliance-wasm.mjs`,

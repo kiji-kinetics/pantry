@@ -1,5 +1,5 @@
 {
-  "total": {"copies":641,"lines":10648},
+  "total": {"copies":640,"lines":10626},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -127,7 +127,7 @@
     "areas/integrations/ui/features/integrations/page-actions.ts = areas/integrations/ui/features/integrations/page-actions.ts": {"copies":2,"lines":27},
     "areas/kitchen/server/actors/bakery-surface-effect.ts = areas/kitchen/server/actors/bakery-surface-effect.ts": {"copies":1,"lines":16},
     "areas/kitchen/server/actors/costs-sheet-draft.ts = areas/kitchen/server/actors/production-plan.ts": {"copies":1,"lines":18},
-    "areas/kitchen/server/agent-tools/bakery/surface.ts = areas/kitchen/server/agent-tools/bakery/surface.ts": {"copies":2,"lines":61},
+    "areas/kitchen/server/agent-tools/bakery/surface.ts = areas/kitchen/server/agent-tools/bakery/surface.ts": {"copies":2,"lines":59},
     "areas/kitchen/server/agent-tools/kitchen/pastry-bench.ts = packages/control-api/src/surface-command.ts": {"copies":1,"lines":26},
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/sample.ts": {"copies":1,"lines":20},
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":21},
@@ -288,7 +288,6 @@
     "packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts = packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts": {"copies":6,"lines":101},
     "packages/production-simulation/src/recipes/bakery/latte.ts = packages/production-simulation/src/recipes/bakery/siphon.ts": {"copies":1,"lines":17},
     "packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts = packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts": {"copies":1,"lines":13},
-    "packages/production-simulation/src/recipes/bakery/production-workcells.ts = packages/production-simulation/src/recipes/bakery/production-workcells.ts": {"copies":1,"lines":20},
     "packages/production-simulation/src/recipes/cafe-shift/model.ts = packages/production-simulation/src/recipes/siphon/model.ts": {"copies":1,"lines":8},
     "packages/production-simulation/src/resource-history-view.ts = packages/production-simulation/src/scheduling-history-document.ts": {"copies":1,"lines":9},
     "packages/production-simulation/src/resource-history-view.ts = packages/production-simulation/src/storage-history-view.ts": {"copies":1,"lines":9},

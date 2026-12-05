@@ -20,13 +20,10 @@
     "ci-2": [
       "schedule-layout",
       "floor-run",
-      "native-financier",
       "authoring",
       "material",
       "recovery-native",
       "recovery-wasm",
-      "native-financier-browser",
-      "native-financier-browser-artifact",
       "robot-selection-browser",
       "robot-selection-artifacts",
       "recovery-browser",
@@ -355,24 +352,6 @@
         "seconds": 4.4,
         "date": "2026-12-04",
         "commit": "792c7edc2"
-      }
-    },
-    {
-      "id": "native-financier",
-      "file": "scripts/production-simulation/verify-native-financier-journey.mjs",
-      "tier": "fast",
-      "backend": "wasm",
-      "owner": "Plan 61A",
-      "run": {
-        "tool": "tsx",
-        "args": ["{out}"]
-      },
-      "dir": "native-financier",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 87.4,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1960,44 +1939,6 @@
       "run": {
         "tool": "tsx",
         "args": ["{out:financier}", "{out:financier-browser}/report.json"]
-      },
-      "status": "passes",
-      "lastRun": {
-        "seconds": 0.2,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "native-financier-browser",
-      "file": "scripts/production-simulation/verify-native-financier-journey-browser.js",
-      "tier": "browser",
-      "backend": "browser",
-      "owner": "Plan 61A",
-      "run": {
-        "tool": "browser",
-        "url": "/production-run-preview.html"
-      },
-      "dir": "native-financier-browser",
-      "status": "passes",
-      "lastRun": {
-        "seconds": 105.5,
-        "date": "2026-12-05",
-        "commit": "dfa8d4f13"
-      }
-    },
-    {
-      "id": "native-financier-browser-artifact",
-      "file": "scripts/production-simulation/verify-native-financier-browser-artifact.mjs",
-      "tier": "browser",
-      "backend": "none",
-      "owner": "Plan 61A",
-      "run": {
-        "tool": "tsx",
-        "args": [
-          "{out:native-financier}",
-          "{out:native-financier-browser}/report.json"
-        ]
       },
       "status": "passes",
       "lastRun": {

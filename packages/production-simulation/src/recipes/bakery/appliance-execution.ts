@@ -1,4 +1,5 @@
 import {
+  assertNever,
   canonicalJson,
   isRecord,
   parseJsonOrNull,
@@ -1184,10 +1185,75 @@ function linkedCellForScheduledTask(
   return null;
 }
 
+/** The last accepted attempt of an appliance: the next attempt resumes it. */
+type ChainHead = Readonly<{
+  continuation: ApplianceContinuation;
+  checkpoint: Record<string, unknown>;
+  checkpointDigest: string;
+}>;
+
+/**
+ * The attempt chain of one appliance. `fresh`: no attempt yet, with the
+ * continuation that the caller gave, if any. `ready`: the last attempt was
+ * accepted and is the head. `faulted`: the last attempt was rejected; the
+ * chain resumes from the state before it, so a rejected attempt never becomes
+ * the head.
+ */
+type ApplianceChain =
+  | Readonly<{ kind: "fresh"; continuation: ApplianceContinuation | null }>
+  | Readonly<{ kind: "ready"; head: ChainHead }>
+  | Readonly<{
+      kind: "faulted";
+      resumes: Exclude<ApplianceChain, { kind: "faulted" }>;
+      rejectedTaskId: string;
+    }>;
+
+const FRESH_CHAIN: ApplianceChain = { kind: "fresh", continuation: null };
+
+type ResumePoint = Readonly<{
+  continuation: ApplianceContinuation | null;
+  checkpoint: Record<string, unknown> | null;
+  checkpointDigest: string | null;
+}>;
+
+function resumePoint(chain: ApplianceChain): ResumePoint {
+  switch (chain.kind) {
+    case "fresh":
+      return {
+        continuation: chain.continuation,
+        checkpoint: null,
+        checkpointDigest: null,
+      };
+    case "ready":
+      return chain.head;
+    case "faulted":
+      return resumePoint(chain.resumes);
+    default:
+      return assertNever(chain);
+  }
+}
+
+function advanceChain(
+  chain: ApplianceChain,
+  taskId: string,
+  result: ApplianceResult,
+  checkpoint: Record<string, unknown>,
+  checkpointDigest: string,
+): ApplianceChain {
+  if (result.outcome.kind === "completed")
+    return {
+      kind: "ready",
+      head: { continuation: result.continuation, checkpoint, checkpointDigest },
+    };
+  return {
+    kind: "faulted",
+    resumes: chain.kind === "faulted" ? chain.resumes : chain,
+    rejectedTaskId: taskId,
+  };
+}
+
 type AttemptTrackingMaps = Readonly<{
-  continuations: Map<ApplianceName, ApplianceContinuation>;
-  checkpoints: Map<ApplianceName, Record<string, unknown>>;
-  checkpointDigests: Map<ApplianceName, string>;
+  chains: Map<ApplianceName, ApplianceChain>;
   instanceBatchTemperatures: Map<string, number>;
   instanceThermalStates: Map<string, BatchThermalState>;
   workflowLatestStates: Map<string, BatchThermalState>;
@@ -1221,9 +1287,16 @@ async function finalizeApplianceAttempt(
     );
   }
   const checkpointDigest = await sha256Hex(canonicalJson(nextCheckpoint));
-  maps.continuations.set(binding.appliance, result.continuation);
-  maps.checkpoints.set(binding.appliance, nextCheckpoint);
-  maps.checkpointDigests.set(binding.appliance, checkpointDigest);
+  maps.chains.set(
+    binding.appliance,
+    advanceChain(
+      maps.chains.get(binding.appliance) ?? FRESH_CHAIN,
+      binding.taskId,
+      result,
+      nextCheckpoint,
+      checkpointDigest,
+    ),
+  );
 
   const transferredLast = result.transferred.at(-1);
   if (transferredLast !== undefined) {
@@ -1309,12 +1382,11 @@ export async function executeRecipeApplianceTasks(
     .replace(/[^a-z0-9-]+/gu, "-")
     .replace(/^-+|-+$/gu, "")
     .slice(0, 120);
+  const chains = new Map<ApplianceName, ApplianceChain>();
+  for (const [appliance, continuation] of options.initialContinuations ?? [])
+    chains.set(appliance, { kind: "fresh", continuation });
   const maps: AttemptTrackingMaps = {
-    continuations: new Map<ApplianceName, ApplianceContinuation>(
-      options.initialContinuations,
-    ),
-    checkpoints: new Map<ApplianceName, Record<string, unknown>>(),
-    checkpointDigests: new Map<ApplianceName, string>(),
+    chains,
     instanceBatchTemperatures: new Map<string, number>(),
     instanceThermalStates: new Map<string, BatchThermalState>(),
     workflowLatestStates: new Map<string, BatchThermalState>(),
@@ -1359,9 +1431,12 @@ export async function executeRecipeApplianceTasks(
     const binding = bindings[index];
     if (binding === undefined) continue;
     const refresh = index % 15 === 0;
-    const priorContinuation = maps.continuations.get(binding.appliance) ?? null;
-    const priorCheckpoint = maps.checkpoints.get(binding.appliance) ?? null;
-    const resumedDigest = maps.checkpointDigests.get(binding.appliance) ?? null;
+    const resume = resumePoint(
+      maps.chains.get(binding.appliance) ?? FRESH_CHAIN,
+    );
+    const priorContinuation = resume.continuation;
+    const priorCheckpoint = resume.checkpoint;
+    const resumedDigest = resume.checkpointDigest;
     const upstreamThermal = resolveUpstreamThermalHandoff(
       binding,
       maps.instanceThermalStates,
@@ -1649,9 +1724,14 @@ export async function executeRecipeApplianceTasks(
     },
   );
 
+  const continuations = new Map<ApplianceName, ApplianceContinuation>();
   const digestRecord: Record<string, string> = {};
-  for (const [appliance, digest] of maps.checkpointDigests) {
-    digestRecord[appliance] = digest;
+  for (const [appliance, chain] of maps.chains) {
+    const resume = resumePoint(chain);
+    if (resume.continuation !== null)
+      continuations.set(appliance, resume.continuation);
+    if (resume.checkpointDigest !== null)
+      digestRecord[appliance] = resume.checkpointDigest;
   }
 
   const facilityUtilities = computeFacilityUtilityLoadSummary(records);
@@ -1663,14 +1743,14 @@ export async function executeRecipeApplianceTasks(
   return {
     runId,
     taskCount: records.length,
-    applianceCount: maps.continuations.size,
+    applianceCount: continuations.size,
     records,
     faultRestores,
     faultCascades,
     facilityUtilities,
     massBalance,
     carrierReturnSummary,
-    continuations: maps.continuations,
+    continuations,
     checkpointDigests: digestRecord,
   };
 }

@@ -23,11 +23,6 @@ import { normalizeQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import { parseNativeCell, type NativeCell } from "../../native/cell-adapter.ts";
 import {
-  bindFinancierCells,
-  type NativeFinancierProblem,
-} from "./financier-native.ts";
-import type { ProductionWorkcells } from "./production-workcells.ts";
-import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,
   SCENARIO_SCHEMA_VERSION,
@@ -59,18 +54,23 @@ import {
   transferTiming,
   travelSeconds,
   type ResolvedScheduleLayout,
-  type ScheduleSpatialLayout,
 } from "./schedule-layout.ts";
-import {
-  resolveProductionRun,
-  resolveSavedOvenFinancierRun,
-} from "./schedule.ts";
+import { resolveSavedOvenFinancierRun } from "./schedule.ts";
 import {
   type Batch,
   type HumanResource,
   type ResolvedRunInput,
   type FinancierRunInput,
 } from "./schedule-types.ts";
+
+type NativeFinancierProblem = Readonly<{
+  code:
+    | "unsupported_recipe"
+    | "unsupported_operation"
+    | "incompatible_cell"
+    | "invalid_definition";
+  subject: string;
+}>;
 
 const GROUP = authoredId("carrier-role", "tray-group");
 const CONTENTS = authoredId("lot-key", "financiers");
@@ -729,22 +729,6 @@ export async function compileFinancier(
   input: FinancierRunInput,
 ): Promise<CompiledScenario> {
   return compileRecipe(input, { kind: "station", cells: new Map() });
-}
-
-/** Compile supported authored native work without accepting recorded durations as physics. */
-export async function compileProductionFinancier(
-  plan: ProductionWorkcells,
-  definitions: readonly unknown[],
-  layout: ScheduleSpatialLayout | null,
-): Promise<Result<CompiledScenario, NativeFinancierProblem>> {
-  const cells = bindFinancierCells(plan, definitions);
-  if (!cells.ok) return cells;
-  return ok(
-    await compileRecipe(resolveProductionRun(plan, layout), {
-      kind: "station",
-      cells: cells.value,
-    }),
-  );
 }
 
 /** Explicit full route: worker staging, native loading/retrieval/racking, cooling, packing. */
