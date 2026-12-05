@@ -192,9 +192,9 @@ of the shop's stock snapshot.
 
 As built (phase 3):
 
-- An option has the key `stock`: at most 8 changes `{ kind: "add" | "reduce",
-  inventoryItemId, quantity: { amount, scale, unit } }`, in Commerce's shape,
-  one of each kind for an item (`packages/menu-draft-crdt/src/option-stock.ts`).
+- An option has the key `stock`: at most 8 changes in Commerce's shape, each
+  with `kind` (`add` or `reduce`), `inventoryItemId` and `quantity` (`amount`,
+  `scale`, `unit`), and one of each kind for an item (`packages/menu-draft-crdt/src/option-stock.ts`).
   A new option gets `[]`. `setOptionStock` replaces the whole list. The menu
   map gets `optionStockInDraft` with the import of D4 and with the first
   option edit of a draft; the import takes the adjustments of the pinned
@@ -222,11 +222,12 @@ As built (phase 3):
   snapshot that it reads already).
 - Sous Chef: `menu_draft_edit` `set_option_stock` takes the whole list, with
   each quantity as a decimal text and a unit; `menu_draft_read` gives each
-  option's `stock` in that shape, or `as_published`, and with `stockItems:
-  true` the shop's active stock items from the light catalog read. No new
+  option's `stock` in that shape, or `as_published`, and with `stockItems` set to
+  true the shop's active stock items from the light catalog read. No new
   capability.
-- Costs & margins: the overview has `options` for each product that a live
-  café menu sells with groups. The product drawer, the chat view of the page
+- Costs & margins: the overview has `options` for each product that a
+  published café menu sells with groups (a draft or archived menu does not
+  count). The product drawer, the chat view of the page
   and `costs_read` show, for each option, the price change, the net price
   change without the included tax and the channel fee, the cost change of its
   stock lines at each item's effective cost per base unit, and the change of

@@ -134,7 +134,8 @@ function withoutTranslations(draft: MenuDraftSnapshot): unknown {
         ...group,
         options: options.map(({ translations: __, stock, ...option }) => ({
           ...option,
-          stock: stock === undefined ? "as_published" : stock.map(agentStockChange),
+          stock:
+            stock === undefined ? "as_published" : stock.map(agentStockChange),
         })),
       })) ?? null,
   };

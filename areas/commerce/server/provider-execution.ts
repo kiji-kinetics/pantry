@@ -1666,7 +1666,10 @@ async function publishApprovedCafeMenu(
   });
   if (published.kind === "unavailable")
     return { ok: true, value: { kind: "indeterminate" } };
-  if (published.kind === "rejected" || published.kind === "option_stock_invalid")
+  if (
+    published.kind === "rejected" ||
+    published.kind === "option_stock_invalid"
+  )
     return { ok: true, value: { kind: "absent" } };
   await signalCafeMenuScreens(input.env, input.action);
   return {

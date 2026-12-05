@@ -5,9 +5,15 @@
 // cost change of its stock lines at each item's effective cost per base unit,
 // and the change of the product's contribution.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import type { BakeryCostCalculation, CostUnit } from "./costs.ts";
-import { channelFeeOfGrossMinor, includedTaxOfGrossMinor } from "./costs-price.ts";
+import {
+  channelFeeOfGrossMinor,
+  includedTaxOfGrossMinor,
+} from "./costs-price.ts";
 
 const text = Type.String({ minLength: 1 });
 
@@ -81,29 +87,35 @@ export function calculateProductOptions(
   productId: string,
   calculation: Pick<BakeryCostCalculation, "assumptions" | "supplies">,
 ): readonly CalculatedProductOption[] {
-  const product = options?.find((candidate) => candidate.productId === productId);
+  const product = options?.find(
+    (candidate) => candidate.productId === productId,
+  );
   if (product === undefined) return [];
   const supplies = new Map(
-    calculation.supplies.map((supply) => [supply.inventoryItemId, supply] as const),
+    calculation.supplies.map(
+      (supply) => [supply.inventoryItemId, supply] as const,
+    ),
   );
   const { includedTaxBps, channelFeeBps } = calculation.assumptions;
   return product.groups.flatMap((group) =>
     group.options.map((option) => {
-      const lines = option.adjustments.map((adjustment): CalculatedOptionLine => {
-        const supply = supplies.get(adjustment.inventoryItemId);
-        const rate =
-          supply !== undefined && supply.baseUnit === adjustment.unit
-            ? supply.effectiveCostPerBaseUnitMinor
-            : null;
-        return {
-          kind: adjustment.kind,
-          inventoryItemId: adjustment.inventoryItemId,
-          name: supply?.name ?? adjustment.inventoryItemId,
-          quantity: adjustment.quantity,
-          unit: adjustment.unit,
-          costMinor: rate === null ? null : adjustment.quantity * rate,
-        };
-      });
+      const lines = option.adjustments.map(
+        (adjustment): CalculatedOptionLine => {
+          const supply = supplies.get(adjustment.inventoryItemId);
+          const rate =
+            supply !== undefined && supply.baseUnit === adjustment.unit
+              ? supply.effectiveCostPerBaseUnitMinor
+              : null;
+          return {
+            kind: adjustment.kind,
+            inventoryItemId: adjustment.inventoryItemId,
+            name: supply?.name ?? adjustment.inventoryItemId,
+            quantity: adjustment.quantity,
+            unit: adjustment.unit,
+            costMinor: rate === null ? null : adjustment.quantity * rate,
+          };
+        },
+      );
       const costDeltaMinor = lines.reduce(
         (total, line) =>
           line.costMinor === null
@@ -127,7 +139,9 @@ export function calculateProductOptions(
         lines,
         missingCostItemIds: [
           ...new Set(
-            lines.filter((line) => line.costMinor === null).map((line) => line.inventoryItemId),
+            lines
+              .filter((line) => line.costMinor === null)
+              .map((line) => line.inventoryItemId),
           ),
         ],
       };

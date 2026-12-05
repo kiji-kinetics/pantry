@@ -22,7 +22,11 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import type { MenuDraftClient } from "./menu-client";
 
 /** A stock item that a stock change can name, in its base unit. */
-export type MenuStockItem = Readonly<{ id: string; name: string; unit: MenuStockUnit }>;
+export type MenuStockItem = Readonly<{
+  id: string;
+  name: string;
+  unit: MenuStockUnit;
+}>;
 
 type StockKind = MenuOptionStockChange["kind"];
 
@@ -38,7 +42,13 @@ const MESSAGES = defineMessages({
     removeChange: (item: string) => `Remove the stock change of ${item}`,
     addChange: "Add stock change",
     addChangeTo: (option: string) => `Add a stock change to ${option}`,
-    units: { each: "each", gram: "g", kilogram: "kg", milliliter: "ml", liter: "L" },
+    units: {
+      each: "each",
+      gram: "g",
+      kilogram: "kg",
+      milliliter: "ml",
+      liter: "L",
+    },
   },
   ja: {
     asPublished: "在庫は公開中のまま",
@@ -51,7 +61,13 @@ const MESSAGES = defineMessages({
     removeChange: (item) => `「${item}」の在庫の増減を外す`,
     addChange: "在庫の増減を追加",
     addChangeTo: (option) => `「${option}」に在庫の増減を追加`,
-    units: { each: "個", gram: "g", kilogram: "kg", milliliter: "ml", liter: "L" },
+    units: {
+      each: "個",
+      gram: "g",
+      kilogram: "kg",
+      milliliter: "ml",
+      liter: "L",
+    },
   },
 });
 
@@ -71,25 +87,23 @@ export function parseMenuStockItems(value: unknown): readonly MenuStockItem[] {
 }
 
 /** The stock rows of one option, then its add row. */
-export function MenuOptionStockRows(props: Readonly<{
-  group: MenuOptionGroup;
-  option: MenuOption;
-  stockItems: readonly MenuStockItem[];
-  readOnly: boolean;
-  client: Client;
-}>): React.ReactNode {
+export function MenuOptionStockRows(
+  props: Readonly<{
+    group: MenuOptionGroup;
+    option: MenuOption;
+    stockItems: readonly MenuStockItem[];
+    readOnly: boolean;
+    client: Client;
+  }>,
+): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const { group, option, stockItems, client } = props;
   const stock = option.stock;
   const write = (next: readonly MenuOptionStockChange[]): void =>
     client.current?.setOptionStock(group.id, option.id, next);
-  const first = stockItems[0];
+  const next = nextStockChange(stock ?? [], stockItems);
   const add = (): void => {
-    if (first !== undefined)
-      write([
-        ...(stock ?? []),
-        { kind: "add", inventoryItemId: first.id, quantity: { amount: 1, scale: 0, unit: first.unit } },
-      ]);
+    if (next !== null) write([...(stock ?? []), next]);
   };
   return (
     <>
@@ -105,7 +119,9 @@ export function MenuOptionStockRows(props: Readonly<{
             change={change}
             stockItems={stockItems}
             readOnly={props.readOnly}
-            onChange={(next) => write(stock.map((current, at) => (at === index ? next : current)))}
+            onChange={(next) =>
+              write(stock.map((current, at) => (at === index ? next : current)))
+            }
             onRemove={() => write(stock.filter((_, at) => at !== index))}
           />
         ))
@@ -116,7 +132,7 @@ export function MenuOptionStockRows(props: Readonly<{
           aria-label={messages.addChangeTo(option.name)}
           disabled={
             props.readOnly ||
-            first === undefined ||
+            next === null ||
             (stock?.length ?? 0) >= MENU_OPTION_STOCK_LIMIT
           }
           onClick={add}
@@ -128,14 +144,42 @@ export function MenuOptionStockRows(props: Readonly<{
   );
 }
 
-function MenuOptionStockRow(props: Readonly<{
-  option: MenuOption;
-  change: MenuOptionStockChange;
-  stockItems: readonly MenuStockItem[];
-  readOnly: boolean;
-  onChange: (change: MenuOptionStockChange) => void;
-  onRemove: () => void;
-}>): React.ReactNode {
+/**
+ * The first new stock change that the draft accepts: the first stock item
+ * that the option does not use more of yet, else the first that it does not
+ * use less of. The draft refuses two changes of the same kind and item.
+ * Null when every pair is taken or the shop has no stock item.
+ */
+function nextStockChange(
+  stock: readonly MenuOptionStockChange[],
+  stockItems: readonly MenuStockItem[],
+): MenuOptionStockChange | null {
+  for (const kind of ["add", "reduce"] as const)
+    for (const item of stockItems)
+      if (
+        !stock.some(
+          (change) =>
+            change.kind === kind && change.inventoryItemId === item.id,
+        )
+      )
+        return {
+          kind,
+          inventoryItemId: item.id,
+          quantity: { amount: 1, scale: 0, unit: item.unit },
+        };
+  return null;
+}
+
+function MenuOptionStockRow(
+  props: Readonly<{
+    option: MenuOption;
+    change: MenuOptionStockChange;
+    stockItems: readonly MenuStockItem[];
+    readOnly: boolean;
+    onChange: (change: MenuOptionStockChange) => void;
+    onRemove: () => void;
+  }>,
+): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const { change, option } = props;
   const kinds: readonly Readonly<{ value: StockKind; label: string }>[] = [
@@ -143,10 +187,14 @@ function MenuOptionStockRow(props: Readonly<{
     { value: "reduce", label: messages.usesLess },
   ];
   // An item that the shop no longer has stays visible by its id.
-  const known = props.stockItems.find((item) => item.id === change.inventoryItemId);
+  const known = props.stockItems.find(
+    (item) => item.id === change.inventoryItemId,
+  );
   const items = [
     ...props.stockItems.map((item) => ({ value: item.id, label: item.name })),
-    ...(known === undefined ? [{ value: change.inventoryItemId, label: change.inventoryItemId }] : []),
+    ...(known === undefined
+      ? [{ value: change.inventoryItemId, label: change.inventoryItemId }]
+      : []),
   ];
   const itemName = known?.name ?? change.inventoryItemId;
   return (
@@ -173,10 +221,16 @@ function MenuOptionStockRow(props: Readonly<{
         value={change.inventoryItemId}
         disabled={props.readOnly}
         onValueChange={(id) => {
-          const item = props.stockItems.find((candidate) => candidate.id === id);
+          const item = props.stockItems.find(
+            (candidate) => candidate.id === id,
+          );
           // The quantity keeps its number and takes the new item's unit.
           if (item !== undefined)
-            props.onChange({ ...change, inventoryItemId: item.id, quantity: { ...change.quantity, unit: item.unit } });
+            props.onChange({
+              ...change,
+              inventoryItemId: item.id,
+              quantity: { ...change.quantity, unit: item.unit },
+            });
         }}
       >
         <Select.Trigger size="sm" aria-label={messages.itemOf(option.name)}>
@@ -209,12 +263,14 @@ function MenuOptionStockRow(props: Readonly<{
  * A decimal quantity in the item's unit, such as "210" or "0.5". The field
  * holds what the person types; a valid quantity goes to the draft at once.
  */
-function StockQuantity(props: Readonly<{
-  change: MenuOptionStockChange;
-  readOnly: boolean;
-  label: string;
-  onCommit: (quantity: MenuOptionStockChange["quantity"]) => void;
-}>): React.ReactNode {
+function StockQuantity(
+  props: Readonly<{
+    change: MenuOptionStockChange;
+    readOnly: boolean;
+    label: string;
+    onCommit: (quantity: MenuOptionStockChange["quantity"]) => void;
+  }>,
+): React.ReactNode {
   const [text, setText] = React.useState<string | null>(null);
   const current = stockQuantityText(props.change.quantity);
   return (
@@ -229,7 +285,8 @@ function StockQuantity(props: Readonly<{
         const typed = event.currentTarget.value;
         setText(typed);
         const quantity = parseStockQuantity(typed, props.change.quantity.unit);
-        if (quantity !== null && stockQuantityText(quantity) !== current) props.onCommit(quantity);
+        if (quantity !== null && stockQuantityText(quantity) !== current)
+          props.onCommit(quantity);
       }}
     />
   );

@@ -3,13 +3,19 @@
 // (Plan 108 phase 3) use the same rules.
 
 /** The tax that a gross price includes, rounded to the minor unit. */
-export function includedTaxOfGrossMinor(grossMinor: number, includedTaxBps: number): number {
+export function includedTaxOfGrossMinor(
+  grossMinor: number,
+  includedTaxBps: number,
+): number {
   return includedTaxBps > 0
     ? Math.round((grossMinor * includedTaxBps) / (10_000 + includedTaxBps))
     : 0;
 }
 
 /** The channel fee of a gross price, not rounded. */
-export function channelFeeOfGrossMinor(grossMinor: number, channelFeeBps: number): number {
+export function channelFeeOfGrossMinor(
+  grossMinor: number,
+  channelFeeBps: number,
+): number {
   return (grossMinor * channelFeeBps) / 10_000;
 }

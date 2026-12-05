@@ -16,7 +16,13 @@ import { validId } from "./values.ts";
 export const MENU_OPTION_STOCK_LIMIT = 8;
 /** The largest scale of a quantity: 0.000001 of the unit. */
 const MENU_STOCK_SCALE_LIMIT = 6;
-export const MENU_STOCK_UNITS = ["each", "gram", "kilogram", "milliliter", "liter"] as const;
+export const MENU_STOCK_UNITS = [
+  "each",
+  "gram",
+  "kilogram",
+  "milliliter",
+  "liter",
+] as const;
 export type MenuStockUnit = (typeof MENU_STOCK_UNITS)[number];
 
 /** One change of the stock: `amount` × 10^-`scale` of `unit`, the item's base unit. */
@@ -50,8 +56,11 @@ export function markOptionStock(menu: Y.Map<unknown>): void {
  * with a positive whole amount, a scale from 0 to 6 and a known unit, and no
  * two changes with the same kind and item.
  */
-export function parseOptionStock(value: unknown): readonly MenuOptionStockChange[] | null {
-  if (!Array.isArray(value) || value.length > MENU_OPTION_STOCK_LIMIT) return null;
+export function parseOptionStock(
+  value: unknown,
+): readonly MenuOptionStockChange[] | null {
+  if (!Array.isArray(value) || value.length > MENU_OPTION_STOCK_LIMIT)
+    return null;
   const changes: MenuOptionStockChange[] = [];
   const seen = new Set<string>();
   for (const entry of value as readonly unknown[]) {
@@ -66,9 +75,11 @@ export function parseOptionStock(value: unknown): readonly MenuOptionStockChange
 }
 
 /** The stored stock of an option, or undefined without the key. */
-export function readOptionStock(option: Y.Map<unknown>): readonly MenuOptionStockChange[] | undefined {
+export function readOptionStock(
+  option: Y.Map<unknown>,
+): readonly MenuOptionStockChange[] | undefined {
   const stored = option.get("stock");
-  return stored === undefined ? undefined : parseOptionStock(stored) ?? [];
+  return stored === undefined ? undefined : (parseOptionStock(stored) ?? []);
 }
 
 /** The check of a stored `stock` key. */
@@ -95,19 +106,29 @@ export function parseStockQuantity(
 }
 
 /** A quantity as a decimal text without a unit: amount 5 at scale 1 is "0.5". */
-export function stockQuantityText(quantity: MenuOptionStockChange["quantity"]): string {
+export function stockQuantityText(
+  quantity: MenuOptionStockChange["quantity"],
+): string {
   const digits = String(quantity.amount).padStart(quantity.scale + 1, "0");
   if (quantity.scale === 0) return digits;
   const whole = digits.slice(0, digits.length - quantity.scale);
-  const fraction = digits.slice(digits.length - quantity.scale).replace(/0+$/u, "");
+  const fraction = digits
+    .slice(digits.length - quantity.scale)
+    .replace(/0+$/u, "");
   return fraction.length === 0 ? whole : `${whole}.${fraction}`;
 }
 
 function parseStockChange(value: unknown): MenuOptionStockChange | null {
-  if (!isRecord(value) || !hasKeys(value, ["kind", "inventoryItemId", "quantity"])) return null;
+  if (
+    !isRecord(value) ||
+    !hasKeys(value, ["kind", "inventoryItemId", "quantity"])
+  )
+    return null;
   const { kind, inventoryItemId, quantity } = value;
-  if ((kind !== "add" && kind !== "reduce") || !validId(inventoryItemId)) return null;
-  if (!isRecord(quantity) || !hasKeys(quantity, ["amount", "scale", "unit"])) return null;
+  if ((kind !== "add" && kind !== "reduce") || !validId(inventoryItemId))
+    return null;
+  if (!isRecord(quantity) || !hasKeys(quantity, ["amount", "scale", "unit"]))
+    return null;
   const { amount, scale, unit } = quantity;
   if (
     typeof amount !== "number" ||
@@ -120,10 +141,17 @@ function parseStockChange(value: unknown): MenuOptionStockChange | null {
     !MENU_STOCK_UNITS.some((candidate) => candidate === unit)
   )
     return null;
-  return { kind, inventoryItemId, quantity: { amount, scale, unit: unit as MenuStockUnit } };
+  return {
+    kind,
+    inventoryItemId,
+    quantity: { amount, scale, unit: unit as MenuStockUnit },
+  };
 }
 
-function hasKeys(value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean {
+function hasKeys(
+  value: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+): boolean {
   const own = Object.keys(value);
   return own.length === keys.length && keys.every((key) => own.includes(key));
 }

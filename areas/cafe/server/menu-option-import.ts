@@ -23,7 +23,11 @@ type LiveMerchant = Readonly<{
   merchantId: string;
 }>;
 
-const NO_LIVE_OPTIONS: MenuOptionImport = { groups: [], links: [], latestStock: [] };
+const NO_LIVE_OPTIONS: MenuOptionImport = {
+  groups: [],
+  links: [],
+  latestStock: [],
+};
 
 /**
  * The groups that the shop's live café menu pins, with the groups of each
@@ -63,8 +67,12 @@ export async function readMenuStockItems(
   const merchant = await liveMerchant(env, scope);
   if (merchant === null) return [];
   if (merchant === "unavailable") return merchant;
-  const catalog = await merchant.client.readMerchantCatalog(merchant.merchantId);
-  return catalog.ok ? menuStockItems(catalog.value.resources.inventoryItems) : "unavailable";
+  const catalog = await merchant.client.readMerchantCatalog(
+    merchant.merchantId,
+  );
+  return catalog.ok
+    ? menuStockItems(catalog.value.resources.inventoryItems)
+    : "unavailable";
 }
 
 /** The shop's Commerce client and merchant, or null for a shop with none. */
@@ -90,5 +98,7 @@ async function liveMerchant(
     kind: "organisation",
     organisationId: String(scope.organisationId),
   });
-  return client === null ? null : { client, merchantId: binding.value.merchantId };
+  return client === null
+    ? null
+    : { client, merchantId: binding.value.merchantId };
 }

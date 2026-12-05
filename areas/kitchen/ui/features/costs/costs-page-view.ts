@@ -178,7 +178,9 @@ function costsPageView(
  * Plan 108 phase 3: the options of the products in view, as the product
  * drawer shows them. No section when no product in view has options.
  */
-function optionsSection(snapshot: CostsPageSnapshot): readonly PortalPageViewSection[] {
+function optionsSection(
+  snapshot: CostsPageSnapshot,
+): readonly PortalPageViewSection[] {
   const rows = snapshot.products.flatMap(function optionRows(product) {
     const money = (minor: number): string =>
       formatMoneyMinor(Math.round(minor), product.currency);

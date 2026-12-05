@@ -1,7 +1,8 @@
 // Plan 108 phase 3: the options of each product for Costs & margins, from the
 // stock snapshot that the overview reads already. A product has the groups
-// that the active entries of the live café menus pin, at the pinned
-// revisions, with each option's price change and stock adjustments.
+// that the active entries of the published menus pin, at the pinned
+// revisions, with each option's price change and stock adjustments. A draft
+// or archived menu sells nothing, so its groups do not count.
 import type { CommerceStockSnapshot } from "@kiji-kinetics/commerce-client";
 import {
   calculateProductOptions,
@@ -14,15 +15,24 @@ import type { CostsToolOption } from "@kiji-kinetics/area-kitchen-contract/serve
 type Group = CostProductOptions["groups"][number];
 
 /** The options of each product that a live menu entry sells; none without groups. */
-export function costProductOptions(snapshot: CommerceStockSnapshot): CostProductOptions[] {
+export function costProductOptions(
+  snapshot: CommerceStockSnapshot,
+): CostProductOptions[] {
   const { menus, modifierGroupRevisions } = snapshot.foodService.resources;
   const { offers, variants } = snapshot.commerce.resources;
   const byProduct = new Map<string, Group[]>();
   for (const menu of latestMenus(menus)) {
+    if (menu.lifecycle.state !== "published") continue;
     for (const entry of menu.entries) {
-      if (entry.lifecycle !== "active" || entry.modifierGroupRevisions.length === 0) continue;
+      if (
+        entry.lifecycle !== "active" ||
+        entry.modifierGroupRevisions.length === 0
+      )
+        continue;
       const offer = offers.find((candidate) => candidate.id === entry.offerId);
-      const productId = variants.find((candidate) => candidate.id === offer?.variantId)?.productId;
+      const productId = variants.find(
+        (candidate) => candidate.id === offer?.variantId,
+      )?.productId;
       if (productId === undefined) continue;
       const groups = byProduct.get(productId) ?? [];
       for (const reference of entry.modifierGroupRevisions) {
@@ -34,7 +44,9 @@ export function costProductOptions(snapshot: CommerceStockSnapshot): CostProduct
         if (
           revision === undefined ||
           groups.some(
-            (group) => group.groupId === revision.modifierGroupId && group.revision === revision.revision,
+            (group) =>
+              group.groupId === revision.modifierGroupId &&
+              group.revision === revision.revision,
           )
         )
           continue;
@@ -64,13 +76,18 @@ export function costProductOptions(snapshot: CommerceStockSnapshot): CostProduct
 }
 
 /** The newest revision of each menu. */
-function latestMenus<Menu extends Readonly<{ menuId: string; revision: number }>>(
-  menus: readonly Menu[],
-): readonly Menu[] {
+function latestMenus<
+  Menu extends Readonly<{
+    menuId: string;
+    revision: number;
+    lifecycle: Readonly<{ state: string }>;
+  }>,
+>(menus: readonly Menu[]): readonly Menu[] {
   const latest = new Map<string, Menu>();
   for (const menu of menus) {
     const known = latest.get(menu.menuId);
-    if (known === undefined || menu.revision > known.revision) latest.set(menu.menuId, menu);
+    if (known === undefined || menu.revision > known.revision)
+      latest.set(menu.menuId, menu);
   }
   return [...latest.values()];
 }
@@ -105,7 +122,9 @@ export function costReadOptions(
         unit: line.unit,
         costMinor: line.costMinor === null ? null : round2(line.costMinor),
       })),
-      ...(option.missingCostItemIds.length > 0 ? { missingCosts: option.missingCostItemIds } : {}),
+      ...(option.missingCostItemIds.length > 0
+        ? { missingCosts: option.missingCostItemIds }
+        : {}),
     })),
   };
 }

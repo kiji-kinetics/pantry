@@ -14,7 +14,10 @@ import { COSTS_MESSAGES } from "./costs-messages";
 import "./costs-option-rows.css";
 
 export function CostsOptionRows(
-  props: Readonly<{ options: readonly CalculatedProductOption[]; currency: string }>,
+  props: Readonly<{
+    options: readonly CalculatedProductOption[];
+    currency: string;
+  }>,
 ): React.ReactNode {
   const text = useMessages(COSTS_MESSAGES);
   const words = text.bom;
@@ -38,7 +41,9 @@ export function CostsOptionRows(
                 <span className="costs-bom-ing-sub">{option.groupName}</span>
               </span>
               <span className="costs-bom-cost">
-                {words.optionPrice(formatSignedMinor(option.priceDeltaMinor, currency))}
+                {words.optionPrice(
+                  formatSignedMinor(option.priceDeltaMinor, currency),
+                )}
               </span>
             </div>
             {option.lines.length === 0 ? (
@@ -50,18 +55,31 @@ export function CostsOptionRows(
                     <span>
                       {`${line.kind === "add" ? "+" : "−"}${formatCostQuantity(line.quantity, line.unit)} ${line.name}`}
                     </span>
-                    <span className={`costs-bom-cost ${line.costMinor === null ? "is-missing" : ""}`}>
+                    <span
+                      className={`costs-bom-cost ${line.costMinor === null ? "is-missing" : ""}`}
+                    >
                       {line.costMinor === null
                         ? text.unpriced
-                        : formatMoneyMinor(Math.round(line.costMinor), currency)}
+                        : formatMoneyMinor(
+                            Math.round(line.costMinor),
+                            currency,
+                          )}
                     </span>
                   </li>
                 ))}
               </ul>
             )}
             <div className="costs-bom-option-totals">
-              <span>{words.optionCost(formatSignedMinor(option.costDeltaMinor, currency))}</span>
-              <strong className={option.contributionDeltaMinor >= 0 ? "is-pos" : "is-neg"}>
+              <span>
+                {words.optionCost(
+                  formatSignedMinor(option.costDeltaMinor, currency),
+                )}
+              </span>
+              <strong
+                className={
+                  option.contributionDeltaMinor >= 0 ? "is-pos" : "is-neg"
+                }
+              >
                 {words.optionContribution(
                   formatSignedMinor(option.contributionDeltaMinor, currency),
                 )}

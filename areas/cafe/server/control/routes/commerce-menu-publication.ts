@@ -180,7 +180,11 @@ export async function handleCommerceMenuPublicationControlRoute(
   // Plan 108 phase 3: a stock effect that names a gone item or another unit.
   if (result.kind === "option_stock_invalid")
     return controlJson(
-      { ok: false, error: "menu_option_stock_invalid", options: result.options },
+      {
+        ok: false,
+        error: "menu_option_stock_invalid",
+        options: result.options,
+      },
       409,
     );
   if (result.kind === "rejected")
