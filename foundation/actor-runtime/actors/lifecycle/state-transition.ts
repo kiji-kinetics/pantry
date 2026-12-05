@@ -38,9 +38,9 @@ export function writeActorTransition(
         SET ${[store.column, ...set.map(([column]) => column)]
           .map((column) => `${column} = ?`)
           .join(", ")}
-      WHERE ${store.key} = ? AND ${stored} = ?${match
-        .map(([column]) => ` AND ${column} IS ?`)
-        .join("")}`,
+      WHERE ${store.key} = ? AND ${stored} = ?${
+        store.rows === undefined ? "" : ` AND (${store.rows})`
+      }${match.map(([column]) => ` AND ${column} IS ?`).join("")}`,
     input.value,
     ...set.map(([, value]) => value),
     input.key,

@@ -19,7 +19,9 @@ export type MachineExit =
  * `since` is an SQL expression over `table` for the time in milliseconds
  * when the row entered its state, or the nearest time that the store keeps.
  * The census reads it for the age of each row; it is null for a row that
- * keeps no time.
+ * keeps no time. `rows` is the SQL condition that selects the machine's rows
+ * when the table also holds other records, as a shared outbox does. It names
+ * the value that marks those rows as a quoted literal.
  */
 export type MachineStore = Readonly<{
   table: string;
@@ -27,6 +29,7 @@ export type MachineStore = Readonly<{
   column: string;
   path?: string;
   since?: string;
+  rows?: string;
 }>;
 
 type MachineStateDefinition = Readonly<{
