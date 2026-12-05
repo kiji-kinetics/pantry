@@ -200,6 +200,13 @@ function menuPublication(): unknown {
       { productId: "product_scone", title: "Earl Grey scone", image: null },
     ],
     published: { revision: 5, entries: 8 },
+    // Plan 108 phase 3: the stock items that an option's stock change names.
+    stockItems: [
+      { id: "item_whole_milk", name: "Whole milk", unit: "milliliter" },
+      { id: "item_oat_milk", name: "Oat milk", unit: "milliliter" },
+      { id: "item_soy_milk", name: "Soy milk", unit: "milliliter" },
+      { id: "item_espresso_beans", name: "Espresso beans", unit: "gram" },
+    ],
     hours: null,
     shopUrl: "https://kissa-kiji.order.kiji.sh/",
     shopName: {

@@ -287,6 +287,47 @@ export function costsOverview(): unknown {
       })),
     },
     lots: [],
+    // Plan 108 phase 3: the options of a product that a café menu sells.
+    options: [
+      {
+        productId: "product_financier",
+        groups: [
+          {
+            groupId: "modifier_group_finish",
+            revision: 2,
+            name: "Finish",
+            options: [
+              {
+                optionId: "modifier_option_almond_crust",
+                name: "Almond crust",
+                priceDeltaMinor: 60,
+                adjustments: [
+                  {
+                    kind: "add",
+                    inventoryItemId: "item_almond",
+                    quantity: 12,
+                    unit: "gram",
+                  },
+                ],
+              },
+              {
+                optionId: "modifier_option_less_sugar",
+                name: "Less sugar",
+                priceDeltaMinor: 0,
+                adjustments: [
+                  {
+                    kind: "reduce",
+                    inventoryItemId: "item_sugar",
+                    quantity: 20,
+                    unit: "gram",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
   };
 }
 

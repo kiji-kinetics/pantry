@@ -1,13 +1,11 @@
 // Plan 108 phase 3: the options of a product in its drawer, after the recipe
 // lines. Each option shows its price change, its cost change with its stock
-// lines ("+210 ml Oat milk ¥63", "−210 ml Whole milk ¥42") and the change of
-// the product's contribution.
+// lines ("+210 ml Oat milk ¥63", "−210 ml Whole milk −¥42") and the change
+// of the product's contribution. A line's cost has the sign of its effect on
+// the total, as the cost change has.
 import React from "react";
 import type { CalculatedProductOption } from "@kiji-kinetics/kitchen-control-api";
-import {
-  formatMoneyMinor,
-  formatSignedMoneyRounded as formatSignedMinor,
-} from "@kiji-kinetics/ui/formatting";
+import { formatSignedMoneyRounded as formatSignedMinor } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatCostQuantity } from "./api";
 import { COSTS_MESSAGES } from "./costs-messages";
@@ -60,8 +58,10 @@ export function CostsOptionRows(
                     >
                       {line.costMinor === null
                         ? text.unpriced
-                        : formatMoneyMinor(
-                            Math.round(line.costMinor),
+                        : formatSignedMinor(
+                            line.kind === "add"
+                              ? line.costMinor
+                              : -line.costMinor,
                             currency,
                           )}
                     </span>
