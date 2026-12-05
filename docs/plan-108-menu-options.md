@@ -1,9 +1,8 @@
 # Plan 108 — Options for menu items
 
 Status: proposed on 5 December 2026; the owner accepted its decisions on the
-same day. Phase 1 is on `dev` (5 December 2026). Phase 2 is built on branch
-`plan-108` (5 December 2026), not pushed. Nothing is released. Phase 3 is
-not built.
+same day. Phases 1 and 2 are live since 5 December 2026 (release of `dev`
+`f1bd0a55f`, 07:04 UTC). Phase 3 is not built.
 
 ## Goal
 

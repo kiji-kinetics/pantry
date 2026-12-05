@@ -1,8 +1,9 @@
 # Plan 103 — Menus in several languages
 
-Status: phases 1, 2 and 3 are on `dev` (5 December 2026). Phase 3 has
-English and Japanese only (the owner's choice, 5 December 2026). Nothing is
-released.
+Status: phases 1, 2 and 3 are live. Phases 1 and 2 went live on 5 December
+2026 at about 03:10 UTC (release of `dev` `b21bc155b`), and phase 3 and the
+order page at 07:04 UTC (release of `dev` `f1bd0a55f`). Phase 3 has English
+and Japanese only (the owner's choice, 5 December 2026).
 
 ## Goal
 
@@ -266,10 +267,9 @@ same as today.
   the source language. This title can differ from the menu name of D4; that
   gap exists today and stays. They show the option names in the source
   language too.
-- No Portal page and no Sous Chef tool makes a modifier group, and a group
-  never changes after Commerce makes it. So a group gets its translations only
-  when the Commerce API makes it, and nobody translates a group in the Portal.
-  A modifier group editor is separate work.
+- Option groups (Commerce modifier groups) get their translations in the
+  Items sheet of the Menu page and from Sous Chef since Plan 108 phase 2. A
+  publication writes a new group revision with the current translations.
 - Nobody reviews the translations of Sous Chef, except the person who checks
   them in the editor.
 
