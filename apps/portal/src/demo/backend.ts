@@ -38,7 +38,7 @@ import { stockArea } from "./stock";
 import { stockDialogsArea } from "./stock-dialogs";
 import { vaultArea } from "./vault";
 import { workflowRoom, workflowsArea } from "./workflows";
-import { shopHoursArea } from "./shop-hours";
+import { rosterArea, shopHoursArea } from "./shop-hours";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
 
 /*
@@ -57,6 +57,7 @@ const AREAS: readonly DemoArea[] = [
   kitchenArea,
   cafeArea,
   shopHoursArea,
+  rosterArea,
   menusArea,
   devicesArea,
   agentsArea,

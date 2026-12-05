@@ -1,14 +1,20 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 import {
   addShopDays,
+  rosterMinutes,
+  rosterWeekGaps,
   shopLocalTime,
   shopMinuteText,
   shopOpenState,
   shopWeekStart,
+  type RosterGap,
   type ShopDay,
   type ShopHours,
   type ShopHoursView,
+  type StaffRosterSave,
+  type StaffRosterView,
+  type StaffShift,
 } from "@kiji-kinetics/control-api";
 import {
   ControlApiError,
@@ -23,8 +29,53 @@ import {
   useNow,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { readShopHours, writeShopHours } from "./requests";
+import {
+  amountText,
+  dateText,
+  hoursText,
+  longDay,
+  shortDay,
+  specialDate,
+  tagText,
+  weekRange,
+  type Messages,
+} from "./page-text";
+import {
+  readRoster,
+  readShopHours,
+  writeRoster,
+  writeShopHours,
+} from "./requests";
+import {
+  GapMarks,
+  GapNotes,
+  RosterLanes,
+  RosterLegend,
+  ShiftEditor,
+  StaffCard,
+} from "./roster";
+import {
+  addPerson,
+  archivePerson,
+  changePerson,
+  changeShift,
+  copyLastWeek,
+  hasRosterChanges,
+  NO_ROSTER_CHANGE,
+  rosterDraftValid,
+  rosterSaveOf,
+  shownRoster,
+  type RosterDraft,
+  type ShownRoster,
+} from "./roster-draft";
 import { SHOP_HOURS_MESSAGES } from "./shop-hours-messages";
+import {
+  STEP_MINUTES,
+  Ticks,
+  timeLine,
+  TimeStepper,
+  type TimeLine,
+} from "./time-line";
 import {
   ALL_WEEKDAYS,
   changeDay,
@@ -37,7 +88,6 @@ import {
   shopHoursOn,
   specialDayRuns,
   specialDaysFrom,
-  weekAxis,
   weekDates,
   WEEKEND_WEEKDAYS,
   WORK_WEEKDAYS,
@@ -47,89 +97,32 @@ import {
 import "./shop-hours.css";
 
 /**
- * The Shop hours page (Plan 102): when the shop is open, one week at a time.
- * The week is seven time lines, one for each day, on one axis. A day opens
- * alone, with its editor, and a button goes back to the week. A change of
- * one date is a special day, such as a holiday; a change of each weekday
- * changes the week.
+ * The Hours & roster page (Plan 102): when the shop is open and who works,
+ * one week at a time. The week is seven time lines, one for each day, on one
+ * axis, with a dashed mark where the shop is open and nobody works. A day
+ * opens alone, with a lane for each person and its editor, and a button goes
+ * back to the week. A change of one date is a special day, such as a
+ * holiday; a change of each weekday changes the week. One Save saves the
+ * hours and the roster. A viewer sees the hours only (D5).
  */
 
-type Messages = (typeof SHOP_HOURS_MESSAGES)["en"];
-type DayHours = Pick<ShopDay, "closed" | "opensAtMinute" | "closesAtMinute">;
-
 const SAVE = "save";
-/** One press of a time stepper moves the time by 30 minutes. */
-const STEP_MINUTES = 30;
+/** The shift that a click on an empty lane of a closed day adds. */
+const CLOSED_DAY_SHIFT = { startsAtMinute: 9 * 60, endsAtMinute: 17 * 60 };
 
 function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function utcDate(date: string): Date {
-  return new Date(`${date}T00:00:00Z`);
-}
-
-function dateFormat(
-  messages: Messages,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(messages.locale, {
-    ...options,
-    timeZone: "UTC",
-  });
-}
-
-function dateText(
-  messages: Messages,
-  date: string,
-  options: Intl.DateTimeFormatOptions,
-): string {
-  return dateFormat(messages, options).format(utcDate(date));
-}
-
-/** The first and last day of a week, as one range in the words of the language. */
-function weekRange(messages: Messages, weekStart: string): string {
-  return dateFormat(messages, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).formatRange(utcDate(weekStart), utcDate(addShopDays(weekStart, 6)));
-}
-
-/** A date of the special days: "Thu 24 December". */
-function specialDate(messages: Messages, date: string): string {
-  return dateText(messages, date, {
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-  });
-}
-
-function longDay(messages: Messages, date: string): string {
-  return dateText(messages, date, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
-
-function hoursText(messages: Messages, day: DayHours): string {
-  return day.closed
-    ? messages.closed
-    : `${shopMinuteText(day.opensAtMinute)}–${shopMinuteText(day.closesAtMinute)}`;
-}
-
-function tagText(messages: Messages, day: ShopDay): string | null {
-  if (!day.special) return null;
-  return day.reason.length > 0 ? day.reason : messages.specialDay;
-}
-
 /**
- * Why a save failed. A person without the right gets the page's own text; any
- * other refusal (the example shop, hours that the server refuses) gives the
- * server's text, because "try again" does not help there.
+ * Why a save failed. A person without the right gets the page's own text, and
+ * a roster that changed after the read says so. Any other refusal (the
+ * example shop, hours that the server refuses) gives the server's text,
+ * because "try again" does not help there.
  */
 function saveRefusal(messages: Messages, error: unknown): string {
+  if (error instanceof ControlApiError && error.status === 409)
+    return refusalMessage(error) ?? messages.rosterChanged;
   if (
     error instanceof ControlApiError &&
     (error.status === 403 || error.status === 404)
@@ -139,7 +132,11 @@ function saveRefusal(messages: Messages, error: unknown): string {
 }
 
 export function ShopHoursRoute(
-  props: Readonly<{ organisationId: string }>,
+  props: Readonly<{
+    organisationId: string;
+    /** An operator, an admin or the owner: the person reads the roster. */
+    canReadRoster: boolean;
+  }>,
 ): React.ReactNode {
   const { organisationId } = props;
   const messages = useMessages(SHOP_HOURS_MESSAGES);
@@ -159,20 +156,28 @@ export function ShopHoursRoute(
   return (
     <ShopHoursEditor
       organisationId={organisationId}
+      canReadRoster={props.canReadRoster}
       view={saved.value}
       reload={reload}
     />
   );
 }
 
+/** What one Save sends: the hours, the roster, or both. */
+type PageSave = Readonly<{
+  hours: ShopHours | null;
+  roster: StaffRosterSave | null;
+}>;
+
 function ShopHoursEditor(
   props: Readonly<{
     organisationId: string;
+    canReadRoster: boolean;
     view: ShopHoursView;
-    reload: () => void;
+    reload: () => Promise<void>;
   }>,
 ): React.ReactNode {
-  const { organisationId, view } = props;
+  const { organisationId, view, canReadRoster } = props;
   const messages = useMessages(SHOP_HOURS_MESSAGES);
   const stored = React.useMemo(
     () => view.hours ?? firstHours(browserTimeZone()),
@@ -189,36 +194,79 @@ function ShopHoursEditor(
   const [dayShown, setDayShown] = React.useState<string | null>(null);
   // The day that the person came back from: its line takes the focus.
   const [cameFrom, setCameFrom] = React.useState<string | null>(null);
+  // The person whose shift of the day shown is in the editor.
+  const [selected, setSelected] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   // The hours saved, but the QR order page did not get them: a save again
   // sends them, also with no change.
   const [orderPageFailed, setOrderPageFailed] = React.useState(false);
-  const savable =
+  const [rosterDraft, setRosterDraft] =
+    React.useState<RosterDraft>(NO_ROSTER_CHANGE);
+  const readWeek = React.useCallback(
+    (signal: AbortSignal): Promise<StaffRosterView | null> =>
+      canReadRoster
+        ? readRoster(organisationId, weekStart, signal)
+        : Promise.resolve(null),
+    [organisationId, weekStart, canReadRoster],
+  );
+  const { read: rosterRead, reload: reloadRoster } = useLatestRead(readWeek);
+  const rosterView = rosterRead.kind === "ready" ? rosterRead.value : null;
+  const roster =
+    rosterView === null ? null : shownRoster(rosterView, rosterDraft);
+  const hoursChanged =
     view.hours === null || !sameHours(hours, stored) || orderPageFailed;
+  const rosterChanged = hasRosterChanges(rosterDraft);
   const save = useMutation(
-    (next: ShopHours, idempotencyKey: string) =>
-      writeShopHours(
-        organisationId,
-        {
-          hours: {
-            ...next,
-            specialDays: specialDaysFrom(next, view.specialDaysFrom).slice(),
-          },
-          specialDaysFrom: view.specialDaysFrom,
-        },
-        idempotencyKey,
-      ),
-    props.reload,
+    async (input: PageSave, idempotencyKey: string) => {
+      // The roster first: when it changed after the read, nothing saves.
+      if (input.roster !== null)
+        await writeRoster(
+          organisationId,
+          input.roster,
+          `${idempotencyKey}-roster`,
+        );
+      return input.hours === null
+        ? null
+        : writeShopHours(
+            organisationId,
+            {
+              hours: {
+                ...input.hours,
+                specialDays: specialDaysFrom(
+                  input.hours,
+                  view.specialDaysFrom,
+                ).slice(),
+              },
+              specialDaysFrom: view.specialDaysFrom,
+            },
+            idempotencyKey,
+          );
+    },
+    () => Promise.all([props.reload(), reloadRoster()]).then(() => undefined),
   );
   const saving = save.state(SAVE);
   const dates = weekDates(weekStart);
+  const gaps =
+    roster === null ? [] : rosterWeekGaps(hours, dates, roster.shifts);
+  const line = timeLine(hours, dates, roster?.shifts ?? []);
   const edit = (next: ShopHours): void => {
     setNotice(null);
     setDraft(next);
   };
+  const editRoster = (
+    change: (draft: RosterDraft, view: StaffRosterView) => RosterDraft,
+  ): void => {
+    if (rosterView === null) return;
+    setNotice(null);
+    setRosterDraft(change(rosterDraft, rosterView));
+  };
+  const showDay = (date: string | null): void => {
+    setDayShown(date);
+    setSelected(null);
+  };
   const moveWeek = (start: string, day: string | null): void => {
     setWeekStart(start);
-    setDayShown(day);
+    showDay(day);
     setCameFrom(null);
   };
   const moveWeekBy = (days: number): void =>
@@ -230,7 +278,24 @@ function ShopHoursEditor(
     moveWeek(shopWeekStart(date), date);
     bar.current?.scrollIntoView({ block: "nearest" });
   };
+  const discard = (): void => {
+    setDraft(null);
+    setRosterDraft(NO_ROSTER_CHANGE);
+    setSelected(null);
+  };
   const browserZone = browserTimeZone();
+  const rosterValid = rosterDraftValid(rosterDraft);
+  const savable = (hoursChanged || rosterChanged) && rosterValid;
+  const dayShift =
+    dayShown === null || selected === null || roster === null
+      ? null
+      : (roster.shifts.find(
+          (shift) => shift.personId === selected && shift.date === dayShown,
+        ) ?? null);
+  const shiftPerson =
+    dayShift === null
+      ? null
+      : (roster?.people.find((person) => person.personId === selected) ?? null);
 
   return (
     <div className="shop-hours">
@@ -242,7 +307,7 @@ function ShopHoursEditor(
             aria-label={messages.backToWeek}
             onClick={() => {
               setCameFrom(dayShown);
-              setDayShown(null);
+              showDay(null);
             }}
           >
             <ChevronLeft size={16} aria-hidden="true" />
@@ -284,22 +349,29 @@ function ShopHoursEditor(
           <OpenStatus hours={view.hours} now={now} />
         )}
         <span className="shop-hours-actions">
-          {draft !== null ? (
-            <Button variant="link" onClick={() => setDraft(null)}>
+          {draft !== null || rosterChanged ? (
+            <Button variant="link" onClick={discard}>
               {messages.discard}
             </Button>
           ) : null}
           <Button
             variant="primary"
             disabled={!savable || saving.kind === "running"}
-            onClick={() =>
-              void save.run(SAVE, hours).then((outcome) => {
+            onClick={() => {
+              const input: PageSave = {
+                hours: hoursChanged ? hours : null,
+                roster: rosterChanged ? rosterSaveOf(rosterDraft) : null,
+              };
+              void save.run(SAVE, input).then((outcome) => {
                 if (outcome.kind !== "done") return;
-                setDraft(null);
+                if (input.hours !== null) {
+                  setDraft(null);
+                  setOrderPageFailed(outcome.value?.orderPage === "failed");
+                }
+                if (input.roster !== null) setRosterDraft(NO_ROSTER_CHANGE);
                 setNotice(messages.saved);
-                setOrderPageFailed(outcome.value.orderPage === "failed");
-              })
-            }
+              });
+            }}
           >
             {saving.kind === "running" ? messages.saving : messages.save}
           </Button>
@@ -309,9 +381,17 @@ function ShopHoursEditor(
       {view.hours === null ? (
         <p className="shop-hours-note">{messages.notSaved}</p>
       ) : null}
+      {rosterValid ? null : (
+        <p className="shop-hours-note">{messages.nameMissing}</p>
+      )}
       {saving.kind === "failed" ? (
         <p className="shop-hours-refusal" role="alert">
           {saveRefusal(messages, saving.error)}
+        </p>
+      ) : null}
+      {rosterRead.kind === "failed" ? (
+        <p className="shop-hours-refusal" role="alert">
+          {messages.rosterReadFailed}
         </p>
       ) : null}
       {orderPageFailed ? (
@@ -328,19 +408,45 @@ function ShopHoursEditor(
         {dayShown === null ? (
           <WeekLines
             hours={hours}
+            line={line}
             dates={dates}
             today={today}
             nowMinute={nowMinute}
+            roster={roster}
+            gaps={gaps}
             focusDate={cameFrom}
-            showDay={setDayShown}
+            showDay={showDay}
           />
         ) : (
           <DayLine
             hours={hours}
+            line={line}
             dates={dates}
             date={dayShown}
             nowMinute={dayShown === today ? nowMinute : null}
-            showDay={setDayShown}
+            roster={roster}
+            gaps={gaps.filter((gap) => gap.date === dayShown)}
+            selected={dayShift === null ? null : selected}
+            showDay={showDay}
+            select={setSelected}
+            add={(personId) => {
+              const day = shopHoursOn(hours, dayShown);
+              editRoster((current, read) =>
+                changeShift(
+                  current,
+                  read,
+                  personId,
+                  dayShown,
+                  day.closed
+                    ? CLOSED_DAY_SHIFT
+                    : {
+                        startsAtMinute: day.opensAtMinute,
+                        endsAtMinute: day.closesAtMinute,
+                      },
+                ),
+              );
+              setSelected(personId);
+            }}
           />
         )}
         <p className="shop-hours-hint">
@@ -357,20 +463,90 @@ function ShopHoursEditor(
         </p>
         {dayShown === null ? null : (
           <div className="shop-hours-editor">
-            <DayEditor
-              key={dayShown}
-              hours={hours}
-              date={dayShown}
-              change={(scope, change) =>
-                edit(changeDay(hours, dayShown, scope, change))
-              }
-              copy={(weekdays) =>
-                edit(copyDayToWeekdays(hours, dayShown, weekdays))
-              }
-            />
+            {dayShift !== null && shiftPerson !== null ? (
+              <ShiftEditor
+                key={`${dayShown}-${shiftPerson.personId}`}
+                person={shiftPerson}
+                date={dayShown}
+                shift={dayShift}
+                change={(shift) =>
+                  editRoster((current, read) =>
+                    changeShift(
+                      current,
+                      read,
+                      shiftPerson.personId,
+                      dayShown,
+                      shift,
+                    ),
+                  )
+                }
+                remove={() => {
+                  editRoster((current, read) =>
+                    changeShift(
+                      current,
+                      read,
+                      shiftPerson.personId,
+                      dayShown,
+                      null,
+                    ),
+                  );
+                  setSelected(null);
+                }}
+              />
+            ) : (
+              <DayEditor
+                key={dayShown}
+                hours={hours}
+                date={dayShown}
+                change={(scope, change) =>
+                  edit(changeDay(hours, dayShown, scope, change))
+                }
+                copy={(weekdays) =>
+                  edit(copyDayToWeekdays(hours, dayShown, weekdays))
+                }
+              />
+            )}
           </div>
         )}
+        {roster === null ? null : (
+          <RosterSummary
+            roster={roster}
+            gaps={
+              dayShown === null
+                ? gaps
+                : gaps.filter((gap) => gap.date === dayShown)
+            }
+            open={(dayShown === null ? dates : [dayShown]).some(
+              (date) => !shopHoursOn(hours, date).closed,
+            )}
+            copyLastWeek={() => editRoster(copyLastWeek)}
+          />
+        )}
       </section>
+
+      {roster === null ? null : (
+        <StaffCard
+          people={roster.people.filter((person) => !person.archived)}
+          change={(person, name, role) =>
+            editRoster((current, read) =>
+              changePerson(current, read, person.personId, {
+                name,
+                role,
+                archived: false,
+              }),
+            )
+          }
+          archive={(person) => {
+            editRoster((current, read) =>
+              archivePerson(current, read, person, today),
+            );
+            if (person.personId === selected) setSelected(null);
+          }}
+          add={(name, role) =>
+            editRoster((current) => addPerson(current, name, role))
+          }
+        />
+      )}
 
       <SpecialDays
         hours={hours}
@@ -411,39 +587,44 @@ function OpenStatus(
 }
 
 /**
- * The time line that the days of a week share: where a minute is on it, a
- * label on each even hour, and the count of hours for the hour lines.
+ * The hours of the roster in the week, **Copy last week** when the week has
+ * no shift and the week before has one, the gap notes and the legend.
  */
-function timeLine(hours: ShopHours, dates: readonly string[]) {
-  const axis = weekAxis(hours, dates);
-  const share = (minute: number): string =>
-    `${((Math.min(axis.to, Math.max(axis.from, minute)) - axis.from) / (axis.to - axis.from)) * 100}%`;
-  const ticks: number[] = [];
-  for (let minute = axis.from + 60; minute < axis.to; minute += 60)
-    if (minute % 120 === 0) ticks.push(minute);
-  return {
-    share,
-    /** True for a minute that the line shows. */
-    shows: (minute: number): boolean =>
-      minute >= axis.from && minute <= axis.to,
-    ticks,
-    hourLines: {
-      "--shop-hours-lines": (axis.to - axis.from) / 60,
-    } as React.CSSProperties,
-  };
-}
-
-type TimeLine = ReturnType<typeof timeLine>;
-
-function Ticks(props: Readonly<{ line: TimeLine }>): React.ReactNode {
+function RosterSummary(
+  props: Readonly<{
+    roster: ShownRoster;
+    gaps: readonly RosterGap[];
+    open: boolean;
+    copyLastWeek: () => void;
+  }>,
+): React.ReactNode {
+  const messages = useMessages(SHOP_HOURS_MESSAGES);
+  const { roster } = props;
+  const active = new Set(
+    roster.people
+      .filter((person) => !person.archived)
+      .map((person) => person.personId),
+  );
+  const canCopy =
+    roster.shifts.length === 0 &&
+    roster.previousWeek.some((shift) => active.has(shift.personId));
   return (
-    <span className="shop-hours-ticks" aria-hidden="true">
-      {props.line.ticks.map((minute) => (
-        <span key={minute} style={{ left: props.line.share(minute) }}>
-          {shopMinuteText(minute)}
+    <>
+      <p className="shop-hours-summary">
+        <span>
+          {messages.weekTotal(
+            amountText(messages, rosterMinutes(roster.shifts)),
+          )}
         </span>
-      ))}
-    </span>
+        {canCopy ? (
+          <Button variant="secondary" onClick={props.copyLastWeek}>
+            {messages.copyLastWeek}
+          </Button>
+        ) : null}
+      </p>
+      <GapNotes gaps={props.gaps} open={props.open} />
+      <RosterLegend />
+    </>
   );
 }
 
@@ -454,6 +635,8 @@ function Band(
     day: ShopDay;
     /** The minute of now, on the line of today; null on each other line. */
     nowMinute: number | null;
+    /** The times of the day when the shop is open and nobody works. */
+    gaps: readonly RosterGap[];
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
@@ -467,15 +650,16 @@ function Band(
         style={
           day.closed
             ? undefined
-            : {
-                left: line.share(day.opensAtMinute),
-                right: `calc(100% - ${line.share(day.closesAtMinute)})`,
-              }
+            : line.place({
+                startsAtMinute: day.opensAtMinute,
+                endsAtMinute: day.closesAtMinute,
+              })
         }
       >
         <span>{hoursText(messages, day)}</span>
         {tag === null ? null : <span className="shop-hours-tag">{tag}</span>}
       </span>
+      <GapMarks line={line} gaps={props.gaps} />
       {nowMinute !== null && line.shows(nowMinute) ? (
         <span
           className="shop-hours-now"
@@ -490,16 +674,20 @@ function Band(
 function WeekLines(
   props: Readonly<{
     hours: ShopHours;
+    line: TimeLine;
     dates: readonly string[];
     today: string;
     nowMinute: number;
+    /** Null for a person who does not read the roster. */
+    roster: ShownRoster | null;
+    gaps: readonly RosterGap[];
     /** The line that takes the focus when the week shows again. */
     focusDate: string | null;
     showDay: (date: string) => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const line = timeLine(props.hours, props.dates);
+  const { line, roster } = props;
   return (
     <div className="shop-hours-scroll">
       <div className="shop-hours-week" role="group" aria-label={messages.week}>
@@ -510,6 +698,10 @@ function WeekLines(
         </span>
         {props.dates.map((date) => {
           const day = shopHoursOn(props.hours, date);
+          const people =
+            roster === null
+              ? null
+              : roster.shifts.filter((shift) => shift.date === date).length;
           return (
             <button
               key={date}
@@ -517,21 +709,38 @@ function WeekLines(
               className="shop-hours-line shop-hours-day"
               data-today={date === props.today ? "true" : undefined}
               autoFocus={date === props.focusDate}
-              aria-label={messages.hoursOf(
-                longDay(messages, date),
-                hoursText(messages, day),
-              )}
+              aria-label={
+                people === null
+                  ? messages.hoursOf(
+                      longDay(messages, date),
+                      hoursText(messages, day),
+                    )
+                  : messages.dayLine(
+                      longDay(messages, date),
+                      hoursText(messages, day),
+                      messages.people(people),
+                    )
+              }
               onClick={() => props.showDay(date)}
             >
               <span className="shop-hours-day-name">
-                {dateText(messages, date, { weekday: "short", day: "numeric" })}
+                {shortDay(messages, date)}
               </span>
               <Band
                 line={line}
                 day={day}
                 nowMinute={date === props.today ? props.nowMinute : null}
+                gaps={props.gaps.filter((gap) => gap.date === date)}
               />
-              <ChevronRight size={16} aria-hidden="true" />
+              <span className="shop-hours-count">
+                {people === null ? null : (
+                  <>
+                    <UserRound size={14} aria-hidden="true" />
+                    {messages.peopleShort(people)}
+                  </>
+                )}
+                <ChevronRight size={16} aria-hidden="true" />
+              </span>
             </button>
           );
         })}
@@ -543,30 +752,39 @@ function WeekLines(
 function DayLine(
   props: Readonly<{
     hours: ShopHours;
+    line: TimeLine;
     dates: readonly string[];
     date: string;
     nowMinute: number | null;
+    roster: ShownRoster | null;
+    /** The gaps of this date. */
+    gaps: readonly RosterGap[];
+    /** The person whose shift is in the editor; null for the shop hours. */
+    selected: string | null;
     showDay: (date: string) => void;
+    select: (personId: string | null) => void;
+    add: (personId: string) => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const line = timeLine(props.hours, props.dates);
+  const { line, roster, date } = props;
+  const day = shopHoursOn(props.hours, date);
+  const shifts: readonly StaffShift[] =
+    roster === null ? [] : roster.shifts.filter((shift) => shift.date === date);
   return (
     <>
       <div className="shop-hours-days" role="group" aria-label={messages.day}>
-        {props.dates.map((date) => (
+        {props.dates.map((each) => (
           <button
-            key={date}
+            key={each}
             type="button"
-            aria-pressed={date === props.date}
-            aria-label={messages.showDay(longDay(messages, date))}
-            onClick={() => props.showDay(date)}
+            aria-pressed={each === date}
+            aria-label={messages.showDay(longDay(messages, each))}
+            onClick={() => props.showDay(each)}
           >
-            <span>
-              {dateText(messages, date, { weekday: "short", day: "numeric" })}
-            </span>
+            <span>{shortDay(messages, each)}</span>
             <span className="shop-hours-small">
-              {hoursText(messages, shopHoursOn(props.hours, date))}
+              {hoursText(messages, shopHoursOn(props.hours, each))}
             </span>
           </button>
         ))}
@@ -576,57 +794,46 @@ function DayLine(
           <span className="shop-hours-line" aria-hidden="true">
             <span />
             <Ticks line={line} />
-            <span />
+            <span className="shop-hours-amount">
+              {roster === null ? null : messages.workHours}
+            </span>
           </span>
-          <span className="shop-hours-line shop-hours-one-day">
+          <button
+            type="button"
+            className="shop-hours-line shop-hours-one-day"
+            aria-pressed={props.selected === null}
+            aria-label={messages.editTitle(longDay(messages, date))}
+            onClick={() => props.select(null)}
+          >
             <span className="shop-hours-day-name">{messages.shopOpen}</span>
             <Band
               line={line}
-              day={shopHoursOn(props.hours, props.date)}
+              day={day}
               nowMinute={props.nowMinute}
+              gaps={props.gaps}
             />
             <span />
-          </span>
+          </button>
+          {roster === null ? null : (
+            <RosterLanes
+              line={line}
+              date={date}
+              day={day}
+              people={roster.people.filter(
+                (person) =>
+                  !person.archived ||
+                  shifts.some((shift) => shift.personId === person.personId),
+              )}
+              shifts={shifts}
+              gaps={props.gaps}
+              selected={props.selected}
+              select={props.select}
+              add={props.add}
+            />
+          )}
         </div>
       </div>
     </>
-  );
-}
-
-/** A time with a button for 30 minutes earlier and one for 30 minutes later. */
-function TimeStepper(
-  props: Readonly<{
-    label: string;
-    minute: number;
-    min: number;
-    max: number;
-    set: (minute: number) => void;
-  }>,
-): React.ReactNode {
-  const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const earlier = props.minute - STEP_MINUTES;
-  const later = props.minute + STEP_MINUTES;
-  return (
-    <span className="shop-hours-stepper" role="group" aria-label={props.label}>
-      <span className="shop-hours-note">{props.label}</span>
-      <button
-        type="button"
-        aria-label={messages.earlier(props.label)}
-        disabled={earlier < props.min}
-        onClick={() => props.set(earlier)}
-      >
-        <Minus size={16} aria-hidden="true" />
-      </button>
-      <output aria-live="polite">{shopMinuteText(props.minute)}</output>
-      <button
-        type="button"
-        aria-label={messages.later(props.label)}
-        disabled={later > props.max}
-        onClick={() => props.set(later)}
-      >
-        <Plus size={16} aria-hidden="true" />
-      </button>
-    </span>
   );
 }
 

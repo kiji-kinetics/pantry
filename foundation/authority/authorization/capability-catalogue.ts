@@ -76,6 +76,8 @@ export const CAPABILITY_KEYS = {
   kitchenScheduleRun: "kitchen.schedule.run",
   shopHoursRead: "organisation.shop_hours.read",
   shopHoursPropose: "organisation.shop_hours.propose",
+  rosterRead: "cafe.roster.read",
+  rosterSave: "cafe.roster.save",
   kitchenScenarioRead: "kitchen.scenario.read",
   kitchenProductWorkflowEdit: "kitchen.product_workflow.edit",
   kitchenScenarioRun: "kitchen.scenario.run",
@@ -554,7 +556,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.shopHoursRead]: {
     label: "Read the shop hours",
     description:
-      "Read when the shop is open, as on the Shop hours page: the week, the special days such as holidays, and if the shop is open now.",
+      "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.",
     category: "agent_operations",
     risk: "read",
     target: "platform",
@@ -567,6 +569,26 @@ const CAPABILITY_SEEDS = {
       "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.",
     category: "agent_operations",
     risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.rosterRead]: {
+    label: "Read the staff roster",
+    description:
+      "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.",
+    category: "agent_operations",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.rosterSave]: {
+    label: "Change a shift",
+    description:
+      "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.",
+    category: "agent_operations",
+    risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",

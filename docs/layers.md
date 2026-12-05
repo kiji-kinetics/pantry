@@ -43,7 +43,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/tenancy/data/shared-rows/`
   - `foundation/tenancy/organisation-access/`
 - Packages: `foundation/tenancy`
-- Tables (20): `app_user`, `control_mutation_receipt`, `control_session`, `onboarding_audit_event`, `onboarding_event`, `organisation`, `organisation_archive_cleanup`, `organisation_archive_tombstone`, `organisation_invitation`, `organisation_logo`, `organisation_onboarding`, `organisation_placement`, `person`, `service_role_grant`, `shop_hours`, `shop_special_day`, `state_object_relocation`, `state_object_restore`, `surface_installation`, `workspace_ai_budget`
+- Tables (18): `app_user`, `control_mutation_receipt`, `control_session`, `onboarding_audit_event`, `onboarding_event`, `organisation`, `organisation_archive_cleanup`, `organisation_archive_tombstone`, `organisation_invitation`, `organisation_logo`, `organisation_onboarding`, `organisation_placement`, `person`, `service_role_grant`, `state_object_relocation`, `state_object_restore`, `surface_installation`, `workspace_ai_budget`
 
 ## foundation/actor-runtime
 
@@ -214,12 +214,13 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 15
+- Folders: 16
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
   - `areas/cafe/server/agent-tools/drafts/`
   - `areas/cafe/server/agent-tools/hours/`
+  - `areas/cafe/server/agent-tools/roster/`
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
@@ -231,7 +232,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/ui/features/shop-hours/`
   - `areas/cafe/ui/features/terminals/`
 - Packages: `areas/cafe`, `packages/cafe-control-api`, `packages/menu-board-crdt`, `packages/menu-draft-crdt`
-- Tables (3): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`
+- Tables (7): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`, `shop_hours`, `shop_special_day`, `staff_person`, `staff_shift`
 - Public files: `areas/cafe/ui/features/menu-boards/board-languages.ts`, `packages/cafe-control-api`
 
 ## areas/cafe/contract

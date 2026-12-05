@@ -19,8 +19,7 @@ import {
   type WorkflowChangeCommand,
 } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
-import { shopHoursSave } from "@kiji-kinetics/area-cafe-contract/server/shop-hours-save";
-import { shopHoursSaveOf } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   parseShopHoursChange,
   type ShopHoursChange,
@@ -1095,7 +1094,7 @@ async function applyClaimedHandBake(
 
 /**
  * Applies one confirmed change of the shop hours (Plan 102) through the save
- * of the Shop hours page, so the order page gets the hours too. The person
+ * of the Hours & roster page, so the order page gets the hours too. The person
  * who asked confirms; an operator may, as on the page.
  */
 async function applyClaimedShopHours(
@@ -1110,26 +1109,10 @@ async function applyClaimedShopHours(
 ): Promise<
   Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
 > {
-  const save = await shopHoursSaveOf(
-    execution.database,
-    organisationId,
-    change,
-    now,
-  );
-  if (!save.ok)
-    return settleClaimedChange(
-      execution,
-      organisationId,
-      stored,
-      { ok: false, error: { code: save.error } },
-      now,
-      scope,
-      boundary,
-    );
-  const saved = await shopHoursSave.use().save({
+  const saved = await shopHours.use().saveChange({
     env,
     scope: execution,
-    save: save.value,
+    change,
     userId: stored.actorUserId,
     now,
   });
@@ -1139,7 +1122,12 @@ async function applyClaimedShopHours(
     stored,
     saved.ok
       ? { ok: true, value: true }
-      : { ok: false, error: { code: "operator_draft_invalid", field: "change" } },
+      : saved.error === "shop_hours_not_set"
+        ? { ok: false, error: { code: saved.error } }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          },
     now,
     scope,
     boundary,

@@ -174,9 +174,9 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     page: "shop-hours",
     segment: "shop-hours",
     navigationLabel: PORTAL_PAGE_LABELS["shop-hours"],
-    title: "Shop hours",
+    title: "Hours & roster",
     description:
-      "Set when the shop is open, with the holidays and other special days.",
+      "Set when the shop is open, with the holidays and other special days, and who works at which hours.",
     titleOnly: true,
     group: "cafe",
     resource: { kind: "none" },
@@ -512,7 +512,7 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
         },
         {
           id: "hours",
-          label: "Shop hours",
+          label: "Hours & roster",
           icon: "shop-hours",
           pages: ["shop-hours"],
         },

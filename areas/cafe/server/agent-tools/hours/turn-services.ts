@@ -4,7 +4,6 @@ import {
   shopLocalTime,
   shopMinuteText,
   shopOpenState,
-  type ShopDay,
   type ShopHoursChange,
 } from "@kiji-kinetics/control-api";
 import {
@@ -13,32 +12,20 @@ import {
 } from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  readShopHoursAt,
-  readShopHoursFrom,
-} from "@kiji-kinetics/tenancy/data/shop-hours";
+import { readShopHoursAt, readShopHoursFrom } from "../../data/shop-hours";
 import {
   withToolContext,
   type SessionToolContext,
 } from "@kiji-kinetics/agent/agent-tools/context";
 import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import { hoursText, WEEKDAYS } from "./clock-text";
 import {
   ShopHoursRequestError,
   type HoursToolServices,
   type ShopHoursReadRequest,
   type ShopHoursToolRead,
 } from "./services";
-
-const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-] as const;
 
 /** What a turn gets for the shop hours tools (Plan 102). */
 export function hoursToolServices(
@@ -55,16 +42,8 @@ export function hoursToolServices(
   };
 }
 
-function hoursText(
-  day: Pick<ShopDay, "closed" | "opensAtMinute" | "closesAtMinute">,
-): string {
-  return day.closed
-    ? "closed"
-    : `${shopMinuteText(day.opensAtMinute)}–${shopMinuteText(day.closesAtMinute)}`;
-}
-
 /**
- * The shop hours for the agent: what the Shop hours page shows. Every member
+ * The shop hours for the agent: what the Hours & roster page shows. Every member
  * may read them, under the record's source label.
  */
 function readShopHoursForEmbeddedHarness(

@@ -4,7 +4,7 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 
 /** The shop hours as the agent reads them (Plan 102). */
 export type ShopHoursToolRead = Readonly<{
-  /** False until a person saves the hours on the Shop hours page. */
+  /** False until a person saves the hours on the Hours & roster page. */
   set: boolean;
   timeZone: string | null;
   openNow: boolean | null;

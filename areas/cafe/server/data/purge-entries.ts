@@ -20,4 +20,29 @@ export const CAFE_PURGE_ENTRIES = [
     action: "erase",
     statement: "DELETE FROM cafe_terminal_assignment",
   },
+  {
+    order: 362,
+    table: "shop_hours",
+    action: "erase",
+    statement: "DELETE FROM shop_hours",
+  },
+  {
+    order: 364,
+    table: "shop_special_day",
+    action: "erase",
+    statement: "DELETE FROM shop_special_day",
+  },
+  // A shift refers to its person, so the shifts go first.
+  {
+    order: 366,
+    table: "staff_shift",
+    action: "erase",
+    statement: "DELETE FROM staff_shift",
+  },
+  {
+    order: 368,
+    table: "staff_person",
+    action: "erase",
+    statement: "DELETE FROM staff_person",
+  },
 ] as const satisfies readonly PurgeCatalogueEntry[];

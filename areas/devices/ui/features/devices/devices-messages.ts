@@ -233,7 +233,7 @@ export const DEVICES_MESSAGES = defineMessages({
         `This action needs the ${need} role. You have the ${have} role. Ask an owner of this workspace to change your role in ${settings}.`,
     },
     alerts: {
-      lead: "A gateway with no task reaches Slack only while the shop is open, after the delay. The Shop hours page sets the opening hours. A lost connection or a fault during a task reaches Slack at once.",
+      lead: "A gateway with no task reaches Slack only while the shop is open, after the delay. The Hours & roster page sets the opening hours. A lost connection or a fault during a task reaches Slack at once.",
       delay: "Delay in minutes",
       saveFailed: "The delay did not save.",
     },
@@ -597,7 +597,7 @@ export const DEVICES_MESSAGES = defineMessages({
         `この操作には「${need}」の役割が必要です。現在の役割は「${have}」です。このワークスペースのオーナーに、${settings}で役割を変更するよう依頼してください。`,
     },
     alerts: {
-      lead: "タスクのないゲートウェイの通知は、営業時間中に、待ち時間の後でだけ Slack に届きます。営業時間は「営業時間」ページで設定します。タスク中の接続切れや故障は、すぐに Slack に届きます。",
+      lead: "タスクのないゲートウェイの通知は、営業時間中に、待ち時間の後でだけ Slack に届きます。営業時間は「営業時間とシフト」ページで設定します。タスク中の接続切れや故障は、すぐに Slack に届きます。",
       delay: "待ち時間（分）",
       saveFailed: "待ち時間を保存できませんでした。",
     },

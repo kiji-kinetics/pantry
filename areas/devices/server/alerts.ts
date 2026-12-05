@@ -13,7 +13,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/operations-destination";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { readShopHoursAt } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   deviceAlertNoticeDeliveryId,
@@ -65,7 +65,7 @@ export async function readDeviceAlertTimes(
 ): Promise<DeviceAlertTimes> {
   return {
     setting: await readDeviceAlertSetting(db, organisationId),
-    hours: await readShopHoursAt(db, organisationId, now),
+    hours: await shopHours.use().readAt(db, organisationId, now),
   };
 }
 

@@ -1,7 +1,7 @@
 import type {
-  ShopHoursSaveInput,
+  ShopHoursChangeInput,
   ShopHoursSaved,
-} from "@kiji-kinetics/area-cafe-contract/server/shop-hours-save";
+} from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
@@ -9,8 +9,15 @@ import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/conne
 import type { ShopHours, ShopHoursOrderPage } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { saveShopHours } from "@kiji-kinetics/tenancy/data/shop-hours";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { saveShopHours, shopHoursSaveOf } from "./data/shop-hours";
+
+/** One save of the shop hours, as `PUT …/shop-hours` makes it. */
+type ShopHoursSaveInput = Omit<ShopHoursChangeInput, "change"> &
+  Readonly<{
+    /** The body of the save: `ShopHoursSave` of `@kiji-kinetics/control-api`. */
+    save: unknown;
+  }>;
 
 /**
  * Saves the shop hours of an Organisation, then sends them to its shop in
@@ -42,6 +49,25 @@ export async function saveShopHoursWithOrderPage(
       ),
     },
   };
+}
+
+/**
+ * Saves one change of the hours, as a confirmed card of the agent does: the
+ * stored hours with the change, through the save of the page.
+ */
+export async function saveShopHoursChange(
+  input: ShopHoursChangeInput,
+): Promise<
+  Result<ShopHoursSaved, "shop_hours_invalid" | "shop_hours_not_set">
+> {
+  const save = await shopHoursSaveOf(
+    input.scope.database,
+    input.scope.organisationId,
+    input.change,
+    input.now,
+  );
+  if (!save.ok) return save;
+  return saveShopHoursWithOrderPage({ ...input, save: save.value });
 }
 
 async function sendToOrderPage(

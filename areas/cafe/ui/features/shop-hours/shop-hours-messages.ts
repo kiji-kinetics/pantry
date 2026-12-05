@@ -1,6 +1,6 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-/** The text of the Shop hours page (Plan 102), in English and Japanese. */
+/** The text of the Hours & roster page (Plan 102), in English and Japanese. */
 export const SHOP_HOURS_MESSAGES = defineMessages({
   en: {
     locale: "en-GB",
@@ -47,12 +47,12 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     save: "Save",
     saving: "Saving…",
     discard: "Discard changes",
-    saved: "The hours are saved.",
+    saved: "The changes are saved.",
     orderPageFailed:
       "The hours are saved, but the QR order page did not get them. Save again to send them.",
     saveFailed: "The hours did not save. Try again.",
     saveRefused:
-      "Only an operator, an admin or an owner can change the shop hours.",
+      "Only an operator, an admin or an owner can change the shop hours and the roster.",
     readFailed: "The shop hours could not be read.",
     loading: "Reading the shop hours…",
     notSaved:
@@ -66,6 +66,48 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     noComingDays: "No special day is planned.",
     usedBy:
       "A special day changes the hours of one date only. The QR order page shows the same hours, and a gateway that goes offline while the shop is closed sends no alert.",
+    dayLine: (day: string, hours: string, people: string) =>
+      `${day}. Shop hours: ${hours}. ${people}.`,
+    people: (count: number) =>
+      count === 1 ? "1 person works" : `${count} people work`,
+    peopleShort: (count: number) => `${count}`,
+    amount: (hours: string) => `${hours} h`,
+    workHours: "Hours",
+    weekTotal: (hours: string) => `The roster has ${hours} this week.`,
+    copyLastWeek: "Copy last week",
+    rosterLoading: "Reading the roster…",
+    rosterReadFailed: "The roster could not be read.",
+    rosterChanged:
+      "Another person or Sous Chef changed the roster after you read it. Nothing was saved. Select Discard changes, then make your change again.",
+    nameMissing: "Each person needs a name before you save.",
+    addShift: "Add a shift",
+    addShiftFor: (name: string, day: string) =>
+      `Add a shift for ${name} on ${day}`,
+    shiftOf: (name: string, day: string, span: string) =>
+      `${name} on ${day}: ${span}`,
+    shiftTitle: (name: string, day: string) => `${name}, ${day}`,
+    starts: "Starts",
+    ends: "Ends",
+    removeShift: "Remove shift",
+    archivedPerson: "Archived",
+    legendOpen: "Shop open",
+    legendShift: "A shift",
+    legendGap: "Open, and nobody works",
+    gapNote: (day: string, from: string, to: string) =>
+      `${day}, ${from} to ${to}: the shop is open and nobody works.`,
+    noGap: "A person works in each half hour that the shop is open.",
+    staff: "Staff",
+    staffHint:
+      "A person on this list is not a member: most staff have no Portal account. Archive takes a person off the list, and removes their shifts from today on.",
+    noStaff: "Nobody is on the staff list yet. Add the first person.",
+    name: "Name",
+    role: "Role",
+    nameOf: (name: string) => `Name of ${name}`,
+    roleOf: (name: string) => `Role of ${name}`,
+    roleExample: "Baker",
+    addPerson: "Add a person",
+    archive: "Archive",
+    archiveName: (name: string) => `Archive ${name}`,
   },
   ja: {
     locale: "ja-JP",
@@ -112,12 +154,12 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     save: "保存",
     saving: "保存中…",
     discard: "変更を取り消す",
-    saved: "営業時間を保存しました。",
+    saved: "変更を保存しました。",
     orderPageFailed:
       "営業時間は保存しましたが、QR注文ページに送れませんでした。もう一度保存すると送ります。",
     saveFailed: "営業時間を保存できませんでした。もう一度お試しください。",
     saveRefused:
-      "営業時間を変更できるのは、オペレーター、管理者、オーナーだけです。",
+      "営業時間とシフトを変更できるのは、オペレーター、管理者、オーナーだけです。",
     readFailed: "営業時間を読み込めませんでした。",
     loading: "営業時間を読み込んでいます…",
     notSaved:
@@ -131,5 +173,43 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     noComingDays: "予定された特別な日はありません。",
     usedBy:
       "特別な日は、その日付の営業時間だけを変えます。QR注文ページにも同じ営業時間が表示されます。休業中にオフラインになったゲートウェイは通知を送りません。",
+    dayLine: (day, hours, people) => `${day}。営業時間：${hours}。${people}。`,
+    people: (count) => `${count}人が勤務`,
+    peopleShort: (count) => `${count}人`,
+    amount: (hours) => `${hours}時間`,
+    workHours: "勤務時間",
+    weekTotal: (hours) => `今週のシフトは合計${hours}です。`,
+    copyLastWeek: "先週のシフトをコピー",
+    rosterLoading: "シフトを読み込んでいます…",
+    rosterReadFailed: "シフトを読み込めませんでした。",
+    rosterChanged:
+      "読み込んだあとに、ほかの人かスーシェフがシフトを変更しました。何も保存していません。「変更を取り消す」を選び、もう一度変更してください。",
+    nameMissing: "保存する前に、各スタッフの名前を入力してください。",
+    addShift: "シフトを追加",
+    addShiftFor: (name, day) => `${day}に${name}のシフトを追加`,
+    shiftOf: (name, day, span) => `${day}の${name}：${span}`,
+    shiftTitle: (name, day) => `${name}、${day}`,
+    starts: "開始",
+    ends: "終了",
+    removeShift: "シフトを削除",
+    archivedPerson: "アーカイブ済み",
+    legendOpen: "営業",
+    legendShift: "シフト",
+    legendGap: "営業中で、誰も勤務していない",
+    gapNote: (day, from, to) =>
+      `${day}、${from}〜${to}：営業中ですが、誰も勤務していません。`,
+    noGap: "営業中の30分ごとに、誰かが勤務しています。",
+    staff: "スタッフ",
+    staffHint:
+      "このリストの人はメンバーではありません。ほとんどのスタッフはポータルのアカウントを持ちません。アーカイブすると、その人はリストから外れ、今日以降のシフトも削除されます。",
+    noStaff: "スタッフのリストはまだ空です。最初の人を追加してください。",
+    name: "名前",
+    role: "役割",
+    nameOf: (name) => `${name}の名前`,
+    roleOf: (name) => `${name}の役割`,
+    roleExample: "製造",
+    addPerson: "スタッフを追加",
+    archive: "アーカイブ",
+    archiveName: (name) => `${name}をアーカイブ`,
   },
 });

@@ -256,7 +256,7 @@ The kernel is `foundation/authority/policy/information-flow/`, in the module
 - **Source label kinds** (`createCurrentSourceFlowLabel`): `ingress`, `native_chat`,
   `integration_resource`, `integration_metadata`, `supplier_payouts`,
   `saved_bakery_run`, `device_fleet`, `recipe_workflow`, `bake_board`, `jev_settings`,
-  `shop_hours`.
+  `shop_hours` and `staff_roster`.
 - **Evidence source kinds** (`FlowSource`): `case_entry`, `integration_resource`,
   `organisation_record`, `case_context_collection_evidence`, `project` and
   `chat_conversation`.

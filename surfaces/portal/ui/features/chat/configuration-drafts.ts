@@ -51,7 +51,7 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "Only an operator, an admin or the owner records a bake. Nothing changed.",
       requesterOnly: "Only the person who asked can confirm this change.",
       shopHoursNotSet:
-        "The shop has no saved hours yet. Set the week on the Shop hours page first.",
+        "The shop has no saved hours yet. Set the week on the Hours & roster page first.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
   },
@@ -94,7 +94,7 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "焼成を記録できるのは、オペレーター、管理者、オーナーだけです。何も変わっていません。",
       requesterOnly: "この変更を確認できるのは、依頼した本人だけです。",
       shopHoursNotSet:
-        "お店の営業時間がまだ保存されていません。先に「営業時間」ページで1週間の時間を設定してください。",
+        "お店の営業時間がまだ保存されていません。先に「営業時間とシフト」ページで1週間の時間を設定してください。",
       failed:
         "Pantry はこの変更を行えませんでした。何も変わっていません。もう一度お試しください。",
     },

@@ -8,7 +8,7 @@ import {
 } from "@kiji-kinetics/control-api";
 
 /**
- * The changes of the Shop hours page before a save. A change of one date is
+ * The changes of the shop hours on the Hours & roster page before a save. A change of one date is
  * a special day; a change of each weekday changes the week and removes the
  * special day of that date.
  */
@@ -157,20 +157,33 @@ export function specialDayRuns(
 }
 
 /**
- * The span of the Day view's time line, in whole hours: one hour before the
- * earliest opening of the week to one hour after the latest closing. A week
- * that is closed on each day shows 07:00 to 22:00.
+ * The span of the time lines of a week, in whole hours: one hour before the
+ * earliest opening or shift of the week to one hour after the latest closing
+ * or shift. A week that is closed on each day and has no shift shows 07:00 to
+ * 22:00.
  */
 export function weekAxis(
   hours: ShopHours,
   dates: readonly string[],
+  shifts: readonly Readonly<{
+    startsAtMinute: number;
+    endsAtMinute: number;
+  }>[],
 ): Readonly<{ from: number; to: number }> {
   const open = dates
     .map((date) => shopHoursOn(hours, date))
     .filter((day) => !day.closed);
-  if (open.length === 0) return { from: 7 * 60, to: 22 * 60 };
-  const opens = Math.min(...open.map((day) => day.opensAtMinute));
-  const closes = Math.max(...open.map((day) => day.closesAtMinute));
+  const starts = [
+    ...open.map((day) => day.opensAtMinute),
+    ...shifts.map((shift) => shift.startsAtMinute),
+  ];
+  const ends = [
+    ...open.map((day) => day.closesAtMinute),
+    ...shifts.map((shift) => shift.endsAtMinute),
+  ];
+  if (starts.length === 0) return { from: 7 * 60, to: 22 * 60 };
+  const opens = Math.min(...starts);
+  const closes = Math.max(...ends);
   return {
     from: Math.max(0, Math.floor(opens / 60) * 60 - 60),
     to: Math.min(24 * 60, Math.ceil(closes / 60) * 60 + 60),

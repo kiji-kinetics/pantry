@@ -166,6 +166,7 @@ export * from "./order-queue.ts";
 export * from "./sales-timeline.ts";
 export * from "./shop-hours.ts";
 export * from "./shop-hours-change.ts";
+export * from "./staff-roster.ts";
 export * from "./counter-register.ts";
 export * from "./counter-receipt.ts";
 export * from "./google-profile.ts";

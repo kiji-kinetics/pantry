@@ -42,6 +42,8 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.kitchenScheduleRun,
   CAPABILITY_KEYS.shopHoursRead,
   CAPABILITY_KEYS.shopHoursPropose,
+  CAPABILITY_KEYS.rosterRead,
+  CAPABILITY_KEYS.rosterSave,
   CAPABILITY_KEYS.kitchenScenarioRead,
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioRun,

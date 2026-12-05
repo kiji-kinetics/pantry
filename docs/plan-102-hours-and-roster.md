@@ -1,8 +1,10 @@
 # Plan 102 — Hours and roster
 
-Status: proposed on 4 December 2026. Nothing is built. The file paths are those of
-`origin/dev` `794db858e`. The first version of this plan was a "staff hours" view:
-the people that each half hour needs. The owner rejected its mock on the same day,
+Status: proposed on 4 December 2026. Phase 1 (shop hours) is live since 5
+December 2026. Phase 2 (the roster) is built on the branch `plan-102` on 6 December
+2026, and it is not released. The file paths of the design are those of `origin/dev`
+`794db858e`; the phase paragraphs give the built paths. The first version of this
+plan was a "staff hours" view: the people that each half hour needs. The owner rejected its mock on the same day,
 because it did not show the two things that matter. That view is now phase 4.
 The owner accepted the mock of the page below on the same day: a Week view and a Day
 view.
@@ -85,15 +87,15 @@ in Japanese (Plan 101).
 
 ### Records
 
-Regional D1, with one patch script,
-`workers/platform/scripts/plan-102-hours-and-roster-d1-patch.sql`:
+Regional D1, with one patch script for each phase in `workers/platform/scripts/`:
+`plan-102-shop-hours-d1-patch.sql` and `plan-102-roster-d1-patch.sql`.
 
-| Record             | Fields                                                               | Owner        |
-| ------------------ | -------------------------------------------------------------------- | ------------ |
-| `shop_hours`       | Organisation, weekday, `opens_at_minute`, `closes_at_minute`, closed | Organisation |
-| `shop_special_day` | Organisation, date, the same hours, closed, reason                   | Organisation |
-| `staff_person`     | Organisation, name, role, optional member, optional hourly wage      | Café         |
-| `staff_shift`      | Person, date, `starts_at_minute`, `ends_at_minute`                   | Café         |
+| Record             | Fields                                                               | Owner |
+| ------------------ | -------------------------------------------------------------------- | ----- |
+| `shop_hours`       | Organisation, weekday, `opens_at_minute`, `closes_at_minute`, closed | Café  |
+| `shop_special_day` | Organisation, date, the same hours, closed, reason                   | Café  |
+| `staff_person`     | Organisation, name, role, optional member, archived; no wage (D6)    | Café  |
+| `staff_shift`      | Person, date, `starts_at_minute`, `ends_at_minute`                   | Café  |
 
 - `device_alert_setting` loses its two hour columns in the same patch. The device
   alerts read `shop_hours` and `shop_special_day`. The time zone stays one value for
@@ -142,10 +144,11 @@ Each action of the page is also an action of the Portal chat agent.
 | `shop_hours_propose` | Proposes a weekday or a special day on a card | `organisation.shop_hours.propose` |
 | `roster_read`        | The shifts of a week, and each gap            | `cafe.roster.read`                |
 | `roster_shift_set`   | Adds, changes or removes one shift            | `cafe.roster.save`                |
-| `roster_view_open`   | Opens the page at a week                      | `cafe.roster.read`                |
+| `roster_view_open`   | Not built (see phase 2)                       | None                              |
 
 The capabilities go into `capability-catalogue.ts`, with the policy backfill before
-the release. Phase 1 adds the two of the shop hours. An operator or higher saves. A viewer reads the shop hours.
+the release. Phase 1 adds the two of the shop hours, and phase 2 the two of the
+roster. An operator or higher saves. A viewer reads the shop hours.
 
 ### Personal data
 
@@ -188,7 +191,44 @@ its present budget.
    still compares the Google hours with the serving hours of the menu; it should
    compare them with these shop hours.
 2. **Roster.** The staff list, the shifts, the gap notes, **Copy last week** and the
-   roster tools.
+   roster tools. Built on the branch `plan-102` (6 December 2026), not released. The
+   records are `staff_person` and `staff_shift`, with no wage (D6). The routes are
+   `GET /v1/control/organisations/:id/roster?week=<date>` and `PUT …/roster`, for an
+   operator or higher (D5). A viewer gets `organisation_role_insufficient`, and the
+   page shows the shop hours with no staff rows and no error. The page is now
+   **Hours & roster** (営業時間とシフト); its segment stays `shop-hours`. A line of the
+   week marks each gap and counts the people of the day, and the week shows "The
+   roster has N h this week." and **Copy last week**. The day shows one lane for each
+   person, a shift editor with steps of 30 minutes and **Remove shift**, and a line
+   for each gap. The Staff card adds, renames and archives a person. One **Save**
+   saves the roster and the hours. One pure function, `rosterWeekGaps` in
+   `@kiji-kinetics/control-api` (`staff-roster.ts`), finds the gaps for the page, the
+   route and the agent: a time when the shop is open and nobody works, on the hours of
+   the date (a special day too). With no saved hours, it finds no gap. The demo shop
+   has Aiko, Ren, Mei and Sota, and one gap on Friday from 15:00 to 16:00. Decisions
+   of the build:
+   - A save sends each change with its `before` and its `after`. If the stored row is
+     not `before`, the server refuses the whole save (`staff_roster_changed`, 409)
+     and writes nothing. A change that is stored already writes nothing, so the same
+     save two times changes nothing. A version number for the week would refuse a
+     change of one shift because of a change of another shift, so the plan does not
+     use one.
+   - **Save** sends the roster first and the hours second. If the roster is refused,
+     the page saves no hours and says that the roster changed.
+   - `roster_shift_set` is a step of a staff page: it checks the role of the person
+     at the call and writes a receipt, with no card. A shift stays inside the
+     Organisation and reaches no customer. The hours tool asks on a card, because the
+     hours reach the public order page.
+   - `roster_view_open` is not built. `portal_open_page` opens the page already. A
+     week on the page needs a page command (Plan 87), and the agent gives the week
+     with `roster_read`.
+   - The agent does not add, rename or archive a person. A person is personal data,
+     and the Staff card does it in a few clicks.
+   - An archived person keeps the past shifts and loses the shifts from today on.
+     The page lists the people in the order in which they were added, at most 100.
+   - The shop hours module moved from `foundation/tenancy` to the Café area. The
+     device alerts and the configuration drafts reach it through the port
+     `shopHours` (`areas/cafe/contract/server/shop-hours.ts`).
 3. **Google Maps.** The adapter, the update on a save, the receipt and the check for a
    difference. It needs the approval of Google.
 4. **People needed and labor cost.** The old view of this plan, as a help for the

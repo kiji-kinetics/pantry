@@ -151,6 +151,12 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.shopHoursPropose)
         ? ` When the work changes the shop hours of a date or a weekday, ask for ${CAPABILITY_KEYS.shopHoursPropose}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.rosterRead)
+        ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.rosterSave)
+        ? ` When the work adds, changes or removes a shift, ask for ${CAPABILITY_KEYS.rosterSave}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.billingAccountRead)
         ? ` When the work reads the plan, the payment state, the Jev use of the month or the spending limit, ask for ${CAPABILITY_KEYS.billingAccountRead}.`
         : ""),

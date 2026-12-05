@@ -118,8 +118,8 @@ a Square problem.
   Actor alarm goes again after 60 s. A send that fails in a route command (revoke,
   settle) waits for the next alarm of that Actor, at most one day. With no operations
   channel, or when the incident ends first, no card goes.
-- An admin sets the offline delay (**Alert times**). The shop hours come from the Shop
-  hours page (`shop_hours` and `shop_special_day`, Plan 102): a closed day or a special
+- An admin sets the offline delay (**Alert times**). The shop hours come from the Hours
+  & roster page (`shop_hours` and `shop_special_day`, Plan 102): a closed day or a special
   day counts too. With no saved shop hours, all hours are shop hours. Platform errors go
   to `traceWarn`.
 

@@ -111,8 +111,17 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
-      /** The shop hours of the Shop hours page, which every member may read. */
+      /** The shop hours of the Hours & roster page, which every member may read. */
       kind: "shop_hours";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
+      /**
+       * The staff roster of the Hours & roster page: names and shifts of
+       * employees, which an operator, an admin and the owner may read (D5).
+       */
+      kind: "staff_roster";
       db: OrganisationDatabase;
       authority: RequestAuthority;
     }>
@@ -181,6 +190,8 @@ export async function createCurrentSourceFlowLabel(
       return createSavedBakeryRunLabel(input);
     case "billing_account":
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
+    case "staff_roster":
+      return createOrganisationRecordLabel(input, organisationOperatorPolicy);
     case "ingress":
       return createCurrentIngressFlowLabel(input);
     case "integration_resource":
@@ -961,6 +972,7 @@ type OrganisationRecordInput = Variant<
   | "kitchen_floor_layout"
   | "jev_settings"
   | "shop_hours"
+  | "staff_roster"
   | "billing_account"
 >;
 
@@ -994,6 +1006,17 @@ function organisationWorkspacePolicy(policy: FlowPolicyInput): FlowPolicyInput {
       { kind: "organisation_role", role: "admin" },
       { kind: "organisation_role", role: "operator" },
       { kind: "organisation_role", role: "viewer" },
+    ],
+  };
+}
+/** A record of the staff and the admins, such as the staff roster. */
+function organisationOperatorPolicy(policy: FlowPolicyInput): FlowPolicyInput {
+  return {
+    owner: policy.owner,
+    readers: [
+      { kind: "organisation_role", role: "owner" },
+      { kind: "organisation_role", role: "admin" },
+      { kind: "organisation_role", role: "operator" },
     ],
   };
 }

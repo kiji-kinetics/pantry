@@ -123,6 +123,34 @@ export async function readShopHoursAt(
 }
 
 /**
+ * The hours of one week: the week, and the special days from its Monday on.
+ * `week` is a date of the week, or null for this week in the shop. The
+ * roster reads them for the gaps of its dates. `hours` is null until a person
+ * saves the hours.
+ */
+export async function readShopHoursOfWeek(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  week: string | null,
+  now: number,
+): Promise<Readonly<{ weekStart: string; hours: ShopHours | null }>> {
+  const stored = await readWeek(db, organisationId);
+  const weekStart = shopWeekStart(
+    week ?? shopLocalTime(stored?.timeZone ?? "UTC", now).date,
+  );
+  return {
+    weekStart,
+    hours:
+      stored === null
+        ? null
+        : {
+            ...stored,
+            specialDays: await readSpecialDays(db, organisationId, weekStart),
+          },
+  };
+}
+
+/**
  * What the Hours page shows: the hours with the special days from the start
  * of last week. A save replaces the special days from that date on, so an
  * older special day stays as it is.

@@ -7,21 +7,19 @@ import {
 } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import { DATE_PATTERN, minuteOf, TIME_PATTERN } from "./clock-text";
 import { defineHoursTool, type ShopHoursReadRequest } from "./services";
 
-/** The Shop hours page for the Portal chat agent (Plan 102). */
-
-const DATE = "^[0-9]{4}-[0-9]{2}-[0-9]{2}$";
-const TIME = "^([01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$";
+/** The shop hours of the Hours & roster page for the Portal chat agent (Plan 102). */
 
 export const shopHoursRead = defineHoursTool({
   name: "shop_hours_read",
   description:
-    "Read when the shop is open, as the Shop hours page shows it: the time zone, if the shop is open now and its next opening, the hours of each weekday, and the hours of each date from `from` (null for today) for `days` days (1 to 62). " +
+    "Read when the shop is open, as the Hours & roster page shows it: the time zone, if the shop is open now and its next opening, the hours of each weekday, and the hours of each date from `from` (null for today) for `days` days (1 to 62). " +
     "A date with special true has its own hours, such as a holiday, with its reason. set false means that nobody saved the hours yet.",
   input: Type.Object(
     {
-      from: Type.Union([Type.String({ pattern: DATE }), Type.Null()]),
+      from: Type.Union([Type.String({ pattern: DATE_PATTERN }), Type.Null()]),
       days: Type.Integer({ minimum: 1, maximum: 62 }),
     },
     { additionalProperties: false },
@@ -46,7 +44,7 @@ export const shopHoursRead = defineHoursTool({
 export const shopHoursPropose = defineHoursTool({
   name: "shop_hours_propose",
   description:
-    "Propose new shop hours. It changes nothing: the person who asked confirms the exact hours on a card in this chat. Then the Shop hours page, the QR order page and the device alerts use them. " +
+    "Propose new shop hours. It changes nothing: the person who asked confirms the exact hours on a card in this chat. Then the Hours & roster page, the QR order page and the device alerts use them. " +
     "kind date: the hours of one date, such as a holiday (give date and reason, reason can be empty). kind date_cleared: the date is no longer a special day, and its weekday's hours apply (give date). kind weekday: the hours of each week on one weekday, 0 is Monday (give weekday). " +
     "For date and weekday give closed, and opens and closes as HH:MM in the shop's time zone (24:00 is midnight); for a closed day send opens and closes null. Read shop_hours_read first. Only when the person asks.",
   input: Type.Object(
@@ -56,14 +54,14 @@ export const shopHoursPropose = defineHoursTool({
         Type.Literal("date_cleared"),
         Type.Literal("weekday"),
       ]),
-      date: Type.Union([Type.String({ pattern: DATE }), Type.Null()]),
+      date: Type.Union([Type.String({ pattern: DATE_PATTERN }), Type.Null()]),
       weekday: Type.Union([
         Type.Integer({ minimum: 0, maximum: 6 }),
         Type.Null(),
       ]),
       closed: Type.Union([Type.Boolean(), Type.Null()]),
-      opens: Type.Union([Type.String({ pattern: TIME }), Type.Null()]),
-      closes: Type.Union([Type.String({ pattern: TIME }), Type.Null()]),
+      opens: Type.Union([Type.String({ pattern: TIME_PATTERN }), Type.Null()]),
+      closes: Type.Union([Type.String({ pattern: TIME_PATTERN }), Type.Null()]),
       reason: Type.Union([
         Type.Unsafe<string>(textLimit({ type: "string", maxLength: 80 })),
         Type.Null(),
@@ -93,12 +91,6 @@ export const shopHoursPropose = defineHoursTool({
       ? undefined
       : (change) => proposeShopHours(change),
 });
-
-function minuteOf(text: string | null): number | null {
-  if (text === null) return null;
-  const [hours = "", minutes = ""] = text.split(":");
-  return Number(hours) * 60 + Number(minutes);
-}
 
 /** The model's flat fields as a change; `parseShopHoursChange` checks it. */
 function changeOf(

@@ -12,7 +12,7 @@ import {
 /**
  * One change of the shop hours (Plan 102): the hours of one date (a special
  * day), the end of a special day, or the hours of each week on one weekday.
- * The Shop hours page and the agent's card make the same change.
+ * The Hours & roster page and the agent's card make the same change.
  */
 
 const dayHoursSchema = Type.Object(

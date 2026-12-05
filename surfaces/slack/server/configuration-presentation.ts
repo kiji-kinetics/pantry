@@ -120,7 +120,7 @@ function presentShopHours(
   change: ShopHoursChange,
 ): ConfigurationCommandPresentation {
   const consequence =
-    "The Shop hours page, the QR order page and the device alerts use the new hours. A person can change them again on the Shop hours page.";
+    "The Hours & roster page, the QR order page and the device alerts use the new hours. A person can change them again on the Hours & roster page.";
   switch (change.kind) {
     case "date": {
       const reason = change.reason.length > 0 ? ` (${change.reason})` : "";

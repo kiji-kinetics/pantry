@@ -25,6 +25,7 @@ export async function readMemberRecord<Value>(
       | "recipe_workflow"
       | "jev_settings"
       | "shop_hours"
+      | "staff_roster"
       | "bake_board"
       | "kitchen_scenario"
       | "kitchen_floor_layout"

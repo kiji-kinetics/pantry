@@ -5,7 +5,7 @@ import {
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { readShopHoursView } from "@kiji-kinetics/tenancy/data/shop-hours";
+import { readShopHoursView } from "../../data/shop-hours";
 import { saveShopHoursWithOrderPage } from "../../shop-hours-save";
 
 /**

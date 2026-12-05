@@ -19,6 +19,7 @@ import {
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/turn-services";
 import { jevToolServices } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/turn-services";
 import { hoursToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/turn-services";
+import { rosterToolServices } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/turn-services";
 import {
   kitchenToolServices,
   pageViewCommandExecutor,
@@ -90,6 +91,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       devices: deviceToolServices(turn, stage),
       jev: jevToolServices(turn, stage),
       hours: hoursToolServices(turn, stage),
+      roster: rosterToolServices(turn),
       organisation: organisationToolServices(turn),
       menu: {
         ...menuToolServices(turn),

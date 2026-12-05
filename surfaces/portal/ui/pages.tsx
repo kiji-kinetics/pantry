@@ -353,6 +353,7 @@ function renderShopHours(page: PageContext): React.ReactNode {
     <ShopHoursRoute
       key={state.organisation.organisation.organisationId}
       organisationId={state.organisation.organisation.organisationId}
+      canReadRoster={canOperateCommerce(state.organisation.membership.role)}
     />
   );
 }

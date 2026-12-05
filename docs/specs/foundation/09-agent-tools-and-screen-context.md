@@ -13,7 +13,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 142 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 157 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
@@ -23,7 +23,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 90                                                                                    |
+| `capability` | The turn holds the capability. The call claims it                              | 105                                                                                   |
 | `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1 |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `pending_decisions_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                              |
@@ -173,12 +173,20 @@ approval and the receipt of the person's own action on that page.
 - `configuration_propose` works in a Portal chat: the draft shows as a card, and the
   person who asked confirms it.
 - `shop_hours_read` (capability `organisation.shop_hours.read`, the family `hours`)
-  answers what the Shop hours page shows (Plan 102): the week, the hours of each date of
+  answers what the Hours & roster page shows (Plan 102): the week, the hours of each date of
   a range with its special days, and if the shop is open now. Every member may read it,
   under the source label `shop_hours`. `shop_hours_propose` (capability
   `organisation.shop_hours.propose`) stages a card with the exact hours of one date or
   one weekday, or the end of a special day. The person who asked confirms it; an
   operator may (`isStaffDraft`). The confirmation saves through the save of the page.
+- `roster_read` (capability `cafe.roster.read`, the family `roster`) answers what the
+  roster of the Hours & roster page shows (Plan 102 phase 2): the people, the hours of
+  each person in the week, the shifts and the shop hours of each date, and each gap (a
+  time when the shop is open and nobody works). Only an operator or higher reads it,
+  under the source label `staff_roster`. `roster_shift_set` (capability
+  `cafe.roster.save`) adds, changes or removes the shift of one person on one date, as a
+  step of a staff page: it checks the role of the person at the call, and it writes a
+  receipt. It saves through the save of the page, so a change after the read is refused.
 
 ### The screen observation
 
@@ -331,12 +339,13 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   always one family. `commerce/` also holds the family `cafe`, and `drafts/` holds
   `menu`. `channels/` also holds `mailbox_agent` and `whatsapp_agent`. `bakery/` and
   `costs/` hold tools of the family `kitchen`, and `organisation/` holds no tool.
-  `decisions/` holds the family `decisions`.
+  `decisions/` holds the family `decisions`. The families `hours` and `roster` are in
+  `areas/cafe/server/agent-tools/`.
 - **The catalog** in `agent-tools/catalog/`: `selection.ts`, `execute.ts`,
   `permission.ts`, `code-mode.ts`, `tool-registry.ts` and `types.ts`. The Session side
   is `actors/session/tool-wiring.ts` and `actors/pi-durable-tools.ts`.
-- **Capabilities** are in `authorization/capability-catalogue.ts`. The tools use 38 of
-  them (`HarnessCapabilityName`). An agent can ask for 23 capabilities and 11 record
+- **Capabilities** are in `authorization/capability-catalogue.ts`. The tools use 48 of
+  them (`HarnessCapabilityName`). An agent can ask for 35 capabilities and 11 record
   reads (`requestable-capabilities.ts`). A new capability needs the policy backfill.
 - **Contracts** in `packages/control-api/src/`: `surface-observation.ts`
   (`SurfaceObservationV2`, `ChatOrigin`), `portal-page-view.ts`, `surface-command.ts`

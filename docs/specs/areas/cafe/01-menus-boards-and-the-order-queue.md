@@ -383,29 +383,81 @@ decides each time (COM-02): the order page, an agent and an API key get the same
   buyer whose phone holds a last order. The order queue shows a chosen time as "For
   15:00".
 
-### Shop hours
+### Hours & roster
 
-The page **Shop hours** (`shop-hours`, Plan 102) sets when the shop is open, one week at
-a time. The week is seven time lines on one axis, one for each day, so a person sees the
-hours of the whole week at a glance. A day opens alone, with its editor, and **Week**
-goes back. In a day, a person changes the opening or the closing in steps of 30 minutes,
-or selects **Close the shop**. The change applies to **Only <date>** (a special day, with
-an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
-special day of that date. The bar says if the shop is open now, by the saved hours, and a line marks the time of now on the
-line of today. In a day, **Copy to…** gives its hours to Monday to Friday, to Saturday and
-Sunday, or to every day. A card lists the special days to come; days in a row with the
-same hours are one line, and a line opens its first day. **Add a closed period** in that
-card closes each day from a date to a date, 31 days at most, with one reason. A shop with no saved
-hours sees suggested hours, 10:00 to 19:00 each day, in the time zone of the browser.
+The page **Hours & roster** (`shop-hours`, Plan 102) shows one week: when the shop is
+open, and who works at which hours. The week is seven time lines on one axis, one for
+each day, so a person sees the hours of the whole week at a glance. A day opens alone,
+with its editor, and **Week** goes back. The route segment stays `shop-hours`, so the
+links of phase 1 stay valid.
 
-- The records are the regional tables `shop_hours` (the time zone and the seven days,
-  Monday first) and `shop_special_day` (one date), owned by `foundation/tenancy`
-  (`data/shop-hours.ts`). `shopHoursOn` gives the hours of a date: its special day, or
-  else its weekday. `shopOpenState` says if the shop is open at an instant and when it
-  opens next. Both are in `@kiji-kinetics/contract-schema/shop-hours`.
+The shop hours:
+
+- In a day, a person changes the opening or the closing in steps of 30 minutes, or
+  selects **Close the shop**. The change applies to **Only <date>** (a special day, with
+  an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
+  special day of that date.
+- The bar says if the shop is open now, by the saved hours, and a line marks the time of
+  now on the line of today. In a day, **Copy to…** gives its hours to Monday to Friday,
+  to Saturday and Sunday, or to every day.
+- A card lists the special days to come; days in a row with the same hours are one
+  line, and a line opens its first day. **Add a closed period** in that card closes each
+  day from a date to a date, 31 days at most, with one reason.
+- A shop with no saved hours sees suggested hours, 10:00 to 19:00 each day, in the time
+  zone of the browser.
+
+The roster (phase 2):
+
+- Each line of the week has a dashed mark where the shop is open and nobody works, and
+  the count of people of that day at the right. Under the lines: "The roster has N h
+  this week." **Copy last week** shows when the week has no shift and the week before
+  has a shift of a person who is not archived; it copies each such shift to the same
+  weekday.
+- In a day, one lane for each active person (name and role) is under the "Shop open"
+  band, on the same axis. The open period is shaded across the lanes, a gap is hatched,
+  and the hours of the person's shift are at the right. A click on an empty lane adds a
+  shift: the shop hours of the day, or 09:00 to 17:00 on a closed day. A click on a
+  shift opens its editor: **Starts** and **Ends** in steps of 30 minutes, and **Remove
+  shift**. A click on the "Shop open" band opens the hours editor again.
+- One line for each gap, such as "Friday 25 December, 15:00 to 16:00: the shop is open
+  and nobody works." The week shows the gaps of the week; a day shows its own.
+- The **Staff** card lists the active people: a person changes a name or a role in
+  place, selects **Archive**, or adds a person with a name and a role. An archived
+  person leaves the list and gets no new shift; the page also removes the person's
+  shifts from today on. An archived person with a shift in the week still has a lane.
+- One **Save** saves the hours and the roster: the roster first, then the hours. A
+  viewer sees the hours only: no staff card, no lanes and no error (D5).
+
+The records:
+
+- The hours are the regional tables `shop_hours` (the time zone and the seven days,
+  Monday first) and `shop_special_day` (one date). The roster is `staff_person` (name
+  1 to 60 characters, role 0 to 40, `archived_at`, and `member_user_id`, which no page
+  sets yet) and `staff_shift` (one person, one date, `starts_at_minute` 0 to 1439 and
+  `ends_at_minute` 1 to 1440, start before end; one shift for each person and date).
+  The roster stores no wage (D6). The Café area owns the four tables
+  (`server/data/shop-hours.ts` and `server/data/staff-roster.ts`). The device alerts and
+  a confirmed agent card reach the hours through the port `shopHours` of
+  `@kiji-kinetics/area-cafe-contract/server/shop-hours`.
+- `shopHoursOn` gives the hours of a date: its special day, or else its weekday.
+  `shopOpenState` says if the shop is open at an instant and when it opens next. Both
+  are in `@kiji-kinetics/contract-schema/shop-hours`. `rosterWeekGaps` of
+  `@kiji-kinetics/control-api` (`staff-roster.ts`) gives the gaps of each date of a
+  week; the page, the roster read and the agent call this one function. A shop with no
+  saved hours has no gap.
 - `GET …/shop-hours` answers the week and the special days from the Monday of last week.
   A viewer reads it. `PUT …/shop-hours` replaces them from that date on; an operator or
   higher saves. A save of the stored hours writes no row.
+- `GET …/roster?week=<date>` answers the people, the shifts of the week and of the week
+  before, and the gaps of the week, by the saved hours. `PUT …/roster` takes the changes
+  of the page: each person and each shift with the value that the page read (`before`)
+  and the new value (`after`). A record that is already `after` writes nothing, so a
+  repeat of a save writes nothing. A record that is neither refuses the whole save with
+  409 `staff_roster_changed`, so a page never overwrites a change that another person or
+  the agent made after its read. Other refusals are 422: `staff_roster_invalid`,
+  `staff_person_unknown`, `staff_person_archived` and `staff_person_limit` (100 active
+  people). An operator, an admin and the owner read and save; a viewer gets 404
+  `organisation_role_insufficient`.
 - The device alerts read the same hours (DEV-01). The QR order page gets them on each
   save (see "The QR order page").
 - A change of one day is `ShopHoursChange` (`@kiji-kinetics/control-api`): a date, the
@@ -455,7 +507,7 @@ is closed, for example on a holiday. The engine refuses a pickup checkout outsid
 got a quote before the closing time still pays. A shop that saved no hours shows "Open
 for pickup" and takes every order, as before.
 
-Each save of the Shop hours page (`PUT …/shop-hours`) also sends the hours to the shop's
+Each save of the hours on the Hours & roster page (`PUT …/shop-hours`) also sends the hours to the shop's
 merchant in the engine (`PUT …/food-service/shop-hours`, COM-02 section 21), and the
 answer names what the order page got: `updated`, `unchanged` (the engine had these
 hours), `no_shop` (no merchant), or `failed`. A failed send keeps the saved hours; the
@@ -476,6 +528,15 @@ who asked.
 day on a card. The person who asked confirms it; an operator may. The capabilities are
 `organisation.shop_hours.read` and `organisation.shop_hours.propose` (FND-09).
 
+`roster_read` and `roster_shift_set` (the family `roster`,
+`areas/cafe/server/agent-tools/roster/`) read the roster of a week and set one shift.
+The read answers what the page shows, with each gap as `HH:MM`, under the source label
+`staff_roster`, whose readers are the operator, admin and owner roles. The set changes
+a record of the roster only, so it runs at once under the role check of the person who
+asked, with a receipt (`roster_<digest>`) and no card. A viewer is refused. The agent
+does not add, rename or archive a person. The capabilities are `cafe.roster.read` and
+`cafe.roster.save`.
+
 | Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                                                                                                                             |
 | ----------------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items                                                                    |
@@ -495,6 +556,8 @@ day on a card. The person who asked confirms it; an operator may. The capabiliti
 | `sold_out_mark`                     | `commerce.sold_out.mark`        | Receipt  | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                             |
 | `order_ahead_read`                  | `commerce.entity_plane.context` | Read     | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                            |
 | `order_ahead_set`                   | `commerce.order_ahead.manage`   | Receipt  | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                      |
+| `roster_read`                       | `cafe.roster.read`              | Read     | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                       |
+| `roster_shift_set`                  | `cafe.roster.save`              | Receipt  | Adds, changes or removes the shift of one person on one date, as an operator or higher                                                                                                                                                                                                                                                                                                   |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
   `menu_board_text_changed` with the current text. A new element takes its ID from the
@@ -531,8 +594,9 @@ day on a card. The person who asked confirms it; an operator may. The capabiliti
 | `menu_screen`                      | `actors/menu-screens.ts`        | Paired screens, the token hash, `last_seen_at` and `removed_at`                   |
 
 - Global D1 (`workers/platform/migrations-global/0001_current_schema.sql`):
-  `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 has no
-  table of this subsystem.
+  `screen_pairing`, written only by `data/screen-pairing.ts`. The regional D1 holds the
+  hours and the roster: `shop_hours`, `shop_special_day`, `staff_person` and
+  `staff_shift` (see "Hours & roster").
 - The Actor's commands are in `actors/menu-board-commands.ts`. The templates, the agent
   actions and the archive columns are in `templates.ts` of `@kiji-kinetics/menu-board-crdt`,
   `menu-board-agent-action.ts` and `menu-board-archive.ts`.
@@ -563,6 +627,8 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume    |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
 | `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days   |
+| `GET`, `PUT` `shop-hours`                                                         | Viewer, operator               | The shop hours; save them and send them to the order page |
+| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the changes of the page        |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
@@ -577,8 +643,9 @@ Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
 The capabilities are in `foundation/authority/authorization/capability-catalogue.ts`:
 `commerce.menu_draft.read`, `commerce.menu_draft.edit`, `commerce.order_queue.advance`,
-`commerce.sold_out.mark`, `commerce.order_ahead.manage`, `commerce.action.propose` and
-`commerce.entity_plane.context`.
+`commerce.sold_out.mark`, `commerce.order_ahead.manage`, `commerce.action.propose`,
+`commerce.entity_plane.context`, `organisation.shop_hours.read`,
+`organisation.shop_hours.propose`, `cafe.roster.read` and `cafe.roster.save`.
 
 ## Rules and limits
 
@@ -595,6 +662,10 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Move an order, mark sold out                                  | No     | Yes      | Yes               | Receipt tools, as an operator or higher                                                         |
 | Pause order ahead for today, or end the pause                 | No     | Yes      | Yes               | `order_ahead_set`, as an operator or higher                                                     |
 | Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, if the person is an admin or owner                                           |
+| Read the shop hours                                           | Yes    | Yes      | Yes               | `shop_hours_read`                                                                               |
+| Save the shop hours                                           | No     | Yes      | Yes               | `shop_hours_propose`, which the person who asked confirms                                       |
+| Read the roster, add or archive a person                      | No     | Yes      | Yes               | `roster_read`; no tool changes a person                                                         |
+| Add, change or remove a shift                                 | No     | Yes      | Yes               | `roster_shift_set`, as an operator or higher                                                    |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
 | Limit                                                                                                               | Value                     | Constant                                                     |
@@ -696,7 +767,8 @@ comments and the releases, and no person asked for that.
 - E2E journeys in `workers/platform/tests/e2e/`: `menu-board-screen.test.ts`,
   `cafe-menu-publication.test.ts`, `pi-cafe-menu-publication.test.ts`,
   `order-queue.test.ts`, `kitchen-order-screen.test.ts`, `kitchen-order-signal.test.ts`,
-  `chat-agent-order-queue.test.ts`, `order-ahead.test.ts`,
+  `chat-agent-order-queue.test.ts`, `order-ahead.test.ts`, `cafe-shop-hours.test.ts`,
+  `cafe-shop-hours-order-page.test.ts`, `cafe-roster.test.ts`,
   `chat-agent-order-queue-recovery.test.ts`, the `pi-menu-board-*.test.ts` journeys
   (together, price, style, rows, comments, history, stacks, create, products, image,
   archive, one-allow) and `chat-menu-board-permission-live.test.ts` (a real model).
