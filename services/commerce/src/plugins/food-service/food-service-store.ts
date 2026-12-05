@@ -102,6 +102,16 @@ export function readFoodServiceResources(
         break;
     }
   }
+  // Plan 108: a published menu shows the revision of each modifier group
+  // that it pins, so a reader also gets each older revision that one pins.
+  modifierGroupRevisions.push(
+    ...pinnedModifierGroupRevisions(
+      database,
+      merchantId,
+      menus,
+      modifierGroupRevisions,
+    ),
+  );
   return {
     menus,
     modifierGroupRevisions,
@@ -113,6 +123,9 @@ export function readFoodServiceResources(
   };
 }
 
+/** A food service resource whose revisions a menu or a request pins. */
+type RevisionedResourceKind = "modifier_group_revision" | "recipe_revision";
+
 /** Resolve the immutable revision pinned by a menu, order or production request. */
 export function readRecipeRevision(
   database: CommerceDatabase,
@@ -120,16 +133,110 @@ export function readRecipeRevision(
   recipeId: string,
   revision: number,
 ): RecipeRevision | undefined {
-  const row = database
-    .prepare(
-      `SELECT resource_json AS resourceJson FROM food_service_resource
-     WHERE merchant_id = ? AND resource_kind = 'recipe_revision'
-       AND resource_id = ? AND revision = ?`,
-    )
-    .get<StoredResourceRow>(merchantId, recipeId, revision);
+  const row = readStoredRevision(
+    database,
+    merchantId,
+    "recipe_revision",
+    recipeId,
+    revision,
+  );
   return row === undefined
     ? undefined
     : parseRecipeRevision(JSON.parse(row.resourceJson));
+}
+
+/** The latest revision of one resource; undefined when it has none. */
+export function latestFoodServiceRevision(
+  database: CommerceDatabase,
+  merchantId: string,
+  kind: RevisionedResourceKind,
+  resourceId: string,
+): number | undefined {
+  return (
+    database
+      .prepare(
+        `SELECT MAX(revision) AS revision FROM food_service_resource
+     WHERE merchant_id = ? AND resource_kind = ? AND resource_id = ?`,
+      )
+      .get<{ revision: number | null }>(merchantId, kind, resourceId)
+      ?.revision ?? undefined
+  );
+}
+
+function readStoredRevision(
+  database: CommerceDatabase,
+  merchantId: string,
+  kind: RevisionedResourceKind,
+  resourceId: string,
+  revision: number,
+): StoredResourceRow | undefined {
+  return database
+    .prepare(
+      `SELECT resource_json AS resourceJson FROM food_service_resource
+     WHERE merchant_id = ? AND resource_kind = ?
+       AND resource_id = ? AND revision = ?`,
+    )
+    .get<StoredResourceRow>(merchantId, kind, resourceId, revision);
+}
+
+/**
+ * The modifier group revisions that a published menu pins and that `read`
+ * lacks: the older revisions of groups that have a newer one.
+ */
+function pinnedModifierGroupRevisions(
+  database: CommerceDatabase,
+  merchantId: string,
+  menus: readonly Menu[],
+  read: readonly ModifierGroupRevision[],
+): readonly ModifierGroupRevision[] {
+  const known = new Set(read.map(modifierGroupRevisionKey));
+  const pinned: ModifierGroupRevision[] = [];
+  for (const menu of menus) {
+    if (menu.lifecycle.state !== "published") continue;
+    for (const entry of menu.entries) {
+      for (const reference of entry.modifierGroupRevisions) {
+        const key = modifierGroupRevisionKey(reference);
+        if (known.has(key)) continue;
+        known.add(key);
+        const row = readStoredRevision(
+          database,
+          merchantId,
+          "modifier_group_revision",
+          reference.modifierGroupId,
+          reference.revision,
+        );
+        if (row === undefined) continue;
+        const observation = parseFoodServiceObservation({
+          kind: "modifier_group_revision",
+          resource: JSON.parse(row.resourceJson),
+        });
+        if (observation.kind === "modifier_group_revision")
+          pinned.push(observation.resource);
+      }
+    }
+  }
+  return pinned;
+}
+
+function modifierGroupRevisionKey(
+  group: Readonly<{ modifierGroupId: string; revision: number }>,
+): string {
+  return `${group.modifierGroupId}:${group.revision}`;
+}
+
+/** The latest revision of a modifier group among `groups`. */
+function latestModifierGroup(
+  groups: readonly ModifierGroupRevision[],
+  modifierGroupId: string,
+): ModifierGroupRevision | undefined {
+  let latest: ModifierGroupRevision | undefined;
+  for (const group of groups)
+    if (
+      group.modifierGroupId === modifierGroupId &&
+      (latest === undefined || group.revision > latest.revision)
+    )
+      latest = group;
+  return latest;
 }
 
 export function readPreparationTicket(
@@ -627,8 +734,10 @@ export function validateMenuConfiguration(
           field: "menu.entries.modifierGroupRevisions",
         };
       modifierRefs.add(identity);
-      const modifier = foodService.modifierGroupRevisions.find(
-        (candidate) => candidate.modifierGroupId === reference.modifierGroupId,
+      // A publication pins the latest revision of each group (Plan 108).
+      const modifier = latestModifierGroup(
+        foodService.modifierGroupRevisions,
+        reference.modifierGroupId,
       );
       if (modifier === undefined)
         return {

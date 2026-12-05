@@ -233,6 +233,11 @@ export type ModifierGroupRevisionInput = Static<
 const createModifierGroupRevisionCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.create-modifier-group-revision.v1"),
   modifierGroupRevision: modifierGroupRevisionInputSchema,
+  /**
+   * Plan 108: the latest revision that a new revision replaces; absent for a
+   * new group. A menu shows the revision that it pins.
+   */
+  expectedRevision: Type.Optional(PositiveInteger),
 });
 export type CreateModifierGroupRevisionCommand = Static<
   typeof createModifierGroupRevisionCommandSchema

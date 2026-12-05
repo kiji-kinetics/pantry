@@ -1478,6 +1478,18 @@ who paused the plugin ships nothing either.
   `price` and its `compareAtPrice` (null when the offer has none), so a
   price or a deal that `update_offer` sets shows on every menu without a new
   publication. A menu entry does not bind the offer revision.
+- Modifier group revisions (Plan 108): `create_modifier_group_revision`
+  without `expectedRevision` makes a new group, and it is refused with
+  `resource_already_exists` when the group exists. With `expectedRevision`,
+  the latest revision, it adds the next revision; any other value is refused
+  with `stale_resource_revision`. A menu entry pins one revision of each
+  group, and a publication pins the latest one. The buyer menu, checkout and
+  the food service resources use the pinned revision, so a new revision
+  changes nothing for a buyer until a publication pins it. The resources list
+  the latest revision of each group and each older revision that a published
+  menu pins. An order line keeps the revision, name and price of each option.
+  Square's catalog, the reference for a café counter, also versions a
+  modifier list; Shopify has no modifier object.
 - Menu languages (Plan 103): a menu can name its `sourceLanguage` (`en` or
   `ja`), up to three translation `languages`, and the `translations` of its
   name. A section can carry the translations of its name, and a menu entry

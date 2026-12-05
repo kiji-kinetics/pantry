@@ -80,6 +80,11 @@ export type CreateModifierGroupRevisionCommand = CommandBase &
   Readonly<{
     schemaVersion: "commerce.create-modifier-group-revision.v1";
     modifierGroupRevision: ModifierGroupRevisionInput;
+    /**
+     * Plan 108: the latest revision that a new revision replaces; absent for
+     * a new group. A menu shows the revision that it pins.
+     */
+    expectedRevision?: number;
   }>;
 export type CreateRecipeRevisionCommand = CommandBase &
   Readonly<{

@@ -228,7 +228,9 @@ function offerTitle(stock: CommerceStockSnapshot, offerId: string): string {
 /**
  * The café entry of a draft item: the product's listed offer in the café
  * sales channel and the variant's active consumption plan at the café. An
- * entry that the published menu already sells keeps its modifier groups.
+ * entry that the published menu already sells keeps its modifier groups, at
+ * their latest revisions: a publication is the step that shows a guest a
+ * changed group (Plan 108).
  */
 export function cafeMenuEntry(
   stock: CommerceStockSnapshot,
@@ -265,10 +267,27 @@ export function cafeMenuEntry(
       offerRevision: offer.revision,
       consumptionPlanId: plan.consumptionPlanId,
       consumptionPlanRevision: plan.revision,
-      modifierGroupRevisions: kept?.modifierGroupRevisions ?? [],
+      modifierGroupRevisions: (kept?.modifierGroupRevisions ?? []).map(
+        latestModifierGroupReference.bind(null, stock),
+      ),
     };
   }
   return null;
+}
+
+function latestModifierGroupReference(
+  stock: CommerceStockSnapshot,
+  reference: MenuEntryInput["modifierGroupRevisions"][number],
+): MenuEntryInput["modifierGroupRevisions"][number] {
+  let revision = reference.revision;
+  for (const group of stock.foodService.resources.modifierGroupRevisions)
+    if (
+      group.modifierGroupId === reference.modifierGroupId &&
+      group.lifecycle.state === "active" &&
+      group.revision > revision
+    )
+      revision = group.revision;
+  return { modifierGroupId: reference.modifierGroupId, revision };
 }
 
 /**

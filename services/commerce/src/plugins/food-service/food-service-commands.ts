@@ -43,6 +43,7 @@ import {
 } from "../../commerce-persistence.ts";
 import {
   foodProvenance,
+  latestFoodServiceRevision,
   readFoodServiceResources,
   readPreparationTicket,
   validateMenuConfiguration,
@@ -249,18 +250,31 @@ export class FoodServiceCommandAuthority {
         field: "modifierGroupRevision.cardinality",
       });
     }
-    const existing = this.#options.database
-      .prepare(
-        `SELECT 1 AS present FROM food_service_resource
-       WHERE merchant_id = ? AND resource_kind = 'modifier_group_revision' AND resource_id = ? LIMIT 1`,
-      )
-      .get(command.merchantId, command.modifierGroupRevision.modifierGroupId);
-    if (existing !== undefined)
+    // Plan 108: a new group names no revision; a new revision names the
+    // latest one, so two editors cannot overwrite each other's group. A menu
+    // keeps the revision that it pins until a publication pins another.
+    const latest = latestFoodServiceRevision(
+      this.#options.database,
+      command.merchantId,
+      "modifier_group_revision",
+      command.modifierGroupRevision.modifierGroupId,
+    );
+    if (command.expectedRevision === undefined) {
+      if (latest !== undefined)
+        return this.#options.rejected({
+          code: "resource_already_exists",
+          kind: "modifier_group_revision",
+          id: command.modifierGroupRevision.modifierGroupId,
+        });
+    } else if (latest !== command.expectedRevision)
       return this.#options.rejected({
-        code: "resource_already_exists",
+        code: "stale_resource_revision",
         kind: "modifier_group_revision",
         id: command.modifierGroupRevision.modifierGroupId,
+        expected: command.expectedRevision,
+        actual: latest ?? 0,
       });
+    const revision = (latest ?? 0) + 1;
     const inventoryItems = listInventoryItems(
       this.#options.database,
       command.merchantId,
@@ -306,11 +320,11 @@ export class FoodServiceCommandAuthority {
         command.merchantId,
         "modifier_group_revision",
         command.modifierGroupRevision.modifierGroupId,
-        1,
+        revision,
         committedAt,
       ),
       modifierGroupId: command.modifierGroupRevision.modifierGroupId,
-      revision: 1,
+      revision,
       name: command.modifierGroupRevision.name,
       minimumSelections: command.modifierGroupRevision.minimumSelections,
       maximumSelections: command.modifierGroupRevision.maximumSelections,
@@ -344,17 +358,13 @@ export class FoodServiceCommandAuthority {
     );
     if (start.kind !== "ready") return start.result;
     const { command, merchant } = start;
-    const latest = this.#options.database
-      .prepare(
-        `SELECT revision FROM food_service_resource
-         WHERE merchant_id = ? AND resource_kind = 'recipe_revision' AND resource_id = ?
-         ORDER BY revision DESC LIMIT 1`,
-      )
-      .get<{ revision: number }>(
+    const revision =
+      (latestFoodServiceRevision(
+        this.#options.database,
         command.merchantId,
+        "recipe_revision",
         command.recipeRevision.recipeId,
-      );
-    const revision = (latest?.revision ?? 0) + 1;
+      ) ?? 0) + 1;
     const inventoryItems = listInventoryItems(
       this.#options.database,
       command.merchantId,

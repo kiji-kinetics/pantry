@@ -232,6 +232,11 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   guest reads "Oat milk" and the source name of an untranslated option, orders oat
   milk, and the kitchen screen shows オーツミルク. Commerce refuses an option with two
   English names.
+- `e2e/cafe-modifier-revisions.test.ts` is the journey of Plan 108 phase 1: the shop
+  raises oat milk to +¥120 as revision 2 of its group, and a stale second write is
+  refused. Until the café menu publication pins revision 2, a guest and the Register
+  see +¥100 and the guest pays it; after it, the next order costs ¥20 more before tax,
+  and the first order keeps its price.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and
