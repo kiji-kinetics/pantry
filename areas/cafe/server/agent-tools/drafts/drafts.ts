@@ -4,6 +4,7 @@ import {
   type MenuDraftRead,
 } from "../../actors/menu-draft";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
+import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { menuDraftReadWithTranslations } from "./menu-draft-agent-read";
 import {
   isMenuOptionEditKind,
@@ -11,6 +12,7 @@ import {
   MENU_OPTION_EDIT_FIELDS,
   MENU_OPTION_EDIT_KINDS,
   MENU_OPTION_EDIT_PROPERTIES,
+  MENU_OPTION_EDIT_REQUIRED_FIELDS,
   menuOptionEditFields,
   parseMenuOptionEdit,
 } from "./menu-option-edits";
@@ -61,6 +63,9 @@ import { uncheckedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 
 type MenuDraftReadTool = () => Promise<MenuDraftRead>;
+
+/** Plan 108 phase 3: the shop's active stock items. */
+type MenuStockItemsReadTool = () => Promise<readonly MenuStockItem[]>;
 
 type MenuDraftEditTool = (
   edit: MenuDraftEdit,
@@ -122,6 +127,7 @@ type MenuPriceProposal = (
 /** What a turn gives to the shared menu and menu board tools. */
 export type MenuToolServices = {
   readonly readMenuDraft: MenuDraftReadTool;
+  readonly readMenuStockItems: MenuStockItemsReadTool;
   readonly editMenuDraft: MenuDraftEditTool;
   readonly readMenuBoards: MenuBoardReadTool;
   readonly editMenuBoard: MenuBoardEditTool;
@@ -138,11 +144,16 @@ export const menuDraftRead = defineMenuTool({
   description:
     "Read the current organisation shared menu, including item positions, document identity, revision, and observation time. " +
     "It also gives the menu's sourceLanguage, its translation languages and, for each text, its translation in each language with its state (current, outdated or missing); menu_translation_write writes translations. " +
-    "optionGroups lists the option groups (id, name, minimum, maximum and options with id, name and price, the price change in the minor unit), and each item names its groups in optionGroupIds; optionGroups is null until the menu has options. " +
+    "optionGroups lists the option groups (id, name, minimum, maximum and options with id, name, price, the price change in the minor unit, and stock), and each item names its groups in optionGroupIds; optionGroups is null until the menu has options. " +
+    "An option's stock is its stock effect: a list of { kind, inventoryItemId, quantity, unit }, where reduce means that the option uses less of a stock item and add means that it uses more, and quantity is a decimal text in the item's unit; as_published means that the option keeps the stock effect of the live option. " +
+    "Give stockItems true to also get stockItems, the shop's active stock items (id, name and unit), for menu_draft_edit set_option_stock; else leave it out. " +
     "Use a fresh read after human edits or a conversation fork.",
   input: jsonSchema({
     type: "object",
-    properties: {},
+    // stockItems came after the first callers, so it stays optional.
+    properties: {
+      stockItems: { type: ["boolean", "null"] },
+    },
     required: [],
     additionalProperties: false,
   }),
@@ -155,10 +166,16 @@ export const menuDraftRead = defineMenuTool({
     capability: CAPABILITY_KEYS.commerceMenuDraftRead,
   },
   unavailable: "menu draft read is unavailable",
-  handler: ({ readMenuDraft }) =>
+  handler: ({ readMenuDraft, readMenuStockItems }) =>
     readMenuDraft === undefined
       ? undefined
-      : () => readMenuDraft().then(menuDraftReadWithTranslations),
+      : async (request) =>
+          menuDraftReadWithTranslations(
+            await readMenuDraft(),
+            request.stockItems && readMenuStockItems !== undefined
+              ? await readMenuStockItems()
+              : null,
+          ),
 });
 
 export const menuDraftEdit = defineMenuTool({
@@ -212,7 +229,7 @@ export const menuDraftEdit = defineMenuTool({
       "title",
       "description",
       "order",
-      ...MENU_OPTION_EDIT_FIELDS,
+      ...MENU_OPTION_EDIT_REQUIRED_FIELDS,
     ],
     additionalProperties: false,
   }),
@@ -680,13 +697,20 @@ export const menuPriceProposal = defineMenuTool({
           proposeMenuPrice(request, { toolCallId: call.callId }),
 });
 
+/** A script of before Plan 108 phase 3 gives no stockItems. */
 function parseMenuDraftReadArgs(
   args: readonly unknown[],
-): Readonly<Record<string, never>> {
-  if (args.length !== 1 || !isRecord(args[0]) || !hasExactKeys(args[0], [])) {
+): Readonly<{ stockItems: boolean }> {
+  const raw = args[0];
+  if (
+    args.length !== 1 ||
+    !isRecord(raw) ||
+    !(hasExactKeys(raw, []) || hasExactKeys(raw, ["stockItems"])) ||
+    (raw.stockItems !== undefined && raw.stockItems !== null && typeof raw.stockItems !== "boolean")
+  ) {
     throw new TypeError("menu_draft_read arguments are invalid");
   }
-  return {};
+  return { stockItems: raw.stockItems === true };
 }
 
 const MENU_ID_PATTERN = /^[A-Za-z0-9_:-]{1,128}$/u;
@@ -718,12 +742,14 @@ function parseMenuDraftEditArgs(args: readonly unknown[]): MenuDraftEdit {
     "description",
     "order",
   ];
-  // A script of before Plan 108 leaves out the option fields.
+  // A script of before Plan 108 leaves out the option fields, and a script
+  // of its phase 2 leaves out stock: an absent field counts as null.
+  const known: readonly string[] = ["kind", ...fields, ...MENU_OPTION_EDIT_FIELDS];
   if (
     args.length !== 1 ||
     !isRecord(raw) ||
-    (!hasExactKeys(raw, ["kind", ...fields]) &&
-      !hasExactKeys(raw, ["kind", ...fields, ...MENU_OPTION_EDIT_FIELDS]))
+    !["kind", ...fields].every((key) => Object.hasOwn(raw, key)) ||
+    !Object.keys(raw).every((key) => known.includes(key))
   ) {
     throw new TypeError("menu_draft_edit arguments are invalid");
   }

@@ -352,6 +352,7 @@ export function menuDraftEditArgs(
     minimum: null,
     maximum: null,
     groupIds: null,
+    stock: null,
     ...fields,
   };
 }

@@ -3,10 +3,13 @@
 // the agent sees which texts need a translation without reading digests.
 import {
   menuTexts,
+  stockQuantityText,
   translationState,
   type MenuDraftSnapshot,
+  type MenuOptionStockChange,
   type MenuTextTarget,
 } from "@kiji-kinetics/menu-draft-crdt";
+import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import type { MenuTranslation } from "@kiji-kinetics/menu-draft-crdt/translations";
 import {
   MENU_BOARD_TEXT_PROPS,
@@ -26,13 +29,18 @@ type AgentTranslation = Readonly<{
 
 /**
  * A menu read for the agent: the draft, and each source text with the state
- * of its translation in each menu language (Plan 103 D10).
+ * of its translation in each menu language (Plan 103 D10), and the shop's
+ * stock items when the agent asked for them (Plan 108 phase 3).
  */
-export function menuDraftReadWithTranslations(read: MenuDraftRead): unknown {
+export function menuDraftReadWithTranslations(
+  read: MenuDraftRead,
+  stockItems: readonly MenuStockItem[] | null,
+): unknown {
   const draft: MenuDraftSnapshot = read.draft;
   const languages = draft.languages ?? [];
   return {
     ...read,
+    ...(stockItems === null ? {} : { stockItems }),
     draft: withoutTranslations(draft),
     sourceLanguage: draft.sourceLanguage ?? null,
     languages,
@@ -113,7 +121,8 @@ function agentTranslations(
 
 /**
  * The draft without its stored translations: `texts` gives them once. The
- * option groups are null until the draft holds options (Plan 108).
+ * option groups are null until the draft holds options (Plan 108). An
+ * option's stock is in the shape of set_option_stock, or `as_published`.
  */
 function withoutTranslations(draft: MenuDraftSnapshot): unknown {
   return {
@@ -123,8 +132,20 @@ function withoutTranslations(draft: MenuDraftSnapshot): unknown {
     optionGroups:
       draft.optionGroups?.map(({ translations: _, options, ...group }) => ({
         ...group,
-        options: options.map(({ translations: __, ...option }) => option),
+        options: options.map(({ translations: __, stock, ...option }) => ({
+          ...option,
+          stock: stock === undefined ? "as_published" : stock.map(agentStockChange),
+        })),
       })) ?? null,
+  };
+}
+
+function agentStockChange(change: MenuOptionStockChange): unknown {
+  return {
+    kind: change.kind,
+    inventoryItemId: change.inventoryItemId,
+    quantity: stockQuantityText(change.quantity),
+    unit: change.quantity.unit,
   };
 }
 

@@ -22,6 +22,8 @@ import {
 } from "./menu-draft-agent-read";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
+import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
+import { readMenuStockItems } from "../../menu-option-import";
 import { readPublishedCafeMenu } from "../../control/routes/menu-screens";
 import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -65,6 +67,22 @@ export async function readMenuDraftForEmbeddedHarness(
   }
   await requireLiveMenuDraftAuthority(execution, storage, lease);
   return result.value;
+}
+
+/**
+ * Plan 108 phase 3: the shop's active stock items, which an option's stock
+ * effect names, for menu_draft_read. It has the read check of the menu.
+ */
+export async function readMenuStockItemsForEmbeddedHarness(
+  context: SessionToolContext,
+): Promise<readonly MenuStockItem[]> {
+  const { storage, execution, lease } = context;
+  await requireSessionExecution(execution, lease);
+  await requireLiveMenuDraftAuthority(execution, storage, lease);
+  const items = await readMenuStockItems(context.env, execution.scope);
+  await requireSessionExecution(execution, lease);
+  if (items === "unavailable") throw new Error("Stock items unavailable");
+  return items;
 }
 
 /**
