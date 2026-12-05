@@ -264,7 +264,12 @@ to stop before the time clock and to integrate one.
 ## Decisions for the owner
 
 - **D1. Which design of the page?** Decided on 4 December 2026: the table for the
-  Week view and the time line for the Day view, on one page.
+  Week view and the time line for the Day view, on one page. Changed by the owner on
+  5 December 2026, on the built shop hours: the week is a time line too, one line for
+  each day, so the hours of the whole week show at a glance. The Week and Day switch is
+  gone: a day opens from its line, and a back button returns to the week. The roster of
+  phase 2 must fit this: the lines of a week show the shop hours, and the day shows
+  the shift of each person.
 - **D2. Where does the page live?** Recommendation and default: one page,
   **Hours & roster**, in the Café area, beside Menus, Order queue and Register. The
   other choice is two pages: the hours in the Organisation settings and the roster in

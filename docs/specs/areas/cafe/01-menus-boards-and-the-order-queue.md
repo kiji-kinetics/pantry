@@ -367,9 +367,10 @@ decides each time (COM-02): the order page, an agent and an API key get the same
 ### Shop hours
 
 The page **Shop hours** (`shop-hours`, Plan 102) sets when the shop is open, one week at
-a time. **Week** is a table with one column for each day; **Day** puts the hours of one
-date on a time line. A person selects the hours of a day and changes the opening, the
-closing or **Close the shop**. The change applies to **Only <date>** (a special day, with
+a time. The week is seven time lines on one axis, one for each day, so a person sees the
+hours of the whole week at a glance. A day opens alone, with its editor, and **Week**
+goes back. In a day, a person changes the opening or the closing in steps of 30 minutes,
+or selects **Close the shop**. The change applies to **Only <date>** (a special day, with
 an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
 special day of that date. A list shows the special days to come. A shop with no saved
 hours sees suggested hours, 10:00 to 19:00 each day, in the time zone of the browser.

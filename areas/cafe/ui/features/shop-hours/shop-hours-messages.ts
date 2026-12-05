@@ -4,7 +4,6 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 export const SHOP_HOURS_MESSAGES = defineMessages({
   en: {
     locale: "en-GB",
-    views: "Show the hours as",
     week: "Week",
     day: "Day",
     previousWeek: "Previous week",
@@ -16,8 +15,8 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     showDay: (day: string) => `Show ${day}`,
     hoursOf: (day: string, hours: string) => `Shop hours on ${day}: ${hours}`,
     days: (from: string, to: string) => `${from} to ${to}`,
-    dayHint: "Select a day name to see that day.",
-    pickHint: "Select the shop hours of a day to change them.",
+    weekHint: "Select a day to change its hours.",
+    backToWeek: "Back to the week",
     editTitle: (day: string) => `Shop hours, ${day}`,
     opens: "Opens",
     closes: "Closes",
@@ -55,7 +54,6 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
   },
   ja: {
     locale: "ja-JP",
-    views: "表示方法",
     week: "週",
     day: "日",
     previousWeek: "前の週",
@@ -67,8 +65,8 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     showDay: (day) => `${day}を表示`,
     hoursOf: (day, hours) => `${day}の営業時間：${hours}`,
     days: (from, to) => `${from}〜${to}`,
-    dayHint: "日付を選ぶと、その日を表示します。",
-    pickHint: "日の営業時間を選ぶと変更できます。",
+    weekHint: "日を選ぶと、営業時間を変更できます。",
+    backToWeek: "週に戻る",
     editTitle: (day) => `営業時間、${day}`,
     opens: "開店",
     closes: "閉店",

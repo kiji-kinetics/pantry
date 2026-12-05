@@ -18,7 +18,6 @@ import {
   SegmentedChoice,
   useLatestRead,
   useMutation,
-  ViewSwitch,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { readShopHours, writeShopHours } from "./requests";
@@ -39,13 +38,13 @@ import "./shop-hours.css";
 
 /**
  * The Shop hours page (Plan 102): when the shop is open, one week at a time.
- * The Week view is a table with one column for each day; the Day view puts
- * the hours of one date on a time line. A change of one date is a special
- * day, such as a holiday; a change of each weekday changes the week.
+ * The week is seven time lines, one for each day, on one axis. A day opens
+ * alone, with its editor, and a button goes back to the week. A change of
+ * one date is a special day, such as a holiday; a change of each weekday
+ * changes the week.
  */
 
 type Messages = (typeof SHOP_HOURS_MESSAGES)["en"];
-type View = "week" | "day";
 type DayHours = Pick<ShopDay, "closed" | "opensAtMinute" | "closesAtMinute">;
 
 const SAVE = "save";
@@ -174,9 +173,10 @@ function ShopHoursEditor(
   const today = shopLocalTime(hours.timeZone, Date.now()).date;
   const thisWeek = shopWeekStart(today);
   const [weekStart, setWeekStart] = React.useState(thisWeek);
-  const [mode, setMode] = React.useState<View>("week");
-  const [selected, setSelected] = React.useState<string | null>(null);
-  const [dayShown, setDayShown] = React.useState(today);
+  // The day that is open alone; null shows the week.
+  const [dayShown, setDayShown] = React.useState<string | null>(null);
+  // The day that the person came back from: its line takes the focus.
+  const [cameFrom, setCameFrom] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   // The hours saved, but the QR order page did not get them: a save again
   // sends them, also with no change.
@@ -204,36 +204,41 @@ function ShopHoursEditor(
     setNotice(null);
     setDraft(next);
   };
-  const moveWeek = (start: string, day: string): void => {
+  const moveWeek = (start: string, day: string | null): void => {
     setWeekStart(start);
     setDayShown(day);
+    setCameFrom(null);
   };
+  const moveWeekBy = (days: number): void =>
+    moveWeek(
+      addShopDays(weekStart, days),
+      dayShown === null ? null : addShopDays(dayShown, days),
+    );
   const browserZone = browserTimeZone();
 
   return (
     <div className="shop-hours">
       <div className="shop-hours-bar">
-        <ViewSwitch
-          label={messages.views}
-          value={mode}
-          views={[
-            { view: "week", name: messages.week },
-            { view: "day", name: messages.day },
-          ]}
-          onChange={(next) => {
-            setMode(next);
-            if (selected !== null) setDayShown(selected);
-            else if (!dates.includes(dayShown)) setDayShown(weekStart);
-          }}
-        />
+        {dayShown === null ? null : (
+          <Button
+            variant="secondary"
+            autoFocus
+            aria-label={messages.backToWeek}
+            onClick={() => {
+              setCameFrom(dayShown);
+              setDayShown(null);
+            }}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+            {messages.week}
+          </Button>
+        )}
         <span className="shop-hours-weeks">
           <button
             type="button"
             className="shop-hours-step"
             aria-label={messages.previousWeek}
-            onClick={() =>
-              moveWeek(addShopDays(weekStart, -7), addShopDays(dayShown, -7))
-            }
+            onClick={() => moveWeekBy(-7)}
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
@@ -244,14 +249,17 @@ function ShopHoursEditor(
             type="button"
             className="shop-hours-step"
             aria-label={messages.nextWeek}
-            onClick={() =>
-              moveWeek(addShopDays(weekStart, 7), addShopDays(dayShown, 7))
-            }
+            onClick={() => moveWeekBy(7)}
           >
             <ChevronRight size={18} aria-hidden="true" />
           </button>
           {weekStart === thisWeek ? null : (
-            <Button variant="link" onClick={() => moveWeek(thisWeek, today)}>
+            <Button
+              variant="link"
+              onClick={() =>
+                moveWeek(thisWeek, dayShown === null ? null : today)
+              }
+            >
               {messages.thisWeek}
             </Button>
           )}
@@ -298,34 +306,24 @@ function ShopHoursEditor(
       )}
 
       <section className="shop-hours-card" aria-label={messages.shopOpen}>
-        {mode === "week" ? (
-          <WeekTable
+        {dayShown === null ? (
+          <WeekLines
             hours={hours}
             dates={dates}
             today={today}
-            selected={selected}
-            select={setSelected}
-            showDay={(date) => {
-              setDayShown(date);
-              setSelected(null);
-              setMode("day");
-            }}
+            focusDate={cameFrom}
+            showDay={setDayShown}
           />
         ) : (
           <DayLine
             hours={hours}
             dates={dates}
             date={dayShown}
-            selected={selected}
-            showDay={(date) => {
-              setDayShown(date);
-              setSelected(null);
-            }}
-            select={setSelected}
+            showDay={setDayShown}
           />
         )}
         <p className="shop-hours-hint">
-          {mode === "week" ? <span>{messages.dayHint}</span> : null}
+          {dayShown === null ? <span>{messages.weekHint}</span> : null}
           <span>{messages.timeZone(hours.timeZone)}</span>
           {browserZone !== hours.timeZone ? (
             <Button
@@ -336,20 +334,18 @@ function ShopHoursEditor(
             </Button>
           ) : null}
         </p>
-        <div className="shop-hours-editor">
-          {selected === null ? (
-            <span className="shop-hours-note">{messages.pickHint}</span>
-          ) : (
+        {dayShown === null ? null : (
+          <div className="shop-hours-editor">
             <DayEditor
-              key={selected}
+              key={dayShown}
               hours={hours}
-              date={selected}
+              date={dayShown}
               change={(scope, change) =>
-                edit(changeDay(hours, selected, scope, change))
+                edit(changeDay(hours, dayShown, scope, change))
               }
             />
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
       <SpecialDays hours={hours} today={today} />
@@ -357,54 +353,108 @@ function ShopHoursEditor(
   );
 }
 
-function WeekTable(
+/**
+ * The time line that the days of a week share: where a minute is on it, a
+ * label on each even hour, and the count of hours for the hour lines.
+ */
+function timeLine(hours: ShopHours, dates: readonly string[]) {
+  const axis = weekAxis(hours, dates);
+  const share = (minute: number): string =>
+    `${((Math.min(axis.to, Math.max(axis.from, minute)) - axis.from) / (axis.to - axis.from)) * 100}%`;
+  const ticks: number[] = [];
+  for (let minute = axis.from + 60; minute < axis.to; minute += 60)
+    if (minute % 120 === 0) ticks.push(minute);
+  return {
+    share,
+    ticks,
+    hourLines: {
+      "--shop-hours-lines": (axis.to - axis.from) / 60,
+    } as React.CSSProperties,
+  };
+}
+
+type TimeLine = ReturnType<typeof timeLine>;
+
+function Ticks(props: Readonly<{ line: TimeLine }>): React.ReactNode {
+  return (
+    <span className="shop-hours-ticks" aria-hidden="true">
+      {props.line.ticks.map((minute) => (
+        <span key={minute} style={{ left: props.line.share(minute) }}>
+          {shopMinuteText(minute)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The open hours of one day as a band on the time line. */
+function Band(
+  props: Readonly<{ line: TimeLine; day: ShopDay }>,
+): React.ReactNode {
+  const messages = useMessages(SHOP_HOURS_MESSAGES);
+  const { day, line } = props;
+  const tag = tagText(messages, day);
+  return (
+    <span className="shop-hours-track" style={line.hourLines}>
+      <span
+        className="shop-hours-band"
+        data-closed={day.closed ? "true" : undefined}
+        style={
+          day.closed
+            ? undefined
+            : {
+                left: line.share(day.opensAtMinute),
+                right: `calc(100% - ${line.share(day.closesAtMinute)})`,
+              }
+        }
+      >
+        <span>{hoursText(messages, day)}</span>
+        {tag === null ? null : <span className="shop-hours-tag">{tag}</span>}
+      </span>
+    </span>
+  );
+}
+
+function WeekLines(
   props: Readonly<{
     hours: ShopHours;
     dates: readonly string[];
     today: string;
-    selected: string | null;
-    select: (date: string) => void;
+    /** The line that takes the focus when the week shows again. */
+    focusDate: string | null;
     showDay: (date: string) => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
+  const line = timeLine(props.hours, props.dates);
   return (
     <div className="shop-hours-scroll">
       <div className="shop-hours-week" role="group" aria-label={messages.week}>
-        <span />
-        {props.dates.map((date) => (
-          <button
-            key={date}
-            type="button"
-            className="shop-hours-head"
-            data-today={date === props.today ? "true" : undefined}
-            aria-label={messages.showDay(longDay(messages, date))}
-            onClick={() => props.showDay(date)}
-          >
-            {dateText(messages, date, { weekday: "short", day: "numeric" })}
-          </button>
-        ))}
-        <span className="shop-hours-row-name">{messages.shopOpen}</span>
+        <span className="shop-hours-line" aria-hidden="true">
+          <span />
+          <Ticks line={line} />
+          <span />
+        </span>
         {props.dates.map((date) => {
           const day = shopHoursOn(props.hours, date);
-          const tag = tagText(messages, day);
           return (
             <button
               key={date}
               type="button"
-              className="shop-hours-cell"
-              data-closed={day.closed ? "true" : undefined}
-              aria-pressed={props.selected === date}
+              className="shop-hours-line shop-hours-day"
+              data-today={date === props.today ? "true" : undefined}
+              autoFocus={date === props.focusDate}
               aria-label={messages.hoursOf(
                 longDay(messages, date),
                 hoursText(messages, day),
               )}
-              onClick={() => props.select(date)}
+              onClick={() => props.showDay(date)}
             >
-              <span>{hoursText(messages, day)}</span>
-              {tag === null ? null : (
-                <span className="shop-hours-tag">{tag}</span>
-              )}
+              <span className="shop-hours-day-name">
+                {dateText(messages, date, { weekday: "short", day: "numeric" })}
+              </span>
+              <Band line={line} day={day} />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           );
         })}
@@ -418,24 +468,11 @@ function DayLine(
     hours: ShopHours;
     dates: readonly string[];
     date: string;
-    selected: string | null;
     showDay: (date: string) => void;
-    select: (date: string) => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const day = shopHoursOn(props.hours, props.date);
-  const tag = tagText(messages, day);
-  const axis = weekAxis(props.hours, props.dates);
-  const share = (minute: number): string =>
-    `${((Math.min(axis.to, Math.max(axis.from, minute)) - axis.from) / (axis.to - axis.from)) * 100}%`;
-  // A label on each even hour inside the line, and a line on each hour.
-  const ticks: number[] = [];
-  for (let minute = axis.from + 60; minute < axis.to; minute += 60)
-    if (minute % 120 === 0) ticks.push(minute);
-  const hourLines = {
-    "--shop-hours-lines": (axis.to - axis.from) / 60,
-  } as React.CSSProperties;
+  const line = timeLine(props.hours, props.dates);
   return (
     <>
       <div className="shop-hours-days" role="group" aria-label={messages.day}>
@@ -457,42 +494,17 @@ function DayLine(
         ))}
       </div>
       <div className="shop-hours-scroll">
-        <div className="shop-hours-line">
-          <span />
-          <div className="shop-hours-ticks" aria-hidden="true">
-            {ticks.map((minute) => (
-              <span key={minute} style={{ left: share(minute) }}>
-                {shopMinuteText(minute)}
-              </span>
-            ))}
-          </div>
-          <span className="shop-hours-row-name">{messages.shopOpen}</span>
-          <div className="shop-hours-track" style={hourLines}>
-            <button
-              type="button"
-              className="shop-hours-band"
-              data-closed={day.closed ? "true" : undefined}
-              aria-pressed={props.selected === props.date}
-              aria-label={messages.hoursOf(
-                longDay(messages, props.date),
-                hoursText(messages, day),
-              )}
-              style={
-                day.closed
-                  ? undefined
-                  : {
-                      left: share(day.opensAtMinute),
-                      right: `calc(100% - ${share(day.closesAtMinute)})`,
-                    }
-              }
-              onClick={() => props.select(props.date)}
-            >
-              <span>{hoursText(messages, day)}</span>
-              {tag === null ? null : (
-                <span className="shop-hours-tag">{tag}</span>
-              )}
-            </button>
-          </div>
+        <div className="shop-hours-week">
+          <span className="shop-hours-line" aria-hidden="true">
+            <span />
+            <Ticks line={line} />
+            <span />
+          </span>
+          <span className="shop-hours-line shop-hours-one-day">
+            <span className="shop-hours-day-name">{messages.shopOpen}</span>
+            <Band line={line} day={shopHoursOn(props.hours, props.date)} />
+            <span />
+          </span>
         </div>
       </div>
     </>
