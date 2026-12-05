@@ -1,7 +1,7 @@
 import { sha256Hex } from "@kiji-kinetics/std";
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { enableShadowMeshes } from "./scene-lighting";
+import { enableShadowMeshes } from "./shadow-meshes";
 
 const verifiedBytesCache = new Map<string, Promise<ArrayBuffer>>();
 

@@ -41,11 +41,13 @@ async function waitForProductionScene(page) {
   });
 }
 
+// A scene is "idle" until the workspace mounts it, then "loading"; it has
+// settled when it is ready or unavailable.
 function productionSceneLoaded() {
-  const scene = document.querySelector(".production-scene");
-  return (
-    scene !== null && scene.getAttribute("data-scene-status") !== "loading"
-  );
+  const status = document
+    .querySelector(".production-scene")
+    ?.getAttribute("data-scene-status");
+  return status === "ready" || status === "unavailable";
 }
 
 // The address of a checkout file on the dev server, from its path in the

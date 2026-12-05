@@ -6,11 +6,11 @@ import {
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
-import { preloadRobotVisual } from "../workflow-simulator/spatial/physics-robot-visual";
+import { preloadRobotVisual } from "../scene/robot-visual";
 import { prepareRecipe, RecipeChoice } from "./shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { SIMULATOR_WORDS } from "../workflow-simulator/simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import {
   SPANNER_ROBOT_ITEMS,
   ovenRouteText,

@@ -12,7 +12,7 @@ import {
   readWorkspaceRuns,
   readExactWorkspaceRun,
 } from "../../workflow-simulator/workspace-runs-api";
-import { downloadBakeryFile } from "../../workflow-simulator/file-download";
+import { downloadBakeryFile } from "../../shared/file-download";
 import {
   MAX_ESPRESSO_FILE_BYTES,
   readEspressoRun,

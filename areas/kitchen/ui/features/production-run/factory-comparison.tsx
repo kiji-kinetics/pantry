@@ -5,7 +5,7 @@ import type {
   WaitInterval,
 } from "@kiji-kinetics/production-simulation";
 import { canonicalJson } from "@kiji-kinetics/std";
-import { downloadBakeryFile } from "../workflow-simulator/file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 

@@ -16,13 +16,14 @@ import {
   setupBakeryLightingAndPost,
   type BakeryLightingRig,
 } from "./scene-lighting";
-import { PhysicsModel, disposePhysicsObject } from "./physics-model";
-import { loadRobotVisual } from "./physics-robot-visual";
+import { PhysicsModel } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import {
   disposeWorkcellVisualBundle,
   loadWorkcellVisuals,
 } from "./physics-workcell-visuals";
-import { SceneHost } from "../../production-run/scene-host";
+import { SceneHost } from "../../scene/scene-host";
 import {
   FactoryStations,
   type FactoryStationSource,
@@ -527,7 +528,7 @@ export class PhysicsFactoryScene {
     );
     this.floorShell?.dispose();
     this.floorShell = null;
-    scene.scene.traverse(disposePhysicsObject);
+    scene.scene.traverse(disposeObject);
     scene.lighting.dispose();
     for (const cell of scene.cells.values()) cell.label.remove();
     for (const label of scene.stations?.labels.values() ?? []) label.remove();
@@ -897,7 +898,7 @@ export class PhysicsFactoryScene {
         ensureLivingAssetsLoaded(this.abort.signal),
       ]);
       if (this.life.kind !== "ready") {
-        robotVisual?.traverse(disposePhysicsObject);
+        robotVisual?.traverse(disposeObject);
         disposeWorkcellVisualBundle(workcellVisuals);
         return;
       }
@@ -917,7 +918,7 @@ export class PhysicsFactoryScene {
     if (this.storesKey === key) return;
     this.storesKey = key;
     const group = this.life.scene.stores;
-    group.traverse(disposePhysicsObject);
+    group.traverse(disposeObject);
     group.clear();
     for (const [index, store] of stores.entries()) {
       const station = new THREE.Group();

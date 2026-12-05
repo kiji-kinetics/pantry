@@ -51,7 +51,7 @@ import { ActionMenu } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { SIMULATOR_WORDS } from "../simulator-words";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import { batchName, describeStep, stationName } from "../shift-words";
 import { vitrineText } from "./details-messages";
 import {
@@ -853,11 +853,13 @@ function CustomerOrderTimelineTrack(
 function sceneCaption(state: PlaybackState): string {
   const messages = MESSAGES[portalLanguage()];
   switch (state.scene) {
+    case "idle":
     case "loading":
       return messages.loading;
     case "unavailable":
       return messages.unavailable;
     case "ready":
+    case "disposed":
       return state.notice;
     default:
       return assertNever(state.scene, "Unexpected workflow scene state");

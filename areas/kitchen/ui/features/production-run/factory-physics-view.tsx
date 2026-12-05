@@ -1,4 +1,5 @@
 import { floorPlanWorkspace } from "../workflow-simulator/floor-plan-workspace";
+import type { SceneLife } from "../scene/scene-life";
 import {
   isApplianceId,
   type ApplianceId,
@@ -115,14 +116,13 @@ type PaneProps = Readonly<{
   ariaLabel?: string;
   select(cell: string): void;
 }>;
-type Status = "empty" | "loading" | "ready" | "unavailable";
 
 /** Each pane renders the same accepted state. Neither pane advances physics. */
 class FactoryPane extends React.Component<
   PaneProps,
-  Readonly<{ status: Status }>
+  Readonly<{ status: SceneLife }>
 > {
-  state: Readonly<{ status: Status }> = { status: "loading" };
+  state: Readonly<{ status: SceneLife }> = { status: "idle" };
   private readonly element = React.createRef<HTMLDivElement>();
   private readonly host = new PhysicsSceneHost({
     fallback: "message",
@@ -153,7 +153,7 @@ class FactoryPane extends React.Component<
     this.mounted = false;
     this.host.dispose();
   }
-  private sceneChanged(status: Status): void {
+  private sceneChanged(status: SceneLife): void {
     if (this.mounted) this.setState({ status });
   }
   render(): React.ReactNode {

@@ -61,7 +61,7 @@ import { elapsedText } from "./playback-cursor";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
-import { SIMULATOR_WORDS } from "./simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 
 const AUTHOR_TEXT = defineMessages({
   en: {

@@ -1,4 +1,5 @@
 import type { WorkspaceCameraView } from "./simulator-state";
+import type { SceneLife } from "../scene/scene-life";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import { physicsOutcome } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import React from "react";
@@ -99,9 +100,7 @@ export class ProductionNativeScene extends React.Component<
   private inspect(): void {
     this.props.inspect();
   }
-  private sceneChanged(
-    status: "empty" | "loading" | "ready" | "unavailable",
-  ): void {
+  private sceneChanged(status: SceneLife): void {
     if (!this.mounted) return;
     this.setState({ unavailable: status === "unavailable" });
     this.updateScene();

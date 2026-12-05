@@ -9,8 +9,8 @@ import {
   poseArticulatedHumanWorker,
   type ArticulatedHumanWorker,
 } from "./human-worker-figure";
-import { disposePhysicsObject } from "./physics-model";
-import { enableShadowMeshes } from "./scene-lighting";
+import { disposeObject } from "../../scene/dispose";
+import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import { ensureLivingAssetsLoaded } from "./living-asset-loader";
 
 type Vec3 = readonly [number, number, number];
@@ -673,7 +673,7 @@ export class MorningShiftCobotLayer {
   }
 
   dispose(): void {
-    this.root.traverse(disposePhysicsObject);
+    this.root.traverse(disposeObject);
     this.root.clear();
   }
 }

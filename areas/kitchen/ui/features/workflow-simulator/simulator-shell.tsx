@@ -19,7 +19,7 @@ import { changeView } from "@kiji-kinetics/ui/view-change";
 import { catalogName, type CatalogSection } from "./workflow-catalog";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { SIMULATOR_WORDS } from "./simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 
 import { ComparisonDock } from "./docks/comparison";
 import { InspectorDock } from "./docks/inspector";

@@ -14,7 +14,7 @@ import {
   type Interval,
   type Run,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { downloadBakeryFile } from "./file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { batchName, describeStep, durationText } from "./shift-words";

@@ -1,4 +1,5 @@
 import { Select } from "@kiji-kinetics/ui/select";
+import type { SceneLife } from "../scene/scene-life";
 import {
   contactsAtStep,
   type ContactPair,
@@ -85,7 +86,7 @@ type State = Readonly<{
   sample: number;
   showContacts: boolean;
   endpoint: "before" | "after";
-  scene: "empty" | "loading" | "ready" | "unavailable";
+  scene: SceneLife;
 }>;
 const ENDPOINTS = [
   { value: "before", label: "Before handoff" },
@@ -98,7 +99,7 @@ export class OvenPhysicsView extends React.Component<Props, State> {
     sample: 0,
     showContacts: false,
     endpoint: "after",
-    scene: "empty",
+    scene: "idle",
   };
   private readonly element = React.createRef<HTMLDivElement>();
   private mounted = false;

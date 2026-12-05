@@ -1,5 +1,5 @@
 import React from "react";
-import { preloadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { preloadRobotVisual } from "../../scene/robot-visual";
 import { preparePourOverRecipe } from "../oven-recipe-file";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import {

@@ -1,13 +1,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import {
   bindOvenVisual,
   updateOvenVisual,
   type OvenVisual,
-} from "../../workflow-simulator/oven-visual";
+} from "../../scene/oven-visual";
 import maruzenOvenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import type { FinancierBakeSample } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
@@ -15,9 +14,10 @@ import {
   addPatisserieBench,
   enableSceneShadows as enableShadows,
   lerpVec3,
-  playSampleBatch,
   ScalePan,
   studioLights,
+  FINANCIER_ORBIT,
+  financierStationHost,
 } from "../appliance-sample-three";
 import {
   buildPaddedGripper,
@@ -228,10 +228,22 @@ function drawFinancierCrustCanvas(
   }
 }
 
-export class FinancierBakeScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(35, 1, 0.02, 20);
+const PLAYBACK: StationPlayback<FinancierBakeSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+};
+
+type FinancierBakeParts = Readonly<{
+  scale: THREE.Group;
+  oven: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class FinancierBakeScene extends StationScene<
+  FinancierBakeSample,
+  FinancierBakeCameraPreset,
+  FinancierBakeParts
+> {
   private readonly zUpRoot = new THREE.Group();
   private readonly model = new THREE.Group();
   private readonly robot = new THREE.Group();
@@ -273,29 +285,9 @@ export class FinancierBakeScene {
   private readonly crustTexture: THREE.CanvasTexture;
   private lastCrustBucket = -1;
 
-  private readonly loadAbort = new AbortController();
-  private batchSamples: readonly FinancierBakeSample[] = [];
-  private displayedFrame: FinancierBakeSample | null = null;
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-
   constructor(view: HTMLElement) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, powerPreference: "high-performance" },
-      look: { exposure: 0.94, background: 0xded9d0, environmentIntensity: 0.5 },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
-
-    this.host.startAt(CAMERA_PRESETS.station, {
-      minDistance: 0.25,
-      maxDistance: 4.5,
-      maxPolarAngle: Math.PI * 0.49,
-    });
+    super(financierStationHost(view), PLAYBACK);
+    this.host.startAt(CAMERA_PRESETS.station, FINANCIER_ORBIT);
 
     const [hemi, keyLight, rimLight] = studioLights({
       hemi: 1.25,
@@ -328,7 +320,7 @@ export class FinancierBakeScene {
     this.crustCanvas.height = 256;
     const cCtx = this.crustCanvas.getContext("2d");
     if (cCtx) drawFinancierCrustCanvas(cCtx, 0, 0);
-    this.crustTexture = new THREE.CanvasTexture(this.crustCanvas);
+    this.crustTexture = this.texture(new THREE.CanvasTexture(this.crustCanvas));
     this.crustTexture.colorSpace = THREE.SRGBColorSpace;
 
     // 1.76 m wide brushed stainless patisserie worktable (`Z = 0` top surface)
@@ -632,60 +624,37 @@ export class FinancierBakeScene {
     return { cavityBatterMeshes, cavityBosseMeshes };
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(signal: AbortSignal): Promise<FinancierBakeParts> {
     const loader = new GLTFLoader();
     const [scaleGltf, ovenGltf, loadedRobot] = await Promise.all([
       loader.loadAsync(ohausScaleUrl),
       loader.loadAsync(maruzenOvenUrl),
-      loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+      loadRobotVisual("fairino-fr10", signal),
     ]);
+    return {
+      scale: scaleGltf.scene,
+      oven: ovenGltf.scene,
+      robot: loadedRobot,
+    };
+  }
 
-    if (this.lifecycle === "disposed") {
-      scaleGltf.scene.traverse(disposePhysicsObject);
-      ovenGltf.scene.traverse(disposePhysicsObject);
-      loadedRobot.traverse(disposePhysicsObject);
-      return;
-    }
+  protected attach(parts: FinancierBakeParts): void {
+    enableShadows(parts.scale);
+    this.scalePan.bind(parts.scale);
+    this.scaleRoot.add(parts.scale);
 
-    enableShadows(scaleGltf.scene);
-    this.scalePan.bind(scaleGltf.scene);
-    this.scaleRoot.add(scaleGltf.scene);
+    enableShadows(parts.oven);
+    this.ovenVisual = bindOvenVisual(parts.oven);
+    this.ovenRoot.add(parts.oven);
 
-    enableShadows(ovenGltf.scene);
-    this.ovenVisual = bindOvenVisual(ovenGltf.scene);
-    this.ovenRoot.add(ovenGltf.scene);
-
-    this.pivots = mountFr10Visual(this.robot, loadedRobot);
-    this.lifecycle = "ready";
-
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame);
-    }
-    this.host.requestFrame();
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: FinancierBakeCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: FinancierBakeSample): void {
-    this.batchSamples = [sample];
-    this.transitionStartedAt = performance.now();
-    this.applySample(sample);
-    this.host.requestFrame();
-  }
-
-  setSamples(samples: readonly FinancierBakeSample[]): void {
-    if (samples.length === 0) return;
-    const first = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [first, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: FinancierBakeSample): void {
-    this.displayedFrame = sample;
-
+  protected show(sample: FinancierBakeSample): void {
     // 1. Ohaus Ranger 3000 scale pan deflection
     this.scalePan.deflect(sample.scale.panDeflectionM);
 
@@ -788,30 +757,5 @@ export class FinancierBakeScene {
       this.rightFinger,
       sample.cobot.fingerOpeningM,
     );
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      this.batchSamples = playSampleBatch(
-        this.batchSamples,
-        this.transitionStartedAt,
-        now,
-        INTERPOLATION_MS,
-        interpolateSample,
-        (sample) => this.applySample(sample),
-      );
-    } else if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame);
-    }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.crustTexture.dispose();
-    this.host.dispose();
   }
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import type { SceneLife } from "../scene/scene-life";
 import {
   parsePhysicsReplay,
   type PhysicsLayout,
@@ -61,9 +62,7 @@ export class TrayLayoutPreview extends React.Component<
     this.mounted = false;
     this.sceneHost.dispose();
   }
-  private sceneChanged(
-    status: "empty" | "loading" | "ready" | "unavailable",
-  ): void {
+  private sceneChanged(status: SceneLife): void {
     if (!this.mounted) return;
     // Without WebGL the plan remains as a CPU floor plan.
     this.setState({

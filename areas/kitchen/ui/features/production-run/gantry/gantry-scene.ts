@@ -6,8 +6,7 @@ import {
   type PersistentGantryCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { GantrySample } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import {
   enableSceneShadows as enableShadows,
   studioLights,
@@ -139,8 +138,20 @@ export function initialGantrySample(cell: PersistentGantryCell): GantrySample {
   };
 }
 
-export class GantryScene {
-  private readonly host: SceneHost;
+/** The gantry shows the last sample of each tick; it plays no batch. */
+const PLAYBACK: StationPlayback<GantrySample> = {
+  durationMs: 1,
+  interpolate: null,
+  jumps: () => true,
+};
+
+type GantryParts = Readonly<{ visual: THREE.Group }>;
+
+export class GantryScene extends StationScene<
+  GantrySample,
+  GantryCameraPreset,
+  GantryParts
+> {
   private readonly nodes = new Map<string, THREE.Object3D>();
   private readonly trayNodes: (THREE.Object3D | null)[] = [
     null,
@@ -170,31 +181,29 @@ export class GantryScene {
   };
   private optionA1Mount: THREE.Object3D | null = null;
   private optionA2Mount: THREE.Object3D | null = null;
-  private obstacleMesh: THREE.Mesh | null = null;
-  private root: THREE.Object3D | null = null;
-  private latest: GantrySample | null = null;
   private mountOverride: "option-a1" | "option-a2";
-  private disposed = false;
 
   constructor(
     container: HTMLDivElement,
     private readonly setup: GantrySetup,
   ) {
-    this.mountOverride = setup.mount;
     const camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.05, 40);
     const preset = CAMERA_PRESETS.overview;
     camera.position.set(...preset.position);
-
-    this.host = new SceneHost({
-      view: container,
-      camera,
-      look: {
-        exposure: 1.04,
-        background: 0xf4f1ec,
-        environmentIntensity: 0.72,
+    super(
+      {
+        view: container,
+        camera,
+        look: {
+          exposure: 1.04,
+          background: 0xf4f1ec,
+          environmentIntensity: 0.72,
+        },
+        size: { minHeight: 360 },
       },
-      size: { minHeight: 360 },
-    });
+      PLAYBACK,
+    );
+    this.mountOverride = setup.mount;
     this.host.orbit.target.set(...preset.target);
     this.host.orbit.minDistance = 0.9;
     this.host.orbit.maxDistance = 10.5;
@@ -214,23 +223,21 @@ export class GantryScene {
     this.host.requestFrame();
   }
 
-  async load(): Promise<void> {
-    const loader = new GLTFLoader();
+  protected async loadParts(): Promise<GantryParts> {
     const url = `/bakery-physics/visuals/${this.setup.visualGlbSha256}.glb`;
-    const gltf = await loader.loadAsync(url);
-    if (this.disposed) {
-      disposePhysicsObject(gltf.scene);
-      return;
-    }
+    return { visual: (await new GLTFLoader().loadAsync(url)).scene };
+  }
 
-    enableShadows(gltf.scene);
-    gltf.scene.traverse((obj) => {
+  protected attach(parts: GantryParts): void {
+    const visual = parts.visual;
+    enableShadows(visual);
+    visual.traverse((obj) => {
       if (obj.name) this.nodes.set(obj.name, obj);
     });
     this.optionA1Mount = this.nodes.get("option_a1_mount") ?? null;
     this.optionA2Mount = this.nodes.get("option_a2_mount") ?? null;
 
-    const world = this.nodes.get("mujoco_world") ?? gltf.scene;
+    const world = this.nodes.get("mujoco_world") ?? visual;
 
     // Clone the primary PBR croissant tray into Trays #2–#4 (zero extra GLB bytes)
     // so multi-tray shifts render all four physical freejoint trays simultaneously.
@@ -275,33 +282,16 @@ export class GantryScene {
       box.castShadow = true;
       box.receiveShadow = true;
       world.add(box);
-      this.obstacleMesh = box;
     }
 
-    this.root = gltf.scene;
-    this.host.scene.add(gltf.scene);
+    this.host.scene.add(visual);
     this.applyMount(this.mountOverride);
-    if (this.latest !== null) this.applySample(this.latest);
-    this.host.requestFrame();
   }
 
   setMount(mount: "option-a1" | "option-a2"): void {
     this.mountOverride = mount;
     this.applyMount(mount);
     this.host.requestFrame();
-  }
-
-  setFrame(sample: GantrySample): void {
-    this.latest = sample;
-    if (this.root !== null) {
-      this.applySample(sample);
-      this.host.requestFrame();
-    }
-  }
-
-  setSamples(samples: readonly GantrySample[]): void {
-    const last = samples.at(-1);
-    if (last !== undefined) this.setFrame(last);
   }
 
   setCameraPreset(preset: GantryCameraPreset): void {
@@ -314,16 +304,6 @@ export class GantryScene {
     );
   }
 
-  dispose(): void {
-    this.disposed = true;
-    if (this.obstacleMesh !== null) {
-      this.obstacleMesh.geometry.dispose();
-      (this.obstacleMesh.material as THREE.Material).dispose();
-      this.obstacleMesh = null;
-    }
-    this.host.dispose();
-  }
-
   private applyMount(mount: "option-a1" | "option-a2"): void {
     if (this.optionA1Mount !== null) {
       this.optionA1Mount.visible = mount === "option-a1";
@@ -333,7 +313,7 @@ export class GantryScene {
     }
   }
 
-  private applySample(sample: GantrySample): void {
+  protected show(sample: GantrySample): void {
     const j = sample.joints;
     this.scalars.railX = sample.railX;
     this.scalars.j1 = j[0];

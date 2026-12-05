@@ -15,7 +15,7 @@ import { DockHeader, SegmentedControl, normalSchedule } from "./shared";
 import { OrderArrivalsDrawer } from "./order-arrivals";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { SIMULATOR_WORDS } from "../simulator-words";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import {
   DETAILS_MESSAGES,
   presetDescription,

@@ -1,4 +1,5 @@
 import { Select } from "@kiji-kinetics/ui/select";
+import type { SceneLife } from "../scene/scene-life";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import {
   SPANNER_ROBOT_ITEMS,
@@ -97,7 +98,7 @@ import { ActionMenu } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { changeView } from "@kiji-kinetics/ui/view-change";
-import { SIMULATOR_WORDS } from "./simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import { PRODUCTION_TEXT } from "./production-messages";
 
 const REPLAY_TEXT = defineMessages({
@@ -313,7 +314,7 @@ type Progress =
 type State = Readonly<{
   importing: Progress;
   rehearsing: Progress;
-  scene: "empty" | "loading" | "ready" | "unavailable";
+  scene: SceneLife;
   notice: string;
   setupOpen: boolean;
   setupTab: "examples" | "files";
@@ -366,7 +367,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
   state: State = {
     importing: { kind: "idle" },
     rehearsing: { kind: "idle" },
-    scene: "empty",
+    scene: "idle",
     notice: "",
     setupOpen: true,
     setupTab: "examples",
@@ -435,7 +436,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
     }
     if (document.kind === "empty" && previous.view.document.kind !== "empty") {
       this.disposeScene();
-      this.setState({ scene: "empty" });
+      this.setState({ scene: "idle" });
     }
     this.updateScene();
     if (

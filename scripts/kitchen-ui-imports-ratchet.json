@@ -1,0 +1,19 @@
+{
+  "files": {
+    "areas/kitchen/ui/features/production-run/bakery-shift-author.tsx": 1,
+    "areas/kitchen/ui/features/production-run/cafe-shift/cafe-shift-scene.ts": 1,
+    "areas/kitchen/ui/features/production-run/factory-physics-view.tsx": 8,
+    "areas/kitchen/ui/features/production-run/factory-places.ts": 1,
+    "areas/kitchen/ui/features/production-run/floor-plan-shift-travel.ts": 3,
+    "areas/kitchen/ui/features/production-run/floor-plan-travel-sync.ts": 2,
+    "areas/kitchen/ui/features/production-run/linea/espresso-rehearsal.ts": 1,
+    "areas/kitchen/ui/features/production-run/morning-shift-stations.ts": 1,
+    "areas/kitchen/ui/features/production-run/oven-physics-view.tsx": 1,
+    "areas/kitchen/ui/features/production-run/oven-route-author.tsx": 2,
+    "areas/kitchen/ui/features/production-run/oven-workspace.tsx": 3,
+    "areas/kitchen/ui/features/production-run/physics-summary-upload.ts": 1,
+    "areas/kitchen/ui/features/production-run/recipe-workflow.tsx": 1,
+    "areas/kitchen/ui/features/production-run/run-session.ts": 1,
+    "areas/kitchen/ui/features/production-run/shared/recipe-workspace.tsx": 1
+  }
+}

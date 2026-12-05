@@ -1,4 +1,5 @@
 import type { BakeryProductionPanel } from "@kiji-kinetics/bakery-model/bakery-surface";
+import type { SceneLife } from "../scene/scene-life";
 import type { PreparedProductionReplacement } from "./production-draft";
 import type { PreparedRehearsalReview } from "./rehearsal-edits";
 import type { WorkspaceRunReview } from "./workspace-run-review";
@@ -114,7 +115,8 @@ export type ProductionSession = Readonly<{
   layout: Readonly<{ operationId: string; review: RackLayoutReview }> | null;
   reading: boolean;
   notice: string;
-  scene: "loading" | "ready" | "unavailable";
+  /** The life of the workspace's scene; the scene controller writes it. */
+  scene: SceneLife;
 }>;
 
 export function initialProductionSession(
@@ -149,6 +151,6 @@ export function initialProductionSession(
     layout: null,
     reading: false,
     notice: SESSION_TEXT[portalLanguage()].preparing,
-    scene: "loading",
+    scene: "idle",
   };
 }

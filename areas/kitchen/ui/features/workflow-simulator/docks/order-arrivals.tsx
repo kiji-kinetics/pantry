@@ -7,7 +7,7 @@ import {
   type CafeBeverageRecipeId,
   type VitrineOrderChannel,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { downloadBakeryFile } from "../file-download";
+import { downloadBakeryFile } from "../../shared/file-download";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import {

@@ -11,14 +11,15 @@ import {
 } from "./physics-inspection";
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { SceneHost } from "../../production-run/scene-host";
+import { SceneHost } from "../../scene/scene-host";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loadRobotVisual } from "./physics-robot-visual";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import {
   disposeWorkcellVisualBundle,
   loadWorkcellVisuals,
 } from "./physics-workcell-visuals";
-import { PhysicsModel, disposePhysicsObject } from "./physics-model";
+import { PhysicsModel } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { RehearsalBakery } from "./rehearsal-bakery";
@@ -237,14 +238,14 @@ export class PhysicsScene {
       ),
     ]);
     if (this.disposed) {
-      robot.traverse(disposePhysicsObject);
+      robot.traverse(disposeObject);
       disposeWorkcellVisualBundle(visuals);
       return;
     }
     try {
       this.model.attachRobot(robot);
     } catch (error) {
-      robot.traverse(disposePhysicsObject);
+      robot.traverse(disposeObject);
       disposeWorkcellVisualBundle(visuals);
       throw error;
     }
@@ -669,7 +670,7 @@ export class PhysicsScene {
     this.cellLabel.element.remove();
     for (const marker of this.trayMarkers.values())
       marker.label.element.remove();
-    this.trays.traverse(disposePhysicsObject);
+    this.trays.traverse(disposeObject);
     this.labels.domElement.remove();
     this.highlight.geometry.dispose();
     const highlightMaterials = Array.isArray(this.highlight.material)

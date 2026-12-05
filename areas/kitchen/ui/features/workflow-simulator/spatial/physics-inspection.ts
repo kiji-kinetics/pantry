@@ -5,7 +5,8 @@ import type {
   PhysicsLayout,
   PersistentPhysicsMotion,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { PhysicsModel, disposePhysicsObject } from "./physics-model";
+import { PhysicsModel } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
 import { TaskSpatialGuide } from "./task-spatial-guide";
 import { DoorInspection } from "./door-inspection";
 import { floorPlanText } from "./floor-plan-messages";
@@ -79,7 +80,7 @@ export class PhysicsInspection {
   async loadOven(): Promise<void> {
     const fixture = sceneLegAt(this.model.recording, 0).recording.fixture;
     if (fixture.kind === "rack") return;
-    const { loadVisual } = await import("./physics-asset-loader");
+    const { loadVisual } = await import("../../scene/asset-loader");
     if (this.abort.signal.aborted) return;
     const visual = await loadVisual(
       this.model.usesMbco4Oven() ? mbco4OvenUrl : ovenUrl,
@@ -87,13 +88,13 @@ export class PhysicsInspection {
       this.abort.signal,
     );
     if (this.abort.signal.aborted) {
-      visual.traverse(disposePhysicsObject);
+      visual.traverse(disposeObject);
       return;
     }
     try {
       this.model.attachOven(visual);
     } catch (error) {
-      visual.traverse(disposePhysicsObject);
+      visual.traverse(disposeObject);
       throw error;
     }
     if (this.pause !== null) {

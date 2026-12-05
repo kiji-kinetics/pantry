@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { SceneHostOptions } from "../scene/scene-host";
 import type {
   ApplianceFlexMesh,
   ApplianceSample,
@@ -120,33 +121,26 @@ export function lerpVec3(a: Vec3, b: Vec3, u: number): Vec3 {
   return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
 }
 
-/**
- * Plays the samples of one playback tick over `durationMs`: it shows the
- * interpolated sample at `now` and returns the batch that is still to play,
- * which is the last sample alone once the batch has played.
- */
-export function playSampleBatch<Sample>(
-  batch: readonly Sample[],
-  startedAt: number,
-  now: number,
-  durationMs: number,
-  interpolate: (first: Sample, next: Sample, u: number) => Sample,
-  show: (sample: Sample) => void,
-): readonly Sample[] {
-  const alpha = Math.min(1, (now - startedAt) / durationMs);
-  const scaled = alpha * (batch.length - 1);
-  const index = Math.min(batch.length - 2, Math.floor(scaled));
-  const first = batch[index];
-  const next = batch[index + 1];
-  if (first !== undefined && next !== undefined) {
-    show(interpolate(first, next, scaled - index));
-  }
-  if (alpha < 1) {
-    return batch;
-  }
-  const last = batch.at(-1);
-  return last === undefined ? [] : [last];
+/** The renderer, the look and the camera of the Financier bake and batter stations. */
+export function financierStationHost(
+  view: HTMLElement,
+): Omit<SceneHostOptions, "step"> {
+  return {
+    view,
+    camera: new THREE.PerspectiveCamera(35, 1, 0.02, 20),
+    renderer: { antialias: true, powerPreference: "high-performance" },
+    look: { exposure: 0.94, background: 0xded9d0, environmentIntensity: 0.5 },
+    pointer: "pan",
+    size: { minHeight: 560 },
+  };
 }
+
+/** The orbit limits of the Financier bake and batter stations. */
+export const FINANCIER_ORBIT = {
+  minDistance: 0.25,
+  maxDistance: 4.5,
+  maxPolarAngle: Math.PI * 0.49,
+} as const;
 
 type StudioLightOptions = Readonly<{
   sky?: number;

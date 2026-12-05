@@ -29,7 +29,7 @@ import {
   buildPlanterMesh,
   buildExteriorStorefrontThreshold,
 } from "./floor-plan-fixtures";
-import { enableShadowMeshes } from "./scene-lighting";
+import { enableShadowMeshes } from "../../scene/shadow-meshes";
 
 export function createFloorPlanShell(
   planId: BakeryFloorPlanId,

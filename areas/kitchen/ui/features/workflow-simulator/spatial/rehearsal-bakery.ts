@@ -9,13 +9,13 @@ import { applianceName } from "../station-names";
 import { stationName } from "../shift-words";
 import { floorPlanText } from "./floor-plan-messages";
 import { loadBakeryStation, stationFootprintModel } from "../bakery-assets";
-import { disposePhysicsObject } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
 import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { bindOvenVisual, updateOvenVisual } from "../oven-visual";
+import { bindOvenVisual, updateOvenVisual } from "../../scene/oven-visual";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { planFootprint, type FloorPlanItem } from "./floor-plan-geometry";
 import { createFloorPlanShell, type FloorPlanShell } from "./floor-plan-shell";
-import { enableShadowMeshes } from "./scene-lighting";
+import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import {
   getStoreInteriorDesign,
   subscribeStoreInteriorDesign,
@@ -106,7 +106,7 @@ export class RehearsalBakery {
   private async loadStation(station: (typeof stations)[number]): Promise<void> {
     const root = await loadBakeryStation(station);
     if (this.disposed) {
-      root.traverse(disposePhysicsObject);
+      root.traverse(disposeObject);
       return;
     }
     enableShadowMeshes(root);
@@ -178,6 +178,6 @@ export class RehearsalBakery {
     for (const label of this.labels.values()) label.element.remove();
     this.customShell?.dispose();
     this.customShell = null;
-    this.root.traverse(disposePhysicsObject);
+    this.root.traverse(disposeObject);
   }
 }

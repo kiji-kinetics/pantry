@@ -34,7 +34,7 @@ import {
   type VitrineRefillWave,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { getLiveStationWalkLegs } from "../bakery-appliance-layout";
-import { downloadBakeryFile } from "../file-download";
+import { downloadBakeryFile } from "../../shared/file-download";
 import { selectionContext } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
 import type { InspectorView, SimulatorConnection } from "../simulator-state";
@@ -44,7 +44,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { SIMULATOR_WORDS } from "../simulator-words";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import {
   staffRoleShort,
   staffRoleTitle,

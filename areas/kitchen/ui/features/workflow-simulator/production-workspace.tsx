@@ -16,7 +16,7 @@ import {
   type CatalogEntryId,
   type CatalogSection,
 } from "./workflow-catalog";
-import { downloadBakeryFile } from "./file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
@@ -69,6 +69,7 @@ import {
   type Interval,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import { SceneController } from "./scene-controller";
+import type { SceneLife } from "../scene/scene-life";
 import type { RecordingReplayActions } from "./simulator-actions";
 import {
   selectionForInterval,
@@ -117,7 +118,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
 import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
-import { SIMULATOR_WORDS } from "./simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 
 const WORKSPACE_TEXT = defineMessages({
   en: {
@@ -323,7 +324,6 @@ export class ProductionWorkspace extends React.Component<
   static contextType = PlaybackTimeContext;
   declare context: React.ContextType<typeof PlaybackTimeContext>;
   private unsubscribeTime: (() => void) | null = null;
-  sceneMounted = false;
   generation = 0;
   private restoringMenu = false;
   private definitionRequested = false;
@@ -635,8 +635,8 @@ export class ProductionWorkspace extends React.Component<
       top: this.props.cameraView.camera === "overhead",
       language: portalLanguage(),
     };
-    if (!this.sceneMounted) {
-      this.sceneMounted = true;
+    const scene = this.scene.status;
+    if (scene === "idle" || scene === "disposed") {
       this.scene.mount(
         this.host.current,
         frame,
@@ -646,26 +646,28 @@ export class ProductionWorkspace extends React.Component<
     } else this.scene.update(frame);
   }
   componentWillUnmount(): void {
+    // The session outlives the workspace: it hears the dispose of the scene,
+    // so the next mount does not start from a "ready" that is gone.
+    this.disposeScene();
     this.mounted = false;
     // The new generation drops the answer of a compile that is still running,
     // so the next mount must ask for the production again.
     this.generation++;
     this.definitionRequested = false;
     this.unsubscribeTime?.();
-    // React can mount the same instance again (StrictMode does it at once in
-    // development); the next mount must load a new scene.
-    this.disposeScene();
     this.props.persistentOvenVisible(false);
   }
-  /** Frees the scene; the next updateScene mounts a new one. */
+  /**
+   * Frees the scene; the next updateScene mounts a new one. React can mount
+   * the same instance again (StrictMode does it at once in development).
+   */
   disposeScene(): void {
     this.scene.dispose();
-    this.sceneMounted = false;
   }
   update(patch: Partial<State>): void {
     this.props.changed(patch);
   }
-  private sceneStatus(scene: "ready" | "unavailable"): void {
+  private sceneStatus(scene: SceneLife): void {
     if (this.mounted) this.update({ scene });
   }
   select(selection: Selection): void {

@@ -24,7 +24,7 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { EngineJobs } from "../production-run/engine-jobs";
 import { jobStepLabel, type JobProgress } from "../production-run/job-progress";
-import { downloadBakeryFile } from "./file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { RobotLimits } from "./robot-limits";
 import { summarizeMargins } from "@kiji-kinetics/bakery-model/bakery-margins";
 import {

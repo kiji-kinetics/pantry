@@ -24,7 +24,7 @@ import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
-import { downloadBakeryFile } from "../workflow-simulator/file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { AppliancePhysicsReportSection } from "./appliance-physics-report";
 import { seconds } from "./oven-logistics";
 import type { ApplianceReportState } from "./recipe-appliance-report";

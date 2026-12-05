@@ -1,4 +1,5 @@
 import type { JobProgress } from "../production-run/job-progress";
+import type { SceneLife } from "../scene/scene-life";
 import { simulatorNotices } from "./simulator-notices";
 import type {
   BakeryWorkspaceViewAction,
@@ -428,7 +429,8 @@ export type RunSourceState = Readonly<{
 }>;
 
 export type SceneLoadState = Readonly<{
-  status: "loading" | "ready" | "unavailable";
+  /** The life of the shift scene; its scene controller writes it. */
+  status: SceneLife;
 }>;
 
 export type ProcedureLoadState =
@@ -711,7 +713,7 @@ export function initialSimulatorState(
     replay: initialPlaybackSession(),
     workcellNotice: "",
     browserJob: { kind: "idle" },
-    scene: { status: "loading" },
+    scene: { status: "idle" },
     procedureLoad: { kind: "idle" },
     scenario: {
       assumptionDraft: new Map(),
@@ -2134,9 +2136,11 @@ export function applySimulatorSceneStatus(
   state: SimulatorState,
 ): SimulatorState {
   switch (status) {
+    case "idle":
     case "loading":
     case "ready":
     case "unavailable":
+    case "disposed":
       return { ...state, scene: { status } };
     default:
       return assertNever(status, "Unexpected simulator action");

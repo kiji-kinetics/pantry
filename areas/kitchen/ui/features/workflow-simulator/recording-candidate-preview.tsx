@@ -1,4 +1,5 @@
 import React from "react";
+import type { SceneLife } from "../scene/scene-life";
 import type {
   PhysicsOutcome,
   PhysicsReplay,
@@ -65,7 +66,7 @@ const PREVIEW_TEXT = defineMessages({
 type Props = Readonly<{ recording: PhysicsReplay }>;
 type State = Readonly<{
   playback: "paused" | "playing";
-  scene: "loading" | "ready" | "unavailable";
+  scene: SceneLife;
 }>;
 
 /**
@@ -75,7 +76,7 @@ type State = Readonly<{
  * of the scene status.
  */
 export class RecordingCandidatePreview extends React.Component<Props, State> {
-  state: State = { playback: "paused", scene: "loading" };
+  state: State = { playback: "paused", scene: "idle" };
   private readonly time = new LiveValue(0);
   private unsubscribeTime: (() => void) | null = null;
   private readonly host = React.createRef<HTMLDivElement>();
@@ -107,7 +108,7 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
       this.playback.stop();
       this.time.set(0);
       this.setState(
-        { playback: "paused", scene: "loading" },
+        { playback: "paused", scene: "idle" },
         this.loadScene.bind(this),
       );
     }
@@ -163,11 +164,9 @@ export class RecordingCandidatePreview extends React.Component<Props, State> {
   private disposeScene(): void {
     this.sceneHost.dispose();
   }
-  private sceneChanged(
-    status: "empty" | "loading" | "ready" | "unavailable",
-  ): void {
+  private sceneChanged(scene: SceneLife): void {
     if (!this.mounted) return;
-    this.setState({ scene: status === "empty" ? "loading" : status });
+    this.setState({ scene });
     this.drawTime();
   }
   private async loadScene(): Promise<void> {
@@ -259,9 +258,11 @@ function outcomeLabel(outcome: PhysicsOutcome): string {
 function sceneStatusMessage(scene: State["scene"]): string {
   const text = PREVIEW_TEXT[portalLanguage()];
   switch (scene) {
+    case "idle":
     case "loading":
       return text.loading;
     case "ready":
+    case "disposed":
       return "";
     case "unavailable":
       return text.unavailable;

@@ -1,6 +1,6 @@
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
-import { downloadBakeryFile } from "./file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { type BakeryExportFile } from "./production-files";
 import { MAX_EXPERIMENT_BYTES } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-experiment";
 import type { BakeryWorkspaceViewAction } from "@kiji-kinetics/bakery-model/bakery-surface";

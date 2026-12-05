@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import coolingRackUrl from "../models/cooling-rack-16.glb?url";
 import type { FinancierPackSample } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
@@ -134,12 +133,22 @@ function buildFinancierIngotMesh(
   return group;
 }
 
-export class FinancierPackScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
-  private readonly loadAbort = new AbortController();
+const PLAYBACK: StationPlayback<FinancierPackSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+};
 
+type FinancierPackParts = Readonly<{
+  scale: THREE.Group;
+  rack: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class FinancierPackScene extends StationScene<
+  FinancierPackSample,
+  FinancierPackCameraPreset,
+  FinancierPackParts
+> {
   private readonly zUpRoot = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly gripper = new THREE.Group();
@@ -163,23 +172,20 @@ export class FinancierPackScene {
 
   private pivots: readonly Fr10Pivot[] = [];
 
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-  private displayedFrame: FinancierPackSample | null = null;
-  private batchSamples: readonly FinancierPackSample[] = [];
-  private transitionStartedAt = 0;
-
   constructor(view: HTMLDivElement) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, alpha: true },
-      look: { exposure: 1.08, background: null, environmentIntensity: null },
-      attach: "replace",
-      pointer: "pan",
-      size: { style: false },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
+    super(
+      {
+        view,
+        camera,
+        renderer: { antialias: true, alpha: true },
+        look: { exposure: 1.08, background: null, environmentIntensity: null },
+        attach: "replace",
+        pointer: "pan",
+        size: { style: false },
+      },
+      PLAYBACK,
+    );
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.25,
@@ -547,58 +553,36 @@ export class FinancierPackScene {
     this.giftBoxRoot.add(this.giftBoxRibbon);
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(signal: AbortSignal): Promise<FinancierPackParts> {
     const loader = new GLTFLoader();
     const [scaleGltf, rackGltf, loadedRobot] = await Promise.all([
       loader.loadAsync(ohausScaleUrl),
       loader.loadAsync(coolingRackUrl),
-      loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+      loadRobotVisual("fairino-fr10", signal),
     ]);
+    return {
+      scale: scaleGltf.scene,
+      rack: rackGltf.scene,
+      robot: loadedRobot,
+    };
+  }
 
-    if (this.lifecycle === "disposed") {
-      scaleGltf.scene.traverse(disposePhysicsObject);
-      rackGltf.scene.traverse(disposePhysicsObject);
-      loadedRobot.traverse(disposePhysicsObject);
-      return;
-    }
+  protected attach(parts: FinancierPackParts): void {
+    enableShadows(parts.scale);
+    this.scalePan.bind(parts.scale);
+    this.scaleRoot.add(parts.scale);
 
-    enableShadows(scaleGltf.scene);
-    this.scalePan.bind(scaleGltf.scene);
-    this.scaleRoot.add(scaleGltf.scene);
+    enableShadows(parts.rack);
+    this.coolingRackRoot.add(parts.rack);
 
-    enableShadows(rackGltf.scene);
-    this.coolingRackRoot.add(rackGltf.scene);
-
-    this.pivots = mountFr10Visual(this.robot, loadedRobot);
-    this.lifecycle = "ready";
-
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame);
-    }
-    this.host.requestFrame();
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: FinancierPackCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset], 360, "smooth");
   }
 
-  setFrame(sample: FinancierPackSample): void {
-    this.batchSamples = [sample];
-    this.transitionStartedAt = performance.now();
-    this.applySample(sample);
-    this.host.requestFrame();
-  }
-
-  setSamples(samples: readonly FinancierPackSample[]): void {
-    if (samples.length === 0) return;
-    const start = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [start, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: FinancierPackSample): void {
-    this.displayedFrame = sample;
+  protected show(sample: FinancierPackSample): void {
     const { scale, coolingGrid, crumbCheck, giftBox, cobot } = sample;
 
     // 1. Ohaus Ranger 3000 spring pan deflection
@@ -698,35 +682,5 @@ export class FinancierPackScene {
       cobot.wristPitchRad,
     );
     openFr10Fingers(this.leftFinger, this.rightFinger, cobot.fingerOpeningM);
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      const progress = Math.min(
-        1,
-        (now - this.transitionStartedAt) / INTERPOLATION_MS,
-      );
-      const scaled = progress * (this.batchSamples.length - 1);
-      const idx = Math.min(
-        this.batchSamples.length - 2,
-        Math.max(0, Math.floor(scaled)),
-      );
-      const frac = scaled - idx;
-      const a = this.batchSamples[idx]!;
-      const b = this.batchSamples[idx + 1]!;
-      this.applySample(interpolateSample(a, b, frac));
-      if (progress >= 1) {
-        this.batchSamples = [this.batchSamples.at(-1)!];
-      }
-    }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.host.dispose();
   }
 }

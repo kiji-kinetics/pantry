@@ -5,13 +5,12 @@ import {
   bindOvenVisual,
   updateOvenVisual,
   type OvenVisual,
-} from "../../workflow-simulator/oven-visual";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
+} from "../../scene/oven-visual";
 import {
   applyRecordedAppliancePose,
   enableSceneShadows,
 } from "../appliance-sample-three";
-import { SceneHost } from "../scene-host";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import type { PastryBenchFrame } from "./pastry-bench-model";
 import {
   createDeformablePastryBufferState,
@@ -74,10 +73,21 @@ const CAMERA_PRESETS: Readonly<
  *   Maruzen middle chamber rail with laminated puff dome lift and Maillard
  *   egg-wash crust browning.
  */
-export class PastryBenchScene {
-  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.01, 16);
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
+/** The bench shows each frame that its view gives; it plays no batch. */
+const PLAYBACK: StationPlayback<PastryBenchFrame> = {
+  durationMs: 1,
+  interpolate: null,
+  jumps: () => true,
+};
+
+type PastryBenchParts = Readonly<{ bench: THREE.Group; oven: THREE.Group }>;
+
+export class PastryBenchScene extends StationScene<
+  PastryBenchFrame,
+  PastryBenchCameraPreset,
+  PastryBenchParts
+> {
+  private readonly camera: THREE.PerspectiveCamera;
   private readonly orbit: OrbitControls;
   private readonly model = new THREE.Group();
   private readonly ovenRoot = new THREE.Group();
@@ -133,23 +143,23 @@ export class PastryBenchScene {
   private ovenVisual: OvenVisual | null = null;
   private showWireframe = true;
 
-  private currentFrame: PastryBenchFrame | null = null;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-
   constructor(view: HTMLElement) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, powerPreference: "high-performance" },
-      look: {
-        exposure: 0.96,
-        background: 0xdedad2,
-        environmentIntensity: 0.52,
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 16);
+    super(
+      {
+        view,
+        camera,
+        renderer: { antialias: true, powerPreference: "high-performance" },
+        look: {
+          exposure: 0.96,
+          background: 0xdedad2,
+          environmentIntensity: 0.52,
+        },
+        size: { minHeight: 520 },
       },
-      size: { minHeight: 520 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
+    this.camera = camera;
     this.orbit = this.host.orbit;
 
     this.camera.position.set(...CAMERA_PRESETS.bench.position);
@@ -336,33 +346,26 @@ export class PastryBenchScene {
     this.host.requestFrame();
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(): Promise<PastryBenchParts> {
     const loader = new GLTFLoader();
-    const [benchGltf, ovenGltf] = await Promise.all([
+    const [bench, oven] = await Promise.all([
       loader.loadAsync(pastryBenchGlbUrl),
       loader.loadAsync(maruzenOvenGlbUrl),
     ]);
-    if (this.lifecycle === "disposed") {
-      benchGltf.scene.traverse(disposePhysicsObject);
-      ovenGltf.scene.traverse(disposePhysicsObject);
-      return;
-    }
-    enableSceneShadows(benchGltf.scene);
-    enableSceneShadows(ovenGltf.scene);
-    this.model.add(benchGltf.scene);
-    this.pieTrayNode = benchGltf.scene.getObjectByName("pb_pie_tray") ?? null;
+    return { bench: bench.scene, oven: oven.scene };
+  }
 
-    this.ovenRoot.add(ovenGltf.scene);
+  protected attach(parts: PastryBenchParts): void {
+    enableSceneShadows(parts.bench);
+    enableSceneShadows(parts.oven);
+    this.model.add(parts.bench);
+    this.pieTrayNode = parts.bench.getObjectByName("pb_pie_tray") ?? null;
+
+    this.ovenRoot.add(parts.oven);
     this.ovenVisual = bindOvenVisual(this.ovenRoot);
     // Align chamber halogen glow and doorway steam plume to countertop (`y = 0`) coordinates
     this.ovenVisual.chamberLight.position.set(-0.1, 0.33, 0.02);
     this.ovenVisual.steamGroup.position.set(-0.1, 0.56, 0.36);
-
-    this.lifecycle = "ready";
-    if (this.currentFrame !== null) {
-      this.applyFrame(this.currentFrame);
-    }
-    this.host.requestFrame();
   }
 
   setCameraPreset(preset: PastryBenchCameraPreset): void {
@@ -377,11 +380,8 @@ export class PastryBenchScene {
     this.host.requestFrame();
   }
 
-  setFrame(frame: PastryBenchFrame): void {
-    if (frame === this.currentFrame) return;
-    this.currentFrame = frame;
-    this.applyFrame(frame);
-    this.host.requestFrame();
+  override setFrame(frame: PastryBenchFrame): void {
+    if (frame !== this.shown) super.setFrame(frame);
   }
 
   get meshDiagnostics(): Readonly<{
@@ -396,7 +396,7 @@ export class PastryBenchScene {
     };
   }
 
-  private applyFrame(frame: PastryBenchFrame): void {
+  protected show(frame: PastryBenchFrame): void {
     this.scene.updateMatrixWorld(true);
     this.model.traverse(
       applyRecordedAppliancePose.bind(null, frame.benchSample),
@@ -501,28 +501,20 @@ export class PastryBenchScene {
   }
 
   /** The oven glow follows the wall clock in each drawn frame. */
-  private step(now: number): boolean {
-    if (this.ovenVisual !== null && this.currentFrame !== null) {
+  protected animate(now: number): void {
+    if (this.ovenVisual !== null && this.shown !== null) {
       updateOvenVisual(
         this.ovenVisual,
-        this.currentFrame.ovenState,
-        this.currentFrame.ovenDoorOpenRatio,
+        this.shown.ovenState,
+        this.shown.ovenDoorOpenRatio,
         now / 1000,
         false,
       );
     }
-    return false;
   }
 
-  dispose(): void {
-    this.lifecycle = "disposed";
+  protected release(): void {
     this.pastryTextureController.dispose();
     this.rawDoughTextureController.dispose();
-    this.flexGeometry.dispose();
-    this.doughBlockGeometry.dispose();
-    this.flexMaterial.dispose();
-    this.doughBlockMaterial.dispose();
-    this.flexWireframeMaterial.dispose();
-    this.host.dispose();
   }
 }

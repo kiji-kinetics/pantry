@@ -60,7 +60,7 @@ import {
   exportOvenSave,
   type OvenRunSource,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
-import { downloadBakeryFile } from "../workflow-simulator/file-download";
+import { downloadBakeryFile } from "../shared/file-download";
 import { FactoryOverview } from "./factory-overview";
 import {
   FactoryComparison,
@@ -154,7 +154,7 @@ import {
 } from "./run-session";
 import { ovenText } from "./oven-messages";
 import { RECIPE_MESSAGES } from "./recipe-messages";
-import { SIMULATOR_WORDS } from "../workflow-simulator/simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 type Props = Readonly<{

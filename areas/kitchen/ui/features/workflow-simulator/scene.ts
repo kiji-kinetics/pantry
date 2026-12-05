@@ -15,7 +15,8 @@ import {
   setRotationGizmoActive,
 } from "./spatial/rotation-gizmo";
 import type { SceneLabelMode } from "./simulator-state";
-import { CanvasResize } from "./canvas-resize";
+import { SceneHost } from "../scene/scene-host";
+import { disposeTree } from "../scene/dispose";
 import {
   LAYOUT_MOTION_ATTRIBUTE,
   layoutMotionActive,
@@ -25,7 +26,7 @@ import {
   selectionContext,
   type Selection,
 } from "@kiji-kinetics/production-simulation/simulator/selection";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
   sceneLabel,
@@ -86,7 +87,7 @@ import {
   updateOvenVisual,
   updateSteamPlumeGroup,
   type OvenVisual,
-} from "./oven-visual";
+} from "../scene/oven-visual";
 import {
   batchAt,
   clock,
@@ -207,6 +208,8 @@ function fittedFov(aspect: number): number {
 
 export class BakeryScene {
   private readonly scene = new THREE.Scene();
+  /** The one owner of the renderer, its frames and its size. */
+  private readonly host: SceneHost;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera = new THREE.PerspectiveCamera(
     CAMERA_FOV,
@@ -216,7 +219,6 @@ export class BakeryScene {
   );
   private readonly controls: OrbitControls;
   private readonly lighting: BakeryLightingRig;
-  private readonly observer: ResizeObserver;
   private readonly motionObserver: MutationObserver;
   private readonly themeObserver: MutationObserver;
   private customFloorShell: FloorPlanShell | null = null;
@@ -259,8 +261,6 @@ export class BakeryScene {
   private readonly loadAbort = new AbortController();
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   private life: "active" | "disposed" = "active";
-  private size = { width: 0, height: 0 };
-  private readonly canvasResize: CanvasResize;
   private frame: SceneFrame;
   private pointer: { x: number; y: number } | null = null;
   private hovered: Selection | null = null;
@@ -292,11 +292,44 @@ export class BakeryScene {
     this.frame = frame;
     this.activeGizmoId =
       frame.selection.kind === "station" ? frame.selection.id : null;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    this.floorPlan = new FloorPlan(
+      host,
+      this.scene,
+      this.selectFloorResource.bind(this),
+      this.focusBounds.bind(this),
+      this.resetView.bind(this),
+      [],
+      {
+        hover: this.hoverFromPlan.bind(this),
+        gizmoChange: this.gizmoFromPlan.bind(this),
+        details,
+        pane:
+          frame.floorPlan === undefined
+            ? { trigger: "pane" }
+            : {
+                trigger: "external",
+                panelId: floorPlanPanelId,
+                openChange: this.floorPlanChanged.bind(this),
+                minimapChange: this.minimapChanged.bind(this),
+                overviewRoomChange: this.overviewRoomChanged.bind(this),
+              },
+      },
+    );
+    this.host = new SceneHost({
+      view: this.floorPlan.viewport,
+      scene: this.scene,
+      camera: this.camera,
+      renderer: { antialias: true, alpha: true },
+      attach: "none",
+      size: { buffer: "settle", hold: layoutMotionActive },
+      resized: this.resized.bind(this),
+      draw: this.draw.bind(this),
+    });
+    this.renderer = this.host.renderer;
     this.renderer.domElement.classList.add("workflow-scene-canvas");
     this.renderer.domElement.setAttribute("aria-label", customerWords().canvas);
     this.camera.position.copy(angledCamera);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = this.host.orbit;
     this.controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
     this.controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     this.controls.touches.ONE = THREE.TOUCH.PAN;
@@ -344,7 +377,7 @@ export class BakeryScene {
             } catch {
               /* ignore synthetic events without active pointer id */
             }
-            this.render();
+            this.host.requestFrame();
             return;
           }
           const draggableId = this.draggableHitAt(event.clientX, event.clientY);
@@ -390,38 +423,12 @@ export class BakeryScene {
     this.controls.minDistance = 6;
     this.controls.maxDistance = 34;
     this.controls.update();
-    this.floorPlan = new FloorPlan(
-      host,
-      this.scene,
-      this.selectFloorResource.bind(this),
-      this.focusBounds.bind(this),
-      this.resetView.bind(this),
-      [],
-      {
-        hover: this.hoverFromPlan.bind(this),
-        gizmoChange: this.gizmoFromPlan.bind(this),
-        details,
-        pane:
-          frame.floorPlan === undefined
-            ? { trigger: "pane" }
-            : {
-                trigger: "external",
-                panelId: floorPlanPanelId,
-                openChange: this.floorPlanChanged.bind(this),
-                minimapChange: this.minimapChanged.bind(this),
-                overviewRoomChange: this.overviewRoomChanged.bind(this),
-              },
-      },
-    );
     this.floorPlan.setGizmoTarget(this.activeGizmoId);
     this.labels.domElement.className = "workflow-scene-labels";
     this.labels.domElement.addEventListener("click", this.pickLabel);
     this.labels.domElement.setAttribute("aria-hidden", "true");
     this.floorPlan.viewport.append(this.labels.domElement);
-    this.render = this.render.bind(this);
-    this.resize = this.resize.bind(this);
     this.layoutMotionChanged = this.layoutMotionChanged.bind(this);
-    this.canvasResize = new CanvasResize(this.renderer, this.render);
     this.pick = this.pick.bind(this);
     this.pointerDown = this.pointerDown.bind(this);
     this.pointerMove = this.pointerMove.bind(this);
@@ -430,7 +437,6 @@ export class BakeryScene {
     this.motionChanged = this.motionChanged.bind(this);
     this.themeChanged = this.themeChanged.bind(this);
     this.cameraSettled = this.cameraSettled.bind(this);
-    this.controls.addEventListener("change", this.render);
     this.controls.addEventListener("end", this.cameraSettled);
     this.lighting = setupBakeryLightingAndPost(
       this.renderer,
@@ -472,7 +478,7 @@ export class BakeryScene {
         if (this.life === "disposed") return;
         this.customFloorShell?.syncOpenings();
         this.syncWorkers(this.frame);
-        this.render();
+        this.host.requestFrame();
       },
     );
     for (let i = 0; i < 6; i++) {
@@ -537,7 +543,7 @@ export class BakeryScene {
           this.syncRotationGizmo3D();
           this.updateFloorPlan();
           this.updateLabels();
-          this.render();
+          this.host.requestFrame();
         }
         return;
       }
@@ -561,8 +567,6 @@ export class BakeryScene {
       this.contextLost,
     );
     this.reduced.addEventListener("change", this.motionChanged);
-    this.observer = new ResizeObserver(this.resize);
-    this.observer.observe(this.floorPlan.viewport);
     this.motionObserver = new MutationObserver(this.layoutMotionChanged);
     this.motionObserver.observe(document.documentElement, {
       attributes: true,
@@ -574,7 +578,7 @@ export class BakeryScene {
       attributeFilter: ["data-portal-theme"],
     });
     this.themeChanged();
-    this.resize();
+    this.host.resize();
     this.update(frame);
   }
   async load(): Promise<void> {
@@ -583,7 +587,7 @@ export class BakeryScene {
   private async loadStation(item: (typeof stations)[number]): Promise<void> {
     const root = await loadBakeryStation(item);
     if (this.life === "disposed") {
-      disposeObjects(root);
+      disposeTree(root);
       return;
     }
     for (const node of root.getObjectsByProperty("isObject3D", true)) {
@@ -809,7 +813,7 @@ export class BakeryScene {
       this.floorPlan.setMinimap(frame.floorPlan.minimap);
     }
     this.updateFloorPlan();
-    this.render();
+    this.host.requestFrame();
   }
   private syncWorkers(
     frame: SceneFrame,
@@ -1132,7 +1136,7 @@ export class BakeryScene {
     this.syncRotationGizmo3D();
     this.updateFloorPlan();
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private floorPlanChanged(open: boolean): void {
     this.view?.({ kind: "floorPlan", open });
@@ -1157,7 +1161,7 @@ export class BakeryScene {
         selection?.kind === "station" ? selection.id : null,
       );
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private updateFloorPlan(): void {
     const items: FloorPlanItem<Selection>[] = [];
@@ -1223,7 +1227,7 @@ export class BakeryScene {
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
     this.controls.update();
-    this.render();
+    this.host.requestFrame();
     this.cameraSettled();
   }
   /** Tells the shell whether the camera still sits at its home view. */
@@ -1244,7 +1248,7 @@ export class BakeryScene {
     if (this.life === "disposed") return;
     const dark = document.documentElement.dataset.portalTheme === "dark";
     this.lighting.setDarkTheme(dark);
-    this.render();
+    this.host.requestFrame();
   }
   private selectedStation(id: StationId): boolean {
     if (this.stationDeselected) return false;
@@ -1291,7 +1295,7 @@ export class BakeryScene {
     this.controls.target.copy(cameraTarget);
     this.camera.updateProjectionMatrix();
     this.controls.update();
-    this.render();
+    this.host.requestFrame();
     this.cameraSettled();
   }
   private pointerDown(event: PointerEvent): void {
@@ -1438,7 +1442,7 @@ export class BakeryScene {
         new THREE.Vector3(box2d.x1, 0.95, box2d.z1),
       );
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     let targetId = this.activeGizmoId;
@@ -1507,7 +1511,7 @@ export class BakeryScene {
         );
       }
       this.pointer = null;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const drag = this.gesture.kind === "move" ? this.gesture : null;
@@ -1518,7 +1522,7 @@ export class BakeryScene {
       this.renderer.domElement.style.cursor = "";
       if (drag.moved) {
         this.pointer = null;
-        this.render();
+        this.host.requestFrame();
         return;
       }
     }
@@ -1565,7 +1569,7 @@ export class BakeryScene {
     this.syncRotationGizmo3D();
     this.updateFloorPlan();
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private floorPointAt(x: number, y: number): THREE.Vector3 | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1648,7 +1652,7 @@ export class BakeryScene {
         );
       }
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const drag = this.gesture.kind === "move" ? this.gesture : null;
@@ -1691,7 +1695,7 @@ export class BakeryScene {
         );
       }
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     // Hover previews follow a resting pointer, not a pan or rotate drag.
@@ -1729,7 +1733,7 @@ export class BakeryScene {
     );
     if (gizmoHover) {
       this.renderer.domElement.style.cursor = "grab";
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const selection = this.hitAt(point.x, point.y);
@@ -1744,40 +1748,29 @@ export class BakeryScene {
         ? "pointer"
         : "";
     this.setHovered(selection, "scene");
-    this.render();
+    this.host.requestFrame();
   }
   private layoutMotionChanged(): void {
-    this.resize();
+    // The views are hidden while the layout moves (the host holds the size);
+    // once it settles, allocate the final buffer and finish the GPU work now,
+    // not during the fade-in.
+    if (this.host.resize() && layoutMotionResizing()) {
+      this.host.flushResize();
+      this.host.drawNow();
+      this.renderer.getContext().finish();
+    }
     // The views fade in on this phase: place the labels against the settled
     // layout first, so they do not shift as the fade begins.
     if (document.documentElement.getAttribute(LAYOUT_MOTION_ATTRIBUTE) === "in")
-      this.render();
+      this.host.drawNow();
   }
-  private resize(): void {
-    if (this.life === "disposed") return;
-    // The views are hidden while the layout moves; resize once it settles.
-    if (layoutMotionActive()) return;
-    const width = Math.max(1, this.floorPlan.viewport.clientWidth),
-      height = Math.max(1, this.floorPlan.viewport.clientHeight);
-    // Animated layouts resize the viewport every frame, often by under a
-    // pixel. Resizing the renderer clears its drawing buffer, so only whole-
-    // pixel changes pay for a resize and redraw.
-    if (width === this.size.width && height === this.size.height) return;
-    this.size = { width, height };
-    const aspect = width / height;
+  /** The camera fits the floor at each new size of the view. */
+  private resized(width: number, height: number): void {
     this.labels.setSize(width, height);
-    this.canvasResize.resize(width, height);
-    // Hidden and settled: allocate the final buffer before the fade-in.
-    if (layoutMotionResizing()) this.canvasResize.flush();
-    this.camera.aspect = aspect;
-    this.camera.fov = fittedFov(aspect);
+    this.camera.fov = fittedFov(width / height);
     this.camera.updateProjectionMatrix();
-    this.render();
-    // Hidden and settled: finish the GPU work now, not during the fade-in.
-    if (layoutMotionResizing()) this.renderer.getContext().finish();
   }
-  private render(): void {
-    if (this.life !== "active") return;
+  private draw(): void {
     const labels = [
       ...this.stationLabels.values(),
       ...this.batchLabels,
@@ -1839,12 +1832,9 @@ export class BakeryScene {
     this.unsubscribeOpenings();
     this.loadAbort.abort();
     this.floorPlan.dispose();
-    this.observer.disconnect();
     this.motionObserver.disconnect();
-    this.canvasResize.dispose();
     this.themeObserver.disconnect();
     this.controls.removeEventListener("end", this.cameraSettled);
-    this.controls.dispose();
     this.reduced.removeEventListener("change", this.motionChanged);
     this.renderer.domElement.removeEventListener("dblclick", this.doubleClick);
     this.renderer.domElement.removeEventListener(
@@ -1869,11 +1859,9 @@ export class BakeryScene {
     cancelAnimationFrame(this.hoverFrame);
     this.customFloorShell?.dispose();
     this.customFloorShell = null;
-    disposeObjects(this.scene);
     this.lighting.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
+    // The host frees the scene content, the renderer and its context.
+    this.host.dispose();
     this.labels.domElement.remove();
   }
 }
@@ -2924,26 +2912,6 @@ function atStation(
     pose.z + 0.1 * Math.cos(pose.rotY),
   ];
 }
-function disposeObjects(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>(),
-    materials = new Set<THREE.Material>(),
-    textures = new Set<THREE.Texture>();
-  for (const node of root.getObjectsByProperty("isObject3D", true)) {
-    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
-    if (!(node instanceof THREE.Mesh || node instanceof THREE.LineSegments))
-      continue;
-    geometries.add(node.geometry);
-    for (const material of Array.isArray(node.material)
-      ? node.material
-      : [node.material]) {
-      materials.add(material);
-      for (const value of Object.values(material))
-        if (value instanceof THREE.Texture) textures.add(value);
-    }
-  }
-  for (const item of [...geometries, ...materials, ...textures]) item.dispose();
-}
-
 /** An open batch label: its step, its size and when it finishes. */
 function batchLines(
   run: Run,

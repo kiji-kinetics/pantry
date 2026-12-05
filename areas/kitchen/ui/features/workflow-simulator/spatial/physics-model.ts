@@ -1,6 +1,7 @@
 import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import * as THREE from "three";
+import { disposeObject } from "../../scene/dispose";
 import type { WorkcellResourceId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import type {
   PhysicsPose,
@@ -357,7 +358,7 @@ export class PhysicsModel {
     const staticTray = scene.getObjectByName("mbco4_tray");
     if (staticTray !== undefined) {
       staticTray.removeFromParent();
-      staticTray.traverse(disposePhysicsObject);
+      staticTray.traverse(disposeObject);
     }
     enableModelShadows(scene);
     scene.rotation.x = Math.PI / 2;
@@ -868,7 +869,7 @@ export class PhysicsModel {
   }
 
   dispose(): void {
-    this.root.traverse(disposePhysicsObject);
+    this.root.traverse(disposeObject);
   }
 }
 
@@ -935,18 +936,4 @@ function disposeUnusedVisualNodes(
       }
     });
   }
-}
-
-export function disposePhysicsObject(object: THREE.Object3D): void {
-  if (object instanceof THREE.SkinnedMesh) object.skeleton.dispose();
-  if (
-    !(object instanceof THREE.Mesh) &&
-    !(object instanceof THREE.LineSegments)
-  )
-    return;
-  object.geometry.dispose();
-  const materials = Array.isArray(object.material)
-    ? object.material
-    : [object.material];
-  for (const material of materials) material.dispose();
 }

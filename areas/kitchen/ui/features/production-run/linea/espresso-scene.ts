@@ -1,30 +1,23 @@
 import type { ApplianceVisual } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 import * as THREE from "three";
 import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
-import {
-  loadVisual,
-  preloadVisual,
-} from "../../workflow-simulator/spatial/physics-asset-loader";
-import {
-  loadRobotVisual,
-  preloadRobotVisual,
-} from "../../workflow-simulator/spatial/physics-robot-visual";
+import { loadVisual, preloadVisual } from "../../scene/asset-loader";
+import { loadRobotVisual, preloadRobotVisual } from "../../scene/robot-visual";
 import {
   LINEA_GLB_SHA256,
   EAGLE_GLB_SHA256,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { SceneHost } from "../scene-host";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import type {
   ApplianceDisplay,
   ApplianceSample,
 } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
+import { disposeTree } from "../../scene/dispose";
 import {
   applyRecordedAppliancePose,
   baristaCounter,
   enableSceneShadows as enableShadows,
   interpolateApplianceSample,
-  playSampleBatch,
   studioFloor,
   studioLights,
 } from "../appliance-sample-three";
@@ -414,10 +407,28 @@ type CupVisual = Readonly<{
 }>;
 
 /** Shared visual for the appliance rehearsal and accepted scheduler observations. */
-export class EspressoScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+
+const PLAYBACK: StationPlayback<ApplianceSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateApplianceSample,
+  // One sample, a step back or a gap of more than 4 s shows the last sample at once.
+  jumps: (shown, samples) => {
+    const last = samples.at(-1)!;
+    return (
+      samples.length === 1 ||
+      last.timeSeconds <= shown.timeSeconds ||
+      last.timeSeconds - shown.timeSeconds > 4
+    );
+  },
+};
+
+type EspressoParts = Readonly<{ machine: THREE.Group; robot: THREE.Group }>;
+
+export class EspressoScene extends StationScene<
+  ApplianceSample,
+  EspressoCameraPreset,
+  EspressoParts
+> {
   private readonly model = new THREE.Group();
   /** Z-up station root (`rotation.x = -PI / 2`) matching MuJoCo and FR10 kinematics. */
   private readonly zUpRoot = new THREE.Group();
@@ -451,31 +462,33 @@ export class EspressoScene {
     THREE.MeshPhysicalMaterial
   >;
   private readonly cremaTexture = createEspressoCremaTexture();
-  private readonly loadAbort = new AbortController();
-  private batchSamples: readonly ApplianceSample[] = [];
-  private displayedFrame: ApplianceSample | null = null;
-  private transitionStartedAt = 0;
   private loadedVisual: THREE.Object3D | null = null;
   private loadedRobot: THREE.Object3D | null = null;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
+  private reference: ApplianceVisual = {
+    url: modelUrl,
+    sha256: LINEA_GLB_SHA256,
+  };
 
   constructor(
     view: HTMLElement,
     private readonly appliance: EspressoModel,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      look: {
-        exposure: 0.92,
-        background: 0xded9d0,
-        environmentIntensity: 0.48,
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+    super(
+      {
+        view,
+        camera,
+        look: {
+          exposure: 0.92,
+          background: 0xded9d0,
+          environmentIntensity: 0.48,
+        },
+        pointer: "pan",
+        size: { minHeight: 560 },
       },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
+    this.texture(this.cremaTexture);
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.26,
@@ -588,7 +601,7 @@ export class EspressoScene {
     this.model.add(this.hotWaterStream);
 
     // Apply prepared t = 0 state immediately so cups, timers, and arm pose are ready.
-    this.applySample(initialEspressoSample(appliance), performance.now());
+    this.show(initialEspressoSample(appliance), performance.now());
 
     this.host.requestFrame();
   }
@@ -908,81 +921,57 @@ export class EspressoScene {
     enableShadows(this.gripper);
   }
 
-  async load(
+  /** Loads the machine visual; a rehearsal loads the visual of a saved run. */
+  override load(
     reference: ApplianceVisual = {
       url: this.appliance === "linea" ? modelUrl : eagleUrl,
       sha256: this.appliance === "linea" ? LINEA_GLB_SHA256 : EAGLE_GLB_SHA256,
     },
   ): Promise<void> {
-    const [loadedMachine, loadedRobot] = await Promise.all([
-      loadVisual(reference.url, reference.sha256, this.loadAbort.signal),
-      loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+    this.reference = reference;
+    return super.load();
+  }
+
+  protected async loadParts(signal: AbortSignal): Promise<EspressoParts> {
+    const reference = this.reference;
+    const [machine, robot] = await Promise.all([
+      loadVisual(reference.url, reference.sha256, signal),
+      loadRobotVisual("fairino-fr10", signal),
     ]);
-    if (this.lifecycle === "disposed") {
-      loadedMachine.traverse(disposePhysicsObject);
-      loadedRobot.traverse(disposePhysicsObject);
-      return;
-    }
+    return { machine, robot };
+  }
+
+  protected attach(parts: EspressoParts): void {
     if (this.loadedVisual !== null) {
       this.model.remove(this.loadedVisual);
-      this.loadedVisual.traverse(disposePhysicsObject);
+      disposeTree(this.loadedVisual);
     }
     if (this.loadedRobot !== null) {
       this.robot.remove(this.loadedRobot);
-      this.loadedRobot.traverse(disposePhysicsObject);
+      disposeTree(this.loadedRobot);
     }
-    this.loadedVisual = loadedMachine;
-    loadedMachine.traverse(hideStaticTimer);
-    enableShadows(loadedMachine);
-    this.model.add(loadedMachine);
+    this.loadedVisual = parts.machine;
+    parts.machine.traverse(hideStaticTimer);
+    enableShadows(parts.machine);
+    this.model.add(parts.machine);
 
-    const pivots = fr10Pivots(loadedRobot);
-    enableShadows(loadedRobot);
-    loadedRobot.rotation.x = Math.PI / 2;
-    this.loadedRobot = loadedRobot;
-    this.robot.add(loadedRobot);
+    const pivots = fr10Pivots(parts.robot);
+    enableShadows(parts.robot);
+    parts.robot.rotation.x = Math.PI / 2;
+    this.loadedRobot = parts.robot;
+    this.robot.add(parts.robot);
     this.pivots = pivots;
+  }
 
-    this.lifecycle = "ready";
-    const latest = this.batchSamples.at(-1) ?? this.displayedFrame;
-    if (latest !== null && latest !== undefined) {
-      this.applySample(latest, performance.now());
-    }
-    this.host.requestFrame();
+  protected animate(now: number, playing: boolean): void {
+    if (!playing && this.shown !== null) this.show(this.shown, now);
   }
 
   setCameraPreset(preset: EspressoCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: ApplianceSample): void {
-    this.setSamples([sample]);
-  }
-
-  /** Plays through recorded samples smoothly at 60 FPS. */
-  setSamples(samples: readonly ApplianceSample[]): void {
-    const latest = samples.at(-1);
-    if (latest === undefined) return;
-    if (
-      this.displayedFrame === null ||
-      samples.length === 1 ||
-      latest.timeSeconds <= this.displayedFrame.timeSeconds ||
-      latest.timeSeconds - this.displayedFrame.timeSeconds > 4.0
-    ) {
-      this.batchSamples = [latest];
-      this.displayedFrame = latest;
-      this.transitionStartedAt = performance.now();
-      this.applySample(latest, this.transitionStartedAt);
-      this.host.requestFrame();
-      return;
-    }
-    this.batchSamples = [this.displayedFrame, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: ApplianceSample, now: number): void {
-    this.displayedFrame = sample;
+  protected show(sample: ApplianceSample, now: number): void {
     for (const cup of this.cupVisuals) cup.group.visible = true;
     this.scene.updateMatrixWorld(true);
     this.model.traverse(applyRecordedAppliancePose.bind(null, sample));
@@ -1000,7 +989,9 @@ export class EspressoScene {
           new THREE.PlaneGeometry(display.width, display.height).rotateX(
             -Math.PI / 2,
           ),
-          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }),
+          new THREE.MeshBasicMaterial({
+            map: this.texture(new THREE.CanvasTexture(canvas)),
+          }),
         );
         this.displayPlanes.set(display.name, plane);
         this.scene.add(plane);
@@ -1296,30 +1287,6 @@ export class EspressoScene {
 
     reachFr10(ARM, this.pivots, this.gripper, targetTool, Math.PI * 0.44);
     openFr10Fingers(this.leftFinger, this.rightFinger, fingerOpening);
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      this.batchSamples = playSampleBatch(
-        this.batchSamples,
-        this.transitionStartedAt,
-        now,
-        INTERPOLATION_MS,
-        interpolateApplianceSample,
-        (sample) => this.applySample(sample, now),
-      );
-    } else if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, now);
-    }
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.cremaTexture.dispose();
-    this.host.dispose();
   }
 }
 

@@ -31,7 +31,7 @@ import { stepRecipeRun, type RecipeRunStatus } from "./recipe-run";
 import type { LiveSource } from "./live-value";
 import { RecipeLiveSlot } from "./recipe-station";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { SIMULATOR_WORDS } from "../../workflow-simulator/simulator-words";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 import { RECIPE_MESSAGES } from "../recipe-messages";
 import "./recipe-workspace.css";
 

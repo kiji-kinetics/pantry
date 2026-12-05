@@ -91,7 +91,7 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { GRAPH_MESSAGES } from "./recipe-graph-messages";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { RECIPE_MESSAGES } from "./recipe-messages";
-import { SIMULATOR_WORDS } from "../workflow-simulator/simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   buildPlan,

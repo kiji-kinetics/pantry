@@ -13,12 +13,13 @@ import type { RecordedFitEvent } from "./floor-plan-geometry";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { assertNever } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { SceneLife } from "../../scene/scene-life";
 
 type Options = Readonly<{
   fallback: "floor-plan" | "message";
   camera: "reset" | "preserve" | "cell";
   select(selection: WorkcellSelection): void;
-  changed(status: "empty" | "loading" | "ready" | "unavailable"): void;
+  changed(status: SceneLife): void;
   inspectEvent: ((event: RecordedFitEvent) => void) | null;
   pause: (() => void) | null;
   controlCamera?: (camera: BakeryRecordingCameraView["camera"]) => void;

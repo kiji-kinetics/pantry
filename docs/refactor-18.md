@@ -3,10 +3,11 @@
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
-done and on `dev` since 2026-12-04, step 7 since 2026-12-05, and step 8 is
-done. Steps 15, 17 and 22 are done and on `dev` since 2026-12-05
-([step 17](evidence/refactor-18/step-17.md),
-[step 22](evidence/refactor-18/step-22.md)). They are not released. The [order](#order) of the
+done and on `dev` since 2026-12-04, steps 7 and 8 since 2026-12-05, and steps
+9, 15, 17 and 22 since 2026-12-05 ([step 9](evidence/refactor-18/step-9.md),
+[step 17](evidence/refactor-18/step-17.md),
+[step 22](evidence/refactor-18/step-22.md)). They are not released. The
+[order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -364,7 +365,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
 | 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
-| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Proposed |
+| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Proposed |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
 | 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Proposed |
@@ -615,6 +616,18 @@ no run of the old one.
 Done when: the scene journeys pass. A journey disposes a scene during its load,
 and the count of live textures returns to its start.
 
+As built for 9 (2026-12-05, [evidence](evidence/refactor-18/step-9.md)):
+`areas/kitchen/ui/features/scene/` holds `SceneLife`, `StationScene`, the one
+dispose rule and `SceneHost`, and the 12 station scenes extend `StationScene`.
+`SceneController` reports each change of the life, so the production session
+reads "disposed" after a dispose. `BakeryScene` draws through `SceneHost`, so
+one class owns a renderer, and the host gives the WebGL context back on
+dispose. In `station-scenes-browser` each station, disposed during its load
+and after it is ready, returns to zero live textures; a glass scene keeps one
+three.js transmission target until the context loss. The import direction is
+partial: `lint:kitchen-ui-imports` refuses new imports from `production-run` to
+`workflow-simulator`, and 28 imports in 15 files remain (see Deferred).
+
 ### Step 10 — One view state, undo as data, the agent executor in its own module (F16, F17, F18, F43, F48)
 
 The undo entries and many agent commands hold runs of the schedule planner. Step
@@ -812,17 +825,18 @@ floor file calls `simulate`, `runProcedure` or `simulateSteps`.
 
 ## Deferred
 
-| Item                                    | Reason                                                                                                                                                                                                                         | Cost                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| The robot rehearsal on the engine (F33) | The engine refuses several trays on a robot cell, successors, injected faults, the rehearsal procedure and the non-nominal cases. After step 22 the rehearsal is the only user of the planner. Its future is its own decision. | Move 35–60 days (about 10 Rust; results change) or remove 4–6 days ([sizing](refactor-18-d8-sizing.md)) |
-| Recipes out of the Rust crate (F36)     | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                            | Not estimated                                                                                           |
-| The schedule worker and oven states     | They are in the planner, which the first row removes.                                                                                                                                                                          | —                                                                                                       |
-| The device flags of `controller/sim.rs` | Plan 24 owns the device simulator.                                                                                                                                                                                             | About 1 day                                                                                             |
-| Autosave of accepted run results        | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                                 | Not estimated                                                                                           |
-| The cost of `advanceRun` for each event | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                                  | Measure first                                                                                           |
-| Real physics for the scripted recipes   | It changes run results, so it needs its own plan.                                                                                                                                                                              | Not estimated                                                                                           |
-| A recovery that fails after the removal | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release.    | About 2 days                                                                                            |
-| Station and recipe definitions as data  | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                           | Not estimated                                                                                           |
+| Item                                      | Reason                                                                                                                                                                                                                                                                                                                                                | Cost                                                                                                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| The robot rehearsal on the engine (F33)   | The engine refuses several trays on a robot cell, successors, injected faults, the rehearsal procedure and the non-nominal cases. After step 22 the rehearsal is the only user of the planner. Its future is its own decision.                                                                                                                        | Move 35–60 days (about 10 Rust; results change) or remove 4–6 days ([sizing](refactor-18-d8-sizing.md)) |
+| Recipes out of the Rust crate (F36)       | It changes the protocol and every recording. It needs its own plan.                                                                                                                                                                                                                                                                                   | Not estimated                                                                                           |
+| The schedule worker and oven states       | They are in the planner, which the first row removes.                                                                                                                                                                                                                                                                                                 | —                                                                                                       |
+| The device flags of `controller/sim.rs`   | Plan 24 owns the device simulator.                                                                                                                                                                                                                                                                                                                    | About 1 day                                                                                             |
+| Autosave of accepted run results          | It is a feature, not a refactor. Step 5 adds only the warning before a reload.                                                                                                                                                                                                                                                                        | Not estimated                                                                                           |
+| The cost of `advanceRun` for each event   | `advanceRun` freezes all collections at each timestamp (`engine.ts:347`). Nobody measured it.                                                                                                                                                                                                                                                         | Measure first                                                                                           |
+| Real physics for the scripted recipes     | It changes run results, so it needs its own plan.                                                                                                                                                                                                                                                                                                     | Not estimated                                                                                           |
+| A recovery that fails after the removal   | The empty arm failed to return after the human removed the carrier. The task stays `recovery-failed`: the controller has no operation that returns an empty arm from a failure. It needs a Rust step and an engine release.                                                                                                                           | About 2 days                                                                                            |
+| The rest of the UI import direction (F35) | 28 imports in 15 files of `production-run` still import `workflow-simulator`: the floor-plan workspace and the factory view (the 3D floor world, about 45 files and 22,000 lines), the run panels and their APIs, the docks and the `simulator-state` types. The Simulator page is edited in another session. `lint:kitchen-ui-imports` stops growth. | About 1–2 days, when no other session edits the Simulator page                                          |
+| Station and recipe definitions as data    | Each new recipe adds a compiler, a model, a scene, a form, a Rust cell and tools. Steps 9, 12, 16, 17 and 20 remove copies; a definition as data needs its own plan.                                                                                                                                                                                  | Not estimated                                                                                           |
 
 ## Order
 

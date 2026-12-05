@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { CanvasResize } from "../workflow-simulator/canvas-resize";
-import { disposePhysicsObject } from "../workflow-simulator/spatial/physics-model";
+import { CanvasResize } from "./canvas-resize";
+import { disposeObject } from "./dispose";
 
 /** The renderer setup of a recipe station. The simulator's lighting rig sets its own. */
 type StationLook = Readonly<{
@@ -15,9 +15,11 @@ type StationLook = Readonly<{
   outputColorSpace?: THREE.ColorSpace;
 }>;
 
-type SceneHostOptions = Readonly<{
+export type SceneHostOptions = Readonly<{
   /** The element that holds the canvas; the canvas follows its size. */
   view: HTMLElement;
+  /** A scene that the page made first, for example for its floor plan. */
+  scene?: THREE.Scene;
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
   renderer?: THREE.WebGLRendererParameters;
   /** Set for a recipe station: tone mapping, soft shadows and a room environment. */
@@ -36,6 +38,8 @@ type SceneHostOptions = Readonly<{
     style?: boolean;
     /** "settle" waits until a layout animation ends to reallocate the buffer. */
     buffer?: "now" | "settle";
+    /** True while the view must keep its size, for example while the layout moves. */
+    hold?: () => boolean;
   }>;
   /** Changes the camera and the scene after a size change, before the frame. */
   resized?: (width: number, height: number) => void;
@@ -61,14 +65,15 @@ type CameraMove = Readonly<{
 }>;
 
 /**
- * Owns the renderer, the environment, the camera controls, the resize and the
+ * The one owner of a WebGL renderer in Kitchen (Refactor 18, step 9). It owns
+ * the renderer, the environment, the camera controls, the resize and the
  * frames of one 3D view. A scene changes its content and asks for a frame.
  * Frames are drawn on demand: requests coalesce into one frame, and the next
  * frame waits at least as long as the last one took, because one frame can
  * take seconds without a GPU. A paused, unchanged scene draws no frame.
  */
 export class SceneHost {
-  readonly scene = new THREE.Scene();
+  readonly scene: THREE.Scene;
   readonly renderer: THREE.WebGLRenderer;
   readonly orbit: OrbitControls;
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
@@ -87,6 +92,7 @@ export class SceneHost {
   private disposed = false;
 
   constructor(private readonly options: SceneHostOptions) {
+    this.scene = options.scene ?? new THREE.Scene();
     this.camera = options.camera;
     this.renderer = new THREE.WebGLRenderer(
       options.renderer ?? { antialias: true },
@@ -223,12 +229,15 @@ export class SceneHost {
     this.requestFrame();
   }
 
-  /** Measures the view again now, for example after a layout change. */
-  resize(): void {
-    if (this.disposed) return;
+  /**
+   * Measures the view again now, for example after a layout change. True
+   * when the size changed.
+   */
+  resize(): boolean {
+    if (this.disposed || this.options.size?.hold?.() === true) return false;
     const view = this.options.view;
     // A hidden view keeps its buffer; it draws again when it shows.
-    if (view.getClientRects().length === 0) return;
+    if (view.getClientRects().length === 0) return false;
     if (this.missed) {
       this.missed = false;
       this.requestFrame();
@@ -238,7 +247,7 @@ export class SceneHost {
       this.options.size?.minHeight ?? 1,
       view.clientHeight,
     );
-    if (width === this.size.width && height === this.size.height) return;
+    if (width === this.size.width && height === this.size.height) return false;
     this.size = { width, height };
     if (this.camera instanceof THREE.PerspectiveCamera) {
       this.camera.aspect = width / height;
@@ -248,6 +257,17 @@ export class SceneHost {
     if (this.settle !== null) this.settle.resize(width, height);
     else this.renderer.setSize(width, height, this.options.size?.style ?? true);
     this.requestFrame();
+    return true;
+  }
+
+  /** Draws one frame now, in place of a frame that waits. */
+  drawNow(): void {
+    if (this.disposed) return;
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    this.draw(performance.now());
   }
 
   /** Reallocates a deferred drawing buffer now. */
@@ -265,9 +285,12 @@ export class SceneHost {
     this.settle?.dispose();
     this.orbit.dispose();
     if (this.options.disposeContent !== false)
-      this.scene.traverse(disposePhysicsObject);
+      this.scene.traverse(disposeObject);
     this.environment?.dispose();
     this.renderer.dispose();
+    // The browser keeps a few WebGL contexts; give this one back now, not
+    // when the canvas is collected. The listeners on the signal are gone.
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 

@@ -22,7 +22,7 @@ import "./equipment-lanes.css";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
-import { SIMULATOR_WORDS } from "./simulator-words";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import { stationName } from "./shift-words";
 import { vitrineText } from "./docks/details-messages";
 import {

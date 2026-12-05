@@ -278,9 +278,9 @@
       "dir": "oven-engine",
       "status": "passes",
       "lastRun": {
-        "seconds": 36.2,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 31.5,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -296,9 +296,9 @@
       "dir": "financier",
       "status": "passes",
       "lastRun": {
-        "seconds": 6.7,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 5.9,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -350,9 +350,9 @@
       "dir": "native-financier",
       "status": "passes",
       "lastRun": {
-        "seconds": 85.7,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "seconds": 87.4,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -368,9 +368,9 @@
       "dir": "oven-financier",
       "status": "passes",
       "lastRun": {
-        "seconds": 125.1,
+        "seconds": 116.2,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -639,7 +639,7 @@
       "lastRun": {
         "seconds": 0.7,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -722,9 +722,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 21.6,
+        "seconds": 21.7,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -912,8 +912,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 11.7,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -963,9 +963,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 565.7,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "seconds": 552.4,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -985,8 +985,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.9,
-        "date": "2026-12-04",
-        "commit": "792c7edc2"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1100,9 +1100,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 262.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 271.8,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1254,9 +1254,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 5.6,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 5.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1271,9 +1271,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 11,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 67.7,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       },
       "notes": "Needs MUJOCO_DIR (the native SDK)."
     },
@@ -1358,9 +1358,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 17.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 17.6,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1376,9 +1376,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 163.4,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 152.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1395,9 +1395,9 @@
       "status": "passes",
       "dir": "chat",
       "lastRun": {
-        "seconds": 171.4,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 164.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1412,9 +1412,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 11.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 13.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1429,9 +1429,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 13.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 14.3,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1446,9 +1446,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 19.1,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 16,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1465,9 +1465,9 @@
       "status": "passes",
       "dir": "presets",
       "lastRun": {
-        "seconds": 22.7,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 20,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1483,9 +1483,9 @@
       "status": "passes",
       "dir": "comparison",
       "lastRun": {
-        "seconds": 29.7,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 25.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1502,9 +1502,9 @@
       "status": "passes",
       "dir": "spanner-oven-browser",
       "lastRun": {
-        "seconds": 17.1,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 14.3,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1519,9 +1519,26 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 33.2,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 21,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
+      }
+    },
+    {
+      "id": "station-scenes-browser",
+      "file": "scripts/bakery-robots/verify-station-scenes-browser.js",
+      "tier": "browser",
+      "backend": "browser",
+      "owner": "Refactor 18",
+      "run": {
+        "tool": "browser",
+        "url": "/workflow-preview.html"
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 16.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1536,9 +1553,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 15.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 15.4,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1553,9 +1570,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 11.7,
-        "date": "2026-11-24",
-        "commit": "e94f9a812"
+        "seconds": 8.9,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1573,9 +1590,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 15.9,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 15.7,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1590,9 +1607,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 20.5,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 17.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1608,9 +1625,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 22.4,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 15.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1626,9 +1643,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 11.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 12.6,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1644,9 +1661,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 15.5,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 12.5,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1661,9 +1678,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 14,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 13.3,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1678,9 +1695,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 9.7,
-        "date": "2026-11-25",
-        "commit": "19ca8fdb"
+        "seconds": 8.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1695,9 +1712,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 17.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 17.6,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1712,9 +1729,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 0.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 0.6,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1734,8 +1751,8 @@
       "dir": "concurrency",
       "lastRun": {
         "seconds": 1.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1751,8 +1768,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1768,8 +1785,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1784,9 +1801,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 6.7,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1805,8 +1822,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.4,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1822,8 +1839,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.5,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1839,9 +1856,9 @@
       "status": "passes",
       "dir": "production-run",
       "lastRun": {
-        "seconds": 23.6,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 22.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1858,9 +1875,9 @@
       "dir": "financier-browser",
       "status": "passes",
       "lastRun": {
-        "seconds": 15.5,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 13.8,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1875,9 +1892,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 0.3,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 0.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1893,9 +1910,9 @@
       "dir": "native-financier-browser",
       "status": "passes",
       "lastRun": {
-        "seconds": 102,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 105.5,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1913,9 +1930,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 0.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 0.2,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1932,9 +1949,9 @@
       "dir": "oven-financier-browser",
       "status": "passes",
       "lastRun": {
-        "seconds": 43.5,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 40.8,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1952,9 +1969,9 @@
       "status": "passes",
       "dir": "oven-workspace-browser",
       "lastRun": {
-        "seconds": 221.5,
+        "seconds": 208.5,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1980,9 +1997,9 @@
       "status": "passes",
       "dir": "oven-authoring-browser",
       "lastRun": {
-        "seconds": 67,
+        "seconds": 62,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -1998,9 +2015,9 @@
       "dir": "oven-browser",
       "status": "passes",
       "lastRun": {
-        "seconds": 33.6,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 31.5,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2016,8 +2033,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.2,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2034,9 +2051,9 @@
       "dir": "batch-recovery-browser",
       "status": "passes",
       "lastRun": {
-        "seconds": 15,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 12.7,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2052,9 +2069,9 @@
       "status": "passes",
       "dir": "recovery-browser",
       "lastRun": {
-        "seconds": 14.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 14.9,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2070,8 +2087,8 @@
       "status": "passes",
       "lastRun": {
         "seconds": 0.3,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2088,9 +2105,9 @@
       "status": "passes",
       "dir": "factory-workspace",
       "lastRun": {
-        "seconds": 165.5,
+        "seconds": 159.7,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2107,9 +2124,9 @@
       "status": "passes",
       "dir": "persistent-chat",
       "lastRun": {
-        "seconds": 45.4,
+        "seconds": 44.5,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2124,9 +2141,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 82.1,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 81.4,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2141,9 +2158,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 25.7,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 25.9,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2158,9 +2175,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 12.2,
+        "seconds": 13.3,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2175,9 +2192,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 14.6,
+        "seconds": 13.8,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2192,9 +2209,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 15.3,
+        "seconds": 14.4,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2209,9 +2226,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 52.5,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 47,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2228,9 +2245,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 37,
-        "date": "2026-12-04",
-        "commit": "8c46b63b7"
+        "seconds": 35.9,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2245,9 +2262,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 33.8,
+        "seconds": 33.6,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2262,9 +2279,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 22.7,
+        "seconds": 21.7,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2279,9 +2296,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 27.3,
+        "seconds": 29.1,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2305,9 +2322,9 @@
       "status": "passes",
       "notes": "The runner starts serve-archive-acceptance.mjs on port 8840.",
       "lastRun": {
-        "seconds": 51.6,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 54.1,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2322,9 +2339,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 34.1,
+        "seconds": 30.9,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2340,9 +2357,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 129.1,
+        "seconds": 122.4,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2357,9 +2374,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 108.2,
+        "seconds": 105.6,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2374,9 +2391,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 66.6,
+        "seconds": 68.3,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2391,9 +2408,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 97.8,
+        "seconds": 93.9,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2409,9 +2426,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 154.9,
+        "seconds": 149.1,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2427,9 +2444,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 71.4,
+        "seconds": 69,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2453,9 +2470,9 @@
       "status": "passes",
       "notes": "The runner starts serve-archive-acceptance.mjs on port 8840.",
       "lastRun": {
-        "seconds": 21.8,
+        "seconds": 19.5,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2470,9 +2487,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 38.9,
+        "seconds": 37.5,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2488,9 +2505,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 9.3,
-        "date": "2026-11-19",
-        "commit": "2e48dac6e"
+        "seconds": 9.5,
+        "date": "2026-12-05",
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2505,9 +2522,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 17.8,
+        "seconds": 17.3,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2523,9 +2540,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 49.1,
+        "seconds": 48.7,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2540,9 +2557,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 48.2,
+        "seconds": 45.6,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2558,9 +2575,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 140.7,
+        "seconds": 136.9,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2629,9 +2646,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 17.5,
+        "seconds": 16.8,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     },
     {
@@ -2664,9 +2681,9 @@
       },
       "status": "passes",
       "lastRun": {
-        "seconds": 39.7,
+        "seconds": 37.9,
         "date": "2026-12-05",
-        "commit": "868e6fbd7"
+        "commit": "dfa8d4f13"
       }
     }
   ]

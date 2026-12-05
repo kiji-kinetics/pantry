@@ -7,7 +7,7 @@ import {
 } from "../floor-plan-workspace";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { HISTORY_WORDS } from "../simulator-history-store";
-import { SIMULATOR_WORDS } from "../simulator-words";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 
 function formatHistoryTimestamp(timestamp: number): string {
   const date = new Date(timestamp);

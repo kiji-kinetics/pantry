@@ -4,9 +4,9 @@ import {
   LINEA_GLB_SHA256,
   EAGLE_GLB_SHA256,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { loadVisual } from "../../workflow-simulator/spatial/physics-asset-loader";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
+import { loadVisual } from "../../scene/asset-loader";
+import { disposeTree } from "../../scene/dispose";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import {
   enableSceneShadows as enableShadows,
   studioLights,
@@ -78,10 +78,71 @@ const CAMERA_PRESETS: Readonly<
 const BAKER_BASE_ZUP: Vec3 = [-0.64, 0.34, 0.0];
 const INTERPOLATION_MS = 55;
 
-export class CafeShiftScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(36, 1, 0.01, 100);
+const PLAYBACK: StationPlayback<CafeShiftSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: null,
+  // One sample, a step back or a gap of more than 4 s shows the last sample at once.
+  jumps: (shown, samples) => {
+    const last = samples.at(-1)!;
+    return (
+      samples.length === 1 ||
+      last.timeSeconds <= shown.timeSeconds ||
+      last.timeSeconds - shown.timeSeconds > 4
+    );
+  },
+};
+
+type CafeShiftParts = Readonly<
+  Record<
+    | "hobScene"
+    | "rinnaiScene"
+    | "mixerScene"
+    | "ovenScene"
+    | "hitachiScene"
+    | "rackScene"
+    | "scaleScene"
+    | "steelTableScene"
+    | "mapleTableScene"
+    | "im25pScene"
+    | "wpmEspressoScene"
+    | "wpmGrinderScene"
+    | "squareRegisterScene"
+    | "starPrinterScene"
+    | "starDrawerScene"
+    | "espresso"
+    | "grinder",
+    THREE.Group
+  >
+>;
+
+function loadGltf(url: string): Promise<THREE.Group> {
+  return new GLTFLoader().loadAsync(url).then((gltf) => gltf.scene);
+}
+
+function espressoVisual(
+  appliance: CafeShiftAppliance,
+  signal: AbortSignal,
+): Promise<THREE.Group> {
+  return appliance === "linea"
+    ? loadVisual(lineaUrl, LINEA_GLB_SHA256, signal)
+    : loadVisual(eagleUrl, EAGLE_GLB_SHA256, signal);
+}
+
+function grinderUrl(grinder: CafeShiftGrinder): string {
+  return grinder === "miicoffee-df64-gen2"
+    ? df64Url
+    : grinder === "option-o-lagom-casa"
+      ? lagomUrl
+      : grinder === "timemore-bricks-01s"
+        ? bricksUrl
+        : opusUrl;
+}
+
+export class CafeShiftScene extends StationScene<
+  CafeShiftSample,
+  CafeShiftCameraPreset,
+  CafeShiftParts
+> {
   private readonly zUpRoot = new THREE.Group();
   private readonly stationGroup = new THREE.Group();
   private readonly bakerWorker: ArticulatedHumanWorker =
@@ -124,31 +185,33 @@ export class CafeShiftScene {
     baseQuat: THREE.Quaternion;
   }> | null = null;
 
-  private readonly loadAbort = new AbortController();
-  private batchSamples: readonly CafeShiftSample[] = [];
-  private displayedFrame: CafeShiftSample | null = null;
-  private transitionStartedAt = 0;
   private loadedEspressoAppliance: CafeShiftAppliance | null = null;
   private loadedEspressoVisual: THREE.Object3D | null = null;
   private loadingEspressoAppliance: CafeShiftAppliance | null = null;
   private loadedGrinder: CafeShiftGrinder | null = null;
   private loadedGrinderVisual: THREE.Object3D | null = null;
   private loadingGrinder: CafeShiftGrinder | null = null;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
+  /** The espresso machine and the grinder of the first load. */
+  private firstVisuals: Readonly<{
+    appliance: CafeShiftAppliance;
+    grinder: CafeShiftGrinder;
+  }> | null = null;
 
   constructor(view: HTMLElement) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      look: {
-        exposure: 0.96,
-        background: 0xded9d0,
-        environmentIntensity: 0.52,
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 100);
+    super(
+      {
+        view,
+        camera,
+        look: {
+          exposure: 0.96,
+          background: 0xded9d0,
+          environmentIntensity: 0.52,
+        },
+        size: { minHeight: 540 },
       },
-      size: { minHeight: 540 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
 
     this.host.startAt(CAMERA_PRESETS.overview, {
       minDistance: 0.35,
@@ -374,7 +437,7 @@ export class CafeShiftScene {
     canvas.width = 256;
     canvas.height = 96;
     this.scaleDisplayCtx = canvas.getContext("2d");
-    this.scaleDisplayTex = new THREE.CanvasTexture(canvas);
+    this.scaleDisplayTex = this.texture(new THREE.CanvasTexture(canvas));
     this.scaleDisplayTex.colorSpace = THREE.SRGBColorSpace;
     const lcdPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(0.075, 0.028).rotateX(-Math.PI * 0.28),
@@ -608,18 +671,10 @@ export class CafeShiftScene {
     }
   }
 
-  async load(): Promise<void> {
-    const gltfLoader = new GLTFLoader();
-    const loadGltf = (url: string) =>
-      new Promise<THREE.Group>((resolve, reject) => {
-        gltfLoader.load(
-          url,
-          (gltf) => resolve(gltf.scene),
-          undefined,
-          (err) => reject(err),
-        );
-      });
-
+  protected async loadParts(signal: AbortSignal): Promise<CafeShiftParts> {
+    const appliance = this.shown?.appliance ?? "linea";
+    const grinder = this.shown?.grinder ?? "miicoffee-df64-gen2";
+    this.firstVisuals = { appliance, grinder };
     const [
       hobScene,
       rinnaiScene,
@@ -636,6 +691,8 @@ export class CafeShiftScene {
       squareRegisterScene,
       starPrinterScene,
       starDrawerScene,
+      espresso,
+      grinderVisual,
     ] = await Promise.all([
       loadGltf(hobUrl),
       loadGltf(rinnaiStoveUrl),
@@ -652,12 +709,48 @@ export class CafeShiftScene {
       loadGltf(squareRegisterUrl),
       loadGltf(starPrinterUrl),
       loadGltf(starDrawerUrl),
+      espressoVisual(appliance, signal),
+      loadGltf(grinderUrl(grinder)),
     ]);
+    return {
+      hobScene,
+      rinnaiScene,
+      mixerScene,
+      ovenScene,
+      hitachiScene,
+      rackScene,
+      scaleScene,
+      steelTableScene,
+      mapleTableScene,
+      im25pScene,
+      wpmEspressoScene,
+      wpmGrinderScene,
+      squareRegisterScene,
+      starPrinterScene,
+      starDrawerScene,
+      espresso,
+      grinder: grinderVisual,
+    };
+  }
 
-    if (this.lifecycle === "disposed") {
-      return;
-    }
-
+  protected attach(parts: CafeShiftParts): void {
+    const {
+      hobScene,
+      rinnaiScene,
+      mixerScene,
+      ovenScene,
+      hitachiScene,
+      rackScene,
+      scaleScene,
+      steelTableScene,
+      mapleTableScene,
+      im25pScene,
+      wpmEspressoScene,
+      wpmGrinderScene,
+      squareRegisterScene,
+      starPrinterScene,
+      starDrawerScene,
+    } = parts;
     // Position the patisserie GLBs
     steelTableScene.position.set(-0.78, -0.78, 0.06);
     steelTableScene.scale.setScalar(0.75);
@@ -762,19 +855,11 @@ export class CafeShiftScene {
       im25pScene,
     );
 
-    await Promise.all([
-      this.ensureEspressoVisual(this.displayedFrame?.appliance ?? "linea"),
-      this.ensureGrinderVisual(
-        this.displayedFrame?.grinder ?? "miicoffee-df64-gen2",
-      ),
-    ]);
-
-    this.lifecycle = "ready";
-    const latest = this.batchSamples.at(-1) ?? this.displayedFrame;
-    if (latest !== null) {
-      this.applySample(latest);
+    const first = this.firstVisuals;
+    if (first !== null) {
+      this.placeEspresso(first.appliance, parts.espresso);
+      this.placeGrinder(first.grinder, parts.grinder);
     }
-    this.host.requestFrame();
   }
 
   private async ensureEspressoVisual(
@@ -787,23 +872,11 @@ export class CafeShiftScene {
       return;
     }
     this.loadingEspressoAppliance = appliance;
-    const url = appliance === "linea" ? lineaUrl : eagleUrl;
-    const sha256 = appliance === "linea" ? LINEA_GLB_SHA256 : EAGLE_GLB_SHA256;
     try {
-      const visual = await loadVisual(url, sha256, this.loadAbort.signal);
-      if (this.lifecycle === "disposed") {
-        visual.traverse(disposePhysicsObject);
-        return;
-      }
-      if (this.loadedEspressoVisual !== null) {
-        this.espressoHost.remove(this.loadedEspressoVisual);
-        this.loadedEspressoVisual.traverse(disposePhysicsObject);
-      }
-      enableShadows(visual);
-      this.loadedEspressoVisual = visual;
-      this.loadedEspressoAppliance = appliance;
-      this.espressoHost.add(visual);
-      this.host.requestFrame();
+      const visual = await this.guard(
+        espressoVisual(appliance, this.host.signal),
+      );
+      if (visual !== null) this.placeEspresso(appliance, visual);
     } finally {
       if (this.loadingEspressoAppliance === appliance) {
         this.loadingEspressoAppliance = null;
@@ -811,42 +884,29 @@ export class CafeShiftScene {
     }
   }
 
+  private placeEspresso(
+    appliance: CafeShiftAppliance,
+    visual: THREE.Group,
+  ): void {
+    if (this.loadedEspressoVisual !== null) {
+      this.espressoHost.remove(this.loadedEspressoVisual);
+      disposeTree(this.loadedEspressoVisual);
+    }
+    enableShadows(visual);
+    this.loadedEspressoVisual = visual;
+    this.loadedEspressoAppliance = appliance;
+    this.espressoHost.add(visual);
+    this.host.requestFrame();
+  }
+
   private async ensureGrinderVisual(grinder: CafeShiftGrinder): Promise<void> {
     if (this.loadedGrinder === grinder || this.loadingGrinder === grinder) {
       return;
     }
     this.loadingGrinder = grinder;
-    const url =
-      grinder === "miicoffee-df64-gen2"
-        ? df64Url
-        : grinder === "option-o-lagom-casa"
-          ? lagomUrl
-          : grinder === "timemore-bricks-01s"
-            ? bricksUrl
-            : opusUrl;
-    const gltfLoader = new GLTFLoader();
     try {
-      const visual = await new Promise<THREE.Group>((resolve, reject) => {
-        gltfLoader.load(
-          url,
-          (gltf) => resolve(gltf.scene),
-          undefined,
-          (err) => reject(err),
-        );
-      });
-      if (this.lifecycle === "disposed") {
-        visual.traverse(disposePhysicsObject);
-        return;
-      }
-      if (this.loadedGrinderVisual !== null) {
-        this.grinderHost.remove(this.loadedGrinderVisual);
-        this.loadedGrinderVisual.traverse(disposePhysicsObject);
-      }
-      enableShadows(visual);
-      this.loadedGrinderVisual = visual;
-      this.loadedGrinder = grinder;
-      this.grinderHost.add(visual);
-      this.host.requestFrame();
+      const visual = await this.guard(loadGltf(grinderUrl(grinder)));
+      if (visual !== null) this.placeGrinder(grinder, visual);
     } finally {
       if (this.loadingGrinder === grinder) {
         this.loadingGrinder = null;
@@ -854,37 +914,23 @@ export class CafeShiftScene {
     }
   }
 
+  private placeGrinder(grinder: CafeShiftGrinder, visual: THREE.Group): void {
+    if (this.loadedGrinderVisual !== null) {
+      this.grinderHost.remove(this.loadedGrinderVisual);
+      disposeTree(this.loadedGrinderVisual);
+    }
+    enableShadows(visual);
+    this.loadedGrinderVisual = visual;
+    this.loadedGrinder = grinder;
+    this.grinderHost.add(visual);
+    this.host.requestFrame();
+  }
+
   setCameraPreset(preset: CafeShiftCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: CafeShiftSample): void {
-    this.setSamples([sample]);
-  }
-
-  setSamples(samples: readonly CafeShiftSample[]): void {
-    const latest = samples.at(-1);
-    if (latest === undefined) return;
-    if (
-      this.displayedFrame === null ||
-      samples.length === 1 ||
-      latest.timeSeconds <= this.displayedFrame.timeSeconds ||
-      latest.timeSeconds - this.displayedFrame.timeSeconds > 4
-    ) {
-      this.batchSamples = [latest];
-      this.displayedFrame = latest;
-      this.transitionStartedAt = performance.now();
-      this.applySample(latest);
-      this.host.requestFrame();
-      return;
-    }
-    this.batchSamples = [this.displayedFrame, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: CafeShiftSample): void {
-    this.displayedFrame = sample;
+  protected show(sample: CafeShiftSample): void {
     if (
       this.loadedEspressoAppliance !== sample.appliance &&
       this.loadingEspressoAppliance !== sample.appliance
@@ -1043,34 +1089,5 @@ export class CafeShiftScene {
         .copy(this.imPowerSwitchNode.baseQuat)
         .multiply(new THREE.Quaternion().setFromAxisAngle(xAxis, 0.28));
     }
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      const progress = Math.min(
-        1,
-        (now - this.transitionStartedAt) / INTERPOLATION_MS,
-      );
-      const idx = Math.min(
-        this.batchSamples.length - 1,
-        Math.floor(progress * this.batchSamples.length),
-      );
-      const sample = this.batchSamples[idx];
-      if (sample !== undefined) this.applySample(sample);
-      if (progress >= 1) {
-        const last = this.batchSamples.at(-1);
-        this.batchSamples = last === undefined ? [] : [last];
-      }
-    }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.scaleDisplayTex?.dispose();
-    this.host.dispose();
   }
 }

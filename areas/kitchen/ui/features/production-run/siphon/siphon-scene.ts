@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
+import { loadRobotVisual } from "../../scene/robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import {
   enableSceneShadows as enableShadows,
   studioLights,
@@ -555,10 +554,29 @@ function createBorosilicateGlassMaterial(
  * Interactive 3D scene for the Hario ECA-3-B Electric Coffee Syphon (360 mL),
  * F-103S cloth filter, BA-15 bamboo paddle, and FAIRINO FR10 arm.
  */
-export class SiphonScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
+
+const PLAYBACK: StationPlayback<SiphonSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+  // The end of the run, a step back or a long gap shows the last sample at once.
+  jumps: (shown, samples) => {
+    const last = samples.at(-1)!;
+    return (
+      last.outcome !== null ||
+      last.step <= shown.step ||
+      last.step - shown.step > 1200
+    );
+  },
+};
+
+type SiphonParts = Readonly<{ robot: THREE.Group }>;
+
+export class SiphonScene extends StationScene<
+  SiphonSample,
+  SiphonCameraPreset,
+  SiphonParts
+> {
+  private readonly camera: THREE.PerspectiveCamera;
   private readonly root = new THREE.Group();
   private readonly robot = new THREE.Group();
   private readonly bodies = new Map<SiphonBody, THREE.Group>();
@@ -695,25 +713,28 @@ export class SiphonScene {
   private pivots: Readonly<{ object: THREE.Object3D; axis: THREE.Vector3 }>[] =
     [];
   private readonly orbit: OrbitControls;
-  private readonly abort = new AbortController();
-  private batchSamples: readonly SiphonSample[] = [];
-  private displayedFrame: SiphonSample | null = null;
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
 
   constructor(
     view: HTMLElement,
     private readonly setup: SiphonSetup,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      look: { exposure: 0.9, background: 0xddd7ce, environmentIntensity: 0.45 },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
+    super(
+      {
+        view,
+        camera,
+        look: {
+          exposure: 0.9,
+          background: 0xddd7ce,
+          environmentIntensity: 0.45,
+        },
+        pointer: "pan",
+        size: { minHeight: 560 },
+      },
+      PLAYBACK,
+    );
+    this.texture(this.groundsTexture);
+    this.camera = camera;
     this.orbit = this.host.orbit;
 
     const [hemi, keyLight, rimLight] = studioLights({
@@ -729,14 +750,16 @@ export class SiphonScene {
 
     this.heaterDisplayCanvas.width = 256;
     this.heaterDisplayCanvas.height = 72;
-    this.heaterDisplayTexture = new THREE.CanvasTexture(
-      this.heaterDisplayCanvas,
+    this.heaterDisplayTexture = this.texture(
+      new THREE.CanvasTexture(this.heaterDisplayCanvas),
     );
     this.heaterDisplayTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.slurryCanvas.width = 192;
     this.slurryCanvas.height = 192;
-    this.slurryTexture = new THREE.CanvasTexture(this.slurryCanvas);
+    this.slurryTexture = this.texture(
+      new THREE.CanvasTexture(this.slurryCanvas),
+    );
     this.slurryTexture.colorSpace = THREE.SRGBColorSpace;
     this.paintSlurryTexture(0, 0, 0);
     this.slurryDisc = new THREE.Mesh(
@@ -1994,21 +2017,17 @@ export class SiphonScene {
     enableShadows(group);
   }
 
-  async load(): Promise<void> {
-    const visual = await loadRobotVisual("fairino-fr10", this.abort.signal);
-    if (this.lifecycle === "disposed") {
-      visual.traverse(disposePhysicsObject);
-      return;
-    }
+  protected async loadParts(signal: AbortSignal): Promise<SiphonParts> {
+    return { robot: await loadRobotVisual("fairino-fr10", signal) };
+  }
+
+  protected attach(parts: SiphonParts): void {
+    const visual = parts.robot;
     const pivots = fr10Pivots(visual);
     enableShadows(visual);
     visual.rotation.x = Math.PI / 2;
     this.robot.add(visual);
     this.pivots = pivots;
-    this.lifecycle = "ready";
-    const latest = this.batchSamples.at(-1) ?? this.displayedFrame;
-    if (latest !== null && latest !== undefined) this.applySample(latest);
-    this.host.requestFrame();
   }
 
   setCameraPreset(preset: SiphonCameraPreset): void {
@@ -2106,33 +2125,7 @@ export class SiphonScene {
     positions.needsUpdate = true;
   }
 
-  setFrame(sample: SiphonSample): void {
-    this.setSamples([sample]);
-  }
-
-  setSamples(samples: readonly SiphonSample[]): void {
-    const latest = samples.at(-1);
-    if (latest === undefined) return;
-    if (
-      this.displayedFrame === null ||
-      latest.outcome !== null ||
-      latest.step <= this.displayedFrame.step ||
-      latest.step - this.displayedFrame.step > 1200
-    ) {
-      this.batchSamples = [latest];
-      this.displayedFrame = latest;
-      this.transitionStartedAt = performance.now();
-      this.applySample(latest);
-      this.host.requestFrame();
-      return;
-    }
-    this.batchSamples = [this.displayedFrame, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: SiphonSample): void {
-    this.displayedFrame = sample;
+  protected show(sample: SiphonSample): void {
     this.updateHeaterDisplay(sample);
 
     for (const [index, pivot] of this.pivots.entries()) {
@@ -2384,27 +2377,9 @@ export class SiphonScene {
     }
   }
 
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      const alpha = Math.min(
-        1,
-        (now - this.transitionStartedAt) / INTERPOLATION_MS,
-      );
-      const scaled = alpha * (this.batchSamples.length - 1);
-      const index = Math.min(this.batchSamples.length - 2, Math.floor(scaled));
-      const first = this.batchSamples[index];
-      const next = this.batchSamples[index + 1];
-      if (first !== undefined && next !== undefined) {
-        this.applySample(interpolateSample(first, next, scaled - index));
-      }
-      if (alpha >= 1) {
-        const last = this.batchSamples.at(-1);
-        this.batchSamples = last === undefined ? [] : [last];
-      }
-    }
-
-    const sample = this.displayedFrame;
+  /** Moves the effects that run on time: steam, drops, ripples and bubbles. */
+  protected animate(now: number): void {
+    const sample = this.shown;
     if (sample !== null) {
       this.swirlAngle += sample.thermo.swirlRadS * 0.016;
       this.paintSlurryTexture(
@@ -2477,16 +2452,5 @@ export class SiphonScene {
         }
       }
     }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.abort.abort();
-    this.heaterDisplayTexture.dispose();
-    this.slurryTexture.dispose();
-    this.groundsTexture.dispose();
-    this.host.dispose();
   }
 }
