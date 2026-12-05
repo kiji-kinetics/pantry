@@ -1,7 +1,6 @@
 import {
   checkDocumentSize,
   defineSharedDoc,
-  hasValidPlainTextShape,
   normalizePlainText,
   sharedDocFailure as failure,
   sharedDocSuccess as success,
@@ -28,7 +27,54 @@ import {
   type MenuTranslationAuthor,
   type MenuTranslations,
 } from "./translations.ts";
+import {
+  addOption,
+  addOptionGroup,
+  deleteOption,
+  deleteOptionGroup,
+  editOption,
+  editOptionGroup,
+  importOptionGroups,
+  MENU_OPTIONS_FLAG,
+  optionNameRecords,
+  optionRecord,
+  optionsInDraft,
+  readItemOptionGroupIds,
+  readOptionGroups,
+  setItemOptionGroups,
+  validateOptionGroups,
+  validOptionGroupIds,
+  validOptionsFlag,
+  type MenuOptionChange,
+  type MenuOptionGroup,
+  type MenuOptionGroupChange,
+  type MenuOptionGroupInput,
+  type MenuOptionImport,
+  type MenuOptionInput,
+} from "./options.ts";
+import {
+  isStoredMenuLanguage,
+  validId,
+  validOrder,
+  validSharedText,
+  validText,
+} from "./values.ts";
 
+export { MENU_TEXT_LIMIT } from "./values.ts";
+export {
+  MENU_ITEM_OPTION_GROUP_LIMIT,
+  MENU_OPTION_GROUP_LIMIT,
+  MENU_OPTION_LIMIT,
+  MENU_OPTION_PRICE_LIMIT,
+  type MenuOption,
+  type MenuOptionChange,
+  type MenuOptionGroup,
+  type MenuOptionGroupChange,
+  type MenuOptionGroupInput,
+  type MenuOptionImport,
+  type MenuOptionInput,
+  type MenuOptionNameTranslation,
+} from "./options.ts";
 export {
   parseMenuTranslationsJson,
   translatedText,
@@ -41,7 +87,6 @@ export {
 export const MENU_DRAFT_SCHEMA = "menu_draft_crdt.v2";
 export const MENU_SECTION_LIMIT = 20;
 export const MENU_ITEM_LIMIT = 200;
-export const MENU_TEXT_LIMIT = 1_000;
 const MENU_STATE_LIMIT = 768 * 1024;
 export const MENU_UPDATE_LIMIT = MENU_STATE_LIMIT;
 export const MENU_STATE_VECTOR_LIMIT = 64 * 1024;
@@ -50,6 +95,7 @@ export const MENU_STATE_VECTOR_LIMIT = 64 * 1024;
 type MenuItemTextField = "displayName" | "description";
 const ITEM_TEXT_FIELDS: readonly MenuItemTextField[] = ["displayName", "description"];
 const TITLE_FIELDS: readonly "title"[] = ["title"];
+const NAME_FIELDS: readonly "name"[] = ["name"];
 
 /**
  * A read gives `translations` only for a record that has a translation in
@@ -68,6 +114,11 @@ export type MenuItem = Readonly<{
   displayName: string;
   description: string;
   placement: MenuItemPlacement;
+  /**
+   * Plan 108: the item's option groups, in order. A read gives them only
+   * when the draft holds options (`optionGroups`).
+   */
+  optionGroupIds?: readonly string[];
   translations?: MenuTranslations<MenuItemTextField>;
 }>;
 /**
@@ -81,6 +132,11 @@ export type MenuDraftSnapshot = Readonly<{
   translations?: MenuTranslations<"title">;
   sections: readonly MenuSection[];
   items: readonly MenuItem[];
+  /**
+   * Plan 108: the option groups, after the first option edit or the import
+   * of the live options. A draft without them publishes the live options.
+   */
+  optionGroups?: readonly MenuOptionGroup[];
 }>;
 
 /** One source text of a menu, which a translation translates. */
@@ -88,7 +144,9 @@ export type MenuTextTarget =
   | Readonly<{ kind: "menu_title" }>
   | Readonly<{ kind: "section_title"; sectionId: string }>
   | Readonly<{ kind: "item_name"; itemId: string }>
-  | Readonly<{ kind: "item_description"; itemId: string }>;
+  | Readonly<{ kind: "item_description"; itemId: string }>
+  | Readonly<{ kind: "option_group_name"; groupId: string }>
+  | Readonly<{ kind: "option_name"; groupId: string; optionId: string }>;
 
 /** A translation to write; an empty text deletes the translation. */
 export type MenuTranslationWrite = Readonly<{
@@ -127,7 +185,7 @@ export const menuDraftDocument = defineSharedDoc({
   schema: MENU_DRAFT_SCHEMA,
   limits: ENCODING_LIMITS,
   failures: FAILURES,
-  roots: { menu: "map", sections: "map", items: "map" },
+  roots: { menu: "map", sections: "map", items: "map", optionGroups: "map" },
   shapeFailure: "invalid_document_shape",
   validate: validateDocument,
   unchangedFailure: "record_conflict",
@@ -171,13 +229,23 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
     items.sort(compareMenuItems);
     const menu = this.doc.getMap("menu");
     const { sourceLanguage, languages } = readMenuLanguages(menu);
-    // A menu in one language reads as before Plan 103: no language keys.
+    // A menu in one language reads as before Plan 103: no language keys. A
+    // draft without options reads as before Plan 108: no option keys.
+    const options = optionsInDraft(menu);
+    const groups = this.doc.getMap("optionGroups");
     return {
       title: String(menu.get("title") ?? "Café menu"),
       ...(sourceLanguage === null ? {} : { sourceLanguage, languages }),
       ...withTranslations(readTranslations(menu, TITLE_FIELDS, languages, validText)),
       sections: sections.map(withSectionTranslations.bind(null, this.doc, languages)),
-      items: items.map(withItemTranslations.bind(null, this.doc, languages)),
+      items: items.map((item) =>
+        withItemTranslations(
+          this.doc,
+          languages,
+          options ? withOptionGroupIds(this.doc, groups, item) : item,
+        ),
+      ),
+      ...(options ? { optionGroups: readOptionGroups(groups, languages) } : {}),
     };
   }
 
@@ -243,6 +311,50 @@ export class MenuDraftDoc extends menuDraftDocument.Doc {
 
   deleteItem(itemId: string): MenuDraftCrdtResult<MenuDraftUpdate> {
     return this.mutate(deleteMenuItem.bind(null, itemId));
+  }
+
+  /** Plan 108: a new option group, with no options yet. */
+  addOptionGroup(group: MenuOptionGroupInput): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(addOptionGroup.bind(null, group));
+  }
+
+  editOptionGroup(groupId: string, change: MenuOptionGroupChange): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(editOptionGroup.bind(null, groupId, change));
+  }
+
+  /** Deletes a group and its link from every item. */
+  deleteOptionGroup(groupId: string): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(deleteOptionGroup.bind(null, groupId));
+  }
+
+  addOption(groupId: string, option: MenuOptionInput): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(addOption.bind(null, groupId, option));
+  }
+
+  editOption(groupId: string, optionId: string, change: MenuOptionChange): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(editOption.bind(null, groupId, optionId, change));
+  }
+
+  deleteOption(groupId: string, optionId: string): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(deleteOption.bind(null, groupId, optionId));
+  }
+
+  /** The option groups of an item, in the order that a guest sees them. */
+  setItemOptionGroups(itemId: string, groupIds: readonly string[]): MenuDraftCrdtResult<MenuDraftUpdate> {
+    return this.mutate(setItemOptionGroups.bind(null, itemId, groupIds));
+  }
+
+  /**
+   * Plan 108 D4: the live options of the shop, in one change, into a draft
+   * that has no options yet. Null when it changes nothing.
+   */
+  importOptionGroups(live: MenuOptionImport): MenuDraftCrdtResult<MenuDraftUpdate | null> {
+    return this.mutateIfChanged(importOptionGroups.bind(null, live));
+  }
+
+  /** Whether the draft holds options: the import of D4 then waits for nothing. */
+  hasOptions(): boolean {
+    return optionsInDraft(this.doc.getMap("menu"));
   }
 }
 
@@ -328,6 +440,8 @@ function validateDocument(doc: Y.Doc): MenuDraftCrdtResult<null> {
   for (const [id, item] of items) {
     if (!(item instanceof Y.Map) || !validItemMap(id, item, sections)) return failure("invalid_document_shape");
   }
+  const options = validateOptionGroups(doc.getMap("optionGroups"));
+  if (options !== null) return failure(options);
   return checkDocumentSize(doc, ENCODING_LIMITS);
 }
 
@@ -346,7 +460,8 @@ function validMenuMap(menu: Y.Map<unknown>): boolean {
     (source === undefined || parseMenuLanguageList(languages, source) === null)
   )
     return false;
-  return hasOnlyKnownKeys(menu, ["title", "sourceLanguage", "languages"], TITLE_FIELDS, validText);
+  return validOptionsFlag(menu) &&
+    hasOnlyKnownKeys(menu, ["title", "sourceLanguage", "languages", MENU_OPTIONS_FLAG], TITLE_FIELDS, validText);
 }
 
 function validSectionMap(id: string, section: Y.Map<unknown>): boolean {
@@ -358,38 +473,24 @@ function validItemMap(id: string, item: Y.Map<unknown>, sections: Y.Map<unknown>
   const placement = parsePlacement(item.get("placement"));
   return validId(id) && validId(item.get("productId")) &&
     validSharedText(item.get("displayName")) && validSharedText(item.get("description")) &&
-    placement !== null && sections.has(placement.sectionId) &&
-    hasOnlyKnownKeys(item, ["productId", "displayName", "description", "placement"], ITEM_TEXT_FIELDS, validText);
+    placement !== null && sections.has(placement.sectionId) && validOptionGroupIds(item.get("optionGroupIds")) &&
+    hasOnlyKnownKeys(
+      item,
+      ["productId", "displayName", "description", "placement", "optionGroupIds"],
+      ITEM_TEXT_FIELDS,
+      validText,
+    );
 }
 
-function isStoredMenuLanguage(value: unknown): value is MenuLanguage {
-  return value === "en" || value === "ja";
-}
 
 function validItem(item: MenuItem): boolean {
   return validId(item.id) && validId(item.productId) && validText(item.displayName) &&
     validText(item.description) && validId(item.placement.sectionId) && validOrder(item.placement.order);
 }
 
-function validId(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_:-]{1,128}$/u.test(value);
-}
 
-function validText(value: unknown): value is string {
-  return typeof value === "string" && value.length <= MENU_TEXT_LIMIT && hasValidPlainTextShape(value);
-}
 
-function validSharedText(value: unknown): value is Y.Text {
-  if (!(value instanceof Y.Text) || !validText(value.toString())) return false;
-  for (const part of value.toDelta()) {
-    if (typeof part.insert !== "string" || part.attributes !== undefined) return false;
-  }
-  return true;
-}
 
-function validOrder(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
-}
 
 function readSection(id: string, section: Y.Map<unknown>): MenuSection {
   return { id, title: String(section.get("title")), order: Number(section.get("order")) };
@@ -470,6 +571,14 @@ function withItemTranslations(
     : item;
 }
 
+/** An item with the groups that it links and that the draft still holds. */
+function withOptionGroupIds(doc: Y.Doc, groups: Y.Map<unknown>, item: MenuItem): MenuItem {
+  const record = doc.getMap("items").get(item.id);
+  return record instanceof Y.Map
+    ? { ...item, optionGroupIds: readItemOptionGroupIds(record, groups) }
+    : item;
+}
+
 /** Each translatable record of the document with its text fields. */
 function translatableRecords(
   doc: Y.Doc,
@@ -483,6 +592,7 @@ function translatableRecords(
   for (const item of doc.getMap("items").values()) {
     if (item instanceof Y.Map) records.push({ record: item, fields: ITEM_TEXT_FIELDS });
   }
+  for (const record of optionNameRecords(doc)) records.push({ record, fields: NAME_FIELDS });
   return records;
 }
 
@@ -538,6 +648,14 @@ function targetField(
       return item instanceof Y.Map
         ? { record: item, field: target.kind === "item_name" ? "displayName" : "description" }
         : null;
+    }
+    case "option_group_name": {
+      const group = optionRecord(doc, target.groupId);
+      return group === null ? null : { record: group, field: "name" };
+    }
+    case "option_name": {
+      const option = optionRecord(doc, target.groupId, target.optionId);
+      return option === null ? null : { record: option, field: "name" };
     }
     default:
       return assertNever(target);
@@ -618,6 +736,21 @@ export function menuTexts(draft: MenuDraftSnapshot): readonly MenuText[] {
       source: item.description,
       translations: byLanguage(item.translations, "description"),
     });
+  }
+  // Plan 108: the option group names and the option names, after the items.
+  for (const group of draft.optionGroups ?? []) {
+    texts.push({
+      target: { kind: "option_group_name", groupId: group.id },
+      source: group.name,
+      translations: byLanguage(group.translations, "name"),
+    });
+    for (const option of group.options) {
+      texts.push({
+        target: { kind: "option_name", groupId: group.id, optionId: option.id },
+        source: option.name,
+        translations: byLanguage(option.translations, "name"),
+      });
+    }
   }
   return texts;
 }
