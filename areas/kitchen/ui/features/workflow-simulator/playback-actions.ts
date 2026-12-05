@@ -5,7 +5,11 @@ import {
   simulatorPlaybackSnapshot,
   type SimulatorState,
 } from "./simulator-state.ts";
-import { recordingReplayView, recordingReplayStart } from "@kiji-kinetics/production-simulation/simulator/playback-state";
+import {
+  nextEventTime,
+  recordingReplayStart,
+  recordingReplayView,
+} from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import { physicsEvents } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { assertNever } from "@kiji-kinetics/std";
 type PlaybackActionResult =
@@ -112,26 +116,25 @@ export function applyPlaybackAction(
   }
 }
 
+// The page chooses the events of the open view; the package finds the next.
 function nextPlaybackEvent(state: SimulatorState): number {
   const snapshot = simulatorPlaybackSnapshot(state);
   if (state.workspace.kind === "production") {
     const data = state.workspace.production.data;
-    if (data.kind !== "ready") return snapshot.end;
-    for (const time of data.run.events)
-      if (time > snapshot.time + 0.001) return time;
-    return snapshot.end;
+    return data.kind === "ready"
+      ? nextEventTime(data.run.events, snapshot.time, snapshot.end)
+      : snapshot.end;
   }
-  if (state.replay.kind === "workflow") {
-    for (const time of activeRun(state).events)
-      if (time > snapshot.time + 0.001) return time;
-    return snapshot.end;
-  }
-  const replay = recordingReplayView(state.replay);
-  const document = replay.document;
+  if (state.replay.kind === "workflow")
+    return nextEventTime(activeRun(state).events, snapshot.time, snapshot.end);
+  const document = recordingReplayView(state.replay).document;
   if (document.kind !== "ready") return snapshot.end;
   const start = recordingReplayStart(document);
   if (snapshot.time < start) return start;
-  for (const event of physicsEvents(document.recording))
-    if (start + event.time > snapshot.time + 1e-6) return start + event.time;
-  return snapshot.end;
+  return nextEventTime(
+    physicsEvents(document.recording).map((event) => start + event.time),
+    snapshot.time,
+    snapshot.end,
+    1e-6,
+  );
 }

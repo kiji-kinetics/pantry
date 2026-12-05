@@ -49,7 +49,7 @@ import {
   rerunShift,
   sampleShift,
   shiftInputs,
-  rushScaledSettings,
+  shiftSettings,
   type FloorRunError,
 } from "./floor-shift";
 import { useFirstShift, type FirstShift } from "./first-shift";
@@ -67,6 +67,7 @@ import {
 import {
   VITRINE_RUSH_PRESETS,
   recommendedCapacityForRushPreset,
+  rushScaledSettings,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
 import {
   type Interval,
@@ -501,7 +502,11 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
   > {
     const rec = recommendedCapacityForRushPreset(vitrineDemand());
     const currentShift = this.state.run.shift;
-    const nextSettings = rushScaledSettings(currentShift, rec);
+    const nextSettings = rushScaledSettings(
+      shiftSettings(currentShift),
+      rec,
+      currentShift.kind === "procedure",
+    );
     if (nextSettings === null) return ok(null);
     const nextOvenTrays = nextSettings.ovenTrays;
     const layout = this.state.run.layout;

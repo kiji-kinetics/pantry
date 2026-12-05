@@ -78,7 +78,7 @@ export async function sampleSimulatorState(
 }
 
 /** The settings that a shift ran with. */
-function shiftSettings(shift: SimulatorShift): Settings {
+export function shiftSettings(shift: SimulatorShift): Settings {
   return shift.kind === "sample"
     ? shift.normal.settings
     : shift.normal.source.settings;
@@ -97,44 +97,6 @@ export function rerunShift(
     settings === undefined ? source : { ...source, settings },
     layout,
   );
-}
-
-/** The shop capacity that a customer rush asks for. */
-type RushCapacity = Readonly<{
-  batchCount: number;
-  workerCount: number;
-  ovenTrays: number;
-  horizonMinutes: number;
-}>;
-
-/**
- * The settings of `shift` at the capacity of a customer rush; null if the
- * shift has that capacity. A recipe fixes its oven.
- */
-export function rushScaledSettings(
-  shift: SimulatorShift,
-  rush: RushCapacity,
-): Settings | null {
-  const current = shiftSettings(shift);
-  const ovenTrays =
-    shift.kind === "procedure"
-      ? current.ovenTrays
-      : Math.max(rush.ovenTrays, current.traysPerBatch);
-  const horizonMinutes = Math.max(rush.horizonMinutes, current.outageEnd);
-  if (
-    current.batchCount === rush.batchCount &&
-    current.workerCount === rush.workerCount &&
-    current.ovenTrays === ovenTrays &&
-    current.horizonMinutes === horizonMinutes
-  )
-    return null;
-  return {
-    ...current,
-    batchCount: rush.batchCount,
-    workerCount: rush.workerCount,
-    ovenTrays,
-    horizonMinutes,
-  };
 }
 
 /** The inputs of a shift: its two runs, and its procedure if it has one. */

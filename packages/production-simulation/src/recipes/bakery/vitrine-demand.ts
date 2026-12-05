@@ -1,3 +1,4 @@
+import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import type {
   CafeBeverageSpec,
   VitrineOrderChannel,
@@ -7,7 +8,6 @@ import type {
   VitrineRushPresetId,
   VitrineRushPresetSpec,
 } from "./vitrine-types.ts";
-
 
 export const VITRINE_ORDER_CHANNELS: readonly Readonly<{
   id: VitrineOrderChannel;
@@ -362,7 +362,9 @@ export type VitrineDemand = Readonly<{
 }>;
 
 /** The demand of a rush preset with no edits. */
-export function presetVitrineDemand(preset: VitrineRushPresetId): VitrineDemand {
+export function presetVitrineDemand(
+  preset: VitrineRushPresetId,
+): VitrineDemand {
   return { preset, autoScaleBatches: true, overrides: new Map(), added: [] };
 }
 
@@ -398,14 +400,17 @@ export function snapOrderMinutesToNearestWave(
   };
 }
 
-export function recommendedCapacityForRushPreset(
-  demand: VitrineDemand,
-): Readonly<{
+/** The shop capacity that a customer rush asks for. */
+export type RushCapacity = Readonly<{
   batchCount: number;
   workerCount: number;
   ovenTrays: number;
   horizonMinutes: number;
-}> {
+}>;
+
+export function recommendedCapacityForRushPreset(
+  demand: VitrineDemand,
+): RushCapacity {
   const { preset, added, overrides } = demand;
   const spec =
     VITRINE_RUSH_PRESETS.find((p) => p.id === preset) ??
@@ -457,6 +462,35 @@ export function recommendedCapacityForRushPreset(
   return {
     batchCount,
     workerCount,
+    ovenTrays,
+    horizonMinutes,
+  };
+}
+
+/**
+ * The settings of a shift at the capacity of a customer rush; null if
+ * `current` has that capacity. A recipe fixes its oven (`recipeOven`).
+ */
+export function rushScaledSettings(
+  current: Settings,
+  rush: RushCapacity,
+  recipeOven: boolean,
+): Settings | null {
+  const ovenTrays = recipeOven
+    ? current.ovenTrays
+    : Math.max(rush.ovenTrays, current.traysPerBatch);
+  const horizonMinutes = Math.max(rush.horizonMinutes, current.outageEnd);
+  if (
+    current.batchCount === rush.batchCount &&
+    current.workerCount === rush.workerCount &&
+    current.ovenTrays === ovenTrays &&
+    current.horizonMinutes === horizonMinutes
+  )
+    return null;
+  return {
+    ...current,
+    batchCount: rush.batchCount,
+    workerCount: rush.workerCount,
     ovenTrays,
     horizonMinutes,
   };
