@@ -15,6 +15,8 @@ import {
  */
 
 export const BAKE_PROPOSAL_CARD = cardDeliveryIds("bake_proposal");
+/** Plan 106 D11: the deadline card of the bake plan, a notice with a link. */
+export const BAKE_PLAN_CARD = cardDeliveryIds("bake_plan");
 export const SLACK_BAKE_APPROVE_ACTION = "bake_proposal_approve";
 export const SLACK_BAKE_REJECT_ACTION = "bake_proposal_reject";
 export const SLACK_BAKE_REASON_BLOCK = "bake_proposal_reason";

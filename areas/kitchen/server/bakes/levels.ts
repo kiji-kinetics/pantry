@@ -3,6 +3,7 @@ import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { localDate } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
 import { acceptLevelStep, weekdayOf, type BakePlanStep } from "./plan-records";
 import {
   readBakeStockLevel,
@@ -154,6 +155,7 @@ export async function setWeekdayLevel(
     };
   if (
     weekdayOf(change.firstDate) !== change.weekday ||
+    change.firstDate < localDate(now, change.timeZone) ||
     change.toPieces < current.piecesPerGroup
   )
     return {
@@ -161,7 +163,7 @@ export async function setWeekdayLevel(
       error: {
         code: "bake_level_invalid",
         message:
-          "The first date must be on that weekday, and a level holds at least one tray.",
+          "The first date must be today or later and on that weekday, and a level holds at least one tray.",
       },
     };
   const written = await acceptLevelStep(

@@ -21,14 +21,16 @@ import type {
 } from "../../bakes/commands";
 import { setBakeAuthority } from "../../bakes/authority";
 import { handRecordView } from "../../bakes/hand-records";
-import { setBakeStockLevel } from "../../bakes/levels";
+import {
+  readBakePlanForPage,
+  saveBakeStockLevel,
+} from "../../bakes/deadline-card";
 import { changeCounterStock } from "../../bakes/counter-stock";
 import { readSellOutBoard } from "../../bakes/sell-outs";
 import {
   acceptBakePlanStep,
   dismissBakePlanSuggestion,
   planStepId,
-  readBakePlan,
   recordBakePlanPriceStep,
   type BakePlanWriteError,
 } from "../../bakes/plan-commands";
@@ -267,7 +269,7 @@ async function readPlan(
   const timeZone = new URL(request.url).searchParams.get("timeZone");
   if (!isIanaTimezone(timeZone))
     return controlError("bake_plan_query_invalid", 422);
-  const plan = await readBakePlan({
+  const plan = await readBakePlanForPage({
     env,
     scope: authorized.executionScope,
     actor: authorized.authenticated.session.userId,
@@ -600,7 +602,8 @@ function putLevel(
     invalid: "bake_level_invalid",
     operation: () => "kitchen.bake_level.set",
     write: async (authorized, input) => {
-      const set = await setBakeStockLevel(
+      const set = await saveBakeStockLevel(
+        env,
         authorized.executionScope.database,
         authorized.organisationId,
         input,

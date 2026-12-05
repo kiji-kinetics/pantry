@@ -32,14 +32,32 @@ const STEP_WINDOW_MS = 16 * 7 * 86_400_000;
 const PLAN_WINDOW_DAYS = 56;
 
 export async function readBakePlan(
-  input: Readonly<{
-    env: Env;
-    scope: OrganisationExecutionScope;
-    actor: string;
-    timeZone: string;
-    now: number;
-  }>,
+  input: BakePlanReadInput,
 ): Promise<Result<BakePlan, SellOutBoardError>> {
+  const read = await readBakePlanFacts(input);
+  return read.ok ? { ok: true, value: read.value.plan } : read;
+}
+
+type BakePlanReadInput = Readonly<{
+  env: Env;
+  scope: OrganisationExecutionScope;
+  actor: string;
+  timeZone: string;
+  now: number;
+}>;
+
+/**
+ * The bake plan with the last local date on which the café sold anything,
+ * which the deadline card reads to stop for a quiet shop (D11).
+ */
+export async function readBakePlanFacts(
+  input: BakePlanReadInput,
+): Promise<
+  Result<
+    Readonly<{ plan: BakePlan; lastSaleDate: string | null }>,
+    SellOutBoardError
+  >
+> {
   const { scope, now } = input;
   const facts = await readSellOutFacts({
     ...input,
@@ -59,23 +77,25 @@ export async function readBakePlan(
       readOvenProfiles(input.env, db, scope.organisationId),
     ],
   );
-  return {
-    ok: true,
-    value: bakePlanOf({
-      now,
-      timeZone: input.timeZone,
-      merchantId,
-      report,
-      levels,
-      money,
-      // Without the snapshot the plan has no shelf life and no price step.
-      snapshot: snapshot.ok ? snapshot.value : null,
-      hours,
-      steps,
-      dismissals,
-      ovens,
-    }),
-  };
+  const plan = bakePlanOf({
+    now,
+    timeZone: input.timeZone,
+    merchantId,
+    report,
+    levels,
+    money,
+    // Without the snapshot the plan has no shelf life and no price step.
+    snapshot: snapshot.ok ? snapshot.value : null,
+    hours,
+    steps,
+    dismissals,
+    ovens,
+  });
+  const sold = report.days
+    .filter((day) => day.soldPieces > 0)
+    .map((day) => day.localDate)
+    .toSorted();
+  return { ok: true, value: { plan, lastSaleDate: sold.at(-1) ?? null } };
 }
 
 export type BakePlanWriteError = Readonly<{
@@ -107,8 +127,6 @@ export async function acceptBakePlanStep(
   }>,
 ): Promise<Result<readonly BakePlanStep[], BakePlanWriteError>> {
   const { scope, request, now } = input;
-  if (request.firstDate < localDate(now, request.timeZone))
-    return invalid("The first date is in the past.");
   const changes = [
     { ...request, suffix: "", reasonText: request.reasonText },
     ...(request.lower == null

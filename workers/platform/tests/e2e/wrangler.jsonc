@@ -61,6 +61,10 @@
         "name": "BAKE_RUN",
         "class_name": "BakeRunActor",
       },
+      {
+        "name": "BAKE_PLAN",
+        "class_name": "BakePlanActor",
+      },
     ],
   },
   "exports": {
@@ -95,6 +99,10 @@
       "storage": "sqlite",
     },
     "BakeRunActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
+    "BakePlanActor": {
       "type": "durable-object",
       "storage": "sqlite",
     },

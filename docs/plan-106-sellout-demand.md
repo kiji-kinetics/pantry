@@ -7,7 +7,10 @@ change from this design. On 5 December 2026 the owner's mock of the bake plan ad
 to phase 2. On 6 December 2026 the owner asked for five parts of the mock in this design:
 the deadline card (D11), the oven check (D10), the price at the limit (D12), shelf life
 with Keep (D9) and the paid-off line of each product (D7). The same day the owner
-cancelled wholesale between shops; this plan is the only feature of that request.
+cancelled wholesale between shops; this plan is the only feature of that request. On
+6 December 2026 the owner asked to build the remaining steps: phases 2 and 3 are built
+on the branch `plan-106-bake-plan` with the defaults of D6–D12, not released ("As built
+(phases 2 and 3)").
 
 Owner: Kitchen (the Bakes page, the levels and the report), Café (the ask on the
 Register) and Commerce (the records in the engine).
@@ -368,6 +371,62 @@ suggestion's reason in the receipt.
 - **Whole yen.** Costs & margins keeps fractions of a yen for a unit cost. The board rounds
   the price and the cost of one piece, and the sums use those whole numbers.
 
+### As built (phases 2 and 3)
+
+Built on 6 December 2026 on the branch `plan-106-bake-plan`, with the defaults of
+D6–D12, before 4 weeks of real data. The rule meets real data only in a pilot.
+
+- **Records.** The regional patch `plan-106-bake-plan-d1-patch.sql` adds
+  `decide_by_minute` and `limit_pieces` to `bake_stock_level`, and the tables
+  `bake_stock_level_day` (the level of one weekday from its first date, with the
+  level before it), `bake_plan_step` (each accepted step, the receipt of D7) and
+  `bake_plan_dismissal`. The Platform before this release names its columns, so
+  the patch can run before the Platform release. No capability changes: the plan
+  reads with `kitchen.bake.read`, and Accept takes the role that sets a level.
+- **The level of today.** Each level read gives the weekday's level from its first
+  date, else the one level. The bake proposals, the Bakes board and the Today
+  page read it, so a weekday level drives the bakes of that day.
+- **The rule** is `areas/kitchen/server/bakes/bake-plan.ts`; the reads and writes
+  are `plan-commands.ts`. `GET …/bakes/plan?timeZone=` gives the plan of tomorrow;
+  `POST …/bakes/plan/accept`, `…/plan/dismiss` and `…/plan/price-step` are for an
+  admin or the owner. A first date before today is refused.
+- **Leftovers.** The rule counts the waste of a day (discards and expired lots).
+  Keep writes nothing, so a kept piece is never waste. The engine does not tell a
+  discard at close from an expired lot, so a product that keeps 2 days or more
+  counts both.
+- **The close.** A sell-out period that stays open still ends at the end of the
+  day: the order curve has no orders after the shop closes, so the share is the
+  same as at the close. Shop hours give the close of the on-target rule (D9).
+- **D6.** The engine's sell-out read gives `productCurves` only when the request
+  asks (`productCurves=1`), so the engine and the Platform can release in either
+  order. The bake plan asks; the sell-outs board does not.
+- **D9.** The shelf life is the middle value of expiry − receipt of the lots of
+  the last 8 weeks in the engine's stock snapshot.
+- **D11.** The card is a notice in the operations channel with an "Open Bakes"
+  button, not a confirm card: a confirm card needs an agent turn. A person
+  accepts on the Bakes page, or asks Sous Chef in the card's thread. The card
+  goes 2 hours before the deadline, on the day before the sale date, moved into
+  that day's shop hours; a shop with no shop hours gets no card. One
+  `BakePlanActor` for each Organisation keeps the alarm. A read of the plan or a
+  save of a level with a deadline arms it; a failed run stops it until the next
+  read or save.
+- **D12.** The price step opens the Commerce action `change_menu_price` from the
+  page, which an owner or an admin approves on its card; the page then records
+  the step. A product with a deal gets no price step. A raise that the oven
+  cannot take also gives a price step when the product sold out on every day.
+- **D10 (phase 3).** `oven-time.ts` reads the oven of each product with a
+  workflow binding from the applied revision of its Plan 84 workflow: the `bake`
+  step's time, its one claimed resource and its counted pieces. The window is
+  the 3 hours before the shop opens on the sale date, else 06:00–09:00. A raise
+  that does not fit lowers a product with leftovers on the same oven by whole
+  trays (Accept changes both), else it becomes a price step. Known gap: the
+  financier sample's oven holds 1 mould at a time, but a Plan 24 bake run loads 4
+  shelves (`run-start.ts`), so the check counts more oven time than a run uses.
+- **The agent.** `bake_plan_read` reads the plan (without the chart days).
+  `bake_stock_level_propose` takes `decideByMinute`, `limitPieces` and `day` (a
+  weekday level from a first date), and the Slack confirm card names the weekday.
+  A dismissal has no tool: it only hides a suggestion on the page.
+
 ## Cost for one shop for 30 days
 
 | Item                         | Per 30 days                                        | Cost    |
@@ -397,10 +456,12 @@ no queue message. The weekly report is a read, not a message.
    (D11, 1 to 1.5 days); the limit and the price step (D12, about 1 day); shop hours
    (Plan 102) as the close of a sell-out period. Rough cost: 6.5 to 8 days. Start it
    after phase 1 has run in a shop for 4 weeks, so that the rule meets real data.
+   Built on 6 December 2026 on the owner's word, before that data; not released.
 3. **The oven check (D10).** The oven minutes of the levels of a day for the products
    with a workflow binding, and the move of oven time from a product with leftovers to
    one that sells out. Rough cost: 2 to 3 days. Start it when the main products of a
    pilot shop have workflow bindings; until then the check has nothing to read.
+   Built on 6 December 2026 with phase 2; not released.
 4. **Later, not built.**
    - The customer alert. It needs the engine's email binding and a customer sign-in
      (Plan 104 decision D1), or a LINE channel. A bakery alert must arrive within the
