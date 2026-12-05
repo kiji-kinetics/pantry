@@ -13,7 +13,7 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
 import type { ReplayState } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type { RecordingAcceptanceReference } from "./recording-acceptance";
-import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { PreparedWorkspaceRun } from "./workspace-runs-api";
 import type { Variant } from "@kiji-kinetics/type-utils";
 

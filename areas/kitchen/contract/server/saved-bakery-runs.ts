@@ -1,5 +1,5 @@
 import type { AgentScenarioSaveManifest } from "@kiji-kinetics/bakery-model/bakery-agent-scenario-save";
-import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 
 // The saved Bakery runs and scenarios, as the Kitchen tool services and the

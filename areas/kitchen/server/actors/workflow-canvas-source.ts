@@ -4,10 +4,8 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { WorkflowCanvasSource } from "@kiji-kinetics/bakery-model/bakery-canvas-source";
-import {
-  parseRunSnapshot,
-  MAX_RUN_SNAPSHOT_BYTES,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { MAX_RUN_SNAPSHOT_BYTES } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import {
   parseApplianceWorkflow,
   applianceCanvasObjects,

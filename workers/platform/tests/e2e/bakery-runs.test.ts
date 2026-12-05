@@ -96,11 +96,11 @@ import {
   productionDefinitionFingerprint,
   type ProductionAssignment,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
-  parseRunSnapshot,
   parseRunSnapshotSummary,
   MAX_RUN_SNAPSHOT_BYTES,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 
 it(
   "saves immutable private snapshots with real organisation authorization, CSRF, pagination and retry safety",

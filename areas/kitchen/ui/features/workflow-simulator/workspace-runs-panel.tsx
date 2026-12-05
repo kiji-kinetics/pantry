@@ -1,4 +1,4 @@
-import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import React from "react";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
@@ -7,7 +7,7 @@ import type {
   WorkspaceRunSaveStatus,
   AgentRunSaveProposal,
 } from "./simulator-state";
-import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import {
   prepareProductionWorkspaceRun,
   prepareRehearsalRunWorkspace,
@@ -18,7 +18,7 @@ import {
   type PreparedWorkspaceRun,
 } from "./workspace-runs-api";
 import type { ProductionWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import type { RunSnapshotKind } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotKind } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import { readProductionScenario } from "./production-scenario-api";
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";

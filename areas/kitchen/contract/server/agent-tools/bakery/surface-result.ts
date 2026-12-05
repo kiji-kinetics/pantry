@@ -2,7 +2,7 @@ import {
   parseBakerySurfaceReceipt,
   parseScenarioSaveManifest,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
-import { parseRunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import { parseRunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import { isRecord } from "@kiji-kinetics/std";
 import type {
   AgentRunSaveVerification,

@@ -1,14 +1,19 @@
 import { readEspressoRun } from "@kiji-kinetics/bakery-model/espresso-rehearsal-file";
 import {
-  isRunSnapshotId,
   parseRunSnapshot,
-  parseRunSnapshotSummary,
-  parseRunSnapshotPage,
   type RunSnapshot,
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import {
+  isRunSnapshotId,
+  parsePreparedRunReply,
+  parseRunArtifactReply,
+  parseRunSnapshotPageReply,
+  parseSavedRunReply,
+  parseStagedArtifactReply,
   type RunSnapshotPage,
   type RunSnapshotKind,
   type RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -265,10 +270,7 @@ async function persistSnapshot(
       message: apiText().responseUncertain(prepared.snapshot.name),
     };
   }
-  const result =
-    isRecord(response) && response.ok === true
-      ? parseRunSnapshotSummary(response.snapshot)
-      : null;
+  const result = parseSavedRunReply(response);
   if (
     result === null ||
     result.id !== prepared.id ||
@@ -321,13 +323,7 @@ export async function readWorkspaceRuns(
     workspaceRunPath(organisationId) +
     (cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`);
   const response = await read(path);
-  const page =
-    isRecord(response) && response.ok === true
-      ? parseRunSnapshotPage({
-          snapshots: response.snapshots,
-          nextCursor: response.nextCursor,
-        })
-      : null;
+  const page = parseRunSnapshotPageReply(response);
   if (page === null) throw new Error(apiText().unreadableRuns);
   const snapshots: RunSnapshotSummary[] = [];
   for (const snapshot of page.snapshots) {
@@ -424,19 +420,15 @@ async function stageWorkspaceArtifacts(
     },
     "Prepare reviewed production save",
   );
-  if (
-    !isRecord(response) ||
-    response.ok !== true ||
-    response.id !== prepared.id ||
-    !Array.isArray(response.missing)
-  )
+  const index = parsePreparedRunReply(response);
+  if (index === null || index.id !== prepared.id)
     throw new Error("The prepared save returned an invalid artifact index.");
   const files = new Map<string, RunArtifactFile>();
   for (const file of prepared.files) files.set(file.digest, file);
   const requested = new Set<string>();
   const pending: RunArtifactFile[] = [];
-  for (const digest of response.missing) {
-    if (typeof digest !== "string" || requested.has(digest))
+  for (const digest of index.missing) {
+    if (requested.has(digest))
       throw new Error(
         "The prepared save returned a duplicate or invalid artifact.",
       );
@@ -462,11 +454,11 @@ async function uploadSharedArtifact(
     { content: await file.read() },
     "Upload reviewed production artifact",
   );
+  const receipt = parseStagedArtifactReply(reply);
   if (
-    !isRecord(reply) ||
-    reply.ok !== true ||
-    reply.digest !== file.digest ||
-    reply.byteLength !== file.byteLength
+    receipt === null ||
+    receipt.digest !== file.digest ||
+    receipt.byteLength !== file.byteLength
   )
     throw new Error("The artifact upload returned an invalid receipt.");
 }
@@ -551,15 +543,12 @@ export async function readSharedRunArtifact(
   entry: ResumableDocument["artifacts"][number],
   read: Read,
 ): Promise<RunArtifactFile> {
-  const raw = await read(
-    `${workspaceRunPath(organisationId)}/${id}/artifacts/${entry.digest}`,
+  const raw = parseRunArtifactReply(
+    await read(
+      `${workspaceRunPath(organisationId)}/${id}/artifacts/${entry.digest}`,
+    ),
   );
-  if (
-    !isRecord(raw) ||
-    typeof raw.digest !== "string" ||
-    raw.digest !== entry.digest ||
-    typeof raw.content !== "string"
-  )
+  if (raw === null || raw.digest !== entry.digest)
     throw new Error("The shared artifact response is invalid.");
   const artifact = await RunArtifactFile.fromContent(raw.digest, raw.content);
   if (artifact.byteLength !== entry.byteLength)

@@ -40,6 +40,7 @@ const KITCHEN_ROOTS = [
   "bakery-runs",
   "bakery-run-prepared",
   "bakery-run-artifacts",
+  "bakery-run-published",
   "bakery-workflows",
   "bakery-layouts",
   "bakery-scenarios",
@@ -89,7 +90,8 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
   const before = await kitchenObjectCounts(purged.organisationId);
   expect(before["bakery-runs"]).toBe(1);
   expect(before["bakery-run-prepared"]).toBe(1);
-  expect(before["bakery-run-artifacts"]).toBe(failed.artifacts.length);
+  expect(before["bakery-run-artifacts"]).toBe(1);
+  expect(before["bakery-run-published"]).toBe(failed.artifacts.length);
   // The revision, the proposal document and the findings.
   expect(before["bakery-workflows"]).toBe(3);
   expect(before["bakery-layouts"]).toBe(1);
@@ -191,6 +193,16 @@ async function stageAndSaveRun(owner: Owner): Promise<void> {
   expect(await stageRun(owner)).toEqual([]);
   const saved = await controlRequest(owner.client, path, body);
   expect(saved.status, await saved.clone().text()).toBe(201);
+  // Publication copied the artifacts to the run and removed the staging. The
+  // owner prepares the run again and stages one artifact, then abandons it.
+  expect([...(await stageRun(owner))].sort()).toEqual([...digests].sort());
+  if (first === undefined) throw new Error("The fixture has no artifact");
+  const abandoned = await controlRequest(
+    owner.client,
+    `${path}/prepared/${id}/artifacts/${first.digest}`,
+    { content: first.content },
+  );
+  expect(abandoned.status, await abandoned.clone().text()).toBe(200);
 }
 
 async function applyWorkflow(owner: Owner): Promise<string> {

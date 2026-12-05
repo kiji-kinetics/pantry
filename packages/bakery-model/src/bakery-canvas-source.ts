@@ -1,4 +1,4 @@
-import { isRunSnapshotId } from "./bakery-run-snapshot.ts";
+import { isRunSnapshotId } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 
 /** The shared canvas of one saved appliance run. */
 export type WorkflowCanvasSource = Readonly<{

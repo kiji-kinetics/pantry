@@ -19,7 +19,7 @@ import {
   isRunSnapshotId,
   isRunSnapshotCursor,
   parseRunSnapshotPage,
-} from "./bakery-run-snapshot.ts";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import { parseSimulationOutput } from "./bakery-simulation-output.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { parseSurfaceObservation } from "@kiji-kinetics/control-api";

@@ -72,7 +72,7 @@ import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-con
 import type {
   RunSnapshotKind,
   RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type {
   PreparedWorkspaceRun,
   WorkspaceRunSave,

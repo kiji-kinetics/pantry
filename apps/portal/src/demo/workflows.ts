@@ -1,8 +1,8 @@
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   isRunSnapshotId,
-  parseRunSnapshot,
   type RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import {
   parseWorkflowDocument,
   type BakeryWorkflowDocument,

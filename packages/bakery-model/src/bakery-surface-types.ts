@@ -24,7 +24,7 @@ import type {
 import type { SettingsField } from "./bakery";
 import type { BakeryWorkcellPreparation } from "./bakery-workcell-preparation.ts";
 import type { BakeryPlaybackAction } from "./bakery-playback.ts";
-import type { RunSnapshotPage } from "./bakery-run-snapshot.ts";
+import type { RunSnapshotPage } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { AgentScenarioSaveManifest } from "./bakery-agent-scenario-save.ts";
 import type { BakerySimulationOutput } from "./bakery-simulation-output.ts";
 import type {

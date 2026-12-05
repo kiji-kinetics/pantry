@@ -2004,6 +2004,9 @@ importers:
       '@kiji-kinetics/control-api':
         specifier: workspace:*
         version: link:../control-api
+      '@kiji-kinetics/kitchen-control-api':
+        specifier: workspace:*
+        version: link:../kitchen-control-api
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../std

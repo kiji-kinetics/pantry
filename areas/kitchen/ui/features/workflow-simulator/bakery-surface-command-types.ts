@@ -1,7 +1,7 @@
 import type { BakeryExportFile } from "./production-files.ts";
 import type { ProductionReview, ResultReview } from "./production-review.ts";
 import type { ScenarioRead } from "./scenario-api.ts";
-import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { ProductionNavigation } from "./production-navigation.ts";
 import type { PreparedProductionReplacement } from "./production-draft.ts";
 import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";

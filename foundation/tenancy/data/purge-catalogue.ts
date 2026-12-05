@@ -270,6 +270,11 @@ export const PURGE_R2_PREFIXES = [
     holds: "The artifacts of the Kitchen runs, under the user who stored them.",
   },
   {
+    root: "bakery-run-published",
+    encoded: true,
+    holds: "The artifacts of the published Kitchen runs, under the run.",
+  },
+  {
     root: "bakery-workflows",
     encoded: true,
     holds:

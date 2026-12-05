@@ -32,6 +32,7 @@
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kitchen-control-api": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/workflow-canvas-crdt": "workspace:*",
