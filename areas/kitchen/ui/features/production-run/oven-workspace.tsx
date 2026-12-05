@@ -50,9 +50,10 @@ import type { ExecutionWorker } from "./execution-client";
 import {
   continuationOrigin,
   definedCells,
-  replayAttention,
   replayNotice,
   replayOf,
+  replayText,
+  replayView,
   reviewNotice,
 } from "./saved-run-continuation";
 import {
@@ -225,6 +226,8 @@ type State = Readonly<{
   inspectionNote: string;
   applianceFaults: Readonly<Record<string, ApplianceFaultRecord>>;
   applianceReport: ApplianceReportState;
+  /** The person opened the replay banner after the replay ended. */
+  replayReviewed: boolean;
 }>;
 /** A control or a save that the session started, or its refusal. */
 type Begun = StrictUnion<
@@ -284,6 +287,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
     inspectionNote: "",
     applianceFaults: {},
     applianceReport: { kind: "idle" },
+    replayReviewed: false,
   };
   // The session, its worker and its save (run-session.ts). This synchronous
   // reference also guards requests before React paints a change.
@@ -858,6 +862,13 @@ export class OvenWorkspace extends React.Component<Props, State> {
     );
   }
 
+  /** The banner opens its panel; the person has then seen the replay. */
+  private reviewAttention(panel: Panel): void {
+    if (this.replay !== null && this.replay.state !== "replaying")
+      this.setState({ replayReviewed: true });
+    this.togglePanel(panel);
+  }
+
   private togglePanel(panel: Panel): void {
     this.setState({ panel: this.state.panel === panel ? null : panel });
   }
@@ -1119,6 +1130,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
     this.agentSurface = null;
     this.replay = null;
     this.definedCells = null;
+    this.setState({ replayReviewed: false });
     try {
       const source = this.props.source;
       // One engine runs each source. It defines a cell of another build
@@ -2000,6 +2012,12 @@ export class OvenWorkspace extends React.Component<Props, State> {
     const { session, notice } = this.state;
     const source = this.props.source;
     const view = session.view;
+    const replay = replayView(
+      source,
+      session.kind !== "review",
+      this.replay,
+      this.state.replayReviewed,
+    );
     const observation = this.state.observation;
     const display = observation.kind === "ready" ? observation.view : view;
     const physics =
@@ -2611,17 +2629,23 @@ export class OvenWorkspace extends React.Component<Props, State> {
             view?.status.kind === "blocked" ||
             view?.status.kind === "awaiting-inspection" ||
             this.agentSurface?.review != null ||
-            replayAttention(source, this.replay, notice)) && (
+            replay !== "none") && (
             <button
               className="factory-attention"
-              onClick={this.togglePanel.bind(
+              data-replay={replay}
+              onClick={this.reviewAttention.bind(
                 this,
                 view?.status.kind === "awaiting-inspection"
                   ? "inspector"
                   : "scenario",
               )}
             >
-              {text.review(notice)}
+              {text.review(
+                // A fault of the run comes first, then the replay.
+                replay !== "none" && session.kind !== "failed"
+                  ? replayText(source, this.replay)
+                  : notice,
+              )}
             </button>
           )}
           <div

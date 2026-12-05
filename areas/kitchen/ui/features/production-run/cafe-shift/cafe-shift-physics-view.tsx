@@ -23,6 +23,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import { CafeShiftScene, type CafeShiftCameraPreset } from "./cafe-shift-scene";
 import { recipeFrames, type RecipeFrames } from "../shared/playback-controller";
+import { stepRecipeRun, type RecipeRunStatus } from "../shared/recipe-run";
 import { Live, LiveText } from "../shared/live";
 import { deriveLive, LiveValue, type LiveSource } from "../shared/live-value";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
@@ -534,7 +535,7 @@ function withCompletedRun(
 type WorkspaceState = RecipeWorkspaceView &
   Readonly<{
     config: CafeShiftRecipeConfig;
-    status: "ready" | "running" | "paused" | "completed" | "blocked";
+    status: RecipeRunStatus;
     outcome: CafeShiftOutcome | null;
     completedRuns: readonly CompletedShift[];
     notice: string;
@@ -559,7 +560,7 @@ export class CafeShiftWorkspace extends React.Component<
     this.state = {
       ...recipeWorkspaceView(),
       config: this.engine.config,
-      status: "ready",
+      status: "review",
       outcome: null,
       completedRuns: [],
       notice: "",
@@ -578,8 +579,17 @@ export class CafeShiftWorkspace extends React.Component<
   }
 
   private startOrResume(): void {
-    if (this.state.status === "running") return;
-    this.setState({ status: "running", notice: "" });
+    const status = this.state.status;
+    if (status !== "review" && status !== "paused") return;
+    this.play();
+  }
+
+  private play(): void {
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "start" }),
+      notice: "",
+    }));
+    this.stopTimer();
     this.timer = window.setInterval(() => {
       this.advance(4);
     }, 50);
@@ -587,20 +597,20 @@ export class CafeShiftWorkspace extends React.Component<
 
   private pause(): void {
     this.stopTimer();
-    this.setState({ status: "paused" });
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "pause" }),
+    }));
   }
 
+  /** Run again: a new run of the shift, from its prepared state. */
   private restart(): void {
     this.stopTimer();
     this.frames.set(recipeFrames(this.resetRun()));
-    this.setState({
-      status: "running",
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "reset" }),
       outcome: null,
-      notice: "",
-    });
-    this.timer = window.setInterval(() => {
-      this.advance(4);
-    }, 50);
+    }));
+    this.play();
   }
 
   private advance(steps: number): void {
@@ -616,7 +626,10 @@ export class CafeShiftWorkspace extends React.Component<
     if (outcome !== null) {
       this.stopTimer();
       this.setState((prev) => ({
-        status: outcome.kind === "completed" ? "completed" : "blocked",
+        status: stepRecipeRun(prev.status, {
+          kind: "outcome",
+          completed: outcome.kind === "completed",
+        }),
         outcome,
         completedRuns: withCompletedRun(prev.completedRuns, outcome),
       }));
@@ -636,11 +649,21 @@ export class CafeShiftWorkspace extends React.Component<
     }
     const outcome = this.engine.outcome;
     this.frames.set(recipeFrames(latest));
-    this.setState((prev) => ({
-      status: outcome?.kind === "completed" ? "completed" : "blocked",
-      outcome,
-      completedRuns: withCompletedRun(prev.completedRuns, outcome),
-    }));
+    this.setState((prev) => {
+      // A complete run is a new run that plays to its end at once.
+      const fresh = stepRecipeRun(prev.status, { kind: "reset" });
+      return {
+        status:
+          outcome === null
+            ? fresh
+            : stepRecipeRun(fresh, {
+                kind: "outcome",
+                completed: outcome.kind === "completed",
+              }),
+        outcome,
+        completedRuns: withCompletedRun(prev.completedRuns, outcome),
+      };
+    });
   }
 
   private resetRun(): CafeShiftSample {
@@ -673,10 +696,10 @@ export class CafeShiftWorkspace extends React.Component<
     this.stopTimer();
     this.animation = build(cafeShiftTimelineStages(this.engine.config));
     this.frames.set(recipeFrames(this.resetRun()));
-    this.setState({
-      status: "ready",
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "reset" }),
       outcome: null,
-    });
+    }));
   }
 
   private scrubToTime(targetS: number): void {
@@ -684,17 +707,20 @@ export class CafeShiftWorkspace extends React.Component<
     const sample = this.seekRun(targetS);
     this.frames.set(recipeFrames(sample));
     const outcome = this.engine.outcome;
-    this.setState({
-      status:
-        outcome !== null
-          ? outcome.kind === "completed"
-            ? "completed"
-            : "blocked"
-          : targetS > 0
-            ? "paused"
-            : "ready",
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, {
+        kind: "seek",
+        rewinds: true,
+        ended:
+          outcome === null
+            ? null
+            : outcome.kind === "completed"
+              ? "completed"
+              : "blocked",
+        atStart: targetS <= 0,
+      }),
       outcome,
-    });
+    }));
   }
 
   private applyScenario(next: CafeShiftRecipeConfig): void {
@@ -702,9 +728,10 @@ export class CafeShiftWorkspace extends React.Component<
     this.animation = ORIGINAL_ANIMATION;
     this.engine = new CafeShiftSimulationEngine(next);
     this.frames.set(recipeFrames(this.resetRun()));
-    this.setState({
+    // A new recipe always starts a new run.
+    this.setState((prev) => ({
       config: this.engine.config,
-      status: "ready",
+      status: stepRecipeRun(prev.status, { kind: "reset" }),
       outcome: null,
       notice: MESSAGES[portalLanguage()].prepared(
         this.engine.config.appliance === "linea"
@@ -714,7 +741,7 @@ export class CafeShiftWorkspace extends React.Component<
         this.engine.config.espressoOrders,
         this.engine.config.staffing,
       ),
-    });
+    }));
   }
 
   render(): React.ReactNode {
@@ -930,7 +957,7 @@ export class CafeShiftWorkspace extends React.Component<
           espressoOrders: config.espressoOrders,
         }}
         planned={this.planned.bind(this)}
-        prepared={status === "ready"}
+        prepared={status === "review"}
         outcome={outcome?.kind ?? null}
         footer={{
           horizonS: maxRecordedS,

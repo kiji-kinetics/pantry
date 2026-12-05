@@ -3,7 +3,8 @@
 Date: 2026-12-03.
 Status: in progress. The owner accepted the recommendation of each decision (D1 to
 D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
-done and on `dev` since 2026-12-04, and step 7 is done. They are not released. The [order](#order) of the
+done and on `dev` since 2026-12-04, step 7 since 2026-12-05, and step 8 is
+done. They are not released. The [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
 engine (step 22), and the robot rehearsal stays on the planner. D7 is open.
@@ -360,7 +361,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Proposed |
 | 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Proposed |
 | 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
-| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Proposed |
+| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Proposed |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Proposed |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Proposed |
@@ -586,6 +587,15 @@ during a held save and lets a proposal expire.
 
 Done when: the recipe browser journeys pass. A journey fails a pastry bench run,
 changes the recipe, and the agent reads one recipe with its own run.
+
+As built for 8 (2026-12-05, [evidence](evidence/refactor-18/step-8.md)):
+`shared/recipe-run.ts` holds `RecipeRunStatus` and its one reducer. The plan's
+states and `loading`, because the pastry bench solves a run in a worker before
+it plays it. The siphon now uses `RecipePlayback`; its copy of the playback is
+gone. The pastry bench clears its run when a new recipe starts. `replayView`
+gives the banner state from data. In `pastry-bench-browser` the agent changes
+the recipe and the worker boot fails; the agent then reads the new recipe and
+no run of the old one.
 
 ### Step 9 — One scene lifecycle (F15, F24, F35, F45)
 

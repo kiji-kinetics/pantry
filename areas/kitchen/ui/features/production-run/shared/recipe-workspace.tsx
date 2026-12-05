@@ -26,8 +26,8 @@ import {
   type RecipeFrames,
   type RecipeRunSample,
   type RecipeRunState,
-  type RecipeRunStatus,
 } from "./playback-controller";
+import { stepRecipeRun, type RecipeRunStatus } from "./recipe-run";
 import type { LiveSource } from "./live-value";
 import { RecipeLiveSlot } from "./recipe-station";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -66,7 +66,7 @@ type LayoutProps = Readonly<{
   view: RecipeWorkspaceView;
   change(view: RecipeWorkspaceView): void;
   close(): void;
-  status: string;
+  status: RecipeRunStatus;
   clock: LiveSource<RecipeClock>;
   stages: FooterProps["stages"];
   seek(timeS: number): void;
@@ -424,7 +424,7 @@ export function FactoryDrawerHeading(
 /** The run control: start, pause, resume or run again. */
 export function RecipeRunControl(
   props: Readonly<{
-    status: string;
+    status: RecipeRunStatus;
     start(): void;
     pause(): void;
     restart(): void;
@@ -552,10 +552,11 @@ export class RecipePlaybackWorkspace<
   private apply(next: Recipe, notice: string, start = false): void {
     this.playback.applyScenario(next);
     // The scenario is set: the panel returns to the readings of its run.
+    // A new recipe always starts a new run.
     this.setState(
       (state) => ({
         recipe: next,
-        status: "review",
+        status: stepRecipeRun(state.status, { kind: "reset" }),
         panel: state.panel === null ? null : "live",
         notice,
       }),

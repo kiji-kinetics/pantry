@@ -5,6 +5,13 @@ import type { LiveSource } from "./shared/live-value";
 import { StageRail, type RailStage } from "./shared/stage-rail";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { RECIPE_MESSAGES } from "./recipe-messages";
+import type { HostView } from "@kiji-kinetics/production-simulation";
+import type { RecipeRunStatus } from "./shared/recipe-run";
+import type { RunSession } from "./run-session";
+
+/** The status in a run bar: of a recipe run, of the engine or of a run session. */
+export type RunStatusWord =
+  RecipeRunStatus | HostView["status"]["kind"] | RunSession["kind"];
 
 type Stage = Readonly<{
   id: string;
@@ -19,7 +26,7 @@ type Props = Readonly<{
   /** The planned end of the run, in seconds, after the clock. */
   horizonS: number;
   completed: boolean;
-  status: string;
+  status: RunStatusWord;
   /** The run control: start, pause, resume or run again. */
   control: React.ReactNode;
   /** More actions at the end of the bar, for example a schedule handoff. */
@@ -95,7 +102,7 @@ export function RunStatus(
   props: Readonly<{
     /** The output with the label "Simulation seconds". */
     time: React.ReactNode;
-    status: string;
+    status: RunStatusWord;
     /** Follows the seconds, for a workspace that names its clock. */
     note?: React.ReactNode;
     summary?: React.ReactNode;

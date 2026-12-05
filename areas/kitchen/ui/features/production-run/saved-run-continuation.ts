@@ -13,7 +13,7 @@ import {
   type OvenSave,
 } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { isRecord } from "@kiji-kinetics/std";
-import { defineMessages, LANGUAGES } from "@kiji-kinetics/std/language";
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 /**
@@ -85,35 +85,46 @@ const CONTINUATION = defineMessages({
   },
 });
 
+/** Whether the source is a save that an earlier engine build made. */
+function earlierSave(source: OvenRunSource): boolean {
+  return (
+    source.kind === "snapshot" &&
+    savedByAnotherBuild(source.save, PRODUCTION_EXECUTION_MANIFEST.bundle.id)
+  );
+}
+
 /** The text of the review page, before a person starts or continues a run. */
 export function reviewNotice(source: OvenRunSource): string {
   const words = CONTINUATION[portalLanguage()];
-  return source.kind === "snapshot" &&
-    savedByAnotherBuild(source.save, PRODUCTION_EXECUTION_MANIFEST.bundle.id)
-    ? words.earlier
-    : words.ready;
+  return earlierSave(source) ? words.earlier : words.ready;
 }
 
-/** The plain "Ready" notice, in any language that a page may still show. */
-function isReady(notice: string): boolean {
-  return LANGUAGES.some((language) => CONTINUATION[language].ready === notice);
-}
+/** What the page shows about the replay of a save (Refactor 18, F25). */
+export type ReplayView = "none" | "replaying" | "attention";
 
 /**
- * Whether the page shows its notice above the run controls: before a save
- * of another build continues, while its inputs run again, and when the
- * notice says how that run compares with the saved recording.
+ * The page asks for attention before a save of another build continues.
+ * It shows the replay while the inputs of that save run again. After the
+ * replay, it asks for attention until the person reviews how the run
+ * compares with the saved recording. No text of a notice decides it.
  */
-export function replayAttention(
+export function replayView(
+  source: OvenRunSource,
+  started: boolean,
+  replay: ReplayReport | null,
+  reviewed: boolean,
+): ReplayView {
+  if (replay?.state === "replaying") return "replaying";
+  if (!started) return earlierSave(source) ? "attention" : "none";
+  return replay !== null && !reviewed ? "attention" : "none";
+}
+
+/** The text of the replay banner, in the language of the page now. */
+export function replayText(
   source: OvenRunSource,
   replay: ReplayReport | null,
-  notice: string,
-): boolean {
-  if (isReady(notice)) return false;
-  return (
-    notice === reviewNotice(source) ||
-    (replay !== null && notice === replayNotice(replay))
-  );
+): string {
+  return replay === null ? reviewNotice(source) : replayNotice(replay);
 }
 
 /** The replay report of a host reply, or null for a run with no replay. */

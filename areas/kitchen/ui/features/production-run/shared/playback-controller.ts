@@ -1,6 +1,11 @@
 import type React from "react";
 import type { RecipeClock } from "../recipe-workflow";
 import { deriveLive, LiveValue, type LiveSource } from "./live-value";
+import {
+  stepRecipeRun,
+  type RecipeRunEvent,
+  type RecipeRunStatus,
+} from "./recipe-run";
 
 import {
   ORIGINAL_ANIMATION,
@@ -9,9 +14,6 @@ import {
   type AnimationPlanBuilder,
   type RecipeEngine,
 } from "../recipe-clock";
-
-export type RecipeRunStatus =
-  "review" | "running" | "paused" | "completed" | "blocked";
 
 type RecipeRunOutcome =
   | Readonly<{ kind: "completed" }>
@@ -41,7 +43,7 @@ export function recipeFrames<Sample>(sample: Sample): RecipeFrames<Sample> {
 }
 
 /** The clock of the workflow cards, the timeline and the notice. */
-export function recipeClock<Sample extends RecipeRunSample>(
+function recipeClock<Sample extends RecipeRunSample>(
   frames: LiveSource<RecipeFrames<Sample>>,
 ): LiveSource<RecipeClock> {
   return deriveLive(frames, clockOf);
@@ -67,6 +69,15 @@ type RecipePlaybackOptions<Sample extends RecipeRunSample, Recipe> = Readonly<{
   outcomeNotice: (outcome: NonNullable<Sample["outcome"]>) => string;
   /** The notice after Run again. */
   resetNotice: string;
+  /** The notice of a running run; none clears the notice. */
+  runningNotice?: () => string;
+  /** The notice of a paused run, at its time; none keeps the notice. */
+  pausedNotice?: (timeS: number) => string;
+  /** The model steps of one timer tick, and the time between ticks. */
+  stepsPerTick?: number;
+  tickMs?: number;
+  /** The model step of a warped animation, in seconds. */
+  warpStepS?: number;
 }>;
 
 /** The batch that one timer tick plays, and the time between ticks. */
@@ -114,12 +125,27 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     }
   }
 
+  /** Each change of the status is an event of `stepRecipeRun`. */
+  private send(event: RecipeRunEvent, notice?: string): void {
+    this.view.setState((state) => ({
+      status: stepRecipeRun(state.status, event),
+      notice: notice ?? state.notice,
+    }));
+  }
+
   start(): void {
-    if (this.view.state.status === "running") return;
-    this.view.setState({ status: "running", notice: "" });
+    const status = this.view.state.status;
+    if (status !== "review" && status !== "paused") return;
+    this.play();
+  }
+
+  private play(): void {
+    this.send({ kind: "start" }, this.options.runningNotice?.() ?? "");
     this.stop();
     this.timer = window.setInterval(() => {
-      const batch = this.engine.stepBatch(STEPS_PER_TICK);
+      const batch = this.engine.stepBatch(
+        this.options.stepsPerTick ?? STEPS_PER_TICK,
+      );
       const last = batch.at(-1);
       if (last === undefined) {
         this.stop();
@@ -133,25 +159,30 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
       });
       if (last.outcome !== null) {
         this.stop();
-        this.view.setState({
-          status: last.outcome.kind === "completed" ? "completed" : "blocked",
-          notice: this.options.outcomeNotice(last.outcome),
-        });
+        this.send(
+          { kind: "outcome", completed: last.outcome.kind === "completed" },
+          this.options.outcomeNotice(last.outcome),
+        );
       }
-    }, TICK_MS);
+    }, this.options.tickMs ?? TICK_MS);
   }
 
   pause(): void {
     this.stop();
-    this.view.setState({ status: "paused" });
+    if (this.view.state.status !== "running") return;
+    this.send(
+      { kind: "pause" },
+      this.options.pausedNotice?.(this.frames.get().sample.timeS),
+    );
   }
 
+  /** Run again: a new run of the recipe, from its prepared state. */
   restart(): void {
     this.stop();
     this.engine = this.animated(this.options.recipe());
     this.frames.set(recipeFrames(this.engine.initialSample()));
-    this.view.setState({ status: "review", notice: this.options.resetNotice });
-    this.start();
+    this.send({ kind: "reset" }, this.options.resetNotice);
+    this.play();
   }
 
   /** A new scenario plays the original animation from its prepared state. */
@@ -169,11 +200,12 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     this.plan = build(this.options.stages(recipe));
     this.engine = this.animated(recipe);
     this.frames.set(recipeFrames(this.engine.initialSample()));
-    this.view.setState({ status: "review" });
+    this.send({ kind: "reset" });
   }
 
   scrubToTime(targetS: number): void {
-    this.stop();
+    const running = this.view.state.status === "running";
+    this.pause();
     const frames = this.frames.get();
     let best = frames.history[0];
     if (best === undefined) return;
@@ -185,12 +217,16 @@ export class RecipePlayback<Sample extends RecipeRunSample, Recipe> {
     this.frames.set({ sample: best, samples: [best], history: frames.history });
     // The view reads the outcome of the shown sample when it renders. A scrub
     // away from the outcome sample, or back to it, renders the view again.
-    if (this.view.state.status === "running")
-      this.view.setState({ status: "paused" });
-    else if (best.outcome !== frames.sample.outcome) this.view.forceUpdate();
+    // This model only steps on, so a seek keeps an ended run.
+    if (!running && best.outcome !== frames.sample.outcome)
+      this.view.forceUpdate();
   }
 
   private animated(recipe: Recipe): RecipeEngine<Sample> {
-    return warpedEngine(this.options.model(recipe), this.plan, WARP_STEP_S);
+    return warpedEngine(
+      this.options.model(recipe),
+      this.plan,
+      this.options.warpStepS ?? WARP_STEP_S,
+    );
   }
 }

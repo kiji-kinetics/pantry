@@ -1,13 +1,6 @@
 import React from "react";
 import { errorMessage } from "@kiji-kinetics/std";
-import {
-  ORIGINAL_ANIMATION,
-  warpedEngine,
-  warpedStages,
-  type AnimationPlan,
-  type AnimationPlanBuilder,
-  type RecipeEngine,
-} from "../recipe-clock";
+import { warpedStages, type RecipeEngine } from "../recipe-clock";
 import {
   SIPHON_STATION_SETUP,
   SiphonSimulationEngine,
@@ -21,12 +14,12 @@ import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/run
 import "../oven-workspace.css";
 import "./siphon.css";
 import {
-  recipeClock,
-  recipeFrames,
+  RecipePlayback,
   type RecipeFrames,
+  type RecipeRunState,
 } from "../shared/playback-controller";
 import { Live, LiveText, useLive } from "../shared/live";
-import { LiveValue, type LiveSource } from "../shared/live-value";
+import type { LiveSource } from "../shared/live-value";
 import { RecipeScrubber } from "../recipe-run-footer";
 import { RecipeCameraBar, StationCard } from "../shared/recipe-station";
 import {
@@ -613,13 +606,7 @@ type WorkspaceProps = Readonly<{
   close(): void;
 }>;
 
-type WorkspaceStatus = "ready" | "running" | "paused" | "completed" | "blocked";
-
-type WorkspaceState = RecipeWorkspaceView &
-  Readonly<{
-    status: WorkspaceStatus;
-    notice: string;
-  }>;
+type WorkspaceState = RecipeWorkspaceView & RecipeRunState;
 
 type SiphonTimelineStage = Readonly<{
   id: string;
@@ -627,6 +614,15 @@ type SiphonTimelineStage = Readonly<{
   startS: number;
   endS: number;
 }>;
+
+/** The siphon model as an engine of the shared playback. */
+function siphonModel(recipe: SiphonRecipeConfig): RecipeEngine<SiphonSample> {
+  const model = new SiphonSimulationEngine(recipe);
+  return {
+    initialSample: model.currentSample.bind(model),
+    stepBatch: model.stepBatch.bind(model),
+  };
+}
 
 function siphonTimelineStages(
   recipe: SiphonRecipeConfig,
@@ -668,24 +664,36 @@ export class SiphonWorkspace extends React.Component<
   WorkspaceProps,
   WorkspaceState
 > {
-  private engine: RecipeEngine<
-    ReturnType<SiphonSimulationEngine["currentSample"]>
-  >;
-  private animation: AnimationPlan = ORIGINAL_ANIMATION;
-  private timer: number | null = null;
-  private mounted = false;
-  /** The frames of the run. They live outside React state. */
-  private readonly frames: LiveValue<RecipeFrames<SiphonSample>>;
-  private readonly clock;
+  /** The run of the recipe: the shared playback of the recipe views. */
+  private readonly playback: RecipePlayback<SiphonSample, SiphonRecipeConfig>;
 
   constructor(props: WorkspaceProps) {
     super(props);
-    this.engine = this.animated(props.recipe);
-    this.frames = new LiveValue(recipeFrames(this.engine.initialSample()));
-    this.clock = recipeClock(this.frames);
+    this.playback = new RecipePlayback(
+      this,
+      {
+        recipe: () => this.props.recipe,
+        model: siphonModel,
+        stages: siphonTimelineStages,
+        outcomeNotice: (outcome) => {
+          const m = MESSAGES[portalLanguage()];
+          return outcome.kind === "completed"
+            ? m.brewComplete((outcome.beverageMg / 1000).toFixed(1))
+            : m.brewStopped(outcome.reason);
+        },
+        resetNotice: "",
+        runningNotice: () => MESSAGES[portalLanguage()].running,
+        pausedNotice: (timeS) =>
+          MESSAGES[portalLanguage()].paused(timeS.toFixed(2)),
+        stepsPerTick: 18,
+        tickMs: 55,
+        warpStepS: 0.02,
+      },
+      props.recipe,
+    );
     this.state = {
       ...recipeWorkspaceView(),
-      status: "ready",
+      status: "review",
       notice: MESSAGES[portalLanguage()].prepared(
         props.recipe.waterG,
         props.recipe.coffeeG,
@@ -694,113 +702,8 @@ export class SiphonWorkspace extends React.Component<
     };
   }
 
-  componentDidMount(): void {
-    this.mounted = true;
-  }
-
   componentWillUnmount(): void {
-    this.mounted = false;
-    this.stopTimer();
-  }
-
-  private stopTimer(): void {
-    if (this.timer !== null) {
-      window.clearInterval(this.timer);
-      this.timer = null;
-    }
-  }
-
-  private startOrResume(): void {
-    if (this.state.status === "running") return;
-    this.setState({
-      status: "running",
-      notice: MESSAGES[portalLanguage()].running,
-    });
-    this.stopTimer();
-    this.timer = window.setInterval(() => {
-      if (!this.mounted) return;
-      const batch = this.engine.stepBatch(18);
-      const latest = batch.at(-1);
-      if (latest === undefined) return;
-      this.frames.set({
-        sample: latest,
-        samples: batch,
-        history: [...this.frames.get().history, latest],
-      });
-      if (latest.outcome !== null) {
-        this.stopTimer();
-        const doneStatus: WorkspaceStatus =
-          latest.outcome.kind === "completed" ? "completed" : "blocked";
-        const m = MESSAGES[portalLanguage()];
-        this.setState({
-          status: doneStatus,
-          notice:
-            latest.outcome.kind === "completed"
-              ? m.brewComplete((latest.outcome.beverageMg / 1000).toFixed(1))
-              : m.brewStopped(latest.outcome.reason),
-        });
-      }
-    }, 55);
-  }
-
-  private pause(): void {
-    this.stopTimer();
-    if (this.state.status === "running") {
-      this.setState({
-        status: "paused",
-        notice: MESSAGES[portalLanguage()].paused(
-          this.frames.get().sample.timeS.toFixed(2),
-        ),
-      });
-    }
-  }
-
-  private restart(): void {
-    this.stopTimer();
-    this.engine = this.animated(this.props.recipe);
-    this.frames.set(recipeFrames(this.engine.initialSample()));
-    this.setState({ status: "ready" }, () => {
-      this.startOrResume();
-    });
-  }
-
-  private animated(
-    recipe: ConstructorParameters<typeof SiphonSimulationEngine>[0],
-  ) {
-    const model = new SiphonSimulationEngine(recipe);
-    return warpedEngine(
-      {
-        initialSample: model.currentSample.bind(model),
-        stepBatch: model.stepBatch.bind(model),
-      },
-      this.animation,
-      0.02,
-    );
-  }
-
-  /** A draft ran: the next start plays it, as far as this animation can. */
-  private planned(build: AnimationPlanBuilder): void {
-    this.stopTimer();
-    this.animation = build(siphonTimelineStages(this.props.recipe));
-    this.engine = this.animated(this.props.recipe);
-    this.frames.set(recipeFrames(this.engine.initialSample()));
-    this.setState({ status: "ready" });
-  }
-
-  private scrubToTime(targetS: number): void {
-    const { history } = this.frames.get();
-    if (history.length === 0) return;
-    let closest = history[0]!;
-    let bestDiff = Math.abs(closest.timeS - targetS);
-    for (const candidate of history) {
-      const diff = Math.abs(candidate.timeS - targetS);
-      if (diff < bestDiff) {
-        closest = candidate;
-        bestDiff = diff;
-      }
-    }
-    this.pause();
-    this.frames.set({ sample: closest, samples: [closest], history });
+    this.playback.stop();
   }
 
   render(): React.ReactNode {
@@ -808,10 +711,11 @@ export class SiphonWorkspace extends React.Component<
     const { recipe } = this.props;
     const m = MESSAGES[portalLanguage()];
     const locale = portalLocale();
-    const { frames, clock } = this;
+    const { playback } = this;
+    const { frames, clock, animation } = playback;
     // The outcome arrives with a status change, so this render reads it.
     const outcome = frames.get().sample.outcome;
-    const stages = warpedStages(siphonTimelineStages(recipe), this.animation);
+    const stages = warpedStages(siphonTimelineStages(recipe), animation);
     const horizon = stages.at(-1)?.endS ?? 170;
     return (
       <RecipeWorkspaceLayout
@@ -821,8 +725,8 @@ export class SiphonWorkspace extends React.Component<
         status={status}
         clock={clock}
         stages={stages}
-        seek={this.scrubToTime.bind(this)}
-        animation={this.animation}
+        seek={playback.scrubToTime.bind(playback)}
+        animation={animation}
         scene={
           <SiphonPhysicsView setup={SIPHON_STATION_SETUP} frames={frames} />
         }
@@ -907,8 +811,8 @@ export class SiphonWorkspace extends React.Component<
           coffeeG: recipe.coffeeG,
           steepSeconds: recipe.steepSeconds,
         }}
-        planned={this.planned.bind(this)}
-        prepared={status === "ready"}
+        planned={playback.planned.bind(playback)}
+        prepared={status === "review"}
         outcome={outcome?.kind ?? null}
         footer={{
           horizonS: horizon,
@@ -916,9 +820,9 @@ export class SiphonWorkspace extends React.Component<
             <>
               <RecipeRunControl
                 status={status}
-                start={this.startOrResume.bind(this)}
-                pause={this.pause.bind(this)}
-                restart={this.restart.bind(this)}
+                start={playback.start.bind(playback)}
+                pause={playback.pause.bind(playback)}
+                restart={playback.restart.bind(playback)}
               />
               <Live source={frames} select={(f) => f.history.length > 1}>
                 {(scrubbable) =>
@@ -941,7 +845,7 @@ export class SiphonWorkspace extends React.Component<
                           step="0.1"
                           value={(f) => f.sample.timeS}
                           max={(f) => f.history.at(-1)?.timeS ?? horizon}
-                          seek={this.scrubToTime.bind(this)}
+                          seek={playback.scrubToTime.bind(playback)}
                         />
                       </label>
                     </div>

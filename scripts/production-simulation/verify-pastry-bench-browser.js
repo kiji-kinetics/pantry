@@ -2,7 +2,9 @@
 // open recipe author, run shortcrust sheeting + checkpoint continuation into puff-lid
 // draping in the browser Wasm worker, inspect 81-vertex / 128-triangle deformable shell
 // across camera presets, verify results telemetry, then inject the unfloured-bench fault
-// and verify rejection + 14 g T55 flour recovery.
+// and verify rejection + 14 g T55 flour recovery. Last, the agent changes the
+// recipe, the run of the new recipe fails, and the agent reads that recipe
+// with no run of the old one (Refactor 18, step 8).
 async function verifyPastryBenchBrowser(page) {
   await page.route("**/src/dev/workflow-preview.tsx", previewStyles);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -146,6 +148,10 @@ async function verifyPastryBenchBrowser(page) {
   }
   const recoveredStation = await readStationState(station);
   const factoryStationsCheck = await page.evaluate(verifyPieFactoryStations);
+  const faultBannerText = await page
+    .locator('[data-pastry-fault="pastry-bench-unfloured"]')
+    .textContent();
+  const agentRuns = await agentReadsOneRun(page);
 
   return {
     result: "passed",
@@ -153,10 +159,168 @@ async function verifyPastryBenchBrowser(page) {
     nominalStation,
     recoveredStation,
     factoryStationsCheck,
-    faultBannerText: await page
-      .locator('[data-pastry-fault="pastry-bench-unfloured"]')
-      .textContent(),
+    faultBannerText,
+    agentRuns,
   };
+}
+
+// Refactor 18, step 8 (F20): before this step a failed run of a new recipe
+// left the run of the last recipe on the page, and the agent read the new
+// recipe with the telemetry of the old run. The page starts the worker of
+// the second run and its boot fails, as a worker that cannot start would.
+async function agentReadsOneRun(page) {
+  await page.reload();
+  await page.evaluate(failEngineBoots);
+  await page.evaluate(mountObservedSimulator);
+  await openPastryBenchRecipeForm(page);
+  await page
+    .getByRole("form", {
+      name: "Pie pastry bench deformable recipe",
+      exact: true,
+    })
+    .getByRole("button", { name: "Prepare pastry bench", exact: true })
+    .click();
+  await page
+    .getByLabel("Execution status", { exact: true })
+    .filter({ hasText: "completed" })
+    .waitFor({ timeout: 120000 });
+  const first = await page.evaluate(observePastryBench);
+  if (first.status !== "completed" || first.sections.length !== 3)
+    throw new Error(`The first run is not complete: ${JSON.stringify(first)}`);
+  await page.evaluate(armEngineBootFault);
+  const refused = await page.evaluate(agentPastryCommand, {
+    name: "configure_pastry_bench",
+    pieType: "beef-bourguignon",
+  });
+  const failed = await page.evaluate(observePastryBench);
+  if (
+    refused.kind !== "rejected" ||
+    failed.pie !== "beef-bourguignon" ||
+    failed.status !== "failed" ||
+    failed.error === null ||
+    failed.sections.length !== 1
+  )
+    throw new Error(
+      `The agent read a recipe with another run: ${JSON.stringify({ refused, failed })}`,
+    );
+  const rerun = await page.evaluate(agentPastryCommand, {
+    name: "prepare_pastry_bench",
+  });
+  const second = await page.evaluate(observePastryBench);
+  if (
+    rerun.kind !== "completed" ||
+    second.pie !== "beef-bourguignon" ||
+    second.status !== "completed" ||
+    second.sections.length !== 3
+  )
+    throw new Error(
+      `The rerun of the new recipe did not complete: ${JSON.stringify(second)}`,
+    );
+  await page.screenshot({ path: "pastry-bench-agent-rerun.png" });
+  return { first, refused, failed, second };
+}
+
+/** The simulator with an Organisation, and the page on screen for the agent. */
+async function mountObservedSimulator() {
+  const { sourceUrl } = await import("/source-url.js");
+  const { default: React } = await import("/@id/react");
+  const { default: ReactDOM } = await import("/@id/react-dom/client");
+  const observation = sourceUrl(
+    "foundation/ui/features/surface-observation.ts",
+  );
+  // The router must be the module that the observation imports: the dev
+  // server gives "/@id/react-router" another module address.
+  const transformed = await (await fetch(observation)).text();
+  const router = /from "([^"]*\/react-router\.js[^"]*)"/u.exec(transformed);
+  if (router === null) throw new Error("The observation imports no router.");
+  const { MemoryRouter } = await import(router[1]);
+  const { default: WorkflowSimulatorRoute } = await import(
+    sourceUrl("areas/kitchen/ui/features/workflow-simulator/route.tsx")
+  );
+  const { useSurfaceOnScreen } = await import(observation);
+  function ScreenFollower() {
+    useSurfaceOnScreen();
+    return null;
+  }
+  async function refuseMutation() {
+    throw new Error("This journey must not save.");
+  }
+  ReactDOM.createRoot(document.getElementById("root")).render(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ["/portal/preview/bakery/workflow-simulator"] },
+      React.createElement(ScreenFollower),
+      React.createElement(WorkflowSimulatorRoute, {
+        connection: {
+          kind: "workspace",
+          organisationId: "pastry-agent",
+          canManage: true,
+          mutate: refuseMutation,
+        },
+      }),
+    ),
+  );
+}
+
+/** What the agent reads of the pastry bench page. */
+async function observePastryBench() {
+  const { sourceUrl } = await import("/source-url.js");
+  const { captureSurfaceObservation } = await import(
+    sourceUrl("foundation/ui/features/surface-observation.ts")
+  );
+  const observation = captureSurfaceObservation("pastry-agent");
+  if (observation === null) throw new Error("No page is on screen.");
+  const facts = new Map();
+  for (const section of observation.view)
+    for (const fact of section.facts ?? []) facts.set(fact.label, fact.value);
+  return {
+    surfaceSessionId: observation.instance.surfaceSessionId,
+    pie: facts.get("Pie variety") ?? null,
+    status: facts.get("Execution status") ?? null,
+    error: facts.get("Error") ?? null,
+    sections: observation.view.map((section) => section.title),
+  };
+}
+
+/** A command of the agent on the page on screen, as the chat sends it. */
+async function agentPastryCommand(command) {
+  const { sourceUrl } = await import("/source-url.js");
+  const { captureSurfaceObservation, runPageCommand } = await import(
+    sourceUrl("foundation/ui/features/surface-observation.ts")
+  );
+  const observation = captureSurfaceObservation("pastry-agent");
+  const result = await runPageCommand("pastry-agent", {
+    kind: "page_command",
+    schemaVersion: 1,
+    surface: "workflow-simulator",
+    target: { surfaceSessionId: observation.instance.surfaceSessionId },
+    command,
+    agentLabel: "Sous Chef",
+  });
+  return { kind: result.kind, message: result.message ?? null };
+}
+
+/** The page fails the boot of an engine worker when the fault is armed. */
+function failEngineBoots() {
+  const fault = { armed: false, failed: 0 };
+  window.engineBootFault = fault;
+  const Original = window.Worker;
+  window.Worker = class FaultyBootWorker extends Original {
+    postMessage(message, transfer) {
+      if (fault.armed && message?.request?.kind === "boot") {
+        fault.armed = false;
+        fault.failed += 1;
+        this.dispatchEvent(
+          new ErrorEvent("error", { message: "Injected engine boot fault" }),
+        );
+        return;
+      }
+      super.postMessage(message, transfer);
+    }
+  };
+}
+function armEngineBootFault() {
+  window.engineBootFault.armed = true;
 }
 
 async function verifyPieFactoryStations() {

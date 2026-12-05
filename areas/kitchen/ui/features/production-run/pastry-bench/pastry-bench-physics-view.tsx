@@ -35,6 +35,7 @@ import {
   type LiveSource,
 } from "../shared/live-value";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
+import { stepRecipeRun, type RecipeRunStatus } from "../shared/recipe-run";
 import { RecipeCameraBar, StationCard } from "../shared/recipe-station";
 import {
   recipeWorkspaceView,
@@ -622,7 +623,8 @@ type WorkspaceState = RecipeWorkspaceView &
   Readonly<{
     recipe: PastryBenchRecipeConfig;
     camera: PastryBenchCameraPreset;
-    status: "loading" | "running" | "paused" | "completed" | "failed";
+    status: RecipeRunStatus;
+    /** The run of `recipe`. A new recipe always starts a new run. */
     run: PastryBenchCompletedRun | null;
     error: string | null;
     notice: string;
@@ -830,12 +832,16 @@ export class PastryBenchWorkspace extends React.Component<
   ): Promise<SurfaceCommandOutcome> {
     const token = ++this.runToken;
     cancelAnimationFrame(this.rafId);
-    this.setState({
+    // The run of the last recipe goes: the page and the agent never read a
+    // recipe with the run of another one.
+    this.time.set(0);
+    this.setState((prev) => ({
       recipe,
-      status: "loading",
+      run: null,
+      status: stepRecipeRun(prev.status, { kind: "load" }),
       error: null,
       notice: MESSAGES[portalLanguage()].executing,
-    });
+    }));
     try {
       const completed = await executePastryBenchRecipeInWorker(recipe);
       if (token !== this.runToken) {
@@ -847,14 +853,17 @@ export class PastryBenchWorkspace extends React.Component<
       this.time.set(autoPlay ? 0 : completed.totalDurationS);
       await new Promise<void>((resolve) => {
         this.setState(
-          {
+          (prev) => ({
             run: completed,
-            status: autoPlay ? "running" : "completed",
+            status: stepRecipeRun(prev.status, {
+              kind: "loaded",
+              play: autoPlay,
+            }),
             notice: MESSAGES[portalLanguage()].verified(
               completed.frames.length,
               completed.executionBundleId.slice(0, 12),
             ),
-          },
+          }),
           () => {
             if (autoPlay) this.startPlaybackLoop();
             resolve();
@@ -867,11 +876,11 @@ export class PastryBenchWorkspace extends React.Component<
       if (token === this.runToken) {
         await new Promise<void>((resolve) => {
           this.setState(
-            {
-              status: "failed",
+            (prev) => ({
+              status: stepRecipeRun(prev.status, { kind: "fail" }),
               error: message,
               notice: "",
-            },
+            }),
             resolve,
           );
         });
@@ -892,7 +901,12 @@ export class PastryBenchWorkspace extends React.Component<
       const nextTimeS = timeS + dtS;
       if (nextTimeS >= run.totalDurationS) {
         this.time.set(run.totalDurationS);
-        this.setState({ status: "completed" });
+        this.setState((prev) => ({
+          status: stepRecipeRun(prev.status, {
+            kind: "outcome",
+            completed: true,
+          }),
+        }));
         return;
       }
       this.time.set(nextTimeS);
@@ -903,9 +917,9 @@ export class PastryBenchWorkspace extends React.Component<
 
   private pausePlayback(): void {
     cancelAnimationFrame(this.rafId);
-    if (this.state.status === "running") {
-      this.setState({ status: "paused" });
-    }
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "pause" }),
+    }));
   }
 
   private resumeOrRestart(): void {
@@ -915,9 +929,18 @@ export class PastryBenchWorkspace extends React.Component<
       void this.executeRun(this.state.recipe, true);
       return;
     }
-    const startFrom = timeS >= run.totalDurationS - 0.02 ? 0 : timeS;
-    this.time.set(startFrom);
-    this.setState({ status: "running" }, () => this.startPlaybackLoop());
+    // At the end, Run again replays the same run from its start.
+    const ended = timeS >= run.totalDurationS - 0.02;
+    if (ended) this.time.set(0);
+    this.setState(
+      (prev) => ({
+        status: stepRecipeRun(
+          ended ? stepRecipeRun(prev.status, { kind: "reset" }) : prev.status,
+          { kind: "start" },
+        ),
+      }),
+      () => this.startPlaybackLoop(),
+    );
   }
 
   private seekTo(targetS: number): void {
@@ -926,9 +949,14 @@ export class PastryBenchWorkspace extends React.Component<
     cancelAnimationFrame(this.rafId);
     const clamped = Math.max(0, Math.min(run.totalDurationS, targetS));
     this.time.set(clamped);
-    this.setState({
-      status: clamped >= run.totalDurationS ? "completed" : "paused",
-    });
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, {
+        kind: "seek",
+        rewinds: true,
+        ended: clamped >= run.totalDurationS ? "completed" : null,
+        atStart: clamped <= 0,
+      }),
+    }));
   }
 
   private primaryControl(): React.ReactNode {
@@ -1162,7 +1190,7 @@ export class PastryBenchWorkspace extends React.Component<
           )
         }
         graph={{ kind: "savoury-pies", pie: recipe.pieType }}
-        prepared={status === "paused" && this.time.get() === 0}
+        prepared={status === "review"}
         outcome={
           status === "failed"
             ? "failed"

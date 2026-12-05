@@ -35,6 +35,7 @@ async function verifyContactInspectionBrowser(page) {
   // The contacts of the continued run, as the Portal saves them.
   const continued = `${globalThis.bakeryEvidence}/continued-failed-world.json`;
   await (await downloadFactorySave(page)).saveAs(continued);
+  const replayKept = await replayBannerKept(page);
   const reference = await page.evaluate(
     readContactReference,
     `/@fs${continued}`,
@@ -104,7 +105,26 @@ async function verifyContactInspectionBrowser(page) {
     continuedOnBundle: reference.bundle,
     reviewNotice: earlier,
     replayNotice: replayed,
+    replayKept,
   };
+}
+
+// Refactor 18, step 8 (F25): the save gives the page a new notice. Before
+// this step that notice hid how the replay compares with the saved
+// recording; the banner now keeps it until the person opens it.
+async function replayBannerKept(page) {
+  const banner = page.locator(
+    'button.factory-attention[data-replay="attention"]',
+  );
+  const text = (await banner.textContent()) ?? "";
+  if (!text.startsWith("The saved inputs ran again on the present engine."))
+    throw new Error(`The replay banner lost its text: ${text}`);
+  await banner.click();
+  const reviewed = page.locator('button.factory-attention[data-replay="none"]');
+  await reviewed.waitFor();
+  // The run is blocked, so the banner stays with the notice of the page.
+  await reviewed.click();
+  return text;
 }
 async function readContactReference(source) {
   const saved = await (await fetch(source)).json();

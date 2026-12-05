@@ -1,5 +1,5 @@
 {
-  "total": { "copies": 690, "lines": 11903 },
+  "total": { "copies": 688, "lines": 11877 },
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {
       "copies": 1,
@@ -584,10 +584,6 @@
     "areas/kitchen/ui/features/production-run/black-sesame/black-sesame-scene.ts = areas/kitchen/ui/features/production-run/linea/espresso-scene.ts": {
       "copies": 1,
       "lines": 14
-    },
-    "areas/kitchen/ui/features/production-run/cafe-shift/cafe-shift-physics-view.tsx = areas/kitchen/ui/features/production-run/siphon/siphon-physics-view.tsx": {
-      "copies": 2,
-      "lines": 26
     },
     "areas/kitchen/ui/features/production-run/cafe-shift/cafe-shift-scene.ts = areas/kitchen/ui/features/production-run/pour-over/pour-over-scene.ts": {
       "copies": 1,
