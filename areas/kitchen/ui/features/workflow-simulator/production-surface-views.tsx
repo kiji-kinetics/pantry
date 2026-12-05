@@ -1,4 +1,7 @@
 import { productionBusy } from "./production-activity";
+import * as AuthorViews from "./production-author-views";
+import * as RecipeFiles from "./production-recipe-files";
+import * as RehearsalAuthoring from "./production-rehearsal-authoring";
 import { reviewBlocks } from "./production-review";
 import { runJobActive } from "../production-run/run-job";
 import { jobStepLabel } from "../production-run/job-progress";
@@ -228,792 +231,827 @@ function surfaceText(): (typeof SURFACE_TEXT)["en"] {
   return SURFACE_TEXT[portalLanguage()];
 }
 
-export const productionSurfaceViews = {
-  timelineDrawer(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    return (
-      <section
-        className="production-timeline-drawer"
-        aria-label={surfaceText().timeline}
-      >
-        <div className="production-timeline-header">
-          <h3>{surfaceText().timeline}</h3>
-        </div>
-        <div className="production-timeline-tracks">
-          {data.run.batches.map(this.track.bind(this, data.run))}
-          {data.run.resources.map(this.workerTrack.bind(this, data.run))}
-          <NativeTimelineTrack
-            run={data.run}
-            time={this.props.session.cursor.time}
-            selection={this.props.session.selection}
-            onSeek={this.inspect.bind(this)}
-          />
-          {data.run.nativeHolds.map(this.hold.bind(this))}
-          {data.run.unresolvedWaits.map(
-            this.unresolvedWait.bind(this, data.run),
-          )}
-        </div>
-      </section>
-    );
-  },
-
-  executing(this: ProductionWorkspace): boolean {
-    return runJobActive(this.props.browserJob);
-  },
-
-  browserExecution(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const next = nextProductionExecution(data.plan, data.run);
-    const rerun =
-      next.kind === "complete" && canRerunProductionInBrowser(data.plan);
-    const canRun = next.kind === "execute" || rerun;
-    const executing = this.executing();
-    const job = this.props.browserJob;
-    const readOnly = this.props.session.readOnly;
-    const text = surfaceText();
-    let status: string;
-    let idle = false;
-    if (readOnly.length > 0) status = text.readOnly(readOnly.join(" "));
-    else if (job.kind === "failed") status = job.message;
-    else if (job.kind === "starting") status = text.startingMuJoCo;
-    else if (job.kind === "running")
-      status = text.runningMuJoCo(jobStepLabel(job.steps, portalLanguage()));
-    else if (job.kind === "reviewing") status = text.reviewingResult;
-    else if (job.kind === "stopping") status = text.stoppingMuJoCo;
-    else if (this.props.browserNotice !== "") status = this.props.browserNotice;
-    else if (rerun) status = text.runAgain(next.message);
-    else if (next.kind !== "execute") status = next.message;
-    else {
-      status = text.runIdle;
-      idle = true;
-    }
-    return (
-      <div
-        className="production-browser-run"
-        aria-label={text.browserExecution}
-        data-run-job={job.kind}
-      >
-        {executing ? (
-          <button
-            type="button"
-            className="production-primary"
-            disabled={job.kind === "stopping"}
-            onClick={this.props.stopSimulation}
-          >
-            {text.stop}
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="production-primary"
-            disabled={
-              !canRun ||
-              readOnly.length > 0 ||
-              productionBusy(this.props.session) ||
-              reviewBlocks(this.props.session)
-            }
-            onClick={this.runInBrowser.bind(this)}
-          >
-            {text.runInBrowser}
-          </button>
-        )}
-        <p role="status" data-idle={idle}>
-          {status}
-        </p>
+export function timelineDrawer(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  return (
+    <section
+      className="production-timeline-drawer"
+      aria-label={surfaceText().timeline}
+    >
+      <div className="production-timeline-header">
+        <h3>{surfaceText().timeline}</h3>
       </div>
-    );
-  },
-
-  runInBrowser(this: ProductionWorkspace): void {
-    this.props.playback.pause();
-    this.props.runInBrowser();
-  },
-
-  catalogSectionContent(this: ProductionWorkspace): React.ReactNode {
-    const section = this.state.catalogSection;
-    return section === null ? null : (
-      <>
-        <CatalogHead id={section} />
-        <div className="production-menu-subview">
-          <RecipeSetup
-            section={section}
-            connection={this.props.connection}
-            settings={this.props.settings}
-            procedure={this.props.procedure}
-            persistentSaveStatus={this.props.persistentSaveStatus}
-            saveChanged={this.props.saveChanged}
-            prepared={this.showRecipe.bind(this)}
-            runSpanner={this.props.runSpanner}
-            openSharedRun={this.openSharedProduction.bind(this)}
-          />
-        </div>
-      </>
-    );
-  },
-
-  catalogMenuList(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const batchSummary = data.run.batches
-      .map((batch) => workName(data.run, batch.id))
-      .join(" → ");
-    const processStepCount = data.run.intervals.filter(
-      (interval) => interval.kind === "process",
-    ).length;
-    const text = surfaceText();
-    const rehearsal = this.props.session.procedure === "rehearsal";
-    const current = rehearsal ? "rehearsal-production" : "active-production";
-    return (
-      <>
-        <WorkflowCatalog
-          current={current}
-          rows={catalogRows(this.openCatalogRow.bind(this), {
-            workspace: this.props.connection.kind === "workspace",
-            facts: {
-              [current]: rehearsal
-                ? text.rackHandoff(batchSummary)
-                : text.robotHandoffs(batchSummary, processStepCount),
-            },
-          })}
-        />
-        {this.props.floor.comparisons.length > 0 && (
-          <FactoryComparison
-            results={this.props.floor.comparisons}
-            current={null}
-            capture={this.props.floor.captureComparison}
-            clear={this.props.floor.clearComparisons}
-          />
+      <div className="production-timeline-tracks">
+        {data.run.batches.map(
+          AuthorViews.track.bind(null, workspace, data.run),
         )}
-        <RecipeFilePicker
-          disabled={productionBusy(this.props.session)}
-          onChange={this.openOvenFile.bind(this)}
+        {data.run.resources.map(
+          AuthorViews.workerTrack.bind(null, workspace, data.run),
+        )}
+        <NativeTimelineTrack
+          run={data.run}
+          time={workspace.props.session.cursor.time}
+          selection={workspace.props.session.selection}
+          onSeek={workspace.inspect.bind(workspace)}
         />
-      </>
-    );
-  },
+        {data.run.nativeHolds.map(AuthorViews.hold.bind(null, workspace))}
+        {data.run.unresolvedWaits.map(
+          AuthorViews.unresolvedWait.bind(null, workspace, data.run),
+        )}
+      </div>
+    </section>
+  );
+}
 
-  content(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const text = surfaceText();
-    const shared = PRODUCTION_TEXT[portalLanguage()];
-    switch (this.props.session.panel) {
-      case "workflow":
-      case "timeline": {
-        const activeBatch =
-          this.state.activeBatchId === null
-            ? undefined
-            : data.run.batches.find(
-                batchWithId.bind(null, this.state.activeBatchId),
-              );
-        const depth =
-          activeBatch !== undefined
-            ? 2
-            : this.state.catalogSection !== null
-              ? 1
-              : 0;
-        const showActiveProduction =
-          this.state.catalogSection === null ||
-          this.state.catalogSection === "active-production" ||
-          this.state.catalogSection === "rehearsal-production";
-        return (
-          <div className="production-menu-viewport">
-            <div
-              className="production-menu-track production-menu-track-3"
-              data-depth={depth}
-            >
-              <div className="production-menu-page" data-active={depth === 0}>
-                <div className="production-section-header">
-                  {/* The page before, or the floor's Recipes panel. */}
-                  <button
-                    type="button"
-                    className="production-menu-back"
-                    onClick={this.goBack.bind(this)}
-                  >
-                    {shared.back}
-                  </button>
-                  <h3>{text.workflow}</h3>
-                </div>
-                {this.catalogMenuList(data)}
-              </div>
-              <div className="production-menu-page" data-active={depth === 1}>
-                <div className="production-section-header">
-                  <button
-                    type="button"
-                    className="production-menu-back"
-                    onClick={this.goBack.bind(this)}
-                  >
-                    {shared.back}
-                  </button>
-                </div>
-                {showActiveProduction
-                  ? this.hybridBatchChain(data)
-                  : this.catalogSectionContent()}
-              </div>
-              <div className="production-menu-page" data-active={depth === 2}>
-                <div className="production-section-header">
-                  <button
-                    type="button"
-                    className="production-menu-back"
-                    onClick={this.goBack.bind(this)}
-                  >
-                    {shared.back}
-                  </button>
-                  {activeBatch !== undefined && (
-                    <span className="production-section-hint">
-                      {batchTitle(data.run, activeBatch)}
-                    </span>
-                  )}
-                </div>
-                {activeBatch !== undefined &&
-                  this.batchDetail(data.run, activeBatch)}
-              </div>
-            </div>
-          </div>
-        );
-      }
-      case "author":
-        return this.props.session.procedure === "rehearsal"
-          ? this.rehearsalAuthor(data)
-          : this.author(data);
-      case "details":
-        return this.details(data.run);
-      case "files": {
-        const operations = data.plan.operations.map(
-          operationChoice.bind(null, data.plan.procedure),
-        );
-        return (
-          <>
-            <div className="production-section-header">
-              <button
-                type="button"
-                className="production-menu-back"
-                onClick={this.goBack.bind(this)}
-              >
-                {shared.back}
-              </button>
-              <h3>{shared.files}</h3>
-            </div>
-            <fieldset className="production-assignment">
-              <legend>{text.exportLegend}</legend>
-              <label>
-                {text.nativeOperation}
-                <Select.Root
-                  items={operations}
-                  value={this.props.session.operationId}
-                  disabled={productionBusy(this.props.session)}
-                  onValueChange={this.operation.bind(this)}
-                >
-                  <Select.Trigger>
-                    <Select.Value placeholder={text.chooseOperation} />
-                  </Select.Trigger>
-                  <Select.Popup>{operations.map(renderItem)}</Select.Popup>
-                </Select.Root>
-              </label>
-              <div className="production-author-actions">
-                <button type="button" onClick={this.request.bind(this)}>
-                  {text.exportRequest}
-                </button>
-                {this.selectedOperation()?.start.kind === "continuation" && (
-                  <button type="button" onClick={this.exportHandoff.bind(this)}>
-                    {text.exportHandoff}
-                  </button>
-                )}
-                <button type="button" onClick={this.save.bind(this)}>
-                  {text.saveRun}
-                </button>
-              </div>
-            </fieldset>
-            <fieldset className="production-assignment">
-              <legend>{text.importLegend}</legend>
-              <label>
-                {text.openRun}
-                <input
-                  ref={this.fileInput}
-                  type="file"
-                  accept=".json,application/json"
-                  disabled={
-                    productionBusy(this.props.session) || this.executing()
-                  }
-                  onChange={this.open.bind(this)}
-                />
-              </label>
-              {this.props.session.review.kind === "run" && (
-                <section
-                  className="workcell-save-review"
-                  aria-label={text.reviewSavedRun}
-                >
-                  <h4 ref={this.runReviewHeading} tabIndex={-1}>
-                    {text.reviewSavedRun}
-                  </h4>
-                  <p>
-                    {this.props.session.review.review.savedRun?.name ??
-                      text.importedRun}
-                  </p>
-                  {this.props.session.review.review.savedRun !== null && (
-                    <code>{this.props.session.review.review.savedRun.id}</code>
-                  )}
-                  <p>
-                    {text.replaceSetup(
-                      acceptedProductionResults(
-                        this.props.session.review.review.from.plan,
-                      ),
-                      acceptedProductionResults(
-                        this.props.session.review.review.plan,
-                      ),
-                    )}
-                  </p>
-                  <div className="production-author-actions">
-                    <button onClick={this.accept.bind(this)}>
-                      {text.useSavedRun}
-                    </button>
-                    <button
-                      onClick={this.resolveRunOpen.bind(
-                        this,
-                        this.props.session.review.review,
-                        "discard",
-                      )}
-                    >
-                      {text.keepRun}
-                    </button>
-                  </div>
-                </section>
-              )}
-              {this.props.session.review.kind === "recording" && (
-                <section
-                  className="workcell-save-review"
-                  aria-labelledby="production-recording-review-heading"
-                >
-                  <h4
-                    id="production-recording-review-heading"
-                    ref={this.recordingHeading}
-                    tabIndex={-1}
-                  >
-                    {text.reviewResult}
-                  </h4>
-                  <p>
-                    {text.resultMatches(this.props.session.review.operationId)}
-                  </p>
-                  <RecordingCandidatePreview
-                    recording={this.props.session.review.recording}
-                  />
-                  <div className="production-author-actions">
-                    <button type="button" onClick={this.accept.bind(this)}>
-                      {text.acceptResult}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={this.discardRecording.bind(this)}
-                    >
-                      {text.keepProductionRun}
-                    </button>
-                  </div>
-                </section>
-              )}
-            </fieldset>
-            {this.props.session.procedure === "rehearsal" &&
-              this.props.connection.kind === "workspace" && (
-                <WorkspaceRunsPanel
-                  kind="rehearsal-run"
-                  connection={this.props.connection}
-                  saveStatus={this.props.saveStatus}
-                  proposal={this.props.runSaveProposal}
-                  saveChanged={this.props.saveChanged}
-                  source={
-                    this.props.session.readOnly.length > 0 ? null : data.plan
-                  }
-                  open={this.props.prepareRunOpen}
-                />
-              )}
-            {this.props.session.procedure === "financier" &&
-              this.props.connection.kind === "workspace" && (
-                <WorkspaceRunsPanel
-                  kind="production"
-                  connection={this.props.connection}
-                  saveStatus={this.props.saveStatus}
-                  proposal={null}
-                  saveChanged={this.props.saveChanged}
-                  source={data.plan}
-                  open={this.props.prepareRunOpen}
-                />
-              )}
-          </>
-        );
-      }
-    }
-  },
+function executing(workspace: ProductionWorkspace): boolean {
+  return runJobActive(workspace.props.browserJob);
+}
 
-  hybridBatchChain(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const knownBatchIds = new Set(data.run.batches.map((b) => b.id));
-    const orphanOperations = data.plan.operations.filter(
-      (op) => !knownBatchIds.has(op.batchId),
-    );
-    const orphanPlanned = data.plan.planned.filter(
-      (op) => !knownBatchIds.has(op.batchId),
-    );
-    const {
-      calibratedBatter,
-      calibratedBake,
-      calibratedPack,
-      handoffRecoveryPreset,
-    } = this.state;
-    const hasTier2Calibration =
-      calibratedBatter !== null ||
-      calibratedBake !== null ||
-      calibratedPack !== null ||
-      handoffRecoveryPreset !== "nominal-handoff";
-    const activeSettings = data.plan.settings;
-    const gatedHandoffCount = data.plan.operations.filter(
-      (op) => op.dependsOn.length > 0 || op.earliestStartSeconds > 0,
-    ).length;
-    const text = surfaceText();
-    const handoffPresets = productionChoices().handoffPresets;
-    return (
-      <div
-        className="production-hybrid-list"
-        role="group"
-        aria-label={text.canvas}
-      >
-        <section
-          className="production-hybrid-card"
-          aria-label={text.calibration}
-          data-tier2-calibrated={hasTier2Calibration ? "true" : "false"}
-          data-handoff-recovery-preset={handoffRecoveryPreset}
+export function browserExecution(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const next = nextProductionExecution(data.plan, data.run);
+  const rerun =
+    next.kind === "complete" && canRerunProductionInBrowser(data.plan);
+  const canRun = next.kind === "execute" || rerun;
+  const running = executing(workspace);
+  const job = workspace.props.browserJob;
+  const readOnly = workspace.props.session.readOnly;
+  const text = surfaceText();
+  let status: string;
+  let idle = false;
+  if (readOnly.length > 0) status = text.readOnly(readOnly.join(" "));
+  else if (job.kind === "failed") status = job.message;
+  else if (job.kind === "starting") status = text.startingMuJoCo;
+  else if (job.kind === "running")
+    status = text.runningMuJoCo(jobStepLabel(job.steps, portalLanguage()));
+  else if (job.kind === "reviewing") status = text.reviewingResult;
+  else if (job.kind === "stopping") status = text.stoppingMuJoCo;
+  else if (workspace.props.browserNotice !== "")
+    status = workspace.props.browserNotice;
+  else if (rerun) status = text.runAgain(next.message);
+  else if (next.kind !== "execute") status = next.message;
+  else {
+    status = text.runIdle;
+    idle = true;
+  }
+  return (
+    <div
+      className="production-browser-run"
+      aria-label={text.browserExecution}
+      data-run-job={job.kind}
+    >
+      {running ? (
+        <button
+          type="button"
+          className="production-primary"
+          disabled={job.kind === "stopping"}
+          onClick={workspace.props.stopSimulation}
         >
-          <header className="production-hybrid-card-header">
-            <div className="production-hybrid-card-title">
-              <span className="production-hybrid-status">
-                {text.settings(
-                  activeSettings.traysPerBatch,
-                  activeSettings.piecesPerTray,
-                  activeSettings.stage,
-                  activeSettings.portion,
-                  activeSettings.bake,
-                  activeSettings.cool,
-                  activeSettings.pack,
-                )}
-                {hasTier2Calibration ? text.calibrated : ""}
-              </span>
-            </div>
-          </header>
-          <dl className="production-details-dl">
-            {calibratedBatter !== null && (
-              <>
-                <dt>{text.batter}</dt>
-                <dd>
-                  {text.batterValue(
-                    calibratedBatter.totalBatterG.toFixed(1),
-                    calibratedBatter.mouldCavitiesYield,
-                    calibratedBatter.emulsificationPct,
-                  )}
-                </dd>
-              </>
-            )}
-            {calibratedBake !== null && (
-              <>
-                <dt>{text.bake}</dt>
-                <dd>
-                  {text.bakeValue(
-                    calibratedBake.bakedFinanciersG.toFixed(1),
-                    calibratedBake.acceptedPieces,
-                    calibratedBake.pieceMassG.toFixed(1),
-                    calibratedBake.peakOvenTempC.toFixed(0),
-                  )}
-                </dd>
-              </>
-            )}
-            {calibratedPack !== null && (
-              <>
-                <dt>{text.pack}</dt>
-                <dd>
-                  {text.packValue(
-                    calibratedPack.packedNetMassG.toFixed(1),
-                    calibratedPack.packedPieces,
-                    calibratedPack.crumbSampleG.toFixed(1),
-                  )}
-                </dd>
-              </>
-            )}
-            <dt>{text.heldHandoffs}</dt>
-            <dd>{gatedHandoffCount}</dd>
-          </dl>
-          <label className="production-handoff-preset-control">
-            {text.handoff}
-            <Select.Root
-              items={handoffPresets}
-              value={handoffRecoveryPreset}
-              onValueChange={(v) => {
-                if (v === null) return;
-                const next: FinancierHandoffRecoveryPreset =
-                  v === "carrier-slip-recovery" ||
-                  v === "cell-2-restage-recovery"
-                    ? v
-                    : "nominal-handoff";
-                this.applyHandoffRecoveryPreset(next);
-              }}
-            >
-              <Select.Trigger>
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup>{handoffPresets.map(renderItem)}</Select.Popup>
-            </Select.Root>
-          </label>
-        </section>
-        {data.run.batches.map((batch, index) => (
-          <React.Fragment key={batch.id}>
-            {this.hybridBatchCard(data, batch, index)}
-          </React.Fragment>
-        ))}
-        {(orphanOperations.length > 0 || orphanPlanned.length > 0) && (
-          <div className="production-canvas">
-            {orphanOperations.map(this.nativeCanvasNode.bind(this, data))}
-            {orphanPlanned.map(this.plannedCanvasNode.bind(this))}
-          </div>
-        )}
-      </div>
-    );
-  },
+          {text.stop}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="production-primary"
+          disabled={
+            !canRun ||
+            readOnly.length > 0 ||
+            productionBusy(workspace.props.session) ||
+            reviewBlocks(workspace.props.session)
+          }
+          onClick={runInBrowser.bind(null, workspace)}
+        >
+          {text.runInBrowser}
+        </button>
+      )}
+      <p role="status" data-idle={idle}>
+        {status}
+      </p>
+    </div>
+  );
+}
 
-  hybridBatchCard(
-    this: ProductionWorkspace,
-    data: Ready,
-    batch: Batch,
-    index: number,
-  ): React.ReactNode {
-    const run = data.run;
-    const allIntervals = run.intervals.filter(batchTask.bind(null, batch.id));
-    const primarySteps = allIntervals.filter(
-      (interval) => interval.kind === "process",
-    );
-    const displaySteps = primarySteps.length > 0 ? primarySteps : allIntervals;
-    const waits = batchWaits(run, batch.id);
-    const totalWaitSeconds = Math.round(
-      waits.reduce((sum, item) => sum + item.seconds, 0),
-    );
-    const batchOperations = data.plan.operations.filter(
-      inBatch.bind(null, batch.id),
-    );
-    const batchPlanned = data.plan.planned.filter(
-      (item) => item.batchId === batch.id,
-    );
-    const states = allIntervals.flatMap((interval) =>
-      interval.kind === "wait"
-        ? []
-        : [taskAt(run, interval, this.props.session.cursor.time).kind],
-    );
-    const hasRunning = states.includes("running");
-    const allCompleted =
-      allIntervals.length > 0 && states.every((state) => state === "completed");
-    const badgeState = allCompleted
-      ? "completed"
-      : index === 0 && hasRunning
-        ? "running"
-        : index === 1 && waits.length > 0
-          ? "waiting"
-          : "queued";
-    const workerFlow = batchWorkerFlow(run, displaySteps);
-    const previousBatch = index > 0 ? run.batches[index - 1] : undefined;
-    const text = surfaceText();
-    const headerStatus =
-      previousBatch !== undefined
-        ? `${text.follows(workName(run, previousBatch.id))}${workerFlow ? ` · ${workerFlow}` : ""}`
-        : `${text.batchState[allCompleted ? "completed" : hasRunning ? "running" : "queued"]}${workerFlow ? ` · ${workerFlow}` : ""}`;
-    const waitSummaryText =
-      waits.length === 0
-        ? null
-        : waits.length === 1
-          ? text.oneWait(
-              totalWaitSeconds,
-              shortStationName(waits[0]!.first.station),
-            )
-          : text.waits(waits.length, totalWaitSeconds);
-    return (
-      <section className="production-hybrid-card" data-state={badgeState}>
-        <header className="production-hybrid-card-header">
-          <div className="production-hybrid-card-title">
-            <span className="production-hybrid-badge" data-state={badgeState}>
-              {workName(run, batch.id)}
-            </span>
-            <span className="production-hybrid-status">{headerStatus}</span>
+function runInBrowser(workspace: ProductionWorkspace): void {
+  workspace.props.playback.pause();
+  workspace.props.runInBrowser();
+}
+
+function catalogSectionContent(
+  workspace: ProductionWorkspace,
+): React.ReactNode {
+  const section = workspace.state.catalogSection;
+  return section === null ? null : (
+    <>
+      <CatalogHead id={section} />
+      <div className="production-menu-subview">
+        <RecipeSetup
+          section={section}
+          connection={workspace.props.connection}
+          settings={workspace.props.settings}
+          procedure={workspace.props.procedure}
+          persistentSaveStatus={workspace.props.persistentSaveStatus}
+          saveChanged={workspace.props.saveChanged}
+          prepared={RecipeFiles.showRecipe.bind(null, workspace)}
+          runSpanner={workspace.props.runSpanner}
+          openSharedRun={RecipeFiles.openSharedProduction.bind(null, workspace)}
+        />
+      </div>
+    </>
+  );
+}
+
+function catalogMenuList(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const batchSummary = data.run.batches
+    .map((batch) => workName(data.run, batch.id))
+    .join(" → ");
+  const processStepCount = data.run.intervals.filter(
+    (interval) => interval.kind === "process",
+  ).length;
+  const text = surfaceText();
+  const rehearsal = workspace.props.session.procedure === "rehearsal";
+  const current = rehearsal ? "rehearsal-production" : "active-production";
+  return (
+    <>
+      <WorkflowCatalog
+        current={current}
+        rows={catalogRows(workspace.openCatalogRow.bind(workspace), {
+          workspace: workspace.props.connection.kind === "workspace",
+          facts: {
+            [current]: rehearsal
+              ? text.rackHandoff(batchSummary)
+              : text.robotHandoffs(batchSummary, processStepCount),
+          },
+        })}
+      />
+      {workspace.props.floor.comparisons.length > 0 && (
+        <FactoryComparison
+          results={workspace.props.floor.comparisons}
+          current={null}
+          capture={workspace.props.floor.captureComparison}
+          clear={workspace.props.floor.clearComparisons}
+        />
+      )}
+      <RecipeFilePicker
+        disabled={productionBusy(workspace.props.session)}
+        onChange={RecipeFiles.openOvenFile.bind(null, workspace)}
+      />
+    </>
+  );
+}
+
+export function content(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const text = surfaceText();
+  const shared = PRODUCTION_TEXT[portalLanguage()];
+  switch (workspace.props.session.panel) {
+    case "workflow":
+    case "timeline": {
+      const activeBatch =
+        workspace.state.activeBatchId === null
+          ? undefined
+          : data.run.batches.find(
+              batchWithId.bind(null, workspace.state.activeBatchId),
+            );
+      const depth =
+        activeBatch !== undefined
+          ? 2
+          : workspace.state.catalogSection !== null
+            ? 1
+            : 0;
+      const showActiveProduction =
+        workspace.state.catalogSection === null ||
+        workspace.state.catalogSection === "active-production" ||
+        workspace.state.catalogSection === "rehearsal-production";
+      return (
+        <div className="production-menu-viewport">
+          <div
+            className="production-menu-track production-menu-track-3"
+            data-depth={depth}
+          >
+            <div className="production-menu-page" data-active={depth === 0}>
+              <div className="production-section-header">
+                {/* The page before, or the floor's Recipes panel. */}
+                <button
+                  type="button"
+                  className="production-menu-back"
+                  onClick={workspace.goBack.bind(workspace)}
+                >
+                  {shared.back}
+                </button>
+                <h3>{text.workflow}</h3>
+              </div>
+              {catalogMenuList(workspace, data)}
+            </div>
+            <div className="production-menu-page" data-active={depth === 1}>
+              <div className="production-section-header">
+                <button
+                  type="button"
+                  className="production-menu-back"
+                  onClick={workspace.goBack.bind(workspace)}
+                >
+                  {shared.back}
+                </button>
+              </div>
+              {showActiveProduction
+                ? hybridBatchChain(workspace, data)
+                : catalogSectionContent(workspace)}
+            </div>
+            <div className="production-menu-page" data-active={depth === 2}>
+              <div className="production-section-header">
+                <button
+                  type="button"
+                  className="production-menu-back"
+                  onClick={workspace.goBack.bind(workspace)}
+                >
+                  {shared.back}
+                </button>
+                {activeBatch !== undefined && (
+                  <span className="production-section-hint">
+                    {batchTitle(data.run, activeBatch)}
+                  </span>
+                )}
+              </div>
+              {activeBatch !== undefined &&
+                AuthorViews.batchDetail(workspace, data.run, activeBatch)}
+            </div>
           </div>
-          <div className="production-hybrid-header-meta">
-            {waitSummaryText !== null && (
-              <span
-                className="production-hybrid-wait-summary"
-                data-multi={waits.length > 1}
-              >
-                {waitSummaryText}
-              </span>
-            )}
+        </div>
+      );
+    }
+    case "author":
+      return workspace.props.session.procedure === "rehearsal"
+        ? RehearsalAuthoring.rehearsalAuthor(workspace, data)
+        : AuthorViews.author(workspace, data);
+    case "details":
+      return AuthorViews.details(workspace, data.run);
+    case "files": {
+      const operations = data.plan.operations.map(
+        operationChoice.bind(null, data.plan.procedure),
+      );
+      return (
+        <>
+          <div className="production-section-header">
             <button
               type="button"
-              className="production-hybrid-more"
-              onClick={this.openBatch.bind(this, batch.id)}
+              className="production-menu-back"
+              onClick={workspace.goBack.bind(workspace)}
             >
-              <span>{text.allSteps(allIntervals.length)}</span>
-              <span aria-hidden="true">›</span>
+              {shared.back}
             </button>
+            <h3>{shared.files}</h3>
+          </div>
+          <fieldset className="production-assignment">
+            <legend>{text.exportLegend}</legend>
+            <label>
+              {text.nativeOperation}
+              <Select.Root
+                items={operations}
+                value={workspace.props.session.operationId}
+                disabled={productionBusy(workspace.props.session)}
+                onValueChange={workspace.operation.bind(workspace)}
+              >
+                <Select.Trigger>
+                  <Select.Value placeholder={text.chooseOperation} />
+                </Select.Trigger>
+                <Select.Popup>{operations.map(renderItem)}</Select.Popup>
+              </Select.Root>
+            </label>
+            <div className="production-author-actions">
+              <button type="button" onClick={workspace.request.bind(workspace)}>
+                {text.exportRequest}
+              </button>
+              {workspace.selectedOperation()?.start.kind === "continuation" && (
+                <button
+                  type="button"
+                  onClick={workspace.exportHandoff.bind(workspace)}
+                >
+                  {text.exportHandoff}
+                </button>
+              )}
+              <button type="button" onClick={workspace.save.bind(workspace)}>
+                {text.saveRun}
+              </button>
+            </div>
+          </fieldset>
+          <fieldset className="production-assignment">
+            <legend>{text.importLegend}</legend>
+            <label>
+              {text.openRun}
+              <input
+                ref={workspace.fileInput}
+                type="file"
+                accept=".json,application/json"
+                disabled={
+                  productionBusy(workspace.props.session) ||
+                  executing(workspace)
+                }
+                onChange={workspace.open.bind(workspace)}
+              />
+            </label>
+            {workspace.props.session.review.kind === "run" && (
+              <section
+                className="workcell-save-review"
+                aria-label={text.reviewSavedRun}
+              >
+                <h4 ref={workspace.runReviewHeading} tabIndex={-1}>
+                  {text.reviewSavedRun}
+                </h4>
+                <p>
+                  {workspace.props.session.review.review.savedRun?.name ??
+                    text.importedRun}
+                </p>
+                {workspace.props.session.review.review.savedRun !== null && (
+                  <code>
+                    {workspace.props.session.review.review.savedRun.id}
+                  </code>
+                )}
+                <p>
+                  {text.replaceSetup(
+                    acceptedProductionResults(
+                      workspace.props.session.review.review.from.plan,
+                    ),
+                    acceptedProductionResults(
+                      workspace.props.session.review.review.plan,
+                    ),
+                  )}
+                </p>
+                <div className="production-author-actions">
+                  <button onClick={workspace.accept.bind(workspace)}>
+                    {text.useSavedRun}
+                  </button>
+                  <button
+                    onClick={workspace.resolveRunOpen.bind(
+                      workspace,
+                      workspace.props.session.review.review,
+                      "discard",
+                    )}
+                  >
+                    {text.keepRun}
+                  </button>
+                </div>
+              </section>
+            )}
+            {workspace.props.session.review.kind === "recording" && (
+              <section
+                className="workcell-save-review"
+                aria-labelledby="production-recording-review-heading"
+              >
+                <h4
+                  id="production-recording-review-heading"
+                  ref={workspace.recordingHeading}
+                  tabIndex={-1}
+                >
+                  {text.reviewResult}
+                </h4>
+                <p>
+                  {text.resultMatches(
+                    workspace.props.session.review.operationId,
+                  )}
+                </p>
+                <RecordingCandidatePreview
+                  recording={workspace.props.session.review.recording}
+                />
+                <div className="production-author-actions">
+                  <button
+                    type="button"
+                    onClick={workspace.accept.bind(workspace)}
+                  >
+                    {text.acceptResult}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={workspace.discardRecording.bind(workspace)}
+                  >
+                    {text.keepProductionRun}
+                  </button>
+                </div>
+              </section>
+            )}
+          </fieldset>
+          {workspace.props.session.procedure === "rehearsal" &&
+            workspace.props.connection.kind === "workspace" && (
+              <WorkspaceRunsPanel
+                kind="rehearsal-run"
+                connection={workspace.props.connection}
+                saveStatus={workspace.props.saveStatus}
+                proposal={workspace.props.runSaveProposal}
+                saveChanged={workspace.props.saveChanged}
+                source={
+                  workspace.props.session.readOnly.length > 0 ? null : data.plan
+                }
+                open={workspace.props.prepareRunOpen}
+              />
+            )}
+          {workspace.props.session.procedure === "financier" &&
+            workspace.props.connection.kind === "workspace" && (
+              <WorkspaceRunsPanel
+                kind="production"
+                connection={workspace.props.connection}
+                saveStatus={workspace.props.saveStatus}
+                proposal={null}
+                saveChanged={workspace.props.saveChanged}
+                source={data.plan}
+                open={workspace.props.prepareRunOpen}
+              />
+            )}
+        </>
+      );
+    }
+  }
+}
+
+function hybridBatchChain(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const knownBatchIds = new Set(data.run.batches.map((b) => b.id));
+  const orphanOperations = data.plan.operations.filter(
+    (op) => !knownBatchIds.has(op.batchId),
+  );
+  const orphanPlanned = data.plan.planned.filter(
+    (op) => !knownBatchIds.has(op.batchId),
+  );
+  const {
+    calibratedBatter,
+    calibratedBake,
+    calibratedPack,
+    handoffRecoveryPreset,
+  } = workspace.state;
+  const hasTier2Calibration =
+    calibratedBatter !== null ||
+    calibratedBake !== null ||
+    calibratedPack !== null ||
+    handoffRecoveryPreset !== "nominal-handoff";
+  const activeSettings = data.plan.settings;
+  const gatedHandoffCount = data.plan.operations.filter(
+    (op) => op.dependsOn.length > 0 || op.earliestStartSeconds > 0,
+  ).length;
+  const text = surfaceText();
+  const handoffPresets = productionChoices().handoffPresets;
+  return (
+    <div
+      className="production-hybrid-list"
+      role="group"
+      aria-label={text.canvas}
+    >
+      <section
+        className="production-hybrid-card"
+        aria-label={text.calibration}
+        data-tier2-calibrated={hasTier2Calibration ? "true" : "false"}
+        data-handoff-recovery-preset={handoffRecoveryPreset}
+      >
+        <header className="production-hybrid-card-header">
+          <div className="production-hybrid-card-title">
+            <span className="production-hybrid-status">
+              {text.settings(
+                activeSettings.traysPerBatch,
+                activeSettings.piecesPerTray,
+                activeSettings.stage,
+                activeSettings.portion,
+                activeSettings.bake,
+                activeSettings.cool,
+                activeSettings.pack,
+              )}
+              {hasTier2Calibration ? text.calibrated : ""}
+            </span>
           </div>
         </header>
-
-        {displaySteps.length > 0 && (
-          <div className="production-hybrid-steps">
-            {displaySteps.map((interval, stepIndex) =>
-              this.hybridStepChip(
-                run,
-                batch.id,
-                displaySteps,
-                interval,
-                stepIndex,
-              ),
-            )}
-          </div>
-        )}
-
-        {(batchOperations.length > 0 || batchPlanned.length > 0) && (
-          <div className="production-hybrid-trays">
-            {batchOperations.map(this.nativeCanvasNode.bind(this, data))}
-            {batchPlanned.map(this.plannedCanvasNode.bind(this))}
-          </div>
-        )}
+        <dl className="production-details-dl">
+          {calibratedBatter !== null && (
+            <>
+              <dt>{text.batter}</dt>
+              <dd>
+                {text.batterValue(
+                  calibratedBatter.totalBatterG.toFixed(1),
+                  calibratedBatter.mouldCavitiesYield,
+                  calibratedBatter.emulsificationPct,
+                )}
+              </dd>
+            </>
+          )}
+          {calibratedBake !== null && (
+            <>
+              <dt>{text.bake}</dt>
+              <dd>
+                {text.bakeValue(
+                  calibratedBake.bakedFinanciersG.toFixed(1),
+                  calibratedBake.acceptedPieces,
+                  calibratedBake.pieceMassG.toFixed(1),
+                  calibratedBake.peakOvenTempC.toFixed(0),
+                )}
+              </dd>
+            </>
+          )}
+          {calibratedPack !== null && (
+            <>
+              <dt>{text.pack}</dt>
+              <dd>
+                {text.packValue(
+                  calibratedPack.packedNetMassG.toFixed(1),
+                  calibratedPack.packedPieces,
+                  calibratedPack.crumbSampleG.toFixed(1),
+                )}
+              </dd>
+            </>
+          )}
+          <dt>{text.heldHandoffs}</dt>
+          <dd>{gatedHandoffCount}</dd>
+        </dl>
+        <label className="production-handoff-preset-control">
+          {text.handoff}
+          <Select.Root
+            items={handoffPresets}
+            value={handoffRecoveryPreset}
+            onValueChange={(v) => {
+              if (v === null) return;
+              const next: FinancierHandoffRecoveryPreset =
+                v === "carrier-slip-recovery" || v === "cell-2-restage-recovery"
+                  ? v
+                  : "nominal-handoff";
+              RecipeFiles.applyHandoffRecoveryPreset(workspace, next);
+            }}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popup>{handoffPresets.map(renderItem)}</Select.Popup>
+          </Select.Root>
+        </label>
       </section>
-    );
-  },
+      {data.run.batches.map((batch, index) => (
+        <React.Fragment key={batch.id}>
+          {hybridBatchCard(workspace, data, batch, index)}
+        </React.Fragment>
+      ))}
+      {(orphanOperations.length > 0 || orphanPlanned.length > 0) && (
+        <div className="production-canvas">
+          {orphanOperations.map(nativeCanvasNode.bind(null, workspace, data))}
+          {orphanPlanned.map(plannedCanvasNode.bind(null, workspace))}
+        </div>
+      )}
+    </div>
+  );
+}
 
-  hybridStepChip(
-    this: ProductionWorkspace,
-    run: Run,
-    batchId: string,
-    steps: readonly Interval[],
-    interval: Interval,
-    stepIndex: number,
-  ): React.ReactNode {
-    if (interval.kind === "wait") return null;
-    const text = surfaceText();
-    let workerName = PRODUCTION_TEXT[portalLanguage()].unattended;
-    if (interval.attended)
-      workerName = humanResource(run, interval.executor).name;
-    else if (interval.kind === "native")
-      workerName = interval.operation.attempt.input.bindings.cell;
-    const rawState = taskAt(run, interval, this.props.session.cursor.time).kind;
-    const stationWait = stationWaitForStep(run, batchId, interval.station);
-    const prevStep = stepIndex > 0 ? steps[stepIndex - 1] : undefined;
-    const prevState =
-      prevStep !== undefined && prevStep.kind !== "wait"
-        ? taskAt(run, prevStep, this.props.session.cursor.time).kind
-        : null;
-    let chipState: "running" | "completed" | "waiting" | "queued" = "queued";
-    let subtitle: string;
-    if (rawState === "running") {
-      chipState = "running";
-      subtitle = `${workerName} · ${text.chip.run}`;
-    } else if (stationWait !== null && rawState === "queued") {
-      chipState = "waiting";
-      subtitle = compactStationWait(stationWait.label, stationWait.seconds);
-    } else if (rawState === "completed") {
-      chipState = "completed";
-      subtitle = `${workerName} · ${text.chip.done}`;
-    } else if (interval.station === "cool" && !interval.attended) {
-      chipState = "queued";
-      subtitle = text.mouldsToCell;
-    } else if (prevState === "running" || prevState === "completed") {
-      chipState = "queued";
-      subtitle = `${workerName} · ${text.chip.next}`;
-    } else {
-      chipState = "queued";
-      subtitle = `${workerName} · ${text.chip.queued}`;
-    }
-    const shortTitle = shortProcessTitle(interval);
-    const targetInterval =
-      chipState === "waiting" && stationWait !== null
-        ? stationWait.first
-        : interval;
-    return (
-      <button
-        key={interval.id}
-        type="button"
-        className="production-hybrid-step"
-        data-state={chipState}
-        aria-pressed={
-          this.props.session.selection.kind === "task" &&
-          this.props.session.selection.id === interval.id
-        }
-        onClick={this.inspect.bind(this, targetInterval)}
-      >
-        <strong>
-          {stepIndex + 1}. {shortTitle}
-        </strong>
-        <span>{subtitle}</span>
-      </button>
-    );
-  },
+function hybridBatchCard(
+  workspace: ProductionWorkspace,
+  data: Ready,
+  batch: Batch,
+  index: number,
+): React.ReactNode {
+  const run = data.run;
+  const allIntervals = run.intervals.filter(batchTask.bind(null, batch.id));
+  const primarySteps = allIntervals.filter(
+    (interval) => interval.kind === "process",
+  );
+  const displaySteps = primarySteps.length > 0 ? primarySteps : allIntervals;
+  const waits = batchWaits(run, batch.id);
+  const totalWaitSeconds = Math.round(
+    waits.reduce((sum, item) => sum + item.seconds, 0),
+  );
+  const batchOperations = data.plan.operations.filter(
+    inBatch.bind(null, batch.id),
+  );
+  const batchPlanned = data.plan.planned.filter(
+    (item) => item.batchId === batch.id,
+  );
+  const states = allIntervals.flatMap((interval) =>
+    interval.kind === "wait"
+      ? []
+      : [taskAt(run, interval, workspace.props.session.cursor.time).kind],
+  );
+  const hasRunning = states.includes("running");
+  const allCompleted =
+    allIntervals.length > 0 && states.every((state) => state === "completed");
+  const badgeState = allCompleted
+    ? "completed"
+    : index === 0 && hasRunning
+      ? "running"
+      : index === 1 && waits.length > 0
+        ? "waiting"
+        : "queued";
+  const workerFlow = batchWorkerFlow(run, displaySteps);
+  const previousBatch = index > 0 ? run.batches[index - 1] : undefined;
+  const text = surfaceText();
+  const headerStatus =
+    previousBatch !== undefined
+      ? `${text.follows(workName(run, previousBatch.id))}${workerFlow ? ` · ${workerFlow}` : ""}`
+      : `${text.batchState[allCompleted ? "completed" : hasRunning ? "running" : "queued"]}${workerFlow ? ` · ${workerFlow}` : ""}`;
+  const waitSummaryText =
+    waits.length === 0
+      ? null
+      : waits.length === 1
+        ? text.oneWait(
+            totalWaitSeconds,
+            shortStationName(waits[0]!.first.station),
+          )
+        : text.waits(waits.length, totalWaitSeconds);
+  return (
+    <section className="production-hybrid-card" data-state={badgeState}>
+      <header className="production-hybrid-card-header">
+        <div className="production-hybrid-card-title">
+          <span className="production-hybrid-badge" data-state={badgeState}>
+            {workName(run, batch.id)}
+          </span>
+          <span className="production-hybrid-status">{headerStatus}</span>
+        </div>
+        <div className="production-hybrid-header-meta">
+          {waitSummaryText !== null && (
+            <span
+              className="production-hybrid-wait-summary"
+              data-multi={waits.length > 1}
+            >
+              {waitSummaryText}
+            </span>
+          )}
+          <button
+            type="button"
+            className="production-hybrid-more"
+            onClick={workspace.openBatch.bind(workspace, batch.id)}
+          >
+            <span>{text.allSteps(allIntervals.length)}</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
+      </header>
 
-  nativeCanvasNode(
-    this: ProductionWorkspace,
-    data: Ready,
-    operation: ProductionWorkcell,
-  ): React.ReactNode {
-    const point = this.props.session.presentation[operation.id];
-    if (point === undefined) return null;
-    const status = nativeOperationStatus(
-      data,
-      operation,
-      this.props.session.cursor.time,
-    );
-    const trayState =
-      status === "Awaiting native result"
-        ? "ready"
-        : status === "Recovery required"
-          ? "failed"
-          : status === "running"
-            ? "running"
-            : status === "completed"
-              ? "completed"
-              : "queued";
-    const visibleTitle =
-      this.props.session.procedure === "rehearsal"
-        ? cardTitle(this.props.session.procedure, operation)
-        : `5${String.fromCharCode(96 + operation.tray)}. ${surfaceText().robotTray(operation.tray)}`;
-    const visibleStatus = compactNativeTrayStatus(status);
-    return (
-      <button
-        key={operation.id}
-        type="button"
-        className="production-canvas-node"
-        data-tray-state={trayState}
-        style={{ left: point.x, top: point.y }}
-        onClick={this.chooseNativeOperation.bind(this, operation)}
-        onKeyDown={this.moveNode.bind(this, operation.id)}
-        aria-label={surfaceText().nodeLabel(
-          cardTitle(this.props.session.procedure, operation),
-          nativeStatusLabel(status),
-        )}
-      >
-        <strong>{visibleTitle}</strong>
-        <span>{visibleStatus} ›</span>
-      </button>
-    );
-  },
+      {displaySteps.length > 0 && (
+        <div className="production-hybrid-steps">
+          {displaySteps.map((interval, stepIndex) =>
+            hybridStepChip(
+              workspace,
+              run,
+              batch.id,
+              displaySteps,
+              interval,
+              stepIndex,
+            ),
+          )}
+        </div>
+      )}
 
-  plannedCanvasNode(
-    this: ProductionWorkspace,
-    operation: PlannedProductionWorkcell,
-  ): React.ReactNode {
-    const point = this.props.session.presentation[operation.id];
-    if (point === undefined) return null;
-    const title = PRODUCTION_TEXT[portalLanguage()].trayStep(
-      operation.batchId,
-      operation.step,
-      stepDisplayName(operation),
-    );
-    const text = surfaceText();
-    return (
-      <button
-        key={operation.id}
-        type="button"
-        className="production-canvas-node"
-        data-tray-state="queued"
-        style={{ left: point.x, top: point.y }}
-        onKeyDown={this.moveNode.bind(this, operation.id)}
-        aria-label={text.plannedLabel(title, operation.predecessorId)}
-      >
-        <strong>{title}</strong>
-        <span>{text.after(operation.predecessorId)} ›</span>
-      </button>
-    );
-  },
-};
+      {(batchOperations.length > 0 || batchPlanned.length > 0) && (
+        <div className="production-hybrid-trays">
+          {batchOperations.map(nativeCanvasNode.bind(null, workspace, data))}
+          {batchPlanned.map(plannedCanvasNode.bind(null, workspace))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function hybridStepChip(
+  workspace: ProductionWorkspace,
+  run: Run,
+  batchId: string,
+  steps: readonly Interval[],
+  interval: Interval,
+  stepIndex: number,
+): React.ReactNode {
+  if (interval.kind === "wait") return null;
+  const text = surfaceText();
+  let workerName = PRODUCTION_TEXT[portalLanguage()].unattended;
+  if (interval.attended)
+    workerName = humanResource(run, interval.executor).name;
+  else if (interval.kind === "native")
+    workerName = interval.operation.attempt.input.bindings.cell;
+  const rawState = taskAt(
+    run,
+    interval,
+    workspace.props.session.cursor.time,
+  ).kind;
+  const stationWait = stationWaitForStep(run, batchId, interval.station);
+  const prevStep = stepIndex > 0 ? steps[stepIndex - 1] : undefined;
+  const prevState =
+    prevStep !== undefined && prevStep.kind !== "wait"
+      ? taskAt(run, prevStep, workspace.props.session.cursor.time).kind
+      : null;
+  let chipState: "running" | "completed" | "waiting" | "queued" = "queued";
+  let subtitle: string;
+  if (rawState === "running") {
+    chipState = "running";
+    subtitle = `${workerName} · ${text.chip.run}`;
+  } else if (stationWait !== null && rawState === "queued") {
+    chipState = "waiting";
+    subtitle = compactStationWait(stationWait.label, stationWait.seconds);
+  } else if (rawState === "completed") {
+    chipState = "completed";
+    subtitle = `${workerName} · ${text.chip.done}`;
+  } else if (interval.station === "cool" && !interval.attended) {
+    chipState = "queued";
+    subtitle = text.mouldsToCell;
+  } else if (prevState === "running" || prevState === "completed") {
+    chipState = "queued";
+    subtitle = `${workerName} · ${text.chip.next}`;
+  } else {
+    chipState = "queued";
+    subtitle = `${workerName} · ${text.chip.queued}`;
+  }
+  const shortTitle = shortProcessTitle(interval);
+  const targetInterval =
+    chipState === "waiting" && stationWait !== null
+      ? stationWait.first
+      : interval;
+  return (
+    <button
+      key={interval.id}
+      type="button"
+      className="production-hybrid-step"
+      data-state={chipState}
+      aria-pressed={
+        workspace.props.session.selection.kind === "task" &&
+        workspace.props.session.selection.id === interval.id
+      }
+      onClick={workspace.inspect.bind(workspace, targetInterval)}
+    >
+      <strong>
+        {stepIndex + 1}. {shortTitle}
+      </strong>
+      <span>{subtitle}</span>
+    </button>
+  );
+}
+
+function nativeCanvasNode(
+  workspace: ProductionWorkspace,
+  data: Ready,
+  operation: ProductionWorkcell,
+): React.ReactNode {
+  const point = workspace.props.session.presentation[operation.id];
+  if (point === undefined) return null;
+  const status = nativeOperationStatus(
+    data,
+    operation,
+    workspace.props.session.cursor.time,
+  );
+  const trayState =
+    status === "Awaiting native result"
+      ? "ready"
+      : status === "Recovery required"
+        ? "failed"
+        : status === "running"
+          ? "running"
+          : status === "completed"
+            ? "completed"
+            : "queued";
+  const visibleTitle =
+    workspace.props.session.procedure === "rehearsal"
+      ? cardTitle(workspace.props.session.procedure, operation)
+      : `5${String.fromCharCode(96 + operation.tray)}. ${surfaceText().robotTray(operation.tray)}`;
+  const visibleStatus = compactNativeTrayStatus(status);
+  return (
+    <button
+      key={operation.id}
+      type="button"
+      className="production-canvas-node"
+      data-tray-state={trayState}
+      style={{ left: point.x, top: point.y }}
+      onClick={workspace.chooseNativeOperation.bind(workspace, operation)}
+      onKeyDown={workspace.moveNode.bind(workspace, operation.id)}
+      aria-label={surfaceText().nodeLabel(
+        cardTitle(workspace.props.session.procedure, operation),
+        nativeStatusLabel(status),
+      )}
+    >
+      <strong>{visibleTitle}</strong>
+      <span>{visibleStatus} ›</span>
+    </button>
+  );
+}
+
+function plannedCanvasNode(
+  workspace: ProductionWorkspace,
+  operation: PlannedProductionWorkcell,
+): React.ReactNode {
+  const point = workspace.props.session.presentation[operation.id];
+  if (point === undefined) return null;
+  const title = PRODUCTION_TEXT[portalLanguage()].trayStep(
+    operation.batchId,
+    operation.step,
+    stepDisplayName(operation),
+  );
+  const text = surfaceText();
+  return (
+    <button
+      key={operation.id}
+      type="button"
+      className="production-canvas-node"
+      data-tray-state="queued"
+      style={{ left: point.x, top: point.y }}
+      onKeyDown={workspace.moveNode.bind(workspace, operation.id)}
+      aria-label={text.plannedLabel(title, operation.predecessorId)}
+    >
+      <strong>{title}</strong>
+      <span>{text.after(operation.predecessorId)} ›</span>
+    </button>
+  );
+}

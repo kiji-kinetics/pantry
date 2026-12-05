@@ -1,4 +1,5 @@
 import { productionBusy } from "./production-activity";
+import * as AuthorViews from "./production-author-views";
 import {
   layoutReview,
   rehearsalReview,
@@ -299,992 +300,1053 @@ function openLayoutReview(
   });
 }
 
-export const productionRehearsalAuthoring = {
-  // The multi-tray rehearsal starts from two recorded trays on the production
-  // scheduler: a cold oven cycle and a table-to-rack transfer. The single-skill
-  // examples are presets of one tray.
-  async prepareRehearsal(
-    this: ProductionWorkspace,
-    preset: RehearsalPreset = "two-trays",
-  ): Promise<void> {
-    const token = this.begin("preparing");
-    try {
-      const result = await rehearsalPreset(
-        preset,
-        rehearsalSettings(this.props.settings),
-        readPresetExample,
-      );
-      if (result.kind === "rejected") throw new Error(result.message);
-      this.applyRehearsal(
-        token,
-        result.plan,
-        preset === "two-trays"
-          ? PRODUCTION_TEXT[portalLanguage()].rehearsalPrepared
-          : PRODUCTION_TEXT[portalLanguage()].presetOpened(presetName(preset)),
-      );
-    } catch (error) {
-      this.settle(token, {
-        kind:
-          this.props.session.data.kind === "ready"
-            ? "productionNoticeShown"
-            : "productionPreparationFailed",
-        notice: message(error),
-      });
-    }
-  },
-
-  choosePreset(this: ProductionWorkspace, value: string | null): void {
-    const preset = REHEARSAL_PRESETS.find(hasPresetValue.bind(null, value));
-    if (preset !== undefined) this.setState({ preset: preset.id });
-  },
-
-  startPreset(this: ProductionWorkspace): void {
-    void this.reviewRehearsalChange({
-      kind: "replace_preset",
-      preset: this.state.preset,
+// The multi-tray rehearsal starts from two recorded trays on the production
+// scheduler: a cold oven cycle and a table-to-rack transfer. The single-skill
+// examples are presets of one tray.
+export async function prepareRehearsal(
+  workspace: ProductionWorkspace,
+  preset: RehearsalPreset = "two-trays",
+): Promise<void> {
+  const token = workspace.begin("preparing");
+  try {
+    const result = await rehearsalPreset(
+      preset,
+      rehearsalSettings(workspace.props.settings),
+      readPresetExample,
+    );
+    if (result.kind === "rejected") throw new Error(result.message);
+    applyRehearsal(
+      workspace,
+      token,
+      result.plan,
+      preset === "two-trays"
+        ? PRODUCTION_TEXT[portalLanguage()].rehearsalPrepared
+        : PRODUCTION_TEXT[portalLanguage()].presetOpened(presetName(preset)),
+    );
+  } catch (error) {
+    workspace.settle(token, {
+      kind:
+        workspace.props.session.data.kind === "ready"
+          ? "productionNoticeShown"
+          : "productionPreparationFailed",
+      notice: message(error),
     });
-  },
+  }
+}
 
-  /** Ends the activity of `token` with the rehearsal of `plan`. */
-  applyRehearsal(
-    this: ProductionWorkspace,
-    token: string,
-    plan: ProductionWorkcells,
-    notice: string,
-    keepView = false,
-    readOnly: readonly string[] = [],
-  ): void {
-    if (this.holds(token)) this.props.playback.pause();
-    this.settle(token, {
-      kind: "rehearsalPrepared",
-      plan,
-      notice,
-      keepView,
-      readOnly,
+function choosePreset(
+  workspace: ProductionWorkspace,
+  value: string | null,
+): void {
+  const preset = REHEARSAL_PRESETS.find(hasPresetValue.bind(null, value));
+  if (preset !== undefined) workspace.setState({ preset: preset.id });
+}
+
+function startPreset(workspace: ProductionWorkspace): void {
+  void reviewRehearsalChange(workspace, {
+    kind: "replace_preset",
+    preset: workspace.state.preset,
+  });
+}
+
+/** Ends the activity of `token` with the rehearsal of `plan`. */
+function applyRehearsal(
+  workspace: ProductionWorkspace,
+  token: string,
+  plan: ProductionWorkcells,
+  notice: string,
+  keepView = false,
+  readOnly: readonly string[] = [],
+): void {
+  if (workspace.holds(token)) workspace.props.playback.pause();
+  workspace.settle(token, {
+    kind: "rehearsalPrepared",
+    plan,
+    notice,
+    keepView,
+    readOnly,
+  });
+}
+
+// Chat prepares the same edits; the workspace commits them.
+async function editRehearsal(
+  workspace: ProductionWorkspace,
+  edit: RehearsalEdit,
+  notice?: string,
+): Promise<void> {
+  if (workspace.props.session.data.kind !== "ready") return;
+  const plan = workspace.props.session.data.plan;
+  const token = workspace.begin("preparing");
+  try {
+    const result = await prepareRehearsalEdit(plan, edit, notice);
+    if (result.kind === "rejected")
+      workspace.settleNotice(token, result.message);
+    else
+      workspace.settle(token, { kind: "rehearsalEdited", edit: result.edit });
+  } catch (error) {
+    workspace.settleNotice(token, message(error));
+  }
+}
+
+async function addRehearsalChain(
+  workspace: ProductionWorkspace,
+): Promise<void> {
+  try {
+    await editRehearsal(
+      workspace,
+      await trayChainEdit(workspace.state.rackCase),
+    );
+  } catch (error) {
+    if (workspace.mounted) workspace.notify(message(error));
+  }
+}
+
+function rackCase(
+  workspace: ProductionWorkspace,
+  value: string | null,
+): void {
+  if (value === "nominal" || value === "slip")
+    workspace.setState({ rackCase: value });
+}
+
+function rehearsalIngredients(
+  workspace: ProductionWorkspace,
+  batchId: string,
+  event: React.FormEvent<HTMLFormElement>,
+): void {
+  event.preventDefault();
+  if (locked(workspace)) return;
+  const form = new FormData(event.currentTarget);
+  try {
+    const ingredients = parseIngredientLoad({
+      massKg: Number(form.get("massKg")),
+      forwardMm: Number(form.get("forwardMm")),
+      lateralMm: Number(form.get("lateralMm")),
     });
-  },
+    void editRehearsal(workspace, {
+      kind: "ingredients",
+      batchId,
+      ingredients,
+    });
+  } catch (error) {
+    workspace.notify(message(error));
+  }
+}
 
-  // Chat prepares the same edits; the workspace commits them.
-  async editRehearsal(
-    this: ProductionWorkspace,
-    edit: RehearsalEdit,
-    notice?: string,
-  ): Promise<void> {
-    if (this.props.session.data.kind !== "ready") return;
-    const plan = this.props.session.data.plan;
-    const token = this.begin("preparing");
-    try {
-      const result = await prepareRehearsalEdit(plan, edit, notice);
-      if (result.kind === "rejected") this.settleNotice(token, result.message);
-      else this.settle(token, { kind: "rehearsalEdited", edit: result.edit });
-    } catch (error) {
-      this.settleNotice(token, message(error));
-    }
-  },
+function ingredientEditor(
+  workspace: ProductionWorkspace,
+  root: ProductionWorkcell,
+): React.ReactNode {
+  if (!browserRoot(root)) return null;
+  const load = root.attempt.input.request.ingredients;
+  const text = rehearsalText();
+  const shared = PRODUCTION_TEXT[portalLanguage()];
+  return (
+    <form
+      key={`${root.attempt.input.request.attemptId}:${load.massKg}:${load.forwardMm}:${load.lateralMm}`}
+      aria-label={text.ingredients(root.batchId)}
+      onSubmit={rehearsalIngredients.bind(null, workspace, root.batchId)}
+    >
+      <fieldset disabled={locked(workspace)}>
+        <legend>{text.ingredientLoad}</legend>
+        <label>
+          {shared.ingredientMass}
+          <input
+            name="massKg"
+            type="number"
+            min="0"
+            max="4"
+            step="any"
+            required
+            defaultValue={load.massKg}
+          />
+        </label>
+        <label>
+          {shared.forwardOffset}
+          <input
+            name="forwardMm"
+            type="number"
+            min="-100"
+            max="100"
+            step="1"
+            required
+            defaultValue={load.forwardMm}
+          />
+        </label>
+        <label>
+          {shared.lateralOffset}
+          <input
+            name="lateralMm"
+            type="number"
+            min="-60"
+            max="60"
+            step="1"
+            required
+            defaultValue={load.lateralMm}
+          />
+        </label>
+        <p>{text.massNote}</p>
+        <p>{text.loadNote}</p>
+        <button type="submit">{text.applyIngredients(root.batchId)}</button>
+      </fieldset>
+    </form>
+  );
+}
 
-  async addRehearsalChain(this: ProductionWorkspace): Promise<void> {
-    try {
-      await this.editRehearsal(await trayChainEdit(this.state.rackCase));
-    } catch (error) {
-      if (this.mounted) this.notify(message(error));
-    }
-  },
+function rehearsalWorker(
+  workspace: ProductionWorkspace,
+  batchId: string,
+  value: string | null,
+): void {
+  if (value === null) return;
+  void editRehearsal(workspace, {
+    kind: "worker",
+    batchId,
+    workerId: `human-${Number(value)}`,
+  });
+}
 
-  rackCase(this: ProductionWorkspace, value: string | null): void {
-    if (value === "nominal" || value === "slip")
-      this.setState({ rackCase: value });
-  },
+function rehearsalCell(
+  workspace: ProductionWorkspace,
+  batchId: string,
+  value: string | null,
+): void {
+  if (value === null) return;
+  const cellId = parseCellId(value);
+  if (cellId !== null)
+    void reviewRehearsalChange(workspace, {
+      kind: "set_cell",
+      batchId,
+      cellId,
+    });
+}
 
-  rehearsalIngredients(
-    this: ProductionWorkspace,
-    batchId: string,
-    event: React.FormEvent<HTMLFormElement>,
-  ): void {
-    event.preventDefault();
-    if (this.locked()) return;
-    const form = new FormData(event.currentTarget);
-    try {
-      const ingredients = parseIngredientLoad({
-        massKg: Number(form.get("massKg")),
-        forwardMm: Number(form.get("forwardMm")),
-        lateralMm: Number(form.get("lateralMm")),
+function rehearsalStart(
+  workspace: ProductionWorkspace,
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+  event: React.FocusEvent<HTMLInputElement>,
+): void {
+  const value = Number(event.currentTarget.value);
+  if (value === operation.earliestStartSeconds) return;
+  if (!Number.isInteger(value) || value < 0) {
+    workspace.notify(rehearsalText().wholeSeconds);
+    return;
+  }
+  void editRehearsal(workspace, {
+    kind: "start",
+    operationId: operation.id,
+    earliestStartSeconds: value,
+  });
+}
+
+function rehearsalPrerequisite(
+  workspace: ProductionWorkspace,
+  tray: ProductionWorkcell,
+  id: string,
+  event: React.ChangeEvent<HTMLInputElement>,
+): void {
+  const dependsOn = event.currentTarget.checked
+    ? [...tray.dependsOn, id]
+    : tray.dependsOn.filter(otherId.bind(null, id));
+  void editRehearsal(workspace, {
+    kind: "prerequisites",
+    batchId: tray.batchId,
+    dependsOn,
+  });
+}
+
+function resetRehearsalTray(
+  workspace: ProductionWorkspace,
+  batchId: string,
+): void {
+  void reviewRehearsalChange(workspace, { kind: "clear_results", batchId });
+}
+
+function removeRehearsalTray(
+  workspace: ProductionWorkspace,
+  batchId: string,
+): void {
+  void reviewRehearsalChange(workspace, { kind: "remove_tray", batchId });
+}
+
+async function reviewRehearsalChange(
+  workspace: ProductionWorkspace,
+  change: BakeryRehearsalChange,
+): Promise<void> {
+  const data = workspace.props.session.data;
+  if (data.kind !== "ready" || locked(workspace)) return;
+  const token = workspace.begin("preparing");
+  try {
+    const result = await prepareRehearsalReview(data.plan, change);
+    if (result.kind === "rejected")
+      workspace.settleNotice(token, result.message);
+    else
+      workspace.settle(token, {
+        kind: "rehearsalReviewPrepared",
+        review: result.review,
       });
-      void this.editRehearsal({ kind: "ingredients", batchId, ingredients });
-    } catch (error) {
-      this.notify(message(error));
-    }
-  },
+  } catch (error) {
+    workspace.settleNotice(token, message(error));
+  }
+}
 
-  ingredientEditor(
-    this: ProductionWorkspace,
-    root: ProductionWorkcell,
-  ): React.ReactNode {
-    if (!browserRoot(root)) return null;
-    const load = root.attempt.input.request.ingredients;
-    const text = rehearsalText();
-    const shared = PRODUCTION_TEXT[portalLanguage()];
-    return (
-      <form
-        key={`${root.attempt.input.request.attemptId}:${load.massKg}:${load.forwardMm}:${load.lateralMm}`}
-        aria-label={text.ingredients(root.batchId)}
-        onSubmit={this.rehearsalIngredients.bind(this, root.batchId)}
+function resolveRehearsalReview(
+  workspace: ProductionWorkspace,
+  decision: "apply" | "discard",
+): void {
+  const review = rehearsalReview(workspace.props.session);
+  if (review !== null)
+    workspace.props.authored({
+      kind: "rehearsalReviewResolved",
+      review,
+      decision,
+    });
+}
+
+function rehearsalChangeReview(
+  workspace: ProductionWorkspace,
+): React.ReactNode {
+  const review = rehearsalReview(workspace.props.session);
+  if (review === null) return null;
+  const text = rehearsalText();
+  return (
+    <section className="workcell-save-review" aria-label={text.changeReview}>
+      <h4>{text.changeReview}</h4>
+      <p>{text.afterApplying(review.edit.notice)}</p>
+      <p>
+        {text.resultCounts(
+          review.summary.currentResults,
+          review.summary.proposedResults,
+        )}
+      </p>
+      <p>{text.applyNote}</p>
+      <button
+        type="button"
+        onClick={resolveRehearsalReview.bind(null, workspace, "apply")}
       >
-        <fieldset disabled={this.locked()}>
-          <legend>{text.ingredientLoad}</legend>
-          <label>
-            {shared.ingredientMass}
+        {text.applyChange}
+      </button>
+      <button
+        type="button"
+        onClick={resolveRehearsalReview.bind(null, workspace, "discard")}
+      >
+        {text.discardChange}
+      </button>
+    </section>
+  );
+}
+
+function locked(workspace: ProductionWorkspace): boolean {
+  return (
+    productionBusy(workspace.props.session) ||
+    workspace.props.session.readOnly.length > 0 ||
+    rehearsalReview(workspace.props.session) !== null ||
+    runJobActive(workspace.props.browserJob)
+  );
+}
+
+export function rehearsalAuthor(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const roots = data.plan.operations.filter(isRoot);
+  const steps = [...data.plan.operations, ...data.plan.planned];
+  const workers = workerChoices(data.plan.settings.workerCount);
+  const text = rehearsalText();
+  const shared = PRODUCTION_TEXT[portalLanguage()];
+  const choices = productionChoices();
+  return (
+    <>
+      <div className="production-section-header">
+        <button
+          type="button"
+          className="production-menu-back"
+          onClick={workspace.goBack.bind(workspace)}
+        >
+          {shared.back}
+        </button>
+        <h3>{text.trays}</h3>
+      </div>
+      {AuthorViews.detailsModeTabs(workspace, "author")}
+      <p aria-label={text.assignments}>
+        {text.cellRobots(
+          cellRobotLabel(data.plan.cellRobots["cold-cell-1"]),
+          cellRobotLabel(data.plan.cellRobots["cold-cell-2"]),
+        )}
+      </p>
+      <p>{text.trayFlow}</p>
+      {workspace.props.session.readOnly.length > 0 && (
+        <section className="workcell-save-review" aria-label={text.readOnly}>
+          <p>{text.convertedRun}</p>
+          <ul>{workspace.props.session.readOnly.map(reason)}</ul>
+          <button
+            type="button"
+            onClick={workspace.startFromConversion.bind(workspace)}
+          >
+            {text.startNew}
+          </button>
+        </section>
+      )}
+      <div className="production-rehearsal-preset">
+        <label>
+          {shared.startFrom}
+          <Select.Root
+            items={choices.presets}
+            value={workspace.state.preset}
+            onValueChange={choosePreset.bind(null, workspace)}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popup>{choices.presets.map(renderItem)}</Select.Popup>
+          </Select.Root>
+        </label>
+        <button
+          type="button"
+          disabled={locked(workspace)}
+          onClick={startPreset.bind(null, workspace)}
+        >
+          {shared.replaceWithPreset}
+        </button>
+      </div>
+      {rehearsalChangeReview(workspace)}
+      <div className="production-rehearsal-add">
+        <label>
+          {text.racking}
+          <Select.Root
+            items={choices.rackCases}
+            value={workspace.state.rackCase}
+            onValueChange={rackCase.bind(null, workspace)}
+          >
+            <Select.Trigger>
+              <Select.Value />
+            </Select.Trigger>
+            <Select.Popup>{choices.rackCases.map(renderItem)}</Select.Popup>
+          </Select.Root>
+        </label>
+        <button
+          type="button"
+          disabled={locked(workspace)}
+          onClick={addRehearsalChain.bind(null, workspace)}
+        >
+          {text.addChain}
+        </button>
+      </div>
+      {roots.map(
+        rehearsalTray.bind(null, workspace, steps, workers, roots.length),
+      )}
+      {trayLayout(workspace, data)}
+      {rehearsalFaults(workspace, data, roots, steps)}
+      {baselineComparison(workspace, data)}
+    </>
+  );
+}
+
+// A rack translation moves one table-to-rack tray's first request.
+function trayLayout(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const tray = layoutTray(data.plan, selectedTray(workspace.props.session));
+  // A rack layout review waits while another review is open.
+  if (
+    tray === null ||
+    locked(workspace) ||
+    reviewBlocks(workspace.props.session)
+  )
+    return null;
+  const layout = layoutReview(workspace.props.session);
+  return (
+    <RackLayoutEditor
+      attempt={tray.attempt}
+      review={
+        layout?.operationId === tray.id ? layout.review : { kind: "none" }
+      }
+      actions={{
+        previewRackLayout: previewTrayLayout.bind(null, workspace, tray),
+        prepareRackLayout: prepareTrayLayout.bind(null, workspace, tray),
+        discardRackLayout: discardTrayLayout.bind(null, workspace),
+        applyRackLayout: applyTrayLayout.bind(null, workspace, tray),
+      }}
+      tray={PRODUCTION_TEXT[portalLanguage()].tray(tray.batchId)}
+    />
+  );
+}
+
+function previewTrayLayout(
+  workspace: ProductionWorkspace,
+  tray: ProductionWorkcell,
+  xMm: number,
+  yMm: number,
+): void {
+  openLayoutReview(
+    workspace,
+    tray.id,
+    evaluateRackLayout(tray.attempt, 0, xMm, yMm),
+  );
+}
+
+async function prepareTrayLayout(
+  workspace: ProductionWorkspace,
+  tray: ProductionWorkcell,
+  xMm: number,
+  yMm: number,
+): Promise<void> {
+  const draft = evaluateRackLayout(tray.attempt, 0, xMm, yMm);
+  if (draft.kind === "invalid") {
+    openLayoutReview(workspace, tray.id, draft);
+    return;
+  }
+  try {
+    const proposal = await prepareRackLayout(draft);
+    const data = workspace.props.session.data;
+    if (
+      !workspace.mounted ||
+      data.kind !== "ready" ||
+      !data.plan.operations.includes(tray)
+    )
+      return;
+    openLayoutReview(workspace, tray.id, { kind: "prepared", proposal });
+  } catch (error) {
+    if (workspace.mounted) workspace.notify(message(error));
+  }
+}
+
+function discardTrayLayout(workspace: ProductionWorkspace): void {
+  workspace.props.authored({
+    kind: "productionReviewClosed",
+    kinds: ["layout"],
+  });
+}
+
+function applyTrayLayout(
+  workspace: ProductionWorkspace,
+  tray: ProductionWorkcell,
+  proposal: RackLayoutProposal,
+): void {
+  if (
+    proposal.kind === "blocked" ||
+    proposal.previous !== tray.attempt ||
+    rackPlacementFit(proposal.layout).kind === "blocked"
+  ) {
+    workspace.notify(rehearsalText().stale);
+    return;
+  }
+  void editRehearsal(workspace, {
+    kind: "layout",
+    batchId: tray.batchId,
+    input: proposal.input,
+  });
+}
+
+function editFaults(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  notice: string,
+): void {
+  void editRehearsal(workspace, { kind: "faults", faults }, notice);
+}
+
+function outageResource(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  value: string | null,
+): void {
+  if (value === null) return;
+  const resource = outageChoice(value);
+  editFaults(
+    workspace,
+    {
+      ...faults,
+      outage:
+        resource === null
+          ? null
+          : {
+              resource,
+              start: faults.outage?.start ?? 0,
+              end: faults.outage?.end ?? 300,
+            },
+    },
+    resource === null
+      ? rehearsalText().outageRemoved
+      : rehearsalText().outageApplied(outageResourceName(resource)),
+  );
+}
+
+function outageTime(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  edge: "start" | "end",
+  event: React.FocusEvent<HTMLInputElement>,
+): void {
+  const outage = faults.outage;
+  const value = wholeSeconds(event.currentTarget.value);
+  if (outage === null || value === outage[edge]) return;
+  if (value === null) {
+    workspace.notify(rehearsalText().wholeSeconds);
+    return;
+  }
+  editFaults(
+    workspace,
+    { ...faults, outage: { ...outage, [edge]: value } },
+    rehearsalText().outageWindow,
+  );
+}
+
+function failureTask(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  value: string | null,
+): void {
+  if (value === null) return;
+  const bakeryTaskId = handlingChoice(value);
+  editFaults(
+    workspace,
+    {
+      ...faults,
+      failure:
+        bakeryTaskId === null
+          ? null
+          : {
+              bakeryTaskId,
+              afterSeconds: faults.failure?.afterSeconds ?? 10,
+            },
+    },
+    bakeryTaskId === null
+      ? rehearsalText().failureRemoved
+      : rehearsalText().failureInjected,
+  );
+}
+
+function failureAfter(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  event: React.FocusEvent<HTMLInputElement>,
+): void {
+  const failure = faults.failure;
+  const value = wholeSeconds(event.currentTarget.value);
+  if (failure === null || value === failure.afterSeconds) return;
+  if (value === null) {
+    workspace.notify(rehearsalText().wholeSeconds);
+    return;
+  }
+  editFaults(
+    workspace,
+    { ...faults, failure: { ...failure, afterSeconds: value } },
+    rehearsalText().failureTime,
+  );
+}
+
+function recoveryTask(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  bakeryTaskId: string | null,
+): void {
+  if (bakeryTaskId === null) return;
+  editFaults(
+    workspace,
+    {
+      ...faults,
+      recovery:
+        bakeryTaskId === ""
+          ? null
+          : { bakeryTaskId, seconds: faults.recovery?.seconds ?? 120 },
+    },
+    bakeryTaskId === ""
+      ? rehearsalText().recoveryRemoved
+      : rehearsalText().recoveryAssumed,
+  );
+}
+
+function recoverySeconds(
+  workspace: ProductionWorkspace,
+  faults: RunFaults,
+  event: React.FocusEvent<HTMLInputElement>,
+): void {
+  const recovery = faults.recovery;
+  const value = wholeSeconds(event.currentTarget.value);
+  if (recovery === null || value === recovery.seconds) return;
+  if (value === null) {
+    workspace.notify(rehearsalText().wholeSeconds);
+    return;
+  }
+  editFaults(
+    workspace,
+    { ...faults, recovery: { ...recovery, seconds: value } },
+    rehearsalText().recoveryDuration,
+  );
+}
+
+function rehearsalFaults(
+  workspace: ProductionWorkspace,
+  data: Ready,
+  roots: readonly ProductionWorkcell[],
+  steps: readonly (ProductionWorkcell | PlannedProductionWorkcell)[],
+): React.ReactNode {
+  const faults = data.plan.faults;
+  const resources: OutageResource[] = [];
+  for (let worker = 1; worker <= data.plan.settings.workerCount; worker++)
+    resources.push(`human-${worker}`);
+  resources.push(...OUTAGE_WORKCELL_RESOURCES);
+  const choices = productionChoices();
+  const text = rehearsalText();
+  const outages = [choices.noOutage, ...resources.map(resourceChoice)];
+  const handling: SelectChoice[] = [choices.noFailure];
+  const recoverable: SelectChoice[] = [choices.keepHolds];
+  for (const root of roots) {
+    const phases: ("stage" | "clear" | "transfer")[] = ["stage", "clear"];
+    if (steps.some(isHumanTransferStep.bind(null, root.batchId)))
+      phases.push("transfer");
+    for (const phase of phases) {
+      const id = handlingTaskId(root.batchId, root.tray, phase);
+      const label = text.trayPhase(root.batchId, text.phase[phase]);
+      handling.push({ value: id, label });
+      recoverable.push({ value: id, label });
+    }
+    for (const step of steps.filter(sameTray.bind(null, root)).sort(byStep))
+      recoverable.push({
+        value: step.id,
+        label: text.trayStep(step.batchId, step.step, stepDisplayName(step)),
+      });
+  }
+  return (
+    <fieldset className="production-assignment production-faults">
+      <legend>{text.faults}</legend>
+      <p>{text.faultsNote}</p>
+      <label>
+        {text.unavailableResource}
+        <Select.Root
+          items={outages}
+          value={faults.outage?.resource ?? ""}
+          disabled={locked(workspace)}
+          onValueChange={outageResource.bind(null, workspace, faults)}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup>{outages.map(renderItem)}</Select.Popup>
+        </Select.Root>
+      </label>
+      {faults.outage !== null && (
+        <>
+          <label key={`start-${faults.outage.start}`}>
+            {text.unavailableFrom}
             <input
-              name="massKg"
               type="number"
               min="0"
-              max="4"
-              step="any"
-              required
-              defaultValue={load.massKg}
-            />
-          </label>
-          <label>
-            {shared.forwardOffset}
-            <input
-              name="forwardMm"
-              type="number"
-              min="-100"
-              max="100"
               step="1"
-              required
-              defaultValue={load.forwardMm}
+              defaultValue={faults.outage.start}
+              disabled={locked(workspace)}
+              onBlur={outageTime.bind(null, workspace, faults, "start")}
             />
           </label>
-          <label>
-            {shared.lateralOffset}
+          <label key={`end-${faults.outage.end}`}>
+            {text.availableAgain}
             <input
-              name="lateralMm"
               type="number"
-              min="-60"
-              max="60"
+              min="1"
               step="1"
-              required
-              defaultValue={load.lateralMm}
+              defaultValue={faults.outage.end}
+              disabled={locked(workspace)}
+              onBlur={outageTime.bind(null, workspace, faults, "end")}
             />
           </label>
-          <p>{text.massNote}</p>
-          <p>{text.loadNote}</p>
-          <button type="submit">{text.applyIngredients(root.batchId)}</button>
-        </fieldset>
-      </form>
-    );
-  },
+        </>
+      )}
+      <label>
+        {text.injectedFailure}
+        <Select.Root
+          items={handling}
+          value={faults.failure?.bakeryTaskId ?? ""}
+          disabled={locked(workspace)}
+          onValueChange={failureTask.bind(null, workspace, faults)}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup>{handling.map(renderItem)}</Select.Popup>
+        </Select.Root>
+      </label>
+      {faults.failure !== null && (
+        <label key={`after-${faults.failure.afterSeconds}`}>
+          {text.failAfter}
+          <input
+            type="number"
+            min="1"
+            step="1"
+            defaultValue={faults.failure.afterSeconds}
+            disabled={locked(workspace)}
+            onBlur={failureAfter.bind(null, workspace, faults)}
+          />
+        </label>
+      )}
+      <label>
+        {text.assumedRecovery}
+        <Select.Root
+          items={recoverable}
+          value={faults.recovery?.bakeryTaskId ?? ""}
+          disabled={locked(workspace)}
+          onValueChange={recoveryTask.bind(null, workspace, faults)}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup>{recoverable.map(renderItem)}</Select.Popup>
+        </Select.Root>
+      </label>
+      {faults.recovery !== null && (
+        <label key={`recovery-${faults.recovery.seconds}`}>
+          {text.recoverySeconds}
+          <input
+            type="number"
+            min="1"
+            step="1"
+            defaultValue={faults.recovery.seconds}
+            disabled={locked(workspace)}
+            onBlur={recoverySeconds.bind(null, workspace, faults)}
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        disabled={locked(workspace) || faults === NO_FAULTS}
+        onClick={editFaults.bind(
+          null,
+          workspace,
+          NO_FAULTS,
+          text.faultsCleared,
+        )}
+      >
+        {text.clearFaults}
+      </button>
+    </fieldset>
+  );
+}
 
-  rehearsalWorker(
-    this: ProductionWorkspace,
-    batchId: string,
-    value: string | null,
-  ): void {
-    if (value === null) return;
-    void this.editRehearsal({
-      kind: "worker",
-      batchId,
-      workerId: `human-${Number(value)}`,
-    });
-  },
+function pinBaseline(workspace: ProductionWorkspace, run: Run): void {
+  workspace.props.authored({
+    kind: "productionBaselineChanged",
+    action: "pin",
+    source: run,
+    baseline: workspace.props.session.baseline,
+  });
+}
 
-  rehearsalCell(
-    this: ProductionWorkspace,
-    batchId: string,
-    value: string | null,
-  ): void {
-    if (value === null) return;
-    const cellId = parseCellId(value);
-    if (cellId !== null)
-      void this.reviewRehearsalChange({
-        kind: "set_cell",
-        batchId,
-        cellId,
-      });
-  },
+function clearBaseline(workspace: ProductionWorkspace, run: Run): void {
+  workspace.props.authored({
+    kind: "productionBaselineChanged",
+    action: "clear",
+    source: run,
+    baseline: workspace.props.session.baseline,
+  });
+}
 
-  rehearsalStart(
-    this: ProductionWorkspace,
-    operation: ProductionWorkcell | PlannedProductionWorkcell,
-    event: React.FocusEvent<HTMLInputElement>,
-  ): void {
-    const value = Number(event.currentTarget.value);
-    if (value === operation.earliestStartSeconds) return;
-    if (!Number.isInteger(value) || value < 0) {
-      this.notify(rehearsalText().wholeSeconds);
-      return;
-    }
-    void this.editRehearsal({
-      kind: "start",
-      operationId: operation.id,
-      earliestStartSeconds: value,
-    });
-  },
+export function baselineComparison(
+  workspace: ProductionWorkspace,
+  data: Ready,
+): React.ReactNode {
+  const run = workspace.props.session.preview?.run ?? data.run;
+  const baseline = workspace.props.session.baseline;
+  const current = summarizeRun(run);
+  const unit =
+    workspace.props.session.procedure === "rehearsal" ? "tray" : "batch";
+  const text = rehearsalText();
+  return (
+    <section className="production-baseline" aria-label={text.baseline}>
+      <h4>{text.baselineHeading}</h4>
+      <p>{text.baselineNote}</p>
+      <button type="button" onClick={pinBaseline.bind(null, workspace, run)}>
+        {text.pin}
+      </button>
+      {baseline !== null && (
+        <>
+          <button
+            type="button"
+            onClick={clearBaseline.bind(null, workspace, run)}
+          >
+            {text.clearBaseline}
+          </button>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{text.measure}</th>
+                <th scope="col">{text.baselineColumn}</th>
+                <th scope="col">{text.current}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">{text.runEnd}</th>
+                <td>{runEnd(baseline)}</td>
+                <td>{runEnd(current)}</td>
+              </tr>
+              <tr>
+                <th scope="row">{text.completedTasks}</th>
+                <td>{baseline.completed}</td>
+                <td>{current.completed}</td>
+              </tr>
+              <tr>
+                <th scope="row">{text.unfinished[unit]}</th>
+                <td>{baseline.unfinished}</td>
+                <td>{current.unfinished}</td>
+              </tr>
+              <tr>
+                <th scope="row">{text.failedTasks}</th>
+                <td>{baseline.failed}</td>
+                <td>{current.failed}</td>
+              </tr>
+              <tr>
+                <th scope="row">{text.totalWaiting}</th>
+                <td>{duration(baseline.waiting)}</td>
+                <td>{duration(current.waiting)}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p role="status">{compareRuns(baseline, current, unit)}</p>
+          <p>{text.waitingNote[unit]}</p>
+        </>
+      )}
+    </section>
+  );
+}
 
-  rehearsalPrerequisite(
-    this: ProductionWorkspace,
-    tray: ProductionWorkcell,
-    id: string,
-    event: React.ChangeEvent<HTMLInputElement>,
-  ): void {
-    const dependsOn = event.currentTarget.checked
-      ? [...tray.dependsOn, id]
-      : tray.dependsOn.filter(otherId.bind(null, id));
-    void this.editRehearsal({
-      kind: "prerequisites",
-      batchId: tray.batchId,
-      dependsOn,
-    });
-  },
-
-  resetRehearsalTray(this: ProductionWorkspace, batchId: string): void {
-    void this.reviewRehearsalChange({ kind: "clear_results", batchId });
-  },
-
-  removeRehearsalTray(this: ProductionWorkspace, batchId: string): void {
-    void this.reviewRehearsalChange({ kind: "remove_tray", batchId });
-  },
-
-  async reviewRehearsalChange(
-    this: ProductionWorkspace,
-    change: BakeryRehearsalChange,
-  ): Promise<void> {
-    const data = this.props.session.data;
-    if (data.kind !== "ready" || this.locked()) return;
-    const token = this.begin("preparing");
-    try {
-      const result = await prepareRehearsalReview(data.plan, change);
-      if (result.kind === "rejected") this.settleNotice(token, result.message);
-      else
-        this.settle(token, {
-          kind: "rehearsalReviewPrepared",
-          review: result.review,
-        });
-    } catch (error) {
-      this.settleNotice(token, message(error));
-    }
-  },
-
-  resolveRehearsalReview(
-    this: ProductionWorkspace,
-    decision: "apply" | "discard",
-  ): void {
-    const review = rehearsalReview(this.props.session);
-    if (review !== null)
-      this.props.authored({
-        kind: "rehearsalReviewResolved",
-        review,
-        decision,
-      });
-  },
-
-  rehearsalChangeReview(this: ProductionWorkspace): React.ReactNode {
-    const review = rehearsalReview(this.props.session);
-    if (review === null) return null;
-    const text = rehearsalText();
-    return (
-      <section className="workcell-save-review" aria-label={text.changeReview}>
-        <h4>{text.changeReview}</h4>
-        <p>{text.afterApplying(review.edit.notice)}</p>
+function rehearsalTray(
+  workspace: ProductionWorkspace,
+  steps: readonly (ProductionWorkcell | PlannedProductionWorkcell)[],
+  workers: readonly SelectChoice[],
+  count: number,
+  root: ProductionWorkcell,
+): React.ReactNode {
+  const chain = steps.filter(sameTray.bind(null, root)).sort(byStep);
+  const others = steps.filter(otherTray.bind(null, root)).sort(byTrayStep);
+  const text = rehearsalText();
+  const coldCells = productionChoices().coldCells;
+  return (
+    <fieldset key={root.id} className="production-assignment">
+      <legend>
+        {text.trayChain(root.batchId, chain.map(stepDisplayName).join(" → "))}
+      </legend>
+      <label>
+        {text.baker}
+        <Select.Root
+          items={workers}
+          value={String(Number(root.workerId.slice(6)))}
+          disabled={locked(workspace)}
+          onValueChange={rehearsalWorker.bind(null, workspace, root.batchId)}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup>{workers.map(renderItem)}</Select.Popup>
+        </Select.Root>
+      </label>
+      <label>
+        {text.coldCell}
+        <Select.Root
+          items={coldCells}
+          value={root.attempt.input.bindings.cell}
+          disabled={locked(workspace) || !browserRoot(root)}
+          onValueChange={rehearsalCell.bind(null, workspace, root.batchId)}
+        >
+          <Select.Trigger>
+            <Select.Value />
+          </Select.Trigger>
+          <Select.Popup>{coldCells.map(renderItem)}</Select.Popup>
+        </Select.Root>
+      </label>
+      {ingredientEditor(workspace, root)}
+      {supportsHumanCellTransfer(root.attempt.input) && chain.length === 1 && (
+        <button
+          type="button"
+          disabled={locked(workspace)}
+          onClick={reviewRehearsalChange.bind(null, workspace, {
+            kind: "add_human_transfer",
+            batchId: root.batchId,
+          })}
+        >
+          {text.addTransfer(root.batchId)}
+        </button>
+      )}
+      {chain.some(isHumanTransferStep.bind(null, root.batchId)) && (
         <p>
-          {text.resultCounts(
-            review.summary.currentResults,
-            review.summary.proposedResults,
+          {text.transferNote(
+            HUMAN_CELL_TRANSFER.pickupSeconds,
+            HUMAN_CELL_TRANSFER.carrySeconds,
+            HUMAN_CELL_TRANSFER.placementSeconds,
           )}
         </p>
-        <p>{text.applyNote}</p>
-        <button
-          type="button"
-          onClick={this.resolveRehearsalReview.bind(this, "apply")}
-        >
-          {text.applyChange}
-        </button>
-        <button
-          type="button"
-          onClick={this.resolveRehearsalReview.bind(this, "discard")}
-        >
-          {text.discardChange}
-        </button>
-      </section>
-    );
-  },
-
-  locked(this: ProductionWorkspace): boolean {
-    return (
-      productionBusy(this.props.session) ||
-      this.props.session.readOnly.length > 0 ||
-      rehearsalReview(this.props.session) !== null ||
-      runJobActive(this.props.browserJob)
-    );
-  },
-
-  rehearsalAuthor(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const roots = data.plan.operations.filter(isRoot);
-    const steps = [...data.plan.operations, ...data.plan.planned];
-    const workers = workerChoices(data.plan.settings.workerCount);
-    const text = rehearsalText();
-    const shared = PRODUCTION_TEXT[portalLanguage()];
-    const choices = productionChoices();
-    return (
-      <>
-        <div className="production-section-header">
-          <button
-            type="button"
-            className="production-menu-back"
-            onClick={this.goBack.bind(this)}
-          >
-            {shared.back}
-          </button>
-          <h3>{text.trays}</h3>
-        </div>
-        {this.detailsModeTabs("author")}
-        <p aria-label={text.assignments}>
-          {text.cellRobots(
-            cellRobotLabel(data.plan.cellRobots["cold-cell-1"]),
-            cellRobotLabel(data.plan.cellRobots["cold-cell-2"]),
-          )}
-        </p>
-        <p>{text.trayFlow}</p>
-        {this.props.session.readOnly.length > 0 && (
-          <section className="workcell-save-review" aria-label={text.readOnly}>
-            <p>{text.convertedRun}</p>
-            <ul>{this.props.session.readOnly.map(reason)}</ul>
-            <button type="button" onClick={this.startFromConversion.bind(this)}>
-              {text.startNew}
-            </button>
-          </section>
-        )}
-        <div className="production-rehearsal-preset">
-          <label>
-            {shared.startFrom}
-            <Select.Root
-              items={choices.presets}
-              value={this.state.preset}
-              onValueChange={this.choosePreset.bind(this)}
-            >
-              <Select.Trigger>
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup>{choices.presets.map(renderItem)}</Select.Popup>
-            </Select.Root>
-          </label>
-          <button
-            type="button"
-            disabled={this.locked()}
-            onClick={this.startPreset.bind(this)}
-          >
-            {shared.replaceWithPreset}
-          </button>
-        </div>
-        {this.rehearsalChangeReview()}
-        <div className="production-rehearsal-add">
-          <label>
-            {text.racking}
-            <Select.Root
-              items={choices.rackCases}
-              value={this.state.rackCase}
-              onValueChange={this.rackCase.bind(this)}
-            >
-              <Select.Trigger>
-                <Select.Value />
-              </Select.Trigger>
-              <Select.Popup>{choices.rackCases.map(renderItem)}</Select.Popup>
-            </Select.Root>
-          </label>
-          <button
-            type="button"
-            disabled={this.locked()}
-            onClick={this.addRehearsalChain.bind(this)}
-          >
-            {text.addChain}
-          </button>
-        </div>
-        {roots.map(this.rehearsalTray.bind(this, steps, workers, roots.length))}
-        {this.trayLayout(data)}
-        {this.rehearsalFaults(data, roots, steps)}
-        {this.baselineComparison(data)}
-      </>
-    );
-  },
-
-  // A rack translation moves one table-to-rack tray's first request.
-  trayLayout(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const tray = layoutTray(data.plan, selectedTray(this.props.session));
-    // A rack layout review waits while another review is open.
-    if (tray === null || this.locked() || reviewBlocks(this.props.session))
-      return null;
-    const layout = layoutReview(this.props.session);
-    return (
-      <RackLayoutEditor
-        attempt={tray.attempt}
-        review={
-          layout?.operationId === tray.id ? layout.review : { kind: "none" }
+      )}
+      {chain.map(rehearsalStep.bind(null, workspace))}
+      {others.length > 0 && (
+        <>
+          <h4>{text.prerequisites(root.dependsOn.length)}</h4>
+          {others.map(rehearsalChoice.bind(null, workspace, root))}
+        </>
+      )}
+      <button
+        type="button"
+        disabled={
+          locked(workspace) || !browserRoot(root) || !chain.some(hasResult)
         }
-        actions={{
-          previewRackLayout: this.previewTrayLayout.bind(this, tray),
-          prepareRackLayout: this.prepareTrayLayout.bind(this, tray),
-          discardRackLayout: this.discardTrayLayout.bind(this),
-          applyRackLayout: this.applyTrayLayout.bind(this, tray),
-        }}
-        tray={PRODUCTION_TEXT[portalLanguage()].tray(tray.batchId)}
+        onClick={resetRehearsalTray.bind(null, workspace, root.batchId)}
+      >
+        {text.clearResults(root.batchId)}
+      </button>
+      <button
+        type="button"
+        disabled={locked(workspace) || count === 1}
+        onClick={removeRehearsalTray.bind(null, workspace, root.batchId)}
+      >
+        {text.removeTray(root.batchId)}
+      </button>
+    </fieldset>
+  );
+}
+
+function rehearsalStep(
+  workspace: ProductionWorkspace,
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+): React.ReactNode {
+  return (
+    <label key={`${operation.id}-${operation.earliestStartSeconds}`}>
+      {operation.step === 1
+        ? rehearsalText().earliestStaging
+        : rehearsalText().stepStart(operation.step, stepDisplayName(operation))}
+      <input
+        type="number"
+        min="0"
+        step="1"
+        defaultValue={operation.earliestStartSeconds}
+        disabled={locked(workspace)}
+        onBlur={rehearsalStart.bind(null, workspace, operation)}
       />
-    );
-  },
+    </label>
+  );
+}
 
-  previewTrayLayout(
-    this: ProductionWorkspace,
-    tray: ProductionWorkcell,
-    xMm: number,
-    yMm: number,
-  ): void {
-    openLayoutReview(
-      this,
-      tray.id,
-      evaluateRackLayout(tray.attempt, 0, xMm, yMm),
-    );
-  },
-
-  async prepareTrayLayout(
-    this: ProductionWorkspace,
-    tray: ProductionWorkcell,
-    xMm: number,
-    yMm: number,
-  ): Promise<void> {
-    const draft = evaluateRackLayout(tray.attempt, 0, xMm, yMm);
-    if (draft.kind === "invalid") {
-      openLayoutReview(this, tray.id, draft);
-      return;
-    }
-    try {
-      const proposal = await prepareRackLayout(draft);
-      const data = this.props.session.data;
-      if (
-        !this.mounted ||
-        data.kind !== "ready" ||
-        !data.plan.operations.includes(tray)
-      )
-        return;
-      openLayoutReview(this, tray.id, { kind: "prepared", proposal });
-    } catch (error) {
-      if (this.mounted) this.notify(message(error));
-    }
-  },
-
-  discardTrayLayout(this: ProductionWorkspace): void {
-    this.props.authored({ kind: "productionReviewClosed", kinds: ["layout"] });
-  },
-
-  applyTrayLayout(
-    this: ProductionWorkspace,
-    tray: ProductionWorkcell,
-    proposal: RackLayoutProposal,
-  ): void {
-    if (
-      proposal.kind === "blocked" ||
-      proposal.previous !== tray.attempt ||
-      rackPlacementFit(proposal.layout).kind === "blocked"
-    ) {
-      this.notify(rehearsalText().stale);
-      return;
-    }
-    void this.editRehearsal({
-      kind: "layout",
-      batchId: tray.batchId,
-      input: proposal.input,
-    });
-  },
-
-  editFaults(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    notice: string,
-  ): void {
-    void this.editRehearsal({ kind: "faults", faults }, notice);
-  },
-
-  outageResource(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    value: string | null,
-  ): void {
-    if (value === null) return;
-    const resource = outageChoice(value);
-    this.editFaults(
-      {
-        ...faults,
-        outage:
-          resource === null
-            ? null
-            : {
-                resource,
-                start: faults.outage?.start ?? 0,
-                end: faults.outage?.end ?? 300,
-              },
-      },
-      resource === null
-        ? rehearsalText().outageRemoved
-        : rehearsalText().outageApplied(outageResourceName(resource)),
-    );
-  },
-
-  outageTime(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    edge: "start" | "end",
-    event: React.FocusEvent<HTMLInputElement>,
-  ): void {
-    const outage = faults.outage;
-    const value = wholeSeconds(event.currentTarget.value);
-    if (outage === null || value === outage[edge]) return;
-    if (value === null) {
-      this.notify(rehearsalText().wholeSeconds);
-      return;
-    }
-    this.editFaults(
-      { ...faults, outage: { ...outage, [edge]: value } },
-      rehearsalText().outageWindow,
-    );
-  },
-
-  failureTask(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    value: string | null,
-  ): void {
-    if (value === null) return;
-    const bakeryTaskId = handlingChoice(value);
-    this.editFaults(
-      {
-        ...faults,
-        failure:
-          bakeryTaskId === null
-            ? null
-            : {
-                bakeryTaskId,
-                afterSeconds: faults.failure?.afterSeconds ?? 10,
-              },
-      },
-      bakeryTaskId === null
-        ? rehearsalText().failureRemoved
-        : rehearsalText().failureInjected,
-    );
-  },
-
-  failureAfter(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    event: React.FocusEvent<HTMLInputElement>,
-  ): void {
-    const failure = faults.failure;
-    const value = wholeSeconds(event.currentTarget.value);
-    if (failure === null || value === failure.afterSeconds) return;
-    if (value === null) {
-      this.notify(rehearsalText().wholeSeconds);
-      return;
-    }
-    this.editFaults(
-      { ...faults, failure: { ...failure, afterSeconds: value } },
-      rehearsalText().failureTime,
-    );
-  },
-
-  recoveryTask(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    bakeryTaskId: string | null,
-  ): void {
-    if (bakeryTaskId === null) return;
-    this.editFaults(
-      {
-        ...faults,
-        recovery:
-          bakeryTaskId === ""
-            ? null
-            : { bakeryTaskId, seconds: faults.recovery?.seconds ?? 120 },
-      },
-      bakeryTaskId === ""
-        ? rehearsalText().recoveryRemoved
-        : rehearsalText().recoveryAssumed,
-    );
-  },
-
-  recoverySeconds(
-    this: ProductionWorkspace,
-    faults: RunFaults,
-    event: React.FocusEvent<HTMLInputElement>,
-  ): void {
-    const recovery = faults.recovery;
-    const value = wholeSeconds(event.currentTarget.value);
-    if (recovery === null || value === recovery.seconds) return;
-    if (value === null) {
-      this.notify(rehearsalText().wholeSeconds);
-      return;
-    }
-    this.editFaults(
-      { ...faults, recovery: { ...recovery, seconds: value } },
-      rehearsalText().recoveryDuration,
-    );
-  },
-
-  rehearsalFaults(
-    this: ProductionWorkspace,
-    data: Ready,
-    roots: readonly ProductionWorkcell[],
-    steps: readonly (ProductionWorkcell | PlannedProductionWorkcell)[],
-  ): React.ReactNode {
-    const faults = data.plan.faults;
-    const resources: OutageResource[] = [];
-    for (let worker = 1; worker <= data.plan.settings.workerCount; worker++)
-      resources.push(`human-${worker}`);
-    resources.push(...OUTAGE_WORKCELL_RESOURCES);
-    const choices = productionChoices();
-    const text = rehearsalText();
-    const outages = [choices.noOutage, ...resources.map(resourceChoice)];
-    const handling: SelectChoice[] = [choices.noFailure];
-    const recoverable: SelectChoice[] = [choices.keepHolds];
-    for (const root of roots) {
-      const phases: ("stage" | "clear" | "transfer")[] = ["stage", "clear"];
-      if (steps.some(isHumanTransferStep.bind(null, root.batchId)))
-        phases.push("transfer");
-      for (const phase of phases) {
-        const id = handlingTaskId(root.batchId, root.tray, phase);
-        const label = text.trayPhase(root.batchId, text.phase[phase]);
-        handling.push({ value: id, label });
-        recoverable.push({ value: id, label });
-      }
-      for (const step of steps.filter(sameTray.bind(null, root)).sort(byStep))
-        recoverable.push({
-          value: step.id,
-          label: text.trayStep(step.batchId, step.step, stepDisplayName(step)),
-        });
-    }
-    return (
-      <fieldset className="production-assignment production-faults">
-        <legend>{text.faults}</legend>
-        <p>{text.faultsNote}</p>
-        <label>
-          {text.unavailableResource}
-          <Select.Root
-            items={outages}
-            value={faults.outage?.resource ?? ""}
-            disabled={this.locked()}
-            onValueChange={this.outageResource.bind(this, faults)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>{outages.map(renderItem)}</Select.Popup>
-          </Select.Root>
-        </label>
-        {faults.outage !== null && (
-          <>
-            <label key={`start-${faults.outage.start}`}>
-              {text.unavailableFrom}
-              <input
-                type="number"
-                min="0"
-                step="1"
-                defaultValue={faults.outage.start}
-                disabled={this.locked()}
-                onBlur={this.outageTime.bind(this, faults, "start")}
-              />
-            </label>
-            <label key={`end-${faults.outage.end}`}>
-              {text.availableAgain}
-              <input
-                type="number"
-                min="1"
-                step="1"
-                defaultValue={faults.outage.end}
-                disabled={this.locked()}
-                onBlur={this.outageTime.bind(this, faults, "end")}
-              />
-            </label>
-          </>
+function rehearsalChoice(
+  workspace: ProductionWorkspace,
+  tray: ProductionWorkcell,
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+): React.ReactNode {
+  return (
+    <label key={operation.id}>
+      <input
+        type="checkbox"
+        checked={tray.dependsOn.includes(operation.id)}
+        disabled={locked(workspace)}
+        onChange={rehearsalPrerequisite.bind(
+          null,
+          workspace,
+          tray,
+          operation.id,
         )}
-        <label>
-          {text.injectedFailure}
-          <Select.Root
-            items={handling}
-            value={faults.failure?.bakeryTaskId ?? ""}
-            disabled={this.locked()}
-            onValueChange={this.failureTask.bind(this, faults)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>{handling.map(renderItem)}</Select.Popup>
-          </Select.Root>
-        </label>
-        {faults.failure !== null && (
-          <label key={`after-${faults.failure.afterSeconds}`}>
-            {text.failAfter}
-            <input
-              type="number"
-              min="1"
-              step="1"
-              defaultValue={faults.failure.afterSeconds}
-              disabled={this.locked()}
-              onBlur={this.failureAfter.bind(this, faults)}
-            />
-          </label>
-        )}
-        <label>
-          {text.assumedRecovery}
-          <Select.Root
-            items={recoverable}
-            value={faults.recovery?.bakeryTaskId ?? ""}
-            disabled={this.locked()}
-            onValueChange={this.recoveryTask.bind(this, faults)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>{recoverable.map(renderItem)}</Select.Popup>
-          </Select.Root>
-        </label>
-        {faults.recovery !== null && (
-          <label key={`recovery-${faults.recovery.seconds}`}>
-            {text.recoverySeconds}
-            <input
-              type="number"
-              min="1"
-              step="1"
-              defaultValue={faults.recovery.seconds}
-              disabled={this.locked()}
-              onBlur={this.recoverySeconds.bind(this, faults)}
-            />
-          </label>
-        )}
-        <button
-          type="button"
-          disabled={this.locked() || faults === NO_FAULTS}
-          onClick={this.editFaults.bind(this, NO_FAULTS, text.faultsCleared)}
-        >
-          {text.clearFaults}
-        </button>
-      </fieldset>
-    );
-  },
-
-  pinBaseline(this: ProductionWorkspace, run: Run): void {
-    this.props.authored({
-      kind: "productionBaselineChanged",
-      action: "pin",
-      source: run,
-      baseline: this.props.session.baseline,
-    });
-  },
-
-  clearBaseline(this: ProductionWorkspace, run: Run): void {
-    this.props.authored({
-      kind: "productionBaselineChanged",
-      action: "clear",
-      source: run,
-      baseline: this.props.session.baseline,
-    });
-  },
-
-  baselineComparison(this: ProductionWorkspace, data: Ready): React.ReactNode {
-    const run = this.props.session.preview?.run ?? data.run;
-    const baseline = this.props.session.baseline;
-    const current = summarizeRun(run);
-    const unit =
-      this.props.session.procedure === "rehearsal" ? "tray" : "batch";
-    const text = rehearsalText();
-    return (
-      <section className="production-baseline" aria-label={text.baseline}>
-        <h4>{text.baselineHeading}</h4>
-        <p>{text.baselineNote}</p>
-        <button type="button" onClick={this.pinBaseline.bind(this, run)}>
-          {text.pin}
-        </button>
-        {baseline !== null && (
-          <>
-            <button type="button" onClick={this.clearBaseline.bind(this, run)}>
-              {text.clearBaseline}
-            </button>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{text.measure}</th>
-                  <th scope="col">{text.baselineColumn}</th>
-                  <th scope="col">{text.current}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">{text.runEnd}</th>
-                  <td>{runEnd(baseline)}</td>
-                  <td>{runEnd(current)}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{text.completedTasks}</th>
-                  <td>{baseline.completed}</td>
-                  <td>{current.completed}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{text.unfinished[unit]}</th>
-                  <td>{baseline.unfinished}</td>
-                  <td>{current.unfinished}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{text.failedTasks}</th>
-                  <td>{baseline.failed}</td>
-                  <td>{current.failed}</td>
-                </tr>
-                <tr>
-                  <th scope="row">{text.totalWaiting}</th>
-                  <td>{duration(baseline.waiting)}</td>
-                  <td>{duration(current.waiting)}</td>
-                </tr>
-              </tbody>
-            </table>
-            <p role="status">{compareRuns(baseline, current, unit)}</p>
-            <p>{text.waitingNote[unit]}</p>
-          </>
-        )}
-      </section>
-    );
-  },
-
-  rehearsalTray(
-    this: ProductionWorkspace,
-    steps: readonly (ProductionWorkcell | PlannedProductionWorkcell)[],
-    workers: readonly SelectChoice[],
-    count: number,
-    root: ProductionWorkcell,
-  ): React.ReactNode {
-    const chain = steps.filter(sameTray.bind(null, root)).sort(byStep);
-    const others = steps.filter(otherTray.bind(null, root)).sort(byTrayStep);
-    const text = rehearsalText();
-    const coldCells = productionChoices().coldCells;
-    return (
-      <fieldset key={root.id} className="production-assignment">
-        <legend>
-          {text.trayChain(root.batchId, chain.map(stepDisplayName).join(" → "))}
-        </legend>
-        <label>
-          {text.baker}
-          <Select.Root
-            items={workers}
-            value={String(Number(root.workerId.slice(6)))}
-            disabled={this.locked()}
-            onValueChange={this.rehearsalWorker.bind(this, root.batchId)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>{workers.map(renderItem)}</Select.Popup>
-          </Select.Root>
-        </label>
-        <label>
-          {text.coldCell}
-          <Select.Root
-            items={coldCells}
-            value={root.attempt.input.bindings.cell}
-            disabled={this.locked() || !browserRoot(root)}
-            onValueChange={this.rehearsalCell.bind(this, root.batchId)}
-          >
-            <Select.Trigger>
-              <Select.Value />
-            </Select.Trigger>
-            <Select.Popup>{coldCells.map(renderItem)}</Select.Popup>
-          </Select.Root>
-        </label>
-        {this.ingredientEditor(root)}
-        {supportsHumanCellTransfer(root.attempt.input) &&
-          chain.length === 1 && (
-            <button
-              type="button"
-              disabled={this.locked()}
-              onClick={this.reviewRehearsalChange.bind(this, {
-                kind: "add_human_transfer",
-                batchId: root.batchId,
-              })}
-            >
-              {text.addTransfer(root.batchId)}
-            </button>
-          )}
-        {chain.some(isHumanTransferStep.bind(null, root.batchId)) && (
-          <p>
-            {text.transferNote(
-              HUMAN_CELL_TRANSFER.pickupSeconds,
-              HUMAN_CELL_TRANSFER.carrySeconds,
-              HUMAN_CELL_TRANSFER.placementSeconds,
-            )}
-          </p>
-        )}
-        {chain.map(this.rehearsalStep.bind(this))}
-        {others.length > 0 && (
-          <>
-            <h4>{text.prerequisites(root.dependsOn.length)}</h4>
-            {others.map(this.rehearsalChoice.bind(this, root))}
-          </>
-        )}
-        <button
-          type="button"
-          disabled={
-            this.locked() || !browserRoot(root) || !chain.some(hasResult)
-          }
-          onClick={this.resetRehearsalTray.bind(this, root.batchId)}
-        >
-          {text.clearResults(root.batchId)}
-        </button>
-        <button
-          type="button"
-          disabled={this.locked() || count === 1}
-          onClick={this.removeRehearsalTray.bind(this, root.batchId)}
-        >
-          {text.removeTray(root.batchId)}
-        </button>
-      </fieldset>
-    );
-  },
-
-  rehearsalStep(
-    this: ProductionWorkspace,
-    operation: ProductionWorkcell | PlannedProductionWorkcell,
-  ): React.ReactNode {
-    return (
-      <label key={`${operation.id}-${operation.earliestStartSeconds}`}>
-        {operation.step === 1
-          ? rehearsalText().earliestStaging
-          : rehearsalText().stepStart(
-              operation.step,
-              stepDisplayName(operation),
-            )}
-        <input
-          type="number"
-          min="0"
-          step="1"
-          defaultValue={operation.earliestStartSeconds}
-          disabled={this.locked()}
-          onBlur={this.rehearsalStart.bind(this, operation)}
-        />
-      </label>
-    );
-  },
-
-  rehearsalChoice(
-    this: ProductionWorkspace,
-    tray: ProductionWorkcell,
-    operation: ProductionWorkcell | PlannedProductionWorkcell,
-  ): React.ReactNode {
-    return (
-      <label key={operation.id}>
-        <input
-          type="checkbox"
-          checked={tray.dependsOn.includes(operation.id)}
-          disabled={this.locked()}
-          onChange={this.rehearsalPrerequisite.bind(this, tray, operation.id)}
-        />
-        {rehearsalText().prerequisite(
-          operation.batchId,
-          operation.step,
-          stepDisplayName(operation),
-        )}
-      </label>
-    );
-  },
-};
+      />
+      {rehearsalText().prerequisite(
+        operation.batchId,
+        operation.step,
+        stepDisplayName(operation),
+      )}
+    </label>
+  );
+}

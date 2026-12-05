@@ -3,6 +3,9 @@ import {
   productionBusy,
   type ProductionActivityKind,
 } from "./production-activity";
+import * as RehearsalAuthoring from "./production-rehearsal-authoring";
+import * as RecipeFiles from "./production-recipe-files";
+import * as SurfaceViews from "./production-surface-views";
 import type { RecipeView, SimulatorPageAction } from "./page-view";
 import { runJobActive } from "../production-run/run-job";
 import { simulatorNotices } from "./simulator-notices";
@@ -109,13 +112,7 @@ import {
   nativeTaskFor,
   productionReplacementLabel,
 } from "./production-workspace-queries";
-import {
-  productionDefinitionFiles,
-  productionRecipeViews,
-} from "./production-recipe-files";
-import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
-import { productionSurfaceViews } from "./production-surface-views";
-import { productionAuthorViews } from "./production-author-views";
+
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
@@ -364,7 +361,7 @@ export class ProductionWorkspace extends React.Component<
       return;
     this.definitionRequested = true;
     void (this.props.session.procedure === "rehearsal"
-      ? this.prepareRehearsal("two-trays")
+      ? RehearsalAuthoring.prepareRehearsal(this, "two-trays")
       : this.prepare());
   }
   componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
@@ -1019,290 +1016,6 @@ export class ProductionWorkspace extends React.Component<
       this.settleNotice(token, message(error));
     }
   }
-  showRecipe(...args: Parameters<typeof productionRecipeViews.showRecipe>) {
-    return productionRecipeViews.showRecipe.apply(this, args);
-  }
-  showOven(...args: Parameters<typeof productionRecipeViews.showOven>) {
-    return productionRecipeViews.showOven.apply(this, args);
-  }
-  openSharedProduction(
-    ...args: Parameters<typeof productionRecipeViews.openSharedProduction>
-  ) {
-    return productionRecipeViews.openSharedProduction.apply(this, args);
-  }
-  private closeRecipe(
-    ...args: Parameters<typeof productionRecipeViews.closeRecipe>
-  ) {
-    return productionRecipeViews.closeRecipe.apply(this, args);
-  }
-  showProduction(
-    ...args: Parameters<typeof productionRecipeViews.showProduction>
-  ) {
-    return productionRecipeViews.showProduction.apply(this, args);
-  }
-  private applyCafeShiftToSchedule(
-    ...args: Parameters<typeof productionRecipeViews.applyCafeShiftToSchedule>
-  ) {
-    return productionRecipeViews.applyCafeShiftToSchedule.apply(this, args);
-  }
-  private applyFinancierBatterToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierBatterToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierBatterToSchedule.apply(
-      this,
-      args,
-    );
-  }
-  private applyFinancierBakeToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierBakeToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierBakeToSchedule.apply(this, args);
-  }
-  applyHandoffRecoveryPreset(
-    ...args: Parameters<typeof productionRecipeViews.applyHandoffRecoveryPreset>
-  ) {
-    return productionRecipeViews.applyHandoffRecoveryPreset.apply(this, args);
-  }
-  private applyFinancierPackToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierPackToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierPackToSchedule.apply(this, args);
-  }
-  chooseAuthorRoute(
-    ...args: Parameters<typeof productionRecipeViews.chooseAuthorRoute>
-  ) {
-    return productionRecipeViews.chooseAuthorRoute.apply(this, args);
-  }
-  authorRouteChoice(
-    ...args: Parameters<typeof productionRecipeViews.authorRouteChoice>
-  ) {
-    return productionRecipeViews.authorRouteChoice.apply(this, args);
-  }
-  openOvenFile(
-    ...args: Parameters<typeof productionDefinitionFiles.openOvenFile>
-  ) {
-    return productionDefinitionFiles.openOvenFile.apply(this, args);
-  }
-  openDefinition(
-    ...args: Parameters<typeof productionDefinitionFiles.openDefinition>
-  ) {
-    return productionDefinitionFiles.openDefinition.apply(this, args);
-  }
-  saveDefinition(
-    ...args: Parameters<typeof productionDefinitionFiles.saveDefinition>
-  ) {
-    return productionDefinitionFiles.saveDefinition.apply(this, args);
-  }
-  private prepareRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.prepareRehearsal>
-  ) {
-    return productionRehearsalAuthoring.prepareRehearsal.apply(this, args);
-  }
-  choosePreset(
-    ...args: Parameters<typeof productionRehearsalAuthoring.choosePreset>
-  ) {
-    return productionRehearsalAuthoring.choosePreset.apply(this, args);
-  }
-  startPreset(
-    ...args: Parameters<typeof productionRehearsalAuthoring.startPreset>
-  ) {
-    return productionRehearsalAuthoring.startPreset.apply(this, args);
-  }
-  applyRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.applyRehearsal>
-  ) {
-    return productionRehearsalAuthoring.applyRehearsal.apply(this, args);
-  }
-  editRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.editRehearsal>
-  ) {
-    return productionRehearsalAuthoring.editRehearsal.apply(this, args);
-  }
-  addRehearsalChain(
-    ...args: Parameters<typeof productionRehearsalAuthoring.addRehearsalChain>
-  ) {
-    return productionRehearsalAuthoring.addRehearsalChain.apply(this, args);
-  }
-  rackCase(...args: Parameters<typeof productionRehearsalAuthoring.rackCase>) {
-    return productionRehearsalAuthoring.rackCase.apply(this, args);
-  }
-  rehearsalIngredients(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalIngredients
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalIngredients.apply(this, args);
-  }
-  ingredientEditor(
-    ...args: Parameters<typeof productionRehearsalAuthoring.ingredientEditor>
-  ) {
-    return productionRehearsalAuthoring.ingredientEditor.apply(this, args);
-  }
-  rehearsalWorker(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalWorker>
-  ) {
-    return productionRehearsalAuthoring.rehearsalWorker.apply(this, args);
-  }
-  rehearsalCell(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalCell>
-  ) {
-    return productionRehearsalAuthoring.rehearsalCell.apply(this, args);
-  }
-  rehearsalStart(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalStart>
-  ) {
-    return productionRehearsalAuthoring.rehearsalStart.apply(this, args);
-  }
-  rehearsalPrerequisite(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalPrerequisite
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalPrerequisite.apply(this, args);
-  }
-  resetRehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.resetRehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.resetRehearsalTray.apply(this, args);
-  }
-  removeRehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.removeRehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.removeRehearsalTray.apply(this, args);
-  }
-  reviewRehearsalChange(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.reviewRehearsalChange
-    >
-  ) {
-    return productionRehearsalAuthoring.reviewRehearsalChange.apply(this, args);
-  }
-  resolveRehearsalReview(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.resolveRehearsalReview
-    >
-  ) {
-    return productionRehearsalAuthoring.resolveRehearsalReview.apply(
-      this,
-      args,
-    );
-  }
-  rehearsalChangeReview(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalChangeReview
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalChangeReview.apply(this, args);
-  }
-  locked(...args: Parameters<typeof productionRehearsalAuthoring.locked>) {
-    return productionRehearsalAuthoring.locked.apply(this, args);
-  }
-  rehearsalAuthor(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalAuthor>
-  ) {
-    return productionRehearsalAuthoring.rehearsalAuthor.apply(this, args);
-  }
-  trayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.trayLayout>
-  ) {
-    return productionRehearsalAuthoring.trayLayout.apply(this, args);
-  }
-  previewTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.previewTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.previewTrayLayout.apply(this, args);
-  }
-  prepareTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.prepareTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.prepareTrayLayout.apply(this, args);
-  }
-  discardTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.discardTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.discardTrayLayout.apply(this, args);
-  }
-  applyTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.applyTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.applyTrayLayout.apply(this, args);
-  }
-  editFaults(
-    ...args: Parameters<typeof productionRehearsalAuthoring.editFaults>
-  ) {
-    return productionRehearsalAuthoring.editFaults.apply(this, args);
-  }
-  outageResource(
-    ...args: Parameters<typeof productionRehearsalAuthoring.outageResource>
-  ) {
-    return productionRehearsalAuthoring.outageResource.apply(this, args);
-  }
-  outageTime(
-    ...args: Parameters<typeof productionRehearsalAuthoring.outageTime>
-  ) {
-    return productionRehearsalAuthoring.outageTime.apply(this, args);
-  }
-  failureTask(
-    ...args: Parameters<typeof productionRehearsalAuthoring.failureTask>
-  ) {
-    return productionRehearsalAuthoring.failureTask.apply(this, args);
-  }
-  failureAfter(
-    ...args: Parameters<typeof productionRehearsalAuthoring.failureAfter>
-  ) {
-    return productionRehearsalAuthoring.failureAfter.apply(this, args);
-  }
-  recoveryTask(
-    ...args: Parameters<typeof productionRehearsalAuthoring.recoveryTask>
-  ) {
-    return productionRehearsalAuthoring.recoveryTask.apply(this, args);
-  }
-  recoverySeconds(
-    ...args: Parameters<typeof productionRehearsalAuthoring.recoverySeconds>
-  ) {
-    return productionRehearsalAuthoring.recoverySeconds.apply(this, args);
-  }
-  rehearsalFaults(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalFaults>
-  ) {
-    return productionRehearsalAuthoring.rehearsalFaults.apply(this, args);
-  }
-  pinBaseline(
-    ...args: Parameters<typeof productionRehearsalAuthoring.pinBaseline>
-  ) {
-    return productionRehearsalAuthoring.pinBaseline.apply(this, args);
-  }
-  clearBaseline(
-    ...args: Parameters<typeof productionRehearsalAuthoring.clearBaseline>
-  ) {
-    return productionRehearsalAuthoring.clearBaseline.apply(this, args);
-  }
-  baselineComparison(
-    ...args: Parameters<typeof productionRehearsalAuthoring.baselineComparison>
-  ) {
-    return productionRehearsalAuthoring.baselineComparison.apply(this, args);
-  }
-  rehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.rehearsalTray.apply(this, args);
-  }
-  rehearsalStep(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalStep>
-  ) {
-    return productionRehearsalAuthoring.rehearsalStep.apply(this, args);
-  }
-  rehearsalChoice(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalChoice>
-  ) {
-    return productionRehearsalAuthoring.rehearsalChoice.apply(this, args);
-  }
   selectedOperation(): ProductionWorkcell | null {
     if (this.props.session.data.kind !== "ready") return null;
     return (
@@ -1489,7 +1202,7 @@ export class ProductionWorkspace extends React.Component<
     );
   }
   private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
-    const close = this.closeRecipe.bind(this);
+    const close = RecipeFiles.closeRecipe.bind(null, this);
     switch (recipe.kind) {
       case "latte":
         return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
@@ -1504,7 +1217,10 @@ export class ProductionWorkspace extends React.Component<
           <Views.FinancierBatterWorkspace
             recipe={recipe.value}
             close={close}
-            applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
+            applyToSchedule={RecipeFiles.applyFinancierBatterToSchedule.bind(
+              null,
+              this,
+            )}
           />
         );
       case "financierBake":
@@ -1512,7 +1228,10 @@ export class ProductionWorkspace extends React.Component<
           <Views.FinancierBakeWorkspace
             recipe={recipe.value}
             close={close}
-            applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
+            applyToSchedule={RecipeFiles.applyFinancierBakeToSchedule.bind(
+              null,
+              this,
+            )}
           />
         );
       case "financierPack":
@@ -1520,7 +1239,10 @@ export class ProductionWorkspace extends React.Component<
           <Views.FinancierPackWorkspace
             recipe={recipe.value}
             close={close}
-            applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
+            applyToSchedule={RecipeFiles.applyFinancierPackToSchedule.bind(
+              null,
+              this,
+            )}
           />
         );
       case "pastryBench":
@@ -1540,7 +1262,10 @@ export class ProductionWorkspace extends React.Component<
           <Views.CafeShiftWorkspace
             recipe={recipe.value}
             close={close}
-            applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
+            applyToSchedule={RecipeFiles.applyCafeShiftToSchedule.bind(
+              null,
+              this,
+            )}
           />
         );
       case "oven":
@@ -1713,7 +1438,7 @@ export class ProductionWorkspace extends React.Component<
                 className="production-panel-stage"
                 data-direction={this.state.transitionDirection}
               >
-                {this.content(data)}
+                {SurfaceViews.content(this, data)}
               </div>
             )}
           </div>
@@ -1738,11 +1463,11 @@ export class ProductionWorkspace extends React.Component<
                 data-open={timelineOpen}
               >
                 <div className="production-timeline-inner">
-                  {this.timelineDrawer(data)}
+                  {SurfaceViews.timelineDrawer(this, data)}
                 </div>
               </div>
               <div className="production-transport-row">
-                {this.browserExecution(data)}
+                {SurfaceViews.browserExecution(this, data)}
                 <button
                   type="button"
                   className="production-play-button"
@@ -1814,132 +1539,5 @@ export class ProductionWorkspace extends React.Component<
         </div>
       </section>
     );
-  }
-  private timelineDrawer(
-    ...args: Parameters<typeof productionSurfaceViews.timelineDrawer>
-  ) {
-    return productionSurfaceViews.timelineDrawer.apply(this, args);
-  }
-  executing(...args: Parameters<typeof productionSurfaceViews.executing>) {
-    return productionSurfaceViews.executing.apply(this, args);
-  }
-  private browserExecution(
-    ...args: Parameters<typeof productionSurfaceViews.browserExecution>
-  ) {
-    return productionSurfaceViews.browserExecution.apply(this, args);
-  }
-  runInBrowser(
-    ...args: Parameters<typeof productionSurfaceViews.runInBrowser>
-  ) {
-    return productionSurfaceViews.runInBrowser.apply(this, args);
-  }
-  catalogSectionContent(
-    ...args: Parameters<typeof productionSurfaceViews.catalogSectionContent>
-  ) {
-    return productionSurfaceViews.catalogSectionContent.apply(this, args);
-  }
-  catalogMenuList(
-    ...args: Parameters<typeof productionSurfaceViews.catalogMenuList>
-  ) {
-    return productionSurfaceViews.catalogMenuList.apply(this, args);
-  }
-  private content(...args: Parameters<typeof productionSurfaceViews.content>) {
-    return productionSurfaceViews.content.apply(this, args);
-  }
-  hybridBatchChain(
-    ...args: Parameters<typeof productionSurfaceViews.hybridBatchChain>
-  ) {
-    return productionSurfaceViews.hybridBatchChain.apply(this, args);
-  }
-  hybridBatchCard(
-    ...args: Parameters<typeof productionSurfaceViews.hybridBatchCard>
-  ) {
-    return productionSurfaceViews.hybridBatchCard.apply(this, args);
-  }
-  hybridStepChip(
-    ...args: Parameters<typeof productionSurfaceViews.hybridStepChip>
-  ) {
-    return productionSurfaceViews.hybridStepChip.apply(this, args);
-  }
-  nativeCanvasNode(
-    ...args: Parameters<typeof productionSurfaceViews.nativeCanvasNode>
-  ) {
-    return productionSurfaceViews.nativeCanvasNode.apply(this, args);
-  }
-  plannedCanvasNode(
-    ...args: Parameters<typeof productionSurfaceViews.plannedCanvasNode>
-  ) {
-    return productionSurfaceViews.plannedCanvasNode.apply(this, args);
-  }
-  selectManualTask(
-    ...args: Parameters<typeof productionAuthorViews.selectManualTask>
-  ) {
-    return productionAuthorViews.selectManualTask.apply(this, args);
-  }
-  editManualTask(
-    ...args: Parameters<typeof productionAuthorViews.editManualTask>
-  ) {
-    return productionAuthorViews.editManualTask.apply(this, args);
-  }
-  manualWorker(...args: Parameters<typeof productionAuthorViews.manualWorker>) {
-    return productionAuthorViews.manualWorker.apply(this, args);
-  }
-  manualStart(...args: Parameters<typeof productionAuthorViews.manualStart>) {
-    return productionAuthorViews.manualStart.apply(this, args);
-  }
-  manualDependency(
-    ...args: Parameters<typeof productionAuthorViews.manualDependency>
-  ) {
-    return productionAuthorViews.manualDependency.apply(this, args);
-  }
-  manualPredecessor(
-    ...args: Parameters<typeof productionAuthorViews.manualPredecessor>
-  ) {
-    return productionAuthorViews.manualPredecessor.apply(this, args);
-  }
-  manualAuthor(...args: Parameters<typeof productionAuthorViews.manualAuthor>) {
-    return productionAuthorViews.manualAuthor.apply(this, args);
-  }
-  author(...args: Parameters<typeof productionAuthorViews.author>) {
-    return productionAuthorViews.author.apply(this, args);
-  }
-  batchDetail(...args: Parameters<typeof productionAuthorViews.batchDetail>) {
-    return productionAuthorViews.batchDetail.apply(this, args);
-  }
-  task(...args: Parameters<typeof productionAuthorViews.task>) {
-    return productionAuthorViews.task.apply(this, args);
-  }
-  waitSummary(...args: Parameters<typeof productionAuthorViews.waitSummary>) {
-    return productionAuthorViews.waitSummary.apply(this, args);
-  }
-  requestCard(...args: Parameters<typeof productionAuthorViews.requestCard>) {
-    return productionAuthorViews.requestCard.apply(this, args);
-  }
-  hold(...args: Parameters<typeof productionAuthorViews.hold>) {
-    return productionAuthorViews.hold.apply(this, args);
-  }
-  unresolvedWait(
-    ...args: Parameters<typeof productionAuthorViews.unresolvedWait>
-  ) {
-    return productionAuthorViews.unresolvedWait.apply(this, args);
-  }
-  track(...args: Parameters<typeof productionAuthorViews.track>) {
-    return productionAuthorViews.track.apply(this, args);
-  }
-  workerTrack(...args: Parameters<typeof productionAuthorViews.workerTrack>) {
-    return productionAuthorViews.workerTrack.apply(this, args);
-  }
-  detailsModeTabs(
-    ...args: Parameters<typeof productionAuthorViews.detailsModeTabs>
-  ) {
-    return productionAuthorViews.detailsModeTabs.apply(this, args);
-  }
-  details(...args: Parameters<typeof productionAuthorViews.details>) {
-    return productionAuthorViews.details.apply(this, args);
-  }
-  materialDetails(
-    ...args: Parameters<typeof productionAuthorViews.materialDetails>
-  ) {
-    return productionAuthorViews.materialDetails.apply(this, args);
   }
 }
