@@ -32,6 +32,8 @@ import {
   MenuTranslationSheet,
 } from "./menu-languages";
 import { OrderAheadPanel } from "./order-ahead-panel";
+import { MenuItemOptionsField, MenuOptionsPanel } from "./menu-options";
+import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import { MenuBoardsPanel } from "../menu-boards/boards-panel";
 import { MenuScreensPanel } from "../menu-boards/screens-panel";
 import { GoogleProfilePanel } from "./google-profile-panel";
@@ -85,6 +87,8 @@ const MESSAGES = defineMessages({
     publishItems: "Publish items",
     published: (revision: number, entries: number) =>
       `Published revision ${revision} with ${entries} items. Customers see it within a few seconds.`,
+    optionPrices: "Option prices",
+    newOptionPrice: (price: string) => `${price} (new)`,
     shopAddress: "Shop address",
     shopName: "Shop name",
     shopNameRule:
@@ -178,6 +182,8 @@ const MESSAGES = defineMessages({
     publishItems: "商品を公開",
     published: (revision, entries) =>
       `版${revision}（商品${entries}件）を公開しました。数秒以内にお客様に表示されます。`,
+    optionPrices: "オプションの価格",
+    newOptionPrice: (price) => `${price}（新規）`,
     shopAddress: "お店のアドレス",
     shopName: "お店の名前",
     shopNameRule:
@@ -303,8 +309,13 @@ type MenuPublishState =
       revision: number;
       entries: number;
       sourceTextCounts: Readonly<Partial<Record<MenuLanguage, number>>>;
+      /** Plan 108: each changed or new option price of the publication. */
+      priceChanges: readonly OptionPriceChange[];
     }>
   | Readonly<{ kind: "failed"; message: string }>;
+
+type Money = Readonly<{ amountMinor: number; currency: string }>;
+type OptionPriceChange = Readonly<{ option: string; before: Money | null; after: Money }>;
 
 const INITIAL_MENU_VIEW: MenuDraftView = {
   kind: "connecting",
@@ -449,9 +460,12 @@ function MenuDraftEditor(
       <p className="content-studio-menu-empty">{messages.noSections}</p>
     ) : null}
     {translationShown(view.draft, showing) === null ? (
-      <div className="content-studio-menu-board">
-        {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
-      </div>
+      <>
+        <div className="content-studio-menu-board">
+          {view.draft.sections.map(renderMenuSection.bind(null, client, view.draft, readOnly, products))}
+        </div>
+        <MenuOptionsPanel draft={view.draft} readOnly={readOnly} client={client} />
+      </>
     ) : (
       <MenuTranslationSheet draft={view.draft} language={translationShown(view.draft, showing) ?? "en"} readOnly={readOnly} client={client} />
     )}
@@ -531,6 +545,16 @@ function MenuPublishPanel(props: Readonly<{
     {props.state.kind === "published" ? <p className="content-studio-published" role="status">
       {messages.published(props.state.revision, props.state.entries)}
     </p> : null}
+    {props.state.kind === "published" && props.state.priceChanges.length > 0 ? <div className="content-studio-price-changes">
+      <span>{messages.optionPrices}</span>
+      <ul>
+        {props.state.priceChanges.map((change) => <li key={change.option}>
+          {change.option}: {change.before === null
+            ? messages.newOptionPrice(moneyText(change.after))
+            : `${moneyText(change.before)} → ${moneyText(change.after)}`}
+        </li>)}
+      </ul>
+    </div> : null}
     {props.state.kind === "published" ? <MenuSourceTextNote counts={props.state.sourceTextCounts} /> : null}
     {props.state.kind === "failed" ? <p className="description-draft-error" role="alert">{props.state.message}</p> : null}
   </div>;
@@ -758,6 +782,7 @@ async function publishCafeMenu(
         revision: raw.menu.revision,
         entries: raw.menu.entries,
         sourceTextCounts: parseSourceTextCounts(raw.menu.sourceTextCounts),
+        priceChanges: parsePriceChanges(raw.menu.priceChanges),
       });
       setOptions(await readCafeMenuOptions(organisationId));
       return;
@@ -930,6 +955,7 @@ function renderMenuItem(
         <Select.Popup>{draft.sections.map(renderMenuSectionOption)}</Select.Popup>
       </Select.Root>
     </div>
+    <MenuItemOptionsField item={item} draft={draft} readOnly={readOnly} client={client} />
     <Button variant="secondary" aria-label={messages.removeItem(item.displayName)} disabled={readOnly} onClick={deleteMenuItem.bind(null, client, item.id)}>
       {messages.remove}
     </Button>
@@ -1141,4 +1167,27 @@ function parseSourceTextCounts(value: unknown): Readonly<Partial<Record<MenuLang
     if (isMenuLanguage(language) && isNonNegativeInteger(count)) counts[language] = count;
   }
   return counts;
+}
+
+/** The publication's option price changes (Plan 108); a bad entry is left out. */
+function parsePriceChanges(value: unknown): readonly OptionPriceChange[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((change: unknown) => {
+    if (!isRecord(change) || typeof change.option !== "string") return [];
+    const after = parseMoney(change.after);
+    const before = change.before === null ? null : parseMoney(change.before);
+    return after === null || (change.before !== null && before === null)
+      ? []
+      : [{ option: change.option, before, after }];
+  });
+}
+
+function parseMoney(value: unknown): Money | null {
+  return isRecord(value) && isNonNegativeInteger(value.amountMinor) && typeof value.currency === "string"
+    ? { amountMinor: value.amountMinor, currency: value.currency }
+    : null;
+}
+
+function moneyText(money: Money): string {
+  return formatMoneyMinorEnglish(money.amountMinor, money.currency);
 }

@@ -5,6 +5,10 @@ import {
   type MenuDraftUpdate,
   type MenuItem,
   type MenuItemPlacement,
+  type MenuOptionChange,
+  type MenuOptionGroupChange,
+  type MenuOptionGroupInput,
+  type MenuOptionInput,
   type MenuPresenceSelection,
   type MenuSection,
   type MenuTextTarget,
@@ -136,6 +140,35 @@ export class MenuDraftClient {
 
   deleteItem(itemId: string): void {
     this.#client.edit(this.#client.replica.deleteItem(itemId));
+  }
+
+  /** Plan 108: the option groups of the menu and the groups of each item. */
+  addOptionGroup(group: MenuOptionGroupInput): void {
+    this.#client.edit(this.#client.replica.addOptionGroup(group));
+  }
+
+  editOptionGroup(groupId: string, change: MenuOptionGroupChange): void {
+    this.#client.edit(this.#client.replica.editOptionGroup(groupId, change));
+  }
+
+  deleteOptionGroup(groupId: string): void {
+    this.#client.edit(this.#client.replica.deleteOptionGroup(groupId));
+  }
+
+  addOption(groupId: string, option: MenuOptionInput): void {
+    this.#client.edit(this.#client.replica.addOption(groupId, option));
+  }
+
+  editOption(groupId: string, optionId: string, change: MenuOptionChange): void {
+    this.#client.edit(this.#client.replica.editOption(groupId, optionId, change));
+  }
+
+  deleteOption(groupId: string, optionId: string): void {
+    this.#client.edit(this.#client.replica.deleteOption(groupId, optionId));
+  }
+
+  setItemOptionGroups(itemId: string, groupIds: readonly string[]): void {
+    this.#client.edit(this.#client.replica.setItemOptionGroups(itemId, groupIds));
   }
 
   /** Plan 103: the source language and the translation languages. */

@@ -541,6 +541,7 @@ export const storefrontCatalogViews = {
         )}
         disabled={product.entry.availability === "unavailable"}
         language={this.cafeLanguage}
+        demo={product.config.flavor !== "menu"}
         label={label}
         onChange={this.changeCafeModifier}
       />

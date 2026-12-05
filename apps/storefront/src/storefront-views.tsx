@@ -242,6 +242,8 @@ export function CafeModifierControls(
     selectedOptionIds: readonly string[];
     disabled: boolean;
     language: Language;
+    /** The demo presentation names its oat milk with its own text. */
+    demo: boolean;
     label: string;
     onChange: React.ChangeEventHandler<HTMLInputElement>;
   }>,
@@ -266,6 +268,7 @@ export function CafeModifierControls(
                 props.language,
                 option.modifierOptionId,
                 option.name,
+                props.demo,
               )}
             </strong>
             <small>+{money(option.priceDelta)}</small>

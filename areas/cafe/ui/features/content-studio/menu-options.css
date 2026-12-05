@@ -1,0 +1,143 @@
+/* The options of the menu draft (Plan 108): one framed list after the
+   sections. A group row has its name, "Choose up to", "Required" and Remove;
+   its options follow, set in, with a name and a price change. */
+
+.menu-options {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.menu-options-header h3 {
+  margin: 0;
+  font-size: var(--pantry-text-body);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.menu-options-header p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.menu-options > button.pantry-button {
+  justify-self: start;
+}
+
+.menu-options-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.menu-option-group-row,
+.menu-option-row,
+.menu-option-add-row {
+  display: grid;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+}
+
+.menu-option-group-row {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+/* A group after another group starts with a full line; its options do not. */
+.menu-option-add-row + .menu-option-group-row {
+  border-top: 1px solid var(--border);
+}
+
+.menu-option-row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding-inline-start: 32px;
+  border-top: 1px solid var(--hairline);
+}
+
+.menu-option-add-row {
+  padding-block: 4px 8px;
+  padding-inline-start: 32px;
+}
+
+.menu-option-add-row > button.pantry-button {
+  justify-self: start;
+}
+
+.menu-option-group-row > input,
+.menu-option-row > input {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.menu-option-group-row > input {
+  font-weight: 500;
+}
+
+.menu-option-number,
+.menu-option-required {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: var(--pantry-text-caption);
+}
+
+.menu-option-number input {
+  width: 88px;
+  min-height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 4px 8px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The Options field of an item sits under its section field. */
+.content-studio-menu-item:has(.menu-item-options) .content-studio-menu-placement {
+  grid-area: 1 / 4;
+}
+
+.menu-item-options {
+  grid-area: 2 / 4;
+  min-width: 0;
+}
+
+.menu-item-options button:where(.pantry-select-trigger) {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .menu-option-group-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .menu-option-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* The option prices that a publication changed, under its status line. */
+.content-studio-price-changes {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+
+.content-studio-price-changes ul {
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}

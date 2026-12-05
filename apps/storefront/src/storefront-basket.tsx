@@ -965,6 +965,7 @@ export function menuLineItem(
   const options = (entry?.modifierGroups ?? []).flatMap(
     (group) => group.options,
   );
+  const ownMenu = config.kind === "cafe" && config.presentation === "menu";
   const modifiers = line.modifierOptionIds
     .map((modifierOptionId) =>
       cafeModifierName(
@@ -972,13 +973,11 @@ export function menuLineItem(
         modifierOptionId,
         options.find((option) => option.modifierOptionId === modifierOptionId)
           ?.name ?? "",
+        !ownMenu,
       ),
     )
     .filter(hasText);
-  const menuEntryId =
-    config.kind === "cafe" && config.presentation === "menu"
-      ? undefined
-      : cafeProductIdOfLine(line);
+  const menuEntryId = ownMenu ? undefined : cafeProductIdOfLine(line);
   const demo =
     menuEntryId === undefined
       ? undefined
@@ -1075,7 +1074,12 @@ function cafeBasketItemDetail(
     for (const option of group.options) {
       if (item.modifierOptionIds.includes(option.modifierOptionId)) {
         names.push(
-          cafeModifierName(language, option.modifierOptionId, option.name),
+          cafeModifierName(
+            language,
+            option.modifierOptionId,
+            option.name,
+            product.config.flavor !== "menu",
+          ),
         );
       }
     }
@@ -1145,14 +1149,20 @@ export function cafeCategoryItemCount(
   return cafeMenuItemCount(copy, count);
 }
 
+/**
+ * The name of an option. The demo presentation names its oat milk with its
+ * own text; a shop's own menu shows the option's own name, in the guest's
+ * language (Plan 108 D6).
+ */
 export function cafeModifierName(
   language: Language,
   modifierOptionId: string,
-  fallback: string,
+  name: string,
+  demo: boolean,
 ): string {
-  return modifierOptionId === "modifier_option_oat_milk"
+  return demo && modifierOptionId === "modifier_option_oat_milk"
     ? cafeInterfaceCopy(language).oatMilk
-    : fallback;
+    : name;
 }
 
 function parseCafeProductId(
