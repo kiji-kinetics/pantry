@@ -1,4 +1,9 @@
 import {
+  isRunSnapshotId,
+  parseRunSnapshot,
+  type RunSnapshotSummary,
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import {
   parseWorkflowDocument,
   type BakeryWorkflowDocument,
 } from "@kiji-kinetics/bakery-workflow";
@@ -30,6 +35,110 @@ type Applied = Readonly<{
 }>;
 
 const applied = new Map<string, Applied>();
+
+type DemoSavedRun = Readonly<{
+  summary: RunSnapshotSummary;
+  content: string;
+}>;
+const savedRuns = new Map<string, DemoSavedRun>();
+const savedArtifacts = new Map<string, string>();
+const RUN_ID = "[a-f0-9]{64}";
+const RUN_ITEM = new RegExp(`^\\/bakery\\/runs\\/(${RUN_ID})$`, "u");
+const RUN_PREPARED = new RegExp(
+  `^\\/bakery\\/runs\\/prepared\\/(${RUN_ID})$`,
+  "u",
+);
+const RUN_STAGED_ARTIFACT = new RegExp(
+  `^\\/bakery\\/runs\\/prepared\\/(${RUN_ID})\\/artifacts\\/(${RUN_ID})$`,
+  "u",
+);
+const RUN_PUBLISHED_ARTIFACT = new RegExp(
+  `^\\/bakery\\/runs\\/(${RUN_ID})\\/artifacts\\/(${RUN_ID})$`,
+  "u",
+);
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+function handleDemoRuns(
+  method: string,
+  path: string,
+  body: unknown,
+): ReturnType<DemoArea> {
+  if (path === "/bakery/runs" && method === "GET") {
+    return ok({
+      snapshots: [...savedRuns.values()].map((entry) => entry.summary),
+      nextCursor: null,
+    });
+  }
+  if (path === "/bakery/runs" && method === "POST") {
+    if (!isRecord(body) || !isRunSnapshotId(body.expectedId))
+      return refused("bakery_run_invalid", TEXT.invalid, 422);
+    const snapshot = parseRunSnapshot({
+      name: body.name,
+      document: body.document,
+    });
+    if (snapshot === null)
+      return refused("bakery_run_invalid", TEXT.invalid, 422);
+    const existing = savedRuns.get(body.expectedId);
+    if (existing !== undefined) return ok({ snapshot: existing.summary });
+    const summary: RunSnapshotSummary = {
+      id: body.expectedId,
+      name: snapshot.name,
+      kind: snapshot.kind,
+      savedAt: new Date().toISOString(),
+      bytes: byteLength(snapshot.content),
+    };
+    savedRuns.set(summary.id, { summary, content: snapshot.content });
+    return { status: 201, body: { ok: true, snapshot: summary } };
+  }
+  const runMatch = RUN_ITEM.exec(path);
+  if (runMatch?.[1] !== undefined && method === "GET") {
+    const stored = savedRuns.get(runMatch[1]);
+    return stored === undefined
+      ? refused("bakery_run_not_found", TEXT.noWorkflow, 404)
+      : { status: 200, body: JSON.parse(stored.content) as unknown };
+  }
+  const preparedMatch = RUN_PREPARED.exec(path);
+  if (preparedMatch?.[1] !== undefined && method === "POST") {
+    const id = preparedMatch[1];
+    const missing: string[] = [];
+    if (
+      isRecord(body) &&
+      isRecord(body.document) &&
+      isRecord(body.document.document) &&
+      Array.isArray(body.document.document.artifacts)
+    ) {
+      for (const entry of body.document.document.artifacts) {
+        if (
+          isRecord(entry) &&
+          typeof entry.digest === "string" &&
+          !savedArtifacts.has(entry.digest)
+        )
+          missing.push(entry.digest);
+      }
+    }
+    return ok({ id, missing });
+  }
+  const stagedMatch = RUN_STAGED_ARTIFACT.exec(path);
+  if (stagedMatch?.[2] !== undefined && method === "POST") {
+    const digest = stagedMatch[2];
+    if (!isRecord(body) || typeof body.content !== "string")
+      return refused("bakery_run_invalid", TEXT.invalid, 422);
+    savedArtifacts.set(digest, body.content);
+    return ok({ digest, byteLength: byteLength(body.content) });
+  }
+  const publishedMatch = RUN_PUBLISHED_ARTIFACT.exec(path);
+  if (publishedMatch?.[2] !== undefined && method === "GET") {
+    const digest = publishedMatch[2];
+    const content = savedArtifacts.get(digest);
+    return content === undefined
+      ? refused("bakery_run_not_found", TEXT.noWorkflow, 404)
+      : ok({ digest, content });
+  }
+  return null;
+}
 
 const TEXT = demoText(
   defineMessages({
@@ -70,6 +179,8 @@ function apply(workflowId: string, body: unknown): ReturnType<DemoArea> {
 }
 
 export const workflowsArea: DemoArea = ({ method, path, body }) => {
+  const runs = handleDemoRuns(method, path, body);
+  if (runs !== null) return runs;
   const match = WORKFLOW.exec(path);
   if (match === null || match[1] === undefined) return null;
   const workflowId = decodeURIComponent(match[1]);

@@ -256,6 +256,13 @@ function initialLivePhysics(source: OvenRunSource): LivePhysics {
   return initialPortalStation(sourceCells(source)) ?? { kind: "empty" };
 }
 
+function initialSurface(source: OvenRunSource): RecipeSurface {
+  return sourceCells(source).length > 0 ||
+    factoryStationsForScenario(sourceScenario(source)) !== null
+    ? "factory"
+    : "workflow";
+}
+
 const NO_STAGES: readonly [] = [];
 function ignoreSeek(): void {}
 
@@ -280,7 +287,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
       sourceScenario(this.props.source).id === "bakery-shift"
         ? "logistics"
         : null,
-    surface: "factory",
+    surface: initialSurface(this.props.source),
     timeline: false,
     inspectionSeconds: "",
     inspectionCell: "",

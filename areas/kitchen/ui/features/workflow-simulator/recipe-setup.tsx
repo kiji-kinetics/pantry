@@ -23,7 +23,6 @@ import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/fina
 import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
 import { GingerMilkTeaRecipeAuthor } from "../production-run/ginger-milk-tea-recipe-author";
 import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-tea-cobot-recipe-author";
-import { GingerTeaRecipeAuthor } from "../production-run/ginger-tea-recipe-author";
 import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
@@ -190,7 +189,6 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
           <GingerTeaCobotRecipeAuthor
             prepared={(value) => prepared({ kind: "gingerTea", value })}
           />
-          <GingerTeaRecipeAuthor prepared={oven} />
           <GingerMilkTeaRecipeAuthor prepared={oven} />
         </div>
       );
