@@ -5,7 +5,13 @@ import type { OrganisationCreationRequest } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
-import { demoOrganisation } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
+import {
+  DEMO_HOME,
+  demoOrganisation,
+} from "@kiji-kinetics/surface-portal/ui/demo-organisation";
+import { OrganisationGlanceLine } from "@kiji-kinetics/surface-portal/ui/organisation-glance";
+import { salesOfDay } from "@kiji-kinetics/area-commerce/ui/features/commerce/sales-day";
+import { startOfDay } from "@kiji-kinetics/ui/index";
 import { OrganisationsRoute } from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
 import type {
   AccountSetupListing,
@@ -458,7 +464,14 @@ function PreviewRoute(): React.ReactNode {
         organisationActions={ACTIONS}
         openWorkspace={previewOpen}
         supportTools={null}
-        demo={demoOrganisation("en")}
+        demo={{ name: demoOrganisation("en").name, href: DEMO_HOME }}
+        glance={previewGlance}
+        resume={{
+          workspaceName: "Cafe operations",
+          pageName: "Orders",
+          href: "/portal/nuki-inc/cafe-operations/orders",
+          at: Date.now() - 2 * 60 * 60_000,
+        }}
       />
       {view === undefined ? null : (
         <AccountSetupDialog view={view} actions={SETUP_ACTIONS} />
@@ -521,3 +534,53 @@ createRoot(root).render(
     {invitation === null ? <PreviewRoute /> : <PreviewInvitation />}
   </MemoryRouter>,
 );
+
+/*
+ * The line of facts of each shop, from sample reads: the hours of a café
+ * that is open from 08:00 to 18:00, a morning of sales, and two approvals.
+ * Nini Corp shows a shop with no saved hours and no sale yet.
+ */
+const PREVIEW_HOURS = {
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  week: Array.from({ length: 7 }, () => ({
+    closed: false,
+    opensAtMinute: 8 * 60,
+    closesAtMinute: 18 * 60,
+  })),
+  specialDays: [],
+};
+
+function previewSales(): ReturnType<typeof salesOfDay> {
+  const dayStart = startOfDay(Date.now());
+  const sales = [0, 1400, 2600, 1800, 3100, 900, 2600];
+  return salesOfDay(
+    {
+      truncated: false,
+      bucketMinutes: 30,
+      buckets: sales.map((amountMinor, index) => ({
+        start: new Date(
+          dayStart + (8 * 60 + index * 30) * 60_000,
+        ).toISOString(),
+        currency: "JPY",
+        orders: amountMinor === 0 ? 0 : Math.ceil(amountMinor / 1400),
+        onlineOrders: 0,
+        amountMinor,
+      })),
+    },
+    Math.max(Date.now(), dayStart + 12 * 60 * 60_000),
+    dayStart,
+    [],
+  );
+}
+
+function previewGlance(organisation: OrganisationListItem): React.ReactNode {
+  const busy = organisation.organisationId === NUKI.organisationId;
+  return (
+    <OrganisationGlanceLine
+      hours={{ kind: "ready", value: busy ? PREVIEW_HOURS : null }}
+      sales={{ kind: "ready", value: busy ? previewSales() : null }}
+      approvals={{ kind: "ready", value: busy ? 2 : 0 }}
+      now={Date.now()}
+    />
+  );
+}

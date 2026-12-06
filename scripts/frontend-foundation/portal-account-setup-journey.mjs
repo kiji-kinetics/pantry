@@ -4,8 +4,6 @@ import {
 } from "@kiji-kinetics/control-api";
 
 const SETUP_NAME = "Cafe browser lab";
-/** A row of the person's own organisations; the demo row is in every list. */
-const OWN_ORGANISATION_ROW = ".organisation-row:not([data-demo])";
 const CAFE_WORKSPACE_LINK =
   '.organisation-row[data-organisation="cafe-browser-lab"] .organisation-row-workspaces a[href="/portal/cafe-browser-lab/main"]';
 
@@ -524,9 +522,10 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page.screenshot({ path: `${options.artifactDir}/startup-loading.png` });
   await page.locator(CAFE_WORKSPACE_LINK).waitFor();
   await page.waitForFunction(hasSeenStartupOrganisation);
-  const readyHeading = await page
-    .getByRole("heading", { name: "Organisations", exact: true })
-    .boundingBox();
+  // The page head (the greeting) stays in its place while the list loads.
+  const pageHeading = page.locator("h1").first();
+  const readyHeading = await pageHeading.boundingBox();
+  const readyTitle = await pageHeading.textContent();
   const allowed = {
     requests: startup.requests,
     views: await page.evaluate(readStartupViews),
@@ -544,7 +543,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   );
   assertCheck(allowed.views.length > 0, "The observer must see a loading view");
   for (const view of allowed.views) {
-    assertEqual(view.title, "Organisations");
+    assertEqual(view.title, readyTitle);
     assertEqual(view.navigation, true);
     assertEqual(view.left, allowed.views[0].left);
     assertEqual(view.top, allowed.views[0].top);
@@ -559,7 +558,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page.reload();
   await page.getByText("No organisations yet", { exact: true }).waitFor();
   await denied;
-  assertEqual(await page.locator(OWN_ORGANISATION_ROW).count(), 0);
+  assertEqual(await page.locator(".organisation-row").count(), 0);
   const revoked = {
     requests: startup.requests,
     views: await page.evaluate(readStartupViews),
@@ -672,8 +671,7 @@ function installStartupObserver() {
 }
 
 function recordStartupView() {
-  // The demo row is listed for everyone; it is not an organisation of the person.
-  if (document.querySelector(".organisation-row:not([data-demo])") !== null)
+  if (document.querySelector(".organisation-row") !== null)
     window.portalStartupOrganisationSeen = true;
   const skeleton = document.querySelector(".route-page-skeleton");
   const title = document.querySelector("h1");

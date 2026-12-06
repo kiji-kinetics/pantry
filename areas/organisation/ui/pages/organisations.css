@@ -1,22 +1,9 @@
-/* The Organisations page: one column and one framed list. Each organisation
-   is a row, with its workspaces one click away under it. */
+/* The Organisations page: one column, a greeting (organisations-front.css)
+   and one framed list. Each organisation is a row, with its facts of today
+   and its workspaces one click away under it. */
 .organisation-page {
   max-width: 880px;
   margin-inline: auto;
-}
-
-/* The title and "Set up Kiji Pantry" share one line. */
-.organisation-page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-  flex-wrap: wrap;
-  margin-bottom: 32px;
-}
-
-.organisation-page-head > .portal-heading {
-  margin-bottom: 0;
 }
 
 .organisation-create-button {
@@ -57,11 +44,6 @@
 .organisation-list {
   padding: 0;
   list-style: none;
-}
-
-/* With no organisation of the person's own, the demo is still listed. */
-.organisation-empty + .organisation-list {
-  margin-top: 16px;
 }
 
 .organisation-empty {
@@ -116,6 +98,32 @@
 .organisation-row-copy small {
   color: var(--ink-2);
   font-size: 13px;
+}
+
+/* The facts of an active shop: open or not, sales today, what waits. */
+.organisation-glance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 20px;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.organisation-glance-sales {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.organisation-glance-sales .pantry-sparkline {
+  --pantry-state-color: var(--pantry-chart-accent-line);
+}
+
+.organisation-glance-waiting {
+  color: var(--pantry-state-warn-text);
 }
 
 /* An archived organisation steps back. */

@@ -43,6 +43,7 @@ import type {
   HomeDestination,
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
+import { isPantryHomeAttention } from "./home-attention";
 import "./home.css";
 
 const MESSAGES = defineMessages({
@@ -561,10 +562,6 @@ function todayWords(generatedAt: number, messages: HomeMessages): string {
       month: "long",
     }).format(new Date(generatedAt)),
   );
-}
-
-function isPantryHomeAttention(item: HomeAttentionItem): boolean {
-  return item.kind !== "commerce_exception";
 }
 
 function isPantryHomeBlocker(blocker: HomeBlocker): boolean {

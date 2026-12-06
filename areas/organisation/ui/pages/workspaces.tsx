@@ -30,13 +30,20 @@ import { ArchiveConfirm } from "@kiji-kinetics/area-integrations-contract/ui/fea
 import {
   EmptyState,
   Notice,
-  PageHeader,
   PageSkeleton,
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import type { PageContent } from "@kiji-kinetics/control/portal/page-content";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";
 import { AgentModal } from "./agent-modal";
+import {
+  ExampleShopSection,
+  OrganisationsGreeting,
+  OrganisationsSection,
+  ResumeRow,
+  type ExampleShop,
+  type ResumeLink,
+} from "./organisations-front";
 import { OrganisationLogosDialog } from "./organisation-logos-dialog";
 import type {
   AccountSetupListing,
@@ -210,12 +217,18 @@ type OrganisationsRouteProps = {
   readonly organisationActions: OrganisationActions;
   readonly openWorkspace: (target: WorkspaceRouteTarget) => void;
   readonly supportTools: WorkspaceSupportTools | null;
-  /**
-   * The demo shop, listed after the person's own organisations. Its links
-   * load the page, so that the demo starts in the tab. Null lists no demo.
-   */
-  readonly demo: OrganisationListItem | null;
+  /** The demo shop, after the person's own organisations. Null shows no demo. */
+  readonly demo: ExampleShop | null;
+  /** The line of facts under an active organisation; null shows none. */
+  readonly glance: OrganisationGlance | null;
+  /** The last page that the person opened, or null. */
+  readonly resume: ResumeLink | null;
 };
+
+/** Shows the facts of one organisation: if it is open, its sales, what waits. */
+type OrganisationGlance = (
+  organisation: OrganisationListItem,
+) => React.ReactNode;
 
 type OrganisationsPageContent = PageContent<readonly OrganisationListItem[]>;
 type OrganisationsContentSetter = React.Dispatch<
@@ -262,6 +275,8 @@ export function OrganisationsRoute(
         openWorkspace={props.openWorkspace}
         supportTools={props.supportTools}
         demo={props.demo}
+        glance={props.glance}
+        resume={props.resume}
       />
       <AccountSetup
         ref={setup}
@@ -355,7 +370,9 @@ function OrganisationsRouteContent(props: {
   readonly organisationActions: OrganisationActions;
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
-  readonly demo: OrganisationListItem | null;
+  readonly demo: ExampleShop | null;
+  readonly glance: OrganisationGlance | null;
+  readonly resume: ResumeLink | null;
 }): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
@@ -412,6 +429,8 @@ function OrganisationsRouteContent(props: {
           openWorkspace={props.openWorkspace}
           supportTools={props.supportTools}
           demo={props.demo}
+          glance={props.glance}
+          resume={props.resume}
         />
       );
 
@@ -455,17 +474,13 @@ export function OrganisationListLoading(): React.ReactNode {
 }
 
 function OrganisationPage(props: {
-  /** The page's action, beside its title. */
+  /** The page's action, under the greeting. */
   readonly action?: React.ReactNode;
   readonly children: React.ReactNode;
 }): React.ReactNode {
-  const messages = useMessages(MESSAGES);
   return (
     <div className="organisation-page">
-      <div className="organisation-page-head">
-        <PageHeader title={messages.organisations} description={null} />
-        {props.action}
-      </div>
+      <OrganisationsGreeting action={props.action} />
       {props.children}
     </div>
   );
@@ -479,7 +494,9 @@ export function OrganisationListPage(props: {
   readonly refresh: () => void;
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
-  readonly demo: OrganisationListItem | null;
+  readonly demo: ExampleShop | null;
+  readonly glance: OrganisationGlance | null;
+  readonly resume: ResumeLink | null;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const createButton = (
@@ -496,17 +513,24 @@ export function OrganisationListPage(props: {
       action={props.organisations.length === 0 ? null : createButton}
     >
       {props.notice}
-      {renderOrganisationList(
-        messages,
-        props.organisationActions,
-        props.refresh,
-        props.organisations,
-        props.demo,
-        createButton,
-      )}
+      {props.resume === null ? null : <ResumeRow link={props.resume} />}
+      <OrganisationsSection
+        id="organisations-own"
+        title={messages.organisations}
+      >
+        {renderOrganisationList(
+          messages,
+          props.organisationActions,
+          props.refresh,
+          props.organisations,
+          props.glance,
+          createButton,
+        )}
+      </OrganisationsSection>
       {props.supportTools === null ? null : (
         <WorkspaceSupportToolsPanel tools={props.supportTools} />
       )}
+      {props.demo === null ? null : <ExampleShopSection shop={props.demo} />}
     </OrganisationPage>
   );
 }
@@ -534,33 +558,23 @@ function renderOrganisationList(
   actions: OrganisationActions,
   refresh: () => void,
   organisations: readonly OrganisationListItem[],
-  demo: OrganisationListItem | null,
+  glance: OrganisationGlance | null,
   createButton: React.ReactNode,
 ): React.ReactNode {
+  if (organisations.length === 0) {
+    return (
+      <div className="organisation-empty">
+        <strong>{messages.noOrganisations}</strong>
+        {createButton}
+      </div>
+    );
+  }
   return (
-    <>
-      {organisations.length === 0 ? (
-        <div className="organisation-empty">
-          <strong>{messages.noOrganisations}</strong>
-          {createButton}
-        </div>
-      ) : null}
-      {organisations.length === 0 && demo === null ? null : (
-        <ul className="organisation-list" aria-label={messages.organisations}>
-          {[...organisations]
-            .sort(compareArchivedLast)
-            .map(renderOrganisationListItem.bind(null, actions, refresh))}
-          {demo === null ? null : (
-            <OrganisationListRow
-              item={demo}
-              actions={actions}
-              refresh={refresh}
-              opensDemo
-            />
-          )}
-        </ul>
-      )}
-    </>
+    <ul className="organisation-list" aria-labelledby="organisations-own">
+      {[...organisations]
+        .sort(compareArchivedLast)
+        .map(renderOrganisationListItem.bind(null, actions, refresh, glance))}
+    </ul>
   );
 }
 
@@ -579,6 +593,7 @@ function compareArchivedLast(
 function renderOrganisationListItem(
   actions: OrganisationActions,
   refresh: () => void,
+  glance: OrganisationGlance | null,
   item: OrganisationListItem,
 ): React.ReactNode {
   return (
@@ -587,7 +602,7 @@ function renderOrganisationListItem(
       item={item}
       actions={actions}
       refresh={refresh}
-      opensDemo={false}
+      glance={glance}
     />
   );
 }
@@ -612,15 +627,14 @@ function OrganisationListRow(props: {
   readonly item: OrganisationListItem;
   readonly actions: OrganisationActions;
   readonly refresh: () => void;
-  /** The demo shop: nobody manages it, and its links load the page. */
-  readonly opensDemo: boolean;
+  readonly glance: OrganisationGlance | null;
 }): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
   const [state, setState] = React.useState<OrganisationRowState>({
     kind: "idle",
   });
-  const canManage = !props.opensDemo && props.item.role === "owner";
+  const canManage = props.item.role === "owner";
   const facts = [
     roleName(props.item.role, language),
     planName({ id: props.item.plan }, language),
@@ -632,7 +646,6 @@ function OrganisationListRow(props: {
       className="organisation-row"
       data-organisation={props.item.organisationHandle}
       data-lifecycle={props.item.lifecycle}
-      data-demo={props.opensDemo ? "" : undefined}
     >
       <div className="organisation-row-head">
         <div className="organisation-row-identity">
@@ -652,6 +665,9 @@ function OrganisationListRow(props: {
           <span className="organisation-row-copy">
             <strong>{props.item.name}</strong>
             <small>{facts.join(" · ")}</small>
+            {props.glance === null || props.item.lifecycle !== "active"
+              ? null
+              : props.glance(props.item)}
           </span>
         </div>
         {canManage ? (
@@ -713,7 +729,7 @@ function OrganisationListRow(props: {
           </details>
         ) : null}
       </div>
-      {renderOrganisationWorkspaces(messages, props.item, props.opensDemo)}
+      {renderOrganisationWorkspaces(messages, props.item)}
       {renderOrganisationActionDialog(props, state, setState)}
       {state.kind === "busy" ? (
         <p className="organisation-row-status" role="status">
@@ -1054,7 +1070,6 @@ async function runOrganisationAction(
 function renderOrganisationWorkspaces(
   messages: OrganisationsMessages,
   item: OrganisationListItem,
-  opensDemo: boolean,
 ): React.ReactNode {
   if (item.lifecycle === "archived") return null;
   if (item.workspaces.length === 0)
@@ -1064,22 +1079,18 @@ function renderOrganisationWorkspaces(
       className="organisation-row-workspaces"
       aria-label={messages.workspacesOf(item.name)}
     >
-      {item.workspaces.map(
-        renderOrganisationWorkspace.bind(null, item, opensDemo),
-      )}
+      {item.workspaces.map(renderOrganisationWorkspace.bind(null, item))}
     </ul>
   );
 }
 
 function renderOrganisationWorkspace(
   organisation: OrganisationListItem,
-  opensDemo: boolean,
   workspace: OrganisationWorkspaceListItem,
 ): React.ReactNode {
   return (
     <li key={workspace.workspaceId}>
       <Link
-        reloadDocument={opensDemo}
         to={workspacePagePath(
           organisation.organisationHandle,
           workspace.workspaceHandle,

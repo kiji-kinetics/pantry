@@ -5,8 +5,6 @@ import {
   rosterMinutes,
   rosterWeekGaps,
   shopLocalTime,
-  shopMinuteText,
-  shopOpenState,
   shopWeekStart,
   type RosterGap,
   type ShopDay,
@@ -94,6 +92,7 @@ import {
   type ChangeScope,
   type DayChange,
 } from "./week-draft";
+import { OpenStatus } from "./open-status";
 import "./shop-hours.css";
 
 /**
@@ -558,32 +557,6 @@ function ShopHoursEditor(
         }
       />
     </div>
-  );
-}
-
-/** If the shop is open now, by the saved hours, and when that changes. */
-function OpenStatus(
-  props: Readonly<{ hours: ShopHours; now: number }>,
-): React.ReactNode {
-  const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const state = shopOpenState(props.hours, props.now);
-  const next = state.nextOpening;
-  return (
-    <span
-      className="shop-hours-status"
-      data-open={state.open ? "true" : undefined}
-    >
-      {state.open
-        ? messages.openNow(shopMinuteText(state.today.closesAtMinute))
-        : next === null
-          ? messages.closedNow
-          : next.date === state.today.date
-            ? messages.opensToday(shopMinuteText(next.minute))
-            : messages.opensOn(
-                dateText(messages, next.date, { weekday: "long" }),
-                shopMinuteText(next.minute),
-              )}
-    </span>
   );
 }
 

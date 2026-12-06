@@ -17,6 +17,7 @@
     "./ui/features/menu-boards/board-view": "./ui/features/menu-boards/board-view.tsx",
     "./ui/features/order-queue/route": "./ui/features/order-queue/route.tsx",
     "./ui/features/register/route": "./ui/features/register/route.tsx",
+    "./ui/features/shop-hours/open-status": "./ui/features/shop-hours/open-status.tsx",
     "./ui/features/shop-hours/route": "./ui/features/shop-hours/route.tsx",
     "./ui/features/terminals/counter-sale-route": "./ui/features/terminals/counter-sale-route.tsx",
     "./ui/features/terminals/route": "./ui/features/terminals/route.tsx"

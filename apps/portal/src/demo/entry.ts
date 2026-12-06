@@ -1,7 +1,6 @@
 import {
+  DEMO_HOME,
   DEMO_ORGANISATION_HANDLE,
-  DEMO_ROOT,
-  DEMO_WORKSPACE_HANDLE,
   isDemoPage,
 } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
 
@@ -12,7 +11,6 @@ import {
  * Portal, so a tab leaves the demo when it opens one (`install.ts`). This
  * file has no demo code, so a tab that shows the real Portal loads none.
  */
-const DEMO_HOME = `${DEMO_ROOT}/${DEMO_WORKSPACE_HANDLE}`;
 
 /**
  * The Portal remembers the Organisation ID of each handle that it opened, and

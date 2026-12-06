@@ -1,0 +1,25 @@
+/* If the shop is open now: a dot and one short sentence. The Hours page
+   and the Organisations page show it. */
+.shop-hours-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pantry-ink-muted);
+  white-space: nowrap;
+}
+
+.shop-hours-status::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pantry-hairline);
+  content: "";
+}
+
+.shop-hours-status[data-open] {
+  color: var(--pantry-state-ok-text);
+}
+
+.shop-hours-status[data-open]::before {
+  background: var(--pantry-state-ok-line);
+}

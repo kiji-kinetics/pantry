@@ -10,8 +10,10 @@ import type { Language } from "@kiji-kinetics/std/language";
  * demo code, so the real Portal can read it.
  */
 export const DEMO_ORGANISATION_HANDLE = "demo-patisserie";
-export const DEMO_WORKSPACE_HANDLE = "shop";
+const DEMO_WORKSPACE_HANDLE = "shop";
 export const DEMO_ROOT = `/portal/${DEMO_ORGANISATION_HANDLE}`;
+/** The first page of the demo: Today of its shop. */
+export const DEMO_HOME = `${DEMO_ROOT}/${DEMO_WORKSPACE_HANDLE}`;
 
 export function isDemoPage(pathname: string): boolean {
   return pathname === DEMO_ROOT || pathname.startsWith(`${DEMO_ROOT}/`);
