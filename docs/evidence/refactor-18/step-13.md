@@ -1,10 +1,11 @@
-# Refactor 18 — Step 13 evidence (part 1)
+# Refactor 18 — Step 13 evidence
 
 Date: 2026-12-06.
 Branch: `refactor-18-rust`, after step 12. Part 1 types the gantry phase,
 puts the gantry checkpoint into the envelope, checks its fields on a restore
-and rolls a failed advance back (F8). Like steps 11 and 12, it changes the
-controller source hash, and the browser runtime is not rebuilt.
+and rolls a failed advance back (F8). Part 2 moves the gantry arm onto the
+shared arm, solver and servo code (F37). Like steps 11 and 12, the step
+changes the controller source hash, and the browser runtime is not rebuilt.
 
 ## 1. The faults
 
@@ -13,11 +14,14 @@ controller source hash, and the browser runtime is not rebuilt.
   lost the receipt with no compile error. A restore took the saved fields
   with no check that they agree, and a failed `Advance` left the cell part
   way through the advance, at no checkpoint.
-- F37, the checkpoint: the gantry checkpoint was plain JSON outside the
-  envelope (Refactor 16, step 6D), with no engine identity and no digest of
-  its payload.
+- F37: the gantry repeated the damped least-squares solver of `ik.rs` and
+  the servo law of `servo.rs` in its own copies (`native/gantry.rs`). Its
+  checkpoint was plain JSON outside the envelope (Refactor 16, steps 6B and
+  6D), with no engine identity and no digest of its payload.
 
 ## 2. The change
+
+Part 1:
 
 - `gantry_control.rs`: `PhaseTask` (load-oven, bake-cycle, unload-to-rack)
   replaces the task name, and `PlanSample::phase` is the index of the phase
@@ -36,11 +40,30 @@ controller source hash, and the browser runtime is not rebuilt.
 - `advance` keeps the engine state and the cell fields before it. A failed
   advance puts them back, so the cell stays at its last checkpoint.
 - `Outcome::Completed` boxes its measurements (clippy `large_enum_variant`),
-  and the three gantry files are formatted with `rustfmt`.
+  and `gantry_cell.rs` and `gantry_control.rs` are formatted with `rustfmt`.
 - `verify-gantry-cell-journey.mjs`: the restore case also runs the same load
   with no export. After the restore, the cell reports the phase of the export,
   and the segments of the restored load must equal those of the load with no
   export. Each completed run records its largest receipt error and tray tilt.
+
+Part 2:
+
+- `servo.rs`: `Arm::bind_names` binds six named joints and actuators, and
+  `Arm::bind` uses it. `command` takes the proportional gains of the arm and
+  an optional joint torque (a velocity feed-forward). The transfer world, the
+  pour-over station and the gauntlet pass `GAINS` and no torque, so their
+  arithmetic is the same.
+- `native/gantry.rs`: the arm is an `Arm`. `solve_level_ik` runs `ik::solve`
+  with the level grip as a row-major rotation and the gantry's own limits
+  (160 iterations, tolerance 5e-5, damping 8e-4), and keeps its error check.
+  `step_with_control` runs `servo::command` with the gantry gains, the
+  velocity feed-forward and the tray as a `Payload` at its centre.
+  `payload_gravity_ff` and the gantry's copy of the solver are deleted, and
+  the file is formatted with `rustfmt`. A step ends with `servo::settle`, so
+  the gantry now also refuses a MuJoCo warning and an actuator force outside
+  its range (all 17 gantry actuators declare one). The rail keeps its own
+  servo: it is a prismatic axis, not an arm joint.
+- `mj.rs`: `site_bodyid`, for the body of the grip site.
 
 ## 3. Results
 
@@ -56,12 +79,27 @@ controller source hash, and the browser runtime is not rebuilt.
   journey can make a checkpoint whose fields disagree: the envelope digest
   refuses a changed payload, and a JavaScript copy of its canonical number
   form is not reliable. The checks guard against an engine fault.
+- Part 2 changes the gantry motion a little. The same full bake ran on the
+  part 1 engine and on the part 2 engine in lockstep, with 1 tray (26,138
+  samples) and with 4 trays (90,162 samples). The largest differences: 0.0005
+  rad in an arm joint, 0.008 mm on the rail, 0.26 mm at the clamp, 0.37 mm in
+  a tray position and 0.13° of tray tilt. In `gantry-cell` every outcome,
+  receipt count and bake time is the same; the largest receipt error changes
+  by at most 0.04 mm (6.76 mm to 6.79 mm with 4 trays), and the largest tray
+  tilt by less than 0.001°. The restore proof passes on the part 2 engine.
+- The 22 native journeys and `appliance-hand` pass on the part 2 engine.
+  Compared with the step 12 run (masked identity), 1,339 files are equal. The
+  other 13 differ in timings, sizes and the commit, and `gantry-cell` has
+  its new fields (the restore reference, the export phase, the receipt
+  errors). The transfer, rack and pour-over journeys, which share
+  `servo::command`, keep equal samples. The final engine (with
+  `servo::settle`) gives `gantry-cell` results equal byte for byte to the
+  part 2 run.
 - Checks: `cargo build --release` and `cargo check --all-targets` with no
   warning, no clippy finding in the changed files, `rustfmt --check` on the
-  three gantry files.
+  three gantry files and the changed shared files.
 
 ## 4. What waits
 
-- Part 2: the gantry arm on `ik.rs` and `servo.rs` (F37). It changes the
-  gantry motion.
-- The browser runtime and execution bundles (see step 11).
+- The browser runtime and execution bundles (see step 11). The Kitchen
+  browser journeys of the gantry then record the new motion.

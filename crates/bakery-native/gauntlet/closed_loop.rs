@@ -241,7 +241,15 @@ impl NominalDynamics {
                 mass: self.nominal_tray_mass,
             }
         });
-        servo::command(&self.model, &mut self.data, &self.arm, q_cmd, payload);
+        servo::command(
+            &self.model,
+            &mut self.data,
+            &self.arm,
+            &servo::GAINS,
+            q_cmd,
+            None,
+            payload,
+        );
         let ctrl = self.data.ctrl();
         std::array::from_fn(|i| {
             let (lo, hi) = self.arm.limits[i];

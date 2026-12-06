@@ -550,7 +550,15 @@ impl Engine {
                 .unwrap(),
             mass: self.model.body_mass()[self.tray],
         });
-        servo::command(&self.model, &mut self.live, &self.arm, angles, payload);
+        servo::command(
+            &self.model,
+            &mut self.live,
+            &self.arm,
+            &servo::GAINS,
+            angles,
+            None,
+            payload,
+        );
         self.live.ctrl_mut()[self.clamp_actuator] = jaw;
         self.model.step(&mut self.live, &mut self.stages);
         if self.parked {

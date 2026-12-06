@@ -155,6 +155,7 @@ model_arrays! {
     dof_damping, dof_damping_mut: f64 = |m| size(m.nv);
     dof_frictionloss, dof_frictionloss_mut: f64 = |m| size(m.nv);
     geom_bodyid: i32 = |m| size(m.ngeom);
+    site_bodyid: i32 = |m| size(m.nsite);
     geom_contype, geom_contype_mut: i32 = |m| size(m.ngeom);
     geom_conaffinity, geom_conaffinity_mut: i32 = |m| size(m.ngeom);
     geom_size, geom_size_mut: f64 = |m| size(m.ngeom) * 3;
