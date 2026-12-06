@@ -54,6 +54,19 @@ export function modelPacks(root) {
       )}\n`,
     ),
   );
+  contents.set(
+    "assets/bakery-mujoco/wpm-kd-330x/visual.sha256",
+    Buffer.from(
+      `${digest(
+        readFileSync(
+          resolve(
+            root,
+            "assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb",
+          ),
+        ),
+      )}\n`,
+    ),
+  );
   const own = (path) => {
     if (path.startsWith("assets/bakery-mujoco/gantry-workcell/"))
       return "gantry-workcell";

@@ -1228,9 +1228,17 @@ async function verifyRetainedObservationBuild(bundleId, hasLogistics) {
   );
   const module = await runtimeModule(retainedRuntime);
   const retainedCell = defineCell(module, "cold-cell-1", OVEN_CELL);
-  const retainedScenario = value(
+  const compiledScenario = value(
     await compileOvenFinancier(input, retainedCell),
   );
+  // Pre-Plan-107 retained execution bundles enforce the original 10,000 event cap.
+  const retainedScenario = {
+    ...compiledScenario,
+    limits: {
+      ...compiledScenario.limits,
+      eventCap: Math.min(compiledScenario.limits.eventCap, 10_000),
+    },
+  };
   const engine = collectingExecutionHost(
     retained,
     retained.wasmTransport(module, codec),

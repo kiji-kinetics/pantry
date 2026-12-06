@@ -1,11 +1,13 @@
 import { ROBOTS, parseRobotModel, type RobotModel } from "./bakery-robots.ts";
 import {
+  parseEspressoRecipeParams,
   parseGantryStation,
   parseGrinderModel,
   parseLooseTinStation,
   parsePourOverStation,
   parseTwoArmStation,
   type EspressoMachine,
+  type EspressoRecipeParams,
   type GantryStation,
   type GrinderModel,
   type LooseTinStation,
@@ -157,7 +159,7 @@ export type PhysicsLayout =
   | Readonly<{ kind: "rack-translation"; xMm: number; yMm: number }>;
 
 export const PHYSICS_ASSETS_SHA256 =
-  "6013974cbdaf0702d0d85092673c960f2a5e1155fc4b9bcf31cca75ad9847885";
+  "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd";
 
 export function parsePhysicsLayout(value: unknown): PhysicsLayout {
   const raw = object(value);
@@ -215,13 +217,14 @@ export async function workcellModelHash(
   return sha256Hex(`robot-v1:${robot}:${cell}:${assetsSha256}`);
 }
 
-/** The model hash of the separate cell with its rack at `layout`. */
+/** The model hash of a cell with its rack at `layout`. */
 export async function rackLayoutHash(
   layout: PhysicsLayout,
   robot: RobotModel,
   assetsSha256: string = PHYSICS_ASSETS_SHA256,
+  cell: "separate" | "combined" | "spanner-oven-combined" = "separate",
 ): Promise<string> {
-  const base = await workcellModelHash(robot, "separate", assetsSha256);
+  const base = await workcellModelHash(robot, cell, assetsSha256);
   if (layout.kind === "fixed") return base;
   return sha256Hex(
     `rack-layout-v1:mujoco-4.0.0:${base}:${layout.xMm}:${layout.yMm}`,
@@ -230,8 +233,7 @@ export async function rackLayoutHash(
 
 /**
  * The fixture cell of the model that a request names, or null when the
- * request names no model of these assets. Only the separate cell can move
- * its rack.
+ * request names no model of these assets.
  */
 export async function physicsCellOf(
   request: Readonly<{
@@ -242,10 +244,19 @@ export async function physicsCellOf(
   assetsSha256: string = PHYSICS_ASSETS_SHA256,
 ): Promise<PhysicsCell | null> {
   const { robot, modelHash, layout } = request;
-  if (layout.kind !== "fixed")
-    return modelHash === (await rackLayoutHash(layout, robot, assetsSha256))
-      ? "separate"
-      : null;
+  if (layout.kind !== "fixed") {
+    for (const cell of [
+      "separate",
+      "combined",
+      "spanner-oven-combined",
+    ] as const) {
+      if (
+        modelHash === (await rackLayoutHash(layout, robot, assetsSha256, cell))
+      )
+        return cell;
+    }
+    return null;
+  }
   for (const cell of PHYSICS_CELLS)
     if (modelHash === (await workcellModelHash(robot, cell, assetsSha256)))
       return cell;
@@ -265,7 +276,7 @@ type PersistentCellBase = Readonly<{
   cellId: string;
   runId: string;
   clampForceN: number;
-  timestep: 0.002;
+  timestep: 0.001 | 0.002;
   modelHash: string;
   execution: Readonly<{
     backend: "native" | "browser";
@@ -280,23 +291,28 @@ export type PersistentOvenCell = PersistentCellBase &
     fixture: "persistent-oven-rack/1";
     robot: RobotModel;
     ingredients: IngredientLoad;
+    layout?: PhysicsLayout;
+    ovenShelf?: number;
   }>;
 export type PersistentSpannerOvenCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-spanner-oven-rack/1";
     robot: RobotModel;
     ingredients: IngredientLoad;
+    layout?: PhysicsLayout;
+    ovenShelf?: number;
   }>;
 export type PersistentRackCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-rack/1";
     robot: RobotModel;
     ingredients: IngredientLoad;
+    layout?: PhysicsLayout;
   }>;
 export type PersistentPanCell = PersistentCellBase &
   Readonly<{
     fixture: "persistent-pan-staging/1";
-    robot: "fairino-fr10";
+    robot: RobotModel;
     ingredients: Readonly<{ massKg: 0; forwardMm: 0; lateralMm: 0 }>;
   }>;
 export function espressoVisualHash(appliance: EspressoMachine): string {
@@ -323,36 +339,49 @@ export type PersistentEspressoCell = Omit<
     appliance: EspressoMachine;
     grinder?: GrinderModel;
     grinderModelHash?: string;
+    recipe?: EspressoRecipeParams;
     visualHash: string;
     robot?: never;
     ingredients?: never;
     clampForceN?: never;
     timestep?: never;
   }>;
-export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
+export type PersistentPourOverCell = Omit<
+  PersistentCellBase,
+  "clampForceN" | "timestep"
+> &
   Readonly<{
     fixture: "persistent-pour-over/1";
-    robot: "fairino-fr10";
+    robot: RobotModel;
+    timestep: 0.002;
     station: PourOverStation;
     grinderModelHash?: string;
     ingredients?: never;
     clampForceN?: never;
     appliance?: never;
   }>;
-export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
+export type PersistentGantryCell = Omit<
+  PersistentCellBase,
+  "clampForceN" | "timestep"
+> &
   Readonly<{
     fixture: "persistent-gantry-bake/1";
     robot: "fairino-fr10";
+    timestep: 0.002;
     station: GantryStation;
     visualGlbSha256: string;
     ingredients?: never;
     clampForceN?: never;
     appliance?: never;
   }>;
-export type PersistentTwoArmCell = Omit<PersistentCellBase, "clampForceN"> &
+export type PersistentTwoArmCell = Omit<
+  PersistentCellBase,
+  "clampForceN" | "timestep"
+> &
   Readonly<{
     fixture: "persistent-two-arm-bake/1";
     robot: "fairino-fr10";
+    timestep: 0.002;
     station: TwoArmStation;
     robotGlbSha256: string;
     ovenGlbSha256: string;
@@ -360,10 +389,14 @@ export type PersistentTwoArmCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
-export type PersistentLooseTinCell = Omit<PersistentCellBase, "clampForceN"> &
+export type PersistentLooseTinCell = Omit<
+  PersistentCellBase,
+  "clampForceN" | "timestep"
+> &
   Readonly<{
     fixture: "persistent-loose-tin/1";
     robot: "fairino-fr10" | "universal-robots-ur5e" | "fanuc-crx10ial";
+    timestep: 0.002;
     station: LooseTinStation;
     robotGlbSha256: string;
     ovenGlbSha256: string;
@@ -530,11 +563,11 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
       const execution = parseExecutionIdentity(raw.execution, 7);
       if (
         raw.schemaVersion !== 1 ||
-        raw.robot !== "fairino-fr10" ||
         raw.timestep !== 0.002 ||
         execution.backend === "unknown"
       )
         return null;
+      const robot = parseRobotModel(raw.robot);
       const station = pourOverStation(raw.station);
       if (
         (station.grinder !== undefined) !==
@@ -545,7 +578,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         [validatedCell]: true,
         schemaVersion: 1,
         fixture: "persistent-pour-over/1",
-        robot: "fairino-fr10",
+        robot,
         cellId: requestId(raw.cellId),
         runId: requestId(raw.runId),
         station,
@@ -573,6 +606,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         ...(raw.appliance === undefined ? [] : ["appliance"]),
         ...(raw.grinder === undefined ? [] : ["grinder"]),
         ...(raw.grinderModelHash === undefined ? [] : ["grinderModelHash"]),
+        ...(raw.recipe === undefined ? [] : ["recipe"]),
         "execution",
       ]);
       // Old retained Linea documents omitted the machine; normalize only here.
@@ -582,6 +616,11 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         raw.grinder === undefined ? undefined : grinderModel(raw.grinder);
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         return null;
+      const recipe =
+        raw.recipe === undefined
+          ? undefined
+          : parseEspressoRecipeParams(raw.recipe);
+      if (raw.recipe !== undefined && recipe === null) return null;
       const execution = parseExecutionIdentity(raw.execution, 7);
       if (raw.schemaVersion !== 1 || execution.backend === "unknown")
         return null;
@@ -594,6 +633,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         ...(raw.grinderModelHash === undefined
           ? {}
           : { grinderModelHash: hash(raw.grinderModelHash) }),
+        ...(recipe === undefined || recipe === null ? {} : { recipe }),
         visualHash: hash(raw.visualHash),
         cellId: requestId(raw.cellId),
         runId: requestId(raw.runId),
@@ -617,6 +657,8 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
       "timestep",
       "modelHash",
       "execution",
+      ...(raw.layout === undefined ? [] : ["layout"]),
+      ...(raw.ovenShelf === undefined ? [] : ["ovenShelf"]),
     ]);
     if (
       raw.schemaVersion !== 1 ||
@@ -624,19 +666,29 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         raw.fixture !== "persistent-spanner-oven-rack/1" &&
         raw.fixture !== "persistent-rack/1" &&
         raw.fixture !== "persistent-pan-staging/1") ||
-      raw.timestep !== 0.002
+      (raw.timestep !== 0.001 && raw.timestep !== 0.002)
     )
       return null;
     const execution = parseExecutionIdentity(raw.execution, 7);
     if (execution.backend === "unknown") return null;
     const robot = parseRobotModel(raw.robot);
     const ingredients = Object.freeze(parseIngredientLoad(raw.ingredients));
+    const layout =
+      raw.layout === undefined ? undefined : parsePhysicsLayout(raw.layout);
+    const ovenShelf =
+      raw.ovenShelf === undefined
+        ? undefined
+        : boundedShelf(
+            raw.ovenShelf,
+            raw.fixture === "persistent-spanner-oven-rack/1" ? 4 : 5,
+          );
     if (raw.fixture === "persistent-pan-staging/1") {
       if (
-        robot !== "fairino-fr10" ||
         ingredients.massKg !== 0 ||
         ingredients.forwardMm !== 0 ||
-        ingredients.lateralMm !== 0
+        ingredients.lateralMm !== 0 ||
+        layout !== undefined ||
+        ovenShelf !== undefined
       )
         return null;
       return Object.freeze<PersistentPanCell>({
@@ -648,7 +700,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         robot,
         ingredients: Object.freeze({ massKg: 0, forwardMm: 0, lateralMm: 0 }),
         clampForceN: boundedLoad(raw.clampForceN, 20, 100, "Clamp force (N)"),
-        timestep: 0.002,
+        timestep: raw.timestep,
         modelHash: hash(raw.modelHash),
         execution: Object.freeze({
           backend: execution.backend,
@@ -658,26 +710,37 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         }),
       });
     }
-    return Object.freeze<
-      PersistentOvenCell | PersistentSpannerOvenCell | PersistentRackCell
-    >({
-      fixture: raw.fixture,
-      [validatedCell]: true,
-      schemaVersion: 1,
+    if (raw.fixture === "persistent-rack/1" && ovenShelf !== undefined)
+      return null;
+    const common = {
+      [validatedCell]: true as const,
+      schemaVersion: 1 as const,
       cellId: requestId(raw.cellId),
       runId: requestId(raw.runId),
       robot,
       ingredients,
       clampForceN: boundedLoad(raw.clampForceN, 20, 100, "Clamp force (N)"),
-      timestep: 0.002,
+      timestep: raw.timestep === 0.001 ? (0.001 as const) : (0.002 as const),
       modelHash: hash(raw.modelHash),
+      ...(layout === undefined ? {} : { layout }),
       execution: Object.freeze({
         backend: execution.backend,
         controllerSourceHash: execution.controllerSourceHash,
         controllerHash: execution.controllerHash,
         runtimeHash: execution.runtimeHash,
       }),
-    });
+    };
+    return Object.freeze<
+      PersistentOvenCell | PersistentSpannerOvenCell | PersistentRackCell
+    >(
+      raw.fixture === "persistent-rack/1"
+        ? { fixture: raw.fixture, ...common }
+        : {
+            fixture: raw.fixture,
+            ...common,
+            ...(ovenShelf === undefined ? {} : { ovenShelf }),
+          },
+    );
   } catch {
     return null;
   }
@@ -725,6 +788,7 @@ type RequestIdentity = Readonly<{
   ingredients: IngredientLoad;
   clampForceN: number;
   layout: PhysicsLayout;
+  ovenShelf?: number;
   execution: PhysicsExecutionIdentity;
   source: "local-simulation";
   runId: string;
@@ -756,6 +820,9 @@ export function exportPhysicsRequest(request: PhysicsRequest): string {
       attemptId: request.attemptId,
       modelHash: request.modelHash,
       layout: request.layout,
+      ...(request.ovenShelf === undefined
+        ? {}
+        : { ovenShelf: request.ovenShelf }),
       bakeryTaskId: request.bakeryTaskId,
       case: request.case,
       timestep: request.timestep,
@@ -1503,6 +1570,9 @@ function parseNativeRequest(value: unknown): NativeRequest {
       : []),
     ...(raw.schemaVersion === 6 ? ["payloadKg", "clampForceN"] : []),
     ...(raw.schemaVersion === 7 ? ["ingredients", "clampForceN"] : []),
+    ...(raw.schemaVersion === 7 && raw.ovenShelf !== undefined
+      ? ["ovenShelf"]
+      : []),
   ]);
   if (
     (raw.schemaVersion !== 1 &&
@@ -1557,6 +1627,9 @@ function parseNativeRequest(value: unknown): NativeRequest {
       raw.schemaVersion === 7
         ? parsePhysicsLayout(raw.layout)
         : { kind: "fixed" },
+    ...(raw.schemaVersion === 7 && raw.ovenShelf !== undefined
+      ? { ovenShelf: boundedShelf(raw.ovenShelf, 5) }
+      : {}),
     execution:
       raw.schemaVersion === 1
         ? {
@@ -1573,53 +1646,13 @@ function parseNativeRequest(value: unknown): NativeRequest {
   };
   if (
     identity.layout.kind === "rack-translation" &&
-    (raw.bakeryTaskId !== "table-to-rack" || raw.case !== "nominal")
+    raw.case !== "nominal"
   )
     throw new Error(
-      "Layout experiments require a standalone nominal rack transfer.",
+      "Layout experiments require a nominal transfer case.",
     );
-  if (raw.bakeryTaskId === "oven-to-table") {
-    if (raw.case !== "nominal")
-      throw new Error("Cold-cycle returns require a nominal request.");
-    return {
-      [validatedRequest]: true,
-      schemaVersion: identity.schemaVersion,
-      robot: identity.robot,
-      ingredients: identity.ingredients,
-      clampForceN: identity.clampForceN,
-      execution: identity.execution,
-      source: identity.source,
-      runId: identity.runId,
-      attemptId: identity.attemptId,
-      modelHash: identity.modelHash,
-      layout: identity.layout,
-      timestep: identity.timestep,
-      bakeryTaskId: "oven-to-table",
-      case: "nominal",
-    };
-  }
-  if (raw.bakeryTaskId === "table-to-oven") {
-    return {
-      [validatedRequest]: true,
-      schemaVersion: identity.schemaVersion,
-      robot: identity.robot,
-      ingredients: identity.ingredients,
-      clampForceN: identity.clampForceN,
-      execution: identity.execution,
-      source: identity.source,
-      runId: identity.runId,
-      attemptId: identity.attemptId,
-      modelHash: identity.modelHash,
-      layout: identity.layout,
-      timestep: identity.timestep,
-      bakeryTaskId: "table-to-oven",
-      case: raw.case,
-    };
-  }
-  if (raw.case === "closed-door")
-    throw new Error("A closed-door case requires an oven task.");
-  return {
-    [validatedRequest]: true,
+  const shared = {
+    [validatedRequest]: true as const,
     schemaVersion: identity.schemaVersion,
     robot: identity.robot,
     ingredients: identity.ingredients,
@@ -1630,10 +1663,32 @@ function parseNativeRequest(value: unknown): NativeRequest {
     attemptId: identity.attemptId,
     modelHash: identity.modelHash,
     layout: identity.layout,
+    ...(identity.ovenShelf === undefined
+      ? {}
+      : { ovenShelf: identity.ovenShelf }),
     timestep: identity.timestep,
-    bakeryTaskId: "table-to-rack",
-    case: raw.case,
   };
+  if (raw.bakeryTaskId === "oven-to-table") {
+    if (raw.case !== "nominal")
+      throw new Error("Cold-cycle returns require a nominal request.");
+    return { ...shared, bakeryTaskId: "oven-to-table", case: "nominal" };
+  }
+  if (raw.bakeryTaskId === "table-to-oven")
+    return { ...shared, bakeryTaskId: "table-to-oven", case: raw.case };
+  if (raw.case === "closed-door")
+    throw new Error("A closed-door case requires an oven task.");
+  return { ...shared, bakeryTaskId: "table-to-rack", case: raw.case };
+}
+
+function boundedShelf(value: unknown, maxShelf: number): number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > maxShelf
+  )
+    throw new Error(`Oven shelf must be an integer from 1 to ${maxShelf}.`);
+  return value;
 }
 
 function requestId(value: unknown): string {

@@ -1,6 +1,12 @@
-//! Lumped thermal models. Coefficients remain assumptions pending calibration.
+//! Lumped thermal models driven by verified descriptors in
+//! `assets/bakery-mujoco/appliances.json`. Coefficients remain assumptions
+//! pending calibration.
 use crate::{
-    appliances::{Contents, Name, Program},
+    appliance_descriptors::{
+        ApplianceDescriptor, HobAbsentPolicy, HobDescriptor, IceMakerDescriptor, OvenDescriptor,
+        RefrigeratorDescriptor,
+    },
+    appliances::{Contents, Program},
     native::ApplianceEngine,
 };
 use anyhow::{Result, ensure};
@@ -29,6 +35,12 @@ pub struct Oven {
     pub loss_j: f64,
     pub load_exchange_j: f64,
 }
+impl Default for Oven {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Oven {
     pub fn new() -> Self {
         Self {
@@ -42,8 +54,14 @@ impl Oven {
             load_exchange_j: 0.,
         }
     }
-    pub fn start(&mut self, program: &Program, engine: &ApplianceEngine) -> Result<()> {
-        program.validate(Name::Oven)?;
+    pub fn start(
+        &mut self,
+        descriptor: &ApplianceDescriptor,
+        program: &Program,
+        engine: &ApplianceEngine,
+    ) -> Result<()> {
+        program.validate(descriptor)?;
+        let spec = descriptor.require_oven()?;
         match *program {
             Program::Preheat { target_c } => {
                 ensure!(
@@ -64,8 +82,8 @@ impl Oven {
                 duration_s,
             } => {
                 ensure!(
-                    matches!(self.state,OvenState::Ready{target_c:ready} if ready==target_c)
-                        && oven_closed(engine)?,
+                    matches!(self.state, OvenState::Ready { target_c: ready } if ready == target_c)
+                        && oven_closed(spec, engine)?,
                     "Preheat with the door closed before starting the timer"
                 );
                 self.state = OvenState::Baking {
@@ -86,7 +104,7 @@ impl Oven {
         self.heater_call = false;
         self.heater_w = 0.;
     }
-    pub fn resume(&mut self, engine: &ApplianceEngine) -> Result<()> {
+    pub fn resume(&mut self, spec: &OvenDescriptor, engine: &ApplianceEngine) -> Result<()> {
         let OvenState::Paused {
             target_c,
             remaining_s,
@@ -95,7 +113,7 @@ impl Oven {
             anyhow::bail!("Only a paused oven timer can resume")
         };
         ensure!(
-            oven_closed(engine)? && self.chamber_c >= target_c - 5.,
+            oven_closed(spec, engine)? && self.chamber_c >= target_c - 5.,
             "Close the door and recover temperature before resuming"
         );
         self.state = OvenState::Baking {
@@ -104,9 +122,14 @@ impl Oven {
         };
         Ok(())
     }
-    pub fn step(&mut self, engine: &ApplianceEngine, contents: &mut Contents) -> Result<()> {
+    pub fn step(
+        &mut self,
+        spec: &OvenDescriptor,
+        engine: &ApplianceEngine,
+        contents: &mut Contents,
+    ) -> Result<()> {
         let dt = engine.timestep();
-        let closed = oven_closed(engine)?;
+        let closed = oven_closed(spec, engine)?;
         match self.state {
             OvenState::Baking {
                 target_c,
@@ -149,26 +172,32 @@ impl Oven {
             }
             _ => self.heater_call = false,
         }
-        self.heater_w = if self.heater_call { 9000. } else { 0. };
+        self.heater_w = if self.heater_call { spec.heater_w } else { 0. };
         let aperture =
-            (engine.joint("mbco_door_hinge")?.0 / std::f64::consts::FRAC_PI_2).clamp(0., 1.);
-        let chamber_loss = (8. + 80. * aperture) * (self.chamber_c - 22.);
-        let inside = inside(
+            (engine.joint(&spec.door_hinge)?.0 / std::f64::consts::FRAC_PI_2).clamp(0., 1.);
+        let chamber_loss =
+            (spec.loss_closed_w_k + spec.loss_open_w_k * aperture) * (self.chamber_c - 22.);
+        let is_inside = inside(
             engine,
-            "mbco_tray",
-            [0., 0., 0.009],
-            [0.2, 0.3, 0.01],
-            [-0.32, -0.348, 0.135],
-            [0.12, 0.322, 0.611],
+            &spec.tray_body,
+            spec.tray_center,
+            spec.tray_half,
+            spec.chamber_low,
+            spec.chamber_high,
         )?;
-        let transfer = if inside {
-            25. * (self.chamber_c - self.tray_c)
+        let transfer = if is_inside {
+            spec.transfer_w_k * (self.chamber_c - self.tray_c)
         } else {
             0.
         };
-        let tray_loss = if inside { 0. } else { 5. * (self.tray_c - 22.) };
-        self.chamber_c += (self.heater_w - chamber_loss - transfer) * dt / 18000.;
-        self.tray_c += (transfer - tray_loss) * dt / 1000.;
+        let tray_loss = if is_inside {
+            0.
+        } else {
+            spec.tray_loss_w_k * (self.tray_c - 22.)
+        };
+        self.chamber_c +=
+            (self.heater_w - chamber_loss - transfer) * dt / spec.chamber_capacity_j_k;
+        self.tray_c += (transfer - tray_loss) * dt / spec.tray_capacity_j_k;
         self.input_j += self.heater_w * dt;
         self.loss_j += (chamber_loss + tray_loss) * dt;
         if let OvenState::Preheating { target_c, stable_s } = self.state {
@@ -194,12 +223,17 @@ impl Oven {
         {
             self.state = OvenState::Off;
         }
-        self.load_exchange_j += contents.exchange(&mut self.tray_c, 1000., 15., dt)?;
+        self.load_exchange_j += contents.exchange(
+            &mut self.tray_c,
+            spec.tray_capacity_j_k,
+            spec.load_conductance_w_k,
+            dt,
+        )?;
         Ok(())
     }
 }
-pub fn oven_closed(engine: &ApplianceEngine) -> Result<bool> {
-    Ok(engine.joint("mbco_door_hinge")?.0.abs() <= 2_f64.to_radians())
+pub fn oven_closed(spec: &OvenDescriptor, engine: &ApplianceEngine) -> Result<bool> {
+    Ok(engine.joint(&spec.door_hinge)?.0.abs() <= spec.door_closed_threshold_rad)
 }
 
 pub fn inside(
@@ -251,6 +285,12 @@ pub struct Refrigerator {
     pub cooling_w: f64,
     pub load_exchange_j: f64,
 }
+impl Default for Refrigerator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Refrigerator {
     pub fn new() -> Self {
         Self {
@@ -265,8 +305,18 @@ impl Refrigerator {
             load_exchange_j: 0.,
         }
     }
-    pub fn door(&mut self, engine: &mut ApplianceEngine, right: bool, open: bool) -> Result<()> {
+    pub fn door(
+        &mut self,
+        spec: &RefrigeratorDescriptor,
+        engine: &mut ApplianceEngine,
+        right: bool,
+        open: bool,
+    ) -> Result<()> {
         let index = usize::from(right);
+        ensure!(
+            index < spec.doors.len(),
+            "This refrigerator does not have that compartment door"
+        );
         ensure!(
             open || !matches!(self.doors[index], Door::Blocked),
             "Open the obstructed door before closing again"
@@ -276,37 +326,50 @@ impl Refrigerator {
         } else {
             Door::Closing { blocked_s: 0. }
         };
-        engine.actuator(
-            if right {
-                "rt_right_fixture"
-            } else {
-                "rt_left_fixture"
-            },
-            if open { 100_f64.to_radians() } else { 0. },
-            18.,
-            18.,
-            5.,
-        )
+        let door = &spec.doors[index];
+        let target = if open { door.open_target_rad } else { 0. };
+        if let Some(gains) = &door.fixture_control {
+            engine.actuator(
+                &door.actuator,
+                target,
+                gains.gain,
+                gains.pos_gain,
+                gains.vel_gain,
+            )
+        } else {
+            engine.control(&door.actuator, target)
+        }
     }
-    pub fn step(&mut self, engine: &mut ApplianceEngine, contents: &mut Contents) -> Result<()> {
+    pub fn step(
+        &mut self,
+        spec: &RefrigeratorDescriptor,
+        engine: &mut ApplianceEngine,
+        contents: &mut Contents,
+    ) -> Result<()> {
         let dt = engine.timestep();
         let mut aperture = 0.;
-        for (index, side) in ["left", "right"].into_iter().enumerate() {
-            let angle = engine.joint(&format!("rt_{side}_hinge"))?.0;
-            aperture += (angle / std::f64::consts::FRAC_PI_2).clamp(0., 1.);
+        for (index, door) in spec.doors.iter().enumerate() {
+            let angle = engine.joint(&door.joint)?.0;
+            aperture += (angle / door.aperture_divisor).clamp(0., 1.);
             match self.doors[index] {
                 Door::Closing { blocked_s } => {
-                    let contact = engine.contact_force(
-                        &format!("rt_{side}_door_contact"),
-                        "rt_container_contact",
-                    )?;
+                    let contact = match (&door.contact_geom, &spec.container_contact_geom) {
+                        (Some(door_geom), Some(container_geom)) => {
+                            engine.contact_force(door_geom, container_geom)?
+                        }
+                        _ => 0.,
+                    };
                     let blocked = if angle > 3_f64.to_radians() && contact > 1. {
                         blocked_s + dt
                     } else {
                         0.
                     };
                     self.doors[index] = if blocked >= 0.3 {
-                        engine.actuator(&format!("rt_{side}_fixture"), 0., 0., 0., 0.)?;
+                        if door.fixture_control.is_some() {
+                            engine.actuator(&door.actuator, 0., 0., 0., 0.)?;
+                        } else {
+                            engine.control(&door.actuator, angle)?;
+                        }
                         Door::Blocked
                     } else if angle.abs() < 0.5_f64.to_radians() {
                         Door::Closed
@@ -314,50 +377,56 @@ impl Refrigerator {
                         Door::Closing { blocked_s: blocked }
                     };
                 }
-                Door::Opening if (angle - 100_f64.to_radians()).abs() < 1_f64.to_radians() => {
+                Door::Opening if (angle - door.open_target_rad).abs() < 1_f64.to_radians() => {
                     self.doors[index] = Door::Open
                 }
                 _ => {}
             }
         }
         if !matches!(self.cooling, Cooling::Off) {
-            if self.cabinet_c >= 4. {
+            if self.cabinet_c >= spec.setpoint_high_c {
                 self.cooling = Cooling::Cooling;
-            } else if self.cabinet_c <= 2. {
+            } else if self.cabinet_c <= spec.setpoint_low_c {
                 self.cooling = Cooling::Holding;
             }
         }
         let electric = if matches!(self.cooling, Cooling::Cooling) {
-            115.
+            spec.electric_w
         } else {
             0.
         };
-        self.cooling_w = 2.2 * electric;
-        let ambient = (2. + 30. * aperture) * (22. - self.cabinet_c);
+        self.cooling_w = spec.cop * electric;
+        let ambient =
+            (spec.loss_closed_w_k + spec.loss_open_w_k * aperture) * (22. - self.cabinet_c);
         let stored = inside(
             engine,
-            "rt_container",
-            [0.; 3],
-            [0.073, 0.113, 0.048],
-            [-0.289, -0.198, 0.155],
-            [0.551, 0.243, 0.734],
+            &spec.container_body,
+            spec.container_center,
+            spec.container_half,
+            spec.inside_low,
+            spec.inside_high,
         )?;
         let transfer = if stored {
-            6. * (self.container_c - self.cabinet_c)
+            spec.transfer_w_k * (self.container_c - self.cabinet_c)
         } else {
             0.
         };
         let container_air = if stored {
             0.
         } else {
-            2. * (22. - self.container_c)
+            spec.container_air_w_k * (22. - self.container_c)
         };
-        self.cabinet_c += (ambient + transfer - self.cooling_w) * dt / 6000.;
-        self.container_c += (container_air - transfer) * dt / 3500.;
+        self.cabinet_c += (ambient + transfer - self.cooling_w) * dt / spec.cabinet_capacity_j_k;
+        self.container_c += (container_air - transfer) * dt / spec.container_capacity_j_k;
         self.ambient_j += (ambient + container_air) * dt;
         self.removed_j += self.cooling_w * dt;
         self.electric_j += electric * dt;
-        self.load_exchange_j += contents.exchange(&mut self.container_c, 3500., 20., dt)?;
+        self.load_exchange_j += contents.exchange(
+            &mut self.container_c,
+            spec.container_capacity_j_k,
+            spec.load_conductance_w_k,
+            dt,
+        )?;
         Ok(())
     }
 }
@@ -388,6 +457,12 @@ pub struct Hob {
     pub compatible: bool,
     pub seated: bool,
 }
+impl Default for Hob {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Hob {
     pub fn new() -> Self {
         Self {
@@ -401,8 +476,8 @@ impl Hob {
             seated: false,
         }
     }
-    pub fn start(&mut self, name: Name, program: &Program) -> Result<()> {
-        program.validate(name)?;
+    pub fn start(&mut self, descriptor: &ApplianceDescriptor, program: &Program) -> Result<()> {
+        program.validate(descriptor)?;
         ensure!(
             matches!(self.state, HobState::Off | HobState::Complete),
             "Stop or reset the hob before starting"
@@ -426,15 +501,15 @@ impl Hob {
     }
     pub fn step(
         &mut self,
-        name: Name,
+        spec: &HobDescriptor,
         engine: &ApplianceEngine,
         contents: &mut Contents,
     ) -> Result<()> {
         let dt = engine.timestep();
-        let support = engine.contact_force("ih_plate", "ih_pan_base")?;
-        let bottom = engine.site("ih_pan_bottom")?;
-        let zone = engine.site("ih_zone")?;
-        let (_, q) = engine.body_pose("ih_pan")?;
+        let support = engine.contact_force(&spec.plate_geom, &spec.pan_base_geom)?;
+        let bottom = engine.site(&spec.pan_bottom_site)?;
+        let zone = engine.site(&spec.zone_site)?;
+        let (_, q) = engine.body_pose(&spec.pan_body)?;
         self.seated = support >= 1.
             && (bottom[0] - zone[0]).hypot(bottom[1] - zone[1]) <= 0.035
             && (bottom[2] - zone[2]).abs() < 0.002
@@ -456,24 +531,20 @@ impl Hob {
                 self.state = HobState::Complete;
             } else if !self.seated || !self.compatible {
                 *absent_s += dt;
-                if name == Name::MaruzenHob {
-                    self.state = HobState::Fault {
-                        reason: "SIM_PAN_REMOVED_OR_INCOMPATIBLE".into(),
-                    };
-                } else if name == Name::PanasonicKzCk1402 && *absent_s >= 60. {
-                    self.state = HobState::Off;
-                } else if *absent_s >= 600. {
-                    self.state = HobState::Off;
+                match spec.absent_policy {
+                    HobAbsentPolicy::Fault => {
+                        self.state = HobState::Fault {
+                            reason: "SIM_PAN_REMOVED_OR_INCOMPATIBLE".into(),
+                        };
+                    }
+                    HobAbsentPolicy::OffAfter { seconds } if *absent_s >= seconds => {
+                        self.state = HobState::Off;
+                    }
+                    HobAbsentPolicy::OffAfter { .. } => {}
                 }
             } else {
                 *absent_s = 0.;
-                let rated = match name {
-                    Name::MaruzenHob => 2000.,
-                    Name::PanasonicKzCk1402 => 1400.,
-                    Name::RinnaiRsb150pj => 3380.,
-                    _ => 1800.,
-                };
-                self.heater_w = rated
+                self.heater_w = spec.rated_w
                     * match program {
                         Program::HobPower { percent, .. } => *percent / 100.,
                         Program::HobTemperature { target_c, .. } => {
@@ -483,7 +554,7 @@ impl Hob {
                     };
             }
         }
-        self.guard(contents);
+        self.guard(spec, contents);
         let content_c = contents.batch().map_or(20., |b| b.temperature());
         let to_contents = if contents.batch().is_some() {
             60. * (self.pan_c - content_c)
@@ -502,23 +573,26 @@ impl Hob {
             0.
         };
         let plate_loss = 3. * (self.plate_c - 20.);
-        let input = self.heater_w * 0.85;
-        self.pan_c += (input - to_contents - to_plate - pan_loss) * dt / 500.;
-        self.plate_c += (to_plate - plate_loss) * dt / 900.;
+        let input = self.heater_w * spec.efficiency;
+        self.pan_c += (input - to_contents - to_plate - pan_loss) * dt / spec.pan_capacity_j_k;
+        self.plate_c += (to_plate - plate_loss) * dt / spec.plate_capacity_j_k;
         contents.heat((to_contents - contents_loss) * dt)?;
         self.input_j += input * dt;
         self.loss_j += (pan_loss + contents_loss + plate_loss) * dt;
-        self.guard(contents);
+        self.guard(spec, contents);
         Ok(())
     }
-    fn guard(&mut self, contents: &Contents) {
+    fn guard(&mut self, spec: &HobDescriptor, contents: &Contents) {
         if matches!(self.state, HobState::Running { .. }) {
-            if self.pan_c >= 150. {
+            if self.pan_c >= spec.max_pan_c {
                 self.state = HobState::Fault {
                     reason: "SIM_PAN_OVERHEAT".into(),
                 };
                 self.heater_w = 0.;
-            } else if contents.batch().is_some_and(|b| b.temperature() >= 95.) {
+            } else if contents
+                .batch()
+                .is_some_and(|b| b.temperature() >= spec.max_content_c)
+            {
                 self.state = HobState::Fault {
                     reason: "SIM_CONTENTS_LIMIT".into(),
                 };
@@ -555,14 +629,14 @@ pub struct IceMaker {
 }
 
 impl IceMaker {
-    pub fn new() -> Self {
+    pub fn new(spec: &IceMakerDescriptor) -> Self {
         Self {
             phase: IceCyclePhase::Standby,
             door_open: false,
             evaporator_c: 12.,
             bin_c: -1.5,
             scoop_c: 4.,
-            bin_ice_kg: 10.,
+            bin_ice_kg: spec.initial_ice_kg,
             ambient_j: 0.,
             removed_j: 0.,
             electric_j: 0.,
@@ -570,61 +644,81 @@ impl IceMaker {
             load_exchange_j: 0.,
         }
     }
-    pub fn start(&mut self, engine: &mut ApplianceEngine) -> Result<()> {
-        let angle = engine.joint("im_door_hinge")?.0;
+    pub fn start(&mut self, spec: &IceMakerDescriptor, engine: &mut ApplianceEngine) -> Result<()> {
+        let angle = engine.joint(&spec.door_hinge)?.0;
         self.door_open = angle > 2_f64.to_radians();
         self.phase = if self.door_open {
             IceCyclePhase::DoorInterlock
-        } else if self.bin_ice_kg >= 10.5 {
+        } else if self.bin_ice_kg >= spec.bin_max_kg {
             IceCyclePhase::BinFull
         } else {
             IceCyclePhase::Freezing
         };
-        engine.control("im_power_switch_actuator", 0.28)?;
-        engine.control("im_water_plate_actuator", 0.)?;
+        if let Some(sw) = &spec.power_switch_actuator {
+            engine.control(sw, spec.power_switch_on)?;
+        }
+        if let Some(wp) = &spec.water_plate_actuator {
+            engine.control(wp, 0.)?;
+        }
         Ok(())
     }
-    pub fn stop(&mut self, engine: &mut ApplianceEngine) -> Result<()> {
+    pub fn stop(&mut self, spec: &IceMakerDescriptor, engine: &mut ApplianceEngine) -> Result<()> {
         self.phase = IceCyclePhase::Standby;
         self.cooling_w = 0.;
-        engine.control("im_power_switch_actuator", 0.)?;
+        if let Some(sw) = &spec.power_switch_actuator {
+            engine.control(sw, 0.)?;
+        }
         Ok(())
     }
-    pub fn door(&mut self, engine: &mut ApplianceEngine, open: bool) -> Result<()> {
+    pub fn door(
+        &mut self,
+        spec: &IceMakerDescriptor,
+        engine: &mut ApplianceEngine,
+        open: bool,
+    ) -> Result<()> {
         self.door_open = open;
         engine.control(
-            "im_door_actuator",
-            if open { 52_f64.to_radians() } else { 0. },
+            &spec.door_actuator,
+            if open { spec.door_open_rad } else { 0. },
         )?;
         Ok(())
     }
-    pub fn step(&mut self, engine: &mut ApplianceEngine, contents: &mut Contents) -> Result<()> {
+    pub fn step(
+        &mut self,
+        spec: &IceMakerDescriptor,
+        engine: &mut ApplianceEngine,
+        contents: &mut Contents,
+    ) -> Result<()> {
         let dt = engine.timestep();
-        let angle = engine.joint("im_door_hinge")?.0;
+        let angle = engine.joint(&spec.door_hinge)?.0;
         self.door_open = angle > 2_f64.to_radians();
-        let aperture = (angle / 52_f64.to_radians()).clamp(0., 1.);
+        let aperture = (angle / spec.door_open_rad).clamp(0., 1.);
         if self.door_open && !matches!(self.phase, IceCyclePhase::Standby) {
             self.phase = IceCyclePhase::DoorInterlock;
         } else if !self.door_open && matches!(self.phase, IceCyclePhase::DoorInterlock) {
-            self.phase = if self.bin_ice_kg >= 10.5 {
+            self.phase = if self.bin_ice_kg >= spec.bin_max_kg {
                 IceCyclePhase::BinFull
             } else {
                 IceCyclePhase::Freezing
             };
         }
         let active = !matches!(self.phase, IceCyclePhase::Standby);
-        engine.control("im_power_switch_actuator", if active { 0.28 } else { 0. })?;
-        if matches!(self.phase, IceCyclePhase::Freezing) {
-            engine.control("im_water_plate_actuator", 0.)?;
+        if let Some(sw) = &spec.power_switch_actuator {
+            engine.control(sw, if active { spec.power_switch_on } else { 0. })?;
+        }
+        if matches!(self.phase, IceCyclePhase::Freezing)
+            && let Some(wp) = &spec.water_plate_actuator
+        {
+            engine.control(wp, 0.)?;
         }
         let electric = match self.phase {
-            IceCyclePhase::Freezing => 195.,
-            IceCyclePhase::Harvest => 215.,
-            IceCyclePhase::BinFull | IceCyclePhase::DoorInterlock => 4.,
+            IceCyclePhase::Freezing => spec.electric_freeze_w,
+            IceCyclePhase::Harvest => spec.electric_harvest_w,
+            IceCyclePhase::BinFull | IceCyclePhase::DoorInterlock => spec.electric_hold_w,
             IceCyclePhase::Standby => 0.,
         };
         self.cooling_w = if matches!(self.phase, IceCyclePhase::Freezing) {
-            410.
+            spec.cooling_w
         } else {
             0.
         };
@@ -639,11 +733,11 @@ impl IceMaker {
         self.bin_c += (bin_gain - ice_sink) * dt / 4200.;
         let stored = inside(
             engine,
-            "im_scoop",
-            [0., 0., -0.02],
-            [0.042, 0.042, 0.055],
-            [-0.22, -0.20, 0.14],
-            [0.22, 0.20, 0.56],
+            &spec.scoop_body,
+            spec.scoop_center,
+            spec.scoop_half,
+            spec.bin_low,
+            spec.bin_high,
         )?;
         let transfer = if stored {
             9. * (self.scoop_c - self.bin_c)

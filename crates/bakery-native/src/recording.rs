@@ -99,7 +99,10 @@ impl Recording {
             provenance: Provenance {
                 engine: "mujoco".into(), version: "4.0.0".into(),
                 model_hash: request.model_hash.clone(),
-                robot_glb_sha256: assets.robot_glb_sha256(request.robot).to_string(),
+                robot_glb_sha256: assets
+                    .robot_glb_sha256(&request.robot)
+                    .expect("Validated request names a known robot")
+                    .to_string(),
                 assumptions: vec![
                     "Simulation evidence only; no physical robot commands or production receipts.".into(),
                     "Prototype clamp, tray mass, friction and controller parameters are uncalibrated.".into(),

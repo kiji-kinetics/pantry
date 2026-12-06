@@ -1,309 +1,93 @@
 //! Appliance execution shares the native and Wasm runner, requests and checkpoints.
-use crate::{appliance_services::WashPart, native::ApplianceEngine};
+//! All appliance identities and capabilities come from verified
+//! `assets/bakery-mujoco/appliances.json` (Plan 107 Track B Phase 3).
+use crate::{
+    appliance_descriptors::{ApplianceDescriptor, ApplianceFamily, MotorModeDescriptor},
+    appliance_services::WashPart,
+    native::ApplianceEngine,
+};
 use anyhow::{Result, bail, ensure};
-use serde::{Deserialize, Serialize};
-use std::{f64::consts::PI, path::Path};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::{f64::consts::PI, fmt, path::Path, str::FromStr};
 
-// Generated from assets/bakery-mujoco/appliances.json by scripts/bakery-robots/appliance-registry.mjs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
-pub enum Name {
-    #[serde(rename = "la-marzocco-linea-classic-s-2g")]
-    #[value(name = "la-marzocco-linea-classic-s-2g")]
-    Linea,
-    #[serde(rename = "victoria-arduino-eagle-one-2g")]
-    #[value(name = "victoria-arduino-eagle-one-2g")]
-    EagleOne,
-    #[serde(rename = "victoria-arduino-e1-prima")]
-    #[value(name = "victoria-arduino-e1-prima")]
-    E1Prima,
-    #[serde(rename = "maruzen-mih-02c")]
-    #[value(name = "maruzen-mih-02c")]
-    MaruzenHob,
-    #[serde(rename = "vollrath-59500p")]
-    #[value(name = "vollrath-59500p")]
-    Vollrath,
-    #[serde(rename = "panasonic-kz-ck1402")]
-    #[value(name = "panasonic-kz-ck1402")]
-    PanasonicKzCk1402,
-    #[serde(rename = "rinnai-rsb-150pj")]
-    #[value(name = "rinnai-rsb-150pj")]
-    RinnaiRsb150pj,
-    #[serde(rename = "hoshizaki-rt-120snj")]
-    #[value(name = "hoshizaki-rt-120snj")]
-    Refrigerator,
-    #[serde(rename = "maruzen-mbco-5e")]
-    #[value(name = "maruzen-mbco-5e")]
-    Oven,
-    #[serde(rename = "aicoh-ms-30")]
-    #[value(name = "aicoh-ms-30")]
-    Aicoh,
-    #[serde(rename = "hobart-hl200")]
-    #[value(name = "hobart-hl200")]
-    Hobart,
-    #[serde(rename = "vitamix-quiet-one")]
-    #[value(name = "vitamix-quiet-one")]
-    Vitamix,
-    #[serde(rename = "waring-wsg60")]
-    #[value(name = "waring-wsg60")]
-    Waring,
-    #[serde(rename = "severin-sm-3587")]
-    #[value(name = "severin-sm-3587")]
-    Severin,
-    #[serde(rename = "ohaus-ranger-3000")]
-    #[value(name = "ohaus-ranger-3000")]
-    Scale,
-    #[serde(rename = "winterhalter-uc-l")]
-    #[value(name = "winterhalter-uc-l")]
-    Dishwasher,
-    #[serde(rename = "option-o-lagom-casa")]
-    #[value(name = "option-o-lagom-casa")]
-    LagomCasa,
-    #[serde(rename = "timemore-bricks-01s")]
-    #[value(name = "timemore-bricks-01s")]
-    Bricks01s,
-    #[serde(rename = "fellow-opus-2")]
-    #[value(name = "fellow-opus-2")]
-    FellowOpus2,
-    #[serde(rename = "miicoffee-df64-gen2")]
-    #[value(name = "miicoffee-df64-gen2")]
-    Df64Gen2,
-    #[serde(rename = "hoshizaki-im-35p")]
-    #[value(name = "hoshizaki-im-35p")]
-    IceMaker,
-    #[serde(rename = "pastry-bench")]
-    #[value(name = "pastry-bench")]
-    PastryBench,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
-pub enum Grinder {
-    #[serde(rename = "option-o-lagom-casa", alias = "lagom-casa")]
-    #[value(name = "option-o-lagom-casa", alias = "lagom-casa")]
-    LagomCasa,
-    #[serde(rename = "timemore-bricks-01s", alias = "bricks-01s")]
-    #[value(name = "timemore-bricks-01s", alias = "bricks-01s")]
-    Bricks01s,
-    #[serde(rename = "fellow-opus-2", alias = "opus-2")]
-    #[value(name = "fellow-opus-2", alias = "opus-2")]
-    FellowOpus2,
-    #[serde(rename = "miicoffee-df64-gen2", alias = "df64-gen2")]
-    #[value(name = "miicoffee-df64-gen2", alias = "df64-gen2")]
-    Df64Gen2,
-}
-
-impl Grinder {
-    pub const ALL: [Self; 4] = [
-        Self::LagomCasa,
-        Self::Bricks01s,
-        Self::FellowOpus2,
-        Self::Df64Gen2,
-    ];
-    pub fn appliance(self) -> Name {
-        match self {
-            Self::LagomCasa => Name::LagomCasa,
-            Self::Bricks01s => Name::Bricks01s,
-            Self::FellowOpus2 => Name::FellowOpus2,
-            Self::Df64Gen2 => Name::Df64Gen2,
-        }
-    }
-    pub fn espresso_dial_rad(self) -> f64 {
-        match self {
-            Self::LagomCasa => -1.5,
-            Self::Bricks01s => -2.4,
-            Self::FellowOpus2 => -3.2,
-            Self::Df64Gen2 => -0.95,
-        }
-    }
-    pub fn pour_over_dial_rad(self) -> f64 {
-        match self {
-            Self::LagomCasa => 2.1,
-            Self::Bricks01s => 3.6,
-            Self::FellowOpus2 => 4.2,
-            Self::Df64Gen2 => 0.35,
-        }
-    }
-}
+/// Validated kebab-case appliance identifier (e.g. `"maruzen-mbco-5e"`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Name(String);
 
 impl Name {
-    // Generated from assets/bakery-mujoco/appliances.json by scripts/bakery-robots/appliance-registry.mjs.
-    pub const ALL: [Self; 22] = [
-        Self::Linea,
-        Self::EagleOne,
-        Self::E1Prima,
-        Self::MaruzenHob,
-        Self::Vollrath,
-        Self::PanasonicKzCk1402,
-        Self::RinnaiRsb150pj,
-        Self::Refrigerator,
-        Self::Oven,
-        Self::Aicoh,
-        Self::Hobart,
-        Self::Vitamix,
-        Self::Waring,
-        Self::Severin,
-        Self::Scale,
-        Self::Dishwasher,
-        Self::LagomCasa,
-        Self::Bricks01s,
-        Self::FellowOpus2,
-        Self::Df64Gen2,
-        Self::IceMaker,
-        Self::PastryBench,
-    ];
-    // Generated from assets/bakery-mujoco/appliances.json by scripts/bakery-robots/appliance-registry.mjs.
-    pub fn folder(self) -> &'static str {
-        match self {
-            Self::Linea => "la-marzocco-linea-classic-s-2g",
-            Self::EagleOne => "victoria-arduino-eagle-one-2g",
-            Self::E1Prima => "victoria-arduino-e1-prima",
-            Self::MaruzenHob => "maruzen-mih-02c",
-            Self::Vollrath => "vollrath-59500p",
-            Self::PanasonicKzCk1402 => "panasonic-kz-ck1402",
-            Self::RinnaiRsb150pj => "rinnai-rsb-150pj",
-            Self::Refrigerator => "hoshizaki-rt-120snj",
-            Self::Oven => "maruzen-mbco-5e",
-            Self::Aicoh => "aicoh-ms-30",
-            Self::Hobart => "hobart-hl200",
-            Self::Vitamix => "vitamix-quiet-one",
-            Self::Waring => "waring-wsg60",
-            Self::Severin => "severin-sm-3587",
-            Self::Scale => "ohaus-ranger-3000",
-            Self::Dishwasher => "winterhalter-uc-l",
-            Self::LagomCasa => "option-o-lagom-casa",
-            Self::Bricks01s => "timemore-bricks-01s",
-            Self::FellowOpus2 => "fellow-opus-2",
-            Self::Df64Gen2 => "miicoffee-df64-gen2",
-            Self::IceMaker => "hoshizaki-im-35p",
-            Self::PastryBench => "pastry-bench",
-        }
+    pub fn parse(raw: &str) -> Result<Self> {
+        Ok(Self(crate::artifact::parse_kebab_slug(
+            raw,
+            "appliance name",
+        )?))
     }
-    pub fn port(self) -> Port {
-        match self {
-            Self::MaruzenHob | Self::Vollrath | Self::PanasonicKzCk1402 | Self::RinnaiRsb150pj => {
-                Port {
-                    body: "ih_pan",
-                    radius: 0.094,
-                    bottom: 0.006,
-                    maximum_l: 1.,
-                }
-            }
-            Self::Refrigerator => Port {
-                body: "rt_container",
-                radius: 0.07,
-                bottom: -0.04,
-                maximum_l: 1.2,
-            },
-            Self::Oven => Port {
-                body: "mbco_tray",
-                radius: 0.15,
-                bottom: 0.012,
-                maximum_l: 2.,
-            },
-            Self::Aicoh => Port {
-                body: "ms_bowl",
-                radius: 0.059,
-                bottom: 0.004,
-                maximum_l: 3.,
-            },
-            Self::Hobart => Port {
-                body: "hl_bowl",
-                radius: 0.042,
-                bottom: 0.002,
-                maximum_l: 1.2,
-            },
-            Self::Vitamix => Port {
-                body: "tqo_container",
-                radius: 0.05,
-                bottom: 0.045,
-                maximum_l: 1.4,
-            },
-            Self::Waring => Port {
-                body: "wsg_bowl",
-                radius: 0.045,
-                bottom: 0.035,
-                maximum_l: 0.65,
-            },
-            Self::Severin => Port {
-                body: "sm3587_jug",
-                radius: 0.06,
-                bottom: 0.005,
-                maximum_l: 0.7,
-            },
-            Self::Scale => Port {
-                body: "ranger_weighing_pan",
-                radius: 0.08,
-                bottom: 0.005,
-                maximum_l: 6.,
-            },
-            Self::EagleOne => Port {
-                body: "eo_left_portafilter",
-                radius: 0.025,
-                bottom: -0.008,
-                maximum_l: 0.05,
-            },
-            Self::E1Prima => Port {
-                body: "e1p_portafilter",
-                radius: 0.0288,
-                bottom: 0.005,
-                maximum_l: 0.05,
-            },
-            Self::Linea => Port {
-                body: "lcs_left_portafilter",
-                radius: 0.025,
-                bottom: -0.008,
-                maximum_l: 0.05,
-            },
-            Self::Dishwasher => Port {
-                body: "ucl_wash_rack",
-                radius: 0.2,
-                bottom: 0.02,
-                maximum_l: 10.,
-            },
-            Self::LagomCasa => Port {
-                body: "casa_dosing_cup",
-                radius: 0.028,
-                bottom: 0.022,
-                maximum_l: 0.35,
-            },
-            Self::Bricks01s => Port {
-                body: "bricks_dosing_cup",
-                radius: 0.019,
-                bottom: 0.02,
-                maximum_l: 0.35,
-            },
-            Self::FellowOpus2 => Port {
-                body: "opus_catch_cup",
-                radius: 0.031,
-                bottom: 0.021,
-                maximum_l: 0.35,
-            },
-            Self::Df64Gen2 => Port {
-                body: "df64_dosing_cup",
-                radius: 0.026,
-                bottom: 0.014,
-                maximum_l: 0.35,
-            },
-            Self::IceMaker => Port {
-                body: "im_scoop",
-                radius: 0.032,
-                bottom: -0.048,
-                maximum_l: 1.5,
-            },
-            Self::PastryBench => Port {
-                body: "pb_dough_carrier",
-                radius: 0.082,
-                bottom: 0.006,
-                maximum_l: 2.0,
-            },
-        }
+
+    pub fn folder(&self) -> &str {
+        &self.0
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 
-pub struct Port {
-    pub body: &'static str,
-    pub radius: f64,
-    pub bottom: f64,
-    pub maximum_l: f64,
+impl fmt::Display for Name {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl FromStr for Name {
+    type Err = anyhow::Error;
+
+    fn from_str(raw: &str) -> Result<Self> {
+        Self::parse(raw)
+    }
+}
+
+impl<'de> Deserialize<'de> for Name {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::parse(&raw).map_err(serde::de::Error::custom)
+    }
+}
+
+/// Validated kebab-case burr grinder identifier (canonical name or alias, e.g.
+/// `"option-o-lagom-casa"` or `"lagom-casa"`). Resolved against `ApplianceRegistry`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Grinder(String);
+
+impl Grinder {
+    pub fn parse(raw: &str) -> Result<Self> {
+        Name::parse(raw).map(|name| Self(name.0))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Grinder {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl FromStr for Grinder {
+    type Err = anyhow::Error;
+
+    fn from_str(raw: &str) -> Result<Self> {
+        Self::parse(raw)
+    }
+}
+
+impl<'de> Deserialize<'de> for Grinder {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::parse(&raw).map_err(serde::de::Error::custom)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -318,10 +102,10 @@ pub struct Batch {
 }
 
 impl Batch {
-    pub(crate) fn espresso_dose(identity: String) -> Self {
+    pub(crate) fn espresso_dose_grams(identity: String, grams: f64) -> Self {
         Self {
             identity,
-            mass_kg: 0.018,
+            mass_kg: grams / 1000.,
             temperature_c: 20.,
             specific_heat: 1500.,
             density_kg_l: 0.5,
@@ -455,19 +239,31 @@ impl Contents {
             Self::Loaded { batch } => batch.add_heat(energy),
         }
     }
-    pub fn validate(&self, name: Name) -> Result<()> {
+    pub fn validate(&self, descriptor: &ApplianceDescriptor) -> Result<()> {
         if let Self::Loaded { batch } = self {
+            ensure!(
+                descriptor.has_payload,
+                "This appliance does not hold ingredient contents"
+            );
+            let port = descriptor.require_port()?;
             batch.validate()?;
             ensure!(
-                batch.volume() <= name.port().maximum_l,
+                batch.volume() <= port.maximum_l,
                 "Contents exceed the vessel fixture volume"
             );
         }
         Ok(())
     }
-    pub fn apply(&self, name: Name, engine: &mut ApplianceEngine) -> Result<()> {
-        self.validate(name)?;
-        let port = name.port();
+    pub fn apply(
+        &self,
+        descriptor: &ApplianceDescriptor,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        self.validate(descriptor)?;
+        if !descriptor.has_payload {
+            return Ok(());
+        }
+        let port = descriptor.require_port()?;
         match self {
             Self::Empty => engine.set_payload(0., port.radius, port.bottom, 0.),
             Self::Loaded { batch } => {
@@ -509,8 +305,9 @@ impl Contents {
 }
 
 /// The one hand of an appliance lab: released, or holding one part at a
-/// pose target. A planetary mixer holds its attachments instead
-/// (`attachment_holds` in `appliance_run.rs`), and its hand stays released.
+/// pose target. A planetary mixer with equality attachments holds its
+/// attachments instead (`attachment_holds` in `appliance_run.rs`), and its
+/// hand stays released.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Hand {
@@ -531,10 +328,10 @@ pub enum HeldPart {
     Washer { part: WashPart },
 }
 impl HeldPart {
-    pub fn body(self, name: Name) -> &'static str {
+    pub fn body(self, descriptor: &ApplianceDescriptor) -> Result<&str> {
         match self {
-            Self::Vessel => name.port().body,
-            Self::Washer { part } => part.body(),
+            Self::Vessel => Ok(descriptor.require_port()?.body.as_str()),
+            Self::Washer { part } => Ok(part.body()),
         }
     }
 }
@@ -552,22 +349,36 @@ impl Vessel {
     pub fn initial() -> Self {
         Self { coupled: true }
     }
-    pub fn errors(&self, name: Name, engine: &ApplianceEngine) -> Result<(f64, f64, f64)> {
-        let (position, quaternion) = engine.body_pose(name.port().body)?;
-        let socket = engine.site("vessel_socket")?;
-        let speed = engine.body_velocity(name.port().body)?;
+    pub fn errors(
+        &self,
+        descriptor: &ApplianceDescriptor,
+        engine: &ApplianceEngine,
+    ) -> Result<(f64, f64, f64)> {
+        let body = descriptor.require_port()?.body.as_str();
+        let (position, quaternion) = engine.body_pose(body)?;
+        let socket = engine.site(descriptor.seat_site())?;
+        let speed = engine.body_velocity(body)?;
         Ok((
             norm3(sub3(position, socket)),
             2. * quaternion[0].abs().clamp(0., 1.).acos(),
             speed.iter().map(|v| v * v).sum::<f64>().sqrt(),
         ))
     }
-    pub fn seated(&self, name: Name, engine: &ApplianceEngine) -> Result<bool> {
-        let (position, angle, _) = self.errors(name, engine)?;
+    pub fn seated(
+        &self,
+        descriptor: &ApplianceDescriptor,
+        engine: &ApplianceEngine,
+    ) -> Result<bool> {
+        let (position, angle, _) = self.errors(descriptor, engine)?;
         Ok(self.coupled && position < 0.003 && angle < 0.03)
     }
-    pub fn apply(&mut self, hand: &Hand, name: Name, engine: &mut ApplianceEngine) -> Result<()> {
-        let body = name.port().body;
+    pub fn apply(
+        &mut self,
+        hand: &Hand,
+        descriptor: &ApplianceDescriptor,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        let body = descriptor.require_port()?.body.as_str();
         let (position, quaternion) = engine.body_pose(body)?;
         let velocity = engine.body_velocity(body)?;
         let mut force = [0.; 6];
@@ -586,12 +397,12 @@ impl Vessel {
                 orientation
             }
             _ if self.coupled => {
-                let (distance, angle, _) = self.errors(name, engine)?;
+                let (distance, angle, _) = self.errors(descriptor, engine)?;
                 if distance > 0.006 || angle > 0.1 {
                     self.coupled = false;
                     return engine.apply_force(body, force);
                 }
-                let target = engine.site("vessel_socket")?;
+                let target = engine.site(descriptor.seat_site())?;
                 for axis in 0..2 {
                     force[axis] = (2500. * (target[axis] - position[axis])
                         - 80. * velocity[axis + 3])
@@ -673,6 +484,8 @@ pub enum Program {
     EspressoShot {
         group: crate::appliance_espresso::Group,
         duration_s: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flow_rate_g_s: Option<f64>,
     },
     Planetary {
         setting: u8,
@@ -725,70 +538,104 @@ pub enum Program {
 }
 
 impl Program {
-    pub fn validate(&self, name: Name) -> Result<()> {
-        match (name, self) {
-            (
-                Name::Linea | Name::EagleOne | Name::E1Prima,
-                Self::EspressoShotPreset { group, .. },
-            ) => {
-                ensure!(
-                    name != Name::E1Prima
-                        || matches!(group, crate::appliance_espresso::Group::Left),
-                    "This espresso machine has one brew group"
-                );
+    pub fn validate(&self, descriptor: &ApplianceDescriptor) -> Result<()> {
+        match (descriptor.family, self) {
+            (ApplianceFamily::Espresso, Self::EspressoShotPreset { group, .. }) => {
+                descriptor.require_espresso()?.require_group(*group)?;
             }
-            (Name::Linea | Name::EagleOne | Name::E1Prima, Self::EspressoHotWaterPreset) => {}
-            (
-                Name::Linea | Name::EagleOne | Name::E1Prima,
-                Self::EspressoWarmup { coffee_c, steam_c },
-            ) => {
+            (ApplianceFamily::Espresso, Self::EspressoHotWaterPreset) => {}
+            (ApplianceFamily::Espresso, Self::EspressoWarmup { coffee_c, steam_c }) => {
                 range(*coffee_c, 85., 96.)?;
                 range(*steam_c, 110., 130.)?;
             }
             (
-                Name::Linea | Name::EagleOne | Name::E1Prima,
-                Self::EspressoShot { group, duration_s },
+                ApplianceFamily::Espresso,
+                Self::EspressoShot {
+                    group,
+                    duration_s,
+                    flow_rate_g_s,
+                },
             ) => {
-                ensure!(
-                    name != Name::E1Prima
-                        || matches!(group, crate::appliance_espresso::Group::Left),
-                    "This espresso machine has one brew group"
-                );
+                descriptor.require_espresso()?.require_group(*group)?;
+                range(*duration_s, 1., 60.)?;
+                if let Some(rate) = flow_rate_g_s {
+                    range(*rate, 0.5, 5.0)?;
+                }
+            }
+            (ApplianceFamily::Espresso, Self::EspressoHotWater { duration_s }) => {
                 range(*duration_s, 1., 60.)?;
             }
             (
-                Name::Linea | Name::EagleOne | Name::E1Prima,
-                Self::EspressoHotWater { duration_s },
-            ) => range(*duration_s, 1., 60.)?,
-            (
-                Name::Aicoh | Name::Hobart,
+                ApplianceFamily::Motor,
                 Self::Planetary {
                     setting,
                     duration_s,
                 },
             ) => {
-                ensure!((1..=4).contains(setting), "Choose mixer setting 1–4");
-                range(*duration_s, 1., 900.)?;
+                let MotorModeDescriptor::Planetary {
+                    speeds_rpm,
+                    max_duration_s,
+                } = &descriptor.require_motor()?.mode
+                else {
+                    bail!("Program does not belong to this appliance");
+                };
+                ensure!(
+                    *setting >= 1 && usize::from(*setting) <= speeds_rpm.len(),
+                    "Choose mixer setting 1–{}",
+                    speeds_rpm.len()
+                );
+                range(*duration_s, 1., *max_duration_s)?;
             }
             (
-                Name::Vitamix,
+                ApplianceFamily::Motor,
                 Self::Blend {
                     percent,
                     duration_s,
                 },
             ) => {
-                ensure!((7..=100).contains(percent), "Choose blend percentage 7–100");
-                range(*duration_s, 1., 120.)?;
+                let MotorModeDescriptor::Blend {
+                    min_percent,
+                    max_percent,
+                    max_duration_s,
+                    ..
+                } = &descriptor.require_motor()?.mode
+                else {
+                    bail!("Program does not belong to this appliance");
+                };
+                ensure!(
+                    (*min_percent..=*max_percent).contains(percent),
+                    "Choose blend percentage {min_percent}–{max_percent}"
+                );
+                range(*duration_s, 1., *max_duration_s)?;
             }
-            (Name::Waring, Self::Grind { duration_s }) => range(*duration_s, 1., 150.)?,
-            (Name::LagomCasa, Self::Grind { duration_s }) => range(*duration_s, 1., 90.)?,
-            (Name::Bricks01s, Self::Grind { duration_s }) => range(*duration_s, 1., 60.)?,
-            (Name::FellowOpus2, Self::Grind { duration_s }) => range(*duration_s, 1., 120.)?,
-            (Name::Df64Gen2, Self::Grind { duration_s }) => range(*duration_s, 1., 90.)?,
-            (Name::Severin, Self::ColdMix { duration_s }) => range(*duration_s, 1., 180.)?,
-            (Name::Severin, Self::HeatedMix { target_c }) => range(*target_c, 45., 65.)?,
+            (ApplianceFamily::Motor, Self::Grind { duration_s }) => {
+                let MotorModeDescriptor::Grind { max_duration_s, .. } =
+                    &descriptor.require_motor()?.mode
+                else {
+                    bail!("Program does not belong to this appliance");
+                };
+                range(*duration_s, 1., *max_duration_s)?;
+            }
+            (ApplianceFamily::Milk, Self::ColdMix { duration_s }) => {
+                let MotorModeDescriptor::Milk {
+                    cold_max_duration_s,
+                    ..
+                } = &descriptor.require_motor()?.mode
+                else {
+                    bail!("Program does not belong to this appliance");
+                };
+                range(*duration_s, 1., *cold_max_duration_s)?;
+            }
+            (ApplianceFamily::Milk, Self::HeatedMix { target_c }) => {
+                let MotorModeDescriptor::Milk { target_c_range, .. } =
+                    &descriptor.require_motor()?.mode
+                else {
+                    bail!("Program does not belong to this appliance");
+                };
+                range(*target_c, target_c_range[0], target_c_range[1])?;
+            }
             (
-                Name::MaruzenHob | Name::Vollrath | Name::PanasonicKzCk1402 | Name::RinnaiRsb150pj,
+                ApplianceFamily::Hob,
                 Self::HobPower {
                     percent,
                     duration_s,
@@ -798,32 +645,44 @@ impl Program {
                 range(*duration_s, 1., 10800.)?;
             }
             (
-                Name::Vollrath | Name::PanasonicKzCk1402 | Name::RinnaiRsb150pj,
+                ApplianceFamily::Hob,
                 Self::HobTemperature {
                     target_c,
                     duration_s,
                 },
             ) => {
+                ensure!(
+                    descriptor.require_hob()?.supports_temperature_mode,
+                    "Program does not belong to this appliance"
+                );
                 range(*target_c, 45., 90.)?;
                 range(*duration_s, 1., 10800.)?;
             }
-            (Name::Oven, Self::Preheat { target_c }) => range(*target_c, 50., 300.)?,
+            (ApplianceFamily::Oven, Self::Preheat { target_c }) => {
+                let oven = descriptor.require_oven()?;
+                range(*target_c, oven.temp_range_c[0], oven.temp_range_c[1])?;
+            }
             (
-                Name::Oven,
+                ApplianceFamily::Oven,
                 Self::Bake {
                     target_c,
                     duration_s,
                 },
             ) => {
-                range(*target_c, 50., 300.)?;
-                range(*duration_s, 10., 5990.)?;
+                let oven = descriptor.require_oven()?;
+                range(*target_c, oven.temp_range_c[0], oven.temp_range_c[1])?;
+                range(
+                    *duration_s,
+                    oven.bake_duration_range_s[0],
+                    oven.bake_duration_range_s[1],
+                )?;
             }
-            (Name::Refrigerator, Self::Refrigerate)
-            | (Name::IceMaker, Self::MakeIce | Self::Refrigerate)
-            | (Name::Scale, Self::Weigh)
-            | (Name::Dishwasher, Self::Wash) => {}
+            (ApplianceFamily::Refrigerator, Self::Refrigerate)
+            | (ApplianceFamily::IceMaker, Self::MakeIce | Self::Refrigerate)
+            | (ApplianceFamily::Scale, Self::Weigh)
+            | (ApplianceFamily::Dishwasher, Self::Wash) => {}
             (
-                Name::PastryBench,
+                ApplianceFamily::Pastry,
                 Self::PressDoughBlock {
                     target_height_mm,
                     duration_s,
@@ -833,7 +692,7 @@ impl Program {
                 range(*duration_s, 0.4, 120.0)?;
             }
             (
-                Name::PastryBench,
+                ApplianceFamily::Pastry,
                 Self::SheetShortcrust {
                     target_thickness_mm,
                     duration_s,
@@ -843,7 +702,7 @@ impl Program {
                 range(*duration_s, 0.4, 120.0)?;
             }
             (
-                Name::PastryBench,
+                ApplianceFamily::Pastry,
                 Self::DrapePuffLid {
                     crimp_force_n,
                     duration_s,
@@ -866,7 +725,7 @@ pub fn range(value: f64, minimum: f64, maximum: f64) -> Result<()> {
     Ok(())
 }
 
-pub fn load_engine(root: &Path, name: Name) -> Result<ApplianceEngine> {
+pub fn load_engine(root: &Path, name: &Name) -> Result<ApplianceEngine> {
     ApplianceEngine::load(
         &root
             .join("assets/bakery-mujoco")

@@ -27,6 +27,7 @@
       "recovery-wasm",
       "two-arm-cell",
       "loose-tin-cell",
+      "parametric-mujoco-cells",
       "robot-selection-browser",
       "robot-selection-artifacts",
       "recovery-browser",
@@ -2768,6 +2769,24 @@
         "seconds": 3.7,
         "date": "2026-12-06",
         "commit": "2ee71f6dd"
+      }
+    },
+    {
+      "id": "parametric-mujoco-cells",
+      "file": "scripts/production-simulation/verify-parametric-mujoco-cells-journey.mjs",
+      "tier": "fast",
+      "backend": "both",
+      "owner": "Plan 107",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "dir": "parametric-mujoco-cells",
+      "status": "passes",
+      "lastRun": {
+        "seconds": 30.8,
+        "date": "2026-12-06",
+        "commit": "cc3763bdd"
       }
     }
   ]

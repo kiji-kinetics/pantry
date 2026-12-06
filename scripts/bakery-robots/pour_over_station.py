@@ -5,6 +5,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 from native_asset_snapshot import pose
+from prepare import RobotSpec
 from workcell import (
     DEFAULT_ROBOT,
     arm_addresses,
@@ -16,11 +17,11 @@ from workcell import (
 STATION = Path(__file__).resolve().parents[2] / "assets/bakery-mujoco/pour-over-station"
 
 
-def compose_pour_over() -> mujoco.MjSpec:
+def compose_pour_over(robot_spec: RobotSpec = DEFAULT_ROBOT) -> mujoco.MjSpec:
     if mujoco.__version__ != "4.0.0":
         raise RuntimeError("Use the pinned MuJoCo 4.0.0 environment.")
     cell = mujoco.MjSpec.from_file(str(STATION / "station.xml"))
-    attach_robot(cell, DEFAULT_ROBOT)
+    attach_robot(cell, robot_spec)
     gripper = mujoco.MjSpec.from_file(str(STATION / "gripper.xml"))
     gripper.default.name = "po_gripper_defaults"
     cell.attach(gripper, site=cell.site("cell_nominal_flange"), prefix="")
@@ -62,24 +63,38 @@ def solve_tool(model: mujoco.MjModel, target: np.ndarray, seed: tuple[float, ...
     raise ValueError(f"No ready pose reaches {target.tolist()}")
 
 
-def initialize_ready(model: mujoco.MjModel, data: mujoco.MjData) -> np.ndarray:
+def initialize_ready(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    fallback_seed: tuple[float, ...] | None = None,
+) -> np.ndarray:
     mujoco.mj_resetData(model, data)
     mujoco.mj_forward(model, data)
     target = data.site("po_handle_grasp").xpos + READY_FROM_HANDLE
-    angles = solve_tool(model, target, READY_SEED)
-    positions, _ = arm_addresses(model)
-    data.qpos[positions] = angles
-    for side in ("left", "right"):
-        data.joint(f"po_finger_{side}_slide").qpos[0] = FINGER_OPEN
-    mujoco.mj_forward(model, data)
-    contacts = [
-        (model.geom(c.geom1).name, model.geom(c.geom2).name)
-        for c in data.contact[: data.ncon]
-        if c.dist < 0
-    ]
-    if contacts:
-        raise ValueError(f"The ready pose touches the station: {contacts}")
-    return angles
+    seeds = [READY_SEED]
+    if fallback_seed is not None and tuple(fallback_seed) != READY_SEED:
+        seeds.append(tuple(fallback_seed))
+    last_error: Exception | None = None
+    for seed in seeds:
+        try:
+            angles = solve_tool(model, target, seed)
+        except ValueError as err:
+            last_error = err
+            continue
+        positions, _ = arm_addresses(model)
+        data.qpos[positions] = angles
+        for side in ("left", "right"):
+            data.joint(f"po_finger_{side}_slide").qpos[0] = FINGER_OPEN
+        mujoco.mj_forward(model, data)
+        contacts = [
+            (model.geom(c.geom1).name, model.geom(c.geom2).name)
+            for c in data.contact[: data.ncon]
+            if c.dist < 0
+        ]
+        if not contacts:
+            return angles
+        last_error = ValueError(f"The ready pose touches the station: {contacts}")
+    raise last_error or ValueError("No collision-free ready pose found")
 
 
 # The platen moves micrometres on its load cell; it displays as static geometry.

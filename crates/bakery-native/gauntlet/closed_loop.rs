@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 
 use bakery_native::{
     artifact::BakeryTask,
-    assets::Cell,
+    assets::{Assets, Cell},
     ik::{self, Orientation},
     mj::{Data, Model, Object, Spec},
-    robot::Robot,
+    robot::{Robot, RobotSpec},
     servo::{self, Arm, Payload},
 };
 
@@ -114,10 +114,12 @@ pub struct NominalDynamics {
 
 impl NominalDynamics {
     pub fn load(cfg: &ClosedLoopConfig) -> Result<Self> {
+        let assets = Assets::load(&cfg.root)?;
+        let spec = assets.robot_spec(&cfg.robot)?;
         let xml_path = cfg.root.join(cfg.xml_rel_path());
         Self::load_from_xml(
             &xml_path,
-            cfg.robot,
+            spec,
             cfg.task,
             cfg.ingredient_mass_kg,
             cfg.clamp_force_n,
@@ -126,7 +128,7 @@ impl NominalDynamics {
 
     pub fn load_from_xml(
         xml_path: &Path,
-        robot: Robot,
+        robot: &RobotSpec,
         task: BakeryTask,
         ingredient_mass_kg: f64,
         clamp_force_n: f64,
@@ -495,7 +497,7 @@ impl<'a, P: ClosedLoopPlant + ?Sized> ControllerState<'a, P> {
     }
 
     pub fn solve_ik(&mut self, target: [f64; 3], yaw_rad: f64, q_seed: [f64; 6]) -> [f64; 6] {
-        let is_fr10_spanner = self.nom.is_spanner && self.cfg.robot == Robot::FairinoFr10;
+        let is_fr10_spanner = self.nom.is_spanner && self.cfg.robot.is_fairino_fr10();
         let branch_ok = |q: &[f64; 6]| -> bool {
             if !is_fr10_spanner {
                 return true;
@@ -724,12 +726,12 @@ struct SpannerMotionProfile {
 }
 
 impl SpannerMotionProfile {
-    fn for_robot(robot: Robot) -> Self {
-        match robot {
+    fn for_robot(robot: &Robot) -> Self {
+        match robot.slug() {
             // UR5e mounts closer to the oven (`base=(-0.06,-0.96,0.95)`, 0.85 m reach):
             // keep `grasp_y >= -0.44` (flange `>= -0.695`) across peek and corridor moves so
             // `elbow_joint` stays clear of its `-2.60 rad` upper-arm self-collision boundary.
-            Robot::UniversalRobotsUr5e => Self {
+            "universal-robots-ur5e" => Self {
                 peek: [0.04, -0.38, 1.22],
                 pull_y: -0.44,
                 pull_min_x: 0.30,
@@ -988,7 +990,7 @@ fn spanner_perceive_initial<P: ClosedLoopPlant + ?Sized>(
     let open_g = st.nom.open_jaw_m;
     let nom_src = st.nom.source_site;
     let table_z_nom = nom_src[2] - 0.0005;
-    let profile = SpannerMotionProfile::for_robot(st.cfg.robot);
+    let profile = SpannerMotionProfile::for_robot(&st.cfg.robot);
     let table_roi = spanner_table_roi(table_z_nom);
     let tray_roi = spanner_tray_roi();
 
@@ -1072,7 +1074,7 @@ pub(crate) fn run_spanner_load<P: ClosedLoopPlant + ?Sized>(
     ];
     let slide_z = (rail2_target[2] + slide_z_off).max(picked.tz + 0.30);
     let p_mouth_raw = [rail2_grip[0], rail2_grip[1] - 0.50, slide_z];
-    let carry_speed = if st.cfg.robot == Robot::UniversalRobotsUr5e {
+    let carry_speed = if st.cfg.robot.slug() == "universal-robots-ur5e" {
         0.72
     } else {
         0.95
@@ -1206,8 +1208,8 @@ fn run_spanner_rack<P: ClosedLoopPlant + ?Sized>(
         z_min: nom_dest[2] - 0.045,
         z_max: nom_dest[2] + 0.035,
     };
-    let nom_rack_feature = match st.cfg.robot {
-        Robot::UniversalRobotsUr5e => [
+    let nom_rack_feature = match st.cfg.robot.slug() {
+        "universal-robots-ur5e" => [
             nom_dest[0] + 0.0155,
             nom_dest[1] + 0.0010,
             nom_dest[2] - 0.0005,

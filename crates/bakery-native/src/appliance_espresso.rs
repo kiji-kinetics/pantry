@@ -1,154 +1,54 @@
-//! Shared espresso-machine control rehearsal. Thermal losses, flow and component inertia
-//! are assumptions; this is not espresso extraction or pressure-vessel qualification.
+//! Shared espresso-machine control rehearsal driven purely by verified
+//! `EspressoDescriptor` entries in `assets/bakery-mujoco/appliances.json`.
+//! Thermal losses, flow and component inertia are assumptions; this is not
+//! espresso extraction or pressure-vessel qualification.
 use crate::{
+    appliance_descriptors::EspressoDescriptor,
     appliances::{Contents, Hand, Name, Program, apply_pose_wrench, norm3, range, sub3},
     native::ApplianceEngine,
 };
 use anyhow::{Result, bail, ensure};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::{fmt, str::FromStr};
 
-/// Appliance-specific assumptions are fixed by the selected model, never supplied by a request.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
-#[serde(rename_all = "kebab-case")]
-pub enum Model {
-    Linea,
-    EagleOne,
-    #[serde(rename = "e1-prima")]
-    #[value(name = "e1-prima")]
-    E1Prima,
-}
+/// Validated kebab-case espresso machine wire alias or canonical appliance slug
+/// (e.g. `"linea"`, `"eagle-one"`, `"e1-prima"`, `"wpm-kd-330x"`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(transparent)]
+pub struct Model(String);
+
 impl Model {
-    pub fn appliance(self) -> Name {
-        match self {
-            Self::Linea => Name::Linea,
-            Self::EagleOne => Name::EagleOne,
-            Self::E1Prima => Name::E1Prima,
-        }
+    pub fn parse(raw: &str) -> Result<Self> {
+        Name::parse(raw).map(|name| Self(name.as_str().to_owned()))
     }
-    fn prefix(self) -> &'static str {
-        match self {
-            Self::Linea => "lcs",
-            Self::EagleOne => "eo",
-            Self::E1Prima => "e1p",
-        }
+
+    pub fn from_descriptor(descriptor: &EspressoDescriptor) -> Self {
+        Self(descriptor.wire_alias.clone())
     }
-    fn part(self, suffix: &str) -> String {
-        format!("{}_{}", self.prefix(), suffix)
+
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
-    pub fn groups(self) -> &'static [Group] {
-        match self {
-            Self::Linea | Self::EagleOne => &[Group::Left, Group::Right],
-            Self::E1Prima => &[Group::Left],
-        }
+}
+
+impl fmt::Display for Model {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
     }
-    fn outlets(self) -> &'static [Outlet] {
-        match self {
-            Self::Linea | Self::EagleOne => &[Outlet::Left, Outlet::Right, Outlet::HotWater],
-            Self::E1Prima => &[Outlet::Left, Outlet::HotWater],
-        }
+}
+
+impl FromStr for Model {
+    type Err = anyhow::Error;
+
+    fn from_str(raw: &str) -> Result<Self> {
+        Self::parse(raw)
     }
-    fn require_group(self, group: Group) -> Result<()> {
-        ensure!(
-            self.groups().contains(&group),
-            "This espresso machine has one brew group"
-        );
-        Ok(())
-    }
-    fn require_outlet(self, outlet: Outlet) -> Result<()> {
-        ensure!(
-            self.outlets().contains(&outlet),
-            "This espresso machine has one brew group"
-        );
-        Ok(())
-    }
-    fn has_power_actuator(self) -> bool {
-        !matches!(self, Self::E1Prima)
-    }
-    fn has_dose_actuators(self) -> bool {
-        !matches!(self, Self::E1Prima)
-    }
-    fn has_guided_cups(self) -> bool {
-        !matches!(self, Self::E1Prima)
-    }
-    pub fn has_live_timers(self) -> bool {
-        !matches!(self, Self::E1Prima)
-    }
-    fn maximum_w(self) -> f64 {
-        match self {
-            Self::Linea => 3730.,
-            Self::EagleOne => 5000.,
-            Self::E1Prima => 2600.,
-        }
-    }
-    fn cup_radius(self) -> f64 {
-        match self {
-            Self::Linea => 0.032,
-            Self::EagleOne | Self::E1Prima => 0.027,
-        }
-    }
-    fn coffee_capacity(self) -> f64 {
-        // Eagle One and E1 PRIMA use small NEO brew circuits and dry-heated groups.
-        // This is an aggregate heat-capacity surrogate, not independent boiler or TERS physics.
-        match self {
-            Self::Linea => 3.4 * 4180. + 1500.,
-            Self::EagleOne => 0.28 * 2. * 4180. + 1800.,
-            Self::E1Prima => 0.20 * 4180. + 1100.,
-        }
-    }
-    fn steam_capacity(self) -> f64 {
-        match self {
-            Self::Linea | Self::EagleOne => 7. * 4180. + 2000.,
-            Self::E1Prima => 1.5 * 4180. + 1200.,
-        }
-    }
-    fn hot_water_actuator(self) -> String {
-        match self {
-            Self::E1Prima => "e1p_hot_water_lever_actuator".into(),
-            Self::Linea | Self::EagleOne => self.part("hot_water_control"),
-        }
-    }
-    fn steam_actuator(self, group: Group) -> String {
-        match self {
-            Self::E1Prima => "e1p_steam_lever_actuator".into(),
-            Self::Linea | Self::EagleOne => {
-                format!("{}_{}_steam_control", self.prefix(), group.label())
-            }
-        }
-    }
-    fn wand_actuator(self, group: Group) -> String {
-        match self {
-            Self::E1Prima => "e1p_steam_wand_actuator".into(),
-            Self::Linea | Self::EagleOne => {
-                format!("{}_{}_wand_control", self.prefix(), group.label())
-            }
-        }
-    }
-    fn wand_range_deg(self) -> (f64, f64) {
-        match self {
-            Self::E1Prima => (-11., 31.),
-            Self::Linea | Self::EagleOne => (-40., 40.),
-        }
-    }
-    fn steam_travel(self) -> f64 {
-        match self {
-            Self::Linea => std::f64::consts::PI,
-            Self::EagleOne => 0.45,
-            Self::E1Prima => 0.42,
-        }
-    }
-    fn power_travel(self) -> f64 {
-        match self {
-            Self::Linea => std::f64::consts::FRAC_PI_2,
-            Self::EagleOne => -0.001,
-            Self::E1Prima => 0.,
-        }
-    }
-    fn water_travel(self) -> f64 {
-        match self {
-            Self::Linea => -0.001,
-            Self::EagleOne => 0.45,
-            Self::E1Prima => 0.42,
-        }
+}
+
+impl<'de> Deserialize<'de> for Model {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let raw = String::deserialize(deserializer)?;
+        Self::parse(&raw).map_err(serde::de::Error::custom)
     }
 }
 
@@ -169,6 +69,12 @@ impl Group {
         match self {
             Self::Left => "left",
             Self::Right => "right",
+        }
+    }
+    pub fn outlet(self) -> Outlet {
+        match self {
+            Self::Left => Outlet::Left,
+            Self::Right => Outlet::Right,
         }
     }
 }
@@ -201,6 +107,8 @@ pub enum Dispense {
         elapsed_s: f64,
         duration_s: f64,
         delivered_g: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flow_rate_g_s: Option<f64>,
     },
     Complete {
         elapsed_s: f64,
@@ -223,15 +131,17 @@ impl Dispense {
             | Self::Interrupted { elapsed_s, .. } => *elapsed_s,
         }
     }
-    fn step(&mut self, dt: f64, flow_g_s: f64) -> f64 {
+    fn step(&mut self, dt: f64, default_flow_g_s: f64) -> f64 {
         let Self::Dispensing {
             elapsed_s,
             duration_s,
             delivered_g,
+            flow_rate_g_s,
         } = self
         else {
             return 0.;
         };
+        let flow_g_s = flow_rate_g_s.unwrap_or(default_flow_g_s);
         let active_dt = dt.min((*duration_s - *elapsed_s).max(0.));
         let delivered = active_dt * flow_g_s;
         *elapsed_s += active_dt;
@@ -251,10 +161,15 @@ impl Dispense {
                 elapsed_s,
                 duration_s,
                 delivered_g,
+                flow_rate_g_s,
             } => {
                 range(duration_s, 1., 60.)?;
                 range(elapsed_s, 0., duration_s)?;
-                range(delivered_g, 0., maximum_g)?;
+                if let Some(rate) = flow_rate_g_s {
+                    range(rate, 0.5, 5.0)?;
+                }
+                let bound = maximum_g.max(60. * flow_rate_g_s.unwrap_or(2.0));
+                range(delivered_g, 0., bound)?;
             }
             Self::Complete {
                 elapsed_s,
@@ -265,7 +180,7 @@ impl Dispense {
                 delivered_g,
             } => {
                 range(elapsed_s, 0., 60.)?;
-                range(delivered_g, 0., maximum_g)?;
+                range(delivered_g, 0., maximum_g.max(300.))?;
             }
         }
         Ok(())
@@ -292,7 +207,7 @@ pub enum Outlet {
     HotWater,
 }
 impl Outlet {
-    fn index(self) -> usize {
+    pub fn index(self) -> usize {
         match self {
             Self::Left => 0,
             Self::Right => 1,
@@ -398,9 +313,9 @@ pub struct Espresso {
     pub steam_pressure_bar: f64,
 }
 impl Espresso {
-    pub fn new(model: Model) -> Self {
+    pub fn new(spec: &EspressoDescriptor) -> Self {
         Self {
-            model,
+            model: Model::from_descriptor(spec),
             cups: std::array::from_fn(|_| Cup {
                 position: CupPosition::Placed,
                 mass_g: 0.,
@@ -464,14 +379,21 @@ impl Espresso {
             (self.shots[group.index()].elapsed() + 1e-8).floor()
         )
     }
-    pub fn start(&mut self, program: &Program, engine: &mut ApplianceEngine) -> Result<()> {
+    pub fn start(
+        &mut self,
+        spec: &EspressoDescriptor,
+        program: &Program,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
         match *program {
             Program::EspressoShotPreset { group, slot } => {
-                self.model.require_group(group)?;
+                spec.require_group(group)?;
                 self.start(
+                    spec,
                     &Program::EspressoShot {
                         group,
                         duration_s: self.shot_doses_s[group.index()][slot.index()],
+                        flow_rate_g_s: None,
                     },
                     engine,
                 )?;
@@ -479,10 +401,11 @@ impl Espresso {
                     DoseSlot::One => DoseControl::One,
                     DoseSlot::Two => DoseControl::Two,
                 };
-                return self.press_dose(engine, group, true);
+                return self.press_dose(spec, engine, group, true);
             }
             Program::EspressoHotWaterPreset => {
                 return self.start(
+                    spec,
                     &Program::EspressoHotWater {
                         duration_s: self.hot_water_dose_s,
                     },
@@ -495,21 +418,25 @@ impl Espresso {
                     "Restore water and stop dispensing before warm-up"
                 );
                 self.power = Power::On { coffee_c, steam_c };
-                if self.model.has_power_actuator() {
-                    engine.control(&self.model.part("power_control"), self.model.power_travel())?;
+                if spec.has_power_actuator {
+                    engine.control(&spec.part("power_control"), spec.power_travel)?;
                 }
             }
-            Program::EspressoShot { group, duration_s } => {
-                self.model.require_group(group)?;
+            Program::EspressoShot {
+                group,
+                duration_s,
+                flow_rate_g_s,
+            } => {
+                spec.require_group(group)?;
                 ensure!(self.ready(), "Warm both boilers before a shot");
-                if self.model == Model::E1Prima {
+                if spec.drip_tray_actuator.is_some() {
                     ensure!(
-                        engine.joint("e1p_drip_tray_slide")?.0 <= 0.01,
+                        engine.joint(&spec.part("drip_tray_slide"))?.0 <= 0.01,
                         "Close the drip tray before dispensing"
                     );
                 }
                 ensure!(
-                    self.locked(engine, group)?,
+                    self.locked(spec, engine, group)?,
                     "Seat and lock the selected portafilter before dispensing"
                 );
                 ensure!(
@@ -520,15 +447,16 @@ impl Espresso {
                     elapsed_s: 0.,
                     duration_s,
                     delivered_g: 0.,
+                    flow_rate_g_s,
                 };
                 self.dose_controls[group.index()] = DoseControl::Manual;
-                self.press_dose(engine, group, true)?;
+                self.press_dose(spec, engine, group, true)?;
             }
             Program::EspressoHotWater { duration_s } => {
                 ensure!(self.ready(), "Warm both boilers before hot water");
-                if self.model == Model::E1Prima {
+                if spec.drip_tray_actuator.is_some() {
                     ensure!(
-                        engine.joint("e1p_drip_tray_slide")?.0 <= 0.01,
+                        engine.joint(&spec.part("drip_tray_slide"))?.0 <= 0.01,
                         "Close the drip tray before dispensing"
                     );
                 }
@@ -537,8 +465,11 @@ impl Espresso {
                     elapsed_s: 0.,
                     duration_s,
                     delivered_g: 0.,
+                    flow_rate_g_s: None,
                 };
-                engine.control(&self.model.hot_water_actuator(), self.model.water_travel())?;
+                if let Some(actuator) = &spec.hot_water_actuator {
+                    engine.control(actuator, spec.water_travel)?;
+                }
             }
             _ => bail!("Select an espresso program"),
         }
@@ -551,8 +482,13 @@ impl Espresso {
             Outlet::HotWater => self.hot_water.active(),
         }
     }
-    pub fn move_cup(&mut self, outlet: Outlet, position: CupPosition) -> Result<()> {
-        self.model.require_outlet(outlet)?;
+    pub fn move_cup(
+        &mut self,
+        spec: &EspressoDescriptor,
+        outlet: Outlet,
+        position: CupPosition,
+    ) -> Result<()> {
+        spec.require_outlet(outlet)?;
         ensure!(
             !self.outlet_active(outlet),
             "Stop the selected outlet before moving its cup"
@@ -569,8 +505,13 @@ impl Espresso {
         self.cups[outlet.index()].position = position;
         Ok(())
     }
-    pub fn empty_cup(&mut self, outlet: Outlet, engine: &mut ApplianceEngine) -> Result<()> {
-        self.model.require_outlet(outlet)?;
+    pub fn empty_cup(
+        &mut self,
+        spec: &EspressoDescriptor,
+        outlet: Outlet,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        spec.require_outlet(outlet)?;
         let cup = &mut self.cups[outlet.index()];
         ensure!(
             matches!(cup.position, CupPosition::Removed) && cup.travel_m >= 0.179,
@@ -578,17 +519,22 @@ impl Espresso {
         );
         self.discarded_g += cup.mass_g;
         cup.mass_g = 0.;
-        if self.model.has_guided_cups() {
+        if spec.has_guided_cups {
             engine.set_cup_contents(
-                &self.model.part(&format!("{}_cup", outlet.label())),
+                &spec.part(&format!("{}_cup", outlet.label())),
                 0.,
-                self.model.cup_radius(),
+                spec.cup_radius_m,
             )?;
         }
         Ok(())
     }
-    pub fn serve_cup(&mut self, outlet: Outlet, engine: &mut ApplianceEngine) -> Result<()> {
-        self.model.require_outlet(outlet)?;
+    pub fn serve_cup(
+        &mut self,
+        spec: &EspressoDescriptor,
+        outlet: Outlet,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        spec.require_outlet(outlet)?;
         ensure!(
             !self.outlet_active(outlet),
             "Stop dispensing before serving"
@@ -600,24 +546,28 @@ impl Espresso {
         );
         self.served_g += cup.mass_g;
         cup.mass_g = 0.;
-        if self.model.has_guided_cups() {
+        if spec.has_guided_cups {
             engine.set_cup_contents(
-                &self.model.part(&format!("{}_cup", outlet.label())),
+                &spec.part(&format!("{}_cup", outlet.label())),
                 0.,
-                self.model.cup_radius(),
+                spec.cup_radius_m,
             )?;
         }
         Ok(())
     }
-    fn press_dose(&self, engine: &mut ApplianceEngine, group: Group, active: bool) -> Result<()> {
-        if !self.model.has_dose_actuators() {
+    fn press_dose(
+        &self,
+        spec: &EspressoDescriptor,
+        engine: &mut ApplianceEngine,
+        group: Group,
+        active: bool,
+    ) -> Result<()> {
+        if !spec.has_dose_actuators {
             return Ok(());
         }
         for index in 1..=3 {
             engine.control(
-                &self
-                    .model
-                    .part(&format!("{}_dose_{index}_control", group.label())),
+                &spec.part(&format!("{}_dose_{index}_control", group.label())),
                 if active && index == self.dose_controls[group.index()].index() {
                     -0.001
                 } else {
@@ -627,8 +577,14 @@ impl Espresso {
         }
         Ok(())
     }
-    pub fn set_shot_dose(&mut self, group: Group, slot: DoseSlot, duration_s: f64) -> Result<()> {
-        self.model.require_group(group)?;
+    pub fn set_shot_dose(
+        &mut self,
+        spec: &EspressoDescriptor,
+        group: Group,
+        slot: DoseSlot,
+        duration_s: f64,
+    ) -> Result<()> {
+        spec.require_group(group)?;
         range(duration_s, 1., 60.)?;
         ensure!(
             !self.shots[group.index()].active(),
@@ -646,79 +602,107 @@ impl Espresso {
         self.hot_water_dose_s = duration_s;
         Ok(())
     }
-    pub fn stop(&mut self, engine: &mut ApplianceEngine) -> Result<()> {
-        self.stop_hot_water(engine)?;
+    pub fn stop(&mut self, spec: &EspressoDescriptor, engine: &mut ApplianceEngine) -> Result<()> {
+        self.stop_hot_water(spec, engine)?;
         self.power = Power::Off;
         self.heater_w = 0.;
-        for &group in self.model.groups() {
+        for &group in &spec.groups {
             self.shots[group.index()].interrupt();
             self.steam_open[group.index()] = false;
-            engine.control(&self.model.steam_actuator(group), 0.)?;
-            self.press_dose(engine, group, false)?;
+            engine.control(spec.steam_actuator(group)?, 0.)?;
+            self.press_dose(spec, engine, group, false)?;
         }
-        if self.model.has_power_actuator() {
-            engine.control(&self.model.part("power_control"), 0.)?;
+        if spec.has_power_actuator {
+            engine.control(&spec.part("power_control"), 0.)?;
         }
         Ok(())
     }
-    pub fn stop_hot_water(&mut self, engine: &mut ApplianceEngine) -> Result<()> {
+    pub fn stop_hot_water(
+        &mut self,
+        spec: &EspressoDescriptor,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
         self.hot_water.interrupt();
-        engine.control(&self.model.hot_water_actuator(), 0.)
+        if let Some(actuator) = &spec.hot_water_actuator {
+            engine.control(actuator, 0.)?;
+        }
+        Ok(())
     }
-    pub fn stop_shot(&mut self, group: Group, engine: &mut ApplianceEngine) -> Result<()> {
-        self.model.require_group(group)?;
+    pub fn stop_shot(
+        &mut self,
+        spec: &EspressoDescriptor,
+        group: Group,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        spec.require_group(group)?;
         self.shots[group.index()].interrupt();
-        self.press_dose(engine, group, false)
+        self.press_dose(spec, engine, group, false)
     }
     pub fn wand(
         &self,
+        spec: &EspressoDescriptor,
         group: Group,
         angle_degrees: f64,
         engine: &mut ApplianceEngine,
     ) -> Result<()> {
-        self.model.require_group(group)?;
-        let (minimum, maximum) = self.model.wand_range_deg();
-        range(angle_degrees, minimum, maximum)?;
+        spec.require_group(group)?;
+        range(
+            angle_degrees,
+            spec.wand_range_deg[0],
+            spec.wand_range_deg[1],
+        )?;
         ensure!(
             !self.steam_open[group.index()],
             "Close steam before moving the wand in this rehearsal"
         );
-        engine.control(&self.model.wand_actuator(group), angle_degrees.to_radians())
+        engine.control(spec.wand_actuator(group)?, angle_degrees.to_radians())
     }
-    pub fn water(&mut self, available: bool, engine: &mut ApplianceEngine) -> Result<()> {
+    pub fn water(
+        &mut self,
+        spec: &EspressoDescriptor,
+        available: bool,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
         self.water_available = available;
         if !available {
-            self.stop(engine)?;
+            self.stop(spec, engine)?;
             self.power = Power::NoWater;
         }
         Ok(())
     }
-    pub fn steam(&mut self, group: Group, open: bool, engine: &mut ApplianceEngine) -> Result<()> {
-        self.model.require_group(group)?;
+    pub fn steam(
+        &mut self,
+        spec: &EspressoDescriptor,
+        group: Group,
+        open: bool,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        spec.require_group(group)?;
         if open {
             ensure!(self.ready(), "Warm both boilers before opening steam");
         }
         engine.control(
-            &self.model.steam_actuator(group),
-            if open { self.model.steam_travel() } else { 0. },
+            spec.steam_actuator(group)?,
+            if open { spec.steam_travel } else { 0. },
         )?;
         self.steam_open[group.index()] = open;
         Ok(())
     }
     pub fn portafilter(
         &mut self,
+        spec: &EspressoDescriptor,
         group: Group,
         position: PortafilterPosition,
         engine: &mut ApplianceEngine,
     ) -> Result<()> {
-        self.model.require_group(group)?;
+        spec.require_group(group)?;
         ensure!(
             !self.shots[group.index()].active() && self.brew_pressure_bar[group.index()] < 0.2,
             "Stop dispensing and wait for group pressure to decay before portafilter handling"
         );
-        if self.model == Model::E1Prima {
-            let (pos, quat) = engine.body_pose("e1p_portafilter")?;
-            let seat = engine.site("e1p_group_seat_site")?;
+        if let Some(free) = &spec.free_portafilter {
+            let (pos, quat) = engine.body_pose(&free.body)?;
+            let seat = engine.site(&free.seat_site)?;
             let sign = if quat[0] < 0. { -1. } else { 1. };
             let twist = 2. * (sign * quat[3]).atan2(sign * quat[0]);
             let lift = pos[2] - seat[2];
@@ -749,7 +733,7 @@ impl Espresso {
             self.filters[0].target = position;
             return Ok(());
         }
-        let prefix = self.model.prefix();
+        let prefix = &spec.prefix;
         let label = group.label();
         let twist = engine.joint(&format!("{prefix}_{label}_lock"))?.0;
         let lift = engine.joint(&format!("{prefix}_{label}_lift"))?.0;
@@ -782,17 +766,25 @@ impl Espresso {
         self.filters[group.index()].target = position;
         Ok(())
     }
-    pub(crate) fn before_step(&self, hand: &Hand, engine: &mut ApplianceEngine) -> Result<()> {
-        if self.model != Model::E1Prima || !matches!(hand, Hand::Released) {
+    pub(crate) fn before_step(
+        &self,
+        spec: &EspressoDescriptor,
+        hand: &Hand,
+        engine: &mut ApplianceEngine,
+    ) -> Result<()> {
+        let Some(free) = &spec.free_portafilter else {
+            return Ok(());
+        };
+        if !matches!(hand, Hand::Released) {
             return Ok(());
         }
-        let (pos, quat) = engine.body_pose("e1p_portafilter")?;
-        let seat = engine.site("e1p_group_seat_site")?;
+        let (pos, quat) = engine.body_pose(&free.body)?;
+        let seat = engine.site(&free.seat_site)?;
         let unlocked_orientation = [(-0.275_f64).cos(), 0., 0., (-0.275_f64).sin()];
         match self.filters[0].target {
             PortafilterPosition::Unlocked => apply_pose_wrench(
                 engine,
-                "e1p_portafilter",
+                &free.body,
                 [seat[0], seat[1] - 0.012, seat[2] + 0.001],
                 unlocked_orientation,
             ),
@@ -802,7 +794,7 @@ impl Espresso {
                 } else {
                     [seat[0], seat[1] - 0.072, seat[2] - 0.079]
                 };
-                apply_pose_wrench(engine, "e1p_portafilter", target, unlocked_orientation)
+                apply_pose_wrench(engine, &free.body, target, unlocked_orientation)
             }
             PortafilterPosition::Seated => {
                 let target = if pos[2] < seat[2] - 0.002 {
@@ -810,32 +802,37 @@ impl Espresso {
                 } else {
                     [seat[0], seat[1] - 0.012, seat[2] + 0.001]
                 };
-                apply_pose_wrench(engine, "e1p_portafilter", target, unlocked_orientation)
+                apply_pose_wrench(engine, &free.body, target, unlocked_orientation)
             }
             PortafilterPosition::Locked => {
                 let distance = norm3(sub3(pos, seat));
                 let angle = 2. * quat[0].abs().clamp(0., 1.).acos();
                 if distance < 0.002 && angle < 0.02 || distance >= 0.03 {
-                    engine.apply_force("e1p_portafilter", [0.; 6])
+                    engine.apply_force(&free.body, [0.; 6])
                 } else {
                     let target = if angle > 0.12 {
                         [seat[0], seat[1] - 0.012, seat[2] + 0.001]
                     } else {
                         [seat[0], seat[1], seat[2] + 0.0002]
                     };
-                    apply_pose_wrench(engine, "e1p_portafilter", target, [1., 0., 0., 0.])
+                    apply_pose_wrench(engine, &free.body, target, [1., 0., 0., 0.])
                 }
             }
         }
     }
-    fn locked(&self, engine: &ApplianceEngine, group: Group) -> Result<bool> {
-        if !self.model.groups().contains(&group) {
+    fn locked(
+        &self,
+        spec: &EspressoDescriptor,
+        engine: &ApplianceEngine,
+        group: Group,
+    ) -> Result<bool> {
+        if !spec.groups.contains(&group) {
             return Ok(false);
         }
-        if self.model == Model::E1Prima {
-            let (pos, quat) = engine.body_pose("e1p_portafilter")?;
-            let seat = engine.site("e1p_group_seat_site")?;
-            let vel = engine.body_velocity("e1p_portafilter")?;
+        if let Some(free) = &spec.free_portafilter {
+            let (pos, quat) = engine.body_pose(&free.body)?;
+            let seat = engine.site(&free.seat_site)?;
+            let vel = engine.body_velocity(&free.body)?;
             let distance = norm3(sub3(pos, seat));
             let angle = 2. * quat[0].abs().clamp(0., 1.).acos();
             let speed = vel.iter().map(|v| v * v).sum::<f64>().sqrt();
@@ -846,7 +843,7 @@ impl Espresso {
                     && speed < 0.05,
             );
         }
-        let prefix = self.model.prefix();
+        let prefix = &spec.prefix;
         let label = group.label();
         let (lock, speed) = engine.joint(&format!("{prefix}_{label}_lock"))?;
         let (lift, velocity) = engine.joint(&format!("{prefix}_{label}_lift"))?;
@@ -858,12 +855,17 @@ impl Espresso {
             && speed.abs() < 0.05
             && velocity.abs() < 0.01)
     }
-    pub fn step(&mut self, engine: &mut ApplianceEngine, contents: &mut Contents) -> Result<()> {
-        let prefix = self.model.prefix();
+    pub fn step(
+        &mut self,
+        spec: &EspressoDescriptor,
+        engine: &mut ApplianceEngine,
+        contents: &mut Contents,
+    ) -> Result<()> {
+        let prefix = &spec.prefix;
         let dt = engine.timestep();
         let mut water_kg = 0.;
         let mut delivered_g = [0.; 3];
-        for &group in self.model.groups() {
+        for &group in &spec.groups {
             let index = group.index();
             let filter = &mut self.filters[index];
             let target = if matches!(filter.target, PortafilterPosition::Removed) {
@@ -873,14 +875,14 @@ impl Espresso {
             };
             filter.lift_setpoint_m +=
                 (target - filter.lift_setpoint_m).clamp(-0.04 * dt, 0.04 * dt);
-            if self.model != Model::E1Prima {
+            if spec.free_portafilter.is_none() {
                 engine.control(
                     &format!("{prefix}_{}_lift_control", group.label()),
                     filter.lift_setpoint_m,
                 )?;
             }
             if self.shots[index].active()
-                && (!self.water_available || !self.locked(engine, group)?)
+                && (!self.water_available || !self.locked(spec, engine, group)?)
             {
                 self.shots[index].interrupt();
             }
@@ -890,19 +892,19 @@ impl Espresso {
             let target = if active { 9. } else { 0. };
             self.brew_pressure_bar[index] +=
                 (target - self.brew_pressure_bar[index]) * (1. - (-dt / 0.3).exp());
-            self.press_dose(engine, group, active)?;
+            self.press_dose(spec, engine, group, active)?;
         }
         // Assumed 10 g/s hot-water flow, replenished with 20 C inlet water.
         delivered_g[2] = self.hot_water.step(dt, 10.);
         let hot_water_kg = delivered_g[2] / 1000.;
-        for &outlet in self.model.outlets() {
+        for &outlet in &spec.outlets {
             let cup = &mut self.cups[outlet.index()];
             let target = match cup.position {
                 CupPosition::Placed => 0.,
                 CupPosition::Removed => 0.18,
             };
             cup.travel_setpoint_m += (target - cup.travel_setpoint_m).clamp(-0.04 * dt, 0.04 * dt);
-            if self.model.has_guided_cups() {
+            if spec.has_guided_cups {
                 cup.travel_m = engine
                     .joint(&format!("{prefix}_{}_cup_travel", outlet.label()))?
                     .0;
@@ -918,11 +920,11 @@ impl Espresso {
                 _ => self.coffee_c,
             };
             self.drain_g += cup.collect(delivered_g[outlet.index()], inlet_c, dt);
-            if self.model.has_guided_cups() {
+            if spec.has_guided_cups {
                 engine.set_cup_contents(
                     &format!("{prefix}_{}_cup", outlet.label()),
                     cup.mass_g,
-                    self.model.cup_radius(),
+                    spec.cup_radius_m,
                 )?;
                 cup.support_n =
                     engine.support_force(&format!("{prefix}_{}_cup_contact", outlet.label()))?;
@@ -934,14 +936,16 @@ impl Espresso {
                 };
             }
         }
-        engine.control(
-            &self.model.hot_water_actuator(),
-            if self.hot_water.active() {
-                self.model.water_travel()
-            } else {
-                0.
-            },
-        )?;
+        if let Some(actuator) = &spec.hot_water_actuator {
+            engine.control(
+                actuator,
+                if self.hot_water.active() {
+                    spec.water_travel
+                } else {
+                    0.
+                },
+            )?;
+        }
         let steam_count = self.steam_open.iter().filter(|open| **open).count() as f64;
         let steam_kg = steam_count * 0.0008 * dt;
         let coffee_draw = water_kg * 4180. * (self.coffee_c - 20.).max(0.);
@@ -953,37 +957,38 @@ impl Espresso {
         let (coffee_w, steam_w) = match self.power {
             Power::On { coffee_c, steam_c } if self.water_available => {
                 let coffee = ((coffee_c - self.coffee_c) * 1500.).clamp(0., 1600.);
-                let steam =
-                    ((steam_c - self.steam_c) * 2000.).clamp(0., self.model.maximum_w() - coffee);
+                let steam = ((steam_c - self.steam_c) * 2000.).clamp(0., spec.maximum_w - coffee);
                 (coffee, steam)
             }
             _ => (0., 0.),
         };
         self.heater_w = coffee_w + steam_w;
-        self.coffee_c +=
-            ((coffee_w - coffee_loss) * dt - coffee_draw) / self.model.coffee_capacity();
-        self.steam_c += ((steam_w - steam_loss) * dt - steam_draw) / self.model.steam_capacity();
+        self.coffee_c += ((coffee_w - coffee_loss) * dt - coffee_draw) / spec.coffee_capacity_j_k;
+        self.steam_c += ((steam_w - steam_loss) * dt - steam_draw) / spec.steam_capacity_j_k;
         self.input_j += self.heater_w * dt;
         self.loss_j += (coffee_loss + steam_loss) * dt + coffee_draw + steam_draw;
-        if self.locked(engine, Group::Left)? {
+        if self.locked(spec, engine, Group::Left)? {
             self.grounds_exchange_j +=
-                contents.exchange(&mut self.coffee_c, self.model.coffee_capacity(), 2., dt)?;
+                contents.exchange(&mut self.coffee_c, spec.coffee_capacity_j_k, 2., dt)?;
         }
         // Approximate saturation-pressure indicator, not a thermodynamic solver.
         self.steam_pressure_bar = ((self.steam_c - 100.) * 0.048).max(0.);
-        if self.model == Model::Linea {
+        if let Some(gauge) = &spec.coffee_pressure_actuator {
             engine.control(
-                &self.model.part("coffee_pressure_control"),
-                self.brew_pressure_bar.iter().copied().fold(0., f64::max) / 12. * 4.,
+                &gauge.name,
+                self.brew_pressure_bar.iter().copied().fold(0., f64::max) / gauge.max_bar
+                    * gauge.scale,
             )?;
+        }
+        if let Some(gauge) = &spec.steam_pressure_actuator {
             engine.control(
-                &self.model.part("steam_pressure_control"),
-                self.steam_pressure_bar / 3. * 4.,
+                &gauge.name,
+                self.steam_pressure_bar / gauge.max_bar * gauge.scale,
             )?;
         }
         Ok(())
     }
-    pub fn validate(&self) -> Result<()> {
+    pub fn validate(&self, spec: &EspressoDescriptor) -> Result<()> {
         for cup in &self.cups {
             range(cup.mass_g, 0., 250.)?;
             range(cup.temperature_c, 0., 130.)?;
@@ -1005,7 +1010,7 @@ impl Espresso {
         }
         range(self.coffee_c, 0., 150.)?;
         range(self.steam_c, 0., 160.)?;
-        range(self.heater_w, 0., self.model.maximum_w())?;
+        range(self.heater_w, 0., spec.maximum_w)?;
         for energy in [self.input_j, self.drawn_water_g] {
             range(energy, 0., 1e15)?;
         }
@@ -1031,7 +1036,7 @@ impl Espresso {
         for shot in &self.shots {
             shot.validate(120.)?;
         }
-        if self.model == Model::E1Prima {
+        if !spec.groups.contains(&Group::Right) {
             ensure!(
                 matches!(self.shots[1], Dispense::Idle)
                     && !self.steam_open[1]

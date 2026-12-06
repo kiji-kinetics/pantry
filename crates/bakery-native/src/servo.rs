@@ -4,7 +4,7 @@
 use anyhow::{Result, bail, ensure};
 
 use crate::mj::{self, Data, Model, Object, Stages};
-use crate::robot::Robot;
+use crate::robot::RobotSpec;
 
 /// The proportional gain of each arm servo of the transfer and pour-over
 /// arms, in N·m/rad.
@@ -19,17 +19,18 @@ pub struct Arm {
 }
 
 impl Arm {
-    /// Binds the robot's hinge joints and their `__servo` actuators.
+    /// Binds the robot's hinge joints and their `__servo` actuators from its
+    /// signed `joints.json` descriptor.
     /// `id` looks up a named object, with the caller's error for a missing one.
     pub fn bind(
         model: &Model,
-        robot: Robot,
+        robot: &RobotSpec,
         id: impl Fn(Object, &str) -> Result<usize>,
     ) -> Result<Self> {
         Self::bind_names(
             model,
             |index| {
-                let joint = robot.joint(index);
+                let joint = robot.qualified_joint(index);
                 let actuator = format!("{joint}__servo");
                 (joint, actuator)
             },

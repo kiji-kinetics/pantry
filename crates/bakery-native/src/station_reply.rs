@@ -9,10 +9,9 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use crate::appliance_run::{Initial, Lab};
-use crate::appliances::{Contents, Grinder};
+use crate::appliances::{Contents, Grinder, Name};
 use crate::artifact::{ContactCapture, ContactObservation, ExecutionIdentity, digest};
 use crate::assets::Assets;
 use crate::cell::Slot;
@@ -117,7 +116,7 @@ pub enum Reply<Segment, Recording, Outcome, Sample> {
     },
     Started {
         attempt_id: String,
-        plan: &'static [&'static str],
+        plan: Vec<String>,
     },
     /// An operation advanced. `outcome` is null until it ends.
     #[serde(rename = "advanced")]
@@ -360,12 +359,8 @@ pub trait StationWorld: Sized {
     fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)>;
     fn set_predecessor(&mut self, digest: String);
     fn executing(&self) -> Option<Executing>;
-    fn start(
-        &mut self,
-        assets: &Assets,
-        attempt_id: &str,
-        task: Self::Task,
-    ) -> Result<&'static [&'static str]>;
+    fn start(&mut self, assets: &Assets, attempt_id: &str, task: Self::Task)
+    -> Result<Vec<String>>;
     fn advance(
         &mut self,
         assets: &Assets,
@@ -472,24 +467,31 @@ impl<W: StationWorld> StationHost<W> {
     }
 }
 
-/// Opens an optional coffee grinder model, checks its 1 ms timestep, and
-/// returns its model hash for station definitions.
-pub fn grinder_model_hash(root: &Path, grinder: Option<Grinder>) -> Result<Option<String>> {
+/// Opens an optional coffee grinder model, checks its timestep, and
+/// returns its canonical slug and model hash for station definitions.
+pub fn grinder_model_hash(
+    assets: &Assets,
+    grinder: Option<&Grinder>,
+) -> Result<Option<(Grinder, String)>> {
     let Some(grinder) = grinder else {
         return Ok(None);
     };
+    let (descriptor, _) = assets.appliances().resolve_grinder(grinder.as_str())?;
     let grinder_lab = Lab::open(
-        root,
+        assets,
         Initial::Fresh {
-            appliance: grinder.appliance(),
+            appliance: Name::parse(&descriptor.name)?,
             contents: Contents::Empty,
         },
     )?;
     ensure!(
-        (grinder_lab.timestep() - 0.001).abs() < 1e-12,
-        "The production grinder model requires a 1 ms timestep"
+        matches!(grinder_lab.timestep(), 0.001 | 0.002),
+        "The production grinder model requires a 1 ms or 2 ms timestep"
     );
-    Ok(Some(grinder_lab.snapshot().model_hash))
+    Ok(Some((
+        Grinder::parse(&descriptor.name)?,
+        grinder_lab.snapshot().model_hash,
+    )))
 }
 
 /// Registry owning every persistent station host registered on `Host`.
@@ -568,6 +570,21 @@ impl StationStatus {
             Self::Held => "held",
         }
     }
+}
+
+/// Checks that station cell and run identifiers are non-empty ASCII tokens.
+pub fn validate_station_ids(cell_id: &str, run_id: &str, label: &str) -> Result<()> {
+    for id in [cell_id, run_id] {
+        ensure!(
+            !id.is_empty()
+                && id.len() <= 128
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_'),
+            "Invalid {label} identity"
+        );
+    }
+    Ok(())
 }
 
 /// Checks the shared identity fields of a 2 ms station cell definition.
@@ -874,12 +891,7 @@ impl<T: DenseStationCore> StationWorld for DenseStation<T> {
         self.running.as_ref().map(DenseActive::as_executing)
     }
 
-    fn start(
-        &mut self,
-        _assets: &Assets,
-        attempt_id: &str,
-        task: T::Task,
-    ) -> Result<&'static [&'static str]> {
+    fn start(&mut self, _assets: &Assets, attempt_id: &str, task: T::Task) -> Result<Vec<String>> {
         ensure!(
             self.running.is_none(),
             "A {} operation is already running",
@@ -893,7 +905,11 @@ impl<T: DenseStationCore> StationWorld for DenseStation<T> {
             elapsed: 0,
             state,
         });
-        Ok(T::SPEC.plan_labels)
+        Ok(T::SPEC
+            .plan_labels
+            .iter()
+            .map(|label| (*label).to_owned())
+            .collect())
     }
 
     fn advance(

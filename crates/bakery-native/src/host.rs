@@ -6,11 +6,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::{
-    artifact::{Outcome, Segment},
+    artifact::{Case, IngredientLoad, Layout, Outcome, Segment},
     assets::Assets,
     cell::{
         ActionResult, Bounded, Cell, CellCheckpoint, CellDefinition, CellFixture, CellMotion,
-        CellRecording, HoldOffer, Observation, Slot,
+        CellParams, CellRecording, HoldOffer, Observation, Slot,
     },
     program::{self, Programs},
     robot::Robot,
@@ -28,6 +28,26 @@ pub enum Defined {
     LooseTin(crate::loose_tin_cell::Definition),
 }
 
+/// Shared wire fields for parametric robot cell `define` requests.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RobotCellDefine {
+    pub cell: String,
+    pub robot: Robot,
+    #[serde(default)]
+    pub ingredients: Option<IngredientLoad>,
+    #[serde(default)]
+    pub clamp_force_n: Option<f64>,
+    #[serde(default)]
+    pub rack_x_mm: Option<i32>,
+    #[serde(default)]
+    pub rack_y_mm: Option<i32>,
+    #[serde(default)]
+    pub oven_shelf: Option<u8>,
+    #[serde(default)]
+    pub timestep: Option<f64>,
+}
+
 /// A new cell definition, pinned to this runner. The host names its run.
 #[derive(Deserialize)]
 #[serde(
@@ -37,35 +57,33 @@ pub enum Defined {
     deny_unknown_fields
 )]
 pub enum Definition {
-    Rack {
-        cell: String,
-        robot: Robot,
-    },
-    OvenRack {
-        cell: String,
-        robot: Robot,
-    },
-    SpannerOvenRack {
-        cell: String,
-        robot: Robot,
-    },
-    PanStaging {
-        cell: String,
-        robot: Robot,
-    },
+    Rack(RobotCellDefine),
+    OvenRack(RobotCellDefine),
+    SpannerOvenRack(RobotCellDefine),
+    PanStaging(RobotCellDefine),
     Espresso {
         cell: String,
         appliance: crate::appliance_espresso::Model,
         #[serde(default)]
         grinder: Option<crate::appliances::Grinder>,
+        #[serde(default)]
+        recipe: Option<crate::espresso_cell::EspressoRecipeParams>,
     },
     PourOver {
         cell: String,
+        #[serde(default)]
+        robot: Option<Robot>,
         kettle_water_g: u32,
+        #[serde(default)]
+        kettle_water_c: Option<f64>,
+        #[serde(default)]
+        coffee_g: Option<u32>,
         drainage: crate::pour_over_cell::Drainage,
         fault: crate::pour_over_cell::Fault,
         #[serde(default)]
         grinder: Option<crate::appliances::Grinder>,
+        #[serde(default)]
+        recipe: Option<crate::pour_over_control::PourOverRecipeParams>,
     },
     Gantry {
         cell: String,
@@ -499,57 +517,87 @@ impl Host {
 
     fn define(&self, definition: Definition) -> Result<Defined> {
         let run = || -> Result<String> { Ok(format!("run-{}", program::fresh_identity()?)) };
-        let robot = |fixture: CellFixture, cell: String, robot: Robot| -> Result<_> {
-            Ok(Defined::Robot(CellDefinition::new(
+        let layout_for = |rack_x_mm: Option<i32>, rack_y_mm: Option<i32>| -> Result<Layout> {
+            Layout::rack(rack_x_mm.unwrap_or(0), rack_y_mm.unwrap_or(0))
+        };
+        let robot = |fixture: CellFixture, def: RobotCellDefine| -> Result<_> {
+            let allows_layout = fixture != CellFixture::PanStaging;
+            let allows_shelf = matches!(
+                fixture,
+                CellFixture::OvenRack | CellFixture::SpannerOvenRack
+            );
+            ensure!(
+                allows_layout || (def.rack_x_mm.is_none() && def.rack_y_mm.is_none()),
+                "Pan-staging cells do not accept rack offsets"
+            );
+            ensure!(
+                allows_shelf || def.oven_shelf.is_none(),
+                "Only oven-rack cells accept ovenShelf"
+            );
+            let layout = if allows_layout {
+                layout_for(def.rack_x_mm, def.rack_y_mm)?
+            } else {
+                Layout::Fixed
+            };
+            Ok(Defined::Robot(CellDefinition::with_params(
                 &self.assets,
                 run()?,
-                cell,
-                robot,
-                0.002,
+                def.cell,
+                def.robot,
                 fixture,
+                Case::Nominal,
+                CellParams {
+                    ingredients: def.ingredients,
+                    clamp_force_n: def.clamp_force_n,
+                    layout,
+                    oven_shelf: def.oven_shelf,
+                    timestep: def.timestep,
+                },
             )?))
         };
         match definition {
-            Definition::Rack { cell, robot: model } => robot(CellFixture::Rack, cell, model),
-            Definition::OvenRack { cell, robot: model } => {
-                robot(CellFixture::OvenRack, cell, model)
-            }
-            Definition::SpannerOvenRack { cell, robot: model } => {
-                robot(CellFixture::SpannerOvenRack, cell, model)
-            }
-            Definition::PanStaging { cell, robot: model } => {
-                robot(CellFixture::PanStaging, cell, model)
-            }
+            Definition::Rack(def) => robot(CellFixture::Rack, def),
+            Definition::OvenRack(def) => robot(CellFixture::OvenRack, def),
+            Definition::SpannerOvenRack(def) => robot(CellFixture::SpannerOvenRack, def),
+            Definition::PanStaging(def) => robot(CellFixture::PanStaging, def),
             Definition::Espresso {
                 cell,
                 appliance,
                 grinder,
+                recipe,
             } => Ok(Defined::Espresso(
-                crate::espresso_cell::Definition::with_grinder(
-                    self.assets.root(),
+                crate::espresso_cell::Definition::with_params(
+                    &self.assets,
                     cell,
                     "espresso-service".into(),
                     appliance,
                     grinder,
+                    recipe,
                 )?,
             )),
             Definition::PourOver {
                 cell,
+                robot: model,
                 kettle_water_g,
+                kettle_water_c,
+                coffee_g,
                 drainage,
                 fault,
                 grinder,
+                recipe,
             } => Ok(Defined::PourOver(crate::pour_over_cell::Definition::new(
                 &self.assets,
                 cell,
                 "pour-over-service".into(),
+                model.unwrap_or_else(Robot::fairino_fr10),
                 crate::pour_over_cell::Station {
                     kettle_water_g,
-                    kettle_water_c: 93.,
-                    coffee_g: 27,
+                    kettle_water_c: kettle_water_c.unwrap_or(93.),
+                    coffee_g: coffee_g.unwrap_or(27),
                     drainage,
                     fault,
                     grinder,
+                    recipe,
                 },
             )?)),
             Definition::Gantry {
@@ -605,7 +653,7 @@ impl Host {
             }),
             Command::Appliance { request } => {
                 let mut file =
-                    serde_json::to_vec(&crate::appliance_run::run(self.assets.root(), request)?)?;
+                    serde_json::to_vec(&crate::appliance_run::run(&self.assets, request)?)?;
                 ensure!(file.len() <= 16 * 1024 * 1024, "Output exceeds 16 MiB");
                 file.push(b'\n');
                 Ok(Reply::Appliance {

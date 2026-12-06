@@ -27,7 +27,20 @@ export type ApplianceName =
   | "fellow-opus-2"
   | "miicoffee-df64-gen2"
   | "hoshizaki-im-35p"
-  | "pastry-bench";
+  | "pastry-bench"
+  | "maruzen-mbco-4me"
+  | "hoshizaki-im-25p"
+  | "hitachi-r-hws47xl"
+  | "wpm-kd-330x"
+  | "wpm-zd-17od"
+  | "aicohsha-kpl9000s"
+  | "maruzen-bps30-12b"
+  | "maruzen-bs2-126n"
+  | "maruzen-hmhs-054"
+  | "sugico-to-600n"
+  | "square-register-2g"
+  | "star-mcp31lb"
+  | "star-mjd36m";
 export type ApplianceBatch = Readonly<{
   identity: string;
   mass_kg: number;
@@ -55,6 +68,7 @@ export type ApplianceProgram = StrictUnion<
       kind: "espresso-shot";
       group: EspressoGroup;
       duration_s: number;
+      flow_rate_g_s?: number;
     }>
   | Readonly<{ kind: "planetary"; setting: number; duration_s: number }>
   | Readonly<{ kind: "blend"; percent: number; duration_s: number }>
@@ -171,6 +185,7 @@ export type ApplianceAction = StrictUnion<
   | Readonly<{ kind: "grind-dial"; radians: number }>
   | Readonly<{ kind: "purge"; active: boolean }>
   | Readonly<{ kind: "bench-flour"; dusted: boolean }>
+  | Readonly<{ kind: "set-actuator"; name: string; target: number }>
 >;
 export type ApplianceRequest = Readonly<{
   appliance: ApplianceName;
@@ -496,6 +511,19 @@ function parseName(raw: unknown): ApplianceName {
     case "miicoffee-df64-gen2":
     case "hoshizaki-im-35p":
     case "pastry-bench":
+    case "maruzen-mbco-4me":
+    case "hoshizaki-im-25p":
+    case "hitachi-r-hws47xl":
+    case "wpm-kd-330x":
+    case "wpm-zd-17od":
+    case "aicohsha-kpl9000s":
+    case "maruzen-bps30-12b":
+    case "maruzen-bs2-126n":
+    case "maruzen-hmhs-054":
+    case "sugico-to-600n":
+    case "square-register-2g":
+    case "star-mcp31lb":
+    case "star-mjd36m":
       return raw;
     default:
       throw new Error("Unknown appliance.");

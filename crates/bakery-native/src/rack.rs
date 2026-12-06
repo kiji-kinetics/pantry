@@ -68,7 +68,7 @@ impl Handoff {
                     .expect("Serialize rack identity"),
             ),
             model_hash: previous.model_hash.clone(),
-            robot: previous.robot,
+            robot: previous.robot.clone(),
             ingredients: previous.ingredients,
             clamp_force_n: previous.clamp_force_n,
             layout: previous.layout,
@@ -77,6 +77,7 @@ impl Handoff {
                 Case::Slip => crate::artifact::Case::Slip,
             },
             timestep: previous.timestep,
+            oven_shelf: previous.oven_shelf,
             speed_rating_scale: previous.speed_rating_scale,
         }
     }

@@ -1,6 +1,13 @@
 //! Appliance commands execute through the same Rust entry point on native and Wasm.
+//! All controller dispatch, gates, displays, and actuation come from verified
+//! `assets/bakery-mujoco/appliances.json` descriptors (Plan 107 Track B Phase 3).
 use crate::{
+    appliance_descriptors::{
+        ApplianceDescriptor, ApplianceFamily, HandlingGateDescriptor, MotorModeDescriptor,
+        PlanetaryAttachmentsDescriptor,
+    },
     appliance_espresso::{CupPosition, DoseSlot, Espresso, Group, Outlet, PortafilterPosition},
+    appliance_fixture::Fixture,
     appliance_motors::{MotorController, MotorState},
     appliance_pastry::{PastryBench, PastryState},
     appliance_services::{Dishwasher, RackPosition, Scale, WashPart, WashPhase},
@@ -10,11 +17,12 @@ use crate::{
         rotation_error,
     },
     artifact::{ExecutionIdentity, digest},
+    assets::Assets,
     native::{ApplianceEngine, ApplianceModelState, FlexMeshSample},
 };
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -31,14 +39,11 @@ impl MixerPart {
             Self::Whip => "whip",
         }
     }
-    fn body(self, name: Name) -> &'static str {
-        match (name, self) {
-            (Name::Aicoh, Self::Bowl) => "ms_bowl",
-            (Name::Aicoh, Self::Beater) => "ms_beater",
-            (Name::Aicoh, Self::Whip) => "ms_whip",
-            (_, Self::Bowl) => "hl_bowl",
-            (_, Self::Beater) => "hl_beater",
-            (_, Self::Whip) => "hl_whip",
+    fn body(self, spec: &PlanetaryAttachmentsDescriptor) -> &str {
+        match self {
+            Self::Bowl => &spec.bowl_body,
+            Self::Beater => &spec.beater_body,
+            Self::Whip => &spec.whip_body,
         }
     }
 }
@@ -82,6 +87,9 @@ pub enum Controller {
     },
     Pastry {
         pastry: PastryBench,
+    },
+    Fixture {
+        fixture: Fixture,
     },
 }
 
@@ -268,6 +276,10 @@ pub enum Action {
     BenchFlour {
         dusted: bool,
     },
+    SetActuator {
+        name: String,
+        target: f64,
+    },
 }
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -335,6 +347,7 @@ pub struct Recording {
 
 pub(crate) struct Lab {
     name: Name,
+    descriptor: ApplianceDescriptor,
     engine: ApplianceEngine,
     controller: Controller,
     contents: Contents,
@@ -346,12 +359,14 @@ impl Lab {
     pub(crate) fn timestep(&self) -> f64 {
         self.engine.timestep()
     }
-    pub(crate) fn open(root: &Path, initial: Initial) -> Result<Self> {
+    pub(crate) fn open(assets: &Assets, initial: Initial) -> Result<Self> {
         let name = match &initial {
-            Initial::Fresh { appliance, .. } => *appliance,
-            Initial::Continue { checkpoint } => checkpoint.appliance,
+            Initial::Fresh { appliance, .. } => appliance.clone(),
+            Initial::Continue { checkpoint } => checkpoint.appliance.clone(),
         };
-        let mut engine = load_engine(root, name)?;
+        let descriptor = assets.appliances().get(name.as_str())?.clone();
+        let root = assets.root();
+        let mut engine = load_engine(root, &name)?;
         let model_hash = digest(&std::fs::read(
             root.join("assets/bakery-mujoco")
                 .join(name.folder())
@@ -359,30 +374,17 @@ impl Lab {
         )?);
         match initial {
             Initial::Fresh { contents, .. } => {
-                contents.apply(name, &mut engine)?;
-                let controller = match name {
-                    Name::EagleOne => Controller::Espresso {
-                        espresso: Espresso::new(crate::appliance_espresso::Model::EagleOne),
+                contents.apply(&descriptor, &mut engine)?;
+                let controller = match descriptor.family {
+                    ApplianceFamily::Espresso => Controller::Espresso {
+                        espresso: Espresso::new(descriptor.require_espresso()?),
                     },
-                    Name::E1Prima => Controller::Espresso {
-                        espresso: Espresso::new(crate::appliance_espresso::Model::E1Prima),
-                    },
-                    Name::Linea => Controller::Espresso {
-                        espresso: Espresso::new(crate::appliance_espresso::Model::Linea),
-                    },
-                    Name::Aicoh
-                    | Name::Hobart
-                    | Name::Vitamix
-                    | Name::Waring
-                    | Name::LagomCasa
-                    | Name::Bricks01s
-                    | Name::FellowOpus2
-                    | Name::Df64Gen2 => Controller::Motor {
-                        motor: MotorController::new(name, &mut engine)?,
+                    ApplianceFamily::Motor => Controller::Motor {
+                        motor: MotorController::new(descriptor.require_motor()?, &mut engine)?,
                         vessel: Vessel::initial(),
                     },
-                    Name::Severin => Controller::Milk {
-                        motor: MotorController::new(name, &mut engine)?,
+                    ApplianceFamily::Milk => Controller::Milk {
+                        motor: MotorController::new(descriptor.require_motor()?, &mut engine)?,
                         vessel: Vessel::initial(),
                         program: None,
                         jug_c: 20.,
@@ -391,29 +393,30 @@ impl Lab {
                         loss_j: 0.,
                         exchange_j: 0.,
                     },
-                    Name::MaruzenHob
-                    | Name::Vollrath
-                    | Name::PanasonicKzCk1402
-                    | Name::RinnaiRsb150pj => Controller::Hob { hob: Hob::new() },
-                    Name::Oven => Controller::Oven { oven: Oven::new() },
-                    Name::Refrigerator => Controller::Refrigerator {
+                    ApplianceFamily::Hob => Controller::Hob { hob: Hob::new() },
+                    ApplianceFamily::Oven => Controller::Oven { oven: Oven::new() },
+                    ApplianceFamily::Refrigerator => Controller::Refrigerator {
                         refrigerator: Refrigerator::new(),
                     },
-                    Name::IceMaker => Controller::IceMaker {
-                        ice_maker: IceMaker::new(),
+                    ApplianceFamily::IceMaker => Controller::IceMaker {
+                        ice_maker: IceMaker::new(descriptor.require_ice_maker()?),
                     },
-                    Name::Scale => Controller::Scale {
+                    ApplianceFamily::Scale => Controller::Scale {
                         scale: Scale::new(),
                     },
-                    Name::Dishwasher => Controller::Dishwasher {
+                    ApplianceFamily::Dishwasher => Controller::Dishwasher {
                         dishwasher: Dishwasher::new(),
                     },
-                    Name::PastryBench => Controller::Pastry {
+                    ApplianceFamily::Pastry => Controller::Pastry {
                         pastry: PastryBench::new(),
+                    },
+                    ApplianceFamily::Fixture => Controller::Fixture {
+                        fixture: Fixture::new(descriptor.require_fixture()?),
                     },
                 };
                 Ok(Self {
                     name,
+                    descriptor,
                     engine,
                     controller,
                     contents,
@@ -429,12 +432,12 @@ impl Lab {
                         && checkpoint.model_hash == model_hash,
                     "Continuation belongs to another model or controller build"
                 );
-                checkpoint.contents.validate(name)?;
-                validate_controller(name, &checkpoint.controller)?;
-                validate_hand(name, &checkpoint.hand, &checkpoint.controller)?;
+                checkpoint.contents.validate(&descriptor)?;
+                validate_controller(&descriptor, &checkpoint.controller)?;
+                validate_hand(&descriptor, &checkpoint.hand, &checkpoint.controller)?;
                 ensure!(
                     checkpoint.attachment_holds.is_empty()
-                        || matches!(name, Name::Aicoh | Name::Hobart),
+                        || has_planetary_attachments(&descriptor),
                     "Attachment holds require a mixer"
                 );
                 for (position, quaternion) in checkpoint.attachment_holds.values() {
@@ -444,6 +447,7 @@ impl Lab {
                 engine.restore_state(&checkpoint.state)?;
                 Ok(Self {
                     name,
+                    descriptor,
                     engine,
                     controller: checkpoint.controller,
                     contents: checkpoint.contents,
@@ -458,7 +462,7 @@ impl Lab {
         Ok(match &self.controller {
             Controller::Espresso { espresso } => espresso.busy(),
             Controller::Motor { motor, .. } | Controller::Milk { motor, .. } => {
-                motor.busy(self.name, &self.engine)?
+                motor.busy(self.descriptor.require_motor()?, &self.engine)?
             }
             Controller::Hob { hob } => matches!(hob.state, HobState::Running { .. }),
             Controller::Oven { oven } => matches!(oven.state, OvenState::Baking { .. }),
@@ -466,7 +470,8 @@ impl Lab {
             Controller::Pastry { pastry } => pastry.busy(),
             Controller::Refrigerator { .. }
             | Controller::IceMaker { .. }
-            | Controller::Scale { .. } => false,
+            | Controller::Scale { .. }
+            | Controller::Fixture { .. } => false,
         })
     }
     pub(crate) fn command(&mut self, action: &Action) -> Result<()> {
@@ -474,21 +479,29 @@ impl Lab {
             Action::Inspect => {}
             Action::MoveCup { outlet, position } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Cup controls require the espresso machine")
+                    bail!("Cup controls require the espresso machine")
                 };
-                espresso.move_cup(*outlet, *position)?;
+                espresso.move_cup(self.descriptor.require_espresso()?, *outlet, *position)?;
             }
             Action::EmptyCup { outlet } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Cup controls require the espresso machine")
+                    bail!("Cup controls require the espresso machine")
                 };
-                espresso.empty_cup(*outlet, &mut self.engine)?;
+                espresso.empty_cup(
+                    self.descriptor.require_espresso()?,
+                    *outlet,
+                    &mut self.engine,
+                )?;
             }
             Action::ServeCup { outlet } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Serving requires an espresso machine")
+                    bail!("Serving requires an espresso machine")
                 };
-                espresso.serve_cup(*outlet, &mut self.engine)?;
+                espresso.serve_cup(
+                    self.descriptor.require_espresso()?,
+                    *outlet,
+                    &mut self.engine,
+                )?;
             }
             Action::SetShotDose {
                 group,
@@ -496,36 +509,50 @@ impl Lab {
                 duration_s,
             } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Dose controls require the espresso machine")
+                    bail!("Dose controls require the espresso machine")
                 };
-                espresso.set_shot_dose(*group, *slot, *duration_s)?;
+                espresso.set_shot_dose(
+                    self.descriptor.require_espresso()?,
+                    *group,
+                    *slot,
+                    *duration_s,
+                )?;
             }
             Action::SetHotWaterDose { duration_s } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Dose controls require the espresso machine")
+                    bail!("Dose controls require the espresso machine")
                 };
                 espresso.set_hot_water_dose(*duration_s)?;
             }
             Action::StopHotWater => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Hot-water controls require the espresso machine")
+                    bail!("Hot-water controls require the espresso machine")
                 };
-                espresso.stop_hot_water(&mut self.engine)?;
+                espresso.stop_hot_water(self.descriptor.require_espresso()?, &mut self.engine)?;
             }
             Action::StopShot { group } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Shot controls require the espresso machine")
+                    bail!("Shot controls require the espresso machine")
                 };
-                espresso.stop_shot(*group, &mut self.engine)?;
+                espresso.stop_shot(
+                    self.descriptor.require_espresso()?,
+                    *group,
+                    &mut self.engine,
+                )?;
             }
             Action::SteamWand {
                 group,
                 angle_degrees,
             } => {
-                let Controller::Espresso { espresso } = &self.controller else {
-                    anyhow::bail!("Wand controls require the espresso machine")
+                let Controller::Espresso { espresso } = &mut self.controller else {
+                    bail!("Wand controls require the espresso machine")
                 };
-                espresso.wand(*group, *angle_degrees, &mut self.engine)?;
+                espresso.wand(
+                    self.descriptor.require_espresso()?,
+                    *group,
+                    *angle_degrees,
+                    &mut self.engine,
+                )?;
             }
             Action::Portafilter { group, position } => {
                 ensure!(
@@ -533,21 +560,35 @@ impl Lab {
                     "Release the held portafilter before guided locking"
                 );
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Portafilter controls require the espresso machine")
+                    bail!("Portafilter controls require the espresso machine")
                 };
-                espresso.portafilter(*group, *position, &mut self.engine)?;
+                espresso.portafilter(
+                    self.descriptor.require_espresso()?,
+                    *group,
+                    *position,
+                    &mut self.engine,
+                )?;
             }
             Action::Steam { group, open } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Steam controls require the espresso machine")
+                    bail!("Steam controls require the espresso machine")
                 };
-                espresso.steam(*group, *open, &mut self.engine)?;
+                espresso.steam(
+                    self.descriptor.require_espresso()?,
+                    *group,
+                    *open,
+                    &mut self.engine,
+                )?;
             }
             Action::WaterSupply { available } => {
                 let Controller::Espresso { espresso } = &mut self.controller else {
-                    anyhow::bail!("Water-supply controls require the espresso machine")
+                    bail!("Water-supply controls require the espresso machine")
                 };
-                espresso.water(*available, &mut self.engine)?;
+                espresso.water(
+                    self.descriptor.require_espresso()?,
+                    *available,
+                    &mut self.engine,
+                )?;
             }
             Action::Require { state } => {
                 let accepted = match state {
@@ -565,6 +606,7 @@ impl Lab {
                             pastry.bench_floured
                                 && !matches!(pastry.state, PastryState::Fault { .. })
                         }
+                        Controller::Fixture { .. } => true,
                         _ => false,
                     },
                     RequiredState::Complete => match &self.controller {
@@ -595,30 +637,44 @@ impl Lab {
                     matches!(self.hand, Hand::Holding { .. }),
                     "Grasp the carrier before placement"
                 );
-                let (site, half) = match (self.name, slot) {
-                    (Name::Oven, StorageSlot::Oven { level }) => {
-                        ensure!((1..=5).contains(level), "Select oven slot 1–5");
-                        (format!("mbco_slot_{level}"), [0.2, 0.3, 0.02])
-                    }
-                    (Name::Refrigerator, StorageSlot::Refrigerator { right, level }) => {
-                        ensure!((1..=2).contains(level), "Select refrigerator shelf 1–2");
-                        let side = if *right { "right" } else { "left" };
+                let (site, half) = match (self.descriptor.family, slot) {
+                    (ApplianceFamily::Oven, StorageSlot::Oven { level }) => {
+                        let oven = self.descriptor.require_oven()?;
                         ensure!(
-                            self.engine.joint(&format!("rt_{side}_hinge"))?.0
-                                >= 90_f64.to_radians(),
+                            *level >= 1 && usize::from(*level) <= oven.slots.len(),
+                            "Select oven slot 1–{}",
+                            oven.slots.len()
+                        );
+                        (oven.slots[usize::from(*level) - 1].clone(), oven.slot_half)
+                    }
+                    (ApplianceFamily::Refrigerator, StorageSlot::Refrigerator { right, level }) => {
+                        let fridge = self.descriptor.require_refrigerator()?;
+                        let found = fridge
+                            .storage_slots
+                            .iter()
+                            .find(|s| s.right == *right && s.level == *level)
+                            .context("Select a valid refrigerator shelf")?;
+                        let door = fridge
+                            .doors
+                            .get(found.door_index)
+                            .context("Refrigerator slot references missing door")?;
+                        ensure!(
+                            self.engine.joint(&door.joint)?.0 >= door.handling_open_rad,
                             "Open the selected compartment before placement"
                         );
-                        (format!("rt_{side}_{level}_storage"), [0.073, 0.113, 0.048])
+                        (found.site.clone(), found.half)
                     }
-                    _ => anyhow::bail!("Storage slot does not belong to this appliance"),
+                    _ => bail!("Storage slot does not belong to this appliance"),
                 };
                 let target = self.engine.site(&site)?;
-                let (low, high) = self.engine.collision_bounds("storage_occupant")?;
-                ensure!(
-                    !(0..3).all(|axis| target[axis] - half[axis] < high[axis]
-                        && target[axis] + half[axis] > low[axis]),
-                    "The selected storage slot is occupied"
-                );
+                if self.engine.has_body("storage_occupant") {
+                    let (low, high) = self.engine.collision_bounds("storage_occupant")?;
+                    ensure!(
+                        !(0..3).all(|axis| target[axis] - half[axis] < high[axis]
+                            && target[axis] + half[axis] > low[axis]),
+                        "The selected storage slot is occupied"
+                    );
+                }
                 if let Hand::Holding {
                     position,
                     quaternion,
@@ -629,7 +685,7 @@ impl Lab {
                     *quaternion = [1., 0., 0., 0.];
                 }
             }
-            Action::Advance { .. } => anyhow::bail!("Advance is executed by the step loop"),
+            Action::Advance { .. } => bail!("Advance is executed by the step loop"),
             Action::Start { program } => {
                 ensure!(
                     self.attachment_holds.is_empty(),
@@ -644,13 +700,21 @@ impl Lab {
                         "Release the held portafilter before dispensing"
                     );
                 }
-                program.validate(self.name)?;
+                program.validate(&self.descriptor)?;
                 match &mut self.controller {
-                    Controller::Espresso { espresso } => {
-                        espresso.start(program, &mut self.engine)?
-                    }
+                    Controller::Espresso { espresso } => espresso.start(
+                        self.descriptor.require_espresso()?,
+                        program,
+                        &mut self.engine,
+                    )?,
                     Controller::Motor { motor, vessel } => {
-                        motor.start(self.name, program, &self.engine, vessel, &self.contents)?
+                        motor.start(
+                            &self.descriptor,
+                            program,
+                            &self.engine,
+                            vessel,
+                            &self.contents,
+                        )?;
                     }
                     Controller::Milk {
                         motor,
@@ -658,26 +722,41 @@ impl Lab {
                         program: active,
                         ..
                     } => {
-                        motor.start(self.name, program, &self.engine, vessel, &self.contents)?;
+                        motor.start(
+                            &self.descriptor,
+                            program,
+                            &self.engine,
+                            vessel,
+                            &self.contents,
+                        )?;
                         *active = Some(program.clone());
                     }
-                    Controller::Hob { hob } => hob.start(self.name, program)?,
-                    Controller::Oven { oven } => oven.start(program, &self.engine)?,
+                    Controller::Hob { hob } => hob.start(&self.descriptor, program)?,
+                    Controller::Oven { oven } => {
+                        oven.start(&self.descriptor, program, &self.engine)?
+                    }
                     Controller::Refrigerator { refrigerator } => {
                         refrigerator.cooling = Cooling::Holding
                     }
-                    Controller::IceMaker { ice_maker } => ice_maker.start(&mut self.engine)?,
+                    Controller::IceMaker { ice_maker } => {
+                        ice_maker.start(self.descriptor.require_ice_maker()?, &mut self.engine)?
+                    }
                     Controller::Scale { .. } => {}
                     Controller::Dishwasher { dishwasher } => dishwasher.start(&self.engine)?,
                     Controller::Pastry { pastry } => {
                         pastry.start(program, &self.contents, &mut self.engine)?
                     }
+                    Controller::Fixture { .. } => {
+                        bail!("Program does not belong to this appliance")
+                    }
                 }
             }
             Action::Stop => match &mut self.controller {
-                Controller::Espresso { espresso } => espresso.stop(&mut self.engine)?,
+                Controller::Espresso { espresso } => {
+                    espresso.stop(self.descriptor.require_espresso()?, &mut self.engine)?
+                }
                 Controller::Motor { motor, .. } | Controller::Milk { motor, .. } => {
-                    motor.stop(self.name, &mut self.engine)?
+                    motor.stop(self.descriptor.require_motor()?, &mut self.engine)?
                 }
                 Controller::Hob { hob } => {
                     if matches!(hob.state, HobState::Running { .. }) {
@@ -690,8 +769,10 @@ impl Lab {
                     refrigerator.cooling = Cooling::Off;
                     refrigerator.cooling_w = 0.;
                 }
-                Controller::IceMaker { ice_maker } => ice_maker.stop(&mut self.engine)?,
-                Controller::Scale { .. } => {}
+                Controller::IceMaker { ice_maker } => {
+                    ice_maker.stop(self.descriptor.require_ice_maker()?, &mut self.engine)?
+                }
+                Controller::Scale { .. } | Controller::Fixture { .. } => {}
                 Controller::Dishwasher { dishwasher } => {
                     dishwasher.transition(WashPhase::Off);
                     dishwasher.heater_w = 0.;
@@ -701,22 +782,24 @@ impl Lab {
             },
             Action::Reset => match &mut self.controller {
                 Controller::Motor { motor, vessel } | Controller::Milk { motor, vessel, .. } => {
-                    motor.reset(self.name, &self.engine, vessel)?
+                    motor.reset(&self.descriptor, &self.engine, vessel)?
                 }
                 Controller::Hob { hob } => hob.reset(&self.contents)?,
                 Controller::Pastry { pastry } => pastry.reset(&mut self.engine)?,
-                _ => anyhow::bail!("This appliance has no reset command"),
+                _ => bail!("This appliance has no reset command"),
             },
             Action::Resume => match &mut self.controller {
                 Controller::Motor { motor, vessel } => {
-                    motor.resume(self.name, &self.engine, vessel)?
+                    motor.resume(&self.descriptor, &self.engine, vessel)?
                 }
-                Controller::Oven { oven } => oven.resume(&self.engine)?,
-                _ => anyhow::bail!("This appliance has no paused program"),
+                Controller::Oven { oven } => {
+                    oven.resume(self.descriptor.require_oven()?, &self.engine)?
+                }
+                _ => bail!("This appliance has no paused program"),
             },
             Action::Cooldown => {
                 let Controller::Oven { oven } = &mut self.controller else {
-                    anyhow::bail!("Cooldown requires the oven")
+                    bail!("Cooldown requires the oven")
                 };
                 oven.stop(true);
             }
@@ -725,29 +808,41 @@ impl Lab {
                     !self.busy()? && matches!(self.contents, Contents::Empty),
                     "Stop and empty the appliance before receiving a batch"
                 );
-                contents.apply(self.name, &mut self.engine)?;
-                if self.name == Name::PastryBench && matches!(contents, Contents::Loaded { .. }) {
+                contents.apply(&self.descriptor, &mut self.engine)?;
+                if self.descriptor.family == ApplianceFamily::Pastry
+                    && matches!(contents, Contents::Loaded { .. })
+                {
                     self.engine.reset_flex("pastry_sheet")?;
                 }
                 self.contents = contents.clone();
             }
             Action::RemoveContents => {
                 ensure!(!self.busy()?, "Stop before transferring contents");
-                Contents::Empty.apply(self.name, &mut self.engine)?;
+                Contents::Empty.apply(&self.descriptor, &mut self.engine)?;
                 self.contents = Contents::Empty;
             }
             Action::Door { open, right } => match &mut self.controller {
-                Controller::Refrigerator { refrigerator } => {
-                    refrigerator.door(&mut self.engine, *right, *open)?
-                }
-                Controller::IceMaker { ice_maker } => ice_maker.door(&mut self.engine, *open)?,
+                Controller::Refrigerator { refrigerator } => refrigerator.door(
+                    self.descriptor.require_refrigerator()?,
+                    &mut self.engine,
+                    *right,
+                    *open,
+                )?,
+                Controller::IceMaker { ice_maker } => ice_maker.door(
+                    self.descriptor.require_ice_maker()?,
+                    &mut self.engine,
+                    *open,
+                )?,
                 Controller::Oven { .. } => {
+                    let oven = self.descriptor.require_oven()?;
                     self.engine.control(
-                        "mbco_door_demo",
-                        if *open { 110_f64.to_radians() } else { 0. },
+                        &oven.door_demo_actuator,
+                        if *open { oven.door_demo_open_rad } else { 0. },
                     )?;
-                    self.engine
-                        .control("mbco_handle_demo", if *open { 0.35 } else { 0. })?;
+                    if let Some(handle) = &oven.handle_actuator {
+                        self.engine
+                            .control(&handle.name, if *open { handle.open_target } else { 0. })?;
+                    }
                 }
                 Controller::Dishwasher { .. } => self.engine.control(
                     "ucl_door_fixture",
@@ -757,63 +852,79 @@ impl Lab {
                         0.
                     },
                 )?,
-                Controller::Motor { .. } if self.name == Name::Vitamix => self.engine.control(
-                    "tqo_door_fixture",
-                    if *open { -105_f64.to_radians() } else { 0. },
-                )?,
-                _ => anyhow::bail!("This appliance has no selectable door"),
+                Controller::Fixture { fixture } => {
+                    let matched = fixture.set_by_role(
+                        self.descriptor.require_fixture()?,
+                        &["door", "drawer"],
+                        *open,
+                        &mut self.engine,
+                    )?;
+                    ensure!(matched, "This appliance has no selectable door");
+                }
+                _ => {
+                    let Some(door) = &self.descriptor.door else {
+                        bail!("This appliance has no selectable door");
+                    };
+                    self.engine
+                        .control(&door.actuator, if *open { door.open_target } else { 0. })?;
+                }
             },
             Action::Lid { open } => {
-                let (name, target) = match self.name {
-                    Name::Vitamix => ("tqo_lid_fixture", 0.075),
-                    Name::Waring => ("wsg_cover_fixture", 0.16),
-                    Name::Severin => ("sm3587_lid_fixture", 0.08),
-                    Name::LagomCasa => ("casa_hopper_lift_control", 0.06),
-                    Name::Bricks01s => ("bricks_lid_lift_control", 0.06),
-                    Name::FellowOpus2 => ("opus_lid_lift_control", 0.08),
-                    Name::Df64Gen2 => ("df64_lid_control", 0.08),
-                    Name::E1Prima => ("e1p_tank_lid_actuator", 0.95),
-                    _ => anyhow::bail!("This appliance has no removable lid"),
-                };
-                if self.name == Name::Waring {
+                if let Some(lid) = &self.descriptor.lid {
+                    if let Some(secondary) = &lid.secondary_actuator {
+                        let secondary_target = lid.secondary_open_target.unwrap_or(0.);
+                        self.engine
+                            .control(secondary, if *open { secondary_target } else { 0. })?;
+                    }
                     self.engine
-                        .control("wsg_unlock_fixture", if *open { 0.32 } else { 0. })?;
+                        .control(&lid.actuator, if *open { lid.open_target } else { 0. })?;
+                } else if let Controller::Fixture { fixture } = &mut self.controller {
+                    let matched = fixture.set_by_role(
+                        self.descriptor.require_fixture()?,
+                        &["lid"],
+                        *open,
+                        &mut self.engine,
+                    )?;
+                    ensure!(matched, "This appliance has no removable lid");
+                } else {
+                    bail!("This appliance has no removable lid");
                 }
-                self.engine.control(name, if *open { target } else { 0. })?;
             }
             Action::Guard { open } => {
-                ensure!(
-                    matches!(self.name, Name::Aicoh | Name::Hobart),
-                    "Guard requires a planetary mixer"
-                );
-                self.engine.control(
-                    "mix_guard_fixture",
-                    if *open {
-                        if self.name == Name::Hobart {
-                            -100_f64.to_radians()
-                        } else {
-                            100_f64.to_radians()
-                        }
-                    } else {
-                        0.
-                    },
-                )?;
+                let motor = self
+                    .descriptor
+                    .motor
+                    .as_ref()
+                    .context("Guard requires a planetary mixer")?;
+                if let Some(pa) = &motor.planetary_attachments {
+                    self.engine.control(
+                        &pa.guard_actuator,
+                        if *open { pa.guard_open_rad } else { 0. },
+                    )?;
+                } else if let Some(guard) = &motor.guard_control {
+                    self.engine
+                        .control(&guard.actuator, if *open { guard.open_target } else { 0. })?;
+                } else {
+                    bail!("Guard requires a planetary mixer");
+                }
             }
             Action::BowlLift { raised } => {
-                ensure!(
-                    matches!(self.name, Name::Aicoh | Name::Hobart),
-                    "Bowl lift requires a planetary mixer"
-                );
-                self.engine.control(
-                    "mix_lift_fixture",
-                    if *raised {
-                        0.
-                    } else if self.name == Name::Hobart {
-                        -0.02
-                    } else {
-                        -0.12
-                    },
-                )?;
+                let motor = self
+                    .descriptor
+                    .motor
+                    .as_ref()
+                    .context("Bowl lift requires a planetary mixer")?;
+                if let Some(pa) = &motor.planetary_attachments {
+                    self.engine
+                        .control(&pa.lift_actuator, if *raised { 0. } else { pa.lift_down_m })?;
+                } else if let Some(lift) = &motor.lift_control {
+                    self.engine.control(
+                        &lift.actuator,
+                        if *raised { 0. } else { lift.lowered_target },
+                    )?;
+                } else {
+                    bail!("Bowl lift requires a planetary mixer");
+                }
             }
             Action::Rack { extended } => match &mut self.controller {
                 Controller::Dishwasher { dishwasher } => {
@@ -827,15 +938,21 @@ impl Lab {
                         RackPosition::Inserted
                     };
                 }
-                Controller::Espresso { espresso } if self.name == Name::E1Prima => {
+                Controller::Espresso { espresso } => {
+                    let Some(drip_tray) = &self.descriptor.require_espresso()?.drip_tray_actuator
+                    else {
+                        bail!("Rack command requires the dishwasher");
+                    };
                     ensure!(
                         !espresso.busy(),
                         "Stop dispensing before sliding the drip tray"
                     );
-                    self.engine
-                        .control("e1p_drip_tray_actuator", if *extended { 0.14 } else { 0. })?;
+                    self.engine.control(
+                        &drip_tray.name,
+                        if *extended { drip_tray.extended_m } else { 0. },
+                    )?;
                 }
-                _ => anyhow::bail!("Rack command requires the dishwasher"),
+                _ => bail!("Rack command requires the dishwasher"),
             },
             Action::MoveAttachment {
                 part,
@@ -852,17 +969,17 @@ impl Lab {
                     .insert(*part, (*position, *quaternion));
             }
             Action::ReleaseAttachment { part } => {
-                self.require_mixer_access()?;
+                let pa = self.require_mixer_access()?.clone();
                 self.attachment_holds.remove(part);
-                self.engine.apply_force(part.body(self.name), [0.; 6])?;
+                self.engine.apply_force(part.body(&pa), [0.; 6])?;
             }
             Action::GraspAttachment { part } => {
-                self.require_mixer_access()?;
+                let pa = self.require_mixer_access()?.clone();
                 ensure!(
                     !self.attachment_holds.contains_key(part),
                     "The attachment is already held"
                 );
-                let (position, quaternion) = self.engine.body_pose(part.body(self.name))?;
+                let (position, quaternion) = self.engine.body_pose(part.body(&pa))?;
                 self.engine
                     .set_coupling(&format!("mix_{}_coupling", part.label()), false)?;
                 if !matches!(part, MixerPart::Bowl) {
@@ -881,9 +998,9 @@ impl Lab {
                 self.attachment_holds.insert(*part, (position, quaternion));
             }
             Action::EngageAttachment { part, parking } => {
-                self.require_mixer_access()?;
+                let pa = self.require_mixer_access()?.clone();
                 let (target, orientation) = self.attachment_target(*part, *parking)?;
-                let body = part.body(self.name);
+                let body = part.body(&pa);
                 let (position, quaternion) = self.engine.body_pose(body)?;
                 let distance = position
                     .iter()
@@ -927,7 +1044,7 @@ impl Lab {
             Action::Grasp => {
                 self.require_handling()?;
                 ensure!(
-                    !matches!(self.name, Name::Aicoh | Name::Hobart),
+                    !has_planetary_attachments(&self.descriptor),
                     "Select a planetary attachment"
                 );
                 ensure!(
@@ -940,7 +1057,8 @@ impl Lab {
                     ),
                     "Release the held part before grasping"
                 );
-                let (position, quaternion) = self.engine.body_pose(self.name.port().body)?;
+                let body = self.descriptor.require_port()?.body.as_str();
+                let (position, quaternion) = self.engine.body_pose(body)?;
                 match &mut self.controller {
                     Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. } => {
                         vessel.coupled = false
@@ -968,7 +1086,7 @@ impl Lab {
                     ..
                 } = &mut self.hand
                 else {
-                    anyhow::bail!("Grasp before moving the vessel")
+                    bail!("Grasp before moving the vessel")
                 };
                 *held = *position;
                 *orientation = *quaternion;
@@ -979,25 +1097,19 @@ impl Lab {
                 let (Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. }) =
                     &mut self.controller
                 else {
-                    anyhow::bail!("This vessel has no drive coupling")
+                    bail!("This vessel has no drive coupling")
                 };
-                let (distance, angle, speed) = vessel.errors(self.name, &self.engine)?;
-                let foot = match self.name {
-                    Name::Vitamix => "tqo_jar_foot",
-                    Name::Waring => "wsg_foot",
-                    Name::Severin => "sm3587_jug_floor",
-                    Name::LagomCasa => "casa_cup_foot",
-                    Name::Bricks01s => "bricks_cup_foot",
-                    Name::FellowOpus2 => "opus_cup_foot",
-                    Name::Df64Gen2 => "df64_cup_foot",
-                    _ => anyhow::bail!("Use planetary part couplings"),
+                let (distance, angle, speed) = vessel.errors(&self.descriptor, &self.engine)?;
+                let Some(foot) = self.descriptor.foot_geom.as_deref() else {
+                    bail!("Use planetary part couplings");
                 };
+                let body = self.descriptor.require_port()?.body.as_str();
                 ensure!(
                     distance <= 0.003
                         && angle <= 0.03
                         && speed <= 0.04
                         && self.engine.support_force(foot)?
-                            >= self.engine.body_mass(self.name.port().body)? * 9.81 * 0.5,
+                            >= self.engine.body_mass(body)? * 9.81 * 0.5,
                     "Align, support and settle the vessel before coupling"
                 );
                 self.hand = Hand::Released;
@@ -1005,31 +1117,31 @@ impl Lab {
             }
             Action::Tare => {
                 let Controller::Scale { scale } = &mut self.controller else {
-                    anyhow::bail!("Tare requires the scale")
+                    bail!("Tare requires the scale")
                 };
                 scale.tare()?;
             }
             Action::Zero => {
                 let Controller::Scale { scale } = &mut self.controller else {
-                    anyhow::bail!("Zero requires the scale")
+                    bail!("Zero requires the scale")
                 };
                 scale.zero()?;
             }
             Action::PrepareWash => {
                 let Controller::Dishwasher { dishwasher } = &mut self.controller else {
-                    anyhow::bail!("Prepare requires the dishwasher")
+                    bail!("Prepare requires the dishwasher")
                 };
                 dishwasher.prepare(&self.engine)?;
             }
             Action::DrainBlocked { blocked } => {
                 let Controller::Dishwasher { dishwasher } = &mut self.controller else {
-                    anyhow::bail!("Drain fault requires the dishwasher")
+                    bail!("Drain fault requires the dishwasher")
                 };
                 dishwasher.drain_blocked = *blocked;
             }
             Action::LoadPart { part } => {
                 let Controller::Dishwasher { dishwasher } = &mut self.controller else {
-                    anyhow::bail!("Rack loading requires the dishwasher")
+                    bail!("Rack loading requires the dishwasher")
                 };
                 dishwasher.load(&self.engine, *part)?;
                 self.release()?;
@@ -1037,13 +1149,13 @@ impl Lab {
             }
             Action::UnloadPart { part } => {
                 let Controller::Dishwasher { dishwasher } = &mut self.controller else {
-                    anyhow::bail!("Rack unloading requires the dishwasher")
+                    bail!("Rack unloading requires the dishwasher")
                 };
                 dishwasher.unload(&self.engine, *part)?;
             }
             Action::GraspPart { part } => {
-                let Controller::Dishwasher { dishwasher } = &self.controller else {
-                    anyhow::bail!("Part handling requires the dishwasher")
+                let Controller::Dishwasher { dishwasher } = &mut self.controller else {
+                    bail!("Part handling requires the dishwasher")
                 };
                 dishwasher.require_access(&self.engine)?;
                 ensure!(
@@ -1059,80 +1171,77 @@ impl Lab {
             }
             Action::GrindDial { radians } => {
                 ensure!(!self.busy()?, "Stop the grinder before adjusting the dial");
-                match self.name {
-                    Name::LagomCasa => {
-                        range(*radians, -6.28319, 6.28319)?;
-                        self.engine.control("casa_hopper_dial_control", *radians)?;
-                    }
-                    Name::Bricks01s => {
-                        range(*radians, -9.42478, 9.42478)?;
-                        self.engine
-                            .control("bricks_hopper_dial_control", *radians)?;
-                    }
-                    Name::FellowOpus2 => {
-                        range(*radians, -9.42478, 9.42478)?;
-                        self.engine.control("opus_knob_control", *radians)?;
-                        self.engine.control(
-                            "opus_scale_control",
-                            (*radians / 6.).clamp(-1.5708, 1.5708),
-                        )?;
-                    }
-                    Name::Df64Gen2 => {
-                        range(*radians, -2.35619, 2.35619)?;
-                        self.engine.control("df64_dial_control", *radians)?;
-                    }
-                    _ => anyhow::bail!("Grind dial requires a burr grinder"),
+                let grinder = self
+                    .descriptor
+                    .motor
+                    .as_ref()
+                    .and_then(|m| m.grinder.as_ref())
+                    .context("Grind dial requires a burr grinder")?;
+                range(
+                    *radians,
+                    grinder.dial_range_rad[0],
+                    grinder.dial_range_rad[1],
+                )?;
+                self.engine.control(&grinder.dial_actuator, *radians)?;
+                if let Some(scale) = &grinder.dial_scale_actuator {
+                    self.engine.control(
+                        &scale.name,
+                        (*radians / scale.divisor)
+                            .clamp(scale.clamp_range[0], scale.clamp_range[1]),
+                    )?;
                 }
             }
-            Action::Purge { active } => match self.name {
-                Name::LagomCasa => {
+            Action::Purge { active } => {
+                let grinder = self
+                    .descriptor
+                    .motor
+                    .as_ref()
+                    .and_then(|m| m.grinder.as_ref())
+                    .context("Purge requires a burr grinder")?;
+                if let Some(actuator) = &grinder.purge_actuator {
+                    let target = grinder.purge_target.unwrap_or(0.);
                     self.engine
-                        .control("casa_clicker_actuator", if *active { 0.0055 } else { 0. })?;
+                        .control(actuator, if *active { target } else { 0. })?;
                 }
-                Name::Bricks01s => {
-                    self.engine
-                        .control("bricks_knocker_actuator", if *active { 1.25 } else { 0. })?;
-                }
-                Name::FellowOpus2 => {
-                    self.engine
-                        .control("opus_lid_lift_control", if *active { 0.002 } else { 0. })?;
-                }
-                Name::Df64Gen2 => {
-                    self.engine
-                        .control("df64_bellows_control", if *active { -0.012 } else { 0. })?;
-                }
-                _ => anyhow::bail!("Purge requires a burr grinder"),
-            },
+            }
             Action::BenchFlour { dusted } => {
                 let Controller::Pastry { pastry } = &mut self.controller else {
-                    anyhow::bail!("Bench flour control requires the pastry bench")
+                    bail!("Bench flour control requires the pastry bench")
                 };
                 pastry.set_bench_flour(*dusted, &mut self.engine)?;
+            }
+            Action::SetActuator { name, target } => {
+                let Controller::Fixture { fixture } = &mut self.controller else {
+                    bail!("SetActuator requires an articulated fixture appliance")
+                };
+                fixture.set_actuator(
+                    self.descriptor.require_fixture()?,
+                    name,
+                    *target,
+                    &mut self.engine,
+                )?;
             }
         }
         self.engine.forward();
         Ok(())
     }
-    fn require_mixer_access(&self) -> Result<()> {
-        ensure!(
-            matches!(self.name, Name::Aicoh | Name::Hobart),
-            "Select a planetary mixer"
-        );
+    fn require_mixer_access(&self) -> Result<&PlanetaryAttachmentsDescriptor> {
+        let pa = self
+            .descriptor
+            .motor
+            .as_ref()
+            .and_then(|m| m.planetary_attachments.as_ref())
+            .context("Select a planetary mixer")?;
         ensure!(!self.busy()?, "Stop the drive before handling attachments");
         ensure!(
-            self.engine.joint("mix_guard")?.0.abs() >= 100_f64.to_radians() - 0.05,
+            self.engine.joint(&pa.guard_joint)?.0.abs() >= pa.guard_open_rad.abs() - 0.05,
             "Fully open the guard"
         );
-        let travel = if self.name == Name::Hobart {
-            0.02
-        } else {
-            0.12
-        };
         ensure!(
-            self.engine.joint("mix_lift")?.0 <= -travel + 0.003,
+            self.engine.joint(&pa.lift_joint)?.0 <= pa.lift_down_m + 0.003,
             "Lower the bowl before handling attachments"
         );
-        Ok(())
+        Ok(pa)
     }
     fn attachment_target(&self, part: MixerPart, parking: bool) -> Result<([f64; 3], [f64; 4])> {
         ensure!(
@@ -1142,45 +1251,61 @@ impl Lab {
         if parking {
             return self.engine.body_pose(&format!("mix_{}_rack", part.label()));
         }
-        let prefix = if self.name == Name::Aicoh { "ms" } else { "hl" };
+        let pa = self
+            .descriptor
+            .motor
+            .as_ref()
+            .and_then(|m| m.planetary_attachments.as_ref())
+            .context("Select a planetary mixer")?;
         if matches!(part, MixerPart::Bowl) {
             Ok((
                 self.engine.site("mix_bowl_mount")?,
-                self.engine.body_pose(&format!("{prefix}_bowl_lift"))?.1,
+                self.engine
+                    .body_pose(&format!("{}_bowl_lift", pa.prefix))?
+                    .1,
             ))
         } else {
-            self.engine.body_pose(&format!("{prefix}_tool_axis"))
+            self.engine.body_pose(&format!("{}_tool_axis", pa.prefix))
         }
     }
     /// Opens the hand; the part that it held keeps no force from it.
     fn release(&mut self) -> Result<()> {
         if let Hand::Holding { part, .. } = std::mem::replace(&mut self.hand, Hand::Released) {
-            self.engine.apply_force(part.body(self.name), [0.; 6])?;
+            let body = part.body(&self.descriptor)?;
+            self.engine.apply_force(body, [0.; 6])?;
         }
         Ok(())
     }
     fn require_handling(&self) -> Result<()> {
         ensure!(!self.busy()?, "Stop heating and mixing before handling");
-        match self.name {
-            Name::Vitamix => ensure!(
-                self.engine.joint("tqo_door")?.0 <= -90_f64.to_radians(),
-                "Open the enclosure before handling"
-            ),
-            Name::Waring => ensure!(
-                self.engine.joint("wsg_cover_lift")?.0 >= 0.14,
-                "Raise the cover before handling"
-            ),
-            Name::Severin
-            | Name::MaruzenHob
-            | Name::Vollrath
-            | Name::PanasonicKzCk1402
-            | Name::RinnaiRsb150pj
-            | Name::LagomCasa
-            | Name::Bricks01s
-            | Name::FellowOpus2
-            | Name::Df64Gen2
-            | Name::PastryBench => {}
-            Name::E1Prima => {
+        if let Some(gate) = &self.descriptor.handling_gate {
+            match gate {
+                HandlingGateDescriptor::JointMax {
+                    joint,
+                    limit,
+                    message,
+                } => ensure!(self.engine.joint(joint)?.0 <= *limit, "{message}"),
+                HandlingGateDescriptor::JointMin {
+                    joint,
+                    limit,
+                    message,
+                } => ensure!(self.engine.joint(joint)?.0 >= *limit, "{message}"),
+            }
+            return Ok(());
+        }
+        match self.descriptor.family {
+            ApplianceFamily::Hob | ApplianceFamily::Milk | ApplianceFamily::Pastry => {}
+            ApplianceFamily::Motor => {
+                if has_planetary_attachments(&self.descriptor) {
+                    self.require_mixer_access()?;
+                }
+            }
+            ApplianceFamily::Espresso => {
+                let espresso_desc = self.descriptor.require_espresso()?;
+                ensure!(
+                    espresso_desc.free_portafilter.is_some(),
+                    "This command does not handle this appliance's vessel"
+                );
                 if let Controller::Espresso { espresso } = &self.controller {
                     ensure!(
                         espresso.brew_pressure_bar[0] < 0.2,
@@ -1188,42 +1313,63 @@ impl Lab {
                     );
                 }
             }
-            Name::Aicoh | Name::Hobart => self.require_mixer_access()?,
-            Name::Oven => ensure!(
-                self.engine.joint("mbco_door_hinge")?.0 >= 90_f64.to_radians(),
-                "Open the oven before handling"
-            ),
-            Name::Refrigerator => ensure!(
-                self.engine.joint("rt_left_hinge")?.0 >= 90_f64.to_radians()
-                    || self.engine.joint("rt_right_hinge")?.0 >= 90_f64.to_radians(),
-                "Open a refrigerator door before handling"
-            ),
-            Name::IceMaker => ensure!(
-                self.engine.joint("im_door_hinge")?.0 >= 45_f64.to_radians(),
-                "Open the ice bin door before handling the scoop"
-            ),
-            Name::Dishwasher => {
+            ApplianceFamily::Oven => {
+                let oven = self.descriptor.require_oven()?;
+                ensure!(
+                    self.engine.joint(&oven.door_hinge)?.0 >= oven.handling_open_rad,
+                    "Open the oven before handling"
+                );
+            }
+            ApplianceFamily::Refrigerator => {
+                let fridge = self.descriptor.require_refrigerator()?;
+                let mut any_open = false;
+                for door in &fridge.doors {
+                    if self.engine.joint(&door.joint)?.0 >= door.handling_open_rad {
+                        any_open = true;
+                        break;
+                    }
+                }
+                ensure!(any_open, "Open a refrigerator door before handling");
+            }
+            ApplianceFamily::IceMaker => {
+                let im = self.descriptor.require_ice_maker()?;
+                ensure!(
+                    self.engine.joint(&im.door_hinge)?.0 >= im.handling_open_rad,
+                    "Open the ice bin door before handling the scoop"
+                );
+            }
+            ApplianceFamily::Dishwasher => {
                 let Controller::Dishwasher { dishwasher } = &self.controller else {
                     unreachable!()
                 };
                 dishwasher.require_access(&self.engine)?;
             }
-            _ => anyhow::bail!("This command does not handle this appliance's vessel"),
+            ApplianceFamily::Fixture => {
+                ensure!(
+                    self.descriptor.port.is_some(),
+                    "This command does not handle this appliance's vessel"
+                );
+            }
+            ApplianceFamily::Scale => {
+                bail!("This command does not handle this appliance's vessel")
+            }
         }
         Ok(())
     }
     pub(crate) fn step(&mut self) -> Result<()> {
         match &mut self.controller {
-            Controller::Espresso { espresso } => {
-                espresso.before_step(&self.hand, &mut self.engine)?
-            }
+            Controller::Espresso { espresso } => espresso.before_step(
+                self.descriptor.require_espresso()?,
+                &self.hand,
+                &mut self.engine,
+            )?,
             Controller::Dishwasher { dishwasher } => dishwasher.move_rack(&mut self.engine)?,
             Controller::Pastry { pastry } => pastry.before_step(&mut self.engine)?,
             Controller::Motor { motor, vessel } | Controller::Milk { motor, vessel, .. } => {
-                if has_socket_vessel(self.name) {
-                    vessel.apply(&self.hand, self.name, &mut self.engine)?;
+                if self.descriptor.has_socket_vessel {
+                    vessel.apply(&self.hand, &self.descriptor, &mut self.engine)?;
                 }
-                motor.before_step(self.name, &mut self.engine, vessel, &self.contents)?;
+                motor.before_step(&self.descriptor, &mut self.engine, vessel, &self.contents)?;
             }
             _ => {}
         }
@@ -1232,26 +1378,38 @@ impl Lab {
             position,
             quaternion,
         } = self.hand
-            && !has_socket_vessel(self.name)
+            && !self.descriptor.has_socket_vessel
         {
-            apply_pose_wrench(&mut self.engine, part.body(self.name), position, quaternion)?;
+            let body = part.body(&self.descriptor)?.to_owned();
+            apply_pose_wrench(&mut self.engine, &body, position, quaternion)?;
         }
-        for (part, (position, quaternion)) in &self.attachment_holds {
-            apply_pose_wrench(
-                &mut self.engine,
-                part.body(self.name),
-                *position,
-                *quaternion,
-            )?;
+        if !self.attachment_holds.is_empty() {
+            let pa = self
+                .descriptor
+                .motor
+                .as_ref()
+                .and_then(|m| m.planetary_attachments.as_ref())
+                .context("Attachment holds require planetary attachments")?
+                .clone();
+            for (part, (position, quaternion)) in &self.attachment_holds {
+                apply_pose_wrench(&mut self.engine, part.body(&pa), *position, *quaternion)?;
+            }
         }
         self.engine.step()?;
         let dt = self.engine.timestep();
         match &mut self.controller {
-            Controller::Espresso { espresso } => {
-                espresso.step(&mut self.engine, &mut self.contents)?
-            }
+            Controller::Espresso { espresso } => espresso.step(
+                self.descriptor.require_espresso()?,
+                &mut self.engine,
+                &mut self.contents,
+            )?,
             Controller::Motor { motor, vessel } => {
-                motor.after_step(self.name, &mut self.engine, vessel, &mut self.contents)?
+                motor.after_step(
+                    &self.descriptor,
+                    &mut self.engine,
+                    vessel,
+                    &mut self.contents,
+                )?;
             }
             Controller::Milk {
                 motor,
@@ -1264,19 +1422,40 @@ impl Lab {
                 exchange_j,
             } => {
                 let was_running = matches!(motor.state, MotorState::Running { .. });
-                motor.after_step(self.name, &mut self.engine, vessel, &mut self.contents)?;
+                motor.after_step(
+                    &self.descriptor,
+                    &mut self.engine,
+                    vessel,
+                    &mut self.contents,
+                )?;
                 let running = matches!(motor.state, MotorState::Running { .. });
+                let MotorModeDescriptor::Milk {
+                    heater_w: rated_heater_w,
+                    efficiency,
+                    jug_loss_w_k,
+                    jug_capacity_j_k,
+                    exchange_conductance_w_k,
+                    ..
+                } = self.descriptor.require_motor()?.mode
+                else {
+                    bail!("Milk controller requires milk motor descriptor");
+                };
                 *heater_w = if running && matches!(program, Some(Program::HeatedMix { .. })) {
-                    500.
+                    rated_heater_w
                 } else {
                     0.
                 };
-                let input = *heater_w * 0.8;
-                let loss = 1.2 * (*jug_c - 20.);
-                *jug_c += (input - loss) * dt / 190.;
+                let input = *heater_w * efficiency;
+                let loss = jug_loss_w_k * (*jug_c - 20.);
+                *jug_c += (input - loss) * dt / jug_capacity_j_k;
                 *input_j += input * dt;
                 *loss_j += loss * dt;
-                *exchange_j += self.contents.exchange(jug_c, 190., 80., dt)?;
+                *exchange_j += self.contents.exchange(
+                    jug_c,
+                    jug_capacity_j_k,
+                    exchange_conductance_w_k,
+                    dt,
+                )?;
                 if let Some(Program::HeatedMix { target_c }) = program {
                     if was_running
                         && matches!(motor.state, MotorState::Complete)
@@ -1288,7 +1467,7 @@ impl Lab {
                         motor.state = MotorState::Fault {
                             reason: "Heating did not reach the target before the time limit".into(),
                         };
-                        motor.disable(self.name, &mut self.engine)?;
+                        motor.disable(self.descriptor.require_motor()?, &mut self.engine)?;
                     }
                     if running
                         && self
@@ -1298,17 +1477,37 @@ impl Lab {
                     {
                         motor.state = MotorState::Complete;
                         *heater_w = 0.;
-                        motor.disable(self.name, &mut self.engine)?;
+                        motor.disable(self.descriptor.require_motor()?, &mut self.engine)?;
                     }
                 }
             }
-            Controller::Hob { hob } => hob.step(self.name, &self.engine, &mut self.contents)?,
-            Controller::Oven { oven } => oven.step(&self.engine, &mut self.contents)?,
+            Controller::Hob { hob } => {
+                hob.step(
+                    self.descriptor.require_hob()?,
+                    &self.engine,
+                    &mut self.contents,
+                )?;
+            }
+            Controller::Oven { oven } => {
+                oven.step(
+                    self.descriptor.require_oven()?,
+                    &self.engine,
+                    &mut self.contents,
+                )?;
+            }
             Controller::Refrigerator { refrigerator } => {
-                refrigerator.step(&mut self.engine, &mut self.contents)?
+                refrigerator.step(
+                    self.descriptor.require_refrigerator()?,
+                    &mut self.engine,
+                    &mut self.contents,
+                )?;
             }
             Controller::IceMaker { ice_maker } => {
-                ice_maker.step(&mut self.engine, &mut self.contents)?
+                ice_maker.step(
+                    self.descriptor.require_ice_maker()?,
+                    &mut self.engine,
+                    &mut self.contents,
+                )?;
             }
             Controller::Scale { scale } => scale.step(&self.engine)?,
             Controller::Dishwasher { dishwasher } => {
@@ -1317,19 +1516,11 @@ impl Lab {
             Controller::Pastry { pastry } => {
                 pastry.after_step(&mut self.engine, &mut self.contents)?
             }
+            Controller::Fixture { fixture } => {
+                fixture.step(self.descriptor.require_fixture()?, &self.engine)?
+            }
         }
-        if matches!(
-            self.name,
-            Name::Aicoh
-                | Name::Hobart
-                | Name::Vitamix
-                | Name::Waring
-                | Name::LagomCasa
-                | Name::Bricks01s
-                | Name::FellowOpus2
-                | Name::Df64Gen2
-                | Name::Scale
-        ) {
+        if self.descriptor.ambient_cooling {
             if let Contents::Loaded { batch } = &mut self.contents {
                 let heat = (20. - batch.temperature())
                     * batch.capacity()
@@ -1343,7 +1534,7 @@ impl Lab {
         Checkpoint {
             schema_version: 1,
             execution: ExecutionIdentity::current(),
-            appliance: self.name,
+            appliance: self.name.clone(),
             model_hash: self.model_hash.clone(),
             controller: self.controller.clone(),
             contents: self.contents.clone(),
@@ -1355,17 +1546,12 @@ impl Lab {
     }
     fn displays(&self) -> Result<Vec<Display>> {
         let mut values: Vec<(&str, String)> = Vec::new();
-        let mut color = if matches!(
-            self.name,
-            Name::Oven | Name::Aicoh | Name::Hobart | Name::Scale
-        ) {
-            [0.95, 0.09, 0.025]
-        } else if self.name == Name::PanasonicKzCk1402 {
-            [0.92, 0.65, 0.22]
-        } else if self.name == Name::RinnaiRsb150pj {
-            [0.18, 0.62, 0.98]
-        } else {
-            [0.15, 0.75, 0.8]
+        let mut color = self.descriptor.display_color;
+        let wants = |field: &str| {
+            self.descriptor
+                .live_displays
+                .iter()
+                .any(|entry| entry == field)
         };
         match &self.controller {
             Controller::Oven { oven } => {
@@ -1374,30 +1560,29 @@ impl Lab {
                     | OvenState::Paused { remaining_s, .. } => remaining_s,
                     _ => 0.,
                 };
-                values.push(("temperature", format!("{:.0}", oven.chamber_c)));
-                values.push(("timer", clock_text(remaining)));
-                values.push((
-                    "program",
-                    if matches!(
-                        oven.state,
-                        OvenState::Off | OvenState::Cooling | OvenState::Complete
-                    ) {
-                        "OFF"
-                    } else {
-                        "1"
-                    }
-                    .into(),
-                ));
+                if wants("temperature") {
+                    values.push(("temperature", format!("{:.0}", oven.chamber_c)));
+                }
+                if wants("timer") {
+                    values.push(("timer", clock_text(remaining)));
+                }
+                if wants("program") {
+                    values.push((
+                        "program",
+                        if matches!(
+                            oven.state,
+                            OvenState::Off | OvenState::Cooling | OvenState::Complete
+                        ) {
+                            "OFF"
+                        } else {
+                            "1"
+                        }
+                        .into(),
+                    ));
+                }
             }
             Controller::Motor { motor, .. } => {
-                if !matches!(
-                    self.name,
-                    Name::Waring
-                        | Name::LagomCasa
-                        | Name::Bricks01s
-                        | Name::FellowOpus2
-                        | Name::Df64Gen2
-                ) {
+                if wants("timer") {
                     let text = match motor.state {
                         MotorState::Running { remaining_s, .. } => clock_text(remaining_s),
                         MotorState::Paused { remaining_s, .. } => {
@@ -1414,32 +1599,35 @@ impl Lab {
                 }
             }
             Controller::Milk { motor, jug_c, .. } => {
-                let text = if matches!(motor.state, MotorState::Fault { .. }) {
-                    "Err".into()
-                } else {
-                    format!(
-                        "{:.0}",
-                        match &self.contents {
-                            Contents::Loaded { batch } => batch.temperature(),
-                            Contents::Empty => *jug_c,
-                        }
-                    )
-                };
-                values.push(("temperature", text));
+                if wants("temperature") {
+                    let text = if matches!(motor.state, MotorState::Fault { .. }) {
+                        "Err".into()
+                    } else {
+                        format!(
+                            "{:.0}",
+                            match &self.contents {
+                                Contents::Loaded { batch } => batch.temperature(),
+                                Contents::Empty => *jug_c,
+                            }
+                        )
+                    };
+                    values.push(("temperature", text));
+                }
             }
-            Controller::Refrigerator { refrigerator } => values.push((
-                "temperature",
-                if matches!(refrigerator.cooling, Cooling::Off) {
-                    "OFF".into()
-                } else {
-                    format!("{:04.1}", refrigerator.cabinet_c)
-                },
-            )),
+            Controller::Refrigerator { refrigerator } => {
+                if wants("temperature") {
+                    values.push((
+                        "temperature",
+                        if matches!(refrigerator.cooling, Cooling::Off) {
+                            "OFF".into()
+                        } else {
+                            format!("{:04.1}", refrigerator.cabinet_c)
+                        },
+                    ));
+                }
+            }
             Controller::Hob { hob } => {
-                if matches!(
-                    self.name,
-                    Name::Vollrath | Name::PanasonicKzCk1402 | Name::RinnaiRsb150pj
-                ) {
+                if wants("setting") {
                     let text = match &hob.state {
                         HobState::Running {
                             program: Program::HobPower { percent, .. },
@@ -1458,60 +1646,72 @@ impl Lab {
             Controller::Scale { scale } => {
                 use crate::appliance_services::Reading;
                 let grams = scale.grams();
-                values.push((
-                    "weight",
-                    if scale.state == Reading::Overload {
-                        "Err".into()
-                    } else {
-                        format!("{grams:.1}")
-                    },
-                ));
-                values.push(("unit", "g".into()));
-                values.push((
-                    "zero",
-                    if scale.state == Reading::Stable && grams == 0. {
-                        "0"
-                    } else {
-                        " "
-                    }
-                    .into(),
-                ));
+                if wants("weight") {
+                    values.push((
+                        "weight",
+                        if scale.state == Reading::Overload {
+                            "Err".into()
+                        } else {
+                            format!("{grams:.1}")
+                        },
+                    ));
+                }
+                if wants("unit") {
+                    values.push(("unit", "g".into()));
+                }
+                if wants("zero") {
+                    values.push((
+                        "zero",
+                        if scale.state == Reading::Stable && grams == 0. {
+                            "0"
+                        } else {
+                            " "
+                        }
+                        .into(),
+                    ));
+                }
                 if scale.state != Reading::Stable {
                     color = [0.3, 0.03, 0.01];
                 }
             }
             Controller::Espresso { espresso } => {
-                if espresso.model.has_live_timers() {
+                if self.descriptor.require_espresso()?.has_live_timers {
                     values.push(("left_timer", espresso.timer_text(Group::Left)));
                     values.push(("right_timer", espresso.timer_text(Group::Right)));
                 }
             }
-            Controller::Dishwasher { dishwasher } => values.push((
-                "temperature",
-                match dishwasher.phase {
-                    WashPhase::Off => "OFF".into(),
-                    WashPhase::DoorFault | WashPhase::RackFault | WashPhase::DrainFault => {
-                        "Err".into()
-                    }
-                    _ => format!("{:02.0}:{:02.0}", dishwasher.tank_c, dishwasher.boiler_c),
-                },
-            )),
-            Controller::IceMaker { .. } => {}
+            Controller::Dishwasher { dishwasher } => {
+                if wants("temperature") {
+                    values.push((
+                        "temperature",
+                        match dishwasher.phase {
+                            WashPhase::Off => "OFF".into(),
+                            WashPhase::DoorFault | WashPhase::RackFault | WashPhase::DrainFault => {
+                                "Err".into()
+                            }
+                            _ => format!("{:02.0}:{:02.0}", dishwasher.tank_c, dishwasher.boiler_c),
+                        },
+                    ));
+                }
+            }
+            Controller::IceMaker { .. } | Controller::Fixture { .. } => {}
             Controller::Pastry { pastry } => {
-                let text = match &pastry.state {
-                    PastryState::Fault { .. } => {
-                        color = [0.95, 0.09, 0.025];
-                        "Err".into()
-                    }
-                    PastryState::PressingDough { .. } => {
-                        format!("{:.1}mm", pastry.dough_block_height_mm)
-                    }
-                    PastryState::Draping { .. } => {
-                        format!("{:.0}N", pastry.rim_crimp_force_n.max(1.0))
-                    }
-                    _ => format!("{:.1}mm", pastry.sheet_thickness_mm),
-                };
-                values.push(("gauge", text));
+                if wants("gauge") {
+                    let text = match &pastry.state {
+                        PastryState::Fault { .. } => {
+                            color = [0.95, 0.09, 0.025];
+                            "Err".into()
+                        }
+                        PastryState::PressingDough { .. } => {
+                            format!("{:.1}mm", pastry.dough_block_height_mm)
+                        }
+                        PastryState::Draping { .. } => {
+                            format!("{:.0}N", pastry.rim_crimp_force_n.max(1.0))
+                        }
+                        _ => format!("{:.1}mm", pastry.sheet_thickness_mm),
+                    };
+                    values.push(("gauge", text));
+                }
             }
         }
         let mut displays = Vec::new();
@@ -1528,59 +1728,28 @@ impl Lab {
                 color,
             });
         }
-        let mut lamps: Vec<(&str, bool)> = Vec::new();
-        match &self.controller {
-            Controller::Hob { hob } if self.name == Name::MaruzenHob => {
-                lamps.push((
-                    "live_power_lamp",
-                    matches!(hob.state, HobState::Running { .. }),
-                ));
-                lamps.push((
-                    "live_hold_lamp",
-                    matches!(
-                        hob.state,
-                        HobState::Running {
-                            program: Program::HobTemperature { .. },
-                            ..
-                        }
-                    ),
-                ));
-            }
-            Controller::Hob { hob }
-                if matches!(
-                    self.name,
-                    Name::Vollrath | Name::PanasonicKzCk1402 | Name::RinnaiRsb150pj
-                ) =>
-            {
-                lamps.push((
-                    "live_temperature_mode",
-                    matches!(
-                        hob.state,
-                        HobState::Running {
-                            program: Program::HobTemperature { .. },
-                            ..
-                        }
-                    ),
-                ))
-            }
-            Controller::Scale { scale } => {
-                let stable = scale.state == crate::appliance_services::Reading::Stable;
-                lamps.extend([
-                    ("live_stable_0", stable),
-                    ("live_stable_1", stable),
-                    ("live_stable_2", stable),
-                ]);
-            }
-            Controller::Pastry { pastry } => {
-                lamps.push(("live_flour_lamp", pastry.bench_floured));
-            }
-            _ => {}
-        }
-        for (name, active) in lamps {
-            let (p, q) = self.engine.geom_pose(name)?;
-            let size = self.engine.geom_size(name)?;
+        for lamp_name in &self.descriptor.live_lamps {
+            let active = match (&self.controller, lamp_name.as_str()) {
+                (Controller::Hob { hob }, "live_power_lamp") => {
+                    matches!(hob.state, HobState::Running { .. })
+                }
+                (Controller::Hob { hob }, "live_hold_lamp" | "live_temperature_mode") => matches!(
+                    hob.state,
+                    HobState::Running {
+                        program: Program::HobTemperature { .. },
+                        ..
+                    }
+                ),
+                (Controller::Scale { scale }, _) => {
+                    scale.state == crate::appliance_services::Reading::Stable
+                }
+                (Controller::Pastry { pastry }, "live_flour_lamp") => pastry.bench_floured,
+                _ => false,
+            };
+            let (p, q) = self.engine.geom_pose(lamp_name)?;
+            let size = self.engine.geom_size(lamp_name)?;
             displays.push(Display {
-                name: name.into(),
+                name: lamp_name.clone(),
                 text: String::new(),
                 lamp: true,
                 pose: [p[0], p[1], p[2], q[0], q[1], q[2], q[3]],
@@ -1597,7 +1766,13 @@ impl Lab {
             .get_mut("scale")
             .and_then(serde_json::Value::as_object_mut)
         {
-            scale.remove("history");
+            scale.insert(
+                "grams".into(),
+                serde_json::json!(match &self.controller {
+                    Controller::Scale { scale } => scale.grams(),
+                    _ => unreachable!(),
+                }),
+            );
         }
         Ok(Sample {
             time_s: self.engine.time(),
@@ -1610,21 +1785,13 @@ impl Lab {
     }
 }
 
-/// The labs whose vessel sits on a drive socket: the blenders, the milk
-/// frother and the grinder cups. `Vessel::apply` moves their vessel; the hand
-/// of another lab moves its part with a pose wrench.
-fn has_socket_vessel(name: Name) -> bool {
-    matches!(
-        name,
-        Name::Vitamix
-            | Name::Waring
-            | Name::Severin
-            | Name::LagomCasa
-            | Name::Bricks01s
-            | Name::FellowOpus2
-            | Name::Df64Gen2
-    )
+fn has_planetary_attachments(descriptor: &ApplianceDescriptor) -> bool {
+    descriptor
+        .motor
+        .as_ref()
+        .is_some_and(|motor| motor.planetary_attachments.is_some())
 }
+
 fn validate_pose(position: &[f64; 3], quaternion: &[f64; 4]) -> Result<()> {
     ensure!(
         position.iter().all(|x| x.is_finite() && x.abs() <= 5.)
@@ -1637,7 +1804,11 @@ fn validate_pose(position: &[f64; 3], quaternion: &[f64; 4]) -> Result<()> {
 /// A restored hand holds a part of its lab at a bounded pose. A mixer holds
 /// only attachments, only the dishwasher holds a wash part, and a held vessel
 /// is not coupled to its drive.
-fn validate_hand(name: Name, hand: &Hand, controller: &Controller) -> Result<()> {
+fn validate_hand(
+    descriptor: &ApplianceDescriptor,
+    hand: &Hand,
+    controller: &Controller,
+) -> Result<()> {
     let Hand::Holding {
         part,
         position,
@@ -1649,11 +1820,11 @@ fn validate_hand(name: Name, hand: &Hand, controller: &Controller) -> Result<()>
     validate_pose(position, quaternion)?;
     match part {
         HeldPart::Vessel => ensure!(
-            !matches!(name, Name::Aicoh | Name::Hobart),
+            !has_planetary_attachments(descriptor) && descriptor.port.is_some(),
             "A mixer holds only its attachments"
         ),
         HeldPart::Washer { .. } => ensure!(
-            name == Name::Dishwasher,
+            descriptor.family == ApplianceFamily::Dishwasher,
             "Only the dishwasher holds a wash part"
         ),
     }
@@ -1662,38 +1833,24 @@ fn validate_hand(name: Name, hand: &Hand, controller: &Controller) -> Result<()>
     }
     Ok(())
 }
-fn validate_controller(name: Name, controller: &Controller) -> Result<()> {
+fn validate_controller(descriptor: &ApplianceDescriptor, controller: &Controller) -> Result<()> {
     ensure!(
         matches!(
-            (name, controller),
-            (
-                Name::Aicoh
-                    | Name::Hobart
-                    | Name::Vitamix
-                    | Name::Waring
-                    | Name::LagomCasa
-                    | Name::Bricks01s
-                    | Name::FellowOpus2
-                    | Name::Df64Gen2,
-                Controller::Motor { .. }
-            ) | (Name::Severin, Controller::Milk { .. })
+            (descriptor.family, controller),
+            (ApplianceFamily::Motor, Controller::Motor { .. })
+                | (ApplianceFamily::Milk, Controller::Milk { .. })
+                | (ApplianceFamily::Hob, Controller::Hob { .. })
+                | (ApplianceFamily::Oven, Controller::Oven { .. })
                 | (
-                    Name::MaruzenHob
-                        | Name::Vollrath
-                        | Name::PanasonicKzCk1402
-                        | Name::RinnaiRsb150pj,
-                    Controller::Hob { .. }
+                    ApplianceFamily::Refrigerator,
+                    Controller::Refrigerator { .. }
                 )
-                | (Name::Oven, Controller::Oven { .. })
-                | (Name::Refrigerator, Controller::Refrigerator { .. })
-                | (Name::IceMaker, Controller::IceMaker { .. })
-                | (Name::Scale, Controller::Scale { .. })
-                | (Name::Dishwasher, Controller::Dishwasher { .. })
-                | (Name::PastryBench, Controller::Pastry { .. })
-                | (
-                    Name::Linea | Name::EagleOne | Name::E1Prima,
-                    Controller::Espresso { .. }
-                )
+                | (ApplianceFamily::IceMaker, Controller::IceMaker { .. })
+                | (ApplianceFamily::Scale, Controller::Scale { .. })
+                | (ApplianceFamily::Dishwasher, Controller::Dishwasher { .. })
+                | (ApplianceFamily::Pastry, Controller::Pastry { .. })
+                | (ApplianceFamily::Espresso, Controller::Espresso { .. })
+                | (ApplianceFamily::Fixture, Controller::Fixture { .. })
         ),
         "Controller does not belong to the selected appliance"
     );
@@ -1701,19 +1858,24 @@ fn validate_controller(name: Name, controller: &Controller) -> Result<()> {
         pastry.validate()?;
     }
     if let Controller::Espresso { espresso } = controller {
+        let spec = descriptor.require_espresso()?;
         ensure!(
-            espresso.model.appliance() == name,
+            espresso.model.as_str() == spec.wire_alias
+                || espresso.model.as_str() == descriptor.name,
             "Espresso model does not match checkpoint appliance"
         );
-        espresso.validate()?;
+        espresso.validate(spec)?;
     }
     if let Controller::Dishwasher { dishwasher } = controller {
         range(dishwasher.rack_setpoint_m, -0.52, 0.)?;
     }
+    if let Controller::Fixture { fixture } = controller {
+        fixture.validate(descriptor.require_fixture()?)?;
+    }
     Ok(())
 }
 
-pub fn run(root: &Path, request: Request) -> Result<Recording> {
+pub fn run(assets: &Assets, request: Request) -> Result<Recording> {
     ensure!(
         request.schema_version == 1,
         "Unsupported appliance request version"
@@ -1755,7 +1917,7 @@ pub fn run(root: &Path, request: Request) -> Result<Recording> {
             checkpoint: Box::new(checkpoint.open(crate::checkpoint::Kind::ApplianceCheckpoint)?),
         },
     };
-    let mut lab = Lab::open(root, initial)?;
+    let mut lab = Lab::open(assets, initial)?;
     ensure!(
         seconds / lab.engine.timestep() <= 1_200_000.,
         "The job exceeds its native step budget"
@@ -1819,7 +1981,7 @@ pub fn run(root: &Path, request: Request) -> Result<Recording> {
         schema_version: 1,
         run_id: request.run_id,
         attempt_id: request.attempt_id,
-        appliance: lab.name,
+        appliance: lab.name.clone(),
         execution: ExecutionIdentity::current(),
         model_hash: lab.model_hash.clone(),
         outcome,

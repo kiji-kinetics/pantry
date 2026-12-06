@@ -560,9 +560,17 @@ const oldRuntime = resolve(
 const oldPanCell = await prepareCell(oldRuntime, "tea-pan-cell", {
   fixture: "pan-staging",
 });
-const oldTeaScenario = value(
+const compiledOldTeaScenario = value(
   await compileGingerMilkTeaRecipe(gingerMilkTeaRecipeInput(), oldPanCell),
 );
+// Pre-Plan-107 retained execution bundles enforce the original 10,000 event cap.
+const oldTeaScenario = {
+  ...compiledOldTeaScenario,
+  limits: {
+    ...compiledOldTeaScenario.limits,
+    eventCap: Math.min(compiledOldTeaScenario.limits.eventCap, 10_000),
+  },
+};
 {
   const { host, began } = await open(
     oldEngine,

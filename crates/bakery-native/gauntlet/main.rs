@@ -66,7 +66,7 @@ struct Args {
     /// Repository root holding verified bakery-native assets.
     #[arg(long, default_value = ".")]
     root: PathBuf,
-    #[arg(long, value_enum, default_value = "fairino-fr10")]
+    #[arg(long, default_value = "fairino-fr10")]
     robot: Robot,
     #[arg(long, value_enum, default_value = "spanner-oven")]
     cell: Cell,
@@ -125,7 +125,7 @@ fn main() -> Result<()> {
     let args = Args::parse();
     let cfg = ClosedLoopConfig {
         root: args.root.clone(),
-        robot: args.robot,
+        robot: args.robot.clone(),
         cell: args.cell,
         task: args.task,
         ingredient_mass_kg: args.ingredient_mass_kg,

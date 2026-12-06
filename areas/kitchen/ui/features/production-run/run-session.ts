@@ -321,7 +321,11 @@ export class RunSessionHost {
    * page closed or the session left "opening" during the start.
    */
   async openWorker(): Promise<ExecutionWorker | null> {
-    const opened = await openExecutionWorker();
+    const connection = this.connection();
+    const opened = await openExecutionWorker(
+      undefined,
+      connection.kind === "workspace" ? connection.organisationId : undefined,
+    );
     if (!opened.ok)
       throw new Error(`Cannot start this run: ${opened.error.code}.`);
     if (this.closed || this.current.kind !== "opening") {
