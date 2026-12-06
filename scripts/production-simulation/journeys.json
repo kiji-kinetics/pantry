@@ -1072,12 +1072,12 @@
       "run": {
         "tool": "node",
         "args": [
-          "apps/portal/public/bakery-physics/bundles/c9f6e8cc0a8a86038aa3f716fbf0678af89b01d1b7d3f3a8c21b8bf7cfb3af2a",
+          "apps/portal/public/bakery-physics/bundles/97cbe5ce788efcde9f273af1c6f538258b893bf225d42d55b11022351c7fe96d",
           "{out}"
         ]
       },
       "status": "passes",
-      "notes": "The step 11 runtime prepares the two cells, so that file-execution saves under the step 11 execution bundle. Release B of that journey defines the cells again on the pinned runtime.",
+      "notes": "The previous-release runtime prepares the two cells, so that file-execution saves under the previous-release execution bundle (Refactor 16, step 8B / D7). Release B of that journey defines the cells again on the pinned runtime.",
       "lastRun": {
         "seconds": 0.2,
         "date": "2026-12-04",
@@ -1094,13 +1094,13 @@
         "tool": "node",
         "args": [
           "{out:retained-case}",
-          "8ecd88c13a602872adad17edbe0f3065713704e7f5008c23a12792f02f7f26f8",
+          "e1f1edd29154f84e560200e0a42a90156f44d1d44f734d4b766f658bb6295dfe",
           "{execution}",
           "{out}"
         ]
       },
       "status": "passes",
-      "notes": "Release A is the execution bundle of the step 11 runtime (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8). The journey needs a different engine file and controller in A.",
+      "notes": "Release A is the retained previous-release execution bundle (in R2: node scripts/repo-binaries.mjs fetch apps/portal/public/bakery-physics). Release B is the pinned execution bundle, and it holds no file of release A. Release A saves the run; release B runs the inputs of that save again and completes the run (Refactor 16, step 8 / step 8B). The journey needs a different engine file and controller in A.",
       "lastRun": {
         "seconds": 245.9,
         "date": "2026-11-28",

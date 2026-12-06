@@ -1,207 +1,160 @@
-import * as d from "./document-values.ts";
+import { Type, type TSchema } from "typebox";
+import {
+  LogicalTimeSchema,
+  MaterialQuantitySchema,
+  NaturalSchema,
+  PositiveSchema,
+  Sha256HexSchema,
+  StepCountSchema,
+  authoredIdSchema,
+  nullable,
+  storedIdSchema,
+  strictObject,
+} from "./document-schemas.ts";
 import type * as P from "./physics.ts";
 
-export function checkpoint(raw: unknown): P.CheckpointRef {
-  const r = d.record(raw, ["digest", "byteLength", "step"]);
-  return {
-    digest: d.digest(r.digest),
-    byteLength: d.positive(r.byteLength),
-    step: d.steps(r.step),
-  };
-}
-export function disposition(raw: unknown): P.CarrierDisposition {
-  return d.choice(raw, "source", "tool", "destination", "unknown");
-}
-export function nativeEvent(raw: unknown): P.NativeEvent {
-  const kind = d.kind(raw);
-  const r = d.record(
-    raw,
-    kind === "failure"
-      ? ["kind", "step", "controllerSequence", "disposition", "reason"]
-      : ["kind", "step", "controllerSequence"],
-  );
-  const step = d.steps(r.step);
-  const controllerSequence = d.natural(r.controllerSequence);
-  switch (kind) {
-    case "pickup":
-      return { kind, step, controllerSequence };
-    case "placement":
-    case "carrier-removed":
-      return { kind, step, controllerSequence };
-    case "failure":
-      return {
-        kind,
-        step,
-        controllerSequence,
-        disposition: disposition(r.disposition),
-        reason: d.text(r.reason),
-      };
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-function measurement(raw: unknown): P.Measurement {
-  const r = d.record(raw, ["measurement", "quantity"]);
-  return {
-    measurement: d.authored("measurement", r.measurement),
-    quantity: d.quantity(r.quantity),
-  };
-}
-export function terminal(raw: unknown): P.Terminal {
-  d.requireValue(isRecord(raw));
-  const outcome = d.text(raw.outcome);
-  const r = d.record(raw, [
-    "runId",
-    "executionId",
-    "cellId",
-    "attemptId",
-    "kind",
-    "sequence",
-    "steps",
-    "segments",
-    "outcome",
-    "checkpoint",
-    ...(outcome === "failed" ? ["disposition"] : []),
-    // Documents saved before measured outputs carry no measurements.
-    ...(outcome === "completed" && "measurements" in raw
-      ? ["measurements"]
-      : []),
-  ]);
-  const head = {
-    kind: d.choice(r.kind, "terminal"),
-    runId: d.id("run", r.runId),
-    executionId: d.id("execution", r.executionId),
-    cellId: d.id("cell", r.cellId),
-    attemptId: d.id("attempt", r.attemptId),
-    sequence: d.natural(r.sequence),
-    steps: d.steps(r.steps),
-    segments: d.array(r.segments, d.natural),
-  };
-  switch (outcome) {
-    case "completed":
-      return {
-        ...head,
-        outcome,
-        checkpoint: checkpoint(r.checkpoint),
-        measurements:
-          r.measurements === undefined
-            ? []
-            : d.array(r.measurements, measurement),
-      };
-    case "failed":
-      return {
-        ...head,
-        outcome,
-        checkpoint: d.nullable(r.checkpoint, checkpoint),
-        disposition: disposition(r.disposition),
-      };
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-function recovery(raw: unknown): P.RecoveryBoundary {
-  switch (d.kind(raw)) {
-    case "none":
-      d.record(raw, ["kind"]);
-      return { kind: "none" };
-    case "checkpoint": {
-      const r = d.record(raw, ["kind", "checkpoint"]);
-      return { kind: "checkpoint", checkpoint: checkpoint(r.checkpoint) };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-export function lifecycle(raw: unknown): P.AttemptLifecycle {
-  switch (d.kind(raw)) {
-    case "dispatched":
-      d.record(raw, ["kind"]);
-      return { kind: "dispatched" };
-    case "running":
-      d.record(raw, ["kind"]);
-      return { kind: "running" };
-    case "completed": {
-      const r = d.record(raw, ["kind", "checkpoint", "steps"]);
-      return {
-        kind: "completed",
-        checkpoint: checkpoint(r.checkpoint),
-        steps: d.steps(r.steps),
-      };
-    }
-    case "failed": {
-      const r = d.record(raw, ["kind", "steps", "disposition", "retained"]);
-      return {
-        kind: "failed",
-        steps: d.steps(r.steps),
-        disposition: disposition(r.disposition),
-        retained: recovery(r.retained),
-      };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-export function slot(raw: unknown): P.CarrierSlot {
-  switch (d.kind(raw)) {
-    case "inactive": {
-      const r = d.record(raw, ["kind", "generation"]);
-      return { kind: "inactive", generation: d.natural(r.generation) };
-    }
-    case "active": {
-      const r = d.record(raw, ["kind", "generation", "carrier"]);
-      return {
-        kind: "active",
-        generation: d.natural(r.generation),
-        carrier: d.id("carrier", r.carrier),
-      };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-export function hold(raw: unknown): P.HoldState {
-  switch (d.kind(raw)) {
-    case "evolving":
-      d.record(raw, ["kind"]);
-      return { kind: "evolving" };
-    case "unresolved": {
-      const r = d.record(raw, ["kind", "since"]);
-      return { kind: "unresolved", since: d.time(r.since) };
-    }
-    case "settled": {
-      const r = d.record(raw, ["kind", "model", "enteredAt", "until"]);
-      return {
-        kind: "settled",
-        model: d.id("hold-model", r.model),
-        enteredAt: d.time(r.enteredAt),
-        until: d.time(r.until),
-      };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-export function origin(raw: unknown): P.DispatchOrigin {
-  switch (d.kind(raw)) {
-    case "original":
-      d.record(raw, ["kind"]);
-      return { kind: "original" };
-    case "continuation": {
-      const r = d.record(raw, [
-        "kind",
-        "sourceExecution",
-        "sourceAttempt",
-        "resumeFrom",
-      ]);
-      return {
-        kind: "continuation",
-        sourceExecution: d.id("execution", r.sourceExecution),
-        sourceAttempt: d.id("attempt", r.sourceAttempt),
-        resumeFrom: checkpoint(r.resumeFrom),
-      };
-    }
-    default:
-      throw new d.InvalidDocument();
-  }
-}
-import { isRecord } from "@kiji-kinetics/std";
+export const CheckpointRefSchema = strictObject({
+  digest: Sha256HexSchema,
+  byteLength: PositiveSchema,
+  step: StepCountSchema,
+});
+
+export const CarrierDispositionSchema = Type.Union([
+  Type.Literal("source"),
+  Type.Literal("tool"),
+  Type.Literal("destination"),
+  Type.Literal("unknown"),
+]);
+
+const NATIVE_EVENT_BASE = {
+  step: StepCountSchema,
+  controllerSequence: NaturalSchema,
+};
+
+const NATIVE_EVENT_SCHEMAS: Readonly<Record<P.NativeEvent["kind"], TSchema>> = {
+  pickup: strictObject({
+    kind: Type.Literal("pickup"),
+    ...NATIVE_EVENT_BASE,
+  }),
+  placement: strictObject({
+    kind: Type.Literal("placement"),
+    ...NATIVE_EVENT_BASE,
+  }),
+  "carrier-removed": strictObject({
+    kind: Type.Literal("carrier-removed"),
+    ...NATIVE_EVENT_BASE,
+  }),
+  failure: strictObject({
+    kind: Type.Literal("failure"),
+    ...NATIVE_EVENT_BASE,
+    disposition: CarrierDispositionSchema,
+    reason: Type.String(),
+  }),
+};
+
+export const NativeEventSchema = Type.Union(
+  Object.values(NATIVE_EVENT_SCHEMAS),
+);
+
+const MeasurementSchema = strictObject({
+  measurement: authoredIdSchema("measurement"),
+  quantity: MaterialQuantitySchema,
+});
+
+const TERMINAL_HEAD = {
+  kind: Type.Literal("terminal"),
+  runId: storedIdSchema("run"),
+  executionId: storedIdSchema("execution"),
+  cellId: storedIdSchema("cell"),
+  attemptId: storedIdSchema("attempt"),
+  sequence: NaturalSchema,
+  steps: StepCountSchema,
+  segments: Type.Array(NaturalSchema),
+};
+
+// Documents saved before measured outputs omit `measurements`; normalize to [].
+const CompletedTerminalSchema = Type.Codec(
+  strictObject({
+    ...TERMINAL_HEAD,
+    outcome: Type.Literal("completed"),
+    checkpoint: CheckpointRefSchema,
+    measurements: Type.Optional(Type.Array(MeasurementSchema)),
+  }),
+)
+  .Decode((value) => ({
+    ...value,
+    measurements: value.measurements ?? [],
+  }))
+  .Encode((value) => value);
+
+const FailedTerminalSchema = strictObject({
+  ...TERMINAL_HEAD,
+  outcome: Type.Literal("failed"),
+  checkpoint: nullable(CheckpointRefSchema),
+  disposition: CarrierDispositionSchema,
+});
+
+export const TerminalSchema = Type.Union([
+  CompletedTerminalSchema,
+  FailedTerminalSchema,
+]);
+
+const RecoveryBoundarySchema = Type.Union([
+  strictObject({ kind: Type.Literal("none") }),
+  strictObject({
+    kind: Type.Literal("checkpoint"),
+    checkpoint: CheckpointRefSchema,
+  }),
+]);
+
+export const AttemptLifecycleSchema = Type.Union([
+  strictObject({ kind: Type.Literal("dispatched") }),
+  strictObject({ kind: Type.Literal("running") }),
+  strictObject({
+    kind: Type.Literal("completed"),
+    checkpoint: CheckpointRefSchema,
+    steps: StepCountSchema,
+  }),
+  strictObject({
+    kind: Type.Literal("failed"),
+    steps: StepCountSchema,
+    disposition: CarrierDispositionSchema,
+    retained: RecoveryBoundarySchema,
+  }),
+]);
+
+export const CarrierSlotSchema = Type.Union([
+  strictObject({
+    kind: Type.Literal("inactive"),
+    generation: NaturalSchema,
+  }),
+  strictObject({
+    kind: Type.Literal("active"),
+    generation: NaturalSchema,
+    carrier: storedIdSchema("carrier"),
+  }),
+]);
+
+export const HoldStateSchema = Type.Union([
+  strictObject({ kind: Type.Literal("evolving") }),
+  strictObject({
+    kind: Type.Literal("unresolved"),
+    since: LogicalTimeSchema,
+  }),
+  strictObject({
+    kind: Type.Literal("settled"),
+    model: storedIdSchema("hold-model"),
+    enteredAt: LogicalTimeSchema,
+    until: LogicalTimeSchema,
+  }),
+]);
+
+export const DispatchOriginSchema = Type.Union([
+  strictObject({ kind: Type.Literal("original") }),
+  strictObject({
+    kind: Type.Literal("continuation"),
+    sourceExecution: storedIdSchema("execution"),
+    sourceAttempt: storedIdSchema("attempt"),
+    resumeFrom: CheckpointRefSchema,
+  }),
+]);

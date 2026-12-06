@@ -29,8 +29,6 @@ import { PRODUCTION_EXECUTION_MANIFEST as manifest } from "../../packages/produc
 import { collectingExecutionHost } from "./collecting-execution-host.mjs";
 import { prepareCell, runtimeModule } from "./build-execution-bundle.mjs";
 
-const OLD_BUNDLE =
-  "8f9d71291cecf1ff2704f682d8d33d01f4b938575431d18994d6671e300a2afa";
 const output = resolve(process.argv[2] ?? "");
 assert.equal(existsSync(output), false, "Choose a fresh evidence directory");
 mkdirSync(output, { recursive: true });
@@ -539,111 +537,6 @@ if (measuredTask !== undefined) {
 } else
   report.j6.measured =
     "No recipe output is a measured lot in this pour-over build.";
-
-// ---- J6: the retained bundle still runs its own runs, and refuses what it cannot.
-const oldEngine = await import(engineFile(OLD_BUNDLE));
-const oldManifest = JSON.parse(
-  await (
-    await import("node:fs/promises")
-  ).readFile(
-    resolve(
-      `apps/portal/public/bakery-physics/executions/${OLD_BUNDLE}/execution.json`,
-    ),
-    "utf8",
-  ),
-);
-// The retained bundle runs on its own runtime, with a cell that its runtime
-// defines: a cell of the present runtime names another build.
-const oldRuntime = resolve(
-  `apps/portal/public/bakery-physics/bundles/${oldManifest.runtime.id}`,
-);
-const oldPanCell = await prepareCell(oldRuntime, "tea-pan-cell", {
-  fixture: "pan-staging",
-});
-const compiledOldTeaScenario = value(
-  await compileGingerMilkTeaRecipe(gingerMilkTeaRecipeInput(), oldPanCell),
-);
-// Pre-Plan-107 retained execution bundles enforce the original 10,000 event cap.
-const oldTeaScenario = {
-  ...compiledOldTeaScenario,
-  limits: {
-    ...compiledOldTeaScenario.limits,
-    eventCap: Math.min(compiledOldTeaScenario.limits.eventCap, 10_000),
-  },
-};
-{
-  const { host, began } = await open(
-    oldEngine,
-    oldManifest.bundle,
-    { kind: "scenario", scenario: oldTeaScenario },
-    [oldPanCell],
-    "old-first",
-    null,
-    oldRuntime,
-  );
-  assert.equal(began.kind, "began", JSON.stringify(began));
-  const paused = await drive(
-    host,
-    oldTeaScenario,
-    teaDecision("accept"),
-    (task) => task.endsWith("/inspect-strained-tea"),
-    "old-first",
-  );
-  assert.ok(paused.stopped, "The old engine did not reach its review.");
-  const saved = await host.handle({ kind: "save" });
-  await host.handle({ kind: "dispose" });
-  const { host: reopened, began: resumed } = await open(
-    oldEngine,
-    oldManifest.bundle,
-    {
-      kind: "snapshot",
-      document: saved.document,
-      checkpoints: saved.artifacts,
-    },
-    [oldPanCell],
-    "old-second",
-    {
-      snapshot: saved.document.snapshot,
-      execution: saved.document.state.identity.executionId,
-    },
-    oldRuntime,
-  );
-  assert.equal(resumed.kind, "began", JSON.stringify(resumed));
-  const { run } = await drive(
-    reopened,
-    oldTeaScenario,
-    teaDecision("accept"),
-    null,
-    "old-second",
-  );
-  await reopened.handle({ kind: "dispose" });
-  assert.equal(run.status.kind, "completed");
-  const current = await runScenario(
-    teaScenario,
-    [panCell],
-    teaDecision("accept"),
-    "new",
-  );
-  assert.equal(
-    await digestOf(run, true),
-    await digestOf(current, true),
-    `The new engine changed a recipe with no new decision. First difference: ${firstDifference(run, current, true)}`,
-  );
-  report.j6.retainedBundle = {
-    old: OLD_BUNDLE,
-    resumed: true,
-    sameEventsOnNewEngine: true,
-  };
-}
-const refusedOld = await oldEngine
-  .admitScenario(teaDraft.scenario)
-  .catch((error) => ({ ok: false, error: String(error) }));
-assert.equal(
-  refusedOld.ok,
-  false,
-  "The old engine admitted a decision with no lot.",
-);
-report.j6.oldEngineRefusesNewDecision = true;
 
 writeFileSync(join(output, "report.json"), `${canonicalJson(report)}\n`);
 console.log(JSON.stringify(report).slice(0, 1800));

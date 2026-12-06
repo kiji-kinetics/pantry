@@ -372,12 +372,14 @@ needs new native requests and recordings; an old recording is never reinterprete
   names a local path (`refuseLocalPaths`). Rust reads only its current contracts. The
   Portal converts an old recording only at import.
 - **Retention.** A saved run and an authored route need no bundle but the pinned one.
-  A saved espresso rehearsal still continues only on the runtime bundle that made it
-  (`BAKERY_APPLIANCE_BUILDS`, `retain-appliance-builds.mjs`). The lint and the
-  production upload refuse a build that lacks a bundle that a retained execution
-  manifest names. The old bundles stay in R2 and in `repo-binaries.json` until a saved
-  run continues by replay in production; their removal is the second part of step 8.
-  The result cache is per browser origin and can be lost.
+  By Refactor 16 step 8B (D7), Portal assets and `repo-binaries.json` retain at most
+  two runtime bundles and two execution bundles: the current pin and the previous
+  production release (`check-physics-bundle.mjs`). A saved espresso rehearsal
+  continues only on the runtime bundle of the current or previous release
+  (`BAKERY_APPLIANCE_BUILDS`, `retain-appliance-builds.mjs`); older rehearsal saves
+  require a new rehearsal. The lint and the production upload refuse a build that lacks
+  a bundle that a retained execution manifest names. The result cache is per browser
+  origin and can be lost.
 - **Cost.** The server runs no physics, so an idle Organisation costs nothing here.
   The engine loads only when a person or the agent starts a job.
 - **Schedules with no open page** (Refactor 16 step 10). A browser run in a managed
@@ -416,10 +418,10 @@ needs new native requests and recordings; an old recording is never reinterprete
 - **Shared execution and depth.** No server or heavy-executor job runs physics: a
   schedule on the server uses only stored summaries. Depth recordings with observed
   frames are not built.
-- **Refactor 16:** the second part of step 8 (the removal of the old bundles, and a
-  saved espresso rehearsal without a pinned runtime) and the rest of step 16 (builders
-  as data). Recipe appliance results do not reach the schedule. The `bakery-physics`
-  CI job tests the pinned bundle; it does not build the Emscripten bundle again.
+- **Refactor 16:** all 16 steps (including step 8B bundle retirement and step 16
+  builders as data) are complete. Recipe appliance results do not reach the schedule.
+  The `bakery-physics` CI job tests the pinned bundle; it does not build the Emscripten
+  bundle again.
 
 ## Sources
 

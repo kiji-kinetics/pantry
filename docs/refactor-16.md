@@ -298,7 +298,7 @@ The phases are:
 | 2     | 5    | One runtime path                                                       | A4, Step 4         | 6 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
 | 2     | 6    | One safe MuJoCo core in Rust                                           | Step 5A–5F         | 5–6 days   | Plans 42B and 70A | D2 (6F)             | Done 2026-11-17; on `dev`                                               |
 | 2     | 7    | Check each operation against the robot's limits                        | A6                 | 4 days     | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
-| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | 8A done 2026-11-28, live 2026-11-29 (PR 9); 8B waits for a replay       |
+| 3     | 8    | A saved run does not pin a build                                       | A3                 | 4 days     | Plan 70B          | —                   | Done (8A 2026-11-28, live 2026-11-29 PR 9; 8B 2026-12-07 under D7)      |
 | 3     | 9    | Engine builds and captures out of git; clean build path                | Step 2             | 2–3 days   | Plan 70B, R10 0B  | —                   | Done 2026-11-29 (9A 2026-11-17; 9B under D1d 2026-11-29; 9C by Plan 92) |
 | 4     | 10   | The agent runs a schedule with no open browser                         | A7                 | 5 days     | Plan 81           | —                   | Done 2026-11-29; on `dev` (PR 10)                                       |
 | 4     | 11   | A smaller start                                                        | A10, Step 4 (part) | 4 days     | Plan 70E          | —                   | Done 2026-11-17; on `dev`                                               |
@@ -487,25 +487,23 @@ Result of part 8A on `refactor-16`, 2026-11-28
   draws the new run. The events, the timeline and the totals of the saved document
   stay readable.
 
-Part 8B, not done:
+Result of part 8B on `dev`, 2026-12-07 (D7):
 
-- No bundle is removed yet. The old path must stay until one saved run continues by
-  replay in production. Then keep the pinned bundle and the bundle of the last
-  release, and remove the others from git, from `repo-binaries.json` and from the
-  lints.
-- The Portal still has the view fallbacks for an engine that lacks a part of the view
-  ("This retained build does not expose…"). The pinned engine gives each part, so
-  they go with the bundles.
-- Three headless journeys still run an old engine in Node (`workflow-branch` J6, the
-  retained view of `oven-financier`, `bakery-sample.test.ts`). They test a pair that
-  the product no longer makes (a new Portal with an old engine). They go with the
-  bundles, and the journey `file-execution` then needs another source for release A.
-- A saved espresso rehearsal pins a runtime bundle in a third place
-  (`BAKERY_APPLIANCE_BUILDS`, `retain-appliance-builds.mjs`): it holds a checkpoint
-  and no command history, so it cannot run again. By D7, part 8B keeps the runtime
-  bundle of the present pin and of the last release only. A rehearsal save of an older
-  engine then does not continue, and the page says that a new rehearsal is necessary.
-  Until part 8B, each kept runtime bundle still continues its rehearsal saves.
+- **Retained store capped at 2 runtimes + 2 executions.** Removed 14 retired runtime
+  bundles and 26 retired execution bundles from `apps/portal/public/bakery-physics/`,
+  `repo-binaries.json`, `.gitignore`, and `BAKERY_APPLIANCE_BUILDS` (objects remain in
+  R2 so older releases stay intact). Kept only the current pinned runtime/execution and
+  the previous production release (`97cbe5ce…` / `e1f1edd2…`).
+- **Schema-1 legacy paths removed.** Removed `legacyAppliance`, `runLegacy`, and
+  `legacyDefinition` across `retain-appliance-builds.mjs`, `retained-appliance-worker.ts`,
+  and `build-execution-bundle.mjs`.
+- **D7 refusal wording and lint cap.** `appliance-runtime.ts` and `espresso-rehearsal.ts`
+  explain that only current and previous release rehearsal saves continue and older saves
+  require a new rehearsal. `scripts/check-physics-bundle.mjs` enforces `<= 2` runtimes and
+  `<= 2` executions and drops the obsolete fixture-bundle check.
+- **Journeys updated.** Removed the retired-bundle checks from `oven-financier` and
+  `workflow-branch`, and pointed `retained-case` / `file-execution` at the previous
+  release (`97cbe5ce…` / `e1f1edd2…`).
 
 ### Step 9 — Engine builds and captures out of git (F1, F2, F3)
 

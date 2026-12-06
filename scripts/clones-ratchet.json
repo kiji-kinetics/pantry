@@ -1,5 +1,5 @@
 {
-  "total": {"copies":635,"lines":10543},
+  "total": {"copies":631,"lines":10505},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -276,7 +276,6 @@
     "packages/kitchen-control-api/src/costs.ts = packages/kitchen-control-api/src/costs.ts": {"copies":1,"lines":12},
     "packages/kitchen-control-api/src/inventory-production.ts = packages/kitchen-control-api/src/inventory-production.ts": {"copies":1,"lines":12},
     "packages/production-simulation/src/engine-carriers.ts = packages/production-simulation/src/engine-carriers.ts": {"copies":1,"lines":12},
-    "packages/production-simulation/src/event-document.ts = packages/production-simulation/src/state-document.ts": {"copies":1,"lines":9},
     "packages/production-simulation/src/inspections.ts = packages/production-simulation/src/runs/oven-live-physics.ts": {"copies":1,"lines":8},
     "packages/production-simulation/src/physics-view.ts = packages/production-simulation/src/runs/oven-live-physics.ts": {"copies":1,"lines":9},
     "packages/production-simulation/src/recipes/bakery/bakery-shift.ts = packages/production-simulation/src/recipes/bakery/mixed-tea.ts": {"copies":1,"lines":12},
@@ -285,9 +284,7 @@
     "packages/production-simulation/src/recipes/bakery/ginger-black-tea.ts = packages/production-simulation/src/recipes/bakery/ginger-milk-tea.ts": {"copies":6,"lines":101},
     "packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts = packages/production-simulation/src/recipes/bakery/pastry-bench-execution.ts": {"copies":1,"lines":13},
     "packages/production-simulation/src/recipes/cafe-shift/model.ts = packages/production-simulation/src/recipes/siphon/model.ts": {"copies":1,"lines":8},
-    "packages/production-simulation/src/resource-history-view.ts = packages/production-simulation/src/scheduling-history-document.ts": {"copies":1,"lines":9},
     "packages/production-simulation/src/resource-history-view.ts = packages/production-simulation/src/storage-history-view.ts": {"copies":1,"lines":9},
-    "packages/production-simulation/src/state-document.ts = packages/production-simulation/src/state-document.ts": {"copies":2,"lines":20},
     "services/commerce/src/checkout-charge-attempt.ts = services/commerce/src/shipping-quote-attempt.ts": {"copies":2,"lines":48},
     "services/commerce/src/checkout-profile-resolution.ts = services/commerce/src/checkout-profile-resolution.ts": {"copies":1,"lines":12},
     "services/commerce/src/commerce-authority/after-sale-cancellation.ts = services/commerce/src/commerce-authority/after-sale-cancellation.ts": {"copies":7,"lines":148},

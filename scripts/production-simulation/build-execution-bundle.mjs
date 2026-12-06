@@ -85,27 +85,6 @@ export function hostCommand(module, command) {
   );
 }
 
-function legacyDefinition(module, cell, definition) {
-  const { fixture = "rack", ...options } = definition;
-  const flag = (name) =>
-    `--${name.replace(/[A-Z]/gu, (c) => `-${c.toLowerCase()}`)}`;
-  const mode =
-    fixture === "espresso"
-      ? "prepare-espresso-cell"
-      : fixture === "pour-over"
-        ? "prepare-pour-over-cell"
-        : "prepare-cell";
-  const args = [mode, "--cell", cell];
-  if (mode === "prepare-cell") args.push("--fixture", fixture);
-  for (const [name, value] of Object.entries(options))
-    args.push(flag(name), String(value));
-  if (module.callMain(["--root", "/", "--output", "/cell.json", ...args]) !== 0)
-    throw new Error(`The bundle refused the definition ${args.join(" ")}`);
-  const text = module.FS.readFile("/cell.json", { encoding: "utf8" });
-  module.FS.unlink("/cell.json");
-  return JSON.parse(text);
-}
-
 /** One appliance request on a runtime module: the recording file. */
 export function runAppliance(module, file) {
   const reply = hostCommand(module, {
@@ -160,15 +139,8 @@ export async function prepareCell(directory, cell, definition = {}) {
   return defineCell(await runtimeModule(directory), cell, definition);
 }
 
-/**
- * A cell definition from a module that is already open. A bundle from
- * before Refactor 16 step 11 keeps its own command line (`callMain`), and
- * one from before step 5 has no `define` command, so an old bundle defines
- * its cell through its command line.
- */
+/** A cell definition from a module that is already open (schema 2 host `define`). */
 export function defineCell(module, cell, definition = {}) {
-  if (typeof module.callMain === "function")
-    return legacyDefinition(module, cell, definition);
   const fixture = definition.fixture ?? "rack";
   const reply = hostCommand(module, {
     op: "define",
