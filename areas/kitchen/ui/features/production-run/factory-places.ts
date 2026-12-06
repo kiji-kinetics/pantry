@@ -98,6 +98,18 @@ const PLACES = defineMessages({
     "pour-over-station": "Pour-over station",
     "pour-over-arm": "FAIRINO FR10 pour-over arm",
     "gooseneck-kettle": "Gooseneck kettle",
+    "whisk-bowl": "Whisking bowl (chawan)",
+    kettle: "Temperature-controlled kettle",
+    "milk-pitcher": "Milk pitcher",
+    "steam-wand": "Steam wand",
+    "bar-sink": "Bar rinse sink",
+    mixer: "Mixer · KPL9000S",
+    "clean-pastry-trays": "Clean pastry trays",
+    "pastry-bench": "Pastry assembly bench",
+    "oven-pastry-trays": "Oven · MBCO-4ME",
+    "pastry-cooling-rack": "Pastry cooling rack",
+    "pastry-packing": "Packing table",
+    "pastry-tray-wash": "Pastry tray wash",
   },
   ja: {
     "clean-trays": "きれいな天板",
@@ -178,6 +190,18 @@ const PLACES = defineMessages({
     "pour-over-station": "ハンドドリップのステーション",
     "pour-over-arm": "FAIRINO FR10 ドリップアーム",
     "gooseneck-kettle": "グースネックケトル",
+    "whisk-bowl": "茶碗",
+    kettle: "温度調節ケトル",
+    "milk-pitcher": "ミルクピッチャー",
+    "steam-wand": "スチームノズル",
+    "bar-sink": "バーの洗い場",
+    mixer: "ミキサー · KPL9000S",
+    "clean-pastry-trays": "きれいな天板",
+    "pastry-bench": "デニッシュ作業台",
+    "oven-pastry-trays": "オーブン · MBCO-4ME",
+    "pastry-cooling-rack": "デニッシュ冷却ラック",
+    "pastry-packing": "包装台",
+    "pastry-tray-wash": "天板の洗い場",
   },
 });
 
@@ -203,10 +227,12 @@ const JA_STATIONS: Readonly<Record<string, string>> = {
   Wash: "洗い場",
   Packing: "包装",
   "Pie pastry bench · Scale": "パイ生地の作業台 · はかり",
+  "Fruit pastry bench · Scale": "デニッシュ作業台 · はかり",
   "Mixer · KPL9000S": "ミキサー · KPL9000S",
   "Braising hob": "煮込み用コンロ",
   "Oven · MBCO-4ME": "オーブン · MBCO-4ME",
   "Chiller & pie cooling rack": "チラーとパイの冷却ラック",
+  "Cooling rack · Pastry": "冷却ラック · デニッシュ",
   "Wash · UC-L": "洗い場 · UC-L",
   "Scale · Ohaus": "はかり · Ohaus",
   "Grinder & Blender": "グラインダーとブレンダー",
@@ -509,6 +535,79 @@ export const PIE_STATIONS: readonly FactoryStationSource[] = [
   },
 ];
 
+const FRUIT_PASTRY_STATIONS: readonly FactoryStationSource[] = [
+  {
+    id: "station-scale",
+    label: "Fruit pastry bench · Scale",
+    model: "scale-station",
+    x: -4.6,
+    z: -2.2,
+    stores: ["pastry-bench"],
+    primary: "pastry-bench",
+    resources: ["scale"],
+    locations: ["prep"],
+  },
+  {
+    id: "station-mixer",
+    label: "Mixer · KPL9000S",
+    model: "mixer-station",
+    x: -2.4,
+    z: -2.2,
+    stores: ["almond-flour"],
+    primary: "almond-flour",
+    resources: ["mixer"],
+    locations: ["mixer"],
+  },
+  {
+    id: "station-oven",
+    label: "Oven · MBCO-4ME",
+    model: "oven",
+    x: 1.6,
+    z: -2.2,
+    stores: ["oven-pastry-trays"],
+    primary: "oven-pastry-trays",
+    resources: ["oven"],
+    locations: ["oven"],
+  },
+  {
+    id: "station-chiller",
+    label: "Cooling rack · Pastry",
+    model: "chiller-rack-station",
+    x: 4.4,
+    z: -2.2,
+    stores: ["pastry-cooling-rack"],
+    primary: "pastry-cooling-rack",
+    resources: [],
+    locations: ["cooling"],
+  },
+  {
+    id: "station-wash",
+    label: "Wash · UC-L",
+    model: "dishwasher-sink-station",
+    x: -3.6,
+    z: 2.0,
+    stores: ["clean-pastry-trays", "pastry-tray-wash"],
+    primary: "pastry-tray-wash",
+    resources: ["sink"],
+    locations: ["sink"],
+  },
+  {
+    id: "station-packing",
+    label: "Packing",
+    model: "packing-table",
+    x: 4.2,
+    z: 2.0,
+    stores: ["pastry-packing"],
+    primary: "pastry-packing",
+    resources: ["packing"],
+    locations: ["packing"],
+  },
+];
+
+function isFruitPastryScenario(scenario: CompiledScenario): boolean {
+  return scenario.workflows.some((w) => w.id.endsWith("-pastry-batch"));
+}
+
 export function isPieScenario(scenario: CompiledScenario): boolean {
   return scenario.workflows.some(
     (w) =>
@@ -523,6 +622,7 @@ export function factoryStationsForScenario(
 ): readonly FactoryStationSource[] | null {
   if (scenario.id === "bakery-shift") return MORNING_SHIFT_STATIONS;
   if (isPieScenario(scenario)) return PIE_STATIONS;
+  if (isFruitPastryScenario(scenario)) return FRUIT_PASTRY_STATIONS;
   return null;
 }
 
@@ -535,9 +635,15 @@ export function financierStation(
       ? (factoryStationsForScenario(scenario) ?? [
           ...FINANCIER_STATIONS,
           ...PIE_STATIONS,
+          ...FRUIT_PASTRY_STATIONS,
           ...MORNING_SHIFT_STATIONS,
         ])
-      : [...MORNING_SHIFT_STATIONS, ...FINANCIER_STATIONS, ...PIE_STATIONS];
+      : [
+          ...MORNING_SHIFT_STATIONS,
+          ...FINANCIER_STATIONS,
+          ...PIE_STATIONS,
+          ...FRUIT_PASTRY_STATIONS,
+        ];
   for (const station of stations) if (station.id === id) return station;
   return null;
 }

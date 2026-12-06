@@ -91,6 +91,16 @@ const MESSAGES = defineMessages({
         does: "Steam the milk and pour a latte",
         kit: "FR10 · steam wand",
       },
+      "matcha-latte": {
+        name: "Matcha latte",
+        does: "Whisk ceremonial matcha and pour with steamed milk",
+        kit: "Chasen · kettle · steam wand",
+      },
+      "houjicha-latte": {
+        name: "Houjicha latte",
+        does: "Whisk roasted green tea and pour with steamed milk",
+        kit: "Chasen · kettle · steam wand",
+      },
       "black-sesame": {
         name: "Black sesame milk",
         does: "Grind, blend and serve twelve drinks",
@@ -119,6 +129,21 @@ const MESSAGES = defineMessages({
       "pastry-bench": {
         name: "Pie pastry",
         does: "Make shortcrust pies with a puff lid",
+      },
+      "apple-pastry": {
+        name: "Apple pastry",
+        does: "Bake puff pastry with apple, vanilla and honey glaze",
+        kit: "Bench · MBCO-4ME",
+      },
+      "pear-pastry": {
+        name: "Pear pastry",
+        does: "Bake puff pastry with pear and almond cream",
+        kit: "Bench · KPL9000S · MBCO-4ME",
+      },
+      "nectarine-pastry": {
+        name: "Nectarine pastry",
+        does: "Bake puff pastry with nectarine, almond cream and glaze",
+        kit: "Bench · KPL9000S · MBCO-4ME",
       },
       "rehearsal-production": {
         name: "Robot tray rehearsal",
@@ -192,6 +217,16 @@ const MESSAGES = defineMessages({
         does: "ミルクをスチームしてラテを注ぎます",
         kit: "FR10 · スチームノズル",
       },
+      "matcha-latte": {
+        name: "抹茶ラテ",
+        does: "抹茶を点ててスチームミルクを注ぎます",
+        kit: "茶筅 · ケトル · スチームノズル",
+      },
+      "houjicha-latte": {
+        name: "ほうじ茶ラテ",
+        does: "ほうじ茶を溶いてスチームミルクを合わせます",
+        kit: "茶筅 · ケトル · スチームノズル",
+      },
       "black-sesame": {
         name: "黒ごまミルク",
         does: "挽いて混ぜ、12杯を提供します",
@@ -220,6 +255,21 @@ const MESSAGES = defineMessages({
       "pastry-bench": {
         name: "パイ生地",
         does: "練りパイ生地に折りパイのふたをしたパイを作ります",
+      },
+      "apple-pastry": {
+        name: "りんごのデニッシュ",
+        does: "パイ生地にりんごとバニラをのせて焼き上げます",
+        kit: "作業台 · MBCO-4ME",
+      },
+      "pear-pastry": {
+        name: "洋梨のデニッシュ",
+        does: "パイ生地に洋梨とアーモンドクリームをのせて焼きます",
+        kit: "作業台 · KPL9000S · MBCO-4ME",
+      },
+      "nectarine-pastry": {
+        name: "ネクタリンのデニッシュ",
+        does: "パイ生地にネクタリンとあんずのナパージュをのせます",
+        kit: "作業台 · KPL9000S · MBCO-4ME",
       },
       "rehearsal-production": {
         name: "ロボットの天板リハーサル",
@@ -290,6 +340,16 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     icon: Milk,
     product: ["caffe latte", "latte"],
   },
+  "matcha-latte": {
+    kind: "drink",
+    icon: Leaf,
+    product: ["matcha latte"],
+  },
+  "houjicha-latte": {
+    kind: "drink",
+    icon: Leaf,
+    product: ["houjicha latte"],
+  },
   "black-sesame": {
     kind: "drink",
     icon: Blend,
@@ -319,6 +379,21 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "bake",
     icon: Croissant,
     product: ["pie"],
+  },
+  "apple-pastry": {
+    kind: "bake",
+    icon: Croissant,
+    product: ["apple pastry"],
+  },
+  "pear-pastry": {
+    kind: "bake",
+    icon: Croissant,
+    product: ["pear pastry"],
+  },
+  "nectarine-pastry": {
+    kind: "bake",
+    icon: Croissant,
+    product: ["nectarine pastry"],
   },
   "rehearsal-production": {
     kind: "robot",
@@ -359,12 +434,17 @@ const RECIPE_TASKS = [
   "pour-over",
   "espresso",
   "latte",
+  "matcha-latte",
+  "houjicha-latte",
   "black-sesame",
   "ginger-tea",
   "financier-batter",
   "financier-bake",
   "financier-pack",
   "pastry-bench",
+  "apple-pastry",
+  "pear-pastry",
+  "nectarine-pastry",
 ] as const satisfies readonly CatalogSection[];
 
 /**

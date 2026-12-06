@@ -14,7 +14,17 @@ import {
 import { isRecord, parseJsonOrNull } from "@kiji-kinetics/std";
 import { RunArtifactFile } from "./run-artifact-file.ts";
 import { compileBlackSesameRecipe } from "../recipes/bakery/black-sesame.ts";
+import {
+  compileFruitPastryRecipe,
+  FRUIT_PASTRY_SPECS,
+  type FruitPastryType,
+} from "../recipes/bakery/fruit-pastry.ts";
 import { compileGingerBlackTeaRecipe } from "../recipes/bakery/ginger-black-tea.ts";
+import {
+  compileTeaLatteRecipe,
+  TEA_LATTE_SPECS,
+  type TeaLatteVariety,
+} from "../recipes/bakery/tea-latte.ts";
 import type {
   StrictUnion,
   Variant,
@@ -219,6 +229,39 @@ export async function prepareGingerBlackTeaRecipe(
   return ok({
     kind: "recipe",
     name: "Ginger black tea: extraction to service",
+    scenario: compiled.value,
+  });
+}
+
+export async function prepareTeaLatteRecipe(
+  raw: unknown,
+): Promise<Result<Variant<OvenRunSource, "recipe">, string>> {
+  const compiled = await compileTeaLatteRecipe(raw);
+  if (!compiled.ok)
+    return err(`Cannot prepare tea latte: ${compiled.error.code}.`);
+  const variety: TeaLatteVariety =
+    isRecord(raw) && raw.variety === "houjicha" ? "houjicha" : "matcha";
+  return ok({
+    kind: "recipe",
+    name: `${TEA_LATTE_SPECS[variety].title}: whisk to service`,
+    scenario: compiled.value,
+  });
+}
+
+export async function prepareFruitPastryRecipe(
+  raw: unknown,
+): Promise<Result<Variant<OvenRunSource, "recipe">, string>> {
+  const compiled = await compileFruitPastryRecipe(raw);
+  if (!compiled.ok)
+    return err(`Cannot prepare fruit pastry: ${compiled.error.code}.`);
+  const fruit: FruitPastryType =
+    isRecord(raw) &&
+    (raw.fruit === "pear" || raw.fruit === "nectarine" || raw.fruit === "apple")
+      ? raw.fruit
+      : "apple";
+  return ok({
+    kind: "recipe",
+    name: `${FRUIT_PASTRY_SPECS[fruit].title}: bench to box`,
     scenario: compiled.value,
   });
 }

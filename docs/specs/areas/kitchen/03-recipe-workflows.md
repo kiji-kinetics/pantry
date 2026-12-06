@@ -18,10 +18,12 @@ pies and the combined café shifts.
 | Recipe                            | Compiler in `recipes/bakery/`                                                  | What the run holds                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | Financier                         | `financier-production.ts`, `financier-preparation.ts`, `financier-flavours.ts` | Weighing, browning, mixing, eight-cavity moulds, bakes with an inspection, cooling, demoulding, cleaning, packing |
-| Latte, siphon                     | `latte.ts`, `siphon.ts`                                                        | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour        |
+| Latte                             | `latte.ts`                                                                     | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour        |
+| Matcha latte, houjicha latte      | `tea-latte.ts`                                                                 | Sifting, whisking and steaming whole milk on one bar; two arms join at the pour                                   |
 | Black sesame milk                 | `black-sesame.ts`                                                              | Grind, blend, concentrate and the cold carrier                                                                    |
 | Ginger black tea, ginger milk tea | `ginger-black-tea.ts`, `ginger-milk-tea.ts`                                    | Pan staging and an inspection with two arms                                                                       |
 | Savoury pies                      | `pie.ts`                                                                       | Assembly and bake of one pie type                                                                                 |
+| Fruit pastries                    | `fruit-pastry.ts`                                                              | Puff lamination, fruit prep, optional almond cream, MBCO-4ME bake, cooling, optional glaze and packing (apple, pear, nectarine) |
 | Café shift                        | `cafe-shift.ts`                                                                | One to three financier loads and espresso orders, a baker and a barista on one clock                              |
 | Morning and six-hour shifts       | `bakery-shift.ts`, `mise-en-place.ts`, `shift-preset.ts`                       | Four financier flavours, two pies and the drinks                                                                  |
 
@@ -82,9 +84,10 @@ pies and the combined café shifts.
 ### The page
 
 The recipe views of the Simulator page (KIT-01 owns the page) show the graph. The
-views are siphon, latte, black sesame, ginger tea, the three financier stages, the café
-shift and the pastry bench. The engine workspace shows a `compiled` source with no fixed
-animation.
+views are latte, matcha latte, houjicha latte, black sesame, ginger tea, the three
+financier stages, the café shift, the pastry bench and the three fruit pastries
+(apple, pear and nectarine). The engine workspace shows a `compiled` source with no
+fixed animation.
 
 - The view has three surfaces: Factory (the 3D scene), Workflow (the graph) and Split.
   Split moves between 30 % and 68 %, and it hides at 840 px or less. The browser

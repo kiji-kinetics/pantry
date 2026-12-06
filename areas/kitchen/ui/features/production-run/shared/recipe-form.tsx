@@ -262,6 +262,95 @@ export function RecipeAuthorForm(
   );
 }
 
+/** One numeric parameter of a shared recipe author form. */
+export type NumericFieldSpec = Readonly<{
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  initial: number;
+}>;
+
+/**
+ * Shared form for compiled recipes configured by numeric parameters. Handles
+ * field state, busy disabling, unmount safety and preparation notices in one place.
+ */
+export function NumericRecipeAuthor<Source>(
+  props: Readonly<{
+    text: AuthorText;
+    preparingNotice: string;
+    fields: readonly NumericFieldSpec[];
+    prepare(values: Readonly<Record<string, number>>): Promise<Prepared<Source>>;
+    prepared(source: Source): void;
+  }>,
+): React.ReactNode {
+  const [values, setValues] = React.useState<Readonly<Record<string, string>>>(
+    () =>
+      Object.fromEntries(
+        props.fields.map((field) => [field.key, String(field.initial)]),
+      ),
+  );
+  const [busy, setBusy] = React.useState(false);
+  const [notice, setNotice] = React.useState("");
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setNotice(props.preparingNotice);
+    const numbers = Object.fromEntries(
+      props.fields.map((field) => [
+        field.key,
+        Number(values[field.key] ?? field.initial),
+      ]),
+    );
+    await prepareRecipe<Source>(
+      {
+        mounted: () => mounted.current,
+        ready: (nextNotice) => {
+          setBusy(false);
+          setNotice(nextNotice);
+        },
+        prepared: props.prepared,
+      },
+      () => props.prepare(numbers),
+    );
+  }
+
+  return (
+    <RecipeAuthorForm
+      text={props.text}
+      fieldset
+      busy={busy}
+      notice={notice}
+      submit={submit}
+    >
+      {props.fields.map((field) => (
+        <RecipeNumber
+          key={field.key}
+          label={field.label}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          value={values[field.key] ?? String(field.initial)}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            setValues((current) => ({ ...current, [field.key]: next }));
+          }}
+        />
+      ))}
+    </RecipeAuthorForm>
+  );
+}
+
 /** The hob choice of a recipe author. */
 export function AuthorHobChoice(
   props: Readonly<{

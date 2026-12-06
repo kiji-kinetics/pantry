@@ -2146,7 +2146,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
               <p>
                 {physics.kind === "unavailable"
                   ? physics.message
-                  : hasPhysics
+                  : hasPhysics || stations !== null
                     ? text.startForMotion
                     : text.openWorkflow}
               </p>

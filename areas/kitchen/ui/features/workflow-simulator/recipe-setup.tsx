@@ -18,8 +18,10 @@ import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-
 import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
+import { FruitPastryRecipeAuthor } from "../production-run/fruit-pastry-recipe-author";
 import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
+import { TeaLatteRecipeAuthor } from "../production-run/tea-latte-recipe-author";
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
@@ -130,6 +132,22 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
           prepared={(value) => prepared({ kind: "latte", value })}
         />
       );
+    case "matcha-latte":
+      return (
+        <TeaLatteRecipeAuthor
+          key="matcha-latte"
+          variety="matcha"
+          prepared={oven}
+        />
+      );
+    case "houjicha-latte":
+      return (
+        <TeaLatteRecipeAuthor
+          key="houjicha-latte"
+          variety="houjicha"
+          prepared={oven}
+        />
+      );
     case "black-sesame":
       return (
         <div className="production-subview-stack">
@@ -170,6 +188,30 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
       return (
         <PastryBenchRecipeAuthor
           prepared={(value) => prepared({ kind: "pastryBench", value })}
+        />
+      );
+    case "apple-pastry":
+      return (
+        <FruitPastryRecipeAuthor
+          key="apple-pastry"
+          fruit="apple"
+          prepared={oven}
+        />
+      );
+    case "pear-pastry":
+      return (
+        <FruitPastryRecipeAuthor
+          key="pear-pastry"
+          fruit="pear"
+          prepared={oven}
+        />
+      );
+    case "nectarine-pastry":
+      return (
+        <FruitPastryRecipeAuthor
+          key="nectarine-pastry"
+          fruit="nectarine"
+          prepared={oven}
         />
       );
     case "cafe-shift":
