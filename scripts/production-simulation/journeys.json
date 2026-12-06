@@ -2714,6 +2714,23 @@
         "date": "2026-12-06",
         "commit": "563fa7082"
       }
+    },
+    {
+      "id": "appliance-hand",
+      "file": "scripts/production-simulation/verify-appliance-hand-journey.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Plan 60A",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 3.7,
+        "date": "2026-12-06",
+        "commit": "2ee71f6dd"
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 //! Appliance execution shares the native and Wasm runner, requests and checkpoints.
-use crate::native::ApplianceEngine;
+use crate::{appliance_services::WashPart, native::ApplianceEngine};
 use anyhow::{Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{f64::consts::PI, path::Path};
@@ -508,29 +508,49 @@ impl Contents {
     }
 }
 
+/// The one hand of an appliance lab: released, or holding one part at a
+/// pose target. A planetary mixer holds its attachments instead
+/// (`attachment_holds` in `appliance_run.rs`), and its hand stays released.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Hand {
     Released,
     Holding {
+        part: HeldPart,
         position: [f64; 3],
         quaternion: [f64; 4],
     },
 }
 
+/// The part in the hand: the vessel of the lab (its port body) or a
+/// dishwasher part.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum HeldPart {
+    Vessel,
+    Washer { part: WashPart },
+}
+impl HeldPart {
+    pub fn body(self, name: Name) -> &'static str {
+        match self {
+            Self::Vessel => name.port().body,
+            Self::Washer { part } => part.body(),
+        }
+    }
+}
+
+/// The drive coupling of a vessel that sits on a socket. The hand of the lab
+/// moves the vessel; `apply` holds it in the hand, on the socket, or lets it
+/// rest.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Vessel {
     pub coupled: bool,
-    pub hand: Hand,
 }
 
 impl Vessel {
     pub fn initial() -> Self {
-        Self {
-            coupled: true,
-            hand: Hand::Released,
-        }
+        Self { coupled: true }
     }
     pub fn errors(&self, name: Name, engine: &ApplianceEngine) -> Result<(f64, f64, f64)> {
         let (position, quaternion) = engine.body_pose(name.port().body)?;
@@ -546,13 +566,14 @@ impl Vessel {
         let (position, angle, _) = self.errors(name, engine)?;
         Ok(self.coupled && position < 0.003 && angle < 0.03)
     }
-    pub fn apply(&mut self, name: Name, engine: &mut ApplianceEngine) -> Result<()> {
+    pub fn apply(&mut self, hand: &Hand, name: Name, engine: &mut ApplianceEngine) -> Result<()> {
         let body = name.port().body;
         let (position, quaternion) = engine.body_pose(body)?;
         let velocity = engine.body_velocity(body)?;
         let mut force = [0.; 6];
-        let target_quaternion = match self.hand {
+        let target_quaternion = match *hand {
             Hand::Holding {
+                part: HeldPart::Vessel,
                 position: target,
                 quaternion: orientation,
             } => {
@@ -564,7 +585,7 @@ impl Vessel {
                 force[2] += engine.body_mass(body)? * 9.81;
                 orientation
             }
-            Hand::Released if self.coupled => {
+            _ if self.coupled => {
                 let (distance, angle, _) = self.errors(name, engine)?;
                 if distance > 0.006 || angle > 0.1 {
                     self.coupled = false;
@@ -578,7 +599,7 @@ impl Vessel {
                 }
                 [1., 0., 0., 0.]
             }
-            Hand::Released => return engine.apply_force(body, force),
+            _ => return engine.apply_force(body, force),
         };
         let error = rotation_error(target_quaternion, quaternion);
         for axis in 0..3 {

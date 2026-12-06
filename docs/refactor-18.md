@@ -22,12 +22,11 @@ its new execution bundle in R2 before a push, and step 19 leaves two release
 steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
 11 is done ([step 11](evidence/refactor-18/step-11.md)) on the local branch
 `refactor-18-rust`. It needs a new browser runtime, and the Wasm toolchain on
-this Mac needs downloads before that build. The first part of step 12 is
-done on the same branch ([step 12](evidence/refactor-18/step-12.md)): a
-refused change on a busy cell keeps its segment number, the station cells
-share one grinder module, the robot cell has one `Stage`, and every
-checkpoint has one rule for its segment number. F9 of step 12 and step 13
-wait for the browser runtime rebuild. The
+this Mac needs downloads before that build. Step 12 is done on the same
+branch ([step 12](evidence/refactor-18/step-12.md)): a refused change on a
+busy cell keeps its segment number, the station cells share one grinder
+module, the robot cell has one `Stage`, every checkpoint has one rule for its
+segment number, and the appliance lab has one hand. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -390,7 +389,7 @@ and 6 to 7 days, so read each estimate as an upper limit.
 | 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
 | 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done     |
 | 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Done     |
-| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Started  |
+| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Done     |
 | 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
 | 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
 | 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
@@ -785,9 +784,15 @@ As built for 12, part 3 (2026-12-06, same evidence): one rule for the segment
 number. The checkpoint of an operation holds the number of its next segment,
 and a restore names the same number or is refused; the robot cell gained the
 number, and the gantry checks it instead of writing over it.
-`persistent-cell` refuses a restore with another number. Not done: one
-`Hand` for the appliance lab (F9). Only Wasm journeys move an appliance
-vessel, so F9 waits for the browser runtime rebuild.
+`persistent-cell` refuses a restore with another number.
+
+As built for 12, part 4 (2026-12-06, same evidence): the appliance lab has
+one hand (F9). `Hand::Holding` holds its part and pose, and `Vessel` keeps
+only its coupling. The native journey `appliance-hand` moves a vessel of
+three labs, a dishwasher part, a mixer tool and a portafilter, and restores a
+held vessel in a new process; its body poses are equal before and after. A
+grasp while the hand holds a dishwasher part is now refused; before, the part
+stayed in the air.
 
 ### Step 13 — Rust: the gantry on the shared control code (F8, F37)
 
