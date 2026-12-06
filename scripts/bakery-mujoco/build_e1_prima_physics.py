@@ -858,7 +858,7 @@ See the [equipment reference specification](../../../docs/equipment/victoria-ard
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_e1_prima_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_e1_prima_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_e1_prima_physics.py
 ```
 """

@@ -44,8 +44,11 @@ from appliance_surface_kit import (
     textured_decal_material,
     textured_stainless_material,
 )
-from build_mixer_visuals import lathe, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import (
+    lathe,
+    mesh_object,
+)
+from blender_builder_kit import (
     area_light,
     box,
     convert_curves,

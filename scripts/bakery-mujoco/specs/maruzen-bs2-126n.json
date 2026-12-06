@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "maruzen-bs2-126n",
+  "title": "maruzen-bs2-126n \u2014 commercial two-compartment sink (no backsplash)",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [2.0, 2.0, 0.05], "type": "plane", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "bs2_sink",
+      "target_mass_kg": 28.88,
+      "geoms": [
+        {"name": "bs2_foot_fl_col", "size": [0.019, 0.275], "pos": [-0.567, -0.27, 0.275], "type": "cylinder", "group": "3", "friction": [0.8], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_foot_fr_col", "size": [0.019, 0.275], "pos": [0.567, -0.27, 0.275], "type": "cylinder", "group": "3", "friction": [0.8], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_foot_rl_col", "size": [0.019, 0.275], "pos": [-0.567, 0.215, 0.275], "type": "cylinder", "group": "3", "friction": [0.8], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_foot_rr_col", "size": [0.019, 0.275], "pos": [0.567, 0.215, 0.275], "type": "cylinder", "group": "3", "friction": [0.8], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_king_drain_left_col", "size": [0.06, 0.064], "pos": [-0.29, 0.12, 0.482], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_drain_elbow_left_col", "size": [0.032, 0.0475, 0.016], "pos": [-0.29, 0.0875, 0.418], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_drain_hose_left_col", "size": [0.029, 0.182], "pos": [-0.29, 0.055, 0.222], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_overflow_pipe_left_col", "size": [0.021, 0.15], "pos": [-0.29, 0.205, 0.56], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_king_drain_right_col", "size": [0.06, 0.064], "pos": [0.29, 0.12, 0.482], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_drain_elbow_right_col", "size": [0.032, 0.0475, 0.016], "pos": [0.29, 0.0875, 0.418], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_drain_hose_right_col", "size": [0.029, 0.182], "pos": [0.29, 0.055, 0.222], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_overflow_pipe_right_col", "size": [0.021, 0.15], "pos": [0.29, 0.205, 0.56], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_undershelf_col", "size": [0.59, 0.256, 0.014], "pos": [0.0, -0.0275, 0.186], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_left_bowl_floor_col", "size": [0.2725, 0.23, 0.01], "pos": [-0.2875, -0.03, 0.54], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_right_bowl_floor_col", "size": [0.2725, 0.23, 0.01], "pos": [0.2875, -0.03, 0.54], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "bs2_left_outer_wall_col", "size": [0.02, 0.3, 0.135], "pos": [-0.58, 0.0, 0.665], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_center_divider_col", "size": [0.015, 0.23, 0.135], "pos": [0.0, -0.03, 0.665], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_right_outer_wall_col", "size": [0.02, 0.3, 0.135], "pos": [0.58, 0.0, 0.665], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_front_wall_col", "size": [0.56, 0.02, 0.135], "pos": [0.0, -0.28, 0.665], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "bs2_rear_deck_wall_col", "size": [0.56, 0.05, 0.135], "pos": [0.0, 0.25, 0.665], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "bs2_left_bowl_site", "size": [0.008], "pos": [-0.2875, -0.092, 0.55], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "bs2_right_bowl_site", "size": [0.008], "pos": [0.2875, -0.092, 0.55], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "bs2_faucet_deck_site", "size": [0.008], "pos": [0.0, 0.25, 0.796], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "bs2_left_bowl_touch_site", "size": [0.22, 0.165, 0.003], "pos": [-0.2875, -0.092, 0.5515], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "bs2_right_bowl_touch_site", "size": [0.22, 0.165, 0.003], "pos": [0.2875, -0.092, 0.5515], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "bs2_drain_plug_left",
+          "pos": [-0.29, 0.12, 0.542],
+          "target_mass_kg": 0.16,
+          "joints": [
+            {"name": "bs2_plug_left_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.08], "armature": "0.005", "damping": "3.5", "frictionloss": "2", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "bs2_plug_left_col", "size": [0.046, 0.005], "pos": [0.0, 0.0, 0.006], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "bs2_drain_plug_right",
+          "pos": [0.29, 0.12, 0.542],
+          "target_mass_kg": 0.16,
+          "joints": [
+            {"name": "bs2_plug_right_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.08], "armature": "0.005", "damping": "3.5", "frictionloss": "2", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "bs2_plug_right_col", "size": [0.046, 0.005], "pos": [0.0, 0.0, 0.006], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "bs2_strainer_left",
+          "pos": [-0.29, 0.12, 0.45],
+          "target_mass_kg": 0.2,
+          "joints": [
+            {"name": "bs2_strainer_left_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.12], "armature": "0.006", "damping": "4", "frictionloss": "2.5", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "bs2_strainer_left_col", "size": [0.041, 0.038], "pos": [0.0, 0.0, 0.041], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bs2_wash_tray",
+      "pos": [-0.2875, -0.092, 0.55],
+      "target_mass_kg": 0.85,
+      "freejoint": "bs2_wash_tray_free",
+      "geoms": [
+        {"name": "bs2_wash_tray_col", "size": [0.2, 0.15, 0.01], "pos": [0.0, 0.0, 0.01], "type": "box", "group": "3", "friction": [0.48], "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.008], "pos": [0.0, 0.0, 0.02], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.185, 0.135, 0.002], "pos": [0.0, 0.0, 0.006], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.8, 0.64, 0.36, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_sink_plug_left", "bs2_sink", "bs2_drain_plug_left"],
+    ["exclude_sink_plug_right", "bs2_sink", "bs2_drain_plug_right"],
+    ["exclude_sink_strainer_left", "bs2_sink", "bs2_strainer_left"],
+    ["exclude_plug_strainer_left", "bs2_drain_plug_left", "bs2_strainer_left"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "bs2_plug_left_actuator", "joint": "bs2_plug_left_lift", "ctrlrange": "0 0.08", "forcerange": "-50 50", "biastype": "affine", "gainprm": "1400", "biasprm": "0 -1400 -30"},
+    {"kind": "general", "name": "bs2_plug_right_actuator", "joint": "bs2_plug_right_lift", "ctrlrange": "0 0.08", "forcerange": "-50 50", "biastype": "affine", "gainprm": "1400", "biasprm": "0 -1400 -30"},
+    {"kind": "general", "name": "bs2_strainer_left_actuator", "joint": "bs2_strainer_left_lift", "ctrlrange": "0 0.12", "forcerange": "-55 55", "biastype": "affine", "gainprm": "1600", "biasprm": "0 -1600 -34"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "bs2_plug_left_lift", "name": "bs2_plug_left_pos"},
+    {"kind": "jointpos", "joint": "bs2_plug_right_lift", "name": "bs2_plug_right_pos"},
+    {"kind": "jointpos", "joint": "bs2_strainer_left_lift", "name": "bs2_strainer_left_pos"},
+    {"kind": "touch", "site": "bs2_left_bowl_touch_site", "name": "bs2_left_bowl_touch"},
+    {"kind": "touch", "site": "bs2_right_bowl_touch_site", "name": "bs2_right_bowl_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "bs2_left_bowl_site", "name": "bs2_tray_left_sense"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "bs2_right_bowl_site", "name": "bs2_tray_right_sense"}
+  ]
+}

@@ -841,7 +841,7 @@ See the [equipment reference specification](../../../docs/equipment/wpm-kd-330x/
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_kd_330x_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_kd_330x_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_kd_330x_physics.py
 ```
 """

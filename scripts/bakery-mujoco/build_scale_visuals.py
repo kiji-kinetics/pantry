@@ -15,8 +15,8 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_mixer_visuals import mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import mesh_object
+from blender_builder_kit import (
     area_light,
     box,
     convert_curves,
@@ -27,7 +27,10 @@ from build_oven_visuals import (
     rounded_rectangle,
     tube,
 )
-from build_quiet_one_visuals import boolean_cut, text
+from blender_builder_kit import (
+    boolean_cut,
+    text,
+)
 from inspect_induction import bounds
 
 REPOSITORY = Path(__file__).resolve().parents[2]

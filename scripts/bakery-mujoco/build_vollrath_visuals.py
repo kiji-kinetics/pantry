@@ -16,8 +16,11 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_mixer_visuals import arc_points, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import (
+    arc_points,
+    mesh_object,
+)
+from blender_builder_kit import (
     area_light,
     box,
     convert_curves,

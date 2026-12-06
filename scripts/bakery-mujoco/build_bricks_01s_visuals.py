@@ -11,12 +11,12 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_lagom_casa_visuals import (
+from blender_builder_kit import (
     clean_mesh_object,
     expand_profile_with_support_loops,
 )
-from build_mixer_visuals import mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import mesh_object
+from blender_builder_kit import (
     area_light,
     empty,
     look_at,

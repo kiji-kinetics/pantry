@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "name": "hitachi-r-hws47xl",
+  "title": "hitachi-r-hws47xl \u2014 470L 5-door left-hinged upright refrigerator-freezer",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "10"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [2.0, 2.0, 0.05], "type": "plane", "rgba": [0.28, 0.3, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "hws_cabinet",
+      "target_mass_kg": 67.4,
+      "geoms": [
+        {"name": "hws_foot_fl_col", "size": [0.0175, 0.009], "pos": [-0.262, -0.285, 0.009], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_foot_fr_col", "size": [0.0175, 0.009], "pos": [0.262, -0.285, 0.009], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_foot_rl_col", "size": [0.0175, 0.009], "pos": [-0.262, 0.275, 0.009], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_foot_rr_col", "size": [0.0175, 0.009], "pos": [0.262, 0.275, 0.009], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_left_wall_col", "size": [0.011, 0.3345, 0.901], "pos": [-0.289, 0.016, 0.919], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_right_wall_col", "size": [0.011, 0.3345, 0.901], "pos": [0.289, 0.016, 0.919], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_rear_wall_col", "size": [0.278, 0.016, 0.782], "pos": [0.0, 0.3345, 1.022], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_rear_compressor_bulkhead_col", "size": [0.278, 0.014, 0.111], "pos": [0.0, 0.282, 0.129], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_roof_col", "size": [0.279, 0.3345, 0.0085], "pos": [0.0, 0.016, 1.812], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_top_canopy_col", "size": [0.298, 0.26, 0.0065], "pos": [0.0, 0.015, 1.8265], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_left_hinge_cover_col", "size": [0.054, 0.056, 0.007], "pos": [-0.244, -0.292, 1.824], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_base_pan_col", "size": [0.279, 0.315, 0.009], "pos": [0.0, 0.005, 0.027], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_toe_kick_col", "size": [0.299, 0.007, 0.0105], "pos": [0.0, -0.341, 0.0185], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hws_air_tower_col", "size": [0.112, 0.021, 0.295], "pos": [0.0, 0.296, 1.45], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_upper_mullion_col", "size": [0.278, 0.3175, 0.012], "pos": [0.0, 0.005, 0.902], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_mid_vertical_mullion_col", "size": [0.009, 0.2125, 0.1075], "pos": [-0.02, -0.105, 0.7825], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_mid_mullion_col", "size": [0.278, 0.3175, 0.009], "pos": [0.0, 0.005, 0.6725], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_lower_mullion_col", "size": [0.278, 0.3175, 0.009], "pos": [0.0, 0.005, 0.3425], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_chilled_shelf_1_col", "size": [0.256, 0.22, 0.004], "pos": [0.0, 0.055, 1.136], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_chilled_shelf_2_col", "size": [0.256, 0.22, 0.002], "pos": [0.0, 0.055, 1.343], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_chilled_shelf_3_col", "size": [0.256, 0.21, 0.004], "pos": [0.0, 0.055, 1.541], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_fixed_lower_shelf_col", "size": [0.256, 0.21, 0.0035], "pos": [0.0, 0.06, 1.091], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_hyoon_case_floor_col", "size": [0.183, 0.203, 0.0055], "pos": [0.068, 0.065, 0.9265], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_hyoon_case_front_col", "size": [0.184, 0.0045, 0.079], "pos": [0.068, -0.1415, 1.002], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_lower_bay_divider_col", "size": [0.004, 0.205, 0.086], "pos": [-0.122, 0.06, 1.001], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_water_tank_col", "size": [0.06, 0.195, 0.04], "pos": [-0.19, 0.055, 0.96], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hws_egg_case_col", "size": [0.06, 0.191, 0.034], "pos": [-0.19, 0.055, 1.044], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "hws_marugoto_chilled_site", "size": [0.008], "pos": [-0.085, -0.035, 1.14], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_tokusen_hyoon_site", "size": [0.008], "pos": [-0.068, 0.065, 0.985], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_ice_zone_site", "size": [0.008], "pos": [-0.16, -0.15, 0.7825], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_upper_freezer_site", "size": [0.008], "pos": [0.14, -0.15, 0.7825], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_lower_freezer_site", "size": [0.008], "pos": [0.0, -0.11, 0.5075], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_veg_zone_site", "size": [0.008], "pos": [0.0, -0.11, 0.18], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hws_chilled_shelf_touch_site", "size": [0.06, 0.06, 0.004], "pos": [-0.085, -0.035, 1.1415], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "hws_fridge_door",
+          "pos": [-0.292, -0.342, 1.36],
+          "target_mass_kg": 9.2,
+          "joints": [
+            {"name": "hws_fridge_door_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 1.91986], "armature": "0.045", "damping": "2.8", "frictionloss": "0.5", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hws_fridge_door_col", "size": [0.299, 0.021, 0.459], "pos": [0.292, 0.013, 0.0025], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_dike_left_col", "size": [0.008, 0.016, 0.408], "pos": [0.068, 0.05, 0.002], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_dike_right_col", "size": [0.008, 0.016, 0.408], "pos": [0.516, 0.05, 0.002], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_1_floor_col", "size": [0.21, 0.042, 0.0025], "pos": [0.292, 0.082, -0.3965], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_1_rail_col", "size": [0.21, 0.0025, 0.071], "pos": [0.292, 0.1215, -0.328], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_2_floor_col", "size": [0.21, 0.038, 0.0025], "pos": [0.292, 0.078, -0.0835], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_2_rail_col", "size": [0.21, 0.0025, 0.048], "pos": [0.292, 0.1135, -0.038], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_3_floor_col", "size": [0.21, 0.036, 0.0025], "pos": [0.292, 0.076, 0.1925], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_fridge_door_pocket_3_rail_col", "size": [0.21, 0.0025, 0.042], "pos": [0.292, 0.1095, 0.232], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "hws_ice_drawer",
+          "pos": [-0.16, -0.342, 0.7825],
+          "target_mass_kg": 2.6,
+          "joints": [
+            {"name": "hws_ice_drawer_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.36], "armature": "0.025", "damping": "16", "frictionloss": "0.6", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hws_ice_drawer_front_col", "size": [0.1388, 0.01875, 0.106], "pos": [-0.0008, 0.01025, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_ice_drawer_floor_col", "size": [0.114, 0.19, 0.005], "pos": [-0.0008, 0.222, -0.082], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_ice_drawer_left_wall_col", "size": [0.006, 0.19, 0.0775], "pos": [-0.1088, 0.222, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_ice_drawer_right_wall_col", "size": [0.006, 0.19, 0.0775], "pos": [0.1072, 0.222, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_ice_drawer_rear_wall_col", "size": [0.114, 0.006, 0.0775], "pos": [-0.0008, 0.406, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "hws_upper_freezer",
+          "pos": [0.14, -0.342, 0.7825],
+          "target_mass_kg": 2.9,
+          "joints": [
+            {"name": "hws_upper_freezer_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.36], "armature": "0.025", "damping": "16", "frictionloss": "0.6", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hws_upper_freezer_front_col", "size": [0.1588, 0.01875, 0.106], "pos": [0.0008, 0.01025, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_upper_freezer_floor_col", "size": [0.132, 0.19, 0.005], "pos": [0.0008, 0.222, -0.082], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_upper_freezer_left_wall_col", "size": [0.006, 0.19, 0.0775], "pos": [-0.1252, 0.222, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_upper_freezer_right_wall_col", "size": [0.006, 0.19, 0.0775], "pos": [0.1268, 0.222, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_upper_freezer_rear_wall_col", "size": [0.132, 0.006, 0.0775], "pos": [0.0008, 0.406, -0.0045], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "hws_lower_freezer",
+          "pos": [0.0, -0.342, 0.5075],
+          "target_mass_kg": 5.8,
+          "joints": [
+            {"name": "hws_lower_freezer_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.42], "armature": "0.025", "damping": "16", "frictionloss": "0.6", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hws_lower_freezer_front_col", "size": [0.2996, 0.01875, 0.161], "pos": [0.0, 0.01025, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_floor_col", "size": [0.253, 0.235, 0.005], "pos": [0.0, 0.267, -0.137], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_left_wall_col", "size": [0.006, 0.235, 0.1275], "pos": [-0.247, 0.267, -0.0095], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_right_wall_col", "size": [0.006, 0.235, 0.1275], "pos": [0.247, 0.267, -0.0095], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_rear_wall_col", "size": [0.253, 0.006, 0.1275], "pos": [0.0, 0.496, -0.0095], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_upper_tray_col", "size": [0.239, 0.1175, 0.005], "pos": [0.0, 0.212, 0.0815], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_lower_freezer_mid_tray_col", "size": [0.239, 0.1457, 0.005], "pos": [0.0, 0.277, -0.025], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "hws_veg_drawer",
+          "pos": [0.0, -0.342, 0.18],
+          "target_mass_kg": 5.1,
+          "joints": [
+            {"name": "hws_veg_drawer_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.42], "armature": "0.025", "damping": "16", "frictionloss": "0.6", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hws_veg_drawer_front_col", "size": [0.2996, 0.01875, 0.156], "pos": [0.0, 0.01025, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_floor_col", "size": [0.253, 0.235, 0.005], "pos": [0.0, 0.267, -0.132], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_left_wall_col", "size": [0.006, 0.235, 0.125], "pos": [-0.247, 0.267, -0.007], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_right_wall_col", "size": [0.006, 0.235, 0.125], "pos": [0.247, 0.267, -0.007], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_rear_wall_col", "size": [0.253, 0.006, 0.125], "pos": [0.0, 0.496, -0.007], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_ru_cover_col", "size": [0.239, 0.1504, 0.004], "pos": [0.0, 0.242, 0.108], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hws_veg_drawer_upper_tray_col", "size": [0.238, 0.1316, 0.005], "pos": [0.0, 0.289, 0.048], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "hws_milk_carton",
+      "pos": [-0.085, -0.035, 1.24],
+      "target_mass_kg": 0.65,
+      "freejoint": "hws_milk_carton_free",
+      "geoms": [
+        {"name": "hws_milk_carton_col", "size": [0.036, 0.036, 0.08], "pos": [0.0, 0.0, -0.02], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "hws_milk_carton_gable_col", "size": [0.034, 0.026, 0.014], "pos": [0.0, 0.0, 0.074], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "hws_milk_carton_cap_col", "size": [0.0145, 0.006], "pos": [0.0, -0.01, 0.094], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.006], "pos": [0.0, 0.0, 0.01], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.032, 0.032, 0.065], "pos": [0.0, 0.0, -0.02], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.97, 0.96, 0.92, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_cabinet_fridge_door", "hws_cabinet", "hws_fridge_door"],
+    ["exclude_cabinet_ice_drawer", "hws_cabinet", "hws_ice_drawer"],
+    ["exclude_cabinet_upper_freezer", "hws_cabinet", "hws_upper_freezer"],
+    ["exclude_cabinet_lower_freezer", "hws_cabinet", "hws_lower_freezer"],
+    ["exclude_cabinet_veg_drawer", "hws_cabinet", "hws_veg_drawer"],
+    ["exclude_ice_upper_freezer", "hws_ice_drawer", "hws_upper_freezer"],
+    ["exclude_ice_lower_freezer", "hws_ice_drawer", "hws_lower_freezer"],
+    ["exclude_upper_lower_freezer", "hws_upper_freezer", "hws_lower_freezer"],
+    ["exclude_lower_freezer_veg", "hws_lower_freezer", "hws_veg_drawer"],
+    ["exclude_door_ice_drawer", "hws_fridge_door", "hws_ice_drawer"],
+    ["exclude_door_upper_freezer", "hws_fridge_door", "hws_upper_freezer"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "hws_fridge_door_actuator", "joint": "hws_fridge_door_hinge", "ctrlrange": "0 1.91986", "forcerange": "-85 85", "biastype": "affine", "gainprm": "145", "biasprm": "0 -145 -14"},
+    {"kind": "general", "name": "hws_ice_drawer_actuator", "joint": "hws_ice_drawer_slide", "ctrlrange": "0 0.36", "forcerange": "-90 90", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -24"},
+    {"kind": "general", "name": "hws_upper_freezer_actuator", "joint": "hws_upper_freezer_slide", "ctrlrange": "0 0.36", "forcerange": "-90 90", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -24"},
+    {"kind": "general", "name": "hws_lower_freezer_actuator", "joint": "hws_lower_freezer_slide", "ctrlrange": "0 0.42", "forcerange": "-120 120", "biastype": "affine", "gainprm": "260", "biasprm": "0 -260 -28"},
+    {"kind": "general", "name": "hws_veg_drawer_actuator", "joint": "hws_veg_drawer_slide", "ctrlrange": "0 0.42", "forcerange": "-120 120", "biastype": "affine", "gainprm": "250", "biasprm": "0 -250 -27"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "hws_fridge_door_hinge", "name": "hws_fridge_door_pos"},
+    {"kind": "jointpos", "joint": "hws_ice_drawer_slide", "name": "hws_ice_drawer_pos"},
+    {"kind": "jointpos", "joint": "hws_upper_freezer_slide", "name": "hws_upper_freezer_pos"},
+    {"kind": "jointpos", "joint": "hws_lower_freezer_slide", "name": "hws_lower_freezer_pos"},
+    {"kind": "jointpos", "joint": "hws_veg_drawer_slide", "name": "hws_veg_drawer_pos"},
+    {"kind": "touch", "site": "hws_chilled_shelf_touch_site", "name": "hws_chilled_shelf_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "hws_marugoto_chilled_site", "name": "hws_milk_carton_sense"}
+  ]
+}

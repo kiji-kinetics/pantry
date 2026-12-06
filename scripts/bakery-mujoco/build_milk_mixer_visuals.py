@@ -15,18 +15,20 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_mixer_visuals import lathe, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import (
     area_light,
     box,
     convert_curves,
     cylinder,
     empty,
+    lathe,
     look_at,
     material,
+    mesh_object,
+    prepare_meshes,
+    text,
     tube,
 )
-from build_quiet_one_visuals import text
 from inspect_induction import bounds
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -449,25 +451,6 @@ def stirring_tool(jug_part, mat):
         cover,
     )
     return tool, cover
-
-
-def prepare_meshes():
-    convert_curves(
-        tuple(obj for obj in bpy.context.scene.objects if obj.type == "EMPTY")
-    )
-    for obj in bpy.context.scene.objects:
-        if obj.type != "MESH":
-            continue
-        mesh = bmesh.new()
-        mesh.from_mesh(obj.data)
-        bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=0.0000001)
-        bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
-        mesh.to_mesh(obj.data)
-        mesh.free()
-        obj.data.update()
-        for face in obj.data.polygons:
-            if abs(face.normal.z) > 0.9999:
-                face.use_smooth = False
 
 
 def export(root, filename):

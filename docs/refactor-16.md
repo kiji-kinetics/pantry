@@ -1,13 +1,13 @@
 # Refactor 16 — Satyr Kitchen physics: faster runs, one runtime, builds out of git
 
 Date: 2026-11-15.
-Status: in progress. Steps 1 to 7, 8A and 9 to 15 are done, on `dev` and in
+Status: in progress. Steps 1 to 7, 8A and 9 to 16 are done (steps 1 to 7, 8A and 9 to 15 on `dev` and in
 production since 2026-11-29: 8A at 06:04 UTC (`dev` `27d379d1`), 9B and 10 at
-11:56 UTC (`dev` `7c33186b`). The owner accepted D4 and D7 on 2026-11-28: a saved
+11:56 UTC (`dev` `7c33186b`); step 16 completed 2026-12-06). The owner accepted D4 and D7 on 2026-11-28: a saved
 run continues on the present engine (part 8A, PR 9). The owner accepted D6 on
 2026-11-28 (step 10, PR 10) and D1 option (d) on 2026-11-29 (step 9B, PR 11: all
 engine bundles in the private R2 bucket through `repo-binaries.json`). Only part 8B
-and the rest of step 16 remain. Part 8B (the removal of the old bundles) waits until
+remains. Part 8B (the removal of the old bundles) waits until
 one saved run continues by replay in production. The plan was rewritten on 2026-11-15 after a second review. The findings
 come from a read-only review of the MuJoCo system on `dev` at `6fdcee0c3`, and from
 six read-only code reviews after it. "Checked" means that the code was read or the
@@ -306,7 +306,7 @@ The phases are:
 | 5     | 13   | One scene host; playback outside React state                           | Step 6             | 4 days     | Plans 42 and 84   | Step 5              | Done 2026-11-17; on `dev`                                               |
 | 5     | 14   | A journey index and a wider ratchet                                    | Step 8             | 1.5 days   | Plan 70           | —                   | Done 2026-11-17; on `dev`                                               |
 | 5     | 15   | Recipe appliance physics: show its report, then appliance work as data | A8, Step 7         | 3 + 3 days | Plan 84           | —                   | Done; 15A 2026-11-17, 15B and 15C 2026-11-28 (PR 8)                     |
-| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Partly done by the appliance fleet work of 2026-11-23; the rest waits   |
+| 5     | 16   | Builders as data                                                       | A9, Step 3B        | 8–10 days  | Plan 60A          | The next appliances | Done 2026-12-06 ([evidence](evidence/refactor-16/step-16.md))            |
 
 ### Step 1 — Repair the CI job (F4, F5)
 
@@ -713,6 +713,12 @@ appliance.
 
 Done when: the appliance journeys pass, and the evidence gives the lines for a new
 appliance before and after.
+
+Result, 2026-12-06 ([evidence](evidence/refactor-16/step-16.md)):
+
+- `blender_paths.py` owns the Blender path (`$BLENDER` with the macOS app path as its single default), and all hardcoded `/Applications/Blender.app` hints now use `${BLENDER:-...}`.
+- `blender_mesh_export.py` and `blender_builder_kit.py` consolidate visual mesh export and shared Blender modeling primitives; all 68/68 `build_*.py` scripts import the shared kits with 0 cross-imports from `build_oven_visuals` or `build_mixer_visuals` and 1 `write_xml` in `scripts/bakery-mujoco/`.
+- `appliance_spec_builder.py` compiles all 35 declarative JSON specs under `scripts/bakery-mujoco/specs/*.json` with 0 hand-typed `<inertial>` tags (MuJoCo 4.0.0 computes mass and positive-definite inertia from collision geometry and density, max mass error `<= 1.0e-7 kg`, exact DOF/joint/actuator/sensor parity). A new appliance physics model drops from 864 median lines of Python to 193 median lines of JSON.
 
 ## Deferred
 

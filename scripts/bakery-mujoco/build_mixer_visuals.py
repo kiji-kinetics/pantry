@@ -16,15 +16,19 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_oven_visuals import (
+from blender_builder_kit import (
+    arc_points,
     area_light,
     box,
     convert_curves,
     cylinder,
     empty,
     finish,
+    lathe,
+    loft_z,
     look_at,
     material,
+    mesh_object,
     rounded_rectangle,
     tube,
 )
@@ -60,38 +64,6 @@ def materials():
     shader.inputs["Coat Weight"].default_value = 0.2
     shader.inputs["Coat Roughness"].default_value = 0.27
     return palette
-
-
-def mesh_object(name, vertices, faces, surface, parent, bevel=0):
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.scene.collection.objects.link(obj)
-    return finish(obj, name, surface, parent, bevel)
-
-
-def loft_z(name, sections, surface, parent):
-    vertices = []
-    for z, x, y, width, depth, radius in sections:
-        vertices.extend(
-            (x + u, y + v, z) for u, v in rounded_rectangle(width, depth, radius)
-        )
-    count = len(rounded_rectangle(1, 1, 0.1))
-    faces = [tuple(reversed(range(count)))]
-    for ring in range(len(sections) - 1):
-        for index in range(count):
-            following = (index + 1) % count
-            faces.append(
-                (
-                    ring * count + index,
-                    ring * count + following,
-                    (ring + 1) * count + following,
-                    (ring + 1) * count + index,
-                )
-            )
-    faces.append(tuple((len(sections) - 1) * count + i for i in range(count)))
-    return mesh_object(name, vertices, faces, surface, parent, 0.001)
 
 
 def foot(name, x, mat, parent):
@@ -133,48 +105,6 @@ def foot(name, x, mat, parent):
             parent,
             0.004,
         )
-
-
-def lathe(name, profile, center, surface, parent, segments=96):
-    vertices = []
-    for radius, z in profile:
-        for index in range(segments):
-            angle = index * math.tau / segments
-            vertices.append(
-                (
-                    center[0] + radius * math.cos(angle),
-                    center[1] + radius * math.sin(angle),
-                    center[2] + z,
-                )
-            )
-    faces = []
-    for ring in range(len(profile) - 1):
-        for index in range(segments):
-            following = (index + 1) % segments
-            faces.append(
-                (
-                    ring * segments + index,
-                    ring * segments + following,
-                    (ring + 1) * segments + following,
-                    (ring + 1) * segments + index,
-                )
-            )
-    obj = mesh_object(name, vertices, faces, surface, parent)
-    obj.modifiers.remove(obj.modifiers["Weighted surface normals"])
-    return obj
-
-
-def arc_points(radius, z, start=0, stop=360, center=(0, 0), steps=64):
-    return [
-        (
-            center[0]
-            + radius * math.cos(math.radians(start + (stop - start) * i / steps)),
-            center[1]
-            + radius * math.sin(math.radians(start + (stop - start) * i / steps)),
-            z,
-        )
-        for i in range(steps + 1)
-    ]
 
 
 def side_label(name, value, position, size, surface, parent):

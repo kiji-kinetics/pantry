@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "name": "wpm-kd-330x",
+  "title": "wpm-kd-330x physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "10"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.5, 1.5, 0.05], "type": "plane", "group": "2", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "kd330_body",
+      "target_mass_kg": 20.85,
+      "geoms": [
+        {"name": "kd330_foot_fl_col", "size": [0.024, 0.026], "pos": [-0.106, -0.168, 0.026], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_foot_fr_col", "size": [0.024, 0.026], "pos": [0.106, -0.168, 0.026], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_foot_rl_col", "size": [0.024, 0.026], "pos": [-0.114, 0.178, 0.026], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_foot_rr_col", "size": [0.024, 0.026], "pos": [0.114, 0.178, 0.026], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_underbody_col", "size": [0.062, 0.11, 0.019], "pos": [0.0, 0.02, 0.034], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_rear_core_col", "size": [0.1515, 0.169, 0.197], "pos": [0.0, 0.061, 0.249], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_side_left_col", "size": [0.005, 0.1675, 0.19], "pos": [-0.155, 0.0625, 0.242], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_side_right_col", "size": [0.005, 0.1675, 0.19], "pos": [0.155, 0.0625, 0.242], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_front_rail_left_col", "size": [0.028, 0.07, 0.0035], "pos": [-0.088, -0.144, 0.05], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_front_rail_right_col", "size": [0.028, 0.07, 0.0035], "pos": [0.088, -0.144, 0.05], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_group_neck_col", "size": [0.0404, 0.0338, 0.0385], "pos": [0.0, -0.1368, 0.3465], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_cup_deck_col", "size": [0.1575, 0.097, 0.004], "pos": [0.0, -0.01, 0.446], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_top_rim_rear_col", "size": [0.1575, 0.011, 0.008], "pos": [0.0, 0.219, 0.44], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_top_rim_left_col", "size": [0.014, 0.152, 0.008], "pos": [-0.1435, 0.06, 0.44], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_top_rim_right_col", "size": [0.014, 0.152, 0.008], "pos": [0.1435, 0.06, 0.44], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_cup_rail_left_col", "size": [0.004, 0.146, 0.016], "pos": [-0.1435, 0.056, 0.464], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_cup_rail_right_col", "size": [0.004, 0.146, 0.016], "pos": [0.1435, 0.056, 0.464], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_cup_rail_rear_col", "size": [0.118, 0.004, 0.016], "pos": [0.0, 0.218, 0.464], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_bayonet_left_shelf_col", "size": [0.0045, 0.032, 0.0035], "pos": [-0.0335, -0.16, 0.2265], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_bayonet_right_shelf_col", "size": [0.0045, 0.032, 0.0035], "pos": [0.0335, -0.16, 0.2265], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kd330_group_bell_col", "size": [0.0508, 0.025], "pos": [0.0, -0.16, 0.2835], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_steam_knob_col", "size": [0.0285, 0.011], "pos": [-0.104, -0.15, 0.338], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_hw_knob_col", "size": [0.0285, 0.011], "pos": [0.104, -0.15, 0.338], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_gauge_bezel_col", "size": [0.029, 0.0045], "pos": [0.042, -0.108, 0.168], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_lcd_bezel_col", "size": [0.027, 0.004], "pos": [-0.052, -0.108, 0.345], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kd330_hot_water_wand_col", "size": [0.0086, 0.0515273], "pos": [0.101, -0.139, 0.26175], "quat": [0.993783, -0.107407, 0.0292929, 0.0], "type": "capsule", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]}
+      ],
+      "sites": [
+        {"name": "kd330_group_seat_site", "size": [0.004], "pos": [0.0, -0.16, 0.244], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "kd330_hot_water_outlet_site", "size": [0.004], "pos": [0.098, -0.15, 0.203], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "kd330_bayonet_touch_site", "size": [0.042, 0.034, 0.0025], "pos": [0.0, -0.16, 0.23], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "kd330_steam_wand",
+          "pos": [-0.104, -0.128, 0.298],
+          "target_mass_kg": 0.22,
+          "joints": [
+            {"name": "kd330_steam_wand_swing", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.35, 0.55], "armature": "0.003", "damping": "0.45", "frictionloss": "0.25", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kd330_steam_wand_col", "size": [0.0065, 0.0761581], "pos": [0.005, -0.01225, -0.075], "quat": [0.996191, -0.0807323, -0.0329519, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "kd330_steam_wand_grip_col", "size": [0.011, 0.006], "pos": [0.005, -0.0151, -0.049], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "kd330_steam_tip_site", "size": [0.004], "pos": [0.01, -0.0245, -0.156], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "kd330_steam_lever",
+          "pos": [0.061, -0.152, 0.282],
+          "target_mass_kg": 0.14,
+          "joints": [
+            {"name": "kd330_steam_lever_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.85], "armature": "0.002", "damping": "0.28", "frictionloss": "0.12", "axis": [-1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kd330_steam_lever_col", "size": [0.0115, 0.0449625], "pos": [0.00475, -0.01225, -0.043], "quat": [0.989028, -0.137736, -0.0534078, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kd330_tank_lid",
+          "pos": [0.0, 0.208, 0.45],
+          "target_mass_kg": 0.38,
+          "joints": [
+            {"name": "kd330_tank_lid_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 1.05], "armature": "0.004", "damping": "0.55", "frictionloss": "0.35", "axis": [-1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kd330_tank_lid_col", "size": [0.128, 0.062, 0.0025], "pos": [0.0, -0.062, -0.002], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kd330_drip_tray",
+          "pos": [0.0, -0.144, 0.084],
+          "target_mass_kg": 1.205,
+          "joints": [
+            {"name": "kd330_drip_tray_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.16], "armature": "0.008", "damping": "4.2", "frictionloss": "0.3", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kd330_drip_grate_col", "size": [0.136, 0.052, 0.002], "pos": [0.0, -0.014, 0.026], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "kd330_drip_pan_col", "size": [0.157, 0.085, 0.028], "pos": [0.0, -0.001, -0.002], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "kd330_drip_grate_touch_site", "size": [0.138, 0.054, 0.0025], "pos": [0.0, -0.014, 0.028], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "kd330_gauge_needle",
+          "pos": [0.042, -0.1084, 0.168],
+          "target_mass_kg": 0.005,
+          "joints": [
+            {"name": "kd330_gauge_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 3.8], "armature": "0.0002", "damping": "0.015", "frictionloss": "0.002", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kd330_gauge_needle_col", "size": [0.0085, 0.001, 0.0067], "pos": [-0.0054, -0.0005, -0.0035], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "kd330_portafilter",
+      "pos": [0.0, -0.16, 0.244],
+      "target_mass_kg": 0.52,
+      "freejoint": "kd330_portafilter_free",
+      "geoms": [
+        {"name": "kd330_pf_head_col", "size": [0.0355, 0.014], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_bayonet_ears_col", "size": [0.0402, 0.0095, 0.0025], "pos": [0.0, 0.0, 0.0105], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_spout_manifold_col", "size": [0.013, 0.008, 0.0045], "pos": [0.0, 0.0, -0.0185], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_spout_left_col", "size": [0.0042, 0.00855132], "pos": [-0.01675, 0.0, -0.02475], "quat": [0.898315, 0.0, 0.439351, 0.0], "type": "capsule", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_spout_right_col", "size": [0.0042, 0.00855132], "pos": [0.01675, 0.0, -0.02475], "quat": [0.898315, 0.0, -0.439351, 0.0], "type": "capsule", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_neck_col", "size": [0.0092, 0.0143, 0.0112], "pos": [0.0, -0.044, -0.0025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_handle_front_col", "size": [0.0128, 0.0203039], "pos": [0.0, -0.082, -0.0175], "quat": [0.643281, -0.765631, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_handle_rear_col", "size": [0.0168, 0.0203961], "pos": [0.0, -0.122, -0.01], "quat": [0.633989, -0.773342, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "kd330_pf_pommel_col", "size": [0.0172, 0.0136], "pos": [0.0, -0.1628, -0.0236], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "pos": [0.0, -0.108, -0.0135], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]},
+        {"name": "kd330_pf_basket_center", "size": [0.004], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.0286, 0.002], "pos": [0.0, 0.0, 0.004], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.28, 0.16, 0.09, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-1 -1.6 1.9", "dir": "0.33035 0.566315 -0.755087"}
+    }
+  ],
+  "excludes": [
+    ["exclude_body_steam_wand", "kd330_body", "kd330_steam_wand"],
+    ["exclude_body_steam_lever", "kd330_body", "kd330_steam_lever"],
+    ["exclude_body_tank_lid", "kd330_body", "kd330_tank_lid"],
+    ["exclude_body_drip_tray", "kd330_body", "kd330_drip_tray"],
+    ["exclude_body_gauge_needle", "kd330_body", "kd330_gauge_needle"],
+    ["exclude_steam_wand_drip_tray", "kd330_steam_wand", "kd330_drip_tray"],
+    ["exclude_steam_lever_gauge_needle", "kd330_steam_lever", "kd330_gauge_needle"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "kd330_steam_wand_actuator", "joint": "kd330_steam_wand_swing", "ctrlrange": "-0.35 0.55", "forcerange": "-12 12", "biastype": "affine", "gainprm": "32", "biasprm": "0 -32 -3.2"},
+    {"kind": "general", "name": "kd330_steam_lever_actuator", "joint": "kd330_steam_lever_hinge", "ctrlrange": "0 0.85", "forcerange": "-10 10", "biastype": "affine", "gainprm": "28", "biasprm": "0 -28 -2.4"},
+    {"kind": "general", "name": "kd330_tank_lid_actuator", "joint": "kd330_tank_lid_hinge", "ctrlrange": "0 1.05", "forcerange": "-18 18", "biastype": "affine", "gainprm": "45", "biasprm": "0 -45 -4.5"},
+    {"kind": "general", "name": "kd330_drip_tray_actuator", "joint": "kd330_drip_tray_slide", "ctrlrange": "0 0.16", "forcerange": "-60 60", "biastype": "affine", "gainprm": "280", "biasprm": "0 -280 -24"},
+    {"kind": "general", "name": "kd330_gauge_actuator", "joint": "kd330_gauge_hinge", "ctrlrange": "0 3.8", "forcerange": "-1.5 1.5", "biastype": "affine", "gainprm": "4.5", "biasprm": "0 -4.5 -0.18"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "kd330_steam_wand_swing", "name": "kd330_steam_wand_pos"},
+    {"kind": "jointpos", "joint": "kd330_steam_lever_hinge", "name": "kd330_steam_lever_pos"},
+    {"kind": "jointpos", "joint": "kd330_tank_lid_hinge", "name": "kd330_tank_lid_pos"},
+    {"kind": "jointpos", "joint": "kd330_drip_tray_slide", "name": "kd330_drip_tray_pos"},
+    {"kind": "jointpos", "joint": "kd330_gauge_hinge", "name": "kd330_gauge_pos"},
+    {"kind": "touch", "site": "kd330_bayonet_touch_site", "name": "kd330_bayonet_touch"},
+    {"kind": "touch", "site": "kd330_drip_grate_touch_site", "name": "kd330_drip_grate_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "kd330_pf_basket_center", "reftype": "site", "refname": "kd330_group_seat_site", "name": "kd330_pf_relpos"}
+  ]
+}

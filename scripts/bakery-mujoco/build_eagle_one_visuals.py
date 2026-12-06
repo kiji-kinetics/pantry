@@ -12,7 +12,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_oven_visuals import (
+from blender_builder_kit import (
     box,
     cylinder,
     empty,
@@ -21,7 +21,7 @@ from build_oven_visuals import (
     convert_curves,
     look_at,
 )
-from build_mixer_visuals import lathe
+from blender_builder_kit import lathe
 from build_linea_classic_s_visuals import studio, text
 from victoria_arduino_kit import (
     control_shield,

@@ -14,9 +14,12 @@ from pathlib import Path
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_milk_mixer_visuals import prepare_meshes
-from build_mixer_visuals import lathe, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import prepare_meshes
+from blender_builder_kit import (
+    lathe,
+    mesh_object,
+)
+from blender_builder_kit import (
     area_light,
     box,
     cylinder,
@@ -27,7 +30,7 @@ from build_oven_visuals import (
     rounded_rectangle,
     tube,
 )
-from build_quiet_one_visuals import text
+from blender_builder_kit import text
 from inspect_induction import bounds
 
 ROOT = Path(__file__).resolve().parents[2]

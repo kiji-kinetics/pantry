@@ -18,7 +18,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_oven_visuals import (
+from blender_builder_kit import (
     area_light,
     box,
     cylinder,
@@ -29,7 +29,10 @@ from build_oven_visuals import (
     material,
     tube,
 )
-from build_mixer_visuals import lathe, mesh_object
+from blender_builder_kit import (
+    lathe,
+    mesh_object,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "la-marzocco-linea-classic-s-2g"

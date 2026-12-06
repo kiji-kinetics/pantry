@@ -614,7 +614,7 @@ See the [manufacturer equipment documentation](../../../docs/equipment/hoshizaki
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_im_25p_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_im_25p_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_im_25p_physics.py
 ```
 """

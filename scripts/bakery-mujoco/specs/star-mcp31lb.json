@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "name": "star-mcp31lb",
+  "title": "star-mcp31lb physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.2, 1.2, 0.05], "type": "plane", "group": "2", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "mcp3_body",
+      "target_mass_kg": 0.945,
+      "geoms": [
+        {"name": "mcp3_foot_fl_col", "size": [0.009, 0.002], "pos": [-0.051, -0.054, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mcp3_foot_fr_col", "size": [0.009, 0.002], "pos": [0.051, -0.054, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mcp3_foot_rl_col", "size": [0.009, 0.002], "pos": [-0.051, 0.054, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mcp3_foot_rr_col", "size": [0.009, 0.002], "pos": [0.051, 0.054, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mcp3_base_col", "size": [0.064, 0.068, 0.0055], "pos": [0.0, 0.0, 0.0095], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mcp3_left_wall_col", "size": [0.005, 0.07, 0.057], "pos": [-0.061, 0.0, 0.062], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mcp3_right_wall_col", "size": [0.005, 0.07, 0.057], "pos": [0.061, 0.0, 0.062], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mcp3_rear_wall_col", "size": [0.056, 0.012, 0.055], "pos": [0.0, 0.058, 0.064], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mcp3_front_header_col", "size": [0.062, 0.008, 0.0115], "pos": [0.0, -0.062, 0.1075], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mcp3_top_hood_col", "size": [0.066, 0.07, 0.003], "pos": [0.0, 0.0, 0.122], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "mcp3_cutter_slot_site", "size": [0.004], "pos": [0.0, -0.0685, 0.0948], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mcp3_dk_port_site", "size": [0.004], "pos": [0.038, 0.066, 0.03], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "mcp3_cover",
+          "pos": [0.0, -0.066, 0.016],
+          "target_mass_kg": 0.155,
+          "joints": [
+            {"name": "mcp3_cover_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 1.35], "armature": "0.003", "damping": "0.45", "frictionloss": "0.1", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "mcp3_cover_col", "size": [0.064, 0.0045, 0.038], "pos": [0.0, 0.0005, 0.038], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mcp3_cover_platen_col", "size": [0.0056, 0.043], "pos": [0.0, 0.0095, 0.0742], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "mcp3_paper_roll",
+          "pos": [0.0, 0.002, 0.0545],
+          "target_mass_kg": 0.192,
+          "joints": [
+            {"name": "mcp3_roll_spin", "solreffriction": "0.004", "armature": "0.0008", "damping": "0.04", "frictionloss": "0.02", "axis": [1.0, 0.0, 0.0], "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "mcp3_paper_roll_col", "size": [0.038, 0.0395], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "mcp3_receipt_strip",
+          "pos": [0.0, -0.0685, 0.095],
+          "target_mass_kg": 0.005,
+          "joints": [
+            {"name": "mcp3_receipt_feed", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.11], "armature": "0.0004", "damping": "0.8", "frictionloss": "0.03", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "mcp3_receipt_strip_col", "size": [0.03975, 0.055, 0.0003], "pos": [0.0, 0.0538, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "mcp3_receipt_leading_edge", "size": [0.003], "pos": [0.0, -0.0012, 0.0], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "mcp3_feed_button",
+          "pos": [0.0205, -0.0692, 0.1105],
+          "target_mass_kg": 0.003,
+          "joints": [
+            {
+              "name": "mcp3_feed_press",
+              "type": "slide",
+              "solreflimit": "0.005",
+              "solreffriction": "0.004",
+              "stiffness": "3",
+              "range": [0.0, 0.0025],
+              "armature": "0.0002",
+              "damping": "0.3",
+              "frictionloss": "0.01",
+              "axis": [0.0, 1.0, 0.0],
+              "limited": "true"
+            }
+          ],
+          "geoms": [
+            {"name": "mcp3_feed_button_col", "size": [0.0052, 0.0011, 0.0052], "pos": [0.0, 0.0004, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "0.6 -1 1.2", "dir": "-0.33035 0.566315 -0.755087"}
+    }
+  ],
+  "excludes": [
+    ["exclude_body_cover", "mcp3_body", "mcp3_cover"],
+    ["exclude_body_paper_roll", "mcp3_body", "mcp3_paper_roll"],
+    ["exclude_body_receipt_strip", "mcp3_body", "mcp3_receipt_strip"],
+    ["exclude_body_feed_button", "mcp3_body", "mcp3_feed_button"],
+    ["exclude_cover_paper_roll", "mcp3_cover", "mcp3_paper_roll"],
+    ["exclude_cover_receipt_strip", "mcp3_cover", "mcp3_receipt_strip"],
+    ["exclude_cover_feed_button", "mcp3_cover", "mcp3_feed_button"],
+    ["exclude_roll_receipt_strip", "mcp3_paper_roll", "mcp3_receipt_strip"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "mcp3_cover_actuator", "joint": "mcp3_cover_hinge", "ctrlrange": "0 1.35", "forcerange": "-10 10", "biastype": "affine", "gainprm": "22", "biasprm": "0 -22 -1.8"},
+    {"kind": "general", "name": "mcp3_roll_spin_actuator", "joint": "mcp3_roll_spin", "forcerange": "-4 4", "biastype": "affine", "gainprm": "4", "biasprm": "0 -4 -0.35"},
+    {"kind": "general", "name": "mcp3_receipt_feed_actuator", "joint": "mcp3_receipt_feed", "ctrlrange": "0 0.11", "forcerange": "-8 8", "biastype": "affine", "gainprm": "38", "biasprm": "0 -38 -2.5"},
+    {"kind": "general", "name": "mcp3_feed_press_actuator", "joint": "mcp3_feed_press", "ctrlrange": "0 0.0025", "forcerange": "-5 5", "biastype": "affine", "gainprm": "60", "biasprm": "0 -60 -0.6"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "mcp3_cover_hinge", "name": "mcp3_cover_pos"},
+    {"kind": "jointpos", "joint": "mcp3_roll_spin", "name": "mcp3_roll_spin_pos"},
+    {"kind": "jointpos", "joint": "mcp3_receipt_feed", "name": "mcp3_receipt_feed_pos"},
+    {"kind": "jointpos", "joint": "mcp3_feed_press", "name": "mcp3_feed_press_pos"}
+  ]
+}

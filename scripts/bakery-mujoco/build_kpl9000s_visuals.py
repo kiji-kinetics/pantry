@@ -22,6 +22,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_builder_kit import area_light, empty, enable_metal_gpu, look_at
 from inspect_mesh_quality import inspect_loaded
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -154,15 +155,6 @@ def palette() -> dict[str, bpy.types.Material]:
         "badge_decal": make_badge_texture_material(),
         "studio_floor": make_material("kpl_studio_floor", (0.31, 0.33, 0.36, 1.0), 0.0, 0.86),
     }
-
-
-def empty(name: str, position: tuple[float, float, float], parent: bpy.types.Object | None = None) -> bpy.types.Object:
-    obj = bpy.data.objects.new(name, None)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.parent = parent
-    obj.location = position
-    obj.empty_display_size = 0.020
-    return obj
 
 
 def finish(
@@ -1139,13 +1131,7 @@ def export_glbs(
 
 
 def configure_cycles_metal_gpu(scene: bpy.types.Scene) -> None:
-    scene.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "METAL"
-    prefs.get_devices()
-    for dev in prefs.devices:
-        dev.use = True
-    scene.cycles.device = "GPU"
+    enable_metal_gpu(scene)
     scene.cycles.samples = 48
     scene.cycles.use_denoising = True
     scene.render.resolution_x = 1400

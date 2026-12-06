@@ -1,7 +1,7 @@
 """Build visual GLB meshes for every MuJoCo workcell body and fixture in PhysicsModel.
 
 Run with Blender:
-  /Applications/Blender.app/Contents/MacOS/Blender --background --python scripts/bakery-robots/build_workcell_visuals.py
+  ${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python scripts/bakery-robots/build_workcell_visuals.py
 """
 
 import math
