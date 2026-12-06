@@ -13,23 +13,13 @@ import type {
 } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 
 /**
- * One appliance request on a retained older runtime bundle (Plan 70B): a
- * saved Linea or Eagle state continues only on the bundle that saved it.
- * A bundle from before Refactor 16 step 11 has no host appliance command, so
- * this worker imports the bundle's own verified loader and runs its command
- * line. A bundle of model packs (descriptor schema 2) has no command line:
- * the worker mounts its packs and sends the host's `appliance` command. The
- * present engine runs appliance requests in the engine worker
- * (engine-jobs.ts).
+ * One appliance request on a retained previous-release runtime bundle (Plan 70B,
+ * Refactor 16 step 8B / D7): a saved Linea or Eagle state from the previous
+ * release continues on that release's runtime bundle. All retained runtime
+ * bundles use model packs (descriptor schema 2): this worker mounts the packs
+ * and sends the host's `appliance` command. The current engine runs appliance
+ * requests in the engine worker (engine-jobs.ts).
  */
-
-type Legacy = Readonly<{
-  callMain(args: string[]): number;
-  FS: Readonly<{
-    readFile(path: string, options: { encoding: "utf8" }): string;
-    writeFile(path: string, contents: string): void;
-  }>;
-}>;
 
 type Packed = CellModule & Readonly<{ FS: PackFileSystem }>;
 
@@ -89,36 +79,7 @@ async function start(
   }
 }
 
-async function runLegacy(
-  bundle: ApplianceRuntimeBundle,
-  data: RuntimeFile,
-  file: string,
-) {
-  const [wasm, bytes] = await Promise.all([
-    fetchVerified(bundle, bundle.files.wasm),
-    fetchVerified(bundle, data),
-  ]);
-  const runtime = await start(bundle, {
-    wasmBinary: new Uint8Array(wasm),
-    getPreloadedPackage: () => bytes,
-  });
-  if (typeof runtime.callMain !== "function")
-    throw new Error("The retained runtime did not initialize.");
-  const started = runtime as unknown as Legacy;
-  started.FS.writeFile("/appliance-request.json", file);
-  const code = started.callMain([
-    "--root",
-    "/",
-    "--output",
-    "/appliance-result.json",
-    "appliance",
-    "/appliance-request.json",
-  ]);
-  if (code !== 0) throw new Error("The retained appliance run failed.");
-  return started.FS.readFile("/appliance-result.json", { encoding: "utf8" });
-}
-
-async function runPacked(bundle: ApplianceRuntimeBundle, file: string) {
+async function run(bundle: ApplianceRuntimeBundle, file: string) {
   const packs = Object.entries(bundle.files)
     .filter(([key]) => key.startsWith("pack:"))
     .map(([, pack]) => pack);
@@ -151,13 +112,6 @@ async function runPacked(bundle: ApplianceRuntimeBundle, file: string) {
   )
     throw new Error("The retained appliance run failed.");
   return reply.file;
-}
-
-function run(bundle: ApplianceRuntimeBundle, file: string) {
-  const data = bundle.files.data;
-  return data === undefined
-    ? runPacked(bundle, file)
-    : runLegacy(bundle, data, file);
 }
 
 self.onmessage = async (event: MessageEvent<unknown>) => {

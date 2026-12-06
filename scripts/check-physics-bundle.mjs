@@ -19,11 +19,10 @@
 // --check, about 0.3 s). A TypeScript edit after the build leaves a stale pin,
 // and before this check only the bakery CI job saw it.
 //
-// It also verifies Refactor 16 step 9B (D1 option d): git tracks no file in
-// `bundles/` or `executions/`, every bundle directory on disk is recorded in
-// `repo-binaries.json`, and every bundle named by a Platform test fixture is
-// present in `repo-binaries.json` so both CI jobs and local checkouts fetch it
-// through `node scripts/repo-binaries.mjs fetch`.
+// It also verifies Refactor 16 steps 8B & 9B (D1 option d, D7): git tracks no
+// file in `bundles/` or `executions/`, every bundle directory on disk is
+// recorded in `repo-binaries.json`, and at most 2 runtime bundles and 2
+// execution bundles (current pin + previous release) are retained.
 //
 //   node scripts/check-physics-bundle.mjs
 import { execFileSync } from "node:child_process";
@@ -247,10 +246,11 @@ if (errors.length === 0)
   }
 
 // 6. All engine bundles live in R2 through repo-binaries.json (Refactor 16,
-// step 9B, D1 option d): git tracks no file in bundles/ or executions/, every
-// bundle directory on disk is recorded in repo-binaries.json, and every bundle
-// that a Platform test fixture names is present in repo-binaries.json.
-const FIXTURES = "workers/platform/tests/fixtures";
+// steps 8B & 9B, D1 option d, D7): git tracks no file in bundles/ or
+// executions/, every bundle directory on disk is recorded in repo-binaries.json,
+// and at most 2 runtime bundles and 2 execution bundles (current pin + previous
+// release) are retained.
+const MAX_RETAINED_BUNDLES = 2;
 const inR2 = new Set(
   Object.keys(
     JSON.parse(readFileSync(join(root, "repo-binaries.json"), "utf8"))
@@ -299,33 +299,14 @@ for (const id of executions) {
       `${folder} is not in repo-binaries.json. Upload it with \`node scripts/repo-binaries.mjs upload ${folder}\`.`,
     );
 }
-const executionIds = new Set(executions);
-for (const folder of inR2)
-  if (folder.startsWith(`${PHYSICS}/executions/`))
-    executionIds.add(folder.slice(`${PHYSICS}/executions/`.length));
-let fixtureBundles = 0;
-for (const file of readdirSync(join(root, FIXTURES), { recursive: true })) {
-  if (!file.endsWith(".json")) continue;
-  const text = readFileSync(join(root, FIXTURES, file), "utf8");
-  for (const id of new Set(text.match(/[0-9a-f]{64}/gu) ?? [])) {
-    if (!executionIds.has(id)) continue;
-    fixtureBundles += 1;
-    const execution = `${PHYSICS}/executions/${id}`;
-    if (!inR2.has(execution)) {
-      storageErrors.push(
-        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}, which is missing from repo-binaries.json.`,
-      );
-      continue;
-    }
-    const runtime = JSON.parse(
-      readFileSync(join(root, execution, "execution.json"), "utf8"),
-    ).runtime.id;
-    if (!inR2.has(`${PHYSICS}/bundles/${runtime}`))
-      storageErrors.push(
-        `${FIXTURES}/${file} names execution bundle ${id.slice(0, 12)}; its runtime bundle ${runtime.slice(0, 12)} is missing from repo-binaries.json.`,
-      );
-  }
-}
+if (runtimeIds.length > MAX_RETAINED_BUNDLES)
+  storageErrors.push(
+    `${PHYSICS}/bundles holds ${runtimeIds.length} runtime bundles; D7 retains at most ${MAX_RETAINED_BUNDLES} (current pin + previous release).`,
+  );
+if (executions.length > MAX_RETAINED_BUNDLES)
+  storageErrors.push(
+    `${PHYSICS}/executions holds ${executions.length} execution bundles; D7 retains at most ${MAX_RETAINED_BUNDLES} (current pin + previous release).`,
+  );
 
 if (errors.length > 0 || storageErrors.length > 0) {
   for (const error of [...errors, ...storageErrors])
@@ -334,5 +315,5 @@ if (errors.length > 0 || storageErrors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `physics bundle: source ${source.slice(0, 12)} matches execution bundle ${pinned.bundle.id.slice(0, 12)} on runtime ${runtimePin.id.slice(0, 12)}; ${named.size} named runtime bundles present, ${hashed} pinned files hashed, ${runtimeIds.length} runtimes and ${executions.length} executions in R2 (${fixtureBundles} fixture bundles)`,
+  `physics bundle: source ${source.slice(0, 12)} matches execution bundle ${pinned.bundle.id.slice(0, 12)} on runtime ${runtimePin.id.slice(0, 12)}; ${named.size} named runtime bundles present, ${hashed} pinned files hashed, ${runtimeIds.length} runtimes and ${executions.length} executions in R2`,
 );

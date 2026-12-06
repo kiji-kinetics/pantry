@@ -15,18 +15,14 @@ export type RuntimeFile = Readonly<{
   byteLength: number;
 }>;
 /**
- * A runtime bundle's descriptor. Schema 1 has one data file; schema 2
- * (Refactor 16, step 11) has the model index and one entry for each pack,
- * keyed `pack:<name>`.
+ * A runtime bundle's descriptor (schema 2, Refactor 16 steps 11 & 8B):
+ * the model index and one entry for each pack, keyed `pack:<name>`.
  */
 export type ApplianceRuntimeBundle = Readonly<{
   id: string;
   schemaVersion: number;
   files: Readonly<
-    { module: RuntimeFile; wasm: RuntimeFile; data?: RuntimeFile } & Record<
-      string,
-      RuntimeFile
-    >
+    { module: RuntimeFile; wasm: RuntimeFile } & Record<string, RuntimeFile>
   >;
 }>;
 export type ApplianceVisual = Readonly<{ url: string; sha256: string }>;
@@ -56,7 +52,7 @@ function retainedBuild(raw: unknown): Build {
       return build;
   }
   throw new Error(
-    "The exact runtime or visual for this saved appliance is unavailable. The saved state was not changed.",
+    "The exact runtime or visual for this saved appliance is no longer retained (only the current and previous releases are kept). Start a new rehearsal; the saved state was not changed.",
   );
 }
 export function applianceRuntime(
@@ -75,7 +71,7 @@ export function applianceRuntime(
     if (matchesExecution(build, checkpoint.execution)) return build.bundle;
   }
   throw new Error(
-    "The exact saved appliance runtime is unavailable. The current run is unchanged.",
+    "The exact saved appliance runtime is no longer retained (only the current and previous releases are kept). Start a new rehearsal; the current run is unchanged.",
   );
 }
 export function applianceVisual(result: ApplianceResult): ApplianceVisual {

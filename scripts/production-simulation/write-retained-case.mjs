@@ -38,10 +38,18 @@ const definitions = cells.map((raw) => {
     holdModel: "cold-cell-rest.1",
   };
 });
-const scenario = await recurringColdCellScenario(definitions, {
+const compiled = await recurringColdCellScenario(definitions, {
   kind: "stress",
   bufferSlots: 1,
 });
+// Pre-Plan-107 retained release A enforces MAX_EVENT_CAP = 10,000.
+const scenario = {
+  ...compiled,
+  limits: {
+    ...compiled.limits,
+    eventCap: Math.min(compiled.limits.eventCap, 10_000),
+  },
+};
 writeFileSync(join(destination, "cells.json"), `${canonicalJson(cells)}\n`);
 writeFileSync(
   join(destination, "scenario.json"),

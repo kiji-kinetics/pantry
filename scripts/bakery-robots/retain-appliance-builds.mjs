@@ -62,8 +62,8 @@ export async function retainApplianceBuilds(root, current) {
       if (bytes.length !== file.byteLength || hash(bytes) !== file.sha256)
         throw new Error("Retained runtime file differs");
     }
-    // A bundle of descriptor schema 2 keeps its models in packs and has no
-    // command line (Refactor 16, step 11); runtimeModule mounts the packs.
+    // Descriptor schema 2 keeps models in packs (Refactor 16, step 11);
+    // runtimeModule mounts the packs and every retained build is schema 2 (step 8B).
     const module = await runtimeModule(directory);
     const manifest = JSON.parse(
       module.FS.readFile(
@@ -88,11 +88,7 @@ export async function retainApplianceBuilds(root, current) {
         },
         actions: [{ kind: "inspect" }],
       };
-      const result = JSON.parse(
-        typeof module.callMain === "function"
-          ? legacyAppliance(module, machine, request)
-          : runAppliance(module, JSON.stringify(request)),
-      );
+      const result = JSON.parse(runAppliance(module, JSON.stringify(request)));
       const bytes = readFileSync(join(visuals, `${visualHash}.glb`));
       if (hash(bytes) !== visualHash)
         throw new Error("Retained visual differs");
@@ -256,21 +252,4 @@ function readPreloadedVisualHash(module, machine) {
   } catch {
     return undefined;
   }
-}
-/** One appliance request through the command line of a bundle before step 11. */
-function legacyAppliance(module, machine, request) {
-  module.FS.writeFile("/retain-request.json", JSON.stringify(request));
-  const destination = `/retain-${machine}.json`;
-  if (
-    module.callMain([
-      "--root",
-      "/",
-      "--output",
-      destination,
-      "appliance",
-      "/retain-request.json",
-    ]) !== 0
-  )
-    throw new Error(`Cannot inspect retained ${machine}`);
-  return module.FS.readFile(destination, { encoding: "utf8" });
 }

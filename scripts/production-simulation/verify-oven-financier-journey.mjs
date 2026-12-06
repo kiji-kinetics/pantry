@@ -6,12 +6,11 @@ import {
   textCodec,
   value,
 } from "./execution-journey.mjs";
-import { collectingExecutionHost } from "./collecting-execution-host.mjs";
 // Authored full recipe through one persistent oven cell, cooling congestion,
 // fresh-host continuation, and failed loading with material rejection.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { canonicalJson, sha256Hex } from "../../packages/std/src/index.ts";
@@ -38,9 +37,7 @@ import { BAKERY_BROWSER_BUNDLE } from "../../packages/production-simulation/src/
 import {
   OVEN_CELL,
   buildExecutionBundle,
-  defineCell,
   prepareCell,
-  runtimeModule,
 } from "./build-execution-bundle.mjs";
 
 assert.equal(process.argv.length, 3, "Provide a fresh output directory");
@@ -866,7 +863,6 @@ assert.equal(
   "Six operations, two recoveries, idle motion and four handoffs",
 );
 save("live-observations.json", [...liveObservations.values()]);
-await verifyRetainedObservations();
 save("report.json", {
   result: "passed",
   bundle: bundle.id,
@@ -897,8 +893,6 @@ save("report.json", {
   logistics: {
     coolingQueue: true,
     restoredViews: stops.length,
-    retainedViewUnavailable: true,
-    retainedDependenciesUnavailable: true,
     crossBatchDependencies: true,
     unknownObservationVersionRefused: true,
     unknownTaskSubjectRefused: true,
@@ -911,7 +905,6 @@ save("report.json", {
     recoveryCleanup: true,
     clippedIntervals: true,
     zeroDuration: true,
-    retainedHistoryUnavailable: true,
     contradictorySaveRefused: true,
   },
   resourceHistory: {
@@ -921,7 +914,6 @@ save("report.json", {
     failureHolds: true,
     clippedIntervals: true,
     zeroDuration: true,
-    retainedHistoryUnavailable: true,
   },
   schedulingHistory: {
     restored: true,
@@ -929,7 +921,6 @@ save("report.json", {
     batchPhases: true,
     clippedIntervals: true,
     coolingBlockers: true,
-    retainedHistoryUnavailable: true,
     contradictorySaveRefused: true,
   },
 });
@@ -1200,86 +1191,6 @@ function verifyCoolingQueue(raw) {
   const refused = parseHostView(unknownSubject);
   assert.equal(refused.ok, false);
   save("unknown-task-subject-refusal.json", { view: unknownSubject, refused });
-}
-
-async function verifyRetainedObservations() {
-  await verifyRetainedObservationBuild(
-    "0dfc48575c54c058c2bcea9e6527842397585a4cc40900836d2818fee8d85f3a",
-    false,
-  );
-  await verifyRetainedObservationBuild(
-    "b6abbf692de2913d2240ec260ec562611a127cdf92d3b5b2c98e5550598117ce",
-    true,
-  );
-}
-
-async function verifyRetainedObservationBuild(bundleId, hasLogistics) {
-  const directory = resolve(
-    `apps/portal/public/bakery-physics/executions/${bundleId}`,
-  );
-  const retained = await import(
-    pathToFileURL(join(directory, "production-engine.mjs")).href
-  );
-  const manifest = JSON.parse(
-    readFileSync(join(directory, "execution.json"), "utf8"),
-  );
-  const retainedRuntime = resolve(
-    `apps/portal/public/bakery-physics/bundles/${manifest.runtime.id}`,
-  );
-  const module = await runtimeModule(retainedRuntime);
-  const retainedCell = defineCell(module, "cold-cell-1", OVEN_CELL);
-  const compiledScenario = value(
-    await compileOvenFinancier(input, retainedCell),
-  );
-  // Pre-Plan-107 retained execution bundles enforce the original 10,000 event cap.
-  const retainedScenario = {
-    ...compiledScenario,
-    limits: {
-      ...compiledScenario.limits,
-      eventCap: Math.min(compiledScenario.limits.eventCap, 10_000),
-    },
-  };
-  const engine = collectingExecutionHost(
-    retained,
-    retained.wasmTransport(module, codec),
-  );
-  const began = await engine.handle({
-    kind: "begin",
-    bundle: manifest.bundle,
-    cells: [retainedCell],
-    identity: {
-      runId: "retained-observations",
-      executionId: "retained-1",
-      hostSession: "retained-host",
-      parent: null,
-    },
-    origin: { kind: "scenario", scenario: retainedScenario },
-  });
-  assert.equal(began.kind, "began", JSON.stringify(began));
-  const drove = await engine.handle({
-    kind: "drive",
-    turns: 16,
-    until: 2_000_000,
-  });
-  assert.equal(drove.kind, "drove");
-  const view = value(parseHostView(drove.view));
-  assert.deepEqual(view.resourceHistory, { kind: "unavailable" });
-  assert.deepEqual(view.storageHistory, { kind: "unavailable" });
-  assert.deepEqual(view.schedulingHistory, { kind: "unavailable" });
-  if (hasLogistics) {
-    assert.equal(view.logistics.kind, "available");
-    assert.equal(view.logistics.version, 2);
-    assert.equal(view.logistics.dependencies, null);
-    assert.ok(view.logistics.tasks.length > 0);
-  } else {
-    assert.deepEqual(view.logistics, { kind: "unavailable" });
-  }
-  assert.ok(view.time > 0);
-  save(`retained-view-${hasLogistics ? "v1" : "absent"}.json`, {
-    bundle: manifest.bundle.id,
-    view,
-  });
-  await engine.handle({ kind: "dispose" });
 }
 
 function isCrossBatchDependency(edge) {

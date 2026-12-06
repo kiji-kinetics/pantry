@@ -5,7 +5,6 @@ import {
   parseStoredId,
   type IdKind,
 } from "./identity.ts";
-import { normalizeQuantity } from "./quantity.ts";
 import { logicalTime, stepCount, tickDuration } from "./time.ts";
 import type { Result } from "./result.ts";
 
@@ -38,7 +37,7 @@ export function nullable<T>(
   return raw === null ? null : parse(raw);
 }
 
-export function integer(raw: unknown): number {
+function integer(raw: unknown): number {
   requireValue(typeof raw === "number" && Number.isSafeInteger(raw));
   return raw;
 }
@@ -107,27 +106,6 @@ export function duration(raw: unknown) {
 
 export function steps(raw: unknown) {
   return value(stepCount(natural(raw)));
-}
-
-export function interval(raw: unknown) {
-  const r = record(raw, ["start", "end"]);
-  const start = time(r.start);
-  const end = time(r.end);
-  requireValue(end > start);
-  return { start, end };
-}
-
-export function quantity(raw: unknown) {
-  const r = record(raw, ["amount", "unit"]);
-  const amount = natural(r.amount);
-  switch (choice(r.unit, "each", "milligram", "microliter")) {
-    case "each":
-      return value(normalizeQuantity({ amount, scale: 0, unit: "each" }));
-    case "milligram":
-      return value(normalizeQuantity({ amount, scale: 3, unit: "gram" }));
-    case "microliter":
-      return value(normalizeQuantity({ amount, scale: 3, unit: "milliliter" }));
-  }
 }
 
 export function kind(raw: unknown): string {
