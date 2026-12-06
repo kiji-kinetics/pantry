@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "name": "maruzen-hmhs-054",
+  "title": "maruzen-hmhs-054 \u2014 SUS304 commercial wall-mounted hand-wash sink",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.5, 1.5, 0.05], "type": "plane", "rgba": [0.28, 0.3, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "hmhs_basin",
+      "target_mass_kg": 7.62,
+      "geoms": [
+        {"name": "hmhs_trap_base_col", "size": [0.023, 0.02], "pos": [0.0, -0.02, 0.02], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_drain_tailpiece_col", "size": [0.0155, 0.1255], "pos": [0.0, 0.1055, 0.031], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_wall_escutcheon_col", "size": [0.0275, 0.0025], "pos": [0.0, 0.2325, 0.031], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_soap_collar_col", "size": [0.0155, 0.02], "pos": [-0.115, 0.172, 0.278], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_faucet_stem_col", "size": [0.024, 0.02], "pos": [0.065, 0.172, 0.275], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_under_skirt_left_col", "size": [0.1, 0.222, 0.0205], "pos": [-0.148, 0.008, 0.064], "quat": [0.996042, -0.0888826, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_under_skirt_right_col", "size": [0.1, 0.222, 0.0205], "pos": [0.148, 0.008, 0.064], "quat": [0.996042, -0.0888826, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_rear_skirt_col", "size": [0.248, 0.007, 0.126], "pos": [0.0, 0.228, 0.126], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_side_skirt_rear_left_col", "size": [0.015, 0.076, 0.034], "pos": [-0.234, 0.155, 0.056], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_side_skirt_rear_right_col", "size": [0.015, 0.076, 0.034], "pos": [0.234, 0.155, 0.056], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_bowl_floor_left_col", "size": [0.075, 0.14, 0.004], "pos": [-0.115, -0.035, 0.074], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_bowl_floor_right_col", "size": [0.075, 0.14, 0.004], "pos": [0.115, -0.035, 0.074], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_bowl_floor_front_col", "size": [0.045, 0.058, 0.004], "pos": [0.0, -0.118, 0.074], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_bowl_floor_rear_col", "size": [0.045, 0.045, 0.004], "pos": [0.0, 0.062, 0.074], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_sump_bottom_col", "size": [0.048, 0.048, 0.005], "pos": [0.0, -0.02, 0.045], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "hmhs_bowl_left_wall_col", "size": [0.03, 0.234, 0.086], "pos": [-0.22, 0.001, 0.169], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_bowl_right_wall_col", "size": [0.03, 0.234, 0.086], "pos": [0.22, 0.001, 0.169], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_bowl_front_wall_col", "size": [0.19, 0.03, 0.086], "pos": [0.0, -0.205, 0.169], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_bowl_rear_wall_col", "size": [0.19, 0.065, 0.086], "pos": [0.0, 0.17, 0.169], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "hmhs_splashback_col", "size": [0.25, 0.015, 0.074], "pos": [0.0, 0.22, 0.326], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "hmhs_bowl_center", "size": [0.008], "pos": [0.0, -0.03, 0.16], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hmhs_drain_outlet_25a", "size": [0.008], "pos": [0.0, 0.235, 0.032], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "hmhs_wall_mount_ref", "size": [0.008], "pos": [0.0, 0.235, 0.0], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "hmhs_faucet_lever",
+          "pos": [0.065, 0.172, 0.276],
+          "target_mass_kg": 0.16,
+          "joints": [
+            {"name": "hmhs_faucet_valve", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 1.5708], "armature": "0.001", "damping": "0.35", "frictionloss": "0.05", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hmhs_faucet_lever_col", "size": [0.056, 0.011, 0.004], "pos": [-0.058, 0.0, 0.0035], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "hmhs_spout_swivel",
+          "pos": [0.065, 0.172, 0.294],
+          "target_mass_kg": 0.48,
+          "joints": [
+            {"name": "hmhs_spout_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.785, 0.785], "armature": "0.002", "damping": "0.55", "frictionloss": "0.08", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hmhs_spout_riser_col", "size": [0.011, 0.0320975], "pos": [0.0, -0.0025, 0.036], "quat": [0.0389734, -0.99924, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hmhs_spout_rear_bend_col", "size": [0.011, 0.0279508], "pos": [0.0, -0.03, 0.0805], "quat": [0.525731, -0.850651, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hmhs_spout_arch_col", "size": [0.011, 0.02], "pos": [0.0, -0.075, 0.093], "quat": [0.707107, -0.707107, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hmhs_spout_front_bend_col", "size": [0.011, 0.0266177], "pos": [0.0, -0.1185, 0.0805], "quat": [0.857209, -0.514969, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hmhs_spout_drop_col", "size": [0.011, 0.0343657], "pos": [0.0, -0.147, 0.034], "quat": [0.997336, -0.0729413, 0.0, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "hmhs_aerator_site", "size": [0.006], "pos": [0.0, -0.152, -0.002], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "hmhs_soap_plunger",
+          "pos": [-0.115, 0.172, 0.324],
+          "target_mass_kg": 0.09,
+          "joints": [
+            {"name": "hmhs_soap_press", "type": "slide", "solreflimit": "0.005", "stiffness": "320", "range": [0.0, 0.022], "springref": "-0.008", "armature": "0.0008", "damping": "5.5", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hmhs_soap_plunger_col", "size": [0.0155, 0.006], "pos": [0.0, 0.0, 0.005], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "hmhs_soap_nozzle_col", "size": [0.005, 0.0329, 0.0103], "pos": [0.0, -0.0406, -0.0016], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "hmhs_soap_nozzle_site", "pos": [0.0, -0.072, -0.008], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "hmhs_drain_strainer",
+          "pos": [0.0, -0.02, 0.068],
+          "target_mass_kg": 0.15,
+          "joints": [
+            {"name": "hmhs_strainer_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.06], "armature": "0.0015", "damping": "3.2", "frictionloss": "1.9", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "hmhs_strainer_col", "size": [0.0265, 0.01], "pos": [0.0, 0.0, -0.006], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_basin_faucet_lever", "hmhs_basin", "hmhs_faucet_lever"],
+    ["exclude_basin_spout_swivel", "hmhs_basin", "hmhs_spout_swivel"],
+    ["exclude_basin_soap_plunger", "hmhs_basin", "hmhs_soap_plunger"],
+    ["exclude_basin_drain_strainer", "hmhs_basin", "hmhs_drain_strainer"],
+    ["exclude_lever_spout", "hmhs_faucet_lever", "hmhs_spout_swivel"],
+    ["exclude_spout_soap", "hmhs_spout_swivel", "hmhs_soap_plunger"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "hmhs_faucet_valve_actuator", "joint": "hmhs_faucet_valve", "ctrlrange": "0 1.5708", "forcerange": "-12 12", "biastype": "affine", "gainprm": "28", "biasprm": "0 -28 -2.2"},
+    {"kind": "general", "name": "hmhs_spout_turn_actuator", "joint": "hmhs_spout_turn", "ctrlrange": "-0.785 0.785", "forcerange": "-15 15", "biastype": "affine", "gainprm": "32", "biasprm": "0 -32 -2.8"},
+    {"kind": "general", "name": "hmhs_soap_press_actuator", "joint": "hmhs_soap_press", "ctrlrange": "0 15", "forcerange": "0 15"},
+    {"kind": "general", "name": "hmhs_strainer_lift_actuator", "joint": "hmhs_strainer_lift", "ctrlrange": "0 0.06", "forcerange": "-35 35", "biastype": "affine", "gainprm": "1200", "biasprm": "0 -1200 -22"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "hmhs_faucet_valve", "name": "hmhs_faucet_valve_pos"},
+    {"kind": "jointpos", "joint": "hmhs_spout_turn", "name": "hmhs_spout_turn_pos"},
+    {"kind": "jointpos", "joint": "hmhs_soap_press", "name": "hmhs_soap_press_pos"},
+    {"kind": "jointpos", "joint": "hmhs_strainer_lift", "name": "hmhs_strainer_lift_pos"},
+    {"kind": "framepos", "objtype": "site", "objname": "hmhs_aerator_site", "reftype": "site", "refname": "hmhs_bowl_center", "name": "hmhs_aerator_rel_bowl"}
+  ]
+}

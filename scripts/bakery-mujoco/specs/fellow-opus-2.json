@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "name": "fellow-opus-2",
+  "title": "fellow-opus-2 lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"timestep": "0.001", "integrator": "implicitfast"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "vessel_receiving_bench", "size": [0.09, 0.09, 0.01], "pos": [0.22, -0.036, 0.01], "type": "box", "group": "2", "rgba": [0.35, 0.39, 0.42, 1.0]},
+    {"name": "bench", "size": [3.0, 3.0, 0.05], "pos": [0.0, 0.0, -0.001], "type": "plane", "group": "2", "rgba": [0.25, 0.29, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "opus_grinder",
+      "target_mass_kg": 1.64,
+      "geoms": [
+        {"name": "opus_foot_fl_col", "size": [0.0095, 0.001], "pos": [-0.046, -0.082, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_foot_fr_col", "size": [0.0095, 0.001], "pos": [0.046, -0.082, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_foot_rl_col", "size": [0.0095, 0.001], "pos": [-0.046, 0.082, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_foot_rr_col", "size": [0.0095, 0.001], "pos": [0.046, 0.082, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_base_plate", "size": [0.065, 0.103, 0.00875], "pos": [0.0, 0.0, 0.01075], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_cup_seat", "size": [0.038, 0.002], "pos": [-0.011, -0.036, 0.018], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_column_col", "size": [0.042, 0.036, 0.113], "pos": [-0.011, 0.056, 0.133], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_column_bridge_col", "size": [0.023, 0.006, 0.0465], "pos": [-0.011, 0.019, 0.1685], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_barrel_bottom_col", "size": [0.0525, 0.018], "pos": [-0.011, -0.036, 0.122], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "opus_barrel_wall_0", "size": [0.0025, 0.014, 0.057], "pos": [0.0402, -0.036, 0.161], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_1", "size": [0.0025, 0.014, 0.057], "pos": [0.0333405, -0.0104, 0.161], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_2", "size": [0.0025, 0.014, 0.057], "pos": [0.0146, 0.0083405, 0.161], "quat": [0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_3", "size": [0.0025, 0.014, 0.057], "pos": [-0.011, 0.0152, 0.161], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_4", "size": [0.0025, 0.014, 0.057], "pos": [-0.0366, 0.0083405, 0.161], "quat": [0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_5", "size": [0.0025, 0.014, 0.057], "pos": [-0.0553405, -0.0104, 0.161], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_6", "size": [0.0025, 0.014, 0.057], "pos": [-0.0622, -0.036, 0.161], "quat": [1.7949e-09, 0.0, 0.0, 1.0], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_7", "size": [0.0025, 0.014, 0.057], "pos": [-0.0553405, -0.0616, 0.161], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_8", "size": [0.0025, 0.014, 0.057], "pos": [-0.0366, -0.0803405, 0.161], "quat": [-0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_9", "size": [0.0025, 0.014, 0.057], "pos": [-0.011, -0.0872, 0.161], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_10", "size": [0.0025, 0.014, 0.057], "pos": [0.0146, -0.0803405, 0.161], "quat": [-0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "opus_barrel_wall_11", "size": [0.0025, 0.014, 0.057], "pos": [0.0333405, -0.0616, 0.161], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.002], "pos": [-0.011, -0.036, 0.02], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "opus_cup_seat_site", "size": [0.039, 0.003], "pos": [-0.011, -0.036, 0.02], "type": "cylinder", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "opus_chute_exit", "size": [0.004], "pos": [-0.011, -0.036, 0.104], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "opus_grind_knob",
+          "pos": [0.043, -0.036, 0.172],
+          "target_mass_kg": 0.032,
+          "joints": [
+            {"name": "opus_knob_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-9.42478, 9.42478], "armature": "0.001", "damping": "0.12", "frictionloss": "0.04", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_grind_knob_col", "size": [0.022, 0.0108], "pos": [0.0112, 0.0, 0.0], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_scale_ring",
+          "pos": [-0.011, -0.036, 0.2185],
+          "target_mass_kg": 0.028,
+          "joints": [
+            {"name": "opus_scale_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-1.5708, 1.5708], "armature": "0.002", "damping": "0.18", "frictionloss": "0.01", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_scale_ring_col", "size": [0.0536, 0.0045], "pos": [0.0, 0.0, 0.0045], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_hopper",
+          "pos": [-0.011, -0.036, 0.228],
+          "target_mass_kg": 0.14,
+          "joints": [
+            {"name": "opus_hopper_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.1], "armature": "0.002", "damping": "2.2", "frictionloss": "1.85", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_hopper_col", "size": [0.054, 0.0162], "pos": [0.0, 0.0, 0.0162], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_hopper_lid",
+          "pos": [-0.011, -0.036, 0.261],
+          "target_mass_kg": 0.055,
+          "joints": [
+            {"name": "opus_lid_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.13], "armature": "0.001", "damping": "1.5", "frictionloss": "0.75", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_hopper_lid_col", "size": [0.054, 0.0045], "pos": [0.0, 0.0, 0.0015], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_burr_carrier",
+          "pos": [-0.011, -0.036, 0.168],
+          "target_mass_kg": 0.115,
+          "joints": [
+            {"name": "opus_carrier_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.08], "armature": "0.002", "damping": "1.8", "frictionloss": "1.55", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_burr_carrier_col", "size": [0.031, 0.014], "pos": [0.0, 0.0, 0.014], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_burr_cone",
+          "pos": [-0.011, -0.036, 0.162],
+          "target_mass_kg": 0.102,
+          "joints": [
+            {"name": "opus_burr_spin", "solreffriction": "0.004", "armature": "0.0012", "damping": "0.0012", "frictionloss": "0.01", "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "opus_burr_cone_proxy", "size": [0.0205, 0.0172], "pos": [0.0, 0.0, 0.0053], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "opus_power_button",
+          "pos": [0.038, -0.1018, 0.011],
+          "target_mass_kg": 0.008,
+          "joints": [
+            {"name": "opus_power_press", "type": "slide", "solreflimit": "0.005", "stiffness": "65", "range": [0.0, 0.0012], "armature": "0.001", "damping": "0.25", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "opus_power_button_col", "size": [0.0056, 0.0008], "pos": [0.0, -0.0004, 0.0], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "opus_catch_cup",
+      "pos": [-0.011, -0.036, 0.02],
+      "target_mass_kg": 0.18,
+      "freejoint": "vessel_free",
+      "geoms": [
+        {"name": "opus_cup_foot", "size": [0.036, 0.002], "pos": [0.0, 0.0, 0.002], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_floor", "size": [0.034, 0.0015], "pos": [0.0, 0.0, 0.018], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_0", "size": [0.002, 0.0095, 0.0315], "pos": [0.036, 0.0, 0.0495], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_1", "size": [0.002, 0.0095, 0.0315], "pos": [0.0311769, 0.018, 0.0495], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_2", "size": [0.002, 0.0095, 0.0315], "pos": [0.018, 0.0311769, 0.0495], "quat": [0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_3", "size": [0.002, 0.0095, 0.0315], "pos": [0.0, 0.036, 0.0495], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_4", "size": [0.002, 0.0095, 0.0315], "pos": [-0.018, 0.0311769, 0.0495], "quat": [0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_5", "size": [0.002, 0.0095, 0.0315], "pos": [-0.0311769, 0.018, 0.0495], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_6", "size": [0.002, 0.0095, 0.0315], "pos": [-0.036, 0.0, 0.0495], "quat": [1.7949e-09, 0.0, 0.0, 1.0], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_7", "size": [0.002, 0.0095, 0.0315], "pos": [-0.0311769, -0.018, 0.0495], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_8", "size": [0.002, 0.0095, 0.0315], "pos": [-0.018, -0.0311769, 0.0495], "quat": [-0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_9", "size": [0.002, 0.0095, 0.0315], "pos": [0.0, -0.036, 0.0495], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_10", "size": [0.002, 0.0095, 0.0315], "pos": [0.018, -0.0311769, 0.0495], "quat": [-0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "opus_cup_wall_11", "size": [0.002, 0.0095, 0.0315], "pos": [0.0311769, -0.018, 0.0495], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "opus_cup_base_site", "size": [0.002], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.031, 0.0015], "pos": [0.0, 0.0, 0.021], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.36, 0.23, 0.14, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-1 -2 3", "dir": "0.259161 0.431934 -0.863868"}
+    }
+  ],
+  "excludes": [
+    ["exclude_grinder_knob", "opus_grinder", "opus_grind_knob"],
+    ["exclude_grinder_scale", "opus_grinder", "opus_scale_ring"],
+    ["exclude_grinder_hopper", "opus_grinder", "opus_hopper"],
+    ["exclude_grinder_lid", "opus_grinder", "opus_hopper_lid"],
+    ["exclude_grinder_carrier", "opus_grinder", "opus_burr_carrier"],
+    ["exclude_grinder_cone", "opus_grinder", "opus_burr_cone"],
+    ["exclude_grinder_button", "opus_grinder", "opus_power_button"],
+    ["exclude_scale_hopper", "opus_scale_ring", "opus_hopper"],
+    ["exclude_scale_lid", "opus_scale_ring", "opus_hopper_lid"],
+    ["exclude_scale_carrier", "opus_scale_ring", "opus_burr_carrier"],
+    ["exclude_hopper_lid", "opus_hopper", "opus_hopper_lid"],
+    ["exclude_hopper_carrier", "opus_hopper", "opus_burr_carrier"],
+    ["exclude_lid_carrier", "opus_hopper_lid", "opus_burr_carrier"],
+    ["exclude_carrier_cone", "opus_burr_carrier", "opus_burr_cone"],
+    ["exclude_knob_scale", "opus_grind_knob", "opus_scale_ring"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "opus_burr_drive", "joint": "opus_burr_spin", "ctrlrange": "0 50", "forcerange": "-3.2 3.2", "biastype": "affine", "gainprm": "1.6", "biasprm": "0 0 -1.6"},
+    {"kind": "general", "name": "opus_knob_control", "joint": "opus_knob_turn", "ctrlrange": "-9.42478 9.42478", "forcerange": "-6 6", "biastype": "affine", "gainprm": "14", "biasprm": "0 -14 -1.4"},
+    {"kind": "general", "name": "opus_scale_control", "joint": "opus_scale_turn", "ctrlrange": "-1.5708 1.5708", "forcerange": "-8 8", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -1.8"},
+    {"kind": "general", "name": "opus_hopper_lift_control", "joint": "opus_hopper_lift", "ctrlrange": "0 0.1", "forcerange": "-25 25", "biastype": "affine", "gainprm": "1200", "biasprm": "0 -1200 -18"},
+    {"kind": "general", "name": "opus_lid_lift_control", "joint": "opus_lid_lift", "ctrlrange": "0 0.13", "forcerange": "-18 18", "biastype": "affine", "gainprm": "900", "biasprm": "0 -900 -12"},
+    {"kind": "general", "name": "opus_carrier_lift_control", "joint": "opus_carrier_lift", "ctrlrange": "0 0.08", "forcerange": "-20 20", "biastype": "affine", "gainprm": "1000", "biasprm": "0 -1000 -14"},
+    {"kind": "general", "name": "opus_power_actuator", "joint": "opus_power_press", "ctrlrange": "0 0.0012", "forcerange": "0 15", "biastype": "affine", "gainprm": "120", "biasprm": "0 -120 -2.5"}
+  ],
+  "sensors": [
+    {"kind": "jointvel", "joint": "opus_burr_spin", "name": "opus_burr_vel"},
+    {"kind": "actuatorfrc", "actuator": "opus_burr_drive", "name": "opus_burr_torque"},
+    {"kind": "jointpos", "joint": "opus_knob_turn", "name": "opus_knob_pos"},
+    {"kind": "jointpos", "joint": "opus_scale_turn", "name": "opus_scale_pos"},
+    {"kind": "jointpos", "joint": "opus_power_press", "name": "opus_button_pos"},
+    {"kind": "touch", "site": "opus_cup_seat_site", "name": "opus_cup_seat_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "opus_cup_base_site", "reftype": "site", "refname": "vessel_socket", "name": "opus_cup_relpos"}
+  ]
+}

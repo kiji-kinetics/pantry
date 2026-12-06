@@ -473,7 +473,7 @@ See the [equipment specification sheet](../../../docs/equipment/maruzen-bps30-12
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_bps30_12b_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_bps30_12b_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_bps30_12b_physics.py
 ```
 """

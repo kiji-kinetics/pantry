@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "name": "star-mjd36m",
+  "title": "star-mjd36m physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.5, 1.5, 0.05], "type": "plane", "group": "2", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "mjd_casing",
+      "target_mass_kg": 3.58,
+      "geoms": [
+        {"name": "mjd_foot_fl_col", "size": [0.015, 0.0035], "pos": [-0.144, -0.152, 0.0035], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mjd_foot_fr_col", "size": [0.015, 0.0035], "pos": [0.144, -0.152, 0.0035], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mjd_foot_rl_col", "size": [0.015, 0.0035], "pos": [-0.144, 0.152, 0.0035], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mjd_foot_rr_col", "size": [0.015, 0.0035], "pos": [0.144, 0.152, 0.0035], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mjd_bottom_pan_col", "size": [0.157, 0.1735, 0.0025], "pos": [0.0, 0.004, 0.0095], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mjd_left_wall_col", "size": [0.004, 0.1775, 0.0455], "pos": [-0.161, 0.0, 0.0525], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mjd_right_wall_col", "size": [0.004, 0.1775, 0.0455], "pos": [0.161, 0.0, 0.0525], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mjd_rear_wall_col", "size": [0.157, 0.005, 0.043], "pos": [0.0, 0.1725, 0.055], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mjd_top_deck_col", "size": [0.165, 0.1775, 0.003], "pos": [0.0, 0.0, 0.101], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "mjd_top_load_deck_site", "size": [0.008], "pos": [0.0, 0.0, 0.104], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mjd_dk_port_site", "size": [0.004], "pos": [-0.085, 0.1755, 0.028], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "mjd_drawer",
+          "pos": [0.0, 0.0, 0.052],
+          "target_mass_kg": 1.69,
+          "joints": [
+            {"name": "mjd_drawer_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.21], "armature": "0.012", "damping": "4.2", "frictionloss": "0.15", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "mjd_drawer_front_col", "size": [0.165, 0.0055, 0.043], "pos": [0.0, -0.1725, -0.0005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_till_floor_col", "size": [0.148, 0.154, 0.0065], "pos": [0.0, -0.008, -0.0305], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_till_divider_col", "size": [0.145, 0.003, 0.03], "pos": [0.0, -0.02, 0.001], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_drawer_left_wall_col", "size": [0.0045, 0.156, 0.032], "pos": [-0.15, -0.006, -0.004], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_drawer_right_wall_col", "size": [0.0045, 0.156, 0.032], "pos": [0.15, -0.006, -0.004], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_drawer_rear_wall_col", "size": [0.148, 0.0045, 0.032], "pos": [0.0, 0.146, -0.004], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_bill_divider_left_col", "size": [0.003, 0.08, 0.028], "pos": [-0.0478, 0.066, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_bill_divider_right_col", "size": [0.003, 0.08, 0.028], "pos": [0.0478, 0.066, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_divider_1_col", "size": [0.003, 0.072, 0.026], "pos": [-0.098, -0.092, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_divider_2_col", "size": [0.003, 0.072, 0.026], "pos": [-0.049, -0.092, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_divider_3_col", "size": [0.003, 0.072, 0.026], "pos": [0.0, -0.092, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_divider_4_col", "size": [0.003, 0.072, 0.026], "pos": [0.049, -0.092, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_divider_5_col", "size": [0.003, 0.072, 0.026], "pos": [0.098, -0.092, -0.005], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "mjd_coin_scoop_ramp_col", "size": [0.148, 0.018, 0.016], "pos": [0.0, -0.148, -0.018], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "mjd_coin_tray_site", "size": [0.006], "pos": [0.0, -0.092, -0.015], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+            {"name": "mjd_bill_tray_site", "size": [0.006], "pos": [0.0, 0.06, -0.015], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ],
+          "children": [
+            {
+              "name": "mjd_bill_clip_1",
+              "pos": [-0.0955, -0.014, 0.021],
+              "target_mass_kg": 0.032,
+              "joints": [
+                {"name": "mjd_clip_1_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "0.45", "range": [0.0, 0.55], "armature": "0.0005", "damping": "0.08", "frictionloss": "0.02", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+              ],
+              "geoms": [
+                {"name": "mjd_clip_1_pivot_col", "size": [0.0042, 0.019], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+                {"name": "mjd_clip_1_col", "size": [0.0185, 0.0495, 0.0045], "pos": [0.0, 0.046, -0.019], "quat": [0.980883, -0.1946, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+              ]
+            },
+            {
+              "name": "mjd_bill_clip_2",
+              "pos": [0.0, -0.014, 0.021],
+              "target_mass_kg": 0.032,
+              "joints": [
+                {"name": "mjd_clip_2_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "0.45", "range": [0.0, 0.55], "armature": "0.0005", "damping": "0.08", "frictionloss": "0.02", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+              ],
+              "geoms": [
+                {"name": "mjd_clip_2_pivot_col", "size": [0.0042, 0.019], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+                {"name": "mjd_clip_2_col", "size": [0.0185, 0.0495, 0.0045], "pos": [0.0, 0.046, -0.019], "quat": [0.980883, -0.1946, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+              ]
+            },
+            {
+              "name": "mjd_bill_clip_3",
+              "pos": [0.0955, -0.014, 0.021],
+              "target_mass_kg": 0.032,
+              "joints": [
+                {"name": "mjd_clip_3_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "0.45", "range": [0.0, 0.55], "armature": "0.0005", "damping": "0.08", "frictionloss": "0.02", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+              ],
+              "geoms": [
+                {"name": "mjd_clip_3_pivot_col", "size": [0.0042, 0.019], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+                {"name": "mjd_clip_3_col", "size": [0.0185, 0.0495, 0.0045], "pos": [0.0, 0.046, -0.019], "quat": [0.980883, -0.1946, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+              ]
+            },
+            {
+              "name": "mjd_key_lock",
+              "pos": [0.098, -0.1755, -0.02],
+              "target_mass_kg": 0.034,
+              "joints": [
+                {"name": "mjd_lock_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-1.5708, 1.5708], "armature": "0.0003", "damping": "0.06", "frictionloss": "0.05", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+              ],
+              "geoms": [
+                {"name": "mjd_key_lock_col", "size": [0.0085, 0.003], "pos": [0.0, 0.001, 0.0], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "0.8 -1.2 1.4", "dir": "-0.33035 0.566315 -0.755087"}
+    }
+  ],
+  "excludes": [
+    ["exclude_casing_drawer", "mjd_casing", "mjd_drawer"],
+    ["exclude_casing_clip_1", "mjd_casing", "mjd_bill_clip_1"],
+    ["exclude_casing_clip_2", "mjd_casing", "mjd_bill_clip_2"],
+    ["exclude_casing_clip_3", "mjd_casing", "mjd_bill_clip_3"],
+    ["exclude_casing_key_lock", "mjd_casing", "mjd_key_lock"],
+    ["exclude_drawer_clip_1", "mjd_drawer", "mjd_bill_clip_1"],
+    ["exclude_drawer_clip_2", "mjd_drawer", "mjd_bill_clip_2"],
+    ["exclude_drawer_clip_3", "mjd_drawer", "mjd_bill_clip_3"],
+    ["exclude_drawer_key_lock", "mjd_drawer", "mjd_key_lock"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "mjd_drawer_actuator", "joint": "mjd_drawer_slide", "ctrlrange": "0 0.21", "forcerange": "-80 80", "biastype": "affine", "gainprm": "180", "biasprm": "0 -180 -10"},
+    {"kind": "general", "name": "mjd_clip_1_actuator", "joint": "mjd_clip_1_hinge", "ctrlrange": "0 0.55", "forcerange": "-6 6", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -0.8"},
+    {"kind": "general", "name": "mjd_clip_2_actuator", "joint": "mjd_clip_2_hinge", "ctrlrange": "0 0.55", "forcerange": "-6 6", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -0.8"},
+    {"kind": "general", "name": "mjd_clip_3_actuator", "joint": "mjd_clip_3_hinge", "ctrlrange": "0 0.55", "forcerange": "-6 6", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -0.8"},
+    {"kind": "general", "name": "mjd_lock_actuator", "joint": "mjd_lock_turn", "ctrlrange": "-1.5708 1.5708", "forcerange": "-5 5", "biastype": "affine", "gainprm": "14", "biasprm": "0 -14 -0.6"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "mjd_drawer_slide", "name": "mjd_drawer_pos"},
+    {"kind": "jointpos", "joint": "mjd_clip_1_hinge", "name": "mjd_clip_1_pos"},
+    {"kind": "jointpos", "joint": "mjd_clip_2_hinge", "name": "mjd_clip_2_pos"},
+    {"kind": "jointpos", "joint": "mjd_clip_3_hinge", "name": "mjd_clip_3_pos"},
+    {"kind": "jointpos", "joint": "mjd_lock_turn", "name": "mjd_lock_pos"}
+  ]
+}

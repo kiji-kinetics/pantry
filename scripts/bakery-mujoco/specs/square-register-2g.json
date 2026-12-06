@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "name": "square-register-2g",
+  "title": "square-register-2g physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.5, 1.5, 0.05], "type": "plane", "group": "2", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "sqreg_base",
+      "target_mass_kg": 1.12,
+      "geoms": [
+        {"name": "sqreg_base_ring_col", "size": [0.078, 0.049, 0.0018], "pos": [0.0, -0.0808, 0.0018], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "sqreg_base_deck_col", "size": [0.087, 0.0572, 0.0067], "pos": [0.0, -0.0808, 0.0103], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "sqreg_pedestal_col", "size": [0.078, 0.026, 0.04], "pos": [0.0, -0.054, 0.052], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "sqreg_card_pad_col", "size": [0.0305, 0.0465, 0.002], "pos": [0.124, 0.07, 0.002], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "sqreg_neck_upper_col", "size": [0.068, 0.018, 0.042], "pos": [0.0, -0.078, 0.118], "quat": [0.970296, 0.241922, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "sqreg_hinge_bar_col", "size": [0.0065, 0.058], "pos": [0.0, -0.0885, 0.15], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]}
+      ],
+      "sites": [
+        {"name": "sqreg_usb_hub_site", "pos": [0.0, -0.032, 0.0074], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "sqreg_card_pad_touch_site", "size": [0.03, 0.046, 0.0012], "pos": [0.124, 0.07, 0.0044], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "sqreg_operator_screen",
+          "pos": [0.0, -0.0973399, 0.15],
+          "target_mass_kg": 0.686,
+          "joints": [
+            {"name": "sqreg_screen_tilt", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.2, 0.35], "armature": "0.008", "damping": "1.8", "frictionloss": "0.25", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "sqreg_operator_screen_col", "size": [0.15875, 0.008, 0.1075], "pos": [0.0, 0.00883608, 0.0129048], "quat": [0.955278, -0.295708, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "sqreg_operator_ui_site", "size": [0.006], "pos": [0.0, 0.006, 0.018], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "sqreg_customer_display",
+          "pos": [0.0, 0.0635, 0.022],
+          "target_mass_kg": 0.55,
+          "joints": [
+            {"name": "sqreg_customer_undock", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.18], "armature": "0.006", "damping": "3.5", "frictionloss": "0.04", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "sqreg_customer_base_col", "size": [0.087, 0.087, 0.0138], "pos": [0.0, 0.0, -0.0078], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "sqreg_customer_nfc_deck_col", "size": [0.082, 0.068, 0.006], "pos": [0.0, 0.016, 0.008], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "sqreg_customer_magstripe_ridge_col", "size": [0.085, 0.0195, 0.008], "pos": [0.0, -0.0675, 0.014], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "sites": [
+            {"name": "sqreg_nfc_tap_site", "size": [0.006], "pos": [0.0, 0.018, 0.0144], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+            {"name": "sqreg_nfc_touch_site", "size": [0.065, 0.055, 0.0035], "pos": [0.0, 0.018, 0.0148], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+            {"name": "sqreg_emv_slot_site", "size": [0.004], "pos": [0.0, 0.086, -0.013], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+            {"name": "sqreg_magstripe_site", "size": [0.004], "pos": [0.0, -0.0735, 0.016], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+          ]
+        },
+        {
+          "name": "sqreg_power_button",
+          "pos": [0.0858, -0.084, 0.0086],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {
+              "name": "sqreg_power_press",
+              "type": "slide",
+              "solreflimit": "0.005",
+              "solreffriction": "0.004",
+              "stiffness": "4",
+              "range": [0.0, 0.002],
+              "armature": "0.0002",
+              "damping": "0.35",
+              "frictionloss": "0.01",
+              "axis": [-1.0, 0.0, 0.0],
+              "limited": "true"
+            }
+          ],
+          "geoms": [
+            {"name": "sqreg_power_button_col", "size": [0.0015, 0.009, 0.0028], "pos": [0.0005, 0.0, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "sqreg_payment_card",
+      "pos": [0.124, 0.07, 0.0044],
+      "target_mass_kg": 0.005,
+      "freejoint": "sqreg_card_free",
+      "geoms": [
+        {"name": "sqreg_card_col", "size": [0.027, 0.0428, 0.0004], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.004], "pos": [0.0, 0.01, 0.0], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "0.8 -1.2 1.4", "dir": "-0.33035 0.566315 -0.755087"}
+    }
+  ],
+  "excludes": [
+    ["exclude_base_operator_screen", "sqreg_base", "sqreg_operator_screen"],
+    ["exclude_base_customer_display", "sqreg_base", "sqreg_customer_display"],
+    ["exclude_base_power_button", "sqreg_base", "sqreg_power_button"],
+    ["exclude_screen_customer_display", "sqreg_operator_screen", "sqreg_customer_display"],
+    ["exclude_screen_power_button", "sqreg_operator_screen", "sqreg_power_button"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "sqreg_screen_tilt_actuator", "joint": "sqreg_screen_tilt", "ctrlrange": "-0.2 0.35", "forcerange": "-18 18", "biastype": "affine", "gainprm": "48", "biasprm": "0 -48 -4.2"},
+    {"kind": "general", "name": "sqreg_customer_undock_actuator", "joint": "sqreg_customer_undock", "ctrlrange": "0 0.18", "forcerange": "-25 25", "biastype": "affine", "gainprm": "55", "biasprm": "0 -55 -6"},
+    {"kind": "general", "name": "sqreg_power_press_actuator", "joint": "sqreg_power_press", "ctrlrange": "0 0.002", "forcerange": "-6 6", "biastype": "affine", "gainprm": "60", "biasprm": "0 -60 -0.8"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "sqreg_screen_tilt", "name": "sqreg_screen_tilt_pos"},
+    {"kind": "jointpos", "joint": "sqreg_customer_undock", "name": "sqreg_customer_undock_pos"},
+    {"kind": "jointpos", "joint": "sqreg_power_press", "name": "sqreg_power_press_pos"},
+    {"kind": "touch", "site": "sqreg_card_pad_touch_site", "name": "sqreg_card_pad_touch"},
+    {"kind": "touch", "site": "sqreg_nfc_touch_site", "name": "sqreg_nfc_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "sqreg_nfc_tap_site", "name": "sqreg_card_to_nfc_sense"}
+  ]
+}

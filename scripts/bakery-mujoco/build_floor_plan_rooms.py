@@ -12,6 +12,9 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_builder_kit import look_at
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = REPO_ROOT / "assets" / "bakery-rooms"
 MODELS_DIR = REPO_ROOT / "apps" / "portal" / "src" / "features" / "production-run" / "models"
@@ -1530,15 +1533,13 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     fill.data.energy = 140.0
     fill.data.size = 4.5
     fill.data.color = hex_rgba(0xE8F3FF)[:3]
-    fill_dir = Vector((0.0, -0.3, 0.8)) - fill.location
-    fill.rotation_euler = fill_dir.to_track_quat("-Z", "Y").to_euler()
+    look_at(fill, (0.0, -0.3, 0.8))
 
     bpy.ops.object.camera_add(location=(6.1, -8.3, 6.7))
     iso_cam = bpy.context.active_object
     iso_cam.name = "CameraIso"
     iso_cam.data.lens = 35
-    direction = Vector((0.0, -0.45, 0.55)) - iso_cam.location
-    iso_cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    look_at(iso_cam, (0.0, -0.45, 0.55))
     scene.camera = iso_cam
 
     scene.render.engine = "CYCLES"

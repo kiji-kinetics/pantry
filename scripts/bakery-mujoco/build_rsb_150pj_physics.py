@@ -89,7 +89,7 @@ def export_blender_meshes_and_xml():
     """Run inside Blender to export body-local OBJ meshes and construct hob.xml, appliance.xml, model.xml, and scene.xml."""
     import bpy
 
-    from build_oven_visuals import export_visual_meshes
+    from blender_mesh_export import export_visual_meshes
 
     source = ASSETS / "rinnai-rsb-150pj.blend"
     parts, poses = prepare_blender_assembly(

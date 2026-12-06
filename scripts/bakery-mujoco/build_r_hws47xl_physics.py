@@ -667,7 +667,7 @@ See the [manufacturer equipment documentation](../../../docs/equipment/hitachi-r
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_r_hws47xl_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_r_hws47xl_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_r_hws47xl_physics.py
 ```
 """

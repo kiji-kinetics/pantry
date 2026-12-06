@@ -12,7 +12,7 @@ import math
 import bmesh
 import bpy
 
-from build_mixer_visuals import mesh_object
+from blender_builder_kit import mesh_object
 
 
 def profile_panel(

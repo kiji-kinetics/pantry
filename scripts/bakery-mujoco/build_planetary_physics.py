@@ -784,7 +784,7 @@ def build(
     profile: list[tuple[float, float]],
 ) -> None:
     import bpy
-    from build_oven_visuals import export_visual_meshes
+    from blender_mesh_export import export_visual_meshes
 
     directory = ASSETS / name
     source = directory / (name + ".blend")

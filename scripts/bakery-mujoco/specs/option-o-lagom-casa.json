@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "name": "option-o-lagom-casa",
+  "title": "option-o-lagom-casa lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"timestep": "0.001", "integrator": "implicitfast"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "vessel_receiving_bench", "size": [0.09, 0.09, 0.019], "pos": [0.22, -0.0545, 0.019], "type": "box", "group": "2", "rgba": [0.35, 0.39, 0.42, 1.0]},
+    {"name": "bench", "size": [3.0, 3.0, 0.05], "pos": [0.0, 0.0, -0.001], "type": "plane", "group": "2", "rgba": [0.25, 0.29, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "casa_grinder",
+      "target_mass_kg": 2.65,
+      "geoms": [
+        {"name": "casa_foot_fl_col", "size": [0.0085, 0.001], "pos": [-0.026, -0.068, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_foot_fr_col", "size": [0.0085, 0.001], "pos": [0.026, -0.068, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_foot_rl_col", "size": [0.0085, 0.001], "pos": [-0.026, 0.036, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_foot_rr_col", "size": [0.0085, 0.001], "pos": [0.026, 0.036, 0.001], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_base_deck", "size": [0.045, 0.091, 0.0177], "pos": [0.0, -0.0165, 0.0197], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_cup_seat", "size": [0.035, 0.002], "pos": [0.0, -0.0545, 0.036], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_pillar_col", "size": [0.015, 0.0493], "pos": [0.0, 0.0455, 0.0868], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_motor_col", "size": [0.025, 0.0762], "pos": [0.0, 0.0312, 0.152], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_dome_col", "size": [0.0185, 0.026], "pos": [0.0, -0.0545, 0.216], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_chamber_bottom_col", "size": [0.042, 0.011], "pos": [0.0, -0.0545, 0.1335], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "casa_chamber_wall_0", "size": [0.0025, 0.011, 0.0515], "pos": [0.0405, -0.0545, 0.174], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_1", "size": [0.0025, 0.011, 0.0515], "pos": [0.035074, -0.03425, 0.174], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_2", "size": [0.0025, 0.011, 0.0515], "pos": [0.02025, -0.019426, 0.174], "quat": [0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_3", "size": [0.0025, 0.011, 0.0515], "pos": [0.0, -0.014, 0.174], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_4", "size": [0.0025, 0.011, 0.0515], "pos": [-0.02025, -0.019426, 0.174], "quat": [0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_5", "size": [0.0025, 0.011, 0.0515], "pos": [-0.035074, -0.03425, 0.174], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_6", "size": [0.0025, 0.011, 0.0515], "pos": [-0.0405, -0.0545, 0.174], "quat": [1.7949e-09, 0.0, 0.0, 1.0], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_7", "size": [0.0025, 0.011, 0.0515], "pos": [-0.035074, -0.07475, 0.174], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_8", "size": [0.0025, 0.011, 0.0515], "pos": [-0.02025, -0.089574, 0.174], "quat": [-0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_9", "size": [0.0025, 0.011, 0.0515], "pos": [0.0, -0.095, 0.174], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_10", "size": [0.0025, 0.011, 0.0515], "pos": [0.02025, -0.089574, 0.174], "quat": [-0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "casa_chamber_wall_11", "size": [0.0025, 0.011, 0.0515], "pos": [0.035074, -0.07475, 0.174], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.002], "pos": [0.0, -0.0545, 0.038], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "casa_cup_seat_site", "size": [0.034, 0.0025], "pos": [0.0, -0.0545, 0.038], "type": "cylinder", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "casa_chute_exit", "size": [0.004], "pos": [0.0, -0.0545, 0.119], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "casa_hopper",
+          "pos": [0.0, -0.0545, 0.2255],
+          "target_mass_kg": 0.26,
+          "joints": [
+            {"name": "casa_hopper_dial", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-6.28319, 6.28319], "armature": "0.003", "damping": "0.18", "frictionloss": "0.02", "limited": "true"},
+            {"name": "casa_hopper_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.1], "armature": "0.003", "damping": "2.5", "frictionloss": "3.4", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "casa_hopper_col", "size": [0.0402, 0.0288], "pos": [0.0, 0.0, 0.0207], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "casa_burr_carrier",
+          "pos": [0.0, -0.0545, 0.176],
+          "target_mass_kg": 0.19,
+          "joints": [
+            {"name": "casa_carrier_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.08], "armature": "0.002", "damping": "2", "frictionloss": "2.5", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "casa_burr_carrier_col", "size": [0.0355, 0.0102], "pos": [0.0, 0.0, 0.0102], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "casa_burr_cone",
+          "pos": [0.0, -0.0545, 0.172],
+          "target_mass_kg": 0.15,
+          "joints": [
+            {"name": "casa_burr_spin", "solreffriction": "0.004", "armature": "0.0004", "damping": "0.0015", "frictionloss": "0.01", "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "casa_burr_cone_proxy", "size": [0.0215, 0.017], "pos": [0.0, 0.0, 0.003], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "casa_clicker",
+          "pos": [0.0, -0.0975, 0.209],
+          "target_mass_kg": 0.022,
+          "joints": [
+            {"name": "casa_clicker_snap", "type": "slide", "solreflimit": "0.005", "stiffness": "240", "range": [0.0, 0.006], "springref": "-0.001", "armature": "0.0005", "damping": "0.03", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "casa_clicker_col", "size": [0.009, 0.005], "pos": [0.0, -0.005, 0.0], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "casa_power_button",
+          "pos": [-0.0442, -0.052, 0.0195],
+          "target_mass_kg": 0.008,
+          "joints": [
+            {"name": "casa_power_press", "type": "slide", "solreflimit": "0.005", "stiffness": "65", "range": [0.0, 0.0012], "armature": "0.001", "damping": "0.25", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "casa_power_button_col", "size": [0.0054, 0.0008], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "casa_dosing_cup",
+      "pos": [0.0, -0.0545, 0.038],
+      "target_mass_kg": 0.22,
+      "freejoint": "vessel_free",
+      "geoms": [
+        {"name": "casa_cup_foot", "size": [0.033, 0.002], "pos": [0.0, 0.0, 0.002], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_floor", "size": [0.031, 0.0015], "pos": [0.0, 0.0, 0.0195], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_0", "size": [0.002, 0.009, 0.0305], "pos": [0.033, 0.0, 0.0505], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_1", "size": [0.002, 0.009, 0.0305], "pos": [0.0285788, 0.0165, 0.0505], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_2", "size": [0.002, 0.009, 0.0305], "pos": [0.0165, 0.0285788, 0.0505], "quat": [0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_3", "size": [0.002, 0.009, 0.0305], "pos": [0.0, 0.033, 0.0505], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_4", "size": [0.002, 0.009, 0.0305], "pos": [-0.0165, 0.0285788, 0.0505], "quat": [0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_5", "size": [0.002, 0.009, 0.0305], "pos": [-0.0285788, 0.0165, 0.0505], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_6", "size": [0.002, 0.009, 0.0305], "pos": [-0.033, 0.0, 0.0505], "quat": [1.7949e-09, 0.0, 0.0, 1.0], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_7", "size": [0.002, 0.009, 0.0305], "pos": [-0.0285788, -0.0165, 0.0505], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_8", "size": [0.002, 0.009, 0.0305], "pos": [-0.0165, -0.0285788, 0.0505], "quat": [-0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_9", "size": [0.002, 0.009, 0.0305], "pos": [0.0, -0.033, 0.0505], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_10", "size": [0.002, 0.009, 0.0305], "pos": [0.0165, -0.0285788, 0.0505], "quat": [-0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "casa_cup_wall_11", "size": [0.002, 0.009, 0.0305], "pos": [0.0285788, -0.0165, 0.0505], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "casa_cup_base_site", "size": [0.002], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.028, 0.0015], "pos": [0.0, 0.0, 0.022], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.36, 0.23, 0.14, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-1 -2 3", "dir": "0.259161 0.431934 -0.863868"}
+    }
+  ],
+  "excludes": [
+    ["exclude_grinder_hopper", "casa_grinder", "casa_hopper"],
+    ["exclude_grinder_carrier", "casa_grinder", "casa_burr_carrier"],
+    ["exclude_grinder_cone", "casa_grinder", "casa_burr_cone"],
+    ["exclude_grinder_clicker", "casa_grinder", "casa_clicker"],
+    ["exclude_grinder_button", "casa_grinder", "casa_power_button"],
+    ["exclude_hopper_carrier", "casa_hopper", "casa_burr_carrier"],
+    ["exclude_hopper_clicker", "casa_hopper", "casa_clicker"],
+    ["exclude_carrier_cone", "casa_burr_carrier", "casa_burr_cone"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "casa_burr_drive", "joint": "casa_burr_spin", "ctrlrange": "0 30", "forcerange": "-3.5 3.5", "biastype": "affine", "gainprm": "1.8", "biasprm": "0 0 -1.8"},
+    {"kind": "general", "name": "casa_hopper_dial_control", "joint": "casa_hopper_dial", "ctrlrange": "-6.28319 6.28319", "forcerange": "-8 8", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -1.8"},
+    {"kind": "general", "name": "casa_hopper_lift_control", "joint": "casa_hopper_lift", "ctrlrange": "0 0.1", "forcerange": "-25 25", "biastype": "affine", "gainprm": "1200", "biasprm": "0 -1200 -18"},
+    {"kind": "general", "name": "casa_carrier_lift_control", "joint": "casa_carrier_lift", "ctrlrange": "0 0.08", "forcerange": "-20 20", "biastype": "affine", "gainprm": "1000", "biasprm": "0 -1000 -14"},
+    {"kind": "general", "name": "casa_clicker_actuator", "joint": "casa_clicker_snap", "ctrlrange": "0 0.006", "forcerange": "0 35", "biastype": "affine", "gainprm": "1800", "biasprm": "0 -1800 -8"},
+    {"kind": "general", "name": "casa_power_actuator", "joint": "casa_power_press", "ctrlrange": "0 0.0012", "forcerange": "0 15", "biastype": "affine", "gainprm": "120", "biasprm": "0 -120 -2.5"}
+  ],
+  "sensors": [
+    {"kind": "jointvel", "joint": "casa_burr_spin", "name": "casa_burr_vel"},
+    {"kind": "actuatorfrc", "actuator": "casa_burr_drive", "name": "casa_burr_torque"},
+    {"kind": "jointpos", "joint": "casa_hopper_dial", "name": "casa_dial_pos"},
+    {"kind": "jointpos", "joint": "casa_clicker_snap", "name": "casa_clicker_pos"},
+    {"kind": "jointvel", "joint": "casa_clicker_snap", "name": "casa_clicker_vel"},
+    {"kind": "jointpos", "joint": "casa_power_press", "name": "casa_button_pos"},
+    {"kind": "touch", "site": "casa_cup_seat_site", "name": "casa_cup_seat_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "casa_cup_base_site", "reftype": "site", "refname": "vessel_socket", "name": "casa_cup_relpos"}
+  ]
+}

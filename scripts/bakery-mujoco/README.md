@@ -78,8 +78,8 @@ It saves seven deliberately faulty Quiet One copies and checks the corrected mod
 Boundary-edge counts are advisory because sheet parts and decals can remain open.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/inspect_mesh_quality.py -- --output output/acceptance/plan-60A/fresh-polish --baseline-ref HEAD
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/inspect_quiet_one.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/inspect_mesh_quality.py -- --output output/acceptance/plan-60A/fresh-polish --baseline-ref HEAD
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/inspect_quiet_one.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/inspect_appliance_motion.py output/acceptance/plan-60A/fresh-moving-frames
 ```
 

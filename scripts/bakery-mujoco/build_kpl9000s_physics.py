@@ -757,7 +757,7 @@ Articulated Blender 5.2 + MuJoCo 4.0 Filament PBR visual, mechanical, planetary-
 ## Regenerating & Verifying
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_kpl9000s_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_kpl9000s_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_kpl9000s_physics.py
 ```
 """

@@ -90,7 +90,7 @@ def export_blender_meshes_and_xml():
     import bpy
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from build_oven_visuals import export_visual_meshes
+    from blender_mesh_export import export_visual_meshes
 
     source = ASSETS / "option-o-lagom-casa.blend"
     bpy.ops.wm.open_mainfile(filepath=str(source))
