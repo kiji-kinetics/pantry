@@ -83,12 +83,17 @@
   /* The end clears the console's tools: search, appearance, Ask, account. */
   padding-inline: var(--workflow-canvas-start) 264px;
 }
+/* In drawer mode the shell's sidebar button stands over the top left of the
+   Simulator, so each top bar starts after it. */
+.portal-shell-workspace[data-sidebar-mode="drawer"] .workflow-simulator {
+  --workflow-header-start: 56px;
+}
 .portal-shell-workspace[data-sidebar-mode="drawer"]
   .workflow-simulator
   :is(.workflow-topbar, .production-topbar) {
   margin-inline-start: 0;
   max-width: none;
-  padding-inline: 56px var(--workflow-header-clearance);
+  padding-inline: var(--workflow-header-start) var(--workflow-header-clearance);
 }
 :is(.workflow-topbar-row, .production-topbar-row) {
   flex: 1 1 auto;

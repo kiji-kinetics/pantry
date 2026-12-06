@@ -441,6 +441,13 @@
   > header.factory-toolbar {
   padding-inline-start: var(--workflow-canvas-start);
 }
+/* In drawer mode the shell's sidebar button stands at the top left. The way
+   back starts after it, where the floor has its "All recipes" button. */
+.portal-shell-workspace[data-sidebar-mode="drawer"]
+  .persistent-production
+  > header.factory-toolbar {
+  padding-inline-start: calc(var(--workflow-header-start) + 14px);
+}
 .workflow-simulator:has(.persistent-production)
   > :is(.workflow-canvas-menu, .workflow-canvas-console) {
   inset-block-start: 0;
