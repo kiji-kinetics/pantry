@@ -294,8 +294,10 @@ async function bakePlanJourney(): Promise<void> {
   expect(await alarmOf(bakePlanActor)).toBeNull();
 
   // The maple dough is made the day before: the admin sets a decide-by time
-  // 2 hours and 3 minutes from now, on the day before the sale date. The
-  // save arms the card 2 hours before it.
+  // 2 hours and 3 minutes from now, on the day before the sale date. From
+  // 21:57 in Tokyo that time is after midnight, on the sale date itself, and
+  // the plan, the card and the agent name that date. The save arms the card
+  // 2 hours before it.
   const deadline =
     Math.ceil((Date.now() + 2 * HOUR_MS + 3 * 60_000) / 60_000) * 60_000;
   const deadlineLocal = shopLocalTime(TIME_ZONE, deadline);
@@ -436,7 +438,7 @@ async function bakePlanJourney(): Promise<void> {
   expect(deadlineRow).toMatchObject({
     levelPieces: 24,
     state: { kind: "sold_out", lastAt: "12:50", days: 3, of: 4 },
-    decideBy: { date: today, time: deadlineClock, passed: false },
+    decideBy: { date: deadlineLocal.date, time: deadlineClock, passed: false },
     suggestion: {
       kind: "level",
       fromPieces: 24,
@@ -570,7 +572,7 @@ async function bakePlanJourney(): Promise<void> {
   const card = cards()[0];
   expect(card?.text).toBe(
     [
-      `Decide by ${deadlineClock} on ${today} for the bake plan of ${tomorrow}.`,
+      `Decide by ${deadlineClock} on ${deadlineLocal.date} for the bake plan of ${tomorrow}.`,
       `${products.deadline.title}: ${deadlineRow.suggestion?.reasonText ?? ""}`,
       "Accept or keep each one on the Bakes page, or ask Sous Chef in this thread.",
     ].join("\n"),
