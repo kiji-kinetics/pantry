@@ -26,7 +26,9 @@ this Mac needs downloads before that build. Step 12 is done on the same
 branch ([step 12](evidence/refactor-18/step-12.md)): a refused change on a
 busy cell keeps its segment number, the station cells share one grinder
 module, the robot cell has one `Stage`, every checkpoint has one rule for its
-segment number, and the appliance lab has one hand. The
+segment number, and the appliance lab has one hand. Part 1 of step 13 is
+done on the same branch ([step 13](evidence/refactor-18/step-13.md)): the
+gantry phase is typed, and its checkpoint is an envelope. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -375,31 +377,31 @@ The estimates come from the size of the code. They are not measured. The sum is
 about 80 days. Steps 1 and 2 took about one day each, against estimates of 2 days
 and 6 to 7 days, so read each estimate as an upper limit.
 
-| Phase | Step | Scope                                                              | Closes                  | Estimate  | Waits for   | Status   |
-| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | --------- | ----------- | -------- |
-| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days    | D2          | Done     |
-| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days  | D3          | Done     |
-| 2     | 3    | One host session                                                   | F3                      | 2–3 days  | —           | Done     |
-| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done     |
-| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done     |
-| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Done     |
-| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Done     |
-| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done     |
-| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done     |
-| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done     |
-| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done     |
-| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Done     |
-| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Done     |
-| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Proposed |
-| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done     |
-| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done     |
-| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Done     |
-| 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done     |
-| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Done     |
-| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Done     |
-| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Done     |
-| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Done     |
-| 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done     |
+| Phase | Step | Scope                                                              | Closes                  | Estimate  | Waits for   | Status  |
+| ----- | ---- | ------------------------------------------------------------------ | ----------------------- | --------- | ----------- | ------- |
+| 1     | 1    | Three small repairs                                                | F2, F14, F5             | 2 days    | D2          | Done    |
+| 2     | 2    | One cell phase                                                     | F1, F5 (rest)           | 6–7 days  | D3          | Done    |
+| 2     | 3    | One host session                                                   | F3                      | 2–3 days  | —           | Done    |
+| 2     | 4    | An exit for a failed recovery                                      | F4                      | 1 day     | D1          | Done    |
+| 3     | 5A   | A worker that ends with its job, and one owner of the active job   | F21                     | 2 days    | —           | Done    |
+| 3     | 5B   | One run job for the browser production run                         | F12                     | 3 days    | Step 5A     | Done    |
+| 3     | 6    | The production session as activity and review                      | F13                     | 5–6 days  | —           | Done    |
+| 3     | 7    | One run session on the run page, with a refusal for the agent      | F19, F22, F23           | 5 days    | Step 3      | Done    |
+| 3     | 8    | One recipe run for every recipe view                               | F20, F25                | 4 days    | —           | Done    |
+| 3     | 9    | One scene lifecycle                                                | F15, F24, F35, F45      | 5–7 days  | Step 1      | Done    |
+| 3     | 10   | One view state, undo as data, the agent executor in its own module | F16, F17, F18, F43, F48 | 7–9 days  | Steps 6, 22 | Done    |
+| 4     | 11   | Rust, release 1: typed phases and removals                         | F7, F10, F11, F46, F47  | 3–4 days  | —           | Done    |
+| 4     | 12   | Rust, release 2: the cell lifecycle and one station shell          | F6, F9, F38, F39        | 6–7 days  | Step 11     | Done    |
+| 4     | 13   | Rust: the gantry on the shared control code                        | F8, F37                 | 3 days    | Step 12     | Started |
+| 5     | 14   | Split the `schedule.ts` barrel                                     | F34                     | 1–2 days  | Step 22     | Done    |
+| 5     | 15   | The vitrine demand out of the engine package                       | F27                     | —         | —           | Done    |
+| 5     | 16   | One playback kernel for the recipe models                          | F26, F41, F42           | 4–5 days  | D5          | Done    |
+| 5     | 17   | One scenario builder module                                        | F42                     | 3 days    | —           | Done    |
+| 5     | 18   | The appliance chain, the workcell type and the staffing mode       | F28, F29, F30           | 3–4 days  | —           | Done    |
+| 5     | 19   | A saved-run module on the server                                   | F31, F44                | 3 days    | D4, D7      | Done    |
+| 5     | 20   | A surface effect machine and one tool factory                      | F32                     | 2–3 days  | —           | Done    |
+| 5     | 21   | One contract for the host protocol and the cell definition         | F40                     | 4 days    | Step 3      | Done    |
+| 3     | 22   | The floor shift on the engine                                      | F33 (floor), F27, F17   | 9–14 days | —           | Done    |
 
 ### Step 1 — Three small repairs (F2, F14, F5)
 
@@ -805,6 +807,14 @@ share the release of step 12.
 
 Done when: the gantry bake journey passes with new recordings, and a restore in
 the middle of a phase continues in that phase.
+
+As built for 13, part 1 (2026-12-06, [evidence](evidence/refactor-18/step-13.md)):
+the gantry phase is a plan index with a typed task, the oven receipt fires in
+the bake phase and not on a label, the checkpoint is an envelope, a restore
+checks that its fields agree, and a failed advance rolls back. The
+`gantry-cell` journey exports a load inside a phase and proves that the
+restored load equals the load with no export; its samples are equal before
+and after part 1.
 
 ### Step 14 — Split the `schedule.ts` barrel (F34)
 

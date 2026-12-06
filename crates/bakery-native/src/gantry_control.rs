@@ -121,9 +121,27 @@ impl GantrySetup {
     }
 }
 
+/// The task that a phase of the plan serves. `label` is its name on the wire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PhaseTask {
+    LoadOven,
+    BakeCycle,
+    UnloadToRack,
+}
+
+impl PhaseTask {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::LoadOven => "load-oven",
+            Self::BakeCycle => "bake-cycle",
+            Self::UnloadToRack => "unload-to-rack",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Phase {
-    pub task_name: &'static str,
+    pub task: PhaseTask,
     pub label: String,
     pub duration_s: f64,
     pub rail_x0: f64,
@@ -300,7 +318,7 @@ impl<'a> Builder<'a> {
     #[allow(clippy::too_many_arguments)]
     fn stroke(
         &mut self,
-        task_name: &'static str,
+        task: PhaseTask,
         label: String,
         duration_s: f64,
         rx: f64,
@@ -313,7 +331,7 @@ impl<'a> Builder<'a> {
         active_tray: usize,
     ) -> Result<(Phase, [f64; 6])> {
         self.stroke_clamp(
-            task_name,
+            task,
             label,
             duration_s,
             rx,
@@ -331,7 +349,7 @@ impl<'a> Builder<'a> {
     #[allow(clippy::too_many_arguments)]
     fn stroke_clamp(
         &mut self,
-        task_name: &'static str,
+        task: PhaseTask,
         label: String,
         duration_s: f64,
         rx: f64,
@@ -348,7 +366,7 @@ impl<'a> Builder<'a> {
         let q_end = *knots.last().unwrap();
         Ok((
             Phase {
-                task_name,
+                task,
                 label,
                 duration_s,
                 rail_x0: rx,
@@ -370,7 +388,7 @@ impl<'a> Builder<'a> {
 
     #[allow(clippy::too_many_arguments)]
     fn hold(
-        task_name: &'static str,
+        task: PhaseTask,
         label: String,
         duration_s: f64,
         rx: f64,
@@ -383,7 +401,7 @@ impl<'a> Builder<'a> {
         active_tray: usize,
     ) -> Phase {
         Phase {
-            task_name,
+            task,
             label,
             duration_s,
             rail_x0: rx,
@@ -403,7 +421,7 @@ impl<'a> Builder<'a> {
 
     #[allow(clippy::too_many_arguments)]
     fn joint_move(
-        task_name: &'static str,
+        task: PhaseTask,
         label: String,
         duration_s: f64,
         rx0: f64,
@@ -419,7 +437,7 @@ impl<'a> Builder<'a> {
         stage_prep_tray: Option<usize>,
     ) -> Phase {
         Phase {
-            task_name,
+            task,
             label,
             duration_s,
             rail_x0: rx0,
@@ -440,7 +458,7 @@ impl<'a> Builder<'a> {
     #[allow(clippy::too_many_arguments)]
     fn pick_at_station(
         &mut self,
-        task_name: &'static str,
+        task: PhaseTask,
         prefix: &str,
         rx: f64,
         tray_pos: [f64; 3],
@@ -472,7 +490,7 @@ impl<'a> Builder<'a> {
         let mut phases = Vec::new();
         let mut q = q_from_transit;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Descend to Fork Entry"),
             1.4,
             rx,
@@ -487,7 +505,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Insert Forks Under Tray"),
             1.6,
             rx,
@@ -502,7 +520,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke_clamp(
-            task_name,
+            task,
             format!("{prefix}: Seat Forks on Tray Deck"),
             0.6,
             rx,
@@ -518,7 +536,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         phases.push(Self::hold(
-            task_name,
+            task,
             format!("{prefix}: Clamp Tray Rim"),
             0.75,
             rx,
@@ -531,7 +549,7 @@ impl<'a> Builder<'a> {
             active_tray,
         ));
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Lift Tray Off Ledges"),
             0.8,
             rx,
@@ -547,7 +565,7 @@ impl<'a> Builder<'a> {
         q = qn;
         if has_overhead_roof {
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Extract Tray Level"),
                 1.7,
                 rx,
@@ -562,7 +580,7 @@ impl<'a> Builder<'a> {
             phases.push(ph);
             q = qn;
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Raise to Transit Height"),
                 1.4,
                 rx,
@@ -579,7 +597,7 @@ impl<'a> Builder<'a> {
         } else {
             let p_hi_over = [tray_pos[0], y_grasp, TRANSIT_Z_M];
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Lift Clear to Transit Height"),
                 1.5,
                 rx,
@@ -594,7 +612,7 @@ impl<'a> Builder<'a> {
             phases.push(ph);
             q = qn;
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Center for Rail Transit"),
                 0.8,
                 rx,
@@ -615,7 +633,7 @@ impl<'a> Builder<'a> {
     #[allow(clippy::too_many_arguments)]
     fn place_at_station(
         &mut self,
-        task_name: &'static str,
+        task: PhaseTask,
         prefix: &str,
         rx: f64,
         tray_pos: [f64; 3],
@@ -643,7 +661,7 @@ impl<'a> Builder<'a> {
         let mut q = q_from_transit;
         if dist3(p_pre_hi, p_transit) > 1e-3 {
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Align Over Slot"),
                 0.8,
                 rx,
@@ -659,7 +677,7 @@ impl<'a> Builder<'a> {
             q = qn;
         }
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Lower Tray to Mouth"),
             1.4,
             rx,
@@ -674,7 +692,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Slide Tray Onto Rails"),
             1.8,
             rx,
@@ -689,7 +707,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Settle Tray on Ledges"),
             0.8,
             rx,
@@ -704,7 +722,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         phases.push(Self::hold(
-            task_name,
+            task,
             format!("{prefix}: Open Rim Clamp"),
             0.65,
             rx,
@@ -717,7 +735,7 @@ impl<'a> Builder<'a> {
             active_tray,
         ));
         let (ph, qn) = self.stroke_clamp(
-            task_name,
+            task,
             format!("{prefix}: Drop Forks Clear"),
             0.6,
             rx,
@@ -733,7 +751,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Retract Forks Out"),
             1.5,
             rx,
@@ -748,7 +766,7 @@ impl<'a> Builder<'a> {
         phases.push(ph);
         q = qn;
         let (ph, qn) = self.stroke(
-            task_name,
+            task,
             format!("{prefix}: Clear Above Door Zone"),
             1.2,
             rx,
@@ -764,7 +782,7 @@ impl<'a> Builder<'a> {
         q = qn;
         if dist3(p_transit, p_pre_hi) > 1e-3 {
             let (ph, qn) = self.stroke(
-                task_name,
+                task,
                 format!("{prefix}: Return to Transit Pose"),
                 0.8,
                 rx,
@@ -810,7 +828,7 @@ pub fn build_plan(
     if matches!(mode, Mode::LoadOven | Mode::FullBakeCycle) {
         let first_tray = assignments[0].tray_index;
         phases.push(Builder::joint_move(
-            "load-oven",
+            PhaseTask::LoadOven,
             "Prep: Tilt Shoulder Clear of Rail".into(),
             0.7,
             rx_prep,
@@ -826,7 +844,7 @@ pub fn build_plan(
             None,
         ));
         phases.push(Builder::joint_move(
-            "load-oven",
+            PhaseTask::LoadOven,
             "Prep: Unfold to Level Carry Pose".into(),
             1.4,
             rx_prep,
@@ -851,7 +869,12 @@ pub fn build_plan(
                 "Prep".to_owned()
             };
             let oven_prefix = if multi {
-                format!("Oven Rail #{} [Tray {}/{}]", a.oven_rail, idx + 1, total_trays)
+                format!(
+                    "Oven Rail #{} [Tray {}/{}]",
+                    a.oven_rail,
+                    idx + 1,
+                    total_trays
+                )
             } else {
                 "Oven".to_owned()
             };
@@ -861,7 +884,7 @@ pub fn build_plan(
                 DOOR_OPEN_DEG
             };
             let (pick_prep, q_after_pick) = b.pick_at_station(
-                "load-oven",
+                PhaseTask::LoadOven,
                 &prep_prefix,
                 rx_prep,
                 setup.prep_tray_pos,
@@ -886,7 +909,7 @@ pub fn build_plan(
                 "Overhead Rail: Prep -> Oven (Open Door)".to_owned()
             };
             phases.push(Builder::joint_move(
-                "load-oven",
+                PhaseTask::LoadOven,
                 glide_label,
                 glide_dur,
                 rx_prep,
@@ -903,7 +926,7 @@ pub fn build_plan(
             ));
 
             let (place_oven, q_after_place) = b.place_at_station(
-                "load-oven",
+                PhaseTask::LoadOven,
                 &oven_prefix,
                 rx_oven,
                 setup.oven_rail_pos(a.oven_rail),
@@ -919,7 +942,7 @@ pub fn build_plan(
             if let Some(next_a) = assignments.get(idx + 1) {
                 let return_dur = ((rx_oven - rx_prep).abs() / 0.55).max(1.9);
                 phases.push(Builder::joint_move(
-                    "load-oven",
+                    PhaseTask::LoadOven,
                     format!(
                         "Overhead Rail: Oven -> Prep (Stage Tray {}/{})",
                         idx + 2,
@@ -944,7 +967,7 @@ pub fn build_plan(
 
         let last_tray = assignments.last().unwrap().tray_index;
         phases.push(Builder::hold(
-            "load-oven",
+            PhaseTask::LoadOven,
             "Oven: Close Door & Start Convection".into(),
             1.4,
             rx_oven,
@@ -957,7 +980,7 @@ pub fn build_plan(
             last_tray,
         ));
         phases.push(Builder::joint_move(
-            "load-oven",
+            PhaseTask::LoadOven,
             "Oven: Fold Elbow Below Rail".into(),
             1.2,
             rx_oven,
@@ -973,7 +996,7 @@ pub fn build_plan(
             None,
         ));
         phases.push(Builder::joint_move(
-            "load-oven",
+            PhaseTask::LoadOven,
             "Oven: Stow Flat Under Ceiling Rail".into(),
             0.7,
             rx_oven,
@@ -1000,7 +1023,7 @@ pub fn build_plan(
             "Oven: Baking Croissants (Convection Active)".to_owned()
         };
         phases.push(Builder::hold(
-            "bake-cycle",
+            PhaseTask::BakeCycle,
             bake_label,
             BAKE_DWELL_S,
             rx_oven,
@@ -1021,7 +1044,7 @@ pub fn build_plan(
         let first_unload = unload_order[0].tray_index;
 
         phases.push(Builder::joint_move(
-            "unload-to-rack",
+            PhaseTask::UnloadToRack,
             "Oven: Stop Fan, Open Door & Tilt Arm".into(),
             1.4,
             rx_oven,
@@ -1037,7 +1060,7 @@ pub fn build_plan(
             None,
         ));
         phases.push(Builder::joint_move(
-            "unload-to-rack",
+            PhaseTask::UnloadToRack,
             "Oven: Unfold Above Open Oven Mouth".into(),
             1.3,
             rx_oven,
@@ -1079,7 +1102,7 @@ pub fn build_plan(
             };
 
             let (pick_oven, q_after_pick) = b.pick_at_station(
-                "unload-to-rack",
+                PhaseTask::UnloadToRack,
                 &oven_prefix,
                 rx_oven,
                 setup.oven_rail_pos(a.oven_rail),
@@ -1109,7 +1132,7 @@ pub fn build_plan(
                 "Overhead Rail: Oven -> Cooling Rack (Close Door)".to_owned()
             };
             phases.push(Builder::joint_move(
-                "unload-to-rack",
+                PhaseTask::UnloadToRack,
                 glide_label,
                 glide_dur,
                 rx_oven,
@@ -1126,7 +1149,7 @@ pub fn build_plan(
             ));
 
             let (place_rack, q_after_place) = b.place_at_station(
-                "unload-to-rack",
+                PhaseTask::UnloadToRack,
                 &rack_prefix,
                 rx_rack,
                 setup.cooling_slot_pos(a.rack_slot),
@@ -1142,7 +1165,7 @@ pub fn build_plan(
             if let Some(next_a) = unload_order.get(idx + 1) {
                 let return_dur = ((rx_rack - rx_oven).abs() / 0.55).max(1.8);
                 phases.push(Builder::joint_move(
-                    "unload-to-rack",
+                    PhaseTask::UnloadToRack,
                     format!(
                         "Overhead Rail: Rack -> Oven Rail #{} (Unload {}/{})",
                         next_a.oven_rail,
@@ -1168,7 +1191,7 @@ pub fn build_plan(
 
         let last_tray = unload_order.last().unwrap().tray_index;
         phases.push(Builder::joint_move(
-            "unload-to-rack",
+            PhaseTask::UnloadToRack,
             "Rack: Fold Elbow Clear Below Rail".into(),
             1.2,
             rx_rack,
@@ -1184,7 +1207,7 @@ pub fn build_plan(
             None,
         ));
         phases.push(Builder::joint_move(
-            "unload-to-rack",
+            PhaseTask::UnloadToRack,
             "Rack: Stow Flat Under Ceiling Rail".into(),
             0.7,
             rx_rack,
@@ -1243,7 +1266,9 @@ pub fn build_plan(
 
 pub struct PlanSample<'a> {
     pub control: GantryControl,
-    pub task_name: &'static str,
+    /// The index of the phase in `Plan::phases`; after the plan, the last.
+    pub phase: usize,
+    pub task: PhaseTask,
     pub label: &'a str,
     pub require_door_open: bool,
     pub is_transit_to_oven: bool,
@@ -1254,7 +1279,7 @@ pub struct PlanSample<'a> {
 
 pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSample<'a> {
     let mut acc = 0.0;
-    for ph in &plan.phases {
+    for (phase, ph) in plan.phases.iter().enumerate() {
         if elapsed_s < acc + ph.duration_s {
             let dur = ph.duration_s.max(1e-6);
             let local_t = elapsed_s - acc;
@@ -1309,7 +1334,8 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
                     damper_rad: ph.damper_deg.to_radians(),
                     carrying: planned_clamp_m < 0.0 && clamp_m < 0.0,
                 },
-                task_name: ph.task_name,
+                phase,
+                task: ph.task,
                 label: &ph.label,
                 require_door_open: ph.require_door_open,
                 is_transit_to_oven: ph.is_transit_to_oven,
@@ -1339,7 +1365,8 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
             damper_rad: last.damper_deg.to_radians(),
             carrying: false,
         },
-        task_name: last.task_name,
+        phase: plan.phases.len() - 1,
+        task: last.task,
         label: &last.label,
         require_door_open: false,
         is_transit_to_oven: false,

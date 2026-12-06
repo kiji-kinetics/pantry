@@ -86,10 +86,14 @@ function receipts(outcome) {
   const rack = measurements.rackReceipts ?? [];
   for (const receipt of [...oven, ...rack])
     assert.ok(receipt.passed, JSON.stringify(receipt));
+  const all = [...oven, ...rack];
   return {
     oven: oven.length,
     rack: rack.length,
     elapsedS: measurements.elapsedS,
+    maxTrayTiltDeg: measurements.maxTrayTiltDeg,
+    maxReceiptPosErrMm: Math.max(...all.map((receipt) => receipt.posErrMm)),
+    maxReceiptTiltDeg: Math.max(...all.map((receipt) => receipt.maxTiltDeg)),
   };
 }
 
@@ -192,19 +196,31 @@ for (const run of runs) {
   console.log(`gantry: ${run.name} ${JSON.stringify(results.at(-1).outcome)}`);
 }
 
-// A load is exported, its engine process ends, and a new process restores the
-// checkpoint and completes the load.
+// A load is exported in the middle of a phase, its engine process ends, and a
+// new process restores the checkpoint and completes the load. The restored
+// load continues in the same phase, and its segments are those of the same
+// load with no export.
 const loadOven = {
   mount: "option-a1",
   mode: "load-oven",
   fault: "none",
   trayCount: 1,
 };
+const EXPORT_AFTER = 80;
+const phaseOf = (reply) => reply.segment.samples.at(-1).control.phase;
+const reference = open("restore-reference");
+await start(reference, loadOven, "attempt-restore");
+for (let advance = 0; advance < EXPORT_AFTER; advance += 1)
+  await gantry(reference, { op: "advance", steps: STEPS });
+const uninterrupted = await finish(reference);
+await reference.close();
 const first = open("restore-before");
 await start(first, loadOven, "attempt-restore");
-for (let advance = 0; advance < 80; advance += 1) {
+let exportedPhase;
+for (let advance = 0; advance < EXPORT_AFTER; advance += 1) {
   const reply = await gantry(first, { op: "advance", steps: STEPS });
   assert.equal(reply.outcome, null, "The load ended before its export");
+  exportedPhase = phaseOf(reply);
 }
 const exported = await gantry(first, { op: "export" });
 assert.equal(exported.kind, "exported", JSON.stringify(exported).slice(0, 400));
@@ -225,6 +241,9 @@ assert.notEqual(
   null,
   "The restored cell lost its operation",
 );
+const observed = await gantry(second, { op: "observe" });
+assert.equal(observed.kind, "observed", JSON.stringify(observed).slice(0, 400));
+assert.equal(observed.sample.control.phase, exportedPhase);
 const resumed = await finish(second);
 await second.close();
 assert.equal(
@@ -232,9 +251,15 @@ assert.equal(
   "completed",
   JSON.stringify(resumed.outcome),
 );
+assert.equal(
+  resumed.samples,
+  uninterrupted.samples,
+  "The restored load differs from the load with no export",
+);
 results.push({
   name: "restore-after-process-loss",
-  exportedAtStep: 80 * STEPS,
+  exportedAtStep: EXPORT_AFTER * STEPS,
+  exportedPhase,
   sequence: exported.sequence,
   advancesAfterRestore: resumed.advances,
   samples: resumed.samples,

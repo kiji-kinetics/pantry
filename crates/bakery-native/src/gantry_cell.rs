@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     artifact::{ContactObservation, ExecutionIdentity, digest},
     assets::Assets,
+    checkpoint::{self, Kind},
     gantry_control::{
-        CLAMP_OPEN_M, Failure, Fault, GantrySetup, Measurements, Mode, Mount, Plan,
+        CLAMP_OPEN_M, Failure, Fault, GantrySetup, Measurements, Mode, Mount, PhaseTask, Plan,
         SETTLE_MARGIN_S, StationReceipt, build_plan, sample_plan, verify_oven_rail,
         verify_rack_slot,
     },
@@ -27,7 +28,13 @@ const TIMESTEP: f64 = 0.002;
 const FIXTURE_ID: &str = "persistent-gantry-bake/1";
 const RECORDING_KIND: &str = "gantry-physics-recording";
 
-const PLAN_FULL: &[&str] = &["prep-pick", "oven-load", "bake", "oven-unload", "rack-place"];
+const PLAN_FULL: &[&str] = &[
+    "prep-pick",
+    "oven-load",
+    "bake",
+    "oven-unload",
+    "rack-place",
+];
 const PLAN_LOAD: &[&str] = &["prep-pick", "oven-load", "bake-start"];
 const PLAN_UNLOAD: &[&str] = &["oven-unload", "rack-place"];
 
@@ -157,7 +164,7 @@ pub struct Sample {
 )]
 pub enum Outcome {
     Completed {
-        measurements: Measurements,
+        measurements: Box<Measurements>,
     },
     Failed {
         reason: Failure,
@@ -197,24 +204,32 @@ struct HoldTarget {
     damper_rad: f64,
 }
 
+/// A running bake. `phase` is the index of the plan phase of the last step
+/// (none before the first step); the plan at `elapsed` gives it, and a restore
+/// refuses a checkpoint where the two differ.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct RunningState {
     attempt_id: String,
     sequence: usize,
     elapsed: usize,
-    last_label: String,
+    phase: Option<usize>,
     active_tray: usize,
-    #[serde(default)]
     staged_trays: [bool; MAX_TRAYS],
     max_tray_tilt_deg: f64,
     unexpected_arm_contacts: usize,
-    oven_receipt: Option<StationReceipt>,
-    rack_receipt: Option<StationReceipt>,
-    #[serde(default)]
     oven_receipts: Vec<StationReceipt>,
-    #[serde(default)]
     rack_receipts: Vec<StationReceipt>,
+}
+
+/// The receipt that a report names for a station: the one at `station`, or
+/// the first.
+fn named_receipt(receipts: &[StationReceipt], station: &str) -> Option<StationReceipt> {
+    receipts
+        .iter()
+        .find(|receipt| receipt.station == station)
+        .or_else(|| receipts.first())
+        .cloned()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -320,13 +335,37 @@ impl World {
         )?;
         engine.restore(&saved.integration_state)?;
         // An operation's checkpoint holds its next segment number, and a
-        // restore names the same number (Refactor 18, step 12; F39).
+        // restore names the same number (Refactor 18, step 12; F39). Its
+        // fields agree: a running bake is prepared, its phase is the plan
+        // phase of its last step, its trays are of the station, and it holds
+        // no rack receipt, which only the end of the plan writes (step 13, F8).
         let running = saved.running;
         match &running {
-            Some(r) => ensure!(
-                r.sequence == sequence,
-                "The segment number differs from the checkpoint"
-            ),
+            Some(r) => {
+                ensure!(
+                    r.sequence == sequence,
+                    "The segment number differs from the checkpoint"
+                );
+                let trays = usize::from(saved.definition.station.tray_count);
+                let phase = r.elapsed.checked_sub(1).map(|step| {
+                    sample_plan(
+                        &plan,
+                        step as f64 * TIMESTEP,
+                        saved.definition.station.fault,
+                    )
+                    .phase
+                });
+                ensure!(
+                    saved.status == Status::Prepared
+                        && r.phase == phase
+                        && r.elapsed <= saved.steps
+                        && r.active_tray < trays
+                        && r.staged_trays[0]
+                        && r.staged_trays[trays..].iter().all(|staged| !staged)
+                        && r.rack_receipts.is_empty(),
+                    "The gantry checkpoint fields disagree"
+                );
+            }
             None => ensure!(sequence == 0, "An idle gantry checkpoint has no segment"),
         }
         Ok(Self {
@@ -352,7 +391,7 @@ impl World {
             integration_state: self.engine.state(),
             running: self.running.clone(),
         };
-        let content = serde_json::to_string(&saved)?;
+        let content = checkpoint::write(Kind::GantryCellCheckpoint, &saved)?;
         let checkpoint = reference(&content, self.steps);
         Ok((content, checkpoint))
     }
@@ -368,7 +407,7 @@ impl World {
                 let ps = sample_plan(&self.plan, elapsed_s, self.definition.station.fault);
                 ControlSample {
                     phase: ps.label.to_owned(),
-                    task: ps.task_name.to_owned(),
+                    task: ps.task.label().to_owned(),
                     elapsed_s: Some(elapsed_s),
                 }
             }
@@ -424,19 +463,23 @@ impl World {
         Ok(self.engine.measure(self.active_tray()))
     }
 
-    fn operation_step(&mut self, events: &mut Vec<Event>) -> Result<(GantryMeasurement, Option<Ended>)> {
+    fn operation_step(
+        &mut self,
+        events: &mut Vec<Event>,
+    ) -> Result<(GantryMeasurement, Option<Ended>)> {
         let fault = self.definition.station.fault;
         let mode = self.definition.station.mode;
-        let (elapsed_before, prev_label) = {
+        let (elapsed_before, previous_phase) = {
             let r = self
                 .running
                 .as_ref()
                 .context("No gantry bake operation is running")?;
-            (r.elapsed, r.last_label.clone())
+            (r.elapsed, r.phase)
         };
         let elapsed_s = elapsed_before as f64 * TIMESTEP;
         let ps = sample_plan(&self.plan, elapsed_s, fault);
-        let label_owned = ps.label.to_owned();
+        let phase = ps.phase;
+        let bakes = ps.task == PhaseTask::BakeCycle;
         let require_door_open = ps.require_door_open;
         let is_transit_to_oven = ps.is_transit_to_oven;
         let phase_elapsed_s = ps.phase_elapsed_s;
@@ -467,7 +510,7 @@ impl World {
             if let Some(r) = &mut self.running {
                 r.elapsed = step;
                 r.active_tray = active_tray;
-                r.last_label = label_owned;
+                r.phase = Some(phase);
             }
             return Ok((pre_m, Some(Ended::Failed(Failure::OvenDoorClosed))));
         }
@@ -480,12 +523,12 @@ impl World {
         let r = self.running.as_mut().unwrap();
         r.elapsed = step;
         r.active_tray = active_tray;
-        if label_owned != prev_label {
+        if previous_phase != Some(phase) {
             events.push(Event::Phase {
                 step,
-                label: label_owned.clone(),
+                label: self.plan.phases[phase].label.clone(),
             });
-            r.last_label = label_owned.clone();
+            r.phase = Some(phase);
         }
         if m.tray_tilt_deg > r.max_tray_tilt_deg {
             r.max_tray_tilt_deg = m.tray_tilt_deg;
@@ -518,8 +561,7 @@ impl World {
 
         if r.oven_receipts.is_empty()
             && matches!(mode, Mode::LoadOven | Mode::FullBakeCycle)
-            && (label_owned.starts_with("Oven: Baking")
-                || (mode == Mode::LoadOven && finished_plan))
+            && (bakes || (mode == Mode::LoadOven && finished_plan))
         {
             let mut all_passed = true;
             for &a in &self.plan.assignments {
@@ -529,12 +571,6 @@ impl World {
                 }
                 r.oven_receipts.push(rec);
             }
-            r.oven_receipt = r
-                .oven_receipts
-                .iter()
-                .find(|rec| rec.station == "oven_rail2")
-                .or_else(|| r.oven_receipts.first())
-                .cloned();
             if !all_passed {
                 return Ok((m, Some(Ended::Failed(Failure::OvenReceiptFailed))));
             }
@@ -550,12 +586,6 @@ impl World {
                     }
                     r.rack_receipts.push(rec);
                 }
-                r.rack_receipt = r
-                    .rack_receipts
-                    .iter()
-                    .find(|rec| rec.station == "cooling_rack_slot7")
-                    .or_else(|| r.rack_receipts.first())
-                    .cloned();
                 if !all_passed {
                     return Ok((m, Some(Ended::Failed(Failure::RackReceiptFailed))));
                 }
@@ -566,7 +596,30 @@ impl World {
         Ok((m, None))
     }
 
+    /// Advances the cell. A failed advance puts back the state before it, so
+    /// that the cell stays at its last checkpoint (Refactor 18, step 13; F8).
     fn advance(&mut self, allowance: usize) -> Result<Reply> {
+        let state = self.engine.state();
+        let steps = self.steps;
+        let status = self.status;
+        let hold = self.hold.clone();
+        let running = self.running.clone();
+        let predecessor = self.predecessor.clone();
+        match self.advance_steps(allowance) {
+            Ok(reply) => Ok(reply),
+            Err(error) => {
+                self.engine.restore(&state)?;
+                self.steps = steps;
+                self.status = status;
+                self.hold = hold;
+                self.running = running;
+                self.predecessor = predecessor;
+                Err(error)
+            }
+        }
+    }
+
+    fn advance_steps(&mut self, allowance: usize) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 gantry steps");
         let before = self.predecessor.clone();
         let (attempt, sequence, start) = match &self.running {
@@ -606,15 +659,15 @@ impl World {
             Some(Ended::Completed) => {
                 let r = self.running.as_ref().unwrap();
                 Some(Outcome::Completed {
-                    measurements: Measurements {
+                    measurements: Box::new(Measurements {
                         elapsed_s: r.elapsed as f64 * TIMESTEP,
                         max_tray_tilt_deg: r.max_tray_tilt_deg,
                         unexpected_arm_contacts: r.unexpected_arm_contacts,
-                        oven_receipt: r.oven_receipt.clone(),
-                        rack_receipt: r.rack_receipt.clone(),
+                        oven_receipt: named_receipt(&r.oven_receipts, "oven_rail2"),
+                        rack_receipt: named_receipt(&r.rack_receipts, "cooling_rack_slot7"),
                         oven_receipts: r.oven_receipts.clone(),
                         rack_receipts: r.rack_receipts.clone(),
-                    },
+                    }),
                 })
             }
             Some(Ended::Failed(reason)) => {
@@ -702,10 +755,10 @@ impl StationWorld for World {
         sequence: usize,
     ) -> Result<Self> {
         ensure!(
-            digest(content.as_bytes()) == expected,
+            content.len() <= 16 * 1024 * 1024 && digest(content.as_bytes()) == expected,
             "Gantry checkpoint digest differs"
         );
-        let saved: Saved = serde_json::from_str(content)?;
+        let saved: Saved = checkpoint::read(Kind::GantryCellCheckpoint, content.as_bytes())?;
         ensure!(
             saved.definition.cell_id == cell,
             "Gantry checkpoint belongs to another cell"
@@ -747,13 +800,11 @@ impl StationWorld for World {
             attempt_id: attempt_id.to_owned(),
             sequence: 0,
             elapsed: 0,
-            last_label: String::new(),
+            phase: None,
             active_tray: 0,
             staged_trays,
             max_tray_tilt_deg: 0.0,
             unexpected_arm_contacts: 0,
-            oven_receipt: None,
-            rack_receipt: None,
             oven_receipts: Vec::new(),
             rack_receipts: Vec::new(),
         });
