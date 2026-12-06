@@ -1,36 +1,30 @@
 # Refactor 18 — Kitchen simulation: explicit state machines, one scene lifecycle, fewer copies
 
 Date: 2026-12-03.
-Status: in progress. The owner accepted the recommendation of each decision (D1 to
-D6) on 2026-12-03. The first part is phases 1 to 3. Steps 1 to 4 and 5A are
-done and on `dev` since 2026-12-04, steps 7 and 8 since 2026-12-05, and steps
-9, 15, 17 and 22 since 2026-12-05 ([step 9](evidence/refactor-18/step-9.md),
+Status: implemented; release open. The owner accepted the recommendation of
+each decision (D1 to D6) on 2026-12-03. Every step is done and on `dev`.
+Production runs steps 1 to 4, 5A, 7, 8, 9, 15, 17 and 22 since the release of
+2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and step 5B
+([step 5B](evidence/refactor-18/step-5b.md)) since the release of 2026-12-05
+15:03 UTC (`dev` at `27c797261`) ([step 9](evidence/refactor-18/step-9.md),
 [step 17](evidence/refactor-18/step-17.md),
-[step 22](evidence/refactor-18/step-22.md)). Production runs all of these
-steps since the release of 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and
-step 5B ([step 5B](evidence/refactor-18/step-5b.md)) since the release of
-2026-12-05 15:03 UTC (`dev` at `27c797261`). Steps 6 and 14 are done
+[step 22](evidence/refactor-18/step-22.md)). Steps 6, 10, 11 to 14, 16 and 18
+to 21 are on `dev` since 2026-12-06 (`4598a4d18`) and not released
 ([step 6](evidence/refactor-18/step-6.md),
-[step 14](evidence/refactor-18/step-14.md)) and not released. Step 10 is
-done ([step 10](evidence/refactor-18/step-10.md)) and not released. Steps 16,
-18, 19, 20 and 21 are done ([step 16](evidence/refactor-18/step-16.md),
+[step 10](evidence/refactor-18/step-10.md),
+[step 11](evidence/refactor-18/step-11.md),
+[step 12](evidence/refactor-18/step-12.md),
+[step 13](evidence/refactor-18/step-13.md),
+[step 14](evidence/refactor-18/step-14.md),
+[step 16](evidence/refactor-18/step-16.md),
 [step 18](evidence/refactor-18/step-18.md),
 [step 19](evidence/refactor-18/step-19.md),
 [step 20](evidence/refactor-18/step-20.md),
-[step 21](evidence/refactor-18/step-21.md)) and not released. Step 21 needs
-its new execution bundle in R2 before a push, and step 19 leaves two release
-steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
-11 is done ([step 11](evidence/refactor-18/step-11.md)) on the local branch
-`refactor-18-rust`. The new browser runtime `68daa49e` and execution bundle
-`7f350ff5` of steps 11 to 13 are built and pass the browser journeys; they
-wait for the R2 upload ([step 13](evidence/refactor-18/step-13.md)). Step 12 is done on the same
-branch ([step 12](evidence/refactor-18/step-12.md)): a refused change on a
-busy cell keeps its segment number, the station cells share one grinder
-module, the robot cell has one `Stage`, every checkpoint has one rule for its
-segment number, and the appliance lab has one hand. Step 13 is done on the
-same branch ([step 13](evidence/refactor-18/step-13.md)): the gantry phase
-is typed, its checkpoint is an envelope, and its arm uses the shared solver
-and servo. The
+[step 21](evidence/refactor-18/step-21.md)). The Rust steps 11 to 13 run in
+the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
+in R2; the execution bundle `9341f01e` of step 21 was never needed. Three
+release steps wait for the owner: the read-only production count of D2, the
+lifecycle rule of D4 (step 19) and the measurement of D7. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the

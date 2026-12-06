@@ -139,8 +139,7 @@ steps 11 to 13:
 
 ## 5. What waits
 
-- The R2 upload of the two new bundles (`node scripts/repo-binaries.mjs
-upload <folder>`), which writes `repo-binaries.json` and the `.gitignore`
-  block. If `refactor-18-rust` lands with `refactor-18` in one push,
-  `9341f01e` needs no upload.
-- The push of both branches to `dev`.
+- The two new bundles are in R2 since 2026-12-06, and steps 11 to 13 are on
+  `dev` with the other Refactor 18 steps (`4598a4d18`). `9341f01e` was not
+  uploaded; nothing names it.
+- The release of these steps to production.
