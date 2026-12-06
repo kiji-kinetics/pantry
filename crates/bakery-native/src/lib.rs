@@ -16,6 +16,7 @@ pub mod handoff;
 pub mod host;
 pub mod ik;
 pub mod limits;
+pub mod loose_tin_cell;
 #[allow(unsafe_code)]
 pub mod mj;
 pub mod native;
@@ -26,6 +27,7 @@ pub mod program;
 pub mod rack;
 pub mod recording;
 pub mod transfer;
+pub mod two_arm_cell;
 
 pub mod appliance_run;
 pub mod appliance_services;

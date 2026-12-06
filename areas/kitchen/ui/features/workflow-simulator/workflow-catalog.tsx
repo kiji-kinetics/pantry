@@ -159,6 +159,16 @@ const MESSAGES = defineMessages({
         does: "A robot moves a tray from oven to rack",
         kit: "3 robot models",
       },
+      "two-arm-bake": {
+        name: "Two-arm oven cell (MBCO-4ME)",
+        does: "Two FR10 arms swap trays with an oven-mouth interlock",
+        kit: "2× FR10 · MBCO-4ME",
+      },
+      "loose-tin": {
+        name: "Loose-tin payload limits",
+        does: "Eight free tins test sliding and tipping limits",
+        kit: "FR10 · UR5e · CRX-10iA/L",
+      },
       "appliance-rehearsals": {
         name: "Appliance rehearsals",
         does: "Practise doses and cup handling",
@@ -285,6 +295,16 @@ const MESSAGES = defineMessages({
         does: "ロボットが天板をオーブンからラックへ移します",
         kit: "ロボット3機種",
       },
+      "two-arm-bake": {
+        name: "2台連動オーブンセル (MBCO-4ME)",
+        does: "2台の FR10 がインターロックで天板を入れ替えます",
+        kit: "FR10 ×2 · MBCO-4ME",
+      },
+      "loose-tin": {
+        name: "自由焼き型の搬送限界",
+        does: "8個の自由焼き型で滑りと転倒の限界を検証します",
+        kit: "FR10 · UR5e · CRX-10iA/L",
+      },
       "appliance-rehearsals": {
         name: "機器のリハーサル",
         does: "抽出量とカップの扱いを練習します",
@@ -407,6 +427,14 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "robot",
     icon: Wrench,
   },
+  "two-arm-bake": {
+    kind: "robot",
+    icon: Bot,
+  },
+  "loose-tin": {
+    kind: "robot",
+    icon: Gauge,
+  },
   "appliance-rehearsals": {
     kind: "robot",
     icon: Gauge,
@@ -493,6 +521,8 @@ export function catalogRows(
     "rehearsal-production",
     "ceiling-gantry",
     "spanner-oven-cobot",
+    "two-arm-bake",
+    "loose-tin",
     "appliance-rehearsals",
     ...RECIPE_TASKS,
     "financier-morning",

@@ -151,6 +151,10 @@ const OVEN_MESSAGES = defineMessages({
         "Preheated espresso station. Orders reserve one machine, one cup and one dedicated barista. Bakery tasks use their declared process assumptions and quality checks. Yield and guided handling remain uncalibrated.",
       gantry: (optionA1: boolean, trayCount: number) =>
         `Ceiling gantry workcell (${optionA1 ? "Option A1 direct ceiling rail" : "Option A2 rear-wall C-frame"}, ${trayCount === 1 ? "1 tray · Rail #2" : `${trayCount} trays · Rails #1–#${trayCount}`}) with inverted FAIRINO FR10, Maruzen MBCO-4ME oven, and Cooling Speed Rack. Runs live 500 Hz MuJoCo 4.0.0 physics with settled receipts.`,
+      twoArm: (mode: string) =>
+        `Coupled two-arm FAIRINO FR10 + Maruzen MBCO-4ME bake cell (${mode}) sharing one 500 Hz MuJoCo 4.0.0 collision space with real inter-arm, tray-to-tray, and door clearance auditing.`,
+      looseTin: (robot: string, regime: string, mu: number, speed: number) =>
+        `Multi-body loose-tin payload study (${robot}, ${regime}, μ=${mu.toFixed(2)}, ${speed.toFixed(1)}×) carrying 8 independent 125 g free-joint tins on the 400 × 300 mm MBCO-4ME tray in 500 Hz MuJoCo 4.0.0.`,
       pourOver: (water: number) =>
         `Prepared pour-over station with ${water} g of 93 °C kettle water and a 27 g bed. The brew reserves the FR10, the station and the kettle. The controller measures the beverage, the spent bed, the kettle water and any losses.`,
       panStaging:
@@ -309,6 +313,10 @@ const OVEN_MESSAGES = defineMessages({
         "予熱したエスプレッソのステーションです。注文ごとに、マシン1台、カップ1個、専任のバリスタ1人を確保します。ベーカリーの作業は、宣言した工程の前提と品質確認を使います。出来高と誘導の操作は、まだ校正していません。",
       gantry: (optionA1: boolean, trayCount: number) =>
         `天井ガントリーワークセル（${optionA1 ? "案 A1 天井直付けレール" : "案 A2 背面壁 C フレーム"}、${trayCount === 1 ? "天板1枚・段2" : `天板${trayCount}枚・段1〜${trayCount}`}）です。倒立型 FAIRINO FR10、マルゼン MBCO-4ME オーブン、冷却ラックを 500 Hz の MuJoCo 4.0.0 物理と静定レシートで実行します。`,
+      twoArm: (mode: string) =>
+        `2台の FAIRINO FR10 とマルゼン MBCO-4ME オーブンを共有する連動セル（${mode}）です。500 Hz の MuJoCo 4.0.0 衝突空間でアーム間・天板間・扉のクリアランスを計測します。`,
+      looseTin: (robot: string, regime: string, mu: number, speed: number) =>
+        `自由関節の焼き型8個（各 125 g）を載せた 400 × 300 mm 天板の多体搬送検証（${robot}、${regime}、μ=${mu.toFixed(2)}、${speed.toFixed(1)}倍速）です。500 Hz の MuJoCo 4.0.0 で滑りと転倒を計測します。`,
       pourOver: (water) =>
         `93 °C のケトルの湯 ${water} g と 27 g の粉を用意したハンドドリップのステーションです。抽出の間、FR10、ステーション、ケトルを確保します。コントローラーが、ドリンク、使った粉、ケトルの湯、ロスを測ります。`,
       panStaging:

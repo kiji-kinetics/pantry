@@ -17,6 +17,7 @@ use crate::artifact::{ContactCapture, ContactObservation, ExecutionIdentity, dig
 use crate::assets::Assets;
 use crate::cell::Slot;
 use crate::host::{CheckpointRef, Executing, Stopped};
+use crate::native::HasWorldCore;
 
 /// Serializes `value` with every object's keys in sorted order.
 pub fn sorted<T: Serialize, S: Serializer>(value: &T, serializer: S) -> Result<S::Ok, S::Error> {
@@ -497,4 +498,540 @@ pub struct StationRegistry {
     pub espresso: crate::espresso_cell::Host,
     pub pour_over: crate::pour_over_cell::Host,
     pub gantry: crate::gantry_cell::Cells,
+    pub two_arm: StationHost<DenseStation<crate::two_arm_cell::TwoArmCore>>,
+    pub loose_tin: StationHost<DenseStation<crate::loose_tin_cell::LooseTinCore>>,
+}
+
+/// Rounds `value` to `1 / scale` precision for deterministic telemetry JSON.
+pub fn round_n(value: f64, scale: f64) -> f64 {
+    (value * scale).round() / scale
+}
+
+/// Quintic minimum-jerk interpolation of a 3D point along a leg.
+pub fn quintic_point(
+    start: [f64; 3],
+    end: [f64; 3],
+    step_in_leg: usize,
+    total_steps: usize,
+) -> ([f64; 3], f64) {
+    let frac = ((step_in_leg + 1) as f64 / total_steps.max(1) as f64).min(1.0);
+    let blend = frac * frac * frac * (10.0 - 15.0 * frac + 6.0 * frac * frac);
+    (
+        [
+            start[0] + blend * (end[0] - start[0]),
+            start[1] + blend * (end[1] - start[1]),
+            start[2] + blend * (end[2] - start[2]),
+        ],
+        blend,
+    )
+}
+
+/// Shared terminal outcome shape for measured physics stations (two-arm, loose-tin).
+#[derive(Clone, Serialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
+pub enum MeasuredOutcome<M, F> {
+    Completed {
+        measurements: Box<M>,
+    },
+    Failed {
+        reason: F,
+        disposition: &'static str,
+    },
+}
+
+/// Shared terminal report attached to the final sample of a measured station.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasuredReport<M, F> {
+    pub outcome: MeasuredOutcome<M, F>,
+    pub measurements: Box<M>,
+}
+
+/// Shared idle/prepared/completed status for dense-recorded station cells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StationStatus {
+    Prepared,
+    Completed,
+    Held,
+}
+
+impl StationStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Prepared => "prepared",
+            Self::Completed => "completed",
+            Self::Held => "held",
+        }
+    }
+}
+
+/// Checks the shared identity fields of a 2 ms station cell definition.
+pub fn check_station_identity(
+    schema_version: u32,
+    fixture: &str,
+    expected_fixture: &str,
+    run_id: &str,
+    cell_id: &str,
+    timestep: f64,
+    model_hash: &str,
+    expected_hash: &str,
+    execution: &ExecutionIdentity,
+    label: &str,
+) -> Result<()> {
+    ensure!(
+        schema_version == 1
+            && fixture == expected_fixture
+            && !run_id.is_empty()
+            && !cell_id.is_empty()
+            && (timestep - 0.002).abs() < 1e-12,
+        "Unsupported {label} cell definition"
+    );
+    ensure!(
+        model_hash == expected_hash,
+        "{label} model differs from this build"
+    );
+    ensure!(
+        *execution == ExecutionIdentity::current(),
+        "{label} definition belongs to another build"
+    );
+    Ok(())
+}
+
+/// Restores a sealed station checkpoint after verifying digest and cell ID.
+pub fn open_station_checkpoint<T: serde::de::DeserializeOwned>(
+    kind: crate::checkpoint::Kind,
+    content: &str,
+    expected_digest: &str,
+    label: &str,
+) -> Result<T> {
+    ensure!(
+        digest(content.as_bytes()) == expected_digest,
+        "{label} cell checkpoint digest differs"
+    );
+    crate::checkpoint::read(kind, content.as_bytes())
+}
+
+/// Reply type shared by dense-recorded measured station cells.
+pub type DenseReply<S, O> = Reply<Digested<DenseSegment<S>>, IdleRecording<S>, O, S>;
+
+/// Return type of one active step in a dense-recorded station cell.
+pub type DenseStepResult<S, O> = Result<(S, Option<O>, Option<Vec<crate::artifact::ContactPair>>)>;
+
+/// Distinguishes completed vs failed outcomes for station status transitions.
+pub trait DenseOutcome: Serialize {
+    fn is_completed(&self) -> bool;
+}
+
+impl<M: Serialize, F: Serialize> DenseOutcome for MeasuredOutcome<M, F> {
+    fn is_completed(&self) -> bool {
+        matches!(self, Self::Completed { .. })
+    }
+}
+
+/// Static metadata for a dense-recorded measured physics station cell.
+pub struct DenseStationSpec {
+    pub label: &'static str,
+    pub title: &'static str,
+    pub recording_kind: &'static str,
+    pub checkpoint_kind: crate::checkpoint::Kind,
+    pub sample_stride: usize,
+    pub plan_labels: &'static [&'static str],
+}
+
+impl DenseStationSpec {
+    pub const fn new(
+        label: &'static str,
+        title: &'static str,
+        recording_kind: &'static str,
+        checkpoint_kind: crate::checkpoint::Kind,
+        sample_stride: usize,
+        plan_labels: &'static [&'static str],
+    ) -> Self {
+        Self {
+            label,
+            title,
+            recording_kind,
+            checkpoint_kind,
+            sample_stride,
+            plan_labels,
+        }
+    }
+}
+
+/// Shared attempt metadata flattened with domain running state in checkpoints.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DenseActive<R> {
+    pub attempt_id: String,
+    pub sequence: usize,
+    pub elapsed: usize,
+    #[serde(flatten)]
+    pub state: R,
+}
+
+impl<R> DenseActive<R> {
+    fn as_executing(&self) -> Executing {
+        Executing {
+            attempt_id: self.attempt_id.clone(),
+            step: self.elapsed,
+            sequence: self.sequence,
+        }
+    }
+}
+
+/// Persistent serialized state shared by dense-recorded measured station cells.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct DenseStoredState<D, H, R> {
+    pub definition: D,
+    pub steps: usize,
+    pub status: StationStatus,
+    pub hold: H,
+    pub running: Option<DenseActive<R>>,
+    pub state: Vec<f64>,
+}
+
+/// Shared definition envelope for dual-GLB (robot + oven) 2 ms station cells.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct DualGlbDefinition<S> {
+    pub schema_version: u32,
+    pub fixture: String,
+    pub run_id: String,
+    pub cell_id: String,
+    pub robot: crate::robot::Robot,
+    pub station: S,
+    pub timestep: f64,
+    pub model_hash: String,
+    pub robot_glb_sha256: String,
+    pub oven_glb_sha256: String,
+    pub execution: ExecutionIdentity,
+}
+
+impl<S> DualGlbDefinition<S> {
+    pub fn check(&self, expected_fixture: &str, expected_hash: &str, label: &str) -> Result<()> {
+        check_station_identity(
+            self.schema_version,
+            &self.fixture,
+            expected_fixture,
+            &self.run_id,
+            &self.cell_id,
+            self.timestep,
+            &self.model_hash,
+            expected_hash,
+            &self.execution,
+            label,
+        )
+    }
+}
+
+/// Domain-specific hooks for a dense-recorded measured physics station cell.
+pub trait DenseStationCore: Sized {
+    type Station: Clone + Serialize + serde::de::DeserializeOwned;
+    type Task: serde::de::DeserializeOwned;
+    type Hold: Clone + Serialize + serde::de::DeserializeOwned;
+    type Running: Clone + Serialize + serde::de::DeserializeOwned;
+    type Outcome: DenseOutcome;
+    type Sample: Serialize;
+    type Engine: crate::native::HasWorldCore;
+
+    const SPEC: DenseStationSpec;
+
+    fn open(
+        assets: &Assets,
+        definition: &DualGlbDefinition<Self::Station>,
+        restored_state: Option<&[f64]>,
+    ) -> Result<(Self, Self::Engine, Self::Hold)>;
+    fn begin_attempt(
+        &mut self,
+        engine: &mut Self::Engine,
+        task: Self::Task,
+    ) -> Result<Self::Running>;
+    fn step_active(
+        &mut self,
+        engine: &mut Self::Engine,
+        active: &mut DenseActive<Self::Running>,
+        hold: &mut Self::Hold,
+        next_step: usize,
+        events: &mut Vec<Event>,
+    ) -> DenseStepResult<Self::Sample, Self::Outcome>;
+    fn step_hold(&mut self, engine: &mut Self::Engine, hold: &Self::Hold) -> Result<()>;
+    fn observe_sample(
+        &self,
+        engine: &Self::Engine,
+        active: Option<&DenseActive<Self::Running>>,
+        status: StationStatus,
+        step: usize,
+    ) -> Self::Sample;
+}
+
+/// Generic persistent station cell wrapping any `DenseStationCore`.
+pub struct DenseStation<T: DenseStationCore> {
+    definition: DualGlbDefinition<T::Station>,
+    core: T,
+    engine: T::Engine,
+    steps: usize,
+    status: StationStatus,
+    hold: T::Hold,
+    running: Option<DenseActive<T::Running>>,
+    predecessor: String,
+}
+
+impl<T: DenseStationCore> DenseStation<T> {
+    fn snapshot(&self) -> DenseStoredState<DualGlbDefinition<T::Station>, T::Hold, T::Running> {
+        DenseStoredState {
+            definition: self.definition.clone(),
+            steps: self.steps,
+            status: self.status,
+            hold: self.hold.clone(),
+            running: self.running.clone(),
+            state: self.engine.world_core().state(),
+        }
+    }
+}
+
+impl<T: DenseStationCore> StationWorld for DenseStation<T> {
+    type Definition = DualGlbDefinition<T::Station>;
+    type Task = T::Task;
+    type Segment = Digested<DenseSegment<T::Sample>>;
+    type Recording = IdleRecording<T::Sample>;
+    type Outcome = T::Outcome;
+    type Sample = T::Sample;
+
+    const LABEL: &'static str = T::SPEC.label;
+
+    fn create(assets: &Assets, cell: &str, definition: Self::Definition) -> Result<Self> {
+        ensure!(
+            definition.cell_id == cell,
+            "{} cell identity differs from definition",
+            T::SPEC.title
+        );
+        let (core, engine, hold) = T::open(assets, &definition, None)?;
+        Ok(Self {
+            definition,
+            core,
+            engine,
+            steps: 0,
+            status: StationStatus::Prepared,
+            hold,
+            running: None,
+            predecessor: String::new(),
+        })
+    }
+
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected_digest: &str,
+        sequence: usize,
+    ) -> Result<Self> {
+        let stored: DenseStoredState<Self::Definition, T::Hold, T::Running> =
+            open_station_checkpoint(
+                T::SPEC.checkpoint_kind,
+                content,
+                expected_digest,
+                T::SPEC.title,
+            )?;
+        ensure!(
+            stored.definition.cell_id == cell,
+            "{} checkpoint belongs to another cell",
+            T::SPEC.title
+        );
+        let (core, engine, _) = T::open(assets, &stored.definition, Some(&stored.state))?;
+        let mut running = stored.running;
+        if let Some(r) = &mut running {
+            r.sequence = sequence;
+        }
+        Ok(Self {
+            definition: stored.definition,
+            core,
+            engine,
+            steps: stored.steps,
+            status: stored.status,
+            hold: stored.hold,
+            running,
+            predecessor: expected_digest.to_owned(),
+        })
+    }
+
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)> {
+        let content = crate::checkpoint::write(T::SPEC.checkpoint_kind, &self.snapshot())?;
+        let checkpoint = reference(&content, self.steps);
+        Ok((content, checkpoint))
+    }
+
+    fn set_predecessor(&mut self, digest: String) {
+        self.predecessor = digest;
+    }
+
+    fn executing(&self) -> Option<Executing> {
+        self.running.as_ref().map(DenseActive::as_executing)
+    }
+
+    fn start(
+        &mut self,
+        _assets: &Assets,
+        attempt_id: &str,
+        task: T::Task,
+    ) -> Result<&'static [&'static str]> {
+        ensure!(
+            self.running.is_none(),
+            "A {} operation is already running",
+            T::SPEC.label
+        );
+        ensure!(!attempt_id.is_empty(), "Attempt identity is required");
+        let state = self.core.begin_attempt(&mut self.engine, task)?;
+        self.running = Some(DenseActive {
+            attempt_id: attempt_id.to_owned(),
+            sequence: 0,
+            elapsed: 0,
+            state,
+        });
+        Ok(T::SPEC.plan_labels)
+    }
+
+    fn advance(
+        &mut self,
+        _assets: &Assets,
+        steps: usize,
+    ) -> Result<Reply<Self::Segment, Self::Recording, Self::Outcome, Self::Sample>> {
+        let before = self.snapshot();
+        let before_predecessor = self.predecessor.clone();
+        let result = (|| -> Result<_> {
+            ensure!(steps > 0, "Advance requires at least one step");
+            let dense = steps <= 32;
+            let (attempt, sequence, start_step) = match &self.running {
+                None => (None, 0, self.steps),
+                Some(r) => (Some(r.attempt_id.clone()), r.sequence, r.elapsed),
+            };
+            let mut samples = if dense {
+                vec![self.core.observe_sample(
+                    &self.engine,
+                    self.running.as_ref(),
+                    self.status,
+                    start_step,
+                )]
+            } else {
+                Vec::new()
+            };
+            let mut contacts = Vec::new();
+            let mut events = Vec::new();
+            let mut outcome: Option<Self::Outcome> = None;
+            let mut executed = 0usize;
+
+            for idx in 0..steps {
+                let before_events = events.len();
+                let step = start_step + idx + 1;
+                let (sample, step_outcome, pairs, is_running) =
+                    if let Some(active) = &mut self.running {
+                        let (s, out, p) = self.core.step_active(
+                            &mut self.engine,
+                            active,
+                            &mut self.hold,
+                            step,
+                            &mut events,
+                        )?;
+                        (s, out, p, true)
+                    } else {
+                        self.core.step_hold(&mut self.engine, &self.hold)?;
+                        let s = self
+                            .core
+                            .observe_sample(&self.engine, None, self.status, step);
+                        let p = if dense {
+                            Some(self.engine.world_core().contact_pairs()?)
+                        } else {
+                            None
+                        };
+                        (s, None, p, false)
+                    };
+                self.steps += 1;
+                executed += 1;
+                let ended = step_outcome.is_some();
+                let is_last = idx + 1 == steps || ended;
+                if dense {
+                    samples.push(sample);
+                    if let Some(pairs) = pairs {
+                        contacts.push(ContactObservation { step, pairs });
+                    }
+                } else {
+                    let should_sample = idx == 0
+                        || is_last
+                        || events.len() != before_events
+                        || self.steps % T::SPEC.sample_stride == 0;
+                    if should_sample {
+                        samples.push(sample);
+                        if is_running
+                            && let Some(pairs) = pairs
+                            && (is_last || ended)
+                        {
+                            contacts.push(ContactObservation { step, pairs });
+                        }
+                    }
+                }
+                if ended {
+                    outcome = step_outcome;
+                    self.status = if outcome.as_ref().is_some_and(DenseOutcome::is_completed) {
+                        StationStatus::Completed
+                    } else {
+                        StationStatus::Held
+                    };
+                    self.running = None;
+                    break;
+                }
+            }
+            if outcome.is_none()
+                && let Some(r) = &mut self.running
+            {
+                r.sequence += 1;
+            }
+            let (_, checkpoint) = self.seal_checkpoint()?;
+            let prev = std::mem::replace(&mut self.predecessor, checkpoint.digest.clone());
+            let terminal = outcome.is_some();
+            let end_step = start_step + executed;
+            finish_dense_advance(DenseAdvance {
+                identity: DenseIdentity {
+                    kind: T::SPEC.recording_kind,
+                    cell_id: &self.definition.cell_id,
+                    run_id: &self.definition.run_id,
+                    model_hash: &self.definition.model_hash,
+                    predecessor: prev,
+                },
+                attempt,
+                sequence,
+                start_step,
+                end_step,
+                terminal,
+                samples,
+                contacts,
+                events,
+                checkpoint,
+                outcome,
+            })
+        })();
+        if result.is_err() {
+            let _ = self
+                .engine
+                .world_core_mut()
+                .restore(&before.state, T::SPEC.label);
+            self.steps = before.steps;
+            self.status = before.status;
+            self.hold = before.hold;
+            self.running = before.running;
+            self.predecessor = before_predecessor;
+        }
+        result
+    }
+
+    fn observe(&self) -> Result<(String, T::Sample, Option<crate::appliance_run::Sample>)> {
+        let sample =
+            self.core
+                .observe_sample(&self.engine, self.running.as_ref(), self.status, self.steps);
+        Ok((self.definition.model_hash.clone(), sample, None))
+    }
 }

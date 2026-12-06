@@ -60,13 +60,22 @@ cpSync(
 );
 const manifest = "assets/bakery-mujoco/fr10-workcell/native/assets.json";
 const gantryManifest = "assets/bakery-mujoco/gantry-workcell/manifest.json";
+const twoArmManifest = "assets/bakery-mujoco/two-arm-workcell/manifest.json";
 const files = [
   ...Object.keys(JSON.parse(readFileSync(join(root, manifest), "utf8"))),
   ...Object.keys(
     JSON.parse(readFileSync(join(root, gantryManifest), "utf8")),
   ).filter((file) => !file.endsWith(".glb")),
+  ...Object.keys(
+    JSON.parse(readFileSync(join(root, twoArmManifest), "utf8")),
+  ).filter((file) => !file.endsWith(".glb")),
 ];
-for (const file of new Set([manifest, gantryManifest, ...files])) {
+for (const file of new Set([
+  manifest,
+  gantryManifest,
+  twoArmManifest,
+  ...files,
+])) {
   mkdirSync(dirname(join(destination, file)), { recursive: true });
   cpSync(join(root, file), join(destination, file));
 }

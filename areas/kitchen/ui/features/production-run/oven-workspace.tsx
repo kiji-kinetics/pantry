@@ -391,6 +391,7 @@ export class OvenWorkspace extends React.Component<Props, State> {
 
   componentDidMount(): void {
     this.mounted = true;
+    this.run.reopen();
     this.floorPlanSync.connect();
     if (
       this.props.source.kind === "snapshot" &&

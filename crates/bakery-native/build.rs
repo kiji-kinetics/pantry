@@ -15,7 +15,7 @@ fn main() {
         .header(include.join("mujoco/mujoco.h").to_str().unwrap())
         .clang_arg(format!("-I{}", include.display()))
         .allowlist_function(
-            "mj_.*|mjs_findBody|mjs_findElement|mjs_asGeom|mjs_getError|mjs_addBody|mjs_addGeom|mjs_addFreeJoint|mjs_setName|mju_mat2Quat|mju_quat2Vel",
+            "mj_.*|mjs_findBody|mjs_findElement|mjs_asGeom|mjs_getError|mjs_addBody|mjs_addGeom|mjs_addFreeJoint|mjs_setName|mjs_delete|mju_mat2Quat|mju_quat2Vel",
         )
         .allowlist_type("mj.*")
         .allowlist_var("mj.*")
@@ -130,11 +130,15 @@ fn main() {
         "src/mj.rs",
         "src/native/mod.rs",
         "src/native/gantry.rs",
+        "src/native/loose_tin.rs",
         "src/native/transfer.rs",
+        "src/native/two_arm.rs",
         "src/native/appliance.rs",
         "src/native/station.rs",
         "src/gantry_cell.rs",
         "src/gantry_control.rs",
+        "src/loose_tin_cell.rs",
+        "src/two_arm_cell.rs",
         "src/ik.rs",
         "src/servo.rs",
         "src/station_reply.rs",
@@ -226,6 +230,14 @@ fn main() {
     println!(
         "cargo:rustc-env=BAKERY_GANTRY_ASSETS_HASH={:x}",
         Sha256::digest(gantry_bytes)
+    );
+    let two_arm_assets = "../../assets/bakery-mujoco/two-arm-workcell/manifest.json";
+    println!("cargo:rerun-if-changed={two_arm_assets}");
+    let two_arm_bytes = fs::read(two_arm_assets).unwrap();
+    hash.update(&two_arm_bytes);
+    println!(
+        "cargo:rustc-env=BAKERY_TWO_ARM_ASSETS_HASH={:x}",
+        Sha256::digest(two_arm_bytes)
     );
     println!("cargo:rustc-env=BAKERY_RUNNER_HASH={:x}", hash.finalize());
 }

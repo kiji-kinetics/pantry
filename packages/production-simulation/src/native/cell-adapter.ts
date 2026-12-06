@@ -40,10 +40,14 @@ import {
   isCellFixture,
   parseGantryStation,
   parseGrinderModel,
+  parseLooseTinStation,
   parsePourOverStation,
+  parseTwoArmStation,
   type GantryStation,
   type GrinderModel,
+  type LooseTinStation,
   type PourOverStation,
+  type TwoArmStation,
 } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 
 /**
@@ -86,6 +90,21 @@ export type NativeCell = Readonly<{
         fixture: "persistent-gantry-bake/1";
         station: GantryStation;
         visualGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
+        fixture: "persistent-two-arm-bake/1";
+        station: TwoArmStation;
+        robotGlbSha256: Sha256Hex;
+        ovenGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
+        fixture: "persistent-loose-tin/1";
+        robot: "fairino-fr10" | "universal-robots-ur5e" | "fanuc-crx10ial";
+        station: LooseTinStation;
+        robotGlbSha256: Sha256Hex;
+        ovenGlbSha256: Sha256Hex;
         appliance?: never;
       }>
     | Readonly<{
@@ -217,6 +236,41 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
           "Unsupported ceiling gantry station",
         ),
         visualGlbSha256: digestAt(raw, "visualGlbSha256"),
+        ...common,
+      });
+    }
+    if (fixture === "persistent-two-arm-bake/1") {
+      if (raw.robot !== "fairino-fr10")
+        throw new TypeError("The coupled two-arm station uses the FR10");
+      return ok({
+        fixture,
+        station: stationOrThrow(
+          parseTwoArmStation(raw.station),
+          "Unsupported coupled two-arm station",
+        ),
+        robotGlbSha256: digestAt(raw, "robotGlbSha256"),
+        ovenGlbSha256: digestAt(raw, "ovenGlbSha256"),
+        ...common,
+      });
+    }
+    if (fixture === "persistent-loose-tin/1") {
+      if (
+        raw.robot !== "fairino-fr10" &&
+        raw.robot !== "universal-robots-ur5e" &&
+        raw.robot !== "fanuc-crx10ial"
+      )
+        throw new TypeError(
+          "The loose-tin station requires FR10, UR5e or CRX-10iA/L",
+        );
+      return ok({
+        fixture,
+        robot: raw.robot,
+        station: stationOrThrow(
+          parseLooseTinStation(raw.station),
+          "Unsupported loose-tin station",
+        ),
+        robotGlbSha256: digestAt(raw, "robotGlbSha256"),
+        ovenGlbSha256: digestAt(raw, "ovenGlbSha256"),
         ...common,
       });
     }

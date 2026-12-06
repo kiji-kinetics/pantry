@@ -808,8 +808,11 @@ impl World {
                 label: "injected-grip-loss".into(),
             });
         }
-        let (angles, fingers, carrying) =
-            (controller.angles, controller.fingers, controller.phase.carrying());
+        let (angles, fingers, carrying) = (
+            controller.angles,
+            controller.fingers,
+            controller.phase.carrying(),
+        );
         self.engine.step(&angles, fingers, carrying)?;
         if let Some(grinder) = &mut self.grinder {
             grinder.step()?;
@@ -1266,10 +1269,6 @@ impl StationWorld for World {
             Operation::Idle => self.steps,
             Operation::Running { elapsed, .. } => *elapsed,
         };
-        Ok((
-            self.definition.model_hash.clone(),
-            self.sample(step)?,
-            None,
-        ))
+        Ok((self.definition.model_hash.clone(), self.sample(step)?, None))
     }
 }
