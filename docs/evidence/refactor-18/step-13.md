@@ -137,9 +137,10 @@ steps 11 to 13:
   `appliance-report-browser`, `live-appliance-move-browser` and
   `pastry-bench-browser`.
 
-## 5. What waits
+## 5. Release
 
-- The two new bundles are in R2 since 2026-12-06, and steps 11 to 13 are on
-  `dev` with the other Refactor 18 steps (`4598a4d18`). `9341f01e` was not
+- The two new bundles are in R2 since 2026-12-06. `9341f01e` was not
   uploaded; nothing names it.
-- The release of these steps to production.
+- Steps 11 to 13 run in production since the Platform release of 2026-12-06
+  (`dev` at `568874eba`). Production serves the runtime `68daa49e` and the
+  execution bundle `7f350ff5`; their files equal the build.

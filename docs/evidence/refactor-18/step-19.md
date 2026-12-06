@@ -75,12 +75,18 @@ R2 purge catalogue. No D1 table, no bundle and no engine file changed.
   same three errors (TS6142 in two Simulator files) with and without this
   step.
 
-## 4. Release steps that wait for the owner
+## 4. Release
 
-- D4's lifecycle rule: expire `bakery-run-prepared/` and
-  `bakery-run-artifacts/` after 7 days in the archive bucket. Add it only
-  after each run published before this step has copies, because their
-  artifacts are still in the staging prefix.
-- D7: measure the artifact size of ten real saves before the rule. If a save
-  is above 100 MB, D7 stores each artifact one time by its digest instead of
-  the copy.
+- Step 19 runs in production since the Platform release of 2026-12-06
+  (`dev` at `568874eba`).
+- D4's lifecycle rule is on the archive bucket `pantry-archive-apac` since
+  the same release: `refactor-18-d4-prepared` and `refactor-18-d4-artifacts`
+  expire each object under `bakery-run-prepared/` and
+  `bakery-run-artifacts/` 7 days after its upload. Just before the rule, a
+  read-only listing found no object under `bakery-runs/`,
+  `bakery-run-prepared/`, `bakery-run-artifacts/` or
+  `bakery-run-published/`, so no published run read its artifacts from the
+  staging.
+- D7: production has no save to measure. Measure the artifact size of ten
+  real saves when they exist. If a save is above 100 MB, D7 stores each
+  artifact one time by its digest instead of the copy.

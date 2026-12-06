@@ -1,15 +1,16 @@
 # Refactor 18 — Kitchen simulation: explicit state machines, one scene lifecycle, fewer copies
 
 Date: 2026-12-03.
-Status: implemented; release open. The owner accepted the recommendation of
-each decision (D1 to D6) on 2026-12-03. Every step is done and on `dev`.
+Status: implemented and released. The owner accepted the recommendation of
+each decision (D1 to D6) on 2026-12-03. Every step is done and in production.
 Production runs steps 1 to 4, 5A, 7, 8, 9, 15, 17 and 22 since the release of
 2026-12-05 11:37 UTC (`dev` at `0bbb726b1`), and step 5B
 ([step 5B](evidence/refactor-18/step-5b.md)) since the release of 2026-12-05
 15:03 UTC (`dev` at `27c797261`) ([step 9](evidence/refactor-18/step-9.md),
 [step 17](evidence/refactor-18/step-17.md),
 [step 22](evidence/refactor-18/step-22.md)). Steps 6, 10, 11 to 14, 16 and 18
-to 21 are on `dev` since 2026-12-06 (`4598a4d18`) and not released
+to 21 run in production since the release of 2026-12-06 (`dev` at
+`568874eba`, a Platform deploy with no D1 change)
 ([step 6](evidence/refactor-18/step-6.md),
 [step 10](evidence/refactor-18/step-10.md),
 [step 11](evidence/refactor-18/step-11.md),
@@ -24,8 +25,9 @@ to 21 are on `dev` since 2026-12-06 (`4598a4d18`) and not released
 the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
 in R2; the execution bundle `9341f01e` of step 21 was never needed. The
 read-only production count of D2 is 0 (2026-12-06), and D7 has no save to
-measure yet. The release and the lifecycle rule of D4 (step 19, after the
-release) remain. The
+measure yet. The lifecycle rule of D4 is on the archive bucket since the same
+release: R2 removes each object under `bakery-run-prepared/` and
+`bakery-run-artifacts/` 7 days after its upload. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -938,7 +940,8 @@ result. Publication copies the artifacts to the run and removes the staging
 (D4), and a run published before this step still reads its artifacts in the
 staging. The shapes of a saved run are in `kitchen-control-api/saved-runs.ts`.
 `bakery-run-artifacts.test.ts` abandons a save and records where its objects
-are. The lifecycle rule of D4 and the measurement of D7 are release steps.
+are. The lifecycle rule of D4 is on the archive bucket since the release of
+2026-12-06. D7 waits for ten real saves.
 
 ### Step 20 — A surface effect machine and one tool factory (F32)
 
@@ -1080,6 +1083,10 @@ The owner accepted the recommendation of each decision on 2026-12-03.
     return.
   - Default with no answer: the copy at publication only. Abandoned objects stay
     until the Organisation is removed.
+  - 2026-12-06: the rule is on the archive bucket `pantry-archive-apac`
+    (`refactor-18-d4-prepared` and `refactor-18-d4-artifacts`, 7 days). Before
+    the rule, the bucket held no object under the four saved-run prefixes, so no
+    published run read its artifacts from the staging.
 - **D5. The label of a formula reading (step 16).**
   - Recommendation: a reading that a formula made says "Modelled", in each
     language. Cost: 0.5 day.
