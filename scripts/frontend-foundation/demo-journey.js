@@ -377,10 +377,20 @@ async function demoJourney(page) {
   );
   expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
 
-  // The exit ends the demo: the same address asks the real server again.
-  await tab.goto(`${origin}/demo/exit`);
+  // A page outside the demo ends it: "All organisations" loads the real
+  // Organisations page, and its session read goes to the server.
+  await tab.goto(`${origin}${home}`);
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  await tab
+    .getByRole("button", { name: /^Switch workspace: Demo Pâtisserie/u })
+    .click();
+  await tab.getByRole("link", { name: /^All organisations/u }).click();
+  await tab.waitForURL(`${origin}/portal`);
   await tab.waitForTimeout(1_500);
-  expect(sent.length > 0, "After the exit the Portal asks no server.");
+  expect(
+    sent.some((path) => path.startsWith("/v1/control/session")),
+    "After the demo the Organisations page asks no server.",
+  );
   await context.close();
 
   // A shared link to a page of the demo opens the demo in a new tab, with no

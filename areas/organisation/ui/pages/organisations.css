@@ -59,6 +59,11 @@
   list-style: none;
 }
 
+/* With no organisation of the person's own, the demo is still listed. */
+.organisation-empty + .organisation-list {
+  margin-top: 16px;
+}
+
 .organisation-empty {
   display: grid;
   justify-items: start;

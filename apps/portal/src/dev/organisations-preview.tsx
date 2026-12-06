@@ -5,6 +5,7 @@ import type { OrganisationCreationRequest } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
+import { demoOrganisation } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
 import { OrganisationsRoute } from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
 import type {
   AccountSetupListing,
@@ -457,6 +458,7 @@ function PreviewRoute(): React.ReactNode {
         organisationActions={ACTIONS}
         openWorkspace={previewOpen}
         supportTools={null}
+        demo={demoOrganisation("en")}
       />
       {view === undefined ? null : (
         <AccountSetupDialog view={view} actions={SETUP_ACTIONS} />

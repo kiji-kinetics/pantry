@@ -1,17 +1,23 @@
 import { defineMessages } from "@kiji-kinetics/std/language";
 
+import { demoOrganisation } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
+
 import { isRead, ok, type DemoArea } from "./answers";
-import { LOCATIONS } from "./catalogue";
-import { DEMO_ORGANISATION_HANDLE, DEMO_WORKSPACE_HANDLE } from "./entry";
-import { demoText } from "./language";
+import { DEMO_LANGUAGE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
-/* The session, the Organisation and the shell of the demo. */
-export const ORGANISATION_ID = "organisation_demo";
+/*
+ * The session, the Organisation and the shell of the demo. The real
+ * Organisations page lists the same Organisation (`demoOrganisation`).
+ */
+const ORGANISATION = demoOrganisation(DEMO_LANGUAGE);
+export const ORGANISATION_ID = ORGANISATION.organisationId;
 /** A brand name: it stays the same in each language. */
-export const ORGANISATION_NAME = "Demo Pâtisserie";
+export const ORGANISATION_NAME = ORGANISATION.name;
 /** The one workspace of the demo is the shop. */
-const WORKSPACE_NAME = LOCATIONS.shop.name;
+const [WORKSPACE] = ORGANISATION.workspaces;
+if (WORKSPACE === undefined) throw new Error("The demo has no workspace");
+const WORKSPACE_NAME = WORKSPACE.name;
 
 const TEXT = demoText(
   defineMessages({
@@ -37,7 +43,7 @@ const TEXT = demoText(
     },
   }),
 );
-const OPENED_AT = Date.parse("2026-04-01T00:00:00.000Z");
+const OPENED_AT = WORKSPACE.createdAt;
 
 export function session(): object {
   return {
@@ -46,19 +52,11 @@ export function session(): object {
     membershipAvailability: "complete",
     memberships: [
       {
-        organisationId: ORGANISATION_ID,
-        organisationHandle: DEMO_ORGANISATION_HANDLE,
-        organisationLogo: null,
-        role: "owner",
-        workspaces: [
-          {
-            workspaceId: "workspace_demo",
-            workspaceHandle: DEMO_WORKSPACE_HANDLE,
-            name: WORKSPACE_NAME,
-            createdAt: OPENED_AT,
-            logo: null,
-          },
-        ],
+        organisationId: ORGANISATION.organisationId,
+        organisationHandle: ORGANISATION.organisationHandle,
+        organisationLogo: ORGANISATION.organisationLogo,
+        role: ORGANISATION.role,
+        workspaces: ORGANISATION.workspaces,
       },
     ],
   };
@@ -120,7 +118,7 @@ function organisationRecord(): object {
     organisation: {
       organisation_id: ORGANISATION_ID,
       name: ORGANISATION_NAME,
-      plan: "beta",
+      plan: ORGANISATION.plan,
       lifecycle: {
         kind: "active",
         organisation_id: ORGANISATION_ID,

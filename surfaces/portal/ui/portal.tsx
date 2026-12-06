@@ -131,6 +131,7 @@ import {
 import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
 import { PAGES, ProductPhotosProvider } from "./pages";
+import { demoOrganisation } from "./demo-organisation";
 
 // The platform tests import these through this JSX module.
 export { executeIntegrationsRoute } from "./features/integrations/settings-transport";
@@ -1258,6 +1259,7 @@ export class ControlPortalApp extends React.Component<
           this.inspectLegacyOrganisation,
           this.archiveLegacyOrganisation,
         )}
+        demo={demoOrganisation(portalLanguage())}
       />
     );
   }

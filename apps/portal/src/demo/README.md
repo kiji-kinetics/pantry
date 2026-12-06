@@ -3,10 +3,17 @@
 `/demo` opens the real Portal on example data, for a presentation. It needs no
 sign-in and no server. A link to a page of the demo (below
 `/portal/demo-patisserie`) opens it too, so a shared link works in a new tab. No
-organisation gets that handle. `/demo/exit` leaves it.
+organisation gets that handle. The real Organisations page lists the demo after
+the person's own organisations, and its link opens the demo.
 
-- `install.ts` starts it: the clock, the session cookie of the demo paths and
-  the backend. `bootstrap.tsx` loads this folder only for a demo, as its own
+The demo shows only its own pages. When the tab opens any other address, such
+as "All organisations", the tab loads that page from Pantry, and the demo ends
+(`install.ts`). `/demo/exit` still goes to the Organisations page.
+`surfaces/portal/ui/demo-organisation.ts` holds the demo's address and its
+Organisation, for the demo and for the real Portal.
+
+- `install.ts` starts it: the clock, the session cookie of the demo paths,
+  the backend and the reload of a page outside the demo. `bootstrap.tsx` loads this folder only for a demo, as its own
   chunk.
 - `backend.ts` answers each request of the Portal. No request of a demo tab
   reaches Pantry: a path with no answer gets `404 not_in_demo`, and a live

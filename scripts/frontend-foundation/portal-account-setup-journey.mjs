@@ -4,6 +4,8 @@ import {
 } from "@kiji-kinetics/control-api";
 
 const SETUP_NAME = "Cafe browser lab";
+/** A row of the person's own organisations; the demo row is in every list. */
+const OWN_ORGANISATION_ROW = ".organisation-row:not([data-demo])";
 const CAFE_WORKSPACE_LINK =
   '.organisation-row[data-organisation="cafe-browser-lab"] .organisation-row-workspaces a[href="/portal/cafe-browser-lab/main"]';
 
@@ -557,7 +559,7 @@ async function verifyOrganisationStartup(page, fixture, options) {
   await page.reload();
   await page.getByText("No organisations yet", { exact: true }).waitFor();
   await denied;
-  assertEqual(await page.locator(".organisation-row").count(), 0);
+  assertEqual(await page.locator(OWN_ORGANISATION_ROW).count(), 0);
   const revoked = {
     requests: startup.requests,
     views: await page.evaluate(readStartupViews),
@@ -670,7 +672,8 @@ function installStartupObserver() {
 }
 
 function recordStartupView() {
-  if (document.querySelector(".organisation-row") !== null)
+  // The demo row is listed for everyone; it is not an organisation of the person.
+  if (document.querySelector(".organisation-row:not([data-demo])") !== null)
     window.portalStartupOrganisationSeen = true;
   const skeleton = document.querySelector(".route-page-skeleton");
   const title = document.querySelector("h1");

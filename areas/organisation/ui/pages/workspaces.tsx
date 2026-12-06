@@ -210,6 +210,11 @@ type OrganisationsRouteProps = {
   readonly organisationActions: OrganisationActions;
   readonly openWorkspace: (target: WorkspaceRouteTarget) => void;
   readonly supportTools: WorkspaceSupportTools | null;
+  /**
+   * The demo shop, listed after the person's own organisations. Its links
+   * load the page, so that the demo starts in the tab. Null lists no demo.
+   */
+  readonly demo: OrganisationListItem | null;
 };
 
 type OrganisationsPageContent = PageContent<readonly OrganisationListItem[]>;
@@ -256,6 +261,7 @@ export function OrganisationsRoute(
         organisationActions={props.organisationActions}
         openWorkspace={props.openWorkspace}
         supportTools={props.supportTools}
+        demo={props.demo}
       />
       <AccountSetup
         ref={setup}
@@ -349,6 +355,7 @@ function OrganisationsRouteContent(props: {
   readonly organisationActions: OrganisationActions;
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
+  readonly demo: OrganisationListItem | null;
 }): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
@@ -404,6 +411,7 @@ function OrganisationsRouteContent(props: {
           refresh={props.retry}
           openWorkspace={props.openWorkspace}
           supportTools={props.supportTools}
+          demo={props.demo}
         />
       );
 
@@ -471,6 +479,7 @@ export function OrganisationListPage(props: {
   readonly refresh: () => void;
   readonly openWorkspace: OrganisationsRouteProps["openWorkspace"];
   readonly supportTools: WorkspaceSupportTools | null;
+  readonly demo: OrganisationListItem | null;
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const createButton = (
@@ -492,6 +501,7 @@ export function OrganisationListPage(props: {
         props.organisationActions,
         props.refresh,
         props.organisations,
+        props.demo,
         createButton,
       )}
       {props.supportTools === null ? null : (
@@ -524,22 +534,33 @@ function renderOrganisationList(
   actions: OrganisationActions,
   refresh: () => void,
   organisations: readonly OrganisationListItem[],
+  demo: OrganisationListItem | null,
   createButton: React.ReactNode,
 ): React.ReactNode {
-  if (organisations.length === 0) {
-    return (
-      <div className="organisation-empty">
-        <strong>{messages.noOrganisations}</strong>
-        {createButton}
-      </div>
-    );
-  }
   return (
-    <ul className="organisation-list" aria-label={messages.organisations}>
-      {[...organisations]
-        .sort(compareArchivedLast)
-        .map(renderOrganisationListItem.bind(null, actions, refresh))}
-    </ul>
+    <>
+      {organisations.length === 0 ? (
+        <div className="organisation-empty">
+          <strong>{messages.noOrganisations}</strong>
+          {createButton}
+        </div>
+      ) : null}
+      {organisations.length === 0 && demo === null ? null : (
+        <ul className="organisation-list" aria-label={messages.organisations}>
+          {[...organisations]
+            .sort(compareArchivedLast)
+            .map(renderOrganisationListItem.bind(null, actions, refresh))}
+          {demo === null ? null : (
+            <OrganisationListRow
+              item={demo}
+              actions={actions}
+              refresh={refresh}
+              opensDemo
+            />
+          )}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -566,6 +587,7 @@ function renderOrganisationListItem(
       item={item}
       actions={actions}
       refresh={refresh}
+      opensDemo={false}
     />
   );
 }
@@ -590,13 +612,15 @@ function OrganisationListRow(props: {
   readonly item: OrganisationListItem;
   readonly actions: OrganisationActions;
   readonly refresh: () => void;
+  /** The demo shop: nobody manages it, and its links load the page. */
+  readonly opensDemo: boolean;
 }): React.ReactNode {
   const language = useLanguage();
   const messages = MESSAGES[language];
   const [state, setState] = React.useState<OrganisationRowState>({
     kind: "idle",
   });
-  const canManage = props.item.role === "owner";
+  const canManage = !props.opensDemo && props.item.role === "owner";
   const facts = [
     roleName(props.item.role, language),
     planName({ id: props.item.plan }, language),
@@ -608,6 +632,7 @@ function OrganisationListRow(props: {
       className="organisation-row"
       data-organisation={props.item.organisationHandle}
       data-lifecycle={props.item.lifecycle}
+      data-demo={props.opensDemo ? "" : undefined}
     >
       <div className="organisation-row-head">
         <div className="organisation-row-identity">
@@ -688,7 +713,7 @@ function OrganisationListRow(props: {
           </details>
         ) : null}
       </div>
-      {renderOrganisationWorkspaces(messages, props.item)}
+      {renderOrganisationWorkspaces(messages, props.item, props.opensDemo)}
       {renderOrganisationActionDialog(props, state, setState)}
       {state.kind === "busy" ? (
         <p className="organisation-row-status" role="status">
@@ -1029,6 +1054,7 @@ async function runOrganisationAction(
 function renderOrganisationWorkspaces(
   messages: OrganisationsMessages,
   item: OrganisationListItem,
+  opensDemo: boolean,
 ): React.ReactNode {
   if (item.lifecycle === "archived") return null;
   if (item.workspaces.length === 0)
@@ -1038,18 +1064,22 @@ function renderOrganisationWorkspaces(
       className="organisation-row-workspaces"
       aria-label={messages.workspacesOf(item.name)}
     >
-      {item.workspaces.map(renderOrganisationWorkspace.bind(null, item))}
+      {item.workspaces.map(
+        renderOrganisationWorkspace.bind(null, item, opensDemo),
+      )}
     </ul>
   );
 }
 
 function renderOrganisationWorkspace(
   organisation: OrganisationListItem,
+  opensDemo: boolean,
   workspace: OrganisationWorkspaceListItem,
 ): React.ReactNode {
   return (
     <li key={workspace.workspaceId}>
       <Link
+        reloadDocument={opensDemo}
         to={workspacePagePath(
           organisation.organisationHandle,
           workspace.workspaceHandle,
