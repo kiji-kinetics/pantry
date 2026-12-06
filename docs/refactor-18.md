@@ -22,9 +22,10 @@ to 21 are on `dev` since 2026-12-06 (`4598a4d18`) and not released
 [step 20](evidence/refactor-18/step-20.md),
 [step 21](evidence/refactor-18/step-21.md)). The Rust steps 11 to 13 run in
 the new browser runtime `68daa49e` and execution bundle `7f350ff5`, which are
-in R2; the execution bundle `9341f01e` of step 21 was never needed. Three
-release steps wait for the owner: the read-only production count of D2, the
-lifecycle rule of D4 (step 19) and the measurement of D7. The
+in R2; the execution bundle `9341f01e` of step 21 was never needed. The
+read-only production count of D2 is 0 (2026-12-06), and D7 has no save to
+measure yet. The release and the lifecycle rule of D4 (step 19, after the
+release) remain. The
 [order](#order) of the
 other steps was revised on 2026-12-04. The owner chose B for D8 on 2026-12-04
 after the [D8 sizing](refactor-18-d8-sizing.md): the floor shift moves to the
@@ -1057,6 +1058,12 @@ The owner accepted the recommendation of each decision on 2026-12-03.
   - The same count covers what steps 2 and 4 refuse: a task or an allocation
     `reserved`, a stored cell that makes no phase, and a `recovery-failed` task
     that still holds its human or its shelf place. The expected count is zero.
+  - Read on 2026-12-06, after steps 1, 2 and 4 were live: 0. Production R2
+    (`pantry-archive-apac`) holds no object under `bakery-runs/`,
+    `bakery-run-prepared/`, `bakery-run-artifacts/` or `bakery-run-published/`,
+    and `bakery_agent_run_save` and `bakery_agent_scenario_save` have no row. A
+    save that a browser keeps on its own device is not countable from the
+    server.
 - **D3. The stored shape of a cell (step 2).**
   - (a) Recommendation: the union is the form in memory. A writer keeps the stored
     shape, and a reader converts at the boundary. The digests do not change. Cost:
@@ -1094,6 +1101,8 @@ The owner accepted the recommendation of each decision on 2026-12-03.
     and permits a `*.machine.ts` file, but it adds a second store that must agree
     with R2, a baseline change, a patch script and a purge entry.
   - Default with no answer: the recommendation.
+  - 2026-12-06: production has no saved run (see D2), so there is nothing to
+    measure. The copy of D4 stays. Measure when ten real saves exist.
 - **D8. The schedule planner (F33).** The owner chose B on 2026-12-04. Steps 5B, 6, 14 and 15 and a part of
   step 10 change state that exists because the Simulator page runs on the
   schedule planner. Their estimates sum to about 17 days. The
