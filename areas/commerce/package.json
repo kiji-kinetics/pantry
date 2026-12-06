@@ -23,7 +23,6 @@
     "./ui/features/commerce/inventory": "./ui/features/commerce/inventory.tsx",
     "./ui/features/commerce/price-allowance": "./ui/features/commerce/price-allowance.tsx",
     "./ui/features/commerce/production-plan": "./ui/features/commerce/production-plan.tsx",
-    "./ui/features/commerce/today-messages": "./ui/features/commerce/today-messages.tsx",
     "./ui/features/commerce/today-mix": "./ui/features/commerce/today-mix.tsx",
     "./ui/features/commerce/today-money": "./ui/features/commerce/today-money.tsx",
     "./ui/features/commerce/today-orders": "./ui/features/commerce/today-orders.tsx",
@@ -44,7 +43,8 @@
     "./ui/features/payments/route": "./ui/features/payments/route.tsx",
     "./ui/features/payouts/read-permission": "./ui/features/payouts/read-permission.tsx",
     "./ui/features/payouts/route": "./ui/features/payouts/route.tsx",
-    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx"
+    "./ui/features/webhooks/route": "./ui/features/webhooks/route.tsx",
+    "./ui/sales-glance": "./ui/sales-glance.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/actor-runtime": "workspace:*",

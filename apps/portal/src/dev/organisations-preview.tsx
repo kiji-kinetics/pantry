@@ -11,6 +11,8 @@ import {
 } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
 import { OrganisationGlanceLine } from "@kiji-kinetics/surface-portal/ui/organisation-glance";
 import { salesOfDay } from "@kiji-kinetics/area-commerce/ui/features/commerce/sales-day";
+import { SalesFact } from "@kiji-kinetics/area-commerce/ui/sales-glance";
+import { ShopOpenFact } from "@kiji-kinetics/area-cafe/ui/shop-open-glance";
 import { startOfDay } from "@kiji-kinetics/ui/index";
 import { OrganisationsRoute } from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
 import type {
@@ -577,10 +579,11 @@ function previewGlance(organisation: OrganisationListItem): React.ReactNode {
   const busy = organisation.organisationId === NUKI.organisationId;
   return (
     <OrganisationGlanceLine
-      hours={{ kind: "ready", value: busy ? PREVIEW_HOURS : null }}
-      sales={{ kind: "ready", value: busy ? previewSales() : null }}
-      approvals={{ kind: "ready", value: busy ? 2 : 0 }}
-      now={Date.now()}
+      open={
+        <ShopOpenFact hours={busy ? PREVIEW_HOURS : null} now={Date.now()} />
+      }
+      sales={<SalesFact sales={busy ? previewSales() : null} />}
+      approvals={busy ? 2 : 0}
     />
   );
 }

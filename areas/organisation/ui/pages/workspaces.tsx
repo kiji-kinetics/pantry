@@ -41,15 +41,15 @@ import {
   OrganisationsGreeting,
   OrganisationsSection,
   ResumeRow,
-  type ExampleShop,
-  type ResumeLink,
 } from "./organisations-front";
 import { OrganisationLogosDialog } from "./organisation-logos-dialog";
 import type {
   AccountSetupListing,
+  ExampleShop,
   OrganisationActions,
   OrganisationListItem,
   OrganisationWorkspaceListItem,
+  ResumeLink,
   WorkspaceSupportTools,
 } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import { ORGANISATION_LOGO_ACTIONS } from "./organisation-logo-transport";

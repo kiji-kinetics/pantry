@@ -4,14 +4,14 @@
       "merges": 16
     },
     "foundation-misfit": {
-      "links": 9,
+      "links": 10,
       "names": 33
     },
     "table-read": {
       "reads": 6
     },
     "surface-nonpublic": {
-      "imports": 14
+      "imports": 16
     },
     "interpolated-table": {
       "writes": 9
@@ -36,13 +36,13 @@
       }
     },
     "foundation-misfit": {
-      "reason": "The map places a file by its imports, so a file that imports nothing above the foundation can sit in the foundation. Some of these files hold the code of one area or one surface: a Gmail client, the Slack installation store, the commerce system record. `links` is the rule of check-layers.mjs --misfits. `names` reads the words of the path.",
+      "reason": "The map places a file by its imports, so a file that imports nothing above the foundation can sit in the foundation. Some of these files hold the code of one area or one surface: a Gmail client, the Slack installation store, the commerce system record. `links` is the rule of check-layers.mjs --misfits. `names` reads the words of the path. The owner raised `links foundation/ui` from 2 to 3 on 2026-12-07: the sales line of each shop on the Organisations page (areas/commerce/ui/sales-glance.tsx) draws a Sparkline of foundation/ui/charts.tsx, so Commerce holds 6 of its 10 links.",
       "fix": "Move the file to the area or the surface that it serves, and give the foundation a port for the part that it needs. If the file is general, give it a name with no area word. Then change its line in the map.",
       "counts": {
         "links foundation/connections": 5,
         "links foundation/control": 1,
         "links foundation/conversation": 1,
-        "links foundation/ui": 2,
+        "links foundation/ui": 3,
         "names foundation/agent": 11,
         "names foundation/authority": 8,
         "names foundation/collaboration": 1,
@@ -88,12 +88,12 @@
       }
     },
     "surface-nonpublic": {
-      "reason": "The plan lets a surface import the foundation and the public entry of an area. check-layers.mjs allows each area file, because the import goes down. Two forms are wiring and do not count (the owner, 2026-11-27; `wiring` in the map): the page table loads the page of an area with import(), and a preview page imports what it shows.",
+      "reason": "The plan lets a surface import the foundation and the public entry of an area. check-layers.mjs allows each area file, because the import goes down. Two forms are wiring and do not count (the owner, 2026-11-27; `wiring` in the map): the page table loads the page of an area with import(), and a preview page imports what it shows. The owner raised Portal -> Café from 1 to 2 and Portal -> Commerce from 4 to 5 on 2026-12-07: the line of each shop on the Organisations page (surfaces/portal/ui/organisation-glance.tsx) shows the open state of areas/cafe/ui/shop-open-glance.tsx and the sales of areas/commerce/ui/sales-glance.tsx.",
       "fix": "Import a public file of the area, or make the needed file public in `contracts` of the map. A page or a handler that holds a rule of the area belongs to the area: change its line in the map.",
       "counts": {
         "imports surfaces/portal -> areas/brain": 1,
-        "imports surfaces/portal -> areas/cafe": 1,
-        "imports surfaces/portal -> areas/commerce": 4,
+        "imports surfaces/portal -> areas/cafe": 2,
+        "imports surfaces/portal -> areas/commerce": 5,
         "imports surfaces/portal -> areas/integrations": 1,
         "imports surfaces/portal -> areas/kitchen": 2,
         "imports surfaces/portal -> areas/organisation": 5

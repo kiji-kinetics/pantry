@@ -112,16 +112,6 @@
   font-size: 13px;
 }
 
-.organisation-glance-sales {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.organisation-glance-sales .pantry-sparkline {
-  --pantry-state-color: var(--pantry-chart-accent-line);
-}
-
 .organisation-glance-waiting {
   color: var(--pantry-state-warn-text);
 }

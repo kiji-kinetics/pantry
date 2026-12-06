@@ -75,3 +75,15 @@ export type AccountSetupListing =
       workspaceHandle: string | null;
     }>
   | Readonly<{ kind: "missing" }>;
+
+/** The last page that the person opened in one of their workspaces. */
+export type ResumeLink = Readonly<{
+  workspaceName: string;
+  pageName: string;
+  href: string;
+  /** When the person opened it. */
+  at: number;
+}>;
+
+/** The demo shop, which a link loads in the tab. */
+export type ExampleShop = Readonly<{ name: string; href: string }>;

@@ -5,7 +5,7 @@ import type { Membership, OrganisationWorkspace, ReadinessBlocker } from "@kiji-
 import { isPortalHandle } from "@kiji-kinetics/control-api/portal/portal-projection";
 import { PORTAL_PAGE_LABELS, type PortalPage } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import type { ResumeLink } from "@kiji-kinetics/area-organisation/ui/pages/organisations-front";
+import type { ResumeLink } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { workspacePagePath } from "@kiji-kinetics/ui/route";

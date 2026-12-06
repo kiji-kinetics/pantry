@@ -6,6 +6,10 @@ import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { formatRelativeTime } from "@kiji-kinetics/ui/formatting";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import type {
+  ExampleShop,
+  ResumeLink,
+} from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import "./organisations-front.css";
 
 /*
@@ -56,18 +60,6 @@ const MESSAGES = defineMessages({
     openExample: "デモを開く",
   },
 });
-
-/** The last page that the person opened in one of their workspaces. */
-export type ResumeLink = Readonly<{
-  workspaceName: string;
-  pageName: string;
-  href: string;
-  /** When the person opened it. */
-  at: number;
-}>;
-
-/** The demo shop, which a link loads in the tab. */
-export type ExampleShop = Readonly<{ name: string; href: string }>;
 
 function greetingOf(messages: (typeof MESSAGES)[Language], now: Date): string {
   const hour = now.getHours();
