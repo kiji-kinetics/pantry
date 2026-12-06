@@ -95,6 +95,12 @@ Part 2:
   `servo::command`, keep equal samples. The final engine (with
   `servo::settle`) gives `gantry-cell` results equal byte for byte to the
   part 2 run.
+- The three journeys that need Python `mujoco` (`ur5e-payload-envelope`,
+  `loose-tin-tray-limits` and `ingredient-loads`) failed in the earlier runs
+  of steps 11 and 12 only because this Mac had no Python `mujoco`. They pass
+  on the final engine with a Python 3.11 venv that `uv pip install --offline`
+  filled from the local uv cache (`requirements-physics.txt`). `arm-python`
+  needs Blender's `bpy`, which is not in the cache; it did not run.
 - Checks: `cargo build --release` and `cargo check --all-targets` with no
   warning, no clippy finding in the changed files, `rustfmt --check` on the
   three gantry files and the changed shared files.
