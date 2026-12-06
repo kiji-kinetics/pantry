@@ -21,8 +21,9 @@ done ([step 10](evidence/refactor-18/step-10.md)) and not released. Steps 16,
 its new execution bundle in R2 before a push, and step 19 leaves two release
 steps to the owner: the lifecycle rule of D4 and the measurement of D7. Step
 11 is done ([step 11](evidence/refactor-18/step-11.md)) on the local branch
-`refactor-18-rust`. It needs a new browser runtime, and the Wasm toolchain on
-this Mac needs downloads before that build. Step 12 is done on the same
+`refactor-18-rust`. The new browser runtime `68daa49e` and execution bundle
+`7f350ff5` of steps 11 to 13 are built and pass the browser journeys; they
+wait for the R2 upload ([step 13](evidence/refactor-18/step-13.md)). Step 12 is done on the same
 branch ([step 12](evidence/refactor-18/step-12.md)): a refused change on a
 busy cell keeps its segment number, the station cells share one grinder
 module, the robot cell has one `Stage`, every checkpoint has one rule for its

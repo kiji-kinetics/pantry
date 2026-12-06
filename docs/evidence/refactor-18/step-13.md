@@ -105,7 +105,42 @@ Part 2:
   warning, no clippy finding in the changed files, `rustfmt --check` on the
   three gantry files and the changed shared files.
 
-## 4. What waits
+## 4. The browser rebuild
 
-- The browser runtime and execution bundles (see step 11). The Kitchen
-  browser journeys of the gantry then record the new motion.
+The owner allowed the toolchain downloads on 2026-12-06. Emscripten 4.0.10
+and the pinned MuJoCo 4.0.0 source (`ac60eae3`) built the browser engine of
+steps 11 to 13:
+
+- Runtime bundle
+  `68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808`
+  (`build-browser.mjs --install-portal`) and execution bundle
+  `7f350ff5457e2dc71b647b341455828483bf2af609946d78876ce5b744c4587c`
+  (`build-execution-bundle.mjs --install-portal`). The execution bundle
+  replaces `9341f01e` of step 21, which was never uploaded. The checkpoint
+  schema stays 4.
+- `check-physics-bundle.mjs`: the controller source hash of the native build,
+  the pins and the rebuilt execution worker agree. Its only errors are that
+  the new bundles (and the old local folder of `9341f01e`) are not yet in
+  `repo-binaries.json`; the R2 upload writes them.
+- `browser-linkage` passes again: the native and the browser engines have one
+  controller source hash.
+- 28 Wasm and dual-backend journeys pass (`two-cell`, `pause-after-start`,
+  `host-session`, `batch-cycles`, the oven and spanner Wasm journeys,
+  `recovery-wasm`, `live-appliance-move`, `recipe-appliance-wasm`,
+  `canvas-appliance-report`, `cell-definitions`, `oven-engine`, `financier`,
+  `oven-financier`, `playback-fidelity`, `idle-contacts`, `engine-cell`,
+  `espresso`, `pour-over`, `host-programs`, `comparison-matches-run`,
+  `robot-limits` and the three `recurring-recovery` journeys).
+- The CI sets `ci` (37 journeys, `gantry-bake-browser` included) and
+  `kitchen-long` (7 journeys) pass against a Portal dev server of this
+  branch, and so do `pour-over-browser`, `cafe-shift-grinders-browser`,
+  `appliance-report-browser`, `live-appliance-move-browser` and
+  `pastry-bench-browser`.
+
+## 5. What waits
+
+- The R2 upload of the two new bundles (`node scripts/repo-binaries.mjs
+upload <folder>`), which writes `repo-binaries.json` and the `.gitignore`
+  block. If `refactor-18-rust` lands with `refactor-18` in one push,
+  `9341f01e` needs no upload.
+- The push of both branches to `dev`.

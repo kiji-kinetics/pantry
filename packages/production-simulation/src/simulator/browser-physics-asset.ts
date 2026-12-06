@@ -90,6 +90,11 @@ const FILES = {
     sha256: "5d97acf806f7aabb64d4fd312c49f53b86a4f1a062e47257230393f29c45e9f7",
     byteLength: 654265,
   },
+  f_6cb827b92809: {
+    file: "bakery_native.wasm",
+    sha256: "6cb827b92809ebc7b936ea703308b58e8366d3bebd2624c770d8048992ea2722",
+    byteLength: 6457298,
+  },
   f_7650bc6edf29: {
     file: "models.json",
     sha256: "7650bc6edf291459961ad1c744ae985d8e8dbf01422ed651bd31aaab3572ff84",
@@ -306,6 +311,15 @@ const EXECUTIONS = {
     runtimeHash:
       "4fcd642967974b303ce4080f991f0ddb80d18843e2dfac11bfa87ebaeb82d46e",
   },
+  e_613dc4942427: {
+    backend: "browser",
+    controllerSourceHash:
+      "2fc693e2c312ad4f7ca8a82f6fface8e825e9f769995cff096447573579215c7",
+    controllerHash:
+      "39c7520c811557c594a793b05aa17a91689e690f32d60bbe59937e26be366a4f",
+    runtimeHash:
+      "613dc494242713c62e009a033e1ee56fffbfd78b1f1f7d06133f6c5977d7c931",
+  },
   e_ad5330284cad: {
     backend: "browser",
     controllerSourceHash:
@@ -484,6 +498,15 @@ const BUNDLES = {
       ...PACK_SETS.p_2df92fadfd3c,
     },
   },
+  "68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808": {
+    id: "68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808",
+    schemaVersion: 2,
+    files: {
+      module: FILES.f_1a1d72dc9996,
+      wasm: FILES.f_6cb827b92809,
+      ...PACK_SETS.p_8e228ba4ed14,
+    },
+  },
   "762e4d1f72cf484a9db13ee69083f5cc59b4f556dbb4e97778afffce94958b58": {
     id: "762e4d1f72cf484a9db13ee69083f5cc59b4f556dbb4e97778afffce94958b58",
     schemaVersion: 2,
@@ -531,7 +554,7 @@ const BUNDLES = {
   },
 } as const;
 export const BAKERY_BROWSER_BUNDLE =
-  BUNDLES["d8164210eebae9c9ad1421362518e5cb07f5c37b5de9d0c32d77ff79ee816a25"];
+  BUNDLES["68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808"];
 export const BAKERY_APPLIANCE_BUILDS = [
   {
     appliance: "la-marzocco-linea-classic-s-2g",
@@ -696,6 +719,39 @@ export const BAKERY_APPLIANCE_BUILDS = [
     bundle:
       BUNDLES[
         "67aa243ee7006b808859f23dd8f21337edc1168d2f11be5569740e4caa4f3073"
+      ],
+  },
+  {
+    appliance: "la-marzocco-linea-classic-s-2g",
+    modelHash:
+      "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
+    execution: EXECUTIONS.e_613dc4942427,
+    visual: FILES.f_142fac26dd1f,
+    bundle:
+      BUNDLES[
+        "68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808"
+      ],
+  },
+  {
+    appliance: "victoria-arduino-eagle-one-2g",
+    modelHash:
+      "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
+    execution: EXECUTIONS.e_613dc4942427,
+    visual: FILES.f_a2e90975a743,
+    bundle:
+      BUNDLES[
+        "68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808"
+      ],
+  },
+  {
+    appliance: "victoria-arduino-e1-prima",
+    modelHash:
+      "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
+    execution: EXECUTIONS.e_613dc4942427,
+    visual: FILES.f_0bed3ac84f7f,
+    bundle:
+      BUNDLES[
+        "68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808"
       ],
   },
   {
