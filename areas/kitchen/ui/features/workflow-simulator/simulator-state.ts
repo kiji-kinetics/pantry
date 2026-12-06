@@ -4,7 +4,7 @@ import {
   type ProductionActivityKind,
 } from "./production-activity";
 import type { RecipeView } from "./page-view";
-import type { CatalogSection } from "./workflow-catalog";
+import type { CatalogSection } from "./recipe-views";
 import {
   NO_REVIEW,
   rehearsalReview,

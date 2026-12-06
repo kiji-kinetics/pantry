@@ -26,26 +26,8 @@ import {
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import type { CatalogSection } from "./recipe-views";
 import "./workflow-catalog.css";
-
-/** A view that the Workflow catalog opens in the production workspace. */
-export type CatalogSection =
-  | "active-production"
-  | "rehearsal-production"
-  | "ceiling-gantry"
-  | "spanner-oven-cobot"
-  | "cafe-shift"
-  | "espresso"
-  | "latte"
-  | "black-sesame"
-  | "ginger-tea"
-  | "financier-batter"
-  | "financier-bake"
-  | "financier-pack"
-  | "pastry-bench"
-  | "pour-over"
-  | "appliance-rehearsals"
-  | "shared-runs";
 
 /** What a workflow is for: a drink, a bake, a robot move, or a shift. */
 type CatalogKind = "drink" | "bake" | "robot" | "shift";

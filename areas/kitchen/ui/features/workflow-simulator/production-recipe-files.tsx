@@ -36,7 +36,7 @@ import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { productionChoices, renderItem } from "./production-workspace-choices";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
-import type { PreparedRecipe } from "./recipe-setup";
+import type { PreparedRecipe } from "./recipe-views";
 import { message, settingsMatch } from "./production-workspace-queries";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";

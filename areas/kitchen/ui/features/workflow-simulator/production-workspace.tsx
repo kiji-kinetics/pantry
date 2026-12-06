@@ -22,11 +22,8 @@ import type {
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import {
-  workspaceTitle,
-  type CatalogEntryId,
-  type CatalogSection,
-} from "./workflow-catalog";
+import { workspaceTitle, type CatalogEntryId } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
 import { downloadBakeryFile } from "../shared/file-download";
 import {
   RecipeWorkspaceContext,
@@ -116,7 +113,7 @@ import {
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { PRODUCTION_TEXT } from "./production-messages";
-import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
+import type { FloorRecipes } from "./recipe-setup";
 import { SIMULATOR_WORDS } from "../shared/simulator-words";
 
 const WORKSPACE_TEXT = defineMessages({

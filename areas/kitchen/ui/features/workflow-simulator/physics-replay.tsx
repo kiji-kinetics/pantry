@@ -92,7 +92,7 @@ import { readExample } from "./rehearsal-examples";
 import "./physics-replay.css";
 import { ProductionWorkspace } from "./production-workspace";
 import type { FloorRecipes } from "./recipe-setup";
-import type { CatalogSection } from "./workflow-catalog";
+import type { CatalogSection } from "./recipe-views";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { physicsEvidenceVisible } from "@kiji-kinetics/production-simulation/runs/physics-evidence";

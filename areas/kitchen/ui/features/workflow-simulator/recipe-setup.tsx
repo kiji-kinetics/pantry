@@ -1,13 +1,6 @@
 import React from "react";
 import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { FinancierBakeRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type { FinancierBatterRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type { FinancierPackRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -25,7 +18,6 @@ import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-
 import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
 import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
@@ -35,7 +27,7 @@ import type {
   SimulatorConnection,
   WorkspaceRunSaveStatus,
 } from "./simulator-state";
-import type { CatalogSection } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
 import {
   WorkspaceRunsPanel,
   type WorkspaceRunSaveChanged,
@@ -71,27 +63,6 @@ const MESSAGES = defineMessages({
     openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
   },
 });
-
-/** What each recipe view runs: the result of a setup form or of a file. */
-type RecipeSources = Readonly<{
-  oven: OvenRunSource;
-  latte: LatteRecipeConfig;
-  blackSesame: BlackSesameCobotRecipeConfig;
-  gingerTea: GingerTeaCobotRecipeConfig;
-  financierBatter: FinancierBatterRecipeConfig;
-  financierBake: FinancierBakeRecipeConfig;
-  financierPack: FinancierPackRecipeConfig;
-  pastryBench: PastryBenchRecipeConfig;
-  cafeShift: CafeShiftRecipeConfig;
-}>;
-
-/** A prepared recipe: the one recipe view that the Simulator shows. */
-export type PreparedRecipe = {
-  [Kind in keyof RecipeSources]: Readonly<{
-    kind: Kind;
-    value: RecipeSources[Kind];
-  }>;
-}[keyof RecipeSources];
 
 /** The link of a production workspace to the floor that opened it. */
 export type FloorRecipes = Readonly<{

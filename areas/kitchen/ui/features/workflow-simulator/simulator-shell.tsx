@@ -16,7 +16,8 @@ import {
 import { SimulatorCanvasChrome } from "./canvas-chrome";
 import { PhysicsReplay } from "./physics-replay";
 import { changeView } from "@kiji-kinetics/ui/view-change";
-import { catalogName, type CatalogSection } from "./workflow-catalog";
+import { catalogName } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { SIMULATOR_WORDS } from "../shared/simulator-words";
@@ -39,7 +40,7 @@ import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { filesText } from "./production-recipe-files";
 import { message } from "./production-workspace-queries";
-import type { FloorRecipes, PreparedRecipe } from "./recipe-setup";
+import type { FloorRecipes } from "./recipe-setup";
 import { openPersistentWorkspaceRun } from "./shared-production-run";
 import {
   clock,

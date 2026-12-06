@@ -7,14 +7,13 @@
 
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
-import type { PreparedRecipe } from "./recipe-setup";
 import {
   applyBakeryWorkspaceAction,
   applySimulatorReplayAction,
   type BakeryWorkspaceAction,
   type SimulatorState,
 } from "./simulator-state";
-import type { CatalogSection } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
 
 /** A recipe view takes the place of the floor or of the production. */
 export type RecipeView = Readonly<{

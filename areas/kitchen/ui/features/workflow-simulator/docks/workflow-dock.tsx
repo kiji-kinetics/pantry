@@ -30,8 +30,8 @@ import {
   WorkflowCatalog,
   catalogRows,
   type CatalogEntryId,
-  type CatalogSection,
 } from "../workflow-catalog";
+import type { CatalogSection } from "../recipe-views";
 import { FactoryComparison } from "../../production-run/factory-comparison";
 import {
   RecipeFilePicker,
