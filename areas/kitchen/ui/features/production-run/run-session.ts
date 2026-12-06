@@ -144,9 +144,10 @@ function stepRunSession(session: RunSession, event: RunEvent): RunStep {
       return event.worker === undefined || session.worker === event.worker
         ? next({ kind: "failed", message: event.message })
         : refuse("stale");
+    // A completed run and a failed run start again from the page's source.
     case "restart":
-      return session.kind === "settled" &&
-        session.view.status.kind === "completed"
+      return session.kind === "failed" ||
+        (session.kind === "settled" && session.view.status.kind === "completed")
         ? next({ kind: "review" })
         : refuse("stale");
     default:
@@ -197,6 +198,16 @@ function next(session: RunSession): RunStep {
 }
 function refuse(refusal: RunRefusal): RunStep {
   return { kind: "refused", refusal };
+}
+
+/**
+ * The engine refused a save. A refused save changes nothing, so the run
+ * goes on; a fault of the worker is another error, and it ends the run.
+ */
+export class SaveRefused extends Error {
+  constructor(readonly reason: string) {
+    super(`The execution refused the save: ${reason}.`);
+  }
 }
 
 export function readView(reply: unknown, kind: string): HostView {
@@ -368,6 +379,10 @@ export class RunSessionHost {
         return cached.source;
     }
     const reply = await worker.request({ kind: "save" });
+    if (isRecord(reply) && reply.kind === "refused")
+      throw new SaveRefused(
+        typeof reply.reason === "string" ? reply.reason : "unknown",
+      );
     for (const [digest, artifact] of worker.artifacts.files)
       this.artifacts.set(digest, artifact);
     const checked = await readOvenSave(reply, this.artifacts);

@@ -144,6 +144,7 @@ import {
   readView,
   RunSessionHost,
   RUN_REFUSAL_FOR_AGENT,
+  SaveRefused,
   type RunDisplay,
   type RunEvent,
   type RunNeed,
@@ -979,7 +980,16 @@ export class OvenWorkspace extends React.Component<Props, State> {
       case "saving":
         return <button disabled>{text.preparingSave}</button>;
       case "failed":
-        return <button disabled>{text.runUnavailable}</button>;
+        return (
+          <button
+            className="production-primary"
+            disabled={!live}
+            onClick={this.restart.bind(this)}
+          >
+            <RunIcon action="again" />
+            {control.again}
+          </button>
+        );
       default:
         return assertNever(this.state.session);
     }
@@ -1852,7 +1862,13 @@ export class OvenWorkspace extends React.Component<Props, State> {
         ovenText().downloaded,
       );
     } catch (error) {
-      this.fail(error, worker);
+      // The other readers of a save also return to the settled run.
+      if (error instanceof SaveRefused)
+        this.updateSession(
+          { kind: "end", worker, view, next: "settled" },
+          ovenText().saveRefused(error.reason),
+        );
+      else this.fail(error, worker);
     }
   }
 

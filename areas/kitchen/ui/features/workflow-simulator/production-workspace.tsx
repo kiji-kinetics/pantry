@@ -141,6 +141,7 @@ const WORKSPACE_TEXT = defineMessages({
     editTrays: "Edit trays",
     editScenario: "Edit scenario",
     backToExamples: "Back to examples",
+    tryAgain: "Try again",
     sceneUnavailable:
       "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
     resizeWidth: "Resize panel width",
@@ -177,6 +178,7 @@ const WORKSPACE_TEXT = defineMessages({
     editTrays: "天板を編集",
     editScenario: "シナリオを編集",
     backToExamples: "例に戻る",
+    tryAgain: "もう一度試す",
     sceneUnavailable:
       "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
     resizeWidth: "パネルの幅を変更",
@@ -247,6 +249,7 @@ type Props = Readonly<{
       | "productionPrepared"
       | "rehearsalPrepared"
       | "productionPreparationFailed"
+      | "productionPreparationRetried"
       | "productionDefinitionOpened"
       | "productionSaveVerified"
       | "productionSaveReported"
@@ -360,6 +363,11 @@ export class ProductionWorkspace extends React.Component<
     void (this.props.session.procedure === "rehearsal"
       ? RehearsalAuthoring.prepareRehearsal(this, "two-trays")
       : this.prepare());
+  }
+  /** Asks again for a production that did not prepare. */
+  private retryPreparation(): void {
+    this.definitionRequested = false;
+    this.props.authored({ kind: "productionPreparationRetried" });
   }
   componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
     this.showPanelPlace(previous, previousState);
@@ -1426,6 +1434,11 @@ export class ProductionWorkspace extends React.Component<
             >
               {this.props.session.notice}
             </p>
+            {data.kind === "failed" && (
+              <button type="button" onClick={this.retryPreparation.bind(this)}>
+                {text.tryAgain}
+              </button>
+            )}
             {this.props.session.scene === "unavailable" && (
               <p>{text.sceneUnavailable}</p>
             )}

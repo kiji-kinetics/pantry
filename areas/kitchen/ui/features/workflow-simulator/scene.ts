@@ -1,6 +1,7 @@
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
+import { viewTakesKey } from "./spatial/view-keys";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import {
   buildArticulatedCustomerVisitor,
@@ -521,24 +522,7 @@ export class BakeryScene {
     this.floorPlan.viewport.append(this.renderer.domElement);
     this.doubleClick = this.doubleClick.bind(this);
     this.onWindowKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const active = document.activeElement;
-      if (
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement ||
-        (active instanceof HTMLElement &&
-          active.closest("[role=combobox], [role=listbox]") !== null) ||
-        (active instanceof HTMLElement && active.isContentEditable)
-      ) {
-        return;
-      }
+      if (!viewTakesKey(event, this.renderer.domElement)) return;
       if (event.key === "Escape") {
         if (this.activeGizmoId !== null || !this.stationDeselected) {
           this.activeGizmoId = null;

@@ -37,7 +37,6 @@ const OVEN_MESSAGES = defineMessages({
     openingFactory: "Opening factory…",
     applyingChange: "Applying change…",
     preparingSave: "Preparing save…",
-    runUnavailable: "Run unavailable",
     openingEngine: "Opening the engine…",
     running: "Running.",
     chatProposed: (appliance: string, review: string) =>
@@ -86,6 +85,8 @@ const OVEN_MESSAGES = defineMessages({
     collecting: "Collecting the saved run and all referenced artifacts…",
     downloaded:
       "Saved run downloaded. Open this file to continue in a fresh worker.",
+    saveRefused: (reason: string) =>
+      `The run was not saved (${reason}). The run is unchanged. Try again in a moment.`,
     recordingInspection: "Recording the inspection…",
     inspectionRefused:
       "The inspection was refused. Review the current task and try again.",
@@ -197,7 +198,6 @@ const OVEN_MESSAGES = defineMessages({
     openingFactory: "厨房を開いています…",
     applyingChange: "変更を適用中…",
     preparingSave: "保存を準備中…",
-    runUnavailable: "実行できません",
     openingEngine: "エンジンを開いています…",
     running: "実行中。",
     chatProposed: (appliance, review) =>
@@ -248,6 +248,8 @@ const OVEN_MESSAGES = defineMessages({
     collecting: "保存した実行と、参照するすべてのファイルを集めています…",
     downloaded:
       "保存した実行をダウンロードしました。新しいワーカーで続けるには、このファイルを開いてください。",
+    saveRefused: (reason: string) =>
+      `実行を保存できませんでした (${reason})。実行は変わっていません。少し待って、もう一度お試しください。`,
     recordingInspection: "検査を記録中…",
     inspectionRefused:
       "検査は拒否されました。現在の作業を確認して、もう一度記録してください。",
