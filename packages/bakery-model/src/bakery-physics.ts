@@ -2,11 +2,15 @@ import { ROBOTS, parseRobotModel, type RobotModel } from "./bakery-robots.ts";
 import {
   parseGantryStation,
   parseGrinderModel,
+  parseLooseTinStation,
   parsePourOverStation,
+  parseTwoArmStation,
   type EspressoMachine,
   type GantryStation,
   type GrinderModel,
+  type LooseTinStation,
   type PourOverStation,
+  type TwoArmStation,
 } from "./bakery-cell-definition.ts";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
@@ -345,6 +349,28 @@ export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
+export type PersistentTwoArmCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-two-arm-bake/1";
+    robot: "fairino-fr10";
+    station: TwoArmStation;
+    robotGlbSha256: string;
+    ovenGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
+export type PersistentLooseTinCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-loose-tin/1";
+    robot: "fairino-fr10" | "universal-robots-ur5e" | "fanuc-crx10ial";
+    station: LooseTinStation;
+    robotGlbSha256: string;
+    ovenGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
 export type PersistentCell =
   | PersistentOvenCell
   | PersistentSpannerOvenCell
@@ -352,7 +378,21 @@ export type PersistentCell =
   | PersistentRackCell
   | PersistentEspressoCell
   | PersistentPourOverCell
-  | PersistentGantryCell;
+  | PersistentGantryCell
+  | PersistentTwoArmCell
+  | PersistentLooseTinCell;
+
+function twoArmStation(value: unknown): TwoArmStation {
+  const station = parseTwoArmStation(value);
+  if (station === null) throw new Error("Unsupported two-arm station.");
+  return station;
+}
+
+function looseTinStation(value: unknown): LooseTinStation {
+  const station = parseLooseTinStation(value);
+  if (station === null) throw new Error("Unsupported loose-tin station.");
+  return station;
+}
 
 function gantryStation(value: unknown): GantryStation {
   const station = parseGantryStation(value);
@@ -364,6 +404,45 @@ function pourOverStation(value: unknown): PourOverStation {
   const station = parsePourOverStation(value);
   if (station === null) throw new Error("Unsupported pour-over station.");
   return station;
+}
+
+function parseDualGlbStation(raw: Record<string, unknown>) {
+  keys(raw, [
+    "schemaVersion",
+    "fixture",
+    "robot",
+    "cellId",
+    "runId",
+    "station",
+    "timestep",
+    "modelHash",
+    "robotGlbSha256",
+    "ovenGlbSha256",
+    "execution",
+  ]);
+  const execution = parseExecutionIdentity(raw.execution, 7);
+  if (
+    raw.schemaVersion !== 1 ||
+    raw.timestep !== 0.002 ||
+    execution.backend === "unknown"
+  )
+    return null;
+  return {
+    [validatedCell]: true as const,
+    schemaVersion: 1 as const,
+    cellId: requestId(raw.cellId),
+    runId: requestId(raw.runId),
+    timestep: 0.002 as const,
+    modelHash: hash(raw.modelHash),
+    robotGlbSha256: hash(raw.robotGlbSha256),
+    ovenGlbSha256: hash(raw.ovenGlbSha256),
+    execution: Object.freeze({
+      backend: execution.backend,
+      controllerSourceHash: execution.controllerSourceHash,
+      controllerHash: execution.controllerHash,
+      runtimeHash: execution.runtimeHash,
+    }),
+  };
 }
 
 export function parsePersistentCell(value: unknown): PersistentCell | null {
@@ -407,6 +486,32 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
           controllerHash: execution.controllerHash,
           runtimeHash: execution.runtimeHash,
         }),
+      });
+    }
+    if (raw.fixture === "persistent-two-arm-bake/1") {
+      const base = parseDualGlbStation(raw);
+      if (base === null || raw.robot !== "fairino-fr10") return null;
+      return Object.freeze<PersistentTwoArmCell>({
+        ...base,
+        fixture: "persistent-two-arm-bake/1",
+        robot: "fairino-fr10",
+        station: twoArmStation(raw.station),
+      });
+    }
+    if (raw.fixture === "persistent-loose-tin/1") {
+      const base = parseDualGlbStation(raw);
+      if (
+        base === null ||
+        (raw.robot !== "fairino-fr10" &&
+          raw.robot !== "universal-robots-ur5e" &&
+          raw.robot !== "fanuc-crx10ial")
+      )
+        return null;
+      return Object.freeze<PersistentLooseTinCell>({
+        ...base,
+        fixture: "persistent-loose-tin/1",
+        robot: raw.robot,
+        station: looseTinStation(raw.station),
       });
     }
     if (raw.fixture === "persistent-pour-over/1") {
@@ -764,6 +869,10 @@ export function parsePersistentPhysicsScene(
     throw new Error("A pour-over station uses its own visual.");
   if (cell.fixture === "persistent-gantry-bake/1")
     throw new Error("A ceiling gantry station uses its own visual.");
+  if (cell.fixture === "persistent-two-arm-bake/1")
+    throw new Error("A coupled two-arm station uses its own visual.");
+  if (cell.fixture === "persistent-loose-tin/1")
+    throw new Error("A loose-tin station uses its own visual.");
   if (robotGlbSha256 !== ROBOTS[cell.robot].glbSha256)
     throw new Error("This Portal cannot display the retained robot visual.");
   const raw = object(setup);

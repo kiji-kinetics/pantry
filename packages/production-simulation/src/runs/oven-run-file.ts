@@ -36,8 +36,10 @@ import {
   type PersistentPanCell,
   type PersistentEspressoCell,
   type PersistentGantryCell,
+  type PersistentLooseTinCell,
   type PersistentPourOverCell,
   type PersistentRackCell,
+  type PersistentTwoArmCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { type ProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
 import { checkpointBody } from "@kiji-kinetics/bakery-model/bakery-checkpoint";
@@ -63,8 +65,10 @@ export type OvenRunSource = StrictUnion<
         | PersistentPanCell
         | PersistentEspressoCell
         | PersistentGantryCell
+        | PersistentLooseTinCell
         | PersistentPourOverCell
-        | PersistentRackCell;
+        | PersistentRackCell
+        | PersistentTwoArmCell;
     }>
   | Readonly<{
       kind: "definition";

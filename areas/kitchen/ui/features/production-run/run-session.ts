@@ -332,6 +332,11 @@ export class RunSessionHost {
     return opened.value;
   }
 
+  /** Allows a StrictMode remount to reuse this host after `close`. */
+  reopen(): void {
+    this.closed = false;
+  }
+
   /** The page closes: the worker ends, and no event changes the session. */
   close(): void {
     this.worker()?.terminate();

@@ -7,10 +7,8 @@ import {
 import type { GantryTrayCount } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { GantrySample } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
 import { StationScene, type StationPlayback } from "../../scene/station-scene";
-import {
-  enableSceneShadows as enableShadows,
-  studioLights,
-} from "../appliance-sample-three";
+import { enableSceneShadows as enableShadows } from "../appliance-sample-three";
+import { configureStationStage } from "../shared/spanner-station-scene";
 import {
   MjcfKinematicsRig,
   type MjcfKinematicsBody,
@@ -204,22 +202,7 @@ export class GantryScene extends StationScene<
       PLAYBACK,
     );
     this.mountOverride = setup.mount;
-    this.host.orbit.target.set(...preset.target);
-    this.host.orbit.minDistance = 0.9;
-    this.host.orbit.maxDistance = 10.5;
-    this.host.orbit.maxPolarAngle = Math.PI * 0.49;
-    this.host.orbit.update();
-
-    const [hemi, keyLight, rimLight] = studioLights({
-      hemi: 1.1,
-      keyIntensity: 1.9,
-      keyAt: [-1.8, 4.4, 3.6],
-      shadow: [0.5, 14],
-      shadowExtent: [3.2, 3.2],
-      rimIntensity: 0.7,
-      rimAt: [2.8, 3.0, -2.0],
-    });
-    this.host.scene.add(hemi, keyLight, rimLight);
+    configureStationStage(this.host, preset.target, 0.9, 10.5);
     this.host.requestFrame();
   }
 

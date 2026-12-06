@@ -370,3 +370,36 @@ export function AuthorHobChoice(
     />
   );
 }
+
+/** Shared busy/notice/mounted submit state for functional station recipe authors. */
+export function useRecipePrepare<Source>(
+  preparingNotice: string,
+  onPrepared: (source: Source) => void,
+  run: () => Promise<Prepared<Source>>,
+): Readonly<{
+  busy: boolean;
+  notice: string;
+  submit(event: React.FormEvent): Promise<void>;
+}> {
+  const [busy, setBusy] = React.useState(false);
+  const [notice, setNotice] = React.useState("");
+  const active = React.useRef(true);
+  React.useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  async function submit(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setNotice(preparingNotice);
+    const result = await run();
+    if (!active.current) return;
+    setBusy(false);
+    setNotice(result.ok ? "" : result.error);
+    if (result.ok) onPrepared(result.value);
+  }
+  return { busy, notice, submit };
+}

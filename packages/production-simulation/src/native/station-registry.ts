@@ -11,10 +11,13 @@ import { normalizeQuantity } from "../quantity.ts";
 export type StationFixture =
   | "persistent-espresso/1"
   | "persistent-pour-over/1"
-  | "persistent-gantry-bake/1";
+  | "persistent-gantry-bake/1"
+  | "persistent-two-arm-bake/1"
+  | "persistent-loose-tin/1";
 
 /** Wire command/reply namespace on the native host. */
-export type StationNamespace = "espresso" | "pour-over" | "gantry";
+export type StationNamespace =
+  "espresso" | "pour-over" | "gantry" | "two-arm" | "loose-tin";
 
 type StationOutcome =
   | Readonly<{ kind: "completed"; measurements: readonly Measurement[] }>
@@ -152,6 +155,26 @@ const STATION_REGISTRY: Readonly<Record<StationFixture, StationSpec>> = {
     denseContacts: true,
     idleFormat: "dense",
     parseOutcome: (record) => parseSimpleStationOutcome(record, "gantry"),
+  },
+  "persistent-two-arm-bake/1": {
+    fixture: "persistent-two-arm-bake/1",
+    namespace: "two-arm",
+    recordingKind: "two-arm-physics-recording",
+    skill: "two-arm-swap",
+    task: "two-arm-swap",
+    denseContacts: true,
+    idleFormat: "dense",
+    parseOutcome: (record) => parseSimpleStationOutcome(record, "two-arm"),
+  },
+  "persistent-loose-tin/1": {
+    fixture: "persistent-loose-tin/1",
+    namespace: "loose-tin",
+    recordingKind: "loose-tin-physics-recording",
+    skill: "loose-tin-carry",
+    task: "loose-tin-carry",
+    denseContacts: true,
+    idleFormat: "dense",
+    parseOutcome: (record) => parseSimpleStationOutcome(record, "loose-tin"),
   },
 };
 

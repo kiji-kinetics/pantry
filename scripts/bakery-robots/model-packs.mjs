@@ -24,12 +24,15 @@ export function modelPacks(root) {
     Object.keys(manifest).filter((asset) => !asset.endsWith(".glb")),
   );
   paths.add("assets/bakery-mujoco/fr10-workcell/native/assets.json");
-  for (const gantryFile of [
+  for (const extraWorkcell of [
     "assets/bakery-mujoco/gantry-workcell/manifest.json",
     "assets/bakery-mujoco/gantry-workcell/native.xml",
     "assets/bakery-mujoco/gantry-workcell/setup.json",
+    "assets/bakery-mujoco/two-arm-workcell/manifest.json",
+    "assets/bakery-mujoco/two-arm-workcell/native.xml",
+    "assets/bakery-mujoco/two-arm-workcell/setup.json",
   ]) {
-    paths.add(gantryFile);
+    paths.add(extraWorkcell);
   }
   const contents = new Map();
   for (const path of paths) {
@@ -54,6 +57,8 @@ export function modelPacks(root) {
   const own = (path) => {
     if (path.startsWith("assets/bakery-mujoco/gantry-workcell/"))
       return "gantry-workcell";
+    if (path.startsWith("assets/bakery-mujoco/two-arm-workcell/"))
+      return "two-arm-workcell";
     const robot =
       /^assets\/bakery-mujoco\/fr10-workcell\/native\/([a-z0-9-]+)\//u.exec(
         path,
@@ -72,7 +77,12 @@ export function modelPacks(root) {
   };
   for (const [path, bytes] of contents) {
     const name = path.endsWith(".xml") ? own(path) : null;
-    if (name === null || name === "gantry-workcell") continue;
+    if (
+      name === null ||
+      name === "gantry-workcell" ||
+      name === "two-arm-workcell"
+    )
+      continue;
     const names = [...bytes.toString("utf8").matchAll(/\bfile="([^"]+)"/gu)];
     if (!path.includes("/fr10-workcell/") && names.length === 0) continue;
     claim(path, name);
@@ -85,11 +95,12 @@ export function modelPacks(root) {
   }
   for (const path of contents.keys()) {
     if (owner.has(path)) continue;
-    // The setup files beside a robot's models (and gantry-workcell) belong to its pack.
+    // The setup files beside a robot's models (and gantry/two-arm workcells) belong to its pack.
     owner.set(
       path,
       (path.includes("/fr10-workcell/native/") ||
-        path.startsWith("assets/bakery-mujoco/gantry-workcell/")) &&
+        path.startsWith("assets/bakery-mujoco/gantry-workcell/") ||
+        path.startsWith("assets/bakery-mujoco/two-arm-workcell/")) &&
         own(path) !== null
         ? own(path)
         : "core",
