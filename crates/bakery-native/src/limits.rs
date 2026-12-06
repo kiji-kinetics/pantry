@@ -1,13 +1,12 @@
 //! The rated limits of each robot, and the margins of one transfer against
-//! them (Refactor 16, step 7).
+//! them (Refactor 16, step 7; Plan 107 Track B Phase 3).
 //!
 //! The ratings have one source: the `joints.json` of each robot under
-//! `assets/bakery-robots/`, which `scripts/bakery-robots/generate.py` writes
-//! from the vendor's robot description. The engine compiles them in (so they
-//! are part of the engine identity) and reports them in each reply; the
-//! TypeScript side reads them only from the reply. The torque clamp is the
-//! compiled model's actuator force range, which the same generator writes
-//! from the same effort values; `Ratings::check` proves that they agree.
+//! `assets/bakery-robots/`, loaded from verified `assets.json` /
+//! `models-core.pack` via `RobotRegistry` (zero `include_str!` compilation).
+//! The torque clamp is the compiled model's actuator force range, which the
+//! same generator writes from the same effort values; `Ratings::check` proves
+//! that they agree.
 //!
 //! An operation measures, at each integration step: the speed of each arm
 //! joint, which arm actuators are at their force clamp, the deepest
@@ -58,25 +57,6 @@ struct Description {
     effort_limit_status: Option<String>,
 }
 
-fn description(robot: Robot) -> &'static str {
-    match robot {
-        Robot::FairinoFr10 => {
-            include_str!("../../../assets/bakery-robots/fairino-fr10/joints.json")
-        }
-        Robot::FairinoFr5 => include_str!("../../../assets/bakery-robots/fairino-fr5/joints.json"),
-        Robot::UfactoryXarm6 => {
-            include_str!("../../../assets/bakery-robots/ufactory-xarm6/joints.json")
-        }
-        Robot::FanucCrx10ial => {
-            include_str!("../../../assets/bakery-robots/fanuc-crx10ial/joints.json")
-        }
-        Robot::UniversalRobotsUr5e => {
-            include_str!("../../../assets/bakery-robots/universal-robots-ur5e/joints.json")
-        }
-        Robot::DobotCr10 => include_str!("../../../assets/bakery-robots/dobot-cr10/joints.json"),
-    }
-}
-
 /// A rated limit, or none in the repository.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(
@@ -108,8 +88,10 @@ impl Rating {
 }
 
 /// The rated limits of a robot's six arm joints.
+#[derive(Clone, Debug)]
 pub struct Ratings {
     robot: Robot,
+    source_path: String,
     names: [String; 6],
     speed: [Rating; 6],
     torque: [Rating; 6],
@@ -117,16 +99,32 @@ pub struct Ratings {
 }
 
 impl Ratings {
-    pub fn of(robot: Robot) -> Result<Self> {
-        let described: Description = serde_json::from_str(description(robot))?;
+    pub fn from_json(robot: Robot, source_path: String, bytes: &[u8]) -> Result<Self> {
+        let described: Description = serde_json::from_slice(bytes)?;
         ensure!(
             described.joint_order.len() == 6,
             "A robot description has six arm joints"
         );
         let rated_torque = described.effort_limit_status.is_none();
         let joint = |index: usize| &described.joint_order[index];
+        for index in 0..6 {
+            ensure!(
+                joint(index).source_effort_nm.is_finite() && joint(index).source_effort_nm > 0.,
+                "Robot {} joint {} has invalid effort",
+                robot.slug(),
+                joint(index).name
+            );
+            ensure!(
+                joint(index).source_velocity_rad_s.is_finite()
+                    && joint(index).source_velocity_rad_s > 0.,
+                "Robot {} joint {} has invalid velocity rating",
+                robot.slug(),
+                joint(index).name
+            );
+        }
         Ok(Self {
             robot,
+            source_path,
             names: std::array::from_fn(|index| joint(index).name.clone()),
             speed: std::array::from_fn(|index| {
                 Rating::from(joint(index).source_velocity_rad_s, true)
@@ -136,6 +134,14 @@ impl Ratings {
             }),
             effort: std::array::from_fn(|index| joint(index).source_effort_nm),
         })
+    }
+
+    pub fn joint_names(&self) -> &[String; 6] {
+        &self.names
+    }
+
+    pub fn robot(&self) -> &Robot {
+        &self.robot
     }
 
     /// The model's force clamp of each arm actuator must be the described
@@ -154,7 +160,7 @@ impl Ratings {
 
     /// The source file of these ratings, from the repository root.
     pub fn source(&self) -> String {
-        format!("assets/bakery-robots/{}/joints.json", self.robot.slug())
+        self.source_path.clone()
     }
 }
 

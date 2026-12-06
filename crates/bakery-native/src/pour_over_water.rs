@@ -27,10 +27,26 @@ const LID_ESCAPE_KG_S: f64 = 0.2;
 pub const BED_RADIUS_M: f64 = 0.040;
 pub const DRIPPER_INNER_RADIUS_M: f64 = 0.055;
 /// Saturated grounds retain this much water per unit of dry coffee.
-const RETENTION_RATIO: f64 = 2.0;
+pub const RETENTION_RATIO: f64 = 2.0;
 const WETTING_SECONDS: f64 = 4.0;
 /// Free water above the bed drains as a linear reservoir.
-const NOMINAL_DRAIN_SECONDS: f64 = 16.0;
+pub const NOMINAL_DRAIN_SECONDS: f64 = 16.0;
+
+/// Recipe-configurable bed retention and drainage parameters.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaterParams {
+    pub retention_ratio: f64,
+    pub nominal_drain_s: f64,
+}
+
+impl Default for WaterParams {
+    fn default() -> Self {
+        Self {
+            retention_ratio: RETENTION_RATIO,
+            nominal_drain_s: NOMINAL_DRAIN_SECONDS,
+        }
+    }
+}
 /// Evaporation from the wet bed, proportional to its excess temperature.
 const EVAPORATION_KG_S_K: f64 = 1.0e-7;
 const AMBIENT_C: f64 = 25.;
@@ -292,6 +308,10 @@ impl Water {
 
     /// Checks conservation and every value's range, independently of targets.
     pub fn validate(&self) -> Result<()> {
+        self.validate_with(WaterParams::default())
+    }
+
+    pub fn validate_with(&self, params: WaterParams) -> Result<()> {
         let values = [
             self.initial_kg,
             self.coffee_kg,
@@ -327,7 +347,7 @@ impl Water {
                 ]
                 .iter()
                 .all(|value| *value >= 0.)
-                && self.absorbed_kg <= RETENTION_RATIO * self.coffee_kg + CONSERVATION_KG
+                && self.absorbed_kg <= params.retention_ratio * self.coffee_kg + CONSERVATION_KG
                 && self.airborne.len() <= 1024
                 && self.airborne.iter().all(|parcel| {
                     parcel.mass_kg.is_finite()
@@ -370,8 +390,32 @@ impl Water {
         placement: &Placement,
         drainage: f64,
     ) -> Result<()> {
+        self.step_with(
+            step,
+            dt,
+            gravity,
+            placement,
+            drainage,
+            WaterParams::default(),
+        )
+    }
+
+    pub fn step_with(
+        &mut self,
+        step: usize,
+        dt: f64,
+        gravity: f64,
+        placement: &Placement,
+        drainage: f64,
+        params: WaterParams,
+    ) -> Result<()> {
         ensure!(
-            dt > 0. && gravity > 0. && drainage > 0. && drainage <= 1.,
+            dt > 0.
+                && gravity > 0.
+                && drainage > 0.
+                && drainage <= 1.
+                && params.retention_ratio > 0.
+                && params.nominal_drain_s > 0.,
             "Invalid water step"
         );
         let panels = panels();
@@ -473,12 +517,12 @@ impl Water {
             }
         }
         // Grounds wet towards saturation; the rest drains into the server.
-        let capacity = RETENTION_RATIO * self.coffee_kg;
+        let capacity = params.retention_ratio * self.coffee_kg;
         let wetting = ((capacity - self.absorbed_kg).max(0.) * -(-dt / WETTING_SECONDS).exp_m1())
             .min(self.free_kg);
         self.absorbed_kg += wetting;
         self.free_kg -= wetting;
-        let drained = self.free_kg * -(-dt * drainage / NOMINAL_DRAIN_SECONDS).exp_m1();
+        let drained = self.free_kg * -(-dt * drainage / params.nominal_drain_s).exp_m1();
         if drained > 0. {
             self.server_c = (self.server_c * self.server_kg + self.bed_c * drained)
                 / (self.server_kg + drained);
@@ -500,7 +544,7 @@ impl Water {
         if self.server_kg > 0. {
             self.server_c = cool(self.server_c, dt, SERVER_COOLING_S);
         }
-        self.validate()
+        self.validate_with(params)
     }
 
     /// The kettle water's load in the kettle frame, in the actual pose.

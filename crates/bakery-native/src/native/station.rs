@@ -7,7 +7,7 @@ use super::{GeomNames, Point, point, pose, required, restore_state};
 use crate::artifact::ContactPair;
 use crate::ik::{self, Orientation};
 use crate::mj::{self, Data, Model, Object, Stages};
-use crate::robot::Robot;
+use crate::robot::RobotSpec;
 use crate::servo::{self, Arm, Payload};
 
 /// The solver limits of the pour-over station.
@@ -155,7 +155,7 @@ fn id(model: &Model, kind: Object, name: &str) -> Result<usize> {
 }
 
 impl StationEngine {
-    pub fn load(path: &Path, robot: Robot) -> Result<Self> {
+    pub fn load(path: &Path, robot: &RobotSpec) -> Result<Self> {
         let model = Model::load(path, "the station model")?;
         let names = GeomNames::read(&model);
         let (mut live, ik) = (model.make_data()?, model.make_data()?);

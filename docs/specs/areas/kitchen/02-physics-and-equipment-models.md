@@ -24,18 +24,19 @@ grants no hardware authority, and its coefficients are uncalibrated.
 
 ### Robot transfers
 
-- Six arms (`Robot` in `crates/bakery-native/src/robot.rs`, `ROBOT_IDS` in
+- Six arms loaded from `assets/bakery-robots/robots.json` (`Robot` in
+  `crates/bakery-native/src/robot.rs`, `ROBOT_IDS` in
   `packages/bakery-model/src/bakery-robots.ts`): `fairino-fr10`, `fairino-fr5`,
   `ufactory-xarm6`, `fanuc-crx10ial`, `universal-robots-ur5e` and `dobot-cr10`.
   `prepare` selects `fairino-fr10` when a request names no arm.
 - Three tasks (`BakeryTask` in `artifact.rs`) move one 600 × 400 mm cold tray with a
   hypothetical parallel-jaw clamp:
 
-| Task            | Source support | Destination site                                              |
-| --------------- | -------------- | ------------------------------------------------------------- |
-| `table-to-rack` | `table_top`    | `rack_tray_center` on two rack rails                          |
-| `table-to-oven` | `table_top`    | `mbco_slot_3`, shelf 3 of the Maruzen MBCO-5E, door held open |
-| `oven-to-table` | Shelf 3 rails  | `source_tray_center` on `table_top`                           |
+| Task            | Source support | Destination site                                                       |
+| --------------- | -------------- | ---------------------------------------------------------------------- |
+| `table-to-rack` | `table_top`    | `rack_tray_center` on two rack rails                                   |
+| `table-to-oven` | `table_top`    | `mbco_slot_<1..5>` (default shelf 3 of MBCO-5E; 1–3 of MBCO-4ME)       |
+| `oven-to-table` | Selected shelf | `source_tray_center` on `table_top`                                    |
 
 - A request selects the case: `nominal`, `blocked`, `unreachable`, `slip` or
   `closed-door`. `closed-door` is valid only for oven loading, and `oven-to-table`
@@ -103,12 +104,17 @@ values come from a vendor simulation file, so they are not a rating.
   protocol (`host.rs`). The commands are `program`, `define`, `appliance`, `espresso`,
   `pour-over`, `open`, `prepare`, `commit`, `discard`, `start`, `recover`, `advance`,
   `export`, `observe` and `dispose`. A refused command changes nothing.
-- A persistent robot cell is `persistent-rack/1`, `persistent-oven-rack/1` or
-  `persistent-pan-staging/1` (`CellFixture` in `cell.rs`). Its world is never reset. A
-  carrier is admitted to the source table and removed after release. The cell steps at
-  2 ms only. An idle cell offers a settled hold (`cold-cell-rest.1`) after it rests for
-  one second (500 steps). The hold is qualified against four hours (7,200,000 steps) of
-  ordinary advancement.
+- A persistent robot cell is `persistent-rack/1`, `persistent-oven-rack/1`,
+  `persistent-spanner-oven-rack/1` or `persistent-pan-staging/1` (`CellFixture` in
+  `cell.rs`). Its world is never reset. A carrier is admitted to the source table and
+  removed after release. Host protocol v7 (`define`) parameterizes persistent cells
+  with `ingredients`, `clampForceN`, `rackXMm`/`rackYMm` (on rack and combined
+  oven-rack cells), `ovenShelf` (`1..=5` on MBCO-5E; `1..=4` on MBCO-4ME, where shelf
+  4 physically collides with the oven roof), `robot` (all 6 arms on `pan-staging` and
+  `pour-over`), `timestep` (`0.001` or `0.002`), and externalized `EspressoRecipeParams`
+  / `PourOverRecipeParams`. An idle cell offers a settled hold (`cold-cell-rest.1`)
+  after it rests for one second (500 steps at 2 ms). The hold is qualified against four
+  hours (7,200,000 steps) of ordinary advancement.
 - The engine keeps the phase of each cell in one union (`CellPhase` in `state.ts`):
   `idle`, `held`, `dispatched`, `started`, `running`, `ended` and `faulted`.
   `cellStep` (`cell-phase.ts`) is the one function that changes a cell. A save and a
@@ -156,37 +162,43 @@ values come from a vendor simulation file, so they are not a rating.
 
 ### Equipment models
 
-The appliance list has one source, `assets/bakery-mujoco/appliances.json`.
-`scripts/bakery-robots/appliance-registry.mjs` writes `Name` in `appliances.rs`, the
-TypeScript `ApplianceName` and the appliance part of the asset list from it. It has 22
-models:
+The appliance registry has one data-driven source, `assets/bakery-mujoco/appliances.json`
+(schema version 2), holding each appliance's family, XML path, thermal/motor/service
+descriptors, safety bounds, and optional `fixture` joint actuator config.
+`crates/bakery-native` loads `appliances.json` (and `assets/bakery-robots/robots.json`
+plus `joints.json`) at runtime from the verified model pack; `scripts/bakery-robots/appliance-registry.mjs`
+generates the TypeScript `ApplianceName` union and updates the appliance entries of
+`assets.json`. It has 35 models:
 
-| Kind                          | Model names                                                                                    |
-| ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima` |
-| Hobs and stove                | `maruzen-mih-02c`, `vollrath-59500p`, `panasonic-kz-ck1402`, `rinnai-rsb-150pj`                |
-| Cold storage, ice             | `hoshizaki-rt-120snj`, `hoshizaki-im-35p`                                                      |
-| Oven                          | `maruzen-mbco-5e`                                                                              |
-| Mixers, blender, grinder      | `aicoh-ms-30`, `hobart-hl200`, `vitamix-quiet-one`, `waring-wsg60`                             |
-| Milk mixer, scale, dishwasher | `severin-sm-3587`, `ohaus-ranger-3000`, `winterhalter-uc-l`                                    |
-| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`           |
-| Pastry                        | `pastry-bench`                                                                                 |
+| Kind                          | Model names                                                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima`, `wpm-kd-330x`          |
+| Hobs and stove                | `maruzen-mih-02c`, `vollrath-59500p`, `panasonic-kz-ck1402`, `rinnai-rsb-150pj`                                        |
+| Cold storage, ice             | `hoshizaki-rt-120snj`, `hitachi-r-hws47xl`, `hoshizaki-im-35p`, `hoshizaki-im-25p`                                     |
+| Ovens                         | `maruzen-mbco-5e`, `maruzen-mbco-4me`                                                                                  |
+| Mixers, blender, grinder      | `aicoh-ms-30`, `aicohsha-kpl9000s`, `hobart-hl200`, `vitamix-quiet-one`, `waring-wsg60`                                |
+| Milk mixer, scale, dishwasher | `severin-sm-3587`, `ohaus-ranger-3000`, `winterhalter-uc-l`                                                            |
+| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`, `wpm-zd-17od`                    |
+| Pastry                        | `pastry-bench`                                                                                                         |
+| Fixtures and POS              | `maruzen-bps30-12b`, `maruzen-bs2-126n`, `maruzen-hmhs-054`, `sugico-to-600n`, `square-register-2g`, `star-mcp31lb`, `star-mjd36m` |
 
 - An appliance request runs one `Program` (`appliances.rs`), for example `bake`,
   `preheat`, `planetary`, `blend`, `grind`, `hob-power`, `refrigerate`, `make-ice`,
-  `weigh`, `wash`, `espresso-shot` or `press-dough-block`. The controller lives in
-  `appliance_run.rs` and its process modules (`appliance_thermal.rs`,
+  `weigh`, `wash`, `espresso-shot`, `press-dough-block` or `set-actuator` (for articulated
+  fixtures and POS units). The controller lives in `appliance_run.rs` and its process
+  modules (`appliance_descriptors.rs`, `appliance_fixture.rs`, `appliance_thermal.rs`,
   `appliance_motors.rs`, `appliance_services.rs`, `appliance_espresso.rs`,
   `appliance_pastry.rs`).
 - Mechanics are MuJoCo contacts, joints and motors: vessel support, door obstruction,
   interlocks, stalls and removable parts. Heat, temperature, mixing and washing are
-  explicit process state with assumed coefficients.
+  explicit process state with descriptor-driven assumed coefficients.
 - Each model folder has a GLB for Three.js and a `native.xml` with MJCF bodies. The
   collision shapes are separate from the GLB: MuJoCo primitives, and convex mesh parts
   in the MS-30, HL200 and UC-L. Units are metres, kilograms, seconds and radians.
   Physics uses a Z-up frame, and the Portal converts it to the Y-up scene.
-- A new appliance needs one table row, its model folder and its `Controller` arm in
-  `appliance_run.rs`. The new row changes engine source, so it is an engine release.
+- A new appliance that matches an existing family needs only a descriptor entry in
+  `appliances.json` and its model folder (plus an asset hash rebuild), with no new Rust
+  `match` arm.
 
 ### The browser engine
 
@@ -203,7 +215,7 @@ models:
   over the engine, the opening command and each later command. A hit returns the
   stored reply. A restored cell must give the same checkpoint digest, or the run stops
   with a fault. The store is memory (256 MiB) and then the origin private file system
-  (1 GiB, folder `satyr-physics-results`) in `opfs-result-files.ts`.
+  (1 GiB, org-partitioned folder `satyr-physics-results/<organisationId>`) in `opfs-result-files.ts`.
 
 ### Recordings in the Portal
 
@@ -227,9 +239,9 @@ models:
   bundle. Visuals are `visuals/<sha>.glb`.
 - `browser-physics-asset.ts` pins the runtime bundle (`BAKERY_BROWSER_BUNDLE`) and the
   retained espresso builds (`BAKERY_APPLIANCE_BUILDS`). `execution-manifest.generated.ts`
-  pins the execution bundle. Its host protocol is 6 (`HOST_PROTOCOL_VERSION`). The
+  pins the execution bundle. Its host protocol is 7 (`HOST_PROTOCOL_VERSION`). The
   Portal client starts only this bundle (`openExecutionWorker`).
-- `build.rs` hashes 38 controller files into `BAKERY_CONTROLLER_SOURCE_HASH`, and the
+- `build.rs` hashes 42 controller files into `BAKERY_CONTROLLER_SOURCE_HASH`, and the
   runner and runtime hashes follow. A request, a recording and a checkpoint carry this
   identity. A checkpoint restores only on the bundle that made it.
 - A saved run does not pin a build (Refactor 16, step 8). The host takes three origins
@@ -303,7 +315,7 @@ needs new native requests and recordings; an old recording is never reinterprete
 | Margins                    | `schemaVersion` 1                                                                                  | `limits.rs` `Margins`                                                                        |
 | Checkpoint envelope        | `schema` 1                                                                                         | `checkpoint.rs`                                                                              |
 | Appliance recording        | `bakery-appliance-recording`                                                                       | `appliance_run.rs`; `bakery-appliance-protocol.ts`                                           |
-| Execution manifest         | `schemaVersion` 1, protocol 6, cell checkpoint schema 4                                            | `execution-manifest.generated.ts`, `execution-bundle.ts`                                     |
+| Execution manifest         | `schemaVersion` 1, protocol 7, cell checkpoint schema 4                                            | `execution-manifest.generated.ts`, `execution-bundle.ts`                                     |
 
 - **Rust crate:** `crates/bakery-native` (`Cargo.toml`, `build.rs`, `src/`, `Dockerfile`,
   `README.md`). `src/native/` holds the three MuJoCo worlds: `transfer`, `appliance` and

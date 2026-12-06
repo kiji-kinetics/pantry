@@ -146,7 +146,7 @@ fn run_case(assets: &Assets, cell: Cell, case: Case, cycle: bool) -> Result<Vec<
     let request = program::prepare(
         assets,
         &Preparation {
-            robot: Robot::FairinoFr10,
+            robot: Robot::fairino_fr10(),
             ingredient_mass_kg: 1.,
             ingredient_forward_mm: 0,
             ingredient_lateral_mm: 0,
@@ -157,6 +157,7 @@ fn run_case(assets: &Assets, cell: Cell, case: Case, cycle: bool) -> Result<Vec<
             timestep: 0.002,
             rack_x_mm: 0,
             rack_y_mm: 0,
+            oven_shelf: None,
         },
     )?;
     let loaded = cycle.then_some(Loaded::Cycle(CycleDestination::Table));

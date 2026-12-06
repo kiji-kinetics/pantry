@@ -81,7 +81,7 @@ impl Definition {
             fixture: FIXTURE_ID.to_owned(),
             run_id,
             cell_id,
-            robot: Robot::FairinoFr10,
+            robot: Robot::fairino_fr10(),
             station,
             timestep: TIMESTEP,
             model_hash,
@@ -96,7 +96,7 @@ impl Definition {
         ensure!(
             self.schema_version == 1
                 && self.fixture == FIXTURE_ID
-                && self.robot == Robot::FairinoFr10
+                && self.robot.is_fairino_fr10()
                 && (1..=MAX_TRAYS as u8).contains(&self.station.tray_count)
                 && !self.run_id.is_empty()
                 && !self.cell_id.is_empty()
@@ -782,12 +782,7 @@ impl StationWorld for World {
         })
     }
 
-    fn start(
-        &mut self,
-        _assets: &Assets,
-        attempt_id: &str,
-        task: Task,
-    ) -> Result<&'static [&'static str]> {
+    fn start(&mut self, _assets: &Assets, attempt_id: &str, task: Task) -> Result<Vec<String>> {
         let Task::GantryBake = task;
         ensure!(self.running.is_none(), "Gantry cell is already executing");
         ensure!(
@@ -808,11 +803,12 @@ impl StationWorld for World {
             oven_receipts: Vec::new(),
             rack_receipts: Vec::new(),
         });
-        Ok(match self.definition.station.mode {
+        let labels = match self.definition.station.mode {
             Mode::FullBakeCycle => PLAN_FULL,
             Mode::LoadOven => PLAN_LOAD,
             Mode::UnloadToRack => PLAN_UNLOAD,
-        })
+        };
+        Ok(labels.iter().map(|label| (*label).to_owned()).collect())
     }
 
     fn advance(&mut self, _assets: &Assets, steps: usize) -> Result<Reply> {

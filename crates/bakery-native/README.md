@@ -1,7 +1,8 @@
 # Bakery native simulation
 
-Rust runs cold FR10 table-to-rack transfers, shelf-3 oven loading and retrieval
-of the same tray. TypeScript owns authoring, scheduling, resource allocation,
+Rust runs data-driven cold robot table-to-rack transfers, configurable-shelf oven
+loading and retrieval, espresso and pour-over station cells, and 35 standalone
+appliance models. TypeScript owns authoring, scheduling, resource allocation,
 evidence acceptance and the synchronized portal views. There is no hardware I/O.
 
 ## Build without Python
@@ -41,7 +42,8 @@ nominal oven loading can hand off. Retrieval preserves integration time, solver
 state and servo targets. It never initializes a new pose or chooses a new IK branch.
 
 Preparation accepts `--case nominal|blocked|unreachable|slip`, plus `closed-door`
-for oven loading, and `--timestep 0.001|0.002`. Retrieval requires nominal loading.
+for oven loading, `--oven-shelf 1..5` (default 3 on MBCO-5E, 2 on MBCO-4ME), and
+`--timestep 0.001|0.002`. Retrieval requires nominal loading.
 A failed operation produces failed evidence; malformed inputs exit unsuccessfully
 without creating an output. A terminal recording cannot resume as a checkpoint.
 
@@ -78,8 +80,9 @@ the tray, rests again and starts, as the first transfer of a production run
 does. Its table-to-oven transfer is a one-shot transfer, because no
 persistent cell has the standalone oven fixture.
 
-The same protocol defines cells (`define`, with an optional `grinder` for
-the espresso and pour-over cells) and runs appliance requests (`appliance`).
+The same protocol (v7) defines cells (`define`, with optional `ingredients`,
+`clampForceN`, `rackXMm`/`rackYMm`, `ovenShelf`, `robot`, `timestep`, `grinder`,
+`espressoRecipe`, and `pourOverRecipe`) and runs appliance requests (`appliance`).
 Every host of the browser module uses only this protocol: the module has no
 command line and exports no `callMain` (Refactor 16, step 11).
 [`verify-host-programs.mjs`](../../scripts/production-simulation/verify-host-programs.mjs)
@@ -195,14 +198,15 @@ and the full acceptance campaign. `pnpm lint:physics-bundle` fails when a file i
 the `controller_files` list of `build.rs` changes and the pinned browser bundle
 was not rebuilt.
 
-The appliance list has one source, `assets/bakery-mujoco/appliances.json`.
-`node scripts/bakery-robots/appliance-registry.mjs` writes `Name`, `Name::ALL`
-and `Name::folder()` in `src/appliances.rs`, the TypeScript `ApplianceName`
-and `parseName`, and the appliance entries of `assets.json` from it. Do not
-edit those lists by hand; `pnpm lint:appliance-registry` refuses a difference.
-A new appliance needs a table row, its model folder and its engine code (the
-`Controller` arm in `src/appliance_run.rs` and its `Port`). The new row changes
-`src/appliances.rs`, so it is an engine release.
+The appliance and robot registries are data-driven: `assets/bakery-mujoco/appliances.json`
+(schema version 2, 35 models including descriptors and safety bounds) and
+`assets/bakery-robots/robots.json` (plus per-robot `joints.json` limits) are loaded at
+runtime from the verified model pack. `node scripts/bakery-robots/appliance-registry.mjs`
+writes the TypeScript `ApplianceName` union and updates the appliance entries of
+`assets.json` from `appliances.json`. Do not edit those lists by hand;
+`pnpm lint:appliance-registry` refuses a difference. Adding a new appliance that uses an
+existing family requires only its `appliances.json` descriptor and model folder (no Rust
+`match` arm changes).
 
 ## Combined oven, table and cooling rack
 

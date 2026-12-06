@@ -26,10 +26,11 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 
 export const EXECUTION_MANIFEST_SCHEMA_VERSION = 1;
 /**
- * The operations a host calls on an engine module. Version 6 added the
- * replay origin, the cells of another build and the replay report.
+ * The operations a host calls on an engine module. Version 7 added
+ * parametric robot/station cell definitions, oven shelf selection,
+ * externalized pour-over/espresso recipes, and data-driven robots/appliances.
  */
-export const HOST_PROTOCOL_VERSION = 6;
+export const HOST_PROTOCOL_VERSION = 7;
 /** Version 2 added the rest observation a settled hold is entered from. */
 export const CELL_CHECKPOINT_SCHEMA_VERSION = 4;
 

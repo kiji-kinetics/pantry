@@ -39,7 +39,7 @@ fn prepare_nominal_request(
     program::prepare(
         assets,
         &Preparation {
-            robot: cfg.robot,
+            robot: cfg.robot.clone(),
             ingredient_mass_kg: cfg.ingredient_mass_kg,
             ingredient_forward_mm: 0,
             ingredient_lateral_mm: 0,
@@ -50,6 +50,7 @@ fn prepare_nominal_request(
             timestep: 0.002,
             rack_x_mm: 0,
             rack_y_mm: 0,
+            oven_shelf: None,
         },
     )
 }

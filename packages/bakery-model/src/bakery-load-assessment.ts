@@ -31,7 +31,7 @@ const UR5E_CHART = [
 // docs/evidence/refactor-16/ci-ur5e-mass-check.md and, for the nine appliance
 // entries that Refactor 16 step 9 added, docs/evidence/refactor-16/step-9.md.
 const ASSESSED_ASSETS_SHA256: string =
-  "6013974cbdaf0702d0d85092673c960f2a5e1155fc4b9bcf31cca75ad9847885";
+  "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd";
 
 const fixed = tooling.bodies.tool;
 const jaw = tooling.bodies.jaw;

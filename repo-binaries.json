@@ -223,6 +223,86 @@
         }
       }
     },
+    "apps/portal/public/bakery-physics/bundles/33aa0e518e6ed175092e5d86e58635e1cde950caef6e5232930363fc72073efc/": {
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "THIRD_PARTY_NOTICES": {
+          "sha256": "bfba9f39509a35989d07bd073b3e56585e3f16a37fb15cc7007da993943f6724",
+          "bytes": 233779
+        },
+        "bakery-native.js": {
+          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
+          "bytes": 65863
+        },
+        "bakery_native.wasm": {
+          "sha256": "b4743a953b607afa312938f2587de27e341d8d77ef193613e64d965f9bd7c194",
+          "bytes": 7173872
+        },
+        "bundle.json": {
+          "sha256": "8e2a480a59a6f181bc466904986dd4f31982388e0f02083ddd2f6f58980c8c50",
+          "bytes": 2893
+        },
+        "models-aicoh-ms-30.pack": {
+          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
+          "bytes": 4901622
+        },
+        "models-core.pack": {
+          "sha256": "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
+          "bytes": 1126823
+        },
+        "models-dobot-cr10.pack": {
+          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+          "bytes": 3979004
+        },
+        "models-fairino-fr10.pack": {
+          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
+          "bytes": 5728670
+        },
+        "models-fairino-fr5.pack": {
+          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
+          "bytes": 4052171
+        },
+        "models-fanuc-crx10ial.pack": {
+          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+          "bytes": 1808930
+        },
+        "models-gantry-workcell.pack": {
+          "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
+          "bytes": 48674
+        },
+        "models-hobart-hl200.pack": {
+          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
+          "bytes": 3248600
+        },
+        "models-two-arm-workcell.pack": {
+          "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
+          "bytes": 93036
+        },
+        "models-ufactory-xarm6.pack": {
+          "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
+          "bytes": 1901149
+        },
+        "models-universal-robots-ur5e.pack": {
+          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+          "bytes": 2088682
+        },
+        "models-winterhalter-uc-l.pack": {
+          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
+          "bytes": 205158
+        },
+        "models.json": {
+          "sha256": "1f94b67dbf489642605389735e2dec7abf77dda1f25a010faabed2263cb376d7",
+          "bytes": 32380
+        },
+        "package.json": {
+          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+          "bytes": 18
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/bundles/39d11aa0cc3fc75ddf3c6c8f737cc152fe7c495aa358b479204211a117c45609/": {
       "files": {
         "LICENSE": {
@@ -1339,6 +1419,18 @@
         }
       }
     },
+    "apps/portal/public/bakery-physics/executions/d735dacb342bdb31fe7d8c2593cb4e6636f568274afa4e90cad9039f26e147fd/": {
+      "files": {
+        "execution.json": {
+          "sha256": "7a1f5b9fd48ebe174a8d64e0e71f34e11fe15f5c318f29475914f55e38b48420",
+          "bytes": 3479
+        },
+        "production-engine.mjs": {
+          "sha256": "06689f310119cb0820273947a02d68f91fb4a75bc1ae94732847dfc5ab0b002e",
+          "bytes": 869261
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/executions/d73db1380c4fe0e18fefd21afe37ae9d4c9c82db8f8e5074a4c726a677bed375/": {
       "files": {
         "execution.json": {
@@ -1902,8 +1994,8 @@
           "bytes": 437
         },
         "appliances.json": {
-          "sha256": "ee315d05718a580a63f107f7b7b1f1e5c3336cdf746fe8fdc498b8381c749dc8",
-          "bytes": 5287
+          "sha256": "079479b8b27b55116ed259cb5bf3604d256ffd56acf25c5b5af986a21ed54028",
+          "bytes": 54059
         },
         "arm-lab.xml": {
           "sha256": "60b4359b83b19566ed33ba5edd9616491afc1aff5d74266180b26844b5db7bfb",
@@ -3734,8 +3826,8 @@
           "bytes": 228286
         },
         "fr10-workcell/native/assets.json": {
-          "sha256": "6013974cbdaf0702d0d85092673c960f2a5e1155fc4b9bcf31cca75ad9847885",
-          "bytes": 43893
+          "sha256": "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd",
+          "bytes": 52725
         },
         "fr10-workcell/native/dobot-cr10/combined-blocked-rack-nominal.json": {
           "sha256": "4e4a7e286b4f32a23ba4ed6f42e9b6e64a7f7484422a9334a33c762563f61561",
@@ -3784,6 +3876,38 @@
         "fr10-workcell/native/dobot-cr10/combined-unreachable.xml": {
           "sha256": "3ddae0dc602175763e7352666152970bbd7a16c6f3e9440b94d7148cdd5dd1f6",
           "bytes": 42048
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-blocked.json": {
+          "sha256": "c0478a6d335324413cd080accf3895aa754c649bffa145e912fd53b4258a293d",
+          "bytes": 27885
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-blocked.xml": {
+          "sha256": "c8b6362b031467774090cda9ad23f221f0085941f323229afc45f2652c742a9c",
+          "bytes": 28954
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-nominal.json": {
+          "sha256": "91a0a7158f9c565647af729ccfab8dd7b1da21a4fdad38af8ce0ec3bfaf3d628",
+          "bytes": 27483
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-nominal.xml": {
+          "sha256": "eb38e3532adf20268fc681238a322caf6ae6826c42342f423d300e76a410dc10",
+          "bytes": 28742
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-unreachable.json": {
+          "sha256": "964073ef415af27ff3cbddcf1b7083e872504b9181d72c524f95aba247086b8d",
+          "bytes": 27479
+        },
+        "fr10-workcell/native/dobot-cr10/pan-staging-unreachable.xml": {
+          "sha256": "d272ae23c09f24eeee5f82d16a601662c0cacc15944cf66f7ce671de779c1c12",
+          "bytes": 28739
+        },
+        "fr10-workcell/native/dobot-cr10/pour-over-station.json": {
+          "sha256": "f9b3ccd09b059a0f71afcdd4fe5176812a2ceeb83e13ddbd354b767a93c0d9c9",
+          "bytes": 18694
+        },
+        "fr10-workcell/native/dobot-cr10/pour-over-station.xml": {
+          "sha256": "9c4d4cd8275e96b68bb2320f9f7e542f2048beecbb8a34dbd7fce5cda396cb64",
+          "bytes": 23909
         },
         "fr10-workcell/native/dobot-cr10/table-to-oven-blocked.json": {
           "sha256": "2a62c6a7b19d2f5f273592788c5fcbcae0f1c6a5a79cb1542928863f5f433dad",
@@ -4081,6 +4205,38 @@
           "sha256": "ad50fd9561e66a547eb0d8f7334b66ebd33f8a0125fb0dec3ff8aef0f9e8ab09",
           "bytes": 42066
         },
+        "fr10-workcell/native/fairino-fr5/pan-staging-blocked.json": {
+          "sha256": "e5239abed0c213e734226f8723edc4595b764f539989098c20b3b1b9eec2a79f",
+          "bytes": 27777
+        },
+        "fr10-workcell/native/fairino-fr5/pan-staging-blocked.xml": {
+          "sha256": "3c4346a7c62498d625584577c3e4f6a1a09b6d3c1c87ad10debabb96fe54b361",
+          "bytes": 28972
+        },
+        "fr10-workcell/native/fairino-fr5/pan-staging-nominal.json": {
+          "sha256": "7864831db3216c48e5f50984c685bed4a78835e5a9e96a0c8a5e0f8499927eea",
+          "bytes": 27375
+        },
+        "fr10-workcell/native/fairino-fr5/pan-staging-nominal.xml": {
+          "sha256": "627d8b9532133a53b78499ddcf5417b25b9ef7a6ba092c5cdd722091ee64577f",
+          "bytes": 28760
+        },
+        "fr10-workcell/native/fairino-fr5/pan-staging-unreachable.json": {
+          "sha256": "93dd62c68f9f1959946b43e14c4137fc089adcf9babca88c881f4c5daf6c4507",
+          "bytes": 27371
+        },
+        "fr10-workcell/native/fairino-fr5/pan-staging-unreachable.xml": {
+          "sha256": "e93179d2c84010044c0ff1f3f0619e1c0b1d1d49edb4cba475c56a432e82228b",
+          "bytes": 28757
+        },
+        "fr10-workcell/native/fairino-fr5/pour-over-station.json": {
+          "sha256": "bfd86b59b986a67ee1629d9bb926d95ef1fbb5119c812358fcb8214b1f3f7f15",
+          "bytes": 18584
+        },
+        "fr10-workcell/native/fairino-fr5/pour-over-station.xml": {
+          "sha256": "d64d58037da732e95f7c2a37f0ff2c7c6fce2afa2c8cbf800b9b7aab5bea62e9",
+          "bytes": 23919
+        },
         "fr10-workcell/native/fairino-fr5/table-to-oven-blocked.json": {
           "sha256": "f55168c51993d4d78d65fe04001af16e745d383deed5d2ce9154241b355320f9",
           "bytes": 38425
@@ -4184,6 +4340,38 @@
         "fr10-workcell/native/fanuc-crx10ial/combined-unreachable.xml": {
           "sha256": "8479d6e6354b6824267458cef2352d9433b9c0f5b9509081b7bdf038660e690b",
           "bytes": 42199
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-blocked.json": {
+          "sha256": "1e6ec98d5f9d13e3e319f4e8bbb118480a2b81a78c21eb9a0f3a4c7a2522868d",
+          "bytes": 27934
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-blocked.xml": {
+          "sha256": "d10c54c471e960b1ad783748b1928ff858a53022bc4255726fed9677aad99f46",
+          "bytes": 29080
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-nominal.json": {
+          "sha256": "2e4a6e1d6a7f901441104ac6327324315dd1eb4fb13be05dd894b01172ea9b5b",
+          "bytes": 27532
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-nominal.xml": {
+          "sha256": "589176cd67de2708f4faa0b0ac33588d89f6c804f4b8b81e0e7c177f110c70bf",
+          "bytes": 28868
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-unreachable.json": {
+          "sha256": "2a12fbbfaff873cd32a213750a798fa251c1a1d06fc2b538c7e88e572ce49523",
+          "bytes": 27528
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pan-staging-unreachable.xml": {
+          "sha256": "2bcb5a6866140d05a8258818e73d99e3196e74b71f9c2e03ec9d1247636aa166",
+          "bytes": 28865
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pour-over-station.json": {
+          "sha256": "657a2b2864e945e71fb3ce0997bb2f3128204a6d96a61ac2bb5396c2c6ce59d6",
+          "bytes": 18744
+        },
+        "fr10-workcell/native/fanuc-crx10ial/pour-over-station.xml": {
+          "sha256": "fafb37118c47420e69dbb790c1ba941dee5bf7db9b6118edcf5812c391a7ba1a",
+          "bytes": 24060
         },
         "fr10-workcell/native/fanuc-crx10ial/spanner-oven-blocked-rack-nominal.json": {
           "sha256": "b9dd8a3773354928ce37b27eb440dd24a54f60e0656c2f81cc58caf5fd9aab73",
@@ -4337,6 +4525,38 @@
           "sha256": "b302eaa329a60ef567926c467660d4be343eb268242a6e4c811201f55e31d29d",
           "bytes": 41975
         },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-blocked.json": {
+          "sha256": "b108a19431f2dc5c7074b1ec530a2b17a7b16d9d78173dbfea26bad209e4e2ce",
+          "bytes": 27772
+        },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-blocked.xml": {
+          "sha256": "84ebb78e17331e4d6f701243340e142dfa770df465c20e133f3dcfa223e70731",
+          "bytes": 28881
+        },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-nominal.json": {
+          "sha256": "1bbf6b5e218cb5edf7d55475b03468a21501fe718ebaf9d8a0fca9e6392a177a",
+          "bytes": 27370
+        },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-nominal.xml": {
+          "sha256": "364d7c5b1935ec1b21e051242d0f95080b8417ba4a3cbcf37198d92e5a2e64bd",
+          "bytes": 28669
+        },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-unreachable.json": {
+          "sha256": "274eb62ccd2bd486be3dec061553044e647c04de0b0ecdb3d9828829fa09a8da",
+          "bytes": 27366
+        },
+        "fr10-workcell/native/ufactory-xarm6/pan-staging-unreachable.xml": {
+          "sha256": "c3471759babd5aa09fc7a5b4f993c45c748674643fba242f8bb3a529e10b4b31",
+          "bytes": 28666
+        },
+        "fr10-workcell/native/ufactory-xarm6/pour-over-station.json": {
+          "sha256": "2a3281c2ffb0afec2c4b4aec2cb7d90e5a88b702582f3312554b3fd8d9c10c44",
+          "bytes": 18584
+        },
+        "fr10-workcell/native/ufactory-xarm6/pour-over-station.xml": {
+          "sha256": "3cf768df75f86f7331bd9360988c247a705a064c7086d1c1a314b64a252273e8",
+          "bytes": 23820
+        },
         "fr10-workcell/native/ufactory-xarm6/table-to-oven-blocked.json": {
           "sha256": "c882a2883d4beab6fcee4d8f869a2a3bee3f79b5793d4148fa49389a2f623031",
           "bytes": 38420
@@ -4440,6 +4660,38 @@
         "fr10-workcell/native/universal-robots-ur5e/combined-unreachable.xml": {
           "sha256": "63eb6c7ce3d4b56dcb2441452b8e5718ed05c9d17f613f6508159c7196b64031",
           "bytes": 46318
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-blocked.json": {
+          "sha256": "2e5f81ce5d16bb727979e10944b4828c8b6b68f6c15ea0d9c6729c6811186f13",
+          "bytes": 30934
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-blocked.xml": {
+          "sha256": "3c2a308d87850adc9abb6e6a17cdca9187e3e17d0c704a83c6791d6412f8bd6a",
+          "bytes": 33165
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-nominal.json": {
+          "sha256": "d477f5a9f19943be534ca2f566b7cabdb4e3090e9ec9fd3849452380941b22ae",
+          "bytes": 30532
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-nominal.xml": {
+          "sha256": "332fec8a224d5796ae6ddd06328b5a6e35d01786fcd288e3fe51abf2a2615d94",
+          "bytes": 32953
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-unreachable.json": {
+          "sha256": "9a40cf31a6a695da7c8c63b417b478b92d7f39af3894b42ac8b3afd92eaa2305",
+          "bytes": 30528
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pan-staging-unreachable.xml": {
+          "sha256": "631f398462e9c541b4310f6b2031a439001749dcc2adcd078a39a5bd0c0a0ee2",
+          "bytes": 32950
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pour-over-station.json": {
+          "sha256": "3df27c343a7129da25326baac4d547ff3c31cba53e188ea6c684150b10d6b8db",
+          "bytes": 18852
+        },
+        "fr10-workcell/native/universal-robots-ur5e/pour-over-station.xml": {
+          "sha256": "4b4f9c2da92cb9307034037951aa2576f69e2ab213bb67f9b3a277bb0e9220e5",
+          "bytes": 25231
         },
         "fr10-workcell/native/universal-robots-ur5e/spanner-oven-blocked-rack-nominal.json": {
           "sha256": "0dc2a31d91ec3e341adb2335172accb274505dd91ca5f16ec6c5c6fc8c63e698",
@@ -4550,19 +4802,19 @@
           "bytes": 227697
         },
         "fr10-workcell/recordings/nominal.json": {
-          "sha256": "c52a5f85ad78cb087fd537d06fdca15d80e6eb6a8102b7e25fc54f30cdff3134",
+          "sha256": "241e6aa446243d4da30dfa5f6477e11e3d803fd71bff880cb7dfd58010edd7cd",
           "bytes": 537459
         },
         "fr10-workcell/recordings/oven-cycle.json": {
-          "sha256": "2383c8c7ab8a0191c87489966cc7e87e317c1c8d530ab29e2593adbee00a4aad",
+          "sha256": "861395ba213c2c8d2617b60ea4261826ec0f8a6baf688027dc96e857e1a166d2",
           "bytes": 1454776
         },
         "fr10-workcell/recordings/oven-loading.json": {
-          "sha256": "bdd1c0f5e8f7a7abaa45d05b222b5d20af8df7b130d30f8300222c38ecc8f8b6",
-          "bytes": 714895
+          "sha256": "e384b6ae477dcb0da030d3fc4d2be4d76ef21ddd87754d8b2c4a4231446a5823",
+          "bytes": 715653
         },
         "fr10-workcell/recordings/oven-rack-cycle.json": {
-          "sha256": "ba3213b36fa9e62d7dcd35ae5b351017c8815246576859446b3c575ccc0ba81f",
+          "sha256": "47e49830f2f114f33dbb80647cc40914279083bbaccaf4f5938fdaddb381e5e4",
           "bytes": 2011263
         },
         "fr10-workcell/source.png": {
@@ -12400,6 +12652,10 @@
         "reference-poses.json": {
           "sha256": "6c35d2145e71e8e712854fbaa7bf9af7a8b30d3757a7a7fa5f7395a227bdbebc",
           "bytes": 55011
+        },
+        "robots.json": {
+          "sha256": "c7eecdb35265558d344b81fe3be8e8d0ea140eb71a5c3d15ef57b0698b854b35",
+          "bytes": 2350
         },
         "ufactory-xarm6/fidelity.json": {
           "sha256": "1709ce1e49545d8480a9662221f4298c185692edfb53679281d6163911e06fe3",

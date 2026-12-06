@@ -59,7 +59,7 @@ pub fn define(
     station: LooseTinStation,
 ) -> Result<Definition> {
     let (_, setup_path, model_hash) = assets.loose_tin(
-        robot,
+        &robot,
         station.regime,
         station.tin_friction,
         station.speed_scale,
@@ -70,6 +70,7 @@ pub fn define(
         | crate::assets::Fixture::OvenAndRack { glb_sha256, .. } => glb_sha256,
         crate::assets::Fixture::Rack => anyhow::bail!("Spanner setup missing oven visual"),
     };
+    let robot_glb_sha256 = assets.robot_glb_sha256(&robot)?.to_owned();
     let definition = Definition {
         schema_version: 1,
         fixture: FIXTURE_ID.to_owned(),
@@ -79,7 +80,7 @@ pub fn define(
         station,
         timestep: TIMESTEP,
         model_hash,
-        robot_glb_sha256: assets.robot_glb_sha256(robot).to_owned(),
+        robot_glb_sha256,
         oven_glb_sha256,
         execution: ExecutionIdentity::current(),
     };
@@ -96,7 +97,7 @@ fn validate_definition(def: &Definition, assets: &Assets) -> Result<()> {
         "Unsupported loose-tin friction or speed range"
     );
     let (_, _, expected_hash) = assets.loose_tin(
-        def.robot,
+        &def.robot,
         def.station.regime,
         def.station.tin_friction,
         def.station.speed_scale,
@@ -308,16 +309,17 @@ impl LooseTinCore {
     ) -> Result<(LooseTinEngine, Vec<PhaseLeg>)> {
         validate_definition(definition, assets)?;
         let (xml_path, setup_path, _) = assets.loose_tin(
-            definition.robot,
+            &definition.robot,
             definition.station.regime,
             definition.station.tin_friction,
             definition.station.speed_scale,
         )?;
         let setup: Setup = crate::artifact::read_json(&setup_path)?;
+        let robot_spec = assets.robot_spec(&definition.robot)?;
         let mut engine = LooseTinEngine::load(
             &xml_path,
             &setup,
-            definition.robot,
+            robot_spec,
             definition.station.regime,
             definition.station.tin_friction,
         )?;
@@ -341,7 +343,7 @@ impl LooseTinCore {
             && r.tipped_count == 0
             && r.ejected_count == 0;
         Box::new(Measurements {
-            robot: self.definition.robot,
+            robot: self.definition.robot.clone(),
             regime: self.definition.station.regime,
             tin_friction: self.definition.station.tin_friction,
             speed_scale: self.definition.station.speed_scale,

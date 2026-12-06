@@ -43,7 +43,7 @@ export type Provenance = "model" | "measured" | "assumed";
 export const DISPATCH_POLICY = "priority-arrival-task/1";
 export const SCENARIO_SCHEMA_VERSION = 5;
 /** Task, material, resource, arrival and control events in one run. */
-export const MAX_EVENT_CAP = 10_000;
+export const MAX_EVENT_CAP = 50_000;
 
 /** An authoring source this scenario was compiled from, checked again at restore. */
 export type SourceRevision = Readonly<{

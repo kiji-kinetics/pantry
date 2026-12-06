@@ -58,6 +58,10 @@ impl ApplianceEngine {
             .with_context(|| format!("Missing appliance element: {name}"))
     }
 
+    pub fn has_body(&self, name: &str) -> bool {
+        self.model.id(Object::Body, name).ok().flatten().is_some()
+    }
+
     pub fn time(&self) -> f64 {
         self.data.time()
     }

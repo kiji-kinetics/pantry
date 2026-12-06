@@ -1,5 +1,5 @@
 {
-  "total": {"copies":639,"lines":10609},
+  "total": {"copies":636,"lines":10564},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -178,8 +178,7 @@
     "areas/organisation/ui/features/access/capability-policy.tsx = areas/organisation/ui/features/access/grant-dialog.tsx": {"copies":1,"lines":9},
     "areas/organisation/ui/features/access/case-screen-observations.tsx = areas/organisation/ui/features/access/related-cases.tsx": {"copies":1,"lines":16},
     "areas/organisation/ui/pages/agent-detail.tsx = areas/organisation/ui/pages/agent-detail.tsx": {"copies":1,"lines":25},
-    "crates/bakery-native/src/espresso_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":2,"lines":42},
-    "crates/bakery-native/src/pour_over_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":1,"lines":12},
+    "crates/bakery-native/src/espresso_cell.rs = crates/bakery-native/src/pour_over_cell.rs": {"copies":2,"lines":38},
     "crates/bakery-native/src/transfer.rs = crates/bakery-native/src/transfer.rs": {"copies":1,"lines":19},
     "crates/custom-connector-fetch/src/lib.rs = crates/message-link-fetch/src/lib.rs": {"copies":3,"lines":135},
     "crates/custom-connector-fetch/src/main.rs = crates/message-link-fetch/src/main.rs": {"copies":5,"lines":144},
@@ -255,7 +254,6 @@
     "foundation/tenancy/data/organisation-lifecycle.ts = foundation/tenancy/data/organisation-lifecycle.ts": {"copies":11,"lines":184},
     "foundation/tenancy/data/shared-rows/placement-row.ts = foundation/tenancy/data/shared-rows/placement-row.ts": {"copies":1,"lines":21},
     "foundation/ui/preferences/appearance-controls.tsx = foundation/ui/preferences/appearance-controls.tsx": {"copies":1,"lines":14},
-    "packages/bakery-model/src/bakery-physics.ts = packages/bakery-model/src/bakery-physics.ts": {"copies":2,"lines":29},
     "packages/bakery-workflow/src/draft.ts = packages/bakery-workflow/src/draft.ts": {"copies":1,"lines":8},
     "packages/collaboration/src/text-collaboration.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},
     "packages/collaboration/src/yjs-encoding.ts = packages/collaboration/worker/collaboration-room.ts": {"copies":1,"lines":16},

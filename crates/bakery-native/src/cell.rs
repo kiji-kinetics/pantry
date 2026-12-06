@@ -46,17 +46,19 @@ impl CellFixture {
 /// advancement for a carrier on the table or the rack, and for an empty cell.
 pub const HOLD_MODEL: &str = "cold-cell-rest.1";
 /// One second of undisturbed rest admits the hold.
-const HOLD_ENTRY_STEPS: usize = 500;
+fn hold_entry_steps(dt: f64) -> usize {
+    (1.0 / dt).round() as usize
+}
 /// The hold is qualified against four hours of ordinary advancement.
-const HOLD_QUALIFIED_STEPS: usize = 7_200_000;
+fn hold_qualified_steps(dt: f64) -> usize {
+    (14_400.0 / dt).round() as usize
+}
 /// Linear (m/s) and angular (rad/s) speeds a resting body stays below.
 const HOLD_SPEED: f64 = 1e-4;
 const HOLD_DRIFT_M: f64 = 1e-4;
 /// 0.01 degrees.
 const HOLD_DRIFT_RAD: f64 = 1.745_329_251_994_329_5e-4;
 const OPEN_TOOL_M: f64 = 0.02;
-/// The factory tick. A cell with another timestep cannot join the factory.
-const TICK_SECONDS: f64 = 0.002;
 
 /// What a cell's world is built from. It pins the same inputs a transfer
 /// request pins; each operation adds only its attempt identity.
@@ -77,6 +79,24 @@ pub struct CellDefinition {
     /// so its definition and checkpoints keep their bytes.
     #[serde(default, skip_serializing_if = "Case::is_nominal")]
     pub case: Case,
+    /// Optional rack horizontal translation. Fixed layout is omitted so
+    /// default definitions and checkpoints keep their bytes.
+    #[serde(default, skip_serializing_if = "Layout::is_fixed")]
+    pub layout: Layout,
+    /// Optional oven shelf (1–5 for MBCO-5E, 1–4 for MBCO-4ME). Omitted when
+    /// using the default shelf.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oven_shelf: Option<u8>,
+}
+
+/// Optional parametric overrides when defining a persistent robot cell.
+#[derive(Clone, Debug, Default)]
+pub struct CellParams {
+    pub ingredients: Option<IngredientLoad>,
+    pub clamp_force_n: Option<f64>,
+    pub layout: Layout,
+    pub oven_shelf: Option<u8>,
+    pub timestep: Option<f64>,
 }
 
 impl CellDefinition {
@@ -88,24 +108,17 @@ impl CellDefinition {
         timestep: f64,
         fixture: CellFixture,
     ) -> Result<Self> {
-        let ingredients = IngredientLoad {
-            mass_kg: if fixture == CellFixture::PanStaging {
-                0.
-            } else {
-                1.
-            },
-            forward_mm: 0,
-            lateral_mm: 0,
-        };
-        Self::with_load(
+        Self::with_params(
             assets,
             run_id,
             cell_id,
             robot,
-            timestep,
             fixture,
-            ingredients,
             Case::Nominal,
+            CellParams {
+                timestep: Some(timestep),
+                ..CellParams::default()
+            },
         )
     }
 
@@ -122,6 +135,42 @@ impl CellDefinition {
         ingredients: IngredientLoad,
         case: Case,
     ) -> Result<Self> {
+        Self::with_params(
+            assets,
+            run_id,
+            cell_id,
+            robot,
+            fixture,
+            case,
+            CellParams {
+                ingredients: Some(ingredients),
+                timestep: Some(timestep),
+                ..CellParams::default()
+            },
+        )
+    }
+
+    pub fn with_params(
+        assets: &Assets,
+        run_id: String,
+        cell_id: String,
+        robot: Robot,
+        fixture: CellFixture,
+        case: Case,
+        params: CellParams,
+    ) -> Result<Self> {
+        let ingredients = params.ingredients.unwrap_or(IngredientLoad {
+            mass_kg: if fixture == CellFixture::PanStaging {
+                0.
+            } else {
+                1.
+            },
+            forward_mm: 0,
+            lateral_mm: 0,
+        });
+        let timestep = params.timestep.unwrap_or(0.002);
+        let clamp_force_n = params.clamp_force_n.unwrap_or(100.);
+        let model_hash = assets.layout_hash(&robot, fixture.model(), params.layout)?;
         let definition = Self {
             schema_version: 1,
             fixture,
@@ -129,11 +178,13 @@ impl CellDefinition {
             cell_id,
             robot,
             ingredients,
-            clamp_force_n: 100.,
+            clamp_force_n,
             timestep,
-            model_hash: assets.layout_hash(robot, fixture.model(), Layout::Fixed)?,
+            model_hash,
             execution: ExecutionIdentity::current(),
             case,
+            layout: params.layout,
+            oven_shelf: params.oven_shelf,
         };
         definition.validate(assets)?;
         Ok(definition)
@@ -147,13 +198,14 @@ impl CellDefinition {
             bakery_task_id: task,
             attempt_id: attempt_id.into(),
             model_hash: self.model_hash.clone(),
-            robot: self.robot,
+            robot: self.robot.clone(),
             ingredients: self.ingredients,
             clamp_force_n: self.clamp_force_n,
-            layout: Layout::Fixed,
+            layout: self.layout,
             case: self.case,
             timestep: self.timestep,
             execution: self.execution.clone(),
+            oven_shelf: self.oven_shelf,
             speed_rating_scale: None,
         }
     }
@@ -161,15 +213,15 @@ impl CellDefinition {
     fn validate(&self, assets: &Assets) -> Result<()> {
         ensure!(self.schema_version == 1, "Unsupported cell definition");
         ensure!(
-            self.timestep == TICK_SECONDS,
-            "A cell steps at the factory's {TICK_SECONDS} s tick; this one declares {} s",
+            matches!(self.timestep, 0.001 | 0.002),
+            "Unsupported cell timestep {}; use 0.001 or 0.002 s",
             self.timestep
         );
         validate_identity(&self.cell_id)?;
-        // The request checks the runner, model, payload and clamp bounds.
+        // The request checks the runner, model, payload, shelf, layout and clamp bounds.
         ensure!(
             self.model_hash
-                == assets.layout_hash(self.robot, self.fixture.model(), Layout::Fixed)?,
+                == assets.layout_hash(&self.robot, self.fixture.model(), self.layout)?,
             "Cell fixture and model differ"
         );
         assets.validate_request(&self.request("cell", self.fixture.initial_task()))?;
@@ -236,11 +288,11 @@ impl CarrierLocation {
                 )
         )
     }
-    fn site(self) -> &'static str {
+    fn point(self, engine: &Engine) -> Result<crate::native::Point> {
         match self {
-            Self::Source | Self::Returned => "source_tray_center",
-            Self::Oven => "mbco_slot_3",
-            Self::Rack => "rack_tray_center",
+            Self::Source | Self::Returned => engine.site("source_tray_center"),
+            Self::Oven => engine.oven_slot_point(),
+            Self::Rack => engine.site("rack_tray_center"),
         }
     }
 }
@@ -830,7 +882,7 @@ impl Cell {
                 let tray = engine.sample(0).tray;
                 let position = crate::native::Point::from_column_slice(&tray[..3]);
                 ensure!(
-                    (position - engine.site(location.site())?).norm() < 0.01,
+                    (position - location.point(&engine)?).norm() < 0.01,
                     "Carrier location differs from its physical position"
                 );
             }
@@ -1372,8 +1424,9 @@ impl Cell {
         let resting = match window {
             Some(mut window) => {
                 window.steps += 1;
+                let entry_steps = hold_entry_steps(self.definition.timestep);
                 // The qualifying step confirms the supports it began with.
-                if window.steps == HOLD_ENTRY_STEPS && self.rested_on() != window.support {
+                if window.steps == entry_steps && self.rested_on() != window.support {
                     None
                 } else {
                     Some(window)
@@ -1409,7 +1462,8 @@ impl Cell {
             return None;
         }
         let resting = self.stage.resting()?;
-        if resting.steps < HOLD_ENTRY_STEPS {
+        let dt = self.definition.timestep;
+        if resting.steps < hold_entry_steps(dt) {
             return None;
         }
         let names: Vec<&str> = resting.support.iter().map(String::as_str).collect();
@@ -1422,7 +1476,7 @@ impl Cell {
         Some(HoldOffer {
             model: HOLD_MODEL,
             support,
-            qualified_steps: HOLD_QUALIFIED_STEPS,
+            qualified_steps: hold_qualified_steps(dt),
         })
     }
 

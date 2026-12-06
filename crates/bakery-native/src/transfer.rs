@@ -25,14 +25,6 @@ const SPANNER_GRIP: [&str; 2] = [
     "clamp_spanner_jaw_front_pad_col",
     "clamp_spanner_jaw_rear_pad_col",
 ];
-const SPANNER_OVEN_SUPPORTS: [&str; 2] = [
-    "mbco4_rail_2_left_ledge_col",
-    "mbco4_rail_2_right_ledge_col",
-];
-const SPANNER_OVEN_GUIDES: [&str; 2] = [
-    "mbco4_rail_2_left_guide_col",
-    "mbco4_rail_2_right_guide_col",
-];
 
 fn grasp_offset(is_spanner: bool) -> Point {
     Point::from(if is_spanner {
@@ -46,19 +38,18 @@ fn grip_geoms(is_spanner: bool) -> &'static [&'static str] {
     if is_spanner { &SPANNER_GRIP } else { &GRIP }
 }
 
-fn task_supports(task: BakeryTask, is_spanner: bool) -> &'static [&'static str] {
-    if is_spanner && task == BakeryTask::Oven {
-        &SPANNER_OVEN_SUPPORTS
-    } else {
-        task.supports()
+fn task_supports(engine: &Engine, task: BakeryTask) -> [&str; 2] {
+    match task {
+        BakeryTask::Rack => ["rack_rail_left", "rack_rail_right"],
+        BakeryTask::Oven => engine.oven_supports(),
+        BakeryTask::Unload => ["table_top", "table_top"],
     }
 }
 
-fn task_source_supports(task: BakeryTask, is_spanner: bool) -> &'static [&'static str] {
-    if is_spanner && task == BakeryTask::Unload {
-        &SPANNER_OVEN_SUPPORTS
-    } else {
-        task.source_supports()
+fn task_source_supports(engine: &Engine, task: BakeryTask) -> [&str; 2] {
+    match task {
+        BakeryTask::Rack | BakeryTask::Oven => ["table_top", "table_top"],
+        BakeryTask::Unload => engine.oven_supports(),
     }
 }
 
@@ -194,7 +185,7 @@ fn validate_completed(
         samples.last() == Some(&engine.sample(step)),
         "Handoff final pose differs from recording"
     );
-    let (supported, mut evidence) = placement(engine, engine.site(task.destination())?, task);
+    let (supported, mut evidence) = placement(engine, engine.task_destination_point(task)?, task);
     evidence.settled_seconds = 1.;
     ensure!(
         supported
@@ -264,23 +255,30 @@ fn spanner_loading_phases_from(
     retreated: bool,
 ) -> Result<Vec<Phase>> {
     let source_site = engine.site("source_tray_center")?;
-    let dest_site = engine.site(BakeryTask::Oven.destination())?;
+    let dest_site = engine.oven_slot_point()?;
     let source_grasp = source_site + Point::new(0., 0., 0.011);
     let dest_grip = dest_site + Point::from(SPANNER_GRASP_OFFSET);
-    let slide_z = (dest_site.z + 0.042).max(source_site.z + 0.30);
-    let mouth_out = Point::new(dest_grip.x, dest_grip.y - 0.48, dest_grip.z + 0.049);
+    let carry_z = (dest_site.z + 0.042).max(source_site.z + 0.30);
+    let (insert_z, lift_clear_z) = if engine.is_default_oven_shelf() {
+        (carry_z, dest_grip.z + 0.049)
+    } else if engine.oven_shelf() == 4 {
+        (dest_site.z + 0.020, dest_grip.z + 0.026)
+    } else {
+        (dest_site.z + 0.042, dest_grip.z + 0.049)
+    };
+    let mouth_out = Point::new(dest_grip.x, dest_grip.y - 0.48, lift_clear_z);
     let mut phases = vec![Phase::new(PhaseKind::Settle, initial, 0.5, Grip::Open)];
     if retreated {
         phases.extend([
             Phase::new(
                 PhaseKind::ReturnLift,
-                Point::new(initial.x, initial.y, slide_z),
+                Point::new(initial.x, initial.y, carry_z),
                 1.5,
                 Grip::Open,
             ),
             Phase::new(
                 PhaseKind::ReturnTraverse,
-                Point::new(source_site.x, source_site.y, slide_z),
+                Point::new(source_site.x, source_site.y, carry_z),
                 2.5,
                 Grip::Open,
             ),
@@ -296,25 +294,25 @@ fn spanner_loading_phases_from(
     phases.extend([
         Phase::new(
             PhaseKind::Lift,
-            Point::new(source_grasp.x, source_grasp.y, slide_z),
+            Point::new(source_grasp.x, source_grasp.y, carry_z),
             2.5,
             Grip::Carrying,
         ),
         Phase::new(
             PhaseKind::Transfer,
-            Point::new(0.04, -0.48, slide_z),
+            Point::new(0.04, -0.48, carry_z),
             2.5,
             Grip::Carrying,
         ),
         Phase::new(
             PhaseKind::AlignOven,
-            Point::new(dest_grip.x, dest_grip.y - 0.48, slide_z),
+            Point::new(dest_grip.x, dest_grip.y - 0.48, insert_z),
             2.5,
             Grip::Carrying,
         ),
         Phase::new(
             PhaseKind::InsertOven,
-            Point::new(dest_grip.x, dest_grip.y, slide_z),
+            Point::new(dest_grip.x, dest_grip.y, insert_z),
             3.0,
             Grip::Carrying,
         ),
@@ -323,7 +321,7 @@ fn spanner_loading_phases_from(
     phases.extend([
         Phase::new(
             PhaseKind::LiftClear,
-            dest_grip + Point::new(0., 0.004, 0.049),
+            Point::new(dest_grip.x, dest_grip.y + 0.004, lift_clear_z),
             1.2,
             Grip::Open,
         ),
@@ -384,8 +382,11 @@ fn spanner_unloading_phases(
     let dest_site = engine.site("source_tray_center")?;
     let dest_grip = dest_site + Point::from(SPANNER_GRASP_OFFSET);
     let source_grasp = tray_pos + Point::new(0., 0., 0.011);
-    let enter_z = tray_pos.z + 0.060;
-    let slide_z = tray_pos.z + 0.042;
+    let (enter_z, slide_z) = if !engine.is_default_oven_shelf() && engine.oven_shelf() == 4 {
+        (tray_pos.z + 0.036, tray_pos.z + 0.020)
+    } else {
+        (tray_pos.z + 0.060, tray_pos.z + 0.042)
+    };
     let retract = dest_grip + Point::new(0., 0.004, 0.16);
     let mut phases = vec![
         Phase::new(
@@ -453,6 +454,13 @@ fn unloading_phases(
     let source = Point::from_column_slice(&tray[..3]) + Point::from(GRASP_OFFSET);
     let destination = engine.site("source_tray_center")? + Point::from(GRASP_OFFSET);
     let outside = Point::new(destination.x - 0.37, source.y, source.z);
+    let clear_z = if engine.is_default_oven_shelf() {
+        source.z + 0.50
+    } else {
+        (source.z + 0.50)
+            .max(destination.z + 0.50)
+            .min(destination.z + 0.55)
+    };
     let retreat = destination + Point::new(-0.30, 0., -0.006);
     Ok(vec![
         Phase::new(
@@ -489,13 +497,13 @@ fn unloading_phases(
         ),
         Phase::new(
             PhaseKind::ClearOven,
-            outside + Point::new(0., 0., 0.50),
+            Point::new(outside.x, outside.y, clear_z),
             2.,
             Grip::Carrying,
         ),
         Phase::new(
             PhaseKind::ClearOvenFront,
-            Point::new(destination.x - 0.25, source.y, source.z + 0.50),
+            Point::new(destination.x - 0.25, source.y, clear_z),
             2.,
             Grip::Carrying,
         ),
@@ -663,7 +671,7 @@ fn transfer_phases(
     clearance: f64,
     retreat_distance: f64,
 ) -> Result<Vec<Phase>> {
-    let destination = engine.site(task.destination())? + Point::from(GRASP_OFFSET);
+    let destination = engine.task_destination_point(task)? + Point::from(GRASP_OFFSET);
     let retreat = destination + Point::new(-retreat_distance, 0., -0.006);
     let mut phases = vec![
         Phase::new(PhaseKind::Settle, initial, 0.5, Grip::Open),
@@ -690,6 +698,13 @@ fn transfer_phases(
     ];
     let retreat = if task == BakeryTask::Oven {
         let approach = Point::new(source.x - 0.37, destination.y, destination.z);
+        let transfer_z = if engine.is_default_oven_shelf() {
+            destination.z + clearance
+        } else {
+            (destination.z + clearance)
+                .max(source.z + clearance)
+                .min(source.z + clearance + 0.05)
+        };
         phases.extend([
             Phase::new(
                 PhaseKind::ClearSource,
@@ -699,13 +714,13 @@ fn transfer_phases(
             ),
             Phase::new(
                 PhaseKind::Transfer,
-                Point::new(source.x - 0.25, destination.y, destination.z + clearance),
+                Point::new(source.x - 0.25, destination.y, transfer_z),
                 7.,
                 Grip::Carrying,
             ),
             Phase::new(
                 PhaseKind::ClearOvenFront,
-                approach + Point::new(0., 0., clearance),
+                Point::new(approach.x, approach.y, transfer_z),
                 2.,
                 Grip::Carrying,
             ),
@@ -761,7 +776,12 @@ fn is_oven_door(name: &str) -> bool {
         || name.starts_with("mbco4_handle_")
 }
 
-fn check_contacts(contacts: &[Contact], inspect_tray: bool) -> Result<(), Failure> {
+fn check_contacts(
+    contacts: &[Contact],
+    inspect_tray: bool,
+    oven_supports: &[&str],
+    oven_guides: &[&str],
+) -> Result<(), Failure> {
     for contact in contacts {
         let tray_contact = contact.first_is_tray || contact.second_is_tray;
         if tray_contact && !inspect_tray {
@@ -790,9 +810,8 @@ fn check_contacts(contacts: &[Contact], inspect_tray: bool) -> Result<(), Failur
             };
             if other != "table_top"
                 && !BakeryTask::Rack.supports().contains(&other)
-                && !BakeryTask::Oven.supports().contains(&other)
-                && !SPANNER_OVEN_SUPPORTS.contains(&other)
-                && !SPANNER_OVEN_GUIDES.contains(&other)
+                && !oven_supports.contains(&other)
+                && !oven_guides.contains(&other)
                 && !other.starts_with("clamp_")
             {
                 return Err(Failure::Collision);
@@ -856,7 +875,7 @@ fn placement_with(
         && evidence.orientation_error_rad < 5_f64.to_radians()
         && evidence.linear_speed_mps < 0.02
         && evidence.angular_speed_radps < 0.05
-        && contains_all(contacts, task_supports(task, is_spanner))
+        && contains_all(contacts, &task_supports(engine, task))
         && !contacts.iter().any(|name| name.starts_with("clamp_"));
     (accepted, evidence)
 }
@@ -867,13 +886,13 @@ fn failure(engine: &Engine, reason: Failure, step: usize, task: BakeryTask) -> O
     let contacts = touched(&scan);
     eprintln!(
         "{}",
-        serde_json::json!({"kind": "transfer-failure", "step": step, "reason": reason, "contacts": contacts, "tray": engine.sample(step).tray, "placement": placement(engine, engine.site(task.destination()).unwrap(), task).1})
+        serde_json::json!({"kind": "transfer-failure", "step": step, "reason": reason, "contacts": contacts, "tray": engine.sample(step).tray, "placement": placement(engine, engine.task_destination_point(task).unwrap(), task).1})
     );
-    let tray_disposition = if contains_all(&contacts, task_source_supports(task, is_spanner)) {
+    let tray_disposition = if contains_all(&contacts, &task_source_supports(engine, task)) {
         Disposition::Source
     } else if contains_all(&contacts, grip_geoms(is_spanner)) {
         Disposition::Gripped
-    } else if contains_all(&contacts, task_supports(task, is_spanner)) {
+    } else if contains_all(&contacts, &task_supports(engine, task)) {
         Disposition::Destination
     } else {
         Disposition::Unknown
@@ -924,9 +943,12 @@ fn walk(
             if !checks {
                 continue;
             }
-            if let Err(reason) =
-                check_contacts(&engine.probe_contacts(&angles, phase.grip.closed()), false)
-            {
+            if let Err(reason) = check_contacts(
+                &engine.probe_contacts(&angles, phase.grip.closed()),
+                false,
+                &[],
+                &[],
+            ) {
                 return Ok(Err(reason));
             }
             if !engine.probe_supports_load(phase.grip.carrying()) {
@@ -1344,7 +1366,7 @@ fn phase_steps(phase: &Phase, timestep: f64) -> usize {
 fn pickup_height(engine: &Engine, task: BakeryTask) -> Result<f64> {
     Ok(match task {
         BakeryTask::Rack | BakeryTask::Oven => engine.site("source_tray_center")?.z + 0.03,
-        BakeryTask::Unload => engine.site("mbco_slot_3")?.z + 0.005,
+        BakeryTask::Unload => engine.oven_slot_point()?.z + 0.005,
     })
 }
 
@@ -1429,7 +1451,7 @@ impl Operation {
             engine.timestep() == timestep,
             "Model timestep differs from request"
         );
-        let destination = engine.site(task.destination())?;
+        let destination = engine.task_destination_point(task)?;
         let pickup_height = pickup_height(engine, task)?;
         let mut failed = None;
         let (progress, samples, events) = match resume {
@@ -1538,7 +1560,7 @@ impl Operation {
             "Model timestep differs from request"
         );
         validate_within(engine, &phases, &progress, &within, timestep, origin_time)?;
-        let destination = engine.site(task.destination())?;
+        let destination = engine.task_destination_point(task)?;
         Ok(Self {
             samples: vec![engine.sample(progress.step)],
             pickup_height: pickup_height(engine, task)?,
@@ -1755,7 +1777,7 @@ impl Operation {
                         && matches!(kind, PhaseKind::Lift | PhaseKind::ExtractOven)
                     {
                         let tray_lat = engine.sample(self.progress.step).tray[lateral];
-                        let oven_lat = engine.site(BakeryTask::Oven.destination())?[lateral];
+                        let oven_lat = engine.oven_slot_point()?[lateral];
                         let offset = tray_lat - engine.grasp_site()[lateral];
                         let fraction = if kind == PhaseKind::Lift { blend } else { 1. };
                         target[lateral] += fraction
@@ -1797,9 +1819,11 @@ impl Operation {
                     return Ok(Stop::Terminal(outcome.with_margins(margins)));
                 }
                 // One contact scan serves every check of this step.
+                let oven_supports = engine.oven_supports();
+                let oven_guides = engine.oven_guides();
                 let scan = engine.live_contacts();
                 let carried = touched(&scan);
-                if let Err(reason) = check_contacts(&scan, true) {
+                if let Err(reason) = check_contacts(&scan, true, &oven_supports, &oven_guides) {
                     return Ok(Stop::Terminal(failure(
                         engine,
                         reason,
@@ -1838,7 +1862,7 @@ impl Operation {
                         )));
                     }
                     if !self.progress.pickup
-                        && !task_source_supports(task, is_spanner)
+                        && !task_source_supports(engine, task)
                             .iter()
                             .any(|name| carried.contains(name))
                         && tray.z > self.pickup_height

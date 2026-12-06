@@ -89,7 +89,7 @@ pub fn define(
         fixture: FIXTURE_ID.to_owned(),
         run_id,
         cell_id,
-        robot: Robot::FairinoFr10,
+        robot: Robot::fairino_fr10(),
         station,
         timestep: TIMESTEP,
         model_hash,
@@ -103,7 +103,7 @@ pub fn define(
 
 fn validate_definition(def: &Definition, assets: &Assets) -> Result<()> {
     ensure!(
-        def.robot == Robot::FairinoFr10,
+        def.robot.is_fairino_fr10(),
         "Coupled two-arm cell uses the FR10"
     );
     let (_, _, expected_hash) = assets.two_arm()?;
