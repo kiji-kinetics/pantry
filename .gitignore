@@ -100,8 +100,14 @@ services/shop-gateway/dist/
 # Plan 82C Phase 3: real voice recordings stay on this Mac.
 /.cache/
 
-# Large files in R2 (written by scripts/repo-binaries.mjs; fetch them with its fetch command)
+# Kiji brand files that stay out of git (not in repo-binaries.json, so they stay
+# outside the block that scripts/repo-binaries.mjs writes)
 /docs/brand/kiji/*.pdf
+/docs/brand/kiji/images/
+/docs/brand/kiji/references/
+/docs/brand/kiji/appliances-images/
+
+# Large files in R2 (written by scripts/repo-binaries.mjs; fetch them with its fetch command)
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json
 /docs/evidence/experiment-1/sdk-adoption/fault-results.json
 /docs/evidence/experiment-1/sdk-adoption/live-comparison-results.json
@@ -136,6 +142,7 @@ services/shop-gateway/dist/
 /apps/portal/public/bakery-physics/bundles/618ebdb2e33b3b8af97fe26cb4326b5b0e70c0728e8290f5cf98075ab29c9c79/
 /apps/portal/public/bakery-physics/bundles/64537e6670fb43b33de47c8f4667ea6c6abd256a2e074db8234c795f318cc37e/
 /apps/portal/public/bakery-physics/bundles/67aa243ee7006b808859f23dd8f21337edc1168d2f11be5569740e4caa4f3073/
+/apps/portal/public/bakery-physics/bundles/68daa49e4ed9485815969231fcedef33ac29e5f104215ce3c647198729e43808/
 /apps/portal/public/bakery-physics/bundles/762e4d1f72cf484a9db13ee69083f5cc59b4f556dbb4e97778afffce94958b58/
 /apps/portal/public/bakery-physics/bundles/902a0c6ac8c09f91b51080fe96f6aaff594db6daa7e44dcbbdaa456875d74ced/
 /apps/portal/public/bakery-physics/bundles/993537c29a8466046ea318657184cd83d44bb2c36b87b9bbdde376dfae10918c/
@@ -151,6 +158,7 @@ services/shop-gateway/dist/
 /apps/portal/public/bakery-physics/executions/5bf61fd606c468c8d9237738d76c325bfd3bdbea4d9f579df119c7406a3d0867/
 /apps/portal/public/bakery-physics/executions/5c62de98106ce0d2e8f3ce18040e192ebb599573e889dfab8fe6e6bd8845f1ab/
 /apps/portal/public/bakery-physics/executions/730c97727f2ba11d05bf19055cb134cecf381824aeb96c05fc51d2af4135da72/
+/apps/portal/public/bakery-physics/executions/7f350ff5457e2dc71b647b341455828483bf2af609946d78876ce5b744c4587c/
 /apps/portal/public/bakery-physics/executions/8a927b1ee83c834b4b24f07c73bc11ab5e0081262384237ef164f9dba347d3ec/
 /apps/portal/public/bakery-physics/executions/8ecd88c13a602872adad17edbe0f3065713704e7f5008c23a12792f02f7f26f8/
 /apps/portal/public/bakery-physics/executions/8f9d71291cecf1ff2704f682d8d33d01f4b938575431d18994d6671e300a2afa/
@@ -170,8 +178,5 @@ services/shop-gateway/dist/
 /assets/bakery-mujoco/
 /assets/bakery-robots/
 /assets/bakery-rooms/
-/docs/brand/kiji/images/
-/docs/brand/kiji/references/
-/docs/brand/kiji/appliances-images/
 /docs/equipment/
 # End of large files in R2
