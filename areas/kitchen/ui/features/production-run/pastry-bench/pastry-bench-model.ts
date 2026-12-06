@@ -24,22 +24,7 @@ import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { openExecutionWorker, type ExecutionWorker } from "../execution-client";
 import { interpolateApplianceSample } from "../appliance-sample-three";
-
-export type PastryBenchFaultCheck = "none" | "unfloured-bench";
-
-export type PastryBenchRecipeConfig = Readonly<{
-  pieType: PieType;
-  targetThicknessMm: 2.5 | 3.0 | 3.5;
-  crimpForceN: 36 | 42 | 52;
-  faultCheck: PastryBenchFaultCheck;
-}>;
-
-export const DEFAULT_PASTRY_BENCH_RECIPE: PastryBenchRecipeConfig = {
-  pieType: "steak-and-pepper",
-  targetThicknessMm: 3.0,
-  crimpForceN: 42,
-  faultCheck: "none",
-};
+import type { PastryBenchRecipeConfig } from "./pastry-bench-recipe";
 
 type PastryBenchStageId =
   | "press-dough"

@@ -10,7 +10,7 @@ import type { FinancierPackRecipeConfig } from "@kiji-kinetics/production-simula
 import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
 import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-recipe";
 
 /** A view that the Workflow catalog opens in the production workspace. */
 export type CatalogSection =

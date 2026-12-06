@@ -15,11 +15,13 @@ import {
   executePastryBenchRecipeInWorker,
   samplePastryBenchRunAtTime,
   type PastryBenchCompletedRun,
-  type PastryBenchFaultCheck,
   type PastryBenchFrame,
-  type PastryBenchRecipeConfig,
   type PastryBenchStage,
 } from "./pastry-bench-model";
+import type {
+  PastryBenchFaultCheck,
+  PastryBenchRecipeConfig,
+} from "./pastry-bench-recipe";
 import {
   PastryBenchScene,
   type PastryBenchCameraPreset,

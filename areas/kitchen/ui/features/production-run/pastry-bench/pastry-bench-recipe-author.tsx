@@ -4,7 +4,7 @@ import {
   DEFAULT_PASTRY_BENCH_RECIPE,
   type PastryBenchFaultCheck,
   type PastryBenchRecipeConfig,
-} from "./pastry-bench-model";
+} from "./pastry-bench-recipe";
 import { RecipeChoice } from "../shared/recipe-form";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
