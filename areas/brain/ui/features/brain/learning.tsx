@@ -4,6 +4,56 @@ import { ChevronRight } from "lucide-react";
 import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import type { LearningEvent, LearningFlow } from "./learning-model";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { BRAIN_MESSAGES } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    noSource: "No source yet",
+    noSourceDetail: "A correction of an email reply is the first source.",
+    records: (count: number) => records(count, "record", "records"),
+    versions: (count: number) => records(count, "version", "versions"),
+    runs: (count: number) => records(count, "run", "runs"),
+    decisions: (count: number) => records(count, "decision", "decisions"),
+    memories: (count: number) => records(count, "memory", "memories"),
+    evals: (count: number) => records(count, "eval", "evals"),
+    memoriesProposed: "Memories proposed",
+    evalRuns: "Eval runs",
+    decisionsTitle: "Decisions",
+    memoriesInUse: "Memories in use",
+    evalsInUse: "Evals in use",
+    learning: "Learning",
+    learnedFrom: "Learned from",
+    theLoop: "The loop",
+    log: "Log",
+    emptyLog:
+      "Nothing is recorded yet. A proposal, a decision and an eval run each add a line.",
+    flow: "The learning loop, from its sources to what is in use",
+  },
+  ja: {
+    noSource: "まだソースがありません",
+    noSourceDetail: "最初のソースは、メール返信の修正です。",
+    records: (count) => `${String(count)}件`,
+    versions: (count) => `${String(count)}件のバージョン`,
+    runs: (count) => `${String(count)}回`,
+    decisions: (count) => `${String(count)}件`,
+    memories: (count) => `${String(count)}件`,
+    evals: (count) => `${String(count)}件`,
+    memoriesProposed: "提案されたメモリー",
+    evalRuns: "テストの実行",
+    decisionsTitle: "判断",
+    memoriesInUse: "使用中のメモリー",
+    evalsInUse: "使用中のテスト",
+    learning: "学習",
+    learnedFrom: "学習元",
+    theLoop: "学習のループ",
+    log: "ログ",
+    emptyLog:
+      "まだ記録はありません。提案、判断、テストの実行ごとに1行が追加されます。",
+    flow: "学習のループ（ソースから使用中のものまで）",
+  },
+});
 
 /** Where the parts of the Learning view lead. */
 type LearningLinks = Readonly<{
@@ -88,14 +138,16 @@ export function LearningView(
       log: readonly LearningEvent[];
     }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(BRAIN_MESSAGES);
   const { flow } = props;
   const sources: readonly FlowCard[] =
     flow.sources.length === 0
       ? [
           {
             key: "none",
-            title: "No source yet",
-            detail: "A correction of an email reply is the first source.",
+            title: messages.noSource,
+            detail: messages.noSourceDetail,
             href: null,
             onOpen: null,
           },
@@ -103,29 +155,29 @@ export function LearningView(
       : flow.sources.map((source) => ({
           key: source.kind,
           title: source.label,
-          detail: records(source.count, "record", "records"),
+          detail: messages.records(source.count),
           href: props.knowledgeHref(false),
           onOpen: () => props.onOpenKnowledge(false),
         }));
   const stages: readonly FlowCard[] = [
     {
       key: "proposed",
-      title: "Memories proposed",
-      detail: records(flow.proposed, "version", "versions"),
+      title: messages.memoriesProposed,
+      detail: messages.versions(flow.proposed),
       href: props.knowledgeHref(false),
       onOpen: () => props.onOpenKnowledge(false),
     },
     {
       key: "runs",
-      title: "Eval runs",
-      detail: records(flow.runs, "run", "runs"),
+      title: messages.evalRuns,
+      detail: messages.runs(flow.runs),
       href: props.evalsHref,
       onOpen: props.onOpenEvals,
     },
     {
       key: "decisions",
-      title: "Decisions",
-      detail: records(flow.decisions, "decision", "decisions"),
+      title: messages.decisionsTitle,
+      detail: messages.decisions(flow.decisions),
       href: `#${LEARNING_LOG_ID}`,
       onOpen: () => {
         const log = document.getElementById(LEARNING_LOG_ID);
@@ -137,15 +189,15 @@ export function LearningView(
   const outputs: readonly FlowCard[] = [
     {
       key: "memories",
-      title: "Memories in use",
-      detail: records(flow.memoriesInUse, "memory", "memories"),
+      title: messages.memoriesInUse,
+      detail: messages.memories(flow.memoriesInUse),
       href: props.knowledgeHref(true),
       onOpen: () => props.onOpenKnowledge(true),
     },
     {
       key: "evals",
-      title: "Evals in use",
-      detail: records(flow.evalsInUse, "eval", "evals"),
+      title: messages.evalsInUse,
+      detail: messages.evals(flow.evalsInUse),
       href: props.evalsHref,
       onOpen: props.onOpenEvals,
     },
@@ -155,14 +207,14 @@ export function LearningView(
   return (
     <section className="brain-learning" aria-labelledby="brain-learning">
       <h2 className="visually-hidden" id="brain-learning" tabIndex={-1}>
-        Learning
+        {messages.learning}
       </h2>
       <div ref={ref}>
         {asList ? (
           <div className="brain-flow-list">
-            <FlowGroup label="Learned from" cards={sources} />
-            <FlowGroup label="The loop" cards={stages} />
-            <FlowGroup label="In use" cards={outputs} />
+            <FlowGroup label={messages.learnedFrom} cards={sources} />
+            <FlowGroup label={messages.theLoop} cards={stages} />
+            <FlowGroup label={shared.inUse} cards={outputs} />
           </div>
         ) : (
           <FlowDiagram
@@ -170,19 +222,17 @@ export function LearningView(
             stages={stages}
             outputs={outputs}
             width={width ?? MIN_FLOW_WIDTH}
+            label={messages.flow}
           />
         )}
       </div>
       <section className="brain-learning-log" aria-labelledby={LEARNING_LOG_ID}>
         <h3 className="brain-kind-heading" id={LEARNING_LOG_ID} tabIndex={-1}>
-          Log
+          {messages.log}
           <span className="brain-kind-count">{props.log.length}</span>
         </h3>
         {props.log.length === 0 ? (
-          <p className="brain-kind-empty">
-            Nothing is recorded yet. A proposal, a decision and an eval run each
-            add a line.
-          </p>
+          <p className="brain-kind-empty">{messages.emptyLog}</p>
         ) : (
           <ol className="brain-log">
             {props.log.map((event) => (
@@ -220,6 +270,7 @@ function FlowDiagram(props: {
   readonly outputs: readonly FlowCard[];
   /** The room on the page. The flow spreads over it, or shrinks to fit it. */
   readonly width: number;
+  readonly label: string;
 }): React.ReactNode {
   const columnGap = Math.min(
     MAX_COLUMN_GAP,
@@ -246,7 +297,7 @@ function FlowDiagram(props: {
       className="brain-flow"
       style={{ height: height * scale }}
       role="group"
-      aria-label="The learning loop, from its sources to what is in use"
+      aria-label={props.label}
     >
       <div
         className="brain-flow-plane"

@@ -33,6 +33,7 @@ import {
   PaymentsRoute,
   RecipesPage,
   RegisterRoute,
+  ShopHoursRoute,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
   TodayBakeBoard,
@@ -58,6 +59,9 @@ import {
   workspaceResourcePath,
 } from "@kiji-kinetics/ui/route";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { portalMessages } from "./portal-messages";
 import {
   checkoutProfileControlMutation,
   commerceBoardPresenceTransport,
@@ -119,6 +123,7 @@ export const PAGES: Record<WorkspaceDetailPage, PageEntry> = {
   menus: { render: (page) => renderMenus(page) },
   "order-queue": { render: (page) => renderOrderQueue(page) },
   register: { render: (page) => renderRegister(page) },
+  "shop-hours": { render: (page) => renderShopHours(page) },
   terminals: { render: (page) => renderTerminals(page) },
   recipes: { render: (page) => renderRecipes(page) },
   costs: { render: (page) => renderCosts(page) },
@@ -242,7 +247,9 @@ function renderInbox(page: PageContext): React.ReactNode {
       )}
       mailboxSettings={(accountId, backHref) => (
         <React.Suspense
-          fallback={<PageSkeleton label="Loading mailbox settings" />}
+          fallback={
+            <PageSkeleton label={portalMessages().loadingMailboxSettings} />
+          }
         >
           <MailboxSettingsRoute
             organisationId={state.organisation.organisation.organisationId}
@@ -256,7 +263,10 @@ function renderInbox(page: PageContext): React.ReactNode {
             transport={INTEGRATIONS_ROUTE_TRANSPORT}
             signedInAs={state.identity.displayName}
             accountId={accountId}
-            back={{ href: backHref, label: "Inbox" }}
+            back={{
+              href: backHref,
+              label: workspacePageText("inbox", portalLanguage()).title,
+            }}
           />
         </React.Suspense>
       )}
@@ -333,6 +343,17 @@ function renderPayouts(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "integrations",
       )}
+    />
+  );
+}
+
+function renderShopHours(page: PageContext): React.ReactNode {
+  const { state } = page;
+  return (
+    <ShopHoursRoute
+      key={state.organisation.organisation.organisationId}
+      organisationId={state.organisation.organisation.organisationId}
+      canReadRoster={canOperateCommerce(state.organisation.membership.role)}
     />
   );
 }

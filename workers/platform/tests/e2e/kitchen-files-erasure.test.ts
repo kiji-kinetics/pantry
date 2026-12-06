@@ -22,6 +22,7 @@ import { compileLatte } from "../../../../packages/production-simulation/src/rec
 import failed from "../fixtures/bakery-persistent-failure.json";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { controlRequest } from "./organisation-fixture";
+import { controlBase, send } from "./device-fleet-support";
 import {
   erasedTableResidue,
   purgeOrganisation,
@@ -39,7 +40,10 @@ const KITCHEN_ROOTS = [
   "bakery-runs",
   "bakery-run-prepared",
   "bakery-run-artifacts",
+  "bakery-run-published",
   "bakery-workflows",
+  "bakery-layouts",
+  "bakery-scenarios",
 ] as const;
 
 it(
@@ -77,19 +81,26 @@ async function kitchenFilesErasureJourney({ task }: TestContext) {
     },
   );
   expect(proposal.kind).toBe("ready");
-  // The other Organisation stages a run and applies a workflow.
+  await saveFloorLayoutAndScenario(purged);
+  // The other Organisation stages a run, applies a workflow, and saves a layout & scenario.
   await stageRun(kept);
   await applyWorkflow(kept);
+  await saveFloorLayoutAndScenario(kept);
 
   const before = await kitchenObjectCounts(purged.organisationId);
   expect(before["bakery-runs"]).toBe(1);
   expect(before["bakery-run-prepared"]).toBe(1);
-  expect(before["bakery-run-artifacts"]).toBe(failed.artifacts.length);
+  expect(before["bakery-run-artifacts"]).toBe(1);
+  expect(before["bakery-run-published"]).toBe(failed.artifacts.length);
   // The revision, the proposal document and the findings.
   expect(before["bakery-workflows"]).toBe(3);
+  expect(before["bakery-layouts"]).toBe(1);
+  expect(before["bakery-scenarios"]).toBe(1);
   const keptBefore = await kitchenObjectCounts(kept.organisationId);
   expect(keptBefore["bakery-run-prepared"]).toBe(1);
   expect(keptBefore["bakery-workflows"]).toBe(1);
+  expect(keptBefore["bakery-layouts"]).toBe(1);
+  expect(keptBefore["bakery-scenarios"]).toBe(1);
 
   await purgeOrganisation(purged);
 
@@ -182,6 +193,16 @@ async function stageAndSaveRun(owner: Owner): Promise<void> {
   expect(await stageRun(owner)).toEqual([]);
   const saved = await controlRequest(owner.client, path, body);
   expect(saved.status, await saved.clone().text()).toBe(201);
+  // Publication copied the artifacts to the run and removed the staging. The
+  // owner prepares the run again and stages one artifact, then abandons it.
+  expect([...(await stageRun(owner))].sort()).toEqual([...digests].sort());
+  if (first === undefined) throw new Error("The fixture has no artifact");
+  const abandoned = await controlRequest(
+    owner.client,
+    `${path}/prepared/${id}/artifacts/${first.digest}`,
+    { content: first.content },
+  );
+  expect(abandoned.status, await abandoned.clone().text()).toBe(200);
 }
 
 async function applyWorkflow(owner: Owner): Promise<string> {
@@ -223,6 +244,123 @@ function warmCup(): readonly WorkflowChange[] {
       outcome: null,
     },
   ];
+}
+
+async function saveFloorLayoutAndScenario(owner: Owner): Promise<void> {
+  const base = controlBase(owner.organisationId);
+  const layoutRes = await send(
+    `${base}/kitchen/floor-layouts`,
+    owner.client.session,
+    "POST",
+    {
+      expectedRevision: null,
+      document: {
+        schema: "floor_layout.v1",
+        layoutId: "erasure-layout",
+        locationId: "location_cafe",
+        title: "Erasure kitchen",
+        templateRoomId: null,
+        widthMeters: 6,
+        depthMeters: 4,
+        ceilingHeightMeters: 2.8,
+        polygon: null,
+        zones: [],
+        walls: [],
+        doors: [],
+        windows: [],
+        equipment: [
+          {
+            instanceId: "oven-1",
+            modelId: "station-oven",
+            label: "Oven 1",
+            x: 1.5,
+            z: 0,
+            rotY: 0,
+            halfWidth: 0.55,
+            halfDepth: 0.425,
+            handoffOffset: [0, 0.84],
+            capacity: 2,
+            ratedKw: 4.2,
+          },
+        ],
+      },
+    },
+  );
+  const layoutBody = layoutRes.body;
+  expect(layoutRes.status, JSON.stringify(layoutBody)).toBe(200);
+  if (
+    !isRecord(layoutBody) ||
+    !isRecord(layoutBody.summary) ||
+    typeof layoutBody.summary.currentDigest !== "string"
+  ) {
+    throw new Error("Expected floor layout summary digest");
+  }
+  const scenarioRes = await send(
+    `${base}/kitchen/scenarios`,
+    owner.client.session,
+    "POST",
+    {
+      expectedRevision: null,
+      document: {
+        schema: "customer_scenario.v1",
+        scenarioId: "erasure-scenario",
+        locationId: "location_cafe",
+        title: "Erasure scenario",
+        note: "Test erasure",
+        floorLayoutId: "erasure-layout",
+        floorLayoutDigest: layoutBody.summary.currentDigest,
+        walkSpeedPreset: "standard",
+        shiftStartMinute: 360,
+        shiftHorizonSeconds: 14_400,
+        staff: [
+          {
+            workerId: "baker-1",
+            label: "Baker 1",
+            initialStationId: "oven-1",
+            shiftStartMinute: 360,
+            shiftEndMinute: 600,
+            hourlyRateMinor: 1400,
+          },
+        ],
+        workflows: [
+          {
+            workflowId: "bake-bun",
+            productId: "bun",
+            productName: "Sweet bun",
+            commerceInventoryItemId: null,
+            batchYieldPieces: 12,
+            outputDestinationId: "packed-buns",
+            outputDestinationRole: "packed",
+            steps: [
+              {
+                stepKey: "bake",
+                label: "Bake buns",
+                kind: "wait",
+                semanticRole: "bake",
+                durationSeconds: 600,
+                equipmentIds: ["oven-1"],
+                stationId: "oven-1",
+                workerIds: [],
+                prerequisites: [],
+              },
+            ],
+          },
+        ],
+        demand: {
+          kind: "manual",
+          arrivals: [{ workflowId: "bake-bun", offsetSeconds: 0, batches: 1 }],
+        },
+        calibration: {
+          rejectRatePct: 0,
+          shelfWastePct: 0,
+          orderSlaSeconds: 900,
+          electricityRateMinorPerKwh: 32,
+          seed: 1,
+        },
+      },
+    },
+  );
+  expect(scenarioRes.status, JSON.stringify(scenarioRes.body)).toBe(200);
 }
 
 async function kitchenObjectCounts(

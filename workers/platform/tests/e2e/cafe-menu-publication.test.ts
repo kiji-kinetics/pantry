@@ -5,12 +5,7 @@ import {
   CommerceAdminClient,
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
-import {
-  encodeMenuDraftClientMessage,
-  parseMenuDraftServerMessage,
-  type MenuDraftServerMessage,
-} from "@kiji-kinetics/menu-draft-crdt/protocol";
+import { MenuDraftDoc } from "@kiji-kinetics/menu-draft-crdt";
 
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -25,7 +20,11 @@ import {
   controlReadHeaders,
   openSocket,
 } from "./hibernatable-socket-support";
-import { applied } from "./menu-board-journey-support";
+import {
+  catalogSnapshotExpires,
+  submitMenuDraft,
+  syncMenuDraft,
+} from "./cafe-menu-journey-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -100,21 +99,10 @@ async function cafeMenuPublicationJourney({
   );
   const draft = MenuDraftDoc.createReplica();
   try {
-    const sync = await nextMenuMessage(socket, "sync_response", () => {
-      const vector = draft.stateVector();
-      if (!vector.ok) throw new Error(vector.error.code);
-      socket.send(
-        encodeMenuDraftClientMessage({
-          kind: "sync_request",
-          stateVector: vector.value,
-        }),
-      );
-    });
-    if (sync.kind !== "sync_response") throw new Error("No sync");
-    applied(draft.apply(sync.missingUpdate));
+    await syncMenuDraft(socket, draft);
     const section = draft.read().sections[0]?.id ?? "";
     for (const [index, product] of [first, second].entries())
-      await submit(
+      await submitMenuDraft(
         socket,
         `add-${index}`,
         draft.addItem({
@@ -125,7 +113,7 @@ async function cafeMenuPublicationJourney({
           placement: { sectionId: section, order: index },
         }),
       );
-    await submit(
+    await submitMenuDraft(
       socket,
       "add-placeholder",
       draft.addItem({
@@ -154,7 +142,7 @@ async function cafeMenuPublicationJourney({
     expect(await buyerMenus(merchantId)).toEqual([]);
 
     // 3. Without the placeholder, the menu publishes and a buyer sees it.
-    await submit(
+    await submitMenuDraft(
       socket,
       "remove-placeholder",
       draft.deleteItem("item_placeholder"),
@@ -178,8 +166,8 @@ async function cafeMenuPublicationJourney({
     ).toEqual({ revision: 1, entries: 2 });
 
     // 4. The owner swaps the second item for a third and publishes again.
-    await submit(socket, "remove-second", draft.deleteItem("item_1"));
-    await submit(
+    await submitMenuDraft(socket, "remove-second", draft.deleteItem("item_1"));
+    await submitMenuDraft(
       socket,
       "add-third",
       draft.addItem({
@@ -261,14 +249,6 @@ async function sellableCafeProducts(
   return [first, second, third];
 }
 
-/**
- * Commerce's Worker serves buyer catalogs from a snapshot for five
- * seconds, so a buyer sees a new menu after that.
- */
-function catalogSnapshotExpires(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 6_000));
-}
-
 /** The menus that a buyer of the café shop sees, by revision and offers. */
 async function buyerMenus(merchantId: string): Promise<unknown[]> {
   const buyer = new CommerceStorefrontClient({
@@ -345,52 +325,6 @@ async function draftRevision(
   )
     throw new Error(`No draft revision: ${JSON.stringify(body)}`);
   return body.value.revision;
-}
-
-async function submit(
-  socket: WebSocket,
-  updateId: string,
-  result:
-    | Readonly<{ ok: true; value: MenuDraftUpdate }>
-    | Readonly<{ ok: false; error: { code: string } }>,
-): Promise<void> {
-  if (!result.ok) throw new Error(result.error.code);
-  const update = result.value;
-  const accepted = await nextMenuMessage(socket, "update_accepted", () =>
-    socket.send(
-      encodeMenuDraftClientMessage({ kind: "submit_update", updateId, update }),
-    ),
-  );
-  expect(accepted).toMatchObject({ kind: "update_accepted", updateId });
-}
-
-function nextMenuMessage(
-  socket: WebSocket,
-  kind: MenuDraftServerMessage["kind"],
-  send: () => void,
-): Promise<MenuDraftServerMessage> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.removeEventListener("message", onMessage);
-      reject(new Error(`No ${kind} message`));
-    }, 10_000);
-    const onMessage = (event: MessageEvent): void => {
-      const parsed = parseMenuDraftServerMessage(event.data);
-      if (!parsed.ok) return;
-      if (parsed.value.kind === "failure") {
-        clearTimeout(timer);
-        socket.removeEventListener("message", onMessage);
-        reject(new Error(`Menu room failure: ${parsed.value.code}`));
-        return;
-      }
-      if (parsed.value.kind !== kind) return;
-      clearTimeout(timer);
-      socket.removeEventListener("message", onMessage);
-      resolve(parsed.value);
-    };
-    socket.addEventListener("message", onMessage);
-    send();
-  });
 }
 
 async function required<T>(

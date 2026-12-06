@@ -10,11 +10,23 @@ import {
   WORKSPACE_NAVIGATION,
   workspaceNavigationEntry,
   workspacePageDescriptor,
-  workspacePageHeader,
   workspacePagePath,
   type WorkspaceDetailPage,
   type WorkspaceNavigationEntry,
 } from "@kiji-kinetics/ui/route";
+import {
+  workspaceEntryLabel,
+  workspacePageHeader,
+  workspacePageText,
+  workspaceSectionLabel,
+} from "@kiji-kinetics/ui/page-names";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+const MESSAGES = defineMessages({
+  en: { pagesOf: (entry: string) => `${entry} pages` },
+  ja: { pagesOf: (entry) => `${entry}のページ` },
+});
 
 /*
  * What the frame takes from the sidebar entries of `route.ts`: the links of
@@ -61,17 +73,18 @@ export function workspaceSidebarGroups(
   workspace: WorkspaceAddress,
   activePage: WorkspaceDetailPage | null,
   attention: NavigationAttention,
+  language: Language,
 ): readonly ConsoleSidebarNavigationGroup[] {
   const activeEntry =
     activePage === null ? null : workspaceNavigationEntry(activePage);
   return WORKSPACE_NAVIGATION.map((section) => ({
     id: section.id,
-    label: section.label,
+    label: workspaceSectionLabel(section, language),
     headed: section.headed,
     sets: section.sets.map((entries) =>
       entries.map((entry) => ({
         id: entry.id,
-        label: entry.label,
+        label: workspaceEntryLabel(entry, language),
         to: workspacePagePath(
           workspace.organisationHandle,
           workspace.workspaceHandle,
@@ -111,14 +124,15 @@ function workspacePageTabs(
   workspace: WorkspaceAddress,
   page: WorkspaceDetailPage,
   attention: NavigationAttention,
+  language: Language,
 ): { readonly entry: string; readonly tabs: readonly PageTab[] } | null {
   const entry = workspaceNavigationEntry(page);
   if (entry === null || entry.pages.length < 2) return null;
   return {
-    entry: entry.label,
+    entry: workspaceEntryLabel(entry, language),
     tabs: entry.pages.map((tabPage) => ({
       id: tabPage,
-      label: workspacePageDescriptor(tabPage).navigationLabel,
+      label: workspacePageText(tabPage, language).navigationLabel,
       href: workspacePagePath(
         workspace.organisationHandle,
         workspace.workspaceHandle,
@@ -169,6 +183,7 @@ export function WorkspacePageHeading(props: {
   readonly heading?: WorkspaceHeadingKind | undefined;
 }): React.ReactNode {
   const openPage = useOpenPage(props.chatOpen);
+  const language = useLanguage();
   const heading =
     props.heading ?? workspaceHeadingKind(props.page, props.resourceId);
   if (heading === "none") return null;
@@ -176,11 +191,12 @@ export function WorkspacePageHeading(props: {
     props.workspace,
     props.page,
     props.attention ?? NO_ATTENTION,
+    language,
   );
   const tabs =
     entry === null ? null : (
       <PageTabs
-        label={`${entry.entry} pages`}
+        label={MESSAGES[language].pagesOf(entry.entry)}
         tabs={entry.tabs}
         open={openPage}
       />
@@ -192,6 +208,7 @@ export function WorkspacePageHeading(props: {
   const header = workspacePageHeader(
     workspacePageDescriptor(props.page),
     props.resourceId,
+    language,
   );
   return (
     <PageHeader

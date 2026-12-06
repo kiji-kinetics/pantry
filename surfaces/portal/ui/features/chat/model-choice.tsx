@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { chatText } from "./chat-messages";
 import type { ChatEffort } from "@kiji-kinetics/control-api";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import type { ChatPageData } from "@kiji-kinetics/control-api/portal/chat";
@@ -88,7 +89,7 @@ export function renderEffortOption(
         <small>{effortDescription(effort, "chat")}</small>
       </span>
       {selectedOption ? <Check size={17} aria-hidden="true" /> : null}
-      <span className="sr-only">Option {index + 1}</span>
+      <span className="sr-only">{chatText().parts.option(index + 1)}</span>
     </button>
   );
 }

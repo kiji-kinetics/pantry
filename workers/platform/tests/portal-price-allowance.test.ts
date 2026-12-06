@@ -115,6 +115,7 @@ describe("Offer price allowance control", () => {
     > = [];
     const transport = offerPriceAllowanceTransport(
       "csrf-token",
+      () => "en",
       async (url: string, init: RequestInit | undefined) => {
         calls.push({ url, init });
         return new Response(JSON.stringify({ ok: true, pricePolicy: {} }), {
@@ -144,6 +145,7 @@ describe("Offer price allowance control", () => {
   it("explains a refused write in words an operator can act on", async () => {
     const transport = offerPriceAllowanceTransport(
       "csrf-token",
+      () => "en",
       async () =>
         new Response(
           JSON.stringify({ ok: false, error: "offer_price_policy_stale" }),

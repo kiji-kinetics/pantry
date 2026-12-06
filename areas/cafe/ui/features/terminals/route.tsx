@@ -12,6 +12,10 @@ import {
   PageSkeleton,
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import {
   activateTerminalPairing,
@@ -29,12 +33,182 @@ import type {
   TerminalOperationsView,
 } from "@kiji-kinetics/control-api/portal/terminals";
 import { CounterSaleRoute } from "./counter-sale-route";
+import { CAFE_MESSAGES } from "../cafe-messages";
 import "./styles.css";
 import type {
   TerminalCounterReadback,
   TerminalPairingReadback,
   TerminalPairingRequest,
 } from "@kiji-kinetics/control-api";
+
+const MESSAGES = defineMessages({
+  en: {
+    loadingCounters: "Loading counters",
+    counters: "Counters",
+    addACounter: "Add a counter",
+    noCounters: "No counters",
+    asOf: (time: string) => `As of ${time}`,
+    unreadable: (count: number) =>
+      `${count} assignment${count === 1 ? "" : "s"} could not be read. Those counters exist but Kiji Pantry cannot describe them.`,
+    block: {
+      checkout: "To add a counter, set up Kiji Checkout first.",
+      policy: "To add a counter, publish a counter policy first.",
+      square:
+        "To add a counter, connect a Square account and refresh its locations.",
+      testDevice: "To add a counter, Square Sandbox needs a test device.",
+    },
+    credentials: (target: string, health: string) =>
+      `${target} · Credentials ${health}`,
+    retired: "Retired",
+    notLinked: "Not linked for payments",
+    healthNotReported: "Health not reported",
+    configurationOutOfDate: "Configuration out of date",
+    stopTakingPayments: "Stop taking payments",
+    stopQuestion: (counter: string) => `Stop card payments at ${counter}?`,
+    /** A paired Terminal needs a new pairing to take payments again. */
+    stopConsequence: (paired: boolean) =>
+      `Payments that it took stay as they are.${paired ? " To use it again, pair the Terminal again." : ""}`,
+    stopped: (counter: string) => `${counter} no longer takes card payments.`,
+    notRetired: "The counter could not be retired.",
+    target: {
+      sandbox_simulated: "Square Sandbox test scenario",
+      square_pos_app: "Square app on the counter iPad",
+      paired_physical: "Square Terminal",
+      lan_gateway_device: "Terminal on the shop gateway",
+    } satisfies Record<
+      TerminalCounterReadback["assignment"]["targetKind"],
+      string
+    >,
+    credentialHealth: {
+      active: "active",
+      degraded: "degraded",
+      reauth_required: "need reconnection",
+      disabled: "disabled",
+      revoked: "revoked",
+      unavailable: "unavailable",
+    } satisfies Record<TerminalCounterReadback["credentialHealth"], string>,
+    countersUnavailable: "Counters are unavailable.",
+    kinds: {
+      terminal: { title: "Square Terminal", detail: "Pair it with a code." },
+      ipad: { title: "Square app on an iPad", detail: "With a Square Reader." },
+    },
+    pairTitle: "Pair the Square Terminal",
+    askingSquare: "Asking Square…",
+    newCode: "Get a new code",
+    codeExpired: "This code has expired.",
+    pairSteps: (before: string | null) =>
+      `On the Square Terminal, sign out, tap “Use a device code” and type this code${before === null ? "." : ` before ${before}.`}`,
+    pairingCode: "Get a pairing code",
+    addCounter: "Add counter",
+    replace: "Replace",
+    takesPaymentsWith: "Takes payments with",
+    counter: "Counter",
+    squareLocation: "Square location",
+    terminalName: "Terminal name",
+    testDevice: "Test device",
+    replaces: (target: string, counter: string) =>
+      `This replaces the ${target} at ${counter}.`,
+    chooseCounter: "Choose a counter and a Square location.",
+    chooseTestDevice: "Choose a Square Sandbox test device.",
+    usesIpad: (counter: string) =>
+      `${counter} now uses the Square app on the iPad.`,
+    sandboxReplaced: "Sandbox terminal replaced.",
+    sandboxActivated: "Sandbox terminal activated.",
+    notChanged: "The counter was not changed.",
+    noPairingCode: "Square gave no pairing code.",
+    terminalReplaced: "Square Terminal replaced.",
+    terminalPaired: "Square Terminal paired.",
+    pairingUnchecked: "Pairing could not be checked.",
+  },
+  ja: {
+    loadingCounters: "カウンターを読み込み中",
+    counters: "カウンター",
+    addACounter: "カウンターを追加",
+    noCounters: "カウンターがありません",
+    asOf: (time) => `${time}時点`,
+    unreadable: (count) =>
+      `${count}件の割り当てを読み込めませんでした。これらのカウンターはありますが、Kiji Pantry で内容を表示できません。`,
+    block: {
+      checkout:
+        "カウンターを追加するには、先に Kiji Checkout を設定してください。",
+      policy:
+        "カウンターを追加するには、先にカウンターのポリシーを公開してください。",
+      square:
+        "カウンターを追加するには、Square アカウントを接続して店舗の一覧を更新してください。",
+      testDevice:
+        "カウンターを追加するには、Square Sandbox にテスト用のデバイスが必要です。",
+    },
+    credentials: (target, health) => `${target} · 認証情報: ${health}`,
+    retired: "停止済み",
+    notLinked: "決済に未連携",
+    healthNotReported: "状態の報告なし",
+    configurationOutOfDate: "設定が古くなっています",
+    stopTakingPayments: "決済の受け付けを停止",
+    stopQuestion: (counter) => `${counter} のカード決済を停止しますか？`,
+    stopConsequence: (paired) =>
+      `これまでに受けた決済はそのまま残ります。${paired ? "もう一度使うには、決済端末をもう一度ペアリングしてください。" : ""}`,
+    stopped: (counter) => `${counter} ではカード決済を受け付けなくなりました。`,
+    notRetired: "カウンターを停止できませんでした。",
+    target: {
+      sandbox_simulated: "Square Sandbox のテストシナリオ",
+      square_pos_app: "カウンターの iPad の Square アプリ",
+      paired_physical: "Square Terminal",
+      lan_gateway_device: "店舗ゲートウェイの決済端末",
+    },
+    credentialHealth: {
+      active: "有効",
+      degraded: "要確認",
+      reauth_required: "再接続が必要",
+      disabled: "無効",
+      revoked: "取り消し済み",
+      unavailable: "利用できません",
+    },
+    countersUnavailable: "カウンターを表示できません。",
+    kinds: {
+      terminal: {
+        title: "Square Terminal",
+        detail: "コードでペアリングします。",
+      },
+      ipad: {
+        title: "iPad の Square アプリ",
+        detail: "Square リーダーを使います。",
+      },
+    },
+    pairTitle: "Square Terminal をペアリング",
+    askingSquare: "Square に問い合わせ中…",
+    newCode: "新しいコードを取得",
+    codeExpired: "このコードは期限が切れました。",
+    pairSteps: (before) =>
+      `Square Terminal でサインアウトし、「Use a device code」をタップして、${before === null ? "" : `${before}までに`}このコードを入力してください。`,
+    pairingCode: "ペアリングコードを取得",
+    addCounter: "カウンターを追加",
+    replace: "置き換える",
+    takesPaymentsWith: "決済の受け付け方法",
+    counter: "カウンター",
+    squareLocation: "Square の店舗",
+    terminalName: "決済端末の名前",
+    testDevice: "テスト用のデバイス",
+    replaces: (target, counter) => `${counter} の「${target}」を置き換えます。`,
+    chooseCounter: "カウンターと Square の店舗を選んでください。",
+    chooseTestDevice: "Square Sandbox のテスト用デバイスを選んでください。",
+    usesIpad: (counter) =>
+      `${counter} は iPad の Square アプリを使うようになりました。`,
+    sandboxReplaced: "Sandbox の決済端末を置き換えました。",
+    sandboxActivated: "Sandbox の決済端末を有効にしました。",
+    notChanged: "カウンターは変更されませんでした。",
+    noPairingCode: "Square からペアリングコードを取得できませんでした。",
+    terminalReplaced: "Square Terminal を置き換えました。",
+    terminalPaired: "Square Terminal をペアリングしました。",
+    pairingUnchecked: "ペアリングを確認できませんでした。",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** The messages for code outside a component: the toasts and form failures. */
+function terminalMessages(): Messages {
+  return MESSAGES[portalLanguage()];
+}
 
 type TerminalState =
   | Readonly<{ kind: "loading" }>
@@ -71,9 +245,11 @@ export function TerminalOperationsPanel(
     loadTerminalsEffect.bind(null, props.organisationId, setState),
     [props.organisationId, readRevision],
   );
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
 
   if (state.kind === "loading") {
-    return <PageSkeleton label="Loading counters" />;
+    return <PageSkeleton label={messages.loadingCounters} />;
   }
   if (state.kind === "failed") {
     return (
@@ -84,40 +260,43 @@ export function TerminalOperationsPanel(
             variant="secondary"
             onClick={setReadRevision.bind(null, incrementTerminalReadRevision)}
           >
-            Try again
+            {common.tryAgain}
           </Button>
         }
       />
     );
   }
   const { operations, configuration } = state.view;
-  const block = props.canManage ? addCounterBlock(configuration) : null;
+  const block = props.canManage
+    ? addCounterBlock(configuration, messages)
+    : null;
   const addButton =
     props.canManage && block === null ? (
       <Button variant="primary" onClick={setAdding.bind(null, true)}>
         <Plus size={16} aria-hidden="true" />
-        Add a counter
+        {messages.addACounter}
       </Button>
     ) : null;
   const empty =
     operations.counters.length === 0 && operations.unreadableAssignments === 0;
 
   return (
-    <section className="terminal-page" aria-label="Counters">
+    <section className="terminal-page" aria-label={messages.counters}>
       {empty ? (
         <EmptyState
-          title="No counters"
+          title={messages.noCounters}
           description={block ?? undefined}
           actions={addButton}
         />
       ) : (
         <div className="terminal-toolbar">
           <p className="terminal-panel-timestamp">
-            As of{" "}
-            {new Date(operations.generatedAt).toLocaleTimeString([], {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            {messages.asOf(
+              new Date(operations.generatedAt).toLocaleTimeString(
+                portalLocale(),
+                { hour: "numeric", minute: "2-digit" },
+              ),
+            )}
           </p>
           {block === null ? (
             addButton
@@ -128,15 +307,14 @@ export function TerminalOperationsPanel(
       )}
       {operations.unreadableAssignments > 0 ? (
         <p className="terminal-panel-warning">
-          {operations.unreadableAssignments} assignment
-          {operations.unreadableAssignments === 1 ? "" : "s"} could not be read.
-          Those counters exist but Kiji Pantry cannot describe them.
+          {messages.unreadable(operations.unreadableAssignments)}
         </p>
       ) : null}
       {operations.counters.length === 0 ? null : (
         <ul className="terminal-list">
           {operations.counters.map(
             renderTerminalCounter.bind(null, {
+              messages,
               canManage: props.canManage,
               busy,
               retire: retireCounter.bind(null, props, state, setState, setBusy),
@@ -173,29 +351,32 @@ export function TerminalOperationsPanel(
 }
 
 /** Why an admin cannot add a counter yet, or null when they can. */
-function addCounterBlock(configuration: TerminalConfiguration): string | null {
-  if (configuration.kind === "blocked")
-    return "To add a counter, set up Kiji Checkout first.";
-  if (configuration.pantryLocations.length === 0)
-    return "To add a counter, publish a counter policy first.";
+function addCounterBlock(
+  configuration: TerminalConfiguration,
+  messages: Messages,
+): string | null {
+  if (configuration.kind === "blocked") return messages.block.checkout;
+  if (configuration.pantryLocations.length === 0) return messages.block.policy;
   if (squareLocationOptions(configuration).length === 0)
-    return "To add a counter, connect a Square account and refresh its locations.";
+    return messages.block.square;
   if (
     configuration.environment === "development" &&
     configuration.testDevices.length === 0
   )
-    return "To add a counter, Square Sandbox needs a test device.";
+    return messages.block.testDevice;
   return null;
 }
 
 function renderTerminalCounter(
   context: Readonly<{
+    messages: Messages;
     canManage: boolean;
     busy: string | null;
     retire: (counter: TerminalCounterReadback) => Promise<void>;
   }>,
   counter: TerminalCounterReadback,
 ): React.ReactNode {
+  const { messages } = context;
   return (
     <li key={counter.pantryLocationId} className="terminal-row">
       <div className="terminal-row-identity">
@@ -203,34 +384,34 @@ function renderTerminalCounter(
           {counter.pantryLocationId}
         </span>
         <span className="terminal-row-device">
-          {targetLabel(counter.assignment.targetKind)} · Credentials{" "}
-          {credentialHealthLabel(counter.credentialHealth)}
+          {messages.credentials(
+            messages.target[counter.assignment.targetKind],
+            messages.credentialHealth[counter.credentialHealth],
+          )}
         </span>
       </div>
       <div className="terminal-row-state">
         <span data-tone={counter.blockedReason === null ? undefined : "quiet"}>
-          {statusLabel(counter)}
+          {statusLabel(counter, messages)}
         </span>
         {counter.paymentsLinked ? null : (
-          <span data-tone="caution">Not linked for payments</span>
+          <span data-tone="caution">{messages.notLinked}</span>
         )}
         {counter.assignment.healthIsObservable ? null : (
-          <span data-tone="quiet">Health not reported</span>
+          <span data-tone="quiet">{messages.healthNotReported}</span>
         )}
         {counter.assignment.capabilityCurrent ? null : (
-          <span data-tone="caution">Configuration out of date</span>
+          <span data-tone="caution">{messages.configurationOutOfDate}</span>
         )}
       </div>
       {context.canManage && counter.blockedReason !== "assignment_retired" ? (
         <ConfirmInPlace
-          label="Stop taking payments"
-          question={`Stop card payments at ${counter.pantryLocationId}?`}
-          consequence={
-            counter.assignment.targetKind === "paired_physical"
-              ? "Payments that it took stay as they are. To use it again, pair the Terminal again."
-              : "Payments that it took stay as they are."
-          }
-          confirmLabel="Stop taking payments"
+          label={messages.stopTakingPayments}
+          question={messages.stopQuestion(counter.pantryLocationId)}
+          consequence={messages.stopConsequence(
+            counter.assignment.targetKind === "paired_physical",
+          )}
+          confirmLabel={messages.stopTakingPayments}
           busy={context.busy === counter.pantryLocationId}
           onConfirm={context.retire.bind(null, counter)}
         />
@@ -259,59 +440,25 @@ async function retireCounter(
         view: { operations, configuration: state.view.configuration },
       });
     }
-    toast.success(`${counter.pantryLocationId} no longer takes card payments.`);
+    toast.success(terminalMessages().stopped(counter.pantryLocationId));
   } catch (cause) {
     toast.error(
-      cause instanceof Error
-        ? cause.message
-        : "The counter could not be retired.",
+      cause instanceof Error ? cause.message : terminalMessages().notRetired,
     );
   } finally {
     setBusy(null);
   }
 }
 
-function statusLabel(counter: TerminalCounterReadback): string {
+function statusLabel(
+  counter: TerminalCounterReadback,
+  messages: Messages,
+): string {
   switch (counter.blockedReason) {
     case null:
-      return "Ready";
+      return CAFE_MESSAGES[portalLanguage()].ready;
     case "assignment_retired":
-      return "Retired";
-  }
-}
-
-/** What takes the counter's card payments. */
-function targetLabel(
-  targetKind: TerminalCounterReadback["assignment"]["targetKind"],
-): string {
-  switch (targetKind) {
-    case "sandbox_simulated":
-      return "Square Sandbox test scenario";
-    case "square_pos_app":
-      return "Square app on the counter iPad";
-    case "paired_physical":
-      return "Square Terminal";
-    case "lan_gateway_device":
-      return "Terminal on the shop gateway";
-  }
-}
-
-function credentialHealthLabel(
-  health: TerminalCounterReadback["credentialHealth"],
-): string {
-  switch (health) {
-    case "active":
-      return "active";
-    case "degraded":
-      return "degraded";
-    case "reauth_required":
-      return "need reconnection";
-    case "disabled":
-      return "disabled";
-    case "revoked":
-      return "revoked";
-    case "unavailable":
-      return "unavailable";
+      return messages.retired;
   }
 }
 
@@ -330,7 +477,9 @@ function loadTerminalsEffect(
       setState({
         kind: "failed",
         message:
-          cause instanceof Error ? cause.message : "Counters are unavailable.",
+          cause instanceof Error
+            ? cause.message
+            : terminalMessages().countersUnavailable,
       });
     },
   );
@@ -367,22 +516,8 @@ function readCounterSaleFromLocation(): string | null {
 /** What takes the payments of a new counter. */
 type CounterKind = "terminal" | "ipad" | "sandbox";
 
-const COUNTER_KINDS: readonly Readonly<{
-  kind: CounterKind;
-  title: string;
-  detail: string;
-}>[] = [
-  {
-    kind: "terminal",
-    title: "Square Terminal",
-    detail: "Pair it with a code.",
-  },
-  {
-    kind: "ipad",
-    title: "Square app on an iPad",
-    detail: "With a Square Reader.",
-  },
-];
+/** The kinds that production offers; development uses the sandbox. */
+const COUNTER_KINDS = ["terminal", "ipad"] as const;
 
 type AddCounterProps = Readonly<{
   open: boolean;
@@ -448,13 +583,16 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
   const chosenId = chooseCounter(props, counterId);
   const existing = activeCounter(props.counters, chosenId);
   const locations = squareLocationOptions(props.configuration);
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
 
   if (progress !== null) {
     const expired = progress.pairing.status === "expired";
     return (
       <SideDrawer
         open={props.open}
-        title="Pair the Square Terminal"
+        title={messages.pairTitle}
         close={close}
         className="terminal-drawer"
         footer={
@@ -471,7 +609,7 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
                   progress.replacing,
                 )}
               >
-                {busy ? "Asking Square…" : "Get a new code"}
+                {busy ? messages.askingSquare : messages.newCode}
               </Button>
             ) : null}
             <Button
@@ -479,22 +617,24 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
               disabled={busy}
               onClick={setProgress.bind(null, null)}
             >
-              Cancel
+              {common.cancel}
             </Button>
           </>
         }
       >
         <div className="side-drawer-body">
           {expired ? (
-            <p className="terminal-drawer-note">This code has expired.</p>
+            <p className="terminal-drawer-note">{messages.codeExpired}</p>
           ) : (
             <>
               <p className="terminal-drawer-note">
-                On the Square Terminal, sign out, tap “Use a device code” and
-                type this code
-                {progress.pairing.pairBy === null
-                  ? "."
-                  : ` before ${new Date(progress.pairing.pairBy).toLocaleTimeString()}.`}
+                {messages.pairSteps(
+                  progress.pairing.pairBy === null
+                    ? null
+                    : new Date(progress.pairing.pairBy).toLocaleTimeString(
+                        portalLocale(),
+                      ),
+                )}
               </p>
               <p className="terminal-pairing-code">{progress.pairing.code}</p>
             </>
@@ -512,20 +652,20 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
   return (
     <SideDrawer
       open={props.open}
-      title="Add a counter"
+      title={messages.addACounter}
       close={close}
       className="terminal-drawer"
       footer={
         <Button variant="primary" type="submit" form={formId} disabled={busy}>
           {busy
             ? kind === "terminal"
-              ? "Asking Square…"
-              : "Saving…"
+              ? messages.askingSquare
+              : cafe.saving
             : kind === "terminal"
-              ? "Get a pairing code"
+              ? messages.pairingCode
               : existing === null
-                ? "Add counter"
-                : "Replace"}
+                ? messages.addCounter
+                : messages.replace}
         </Button>
       }
     >
@@ -542,14 +682,14 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
       >
         {production ? (
           <fieldset className="terminal-choices">
-            <legend>Takes payments with</legend>
+            <legend>{messages.takesPaymentsWith}</legend>
             {COUNTER_KINDS.map(
-              renderCounterKind.bind(null, kind, setKind, busy),
+              renderCounterKind.bind(null, messages, kind, setKind, busy),
             )}
           </fieldset>
         ) : null}
         <label className="terminal-field">
-          <span>Counter</span>
+          <span>{messages.counter}</span>
           <TerminalSelect
             name="pantryLocationId"
             items={props.configuration.pantryLocations.map(pantryLocationItem)}
@@ -560,7 +700,7 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
         </label>
         {locations.length > 1 ? (
           <label className="terminal-field">
-            <span>Square location</span>
+            <span>{messages.squareLocation}</span>
             <TerminalSelect
               name="squareLocation"
               items={locations}
@@ -576,7 +716,7 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
         )}
         {kind === "terminal" ? (
           <label className="terminal-field">
-            <span>Terminal name</span>
+            <span>{messages.terminalName}</span>
             <input
               key={chosenId}
               name="deviceName"
@@ -589,7 +729,7 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
         ) : null}
         {kind === "sandbox" ? (
           <label className="terminal-field">
-            <span>Test device</span>
+            <span>{messages.testDevice}</span>
             <TerminalSelect
               name="testDeviceId"
               items={props.configuration.testDevices.map(testDeviceItem)}
@@ -599,8 +739,10 @@ function AddCounter(props: AddCounterProps): React.ReactNode {
         ) : null}
         {existing === null ? null : (
           <p className="terminal-drawer-note">
-            This replaces the {targetLabel(existing.assignment.targetKind)} at{" "}
-            {chosenId}.
+            {messages.replaces(
+              messages.target[existing.assignment.targetKind],
+              chosenId,
+            )}
           </p>
         )}
         {failure === null ? null : (
@@ -651,24 +793,29 @@ function activeCounter(
 }
 
 function renderCounterKind(
+  messages: Messages,
   chosen: CounterKind,
   setKind: (kind: CounterKind) => void,
   busy: boolean,
-  option: (typeof COUNTER_KINDS)[number],
+  kind: (typeof COUNTER_KINDS)[number],
 ): React.ReactNode {
   return (
-    <label key={option.kind} className="terminal-choice">
+    <label key={kind} className="terminal-choice">
       <input
         type="radio"
         name="counterKind"
-        value={option.kind}
-        checked={chosen === option.kind}
+        value={kind}
+        checked={chosen === kind}
         disabled={busy}
-        onChange={setKind.bind(null, option.kind)}
+        onChange={setKind.bind(null, kind)}
       />
       <span>
-        <span className="terminal-choice-title">{option.title}</span>
-        <span className="terminal-choice-detail">{option.detail}</span>
+        <span className="terminal-choice-title">
+          {messages.kinds[kind].title}
+        </span>
+        <span className="terminal-choice-detail">
+          {messages.kinds[kind].detail}
+        </span>
       </span>
     </label>
   );
@@ -685,7 +832,7 @@ async function submitAddCounter(
   const form = new FormData(event.currentTarget);
   const place = parseCounterPlace(form);
   if (place === null) {
-    controls.setFailure("Choose a counter and a Square location.");
+    controls.setFailure(terminalMessages().chooseCounter);
     return;
   }
   if (kind === "terminal") {
@@ -704,7 +851,7 @@ async function submitAddCounter(
   }
   const testDeviceId = form.get("testDeviceId");
   if (kind === "sandbox" && typeof testDeviceId !== "string") {
-    controls.setFailure("Choose a Square Sandbox test device.");
+    controls.setFailure(terminalMessages().chooseTestDevice);
     return;
   }
   controls.setBusy(true);
@@ -720,16 +867,17 @@ async function submitAddCounter(
           );
     props.setView(view);
     controls.close();
+    const messages = terminalMessages();
     toast.success(
       kind === "ipad"
-        ? `${place.pantryLocationId} now uses the Square app on the iPad.`
+        ? messages.usesIpad(place.pantryLocationId)
         : replacing
-          ? "Sandbox terminal replaced."
-          : "Sandbox terminal activated.",
+          ? messages.sandboxReplaced
+          : messages.sandboxActivated,
     );
   } catch (cause) {
     controls.setFailure(
-      cause instanceof Error ? cause.message : "The counter was not changed.",
+      cause instanceof Error ? cause.message : terminalMessages().notChanged,
     );
   } finally {
     controls.setBusy(false);
@@ -754,7 +902,7 @@ async function requestPairingCode(
     controls.setProgress({ pairing, request, replacing });
   } catch (cause) {
     controls.setFailure(
-      cause instanceof Error ? cause.message : "Square gave no pairing code.",
+      cause instanceof Error ? cause.message : terminalMessages().noPairingCode,
     );
   } finally {
     controls.setBusy(false);
@@ -795,8 +943,8 @@ function watchTerminalPairing(
       controls.close();
       toast.success(
         progress.replacing
-          ? "Square Terminal replaced."
-          : "Square Terminal paired.",
+          ? terminalMessages().terminalReplaced
+          : terminalMessages().terminalPaired,
       );
     } catch (cause) {
       if (stopped) return;
@@ -804,7 +952,7 @@ function watchTerminalPairing(
       controls.setFailure(
         cause instanceof Error
           ? cause.message
-          : "Pairing could not be checked.",
+          : terminalMessages().pairingUnchecked,
       );
     }
   }, 5_000);

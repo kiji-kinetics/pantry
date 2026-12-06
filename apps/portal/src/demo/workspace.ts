@@ -1,12 +1,49 @@
+import { defineMessages } from "@kiji-kinetics/std/language";
+
+import { demoOrganisation } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
+
 import { isRead, ok, type DemoArea } from "./answers";
-import { DEMO_ORGANISATION_HANDLE, DEMO_WORKSPACE_HANDLE } from "./entry";
+import { DEMO_LANGUAGE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
-/* The session, the Organisation and the shell of the demo. */
-export const ORGANISATION_ID = "organisation_demo";
-const ORGANISATION_NAME = "Demo Pâtisserie";
-const WORKSPACE_NAME = "Shop";
-const OPENED_AT = Date.parse("2026-04-01T00:00:00.000Z");
+/*
+ * The session, the Organisation and the shell of the demo. The real
+ * Organisations page lists the same Organisation (`demoOrganisation`).
+ */
+const ORGANISATION = demoOrganisation(DEMO_LANGUAGE);
+export const ORGANISATION_ID = ORGANISATION.organisationId;
+/** A brand name: it stays the same in each language. */
+export const ORGANISATION_NAME = ORGANISATION.name;
+/** The one workspace of the demo is the shop. */
+const [WORKSPACE] = ORGANISATION.workspaces;
+if (WORKSPACE === undefined) throw new Error("The demo has no workspace");
+const WORKSPACE_NAME = WORKSPACE.name;
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      shopNumber: "Shop number",
+      onboarded: "Onboarding complete",
+      payment: {
+        title: "A payment of ¥7,200 has no order",
+        reason: "The checkout ended before the payment arrived.",
+        resource: "Online payment",
+        review: "Review",
+      },
+    },
+    ja: {
+      shopNumber: "店舗の番号",
+      onboarded: "初期設定が完了しました",
+      payment: {
+        title: "¥7,200の決済に注文がありません",
+        reason: "決済が届く前に、チェックアウトが終わりました。",
+        resource: "オンライン決済",
+        review: "確認",
+      },
+    },
+  }),
+);
+const OPENED_AT = WORKSPACE.createdAt;
 
 export function session(): object {
   return {
@@ -15,19 +52,11 @@ export function session(): object {
     membershipAvailability: "complete",
     memberships: [
       {
-        organisationId: ORGANISATION_ID,
-        organisationHandle: DEMO_ORGANISATION_HANDLE,
-        organisationLogo: null,
-        role: "owner",
-        workspaces: [
-          {
-            workspaceId: "workspace_demo",
-            workspaceHandle: DEMO_WORKSPACE_HANDLE,
-            name: WORKSPACE_NAME,
-            createdAt: OPENED_AT,
-            logo: null,
-          },
-        ],
+        organisationId: ORGANISATION.organisationId,
+        organisationHandle: ORGANISATION.organisationHandle,
+        organisationLogo: ORGANISATION.organisationLogo,
+        role: ORGANISATION.role,
+        workspaces: ORGANISATION.workspaces,
       },
     ],
   };
@@ -45,13 +74,17 @@ const STEPS = [
 export const ACCOUNTS = [
   {
     provider: "slack",
-    displayName: "Demo Pâtisserie Slack",
+    displayName: `${ORGANISATION_NAME} Slack`,
     kind: "workspace",
   },
   { provider: "gmail", displayName: "hello@demo.example", kind: "mailbox" },
-  { provider: "square", displayName: "Demo Pâtisserie", kind: "merchant" },
-  { provider: "stripe", displayName: "Demo Pâtisserie", kind: "merchant" },
-  { provider: "whatsapp", displayName: "Shop number", kind: "phone_number" },
+  { provider: "square", displayName: ORGANISATION_NAME, kind: "merchant" },
+  { provider: "stripe", displayName: ORGANISATION_NAME, kind: "merchant" },
+  {
+    provider: "whatsapp",
+    displayName: TEXT.shopNumber,
+    kind: "phone_number",
+  },
 ] as const;
 
 function account({
@@ -85,7 +118,7 @@ function organisationRecord(): object {
     organisation: {
       organisation_id: ORGANISATION_ID,
       name: ORGANISATION_NAME,
-      plan: "beta",
+      plan: ORGANISATION.plan,
       lifecycle: {
         kind: "active",
         organisation_id: ORGANISATION_ID,
@@ -118,7 +151,7 @@ function organisationRecord(): object {
     next_action: {
       kind: "done",
       action_code: "onboarding_complete",
-      label: "Onboarding complete",
+      label: TEXT.onboarded,
     },
     first_task: null,
     support_reference: { kind: "none" },
@@ -143,14 +176,14 @@ function home(): object {
           kind: "governed_action",
           urgency: "high",
           status: "awaiting_review",
-          title: "A payment of ¥7,200 has no order",
-          reason: "The checkout ended before the payment arrived.",
-          resource: { kind: "customer_order", label: "Online payment" },
+          title: TEXT.payment.title,
+          reason: TEXT.payment.reason,
+          resource: { kind: "customer_order", label: TEXT.payment.resource },
           observedAt: new Date(Date.now() - 35 * 60_000).toISOString(),
           assignee: { kind: "unassigned" },
           nextAction: {
             kind: "review_operations",
-            label: "Review",
+            label: TEXT.payment.review,
             destination: { kind: "orders" },
           },
         },

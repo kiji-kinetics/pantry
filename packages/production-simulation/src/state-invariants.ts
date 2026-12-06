@@ -1,4 +1,6 @@
 import { assertNever, sameJson } from "@kiji-kinetics/std";
+import { cellAttempt } from "./cell-phase.ts";
+import { cellSettledAt } from "./cell-settled.ts";
 import { requireValue } from "./document-values.ts";
 import {
   instanceLotId,
@@ -55,7 +57,6 @@ function unique(values: readonly string[]): void {
 }
 function active(task: TaskState): boolean {
   return (
-    task.kind === "reserved" ||
     task.kind === "executing" ||
     task.kind === "recovery-required" ||
     task.kind === "recovering" ||
@@ -81,9 +82,6 @@ function validateTaskRelease(
       requireValue(waitingForRelease === now < releaseAt);
       return;
     }
-    case "reserved":
-      requireValue(task.reservedAt >= releaseAt);
-      return;
     case "skipped":
       requireValue(task.completedAt >= releaseAt);
       return;
@@ -121,9 +119,6 @@ function validatePrerequisites(
         );
       }
       return;
-    case "reserved":
-      startedAt = task.reservedAt;
-      break;
     case "skipped":
       startedAt = task.completedAt;
       break;
@@ -337,9 +332,7 @@ export function validateState(run: RunState): void {
           }
         } else if (
           guard !== null &&
-          (task.kind === "executing" ||
-            task.kind === "completed" ||
-            task.kind === "reserved")
+          (task.kind === "executing" || task.kind === "completed")
         )
           requireValue(
             decidedOutcome(run, workflow, instance, guard.inspection) ===
@@ -363,9 +356,6 @@ export function validateState(run: RunState): void {
     switch (task.kind) {
       case "waiting":
         requireValue(task.since <= now);
-        break;
-      case "reserved":
-        requireValue(task.reservedAt <= now);
         break;
       case "executing":
         requireValue(
@@ -424,10 +414,12 @@ export function validateState(run: RunState): void {
             allocation.units === 1
           )
             heldHuman = true;
+        // A failed recovery released its human (Refactor 18, D1).
         requireValue(
           heldHuman ===
-            (recovery.attendance.kind === "in-place" ||
-              recovery.phase === "handling"),
+            (task.kind === "recovering" &&
+              (recovery.attendance.kind === "in-place" ||
+                recovery.phase === "handling")),
         );
         requireValue(
           recovery.arrivesAt >= recovery.startedAt &&
@@ -437,16 +429,17 @@ export function validateState(run: RunState): void {
         if (recovery.attendance.kind === "in-place")
           requireValue(recovery.arrivesAt === recovery.startedAt);
         const storage = get(storages, recovery.storage);
-        if (recovery.phase === "handling") {
-          let reserved = false;
-          for (const reservation of storage.reservations)
-            if (
-              reservation.task === task.id &&
-              reservation.carrier === recovery.carrier
-            )
-              reserved = true;
-          requireValue(reserved);
-        }
+        let reserved = false;
+        for (const reservation of storage.reservations)
+          if (
+            reservation.task === task.id &&
+            reservation.carrier === recovery.carrier
+          )
+            reserved = true;
+        requireValue(
+          reserved ===
+            (task.kind === "recovering" && recovery.phase === "handling"),
+        );
         const carrier = get(carriers, recovery.carrier);
         if (recovery.phase === "returning")
           requireValue(
@@ -482,7 +475,6 @@ export function validateState(run: RunState): void {
           (task.kind === "recovery-required" ||
             task.kind === "recovering" ||
             task.kind === "recovery-failed")) ||
-          (allocation.kind === "reserved" && task.kind === "reserved") ||
           (allocation.kind === "occupied" &&
             (task.kind === "executing" ||
               ((task.kind === "recovering" ||
@@ -579,23 +571,20 @@ export function validateState(run: RunState): void {
             committed.clock.held +
             committed.clock.steps * TICK_MICROSECONDS,
     );
-    requireValue(
-      committed.boundary === now ||
-        (cell.hold.kind === "settled" &&
-          committed.boundary <= now &&
-          cell.hold.until >= now),
-    );
+    requireValue(cellSettledAt(cell, now));
     if (cell.slot.kind === "active") {
       get(carriers, cell.slot.carrier);
       requireValue(!slotted.has(cell.slot.carrier));
       slotted.add(cell.slot.carrier);
     }
-    if (cell.hold.kind === "settled")
+    if (cell.phase.kind === "held")
       requireValue(
-        cell.hold.enteredAt <= now && cell.hold.enteredAt <= cell.hold.until,
+        cell.phase.hold.enteredAt <= now &&
+          cell.phase.hold.enteredAt <= cell.phase.hold.until,
       );
-    if (cell.attempt !== null) {
-      const attempt = cell.attempt;
+    if (cell.phase.kind === "faulted") requireValue(cell.phase.since <= now);
+    const attempt = cellAttempt(cell);
+    if (attempt !== null) {
       const task = get(tasks, attempt.task);
       requireValue(
         attempt.dispatchedAt <= now &&

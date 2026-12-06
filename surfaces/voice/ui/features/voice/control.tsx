@@ -50,6 +50,9 @@ import {
   controlWrite,
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { voiceCountsToday, voiceHeardLastDays } from "./counts";
 import { WAKE_PHRASE } from "./wake-phrase";
 import { VoiceWave, voiceWaveState } from "./wave";
@@ -57,16 +60,22 @@ import {
   chosenMicrophone,
   voiceControlIsOn,
   voiceIsListening,
-  voiceTalkKeyName,
+  voiceTalkKey,
   type VoiceSession,
   type VoiceStatus,
 } from "./session";
+import {
+  VOICE_MESSAGES,
+  voiceMessages,
+  type VoiceMessages,
+} from "./voice-messages";
 import "./styles.css";
 
+/** The enable request words its refusal in English, so its label stays English. */
 const VOICE_CAPABILITY: RequestedCapability = {
   capabilityId: "voice.transcription",
   capabilityVersion: 1,
-  label: "Transcribe spoken commands",
+  label: VOICE_MESSAGES.en.capability,
 };
 
 type Props = Readonly<{
@@ -82,42 +91,48 @@ function useVoiceStatus(session: VoiceSession): VoiceStatus {
   return React.useSyncExternalStore(session.subscribe, session.status);
 }
 
-function statusText(status: VoiceStatus): string | null {
+function statusText(
+  status: VoiceStatus,
+  messages: VoiceMessages,
+): string | null {
   switch (status.kind) {
     case "off":
       return null;
     case "starting":
-      return "Starting voice control…";
+      return messages.starting;
     // The microphone button carries the hint, so the composer stays one line.
     case "listening":
       return null;
     case "capturing":
-      return status.hold ? "Listening. Release to send." : "Listening";
+      return status.hold ? messages.listeningHold : messages.listening;
     case "transcribing":
-      return "Transcribing…";
+      return messages.transcribing;
     case "needs_tap":
       return null;
     case "blocked":
       switch (status.reason) {
         case "other_tab":
-          return "Voice control is on in another tab";
+          return messages.otherTab;
         case "microphone":
-          return "Allow the microphone to use voice control";
+          return messages.allowMicrophone;
         case "voice_disabled":
-          return "Voice control is off for this workspace";
+          return messages.offForWorkspace;
         case "failed":
-          return "Voice control stopped. Open it to try again.";
+          return messages.failed;
       }
   }
 }
 
+/** The name of the talk key in the Portal's language, or null without a keyboard. */
+function talkKeyName(messages: VoiceMessages): string | null {
+  const key = voiceTalkKey();
+  return key === null ? null : messages.talkKey[key];
+}
+
 /** How to give a command, as the label of the microphone button. */
-function toggleLabel(status: VoiceStatus): string {
-  if (status.kind !== "listening") return "Voice control";
-  const key = voiceTalkKeyName();
-  return key === null
-    ? `Voice control is on. Say "${WAKE_PHRASE}".`
-    : `Voice control is on. Say "${WAKE_PHRASE}" or hold ${key}.`;
+function toggleLabel(status: VoiceStatus, messages: VoiceMessages): string {
+  if (status.kind !== "listening") return messages.voiceControl;
+  return messages.onSay(WAKE_PHRASE, talkKeyName(messages));
 }
 
 function usesCloud(status: VoiceStatus): boolean {
@@ -134,11 +149,12 @@ export function VoiceHeaderMark(
   props: Readonly<{ session: VoiceSession }>,
 ): React.ReactNode {
   const status = useVoiceStatus(props.session);
+  const messages = useMessages(VOICE_MESSAGES);
   return voiceIsListening(status) ? (
     <span
       className="voice-header-mark"
       role="img"
-      aria-label="Voice control is listening"
+      aria-label={messages.headerListening}
     >
       <Mic aria-hidden="true" size={15} />
     </span>
@@ -155,13 +171,12 @@ export function VoiceMessageMark(
   }>,
 ): React.ReactNode {
   const { path, engine } = props.spoken;
-  const where =
-    path === "shop_mac"
-      ? "Spoken command, transcribed on the shop Mac"
-      : "Spoken command, transcribed in the cloud";
+  const messages = useMessages(VOICE_MESSAGES);
   // A message from before Plan 82C names no engine.
-  const label =
-    engine === null ? where : `${where} by ${VOICE_ENGINES[engine].label}`;
+  const label = messages.spokenCommand(
+    path === "shop_mac",
+    engine === null ? null : VOICE_ENGINES[engine].label,
+  );
   return (
     <span
       className="voice-message-mark"
@@ -178,6 +193,7 @@ export function VoiceMessageMark(
 export function VoiceControl(props: Props): React.ReactNode {
   const { session } = props;
   const status = useVoiceStatus(session);
+  const messages = useMessages(VOICE_MESSAGES);
   const [open, setOpen] = React.useState(false);
   const [askAccess, setAskAccess] = React.useState(false);
   const blockedByPolicy =
@@ -190,7 +206,7 @@ export function VoiceControl(props: Props): React.ReactNode {
     if (blockedByPolicy) setAskAccess(true);
   }, [blockedByPolicy]);
 
-  const text = statusText(status);
+  const text = statusText(status, messages);
   const wave = voiceWaveState(status);
   return (
     <>
@@ -200,7 +216,7 @@ export function VoiceControl(props: Props): React.ReactNode {
           className="voice-tap"
           onClick={() => void session.tap()}
         >
-          Tap to start voice control
+          {messages.tapToStart}
         </button>
       ) : null}
       {text === null && !usesCloud(status) ? null : (
@@ -215,11 +231,11 @@ export function VoiceControl(props: Props): React.ReactNode {
               className="voice-cloud"
               title={
                 session.hostChoice === "workers_ai"
-                  ? "You chose the cloud for this device. Each command goes to Workers AI."
-                  : "The next command goes to the cloud, because the Mac in the shop does not answer."
+                  ? messages.cloudChosen
+                  : messages.cloudFallback
               }
             >
-              Cloud
+              {messages.cloud}
             </span>
           ) : null}
         </div>
@@ -228,9 +244,9 @@ export function VoiceControl(props: Props): React.ReactNode {
         type="button"
         className="voice-toggle"
         data-state={status.kind}
-        aria-label={toggleLabel(status)}
+        aria-label={toggleLabel(status, messages)}
         aria-haspopup="dialog"
-        title={toggleLabel(status)}
+        title={toggleLabel(status, messages)}
         onClick={() => setOpen(true)}
       >
         {wave !== null ? (
@@ -264,31 +280,32 @@ type DialogStatus = Readonly<{
 }>;
 
 /** What the dialog says about this device. The composer's line says what to do now. */
-function dialogStatus(status: VoiceStatus): DialogStatus | null {
+function dialogStatus(
+  status: VoiceStatus,
+  messages: VoiceMessages,
+): DialogStatus | null {
   switch (status.kind) {
     case "off":
       return null;
     case "starting":
-      return { tone: "wait", text: "Starting voice control…" };
+      return { tone: "wait", text: messages.starting };
     case "listening":
     case "capturing":
     case "transcribing":
       return {
         tone: "ready",
         text:
-          status.path === "shop_mac"
-            ? "On. Commands go to the Mac in the shop."
-            : "On. Commands go to the transcription service in the cloud.",
+          status.path === "shop_mac" ? messages.onShopMac : messages.onCloud,
       };
     case "needs_tap":
-      return { tone: "wait", text: "On. The browser needs one tap to start." };
+      return { tone: "wait", text: messages.onNeedsTap };
     case "blocked":
       return {
         tone: "problem",
         text:
           status.reason === "failed"
-            ? "Voice control stopped."
-            : (statusText(status) ?? ""),
+            ? messages.stopped
+            : (statusText(status, messages) ?? ""),
       };
   }
 }
@@ -298,6 +315,7 @@ function VoiceDialog(
     Readonly<{ open: boolean; status: VoiceStatus; close: () => void }>,
 ): React.ReactNode {
   const { session, status, open, organisationId } = props;
+  const messages = useMessages(VOICE_MESSAGES);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const titleId = React.useId();
   const [view, setView] = React.useState<"main" | "shop_mac">("main");
@@ -310,7 +328,7 @@ function VoiceDialog(
   const shopMacs = useShopMacs(organisationId, open);
   const [host, setHost] = React.useState(() => session.hostChoice);
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
-  const talkKey = voiceTalkKeyName();
+  const talkKey = talkKeyName(messages);
   const close = () => {
     setView("main");
     props.close();
@@ -339,14 +357,17 @@ function VoiceDialog(
   const microphoneLabelId = React.useId();
   const microphoneValueId = React.useId();
   const microphoneOptions = [
-    { id: "", label: "Default microphone" },
+    { id: "", label: messages.defaultMicrophone },
     ...microphones
       .filter(
         (device) => device.deviceId !== "" && device.deviceId !== "default",
       )
       .map((device, index) => ({
         id: device.deviceId,
-        label: device.label === "" ? `Microphone ${index + 1}` : device.label,
+        label:
+          device.label === ""
+            ? messages.microphoneNumber(index + 1)
+            : device.label,
       })),
   ];
   const chooseMicrophone = (id: string) => {
@@ -378,27 +399,26 @@ function VoiceDialog(
         />
       ) : (
         <>
-          <DialogHeading id={titleId} title="Voice control" close={close} />
+          <DialogHeading
+            id={titleId}
+            title={messages.voiceControl}
+            close={close}
+          />
           <VoiceDialogStatus status={status} on={on} />
-          <p className="voice-lead">
-            {talkKey === null
-              ? `Say "${WAKE_PHRASE}", then your command.`
-              : `Say "${WAKE_PHRASE}", then your command. Or hold ${talkKey}, speak and release. This works while this page is in front.`}{" "}
-            Voice control takes English commands.
-          </p>
+          <p className="voice-lead">{messages.lead(WAKE_PHRASE, talkKey)}</p>
           {on ? (
             <details className="voice-terms-fold">
-              <summary>How voice control handles audio</summary>
+              <summary>{messages.termsFold}</summary>
               <VoiceTerms host={host} />
             </details>
           ) : (
             <VoiceTerms host={host} />
           )}
           <div className="voice-microphone">
-            <span id={microphoneLabelId}>Microphone</span>
+            <span id={microphoneLabelId}>{messages.microphone}</span>
             <ActionMenu
               className="voice-microphone-menu"
-              label="Microphone"
+              label={messages.microphone}
               trigger={
                 <button
                   type="button"
@@ -408,7 +428,7 @@ function VoiceDialog(
                   <span id={microphoneValueId}>
                     {microphoneOptions.find(
                       (option) => option.id === (microphone ?? ""),
-                    )?.label ?? "Default microphone"}
+                    )?.label ?? messages.defaultMicrophone}
                   </span>
                   <ChevronDown aria-hidden="true" size={16} />
                 </button>
@@ -457,11 +477,11 @@ function VoiceDialog(
                 className="voice-secondary-button"
                 onClick={() => void session.turnOff()}
               >
-                Turn off
+                {messages.turnOff}
               </button>
             ) : (
               <button type="button" className="primary-button" onClick={turnOn}>
-                Turn on
+                {messages.turnOn}
               </button>
             )}
             {status.kind === "needs_tap" ? (
@@ -470,12 +490,12 @@ function VoiceDialog(
                 className="primary-button"
                 onClick={() => void session.tap()}
               >
-                Start
+                {messages.start}
               </button>
             ) : null}
             {status.kind === "blocked" ? (
               <button type="button" className="primary-button" onClick={turnOn}>
-                Try again
+                {messages.tryAgain}
               </button>
             ) : null}
           </div>
@@ -488,7 +508,8 @@ function VoiceDialog(
 function VoiceDialogStatus(
   props: Readonly<{ status: VoiceStatus; on: boolean }>,
 ): React.ReactNode {
-  const line = props.on ? dialogStatus(props.status) : null;
+  const messages = useMessages(VOICE_MESSAGES);
+  const line = props.on ? dialogStatus(props.status, messages) : null;
   return line === null ? null : (
     <p className="voice-dialog-status" data-tone={line.tone} aria-live="polite">
       <span className="voice-dot" data-tone={line.tone} aria-hidden="true" />
@@ -499,12 +520,12 @@ function VoiceDialogStatus(
 
 /** Many phrases almost heard mean that the device misses this person's wake phrase. */
 function VoiceDayNote(): React.ReactNode {
+  const messages = useMessages(VOICE_MESSAGES);
   const counts = voiceCountsToday();
   if (counts.wakes + counts.nearWakes + counts.holds === 0) return null;
   return (
     <p className="voice-note" data-voice-day-note="">
-      Today on this device: wake phrase heard {counts.wakes}, almost heard{" "}
-      {counts.nearWakes}, key holds {counts.holds}.
+      {messages.dayNote(counts.wakes, counts.nearWakes, counts.holds)}
     </p>
   );
 }
@@ -513,27 +534,33 @@ const WEEK_DAYS = 7;
 
 /** What each engine heard on this device, so that a manager can compare engines (Plan 82C Phase 3). */
 function VoiceWeekNote(): React.ReactNode {
+  const messages = useMessages(VOICE_MESSAGES);
   const heard = voiceHeardLastDays(WEEK_DAYS);
   if (heard.length === 0) return null;
-  const parts = heard.map(
-    (total) =>
-      `${VOICE_ENGINES[total.engine].label} ${total.path === "shop_mac" ? "on the shop Mac" : "in the cloud"}: ` +
-      `${total.commands} ${total.commands === 1 ? "command" : "commands"}, ${total.noise} dropped as noise`,
-  );
   return (
     <p className="voice-note" data-voice-week-note="">
-      Last {WEEK_DAYS} days on this device: {parts.join("; ")}.
+      {messages.weekNote(
+        WEEK_DAYS,
+        heard.map((total) => ({
+          engine: VOICE_ENGINES[total.engine].label,
+          onShopMac: total.path === "shop_mac",
+          commands: total.commands,
+          noise: total.noise,
+        })),
+      )}
     </p>
   );
 }
 
-const HOST_ITEMS: readonly Readonly<{
+function hostItems(messages: VoiceMessages): readonly Readonly<{
   value: ChatTranscriptionPath;
   label: string;
-}>[] = [
-  { value: "shop_mac", label: "Shop Mac" },
-  { value: "workers_ai", label: "Cloud" },
-];
+}>[] {
+  return [
+    { value: "shop_mac", label: messages.shopMac },
+    { value: "workers_ai", label: messages.cloud },
+  ];
+}
 
 /** The Mac that a grant names: the one that answers, else the first that is not revoked. */
 function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {
@@ -556,22 +583,25 @@ function VoiceHostChoice(
   }>,
 ): React.ReactNode {
   const { host, macs, choose } = props;
+  const messages = useMessages(VOICE_MESSAGES);
+  const items = hostItems(messages);
   const mac = macs === null ? null : answeringMac(macs);
   const cloudEngine = VOICE_ENGINES[CLOUD_VOICE_ENGINE].label;
   let note: string;
-  if (host === "workers_ai")
-    note = `${cloudEngine} on Workers AI transcribes each command. This device sends nothing to the shop Mac.`;
+  if (host === "workers_ai") note = messages.hostCloud(cloudEngine);
   else if (mac !== null)
-    note = `The shop Mac transcribes with ${VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE].label}. If it does not answer, ${cloudEngine} on Workers AI transcribes the command.`;
+    note = messages.hostMac(
+      VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE].label,
+      cloudEngine,
+    );
   else if (macs !== null && macs.every((one) => one.state === "revoked"))
-    note = `No shop Mac is added, so ${cloudEngine} on Workers AI transcribes each command.`;
-  else
-    note = `The shop Mac transcribes. If it does not answer, ${cloudEngine} on Workers AI transcribes the command.`;
+    note = messages.hostNoMac(cloudEngine);
+  else note = messages.hostMacUnknown(cloudEngine);
   return (
     <div className="voice-host">
-      <span aria-hidden="true">Transcription</span>
+      <span aria-hidden="true">{messages.transcription}</span>
       <Select.Root
-        items={HOST_ITEMS}
+        items={items}
         value={host}
         onValueChange={(next) => {
           if (next !== null && next !== host) choose(next);
@@ -579,17 +609,11 @@ function VoiceHostChoice(
       >
         <Select.Trigger
           className="voice-host-trigger"
-          aria-label="Transcription"
+          aria-label={messages.transcription}
         >
           <Select.Value />
         </Select.Trigger>
-        <Select.Popup>
-          {HOST_ITEMS.map((item) => (
-            <Select.Item key={item.value} value={item.value}>
-              {item.label}
-            </Select.Item>
-          ))}
-        </Select.Popup>
+        <Select.ItemsPopup items={items} />
       </Select.Root>
       <p className="voice-note" data-voice-host-note="">
         {note}
@@ -602,44 +626,26 @@ function VoiceHostChoice(
 function VoiceTerms(
   props: Readonly<{ host: ChatTranscriptionPath }>,
 ): React.ReactNode {
+  const messages = useMessages(VOICE_MESSAGES);
   return (
     <ul className="voice-terms">
       <li>
         <Mic aria-hidden="true" size={16} />
-        <span>
-          The microphone stays open while voice control is on. Audio stays on
-          this device until you say the wake phrase or hold the talk key.
-        </span>
+        <span>{messages.termMicrophone}</span>
       </li>
       <li>
         <AudioLines aria-hidden="true" size={16} />
-        {props.host === "workers_ai" ? (
-          <span>
-            A command's audio goes to the transcription service in the cloud,
-            and it can be processed outside the country. The browser reads the
-            answer aloud.
-          </span>
-        ) : (
-          <span>
-            A command's audio goes to the Mac in the shop. If the Mac does not
-            answer, the audio goes to the transcription service in the cloud,
-            and it can be processed outside the country. The text of a spoken
-            answer also goes to the Mac, which reads it aloud and keeps nothing.
-          </span>
-        )}
+        <span>
+          {props.host === "workers_ai" ? messages.termCloud : messages.termMac}
+        </span>
       </li>
       <li>
         <Trash2 aria-hidden="true" size={16} />
-        <span>
-          Kiji keeps no audio. The chat shows the text that the agent received.
-        </span>
+        <span>{messages.termNoAudio}</span>
       </li>
       <li>
         <HardDriveDownload aria-hidden="true" size={16} />
-        <span>
-          This setting is for you on this device. Voice control downloads about
-          17 MB of files to this device, and turning it off deletes them.
-        </span>
+        <span>{messages.termDevice}</span>
       </li>
     </ul>
   );
@@ -681,30 +687,40 @@ const INSTALLED_ENGINE = VOICE_ENGINES[DEFAULT_MAC_VOICE_ENGINE];
 /** Kokoro and its voice (`SPEECH_FILES` in `services/shop-voice/shop_voice/model_files.py`). */
 const ANSWER_VOICE_BYTES = 92_886_853;
 
-const INSTALL_DOWNLOAD = `After that, it downloads the ${INSTALLED_ENGINE.label} speech model and the answer voice (${((INSTALLED_ENGINE.macDownloadBytes + ANSWER_VOICE_BYTES) / 1e9).toFixed(1)} GB, ${INSTALLED_ENGINE.licence} and Apache-2.0 licences).`;
+function installDownload(messages: VoiceMessages): string {
+  return messages.installDownload(
+    INSTALLED_ENGINE.label,
+    ((INSTALLED_ENGINE.macDownloadBytes + ANSWER_VOICE_BYTES) / 1e9).toFixed(1),
+    INSTALLED_ENGINE.licence,
+  );
+}
 
 type VoiceDot = "ready" | "wait" | "problem" | "none";
 type MacStatus = Readonly<{ tone: VoiceDot; text: string }>;
 
 function macStatus(mac: VoiceMacView): MacStatus {
+  const messages = voiceMessages();
   if (mac.state === "pending")
-    return { tone: "wait", text: "Waiting for the install" };
+    return { tone: "wait", text: messages.waitingForInstall };
   if (mac.lastHeartbeatAt === null)
-    return { tone: "wait", text: "Installed. No answer yet." };
+    return { tone: "wait", text: messages.installedNoAnswer };
   if (Date.now() - mac.lastHeartbeatAt > VOICE_MAC_HEARTBEAT_FRESH_MS)
-    return { tone: "problem", text: "Does not answer" };
+    return { tone: "problem", text: messages.noAnswer };
   const engine = VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE].label;
   if (mac.modelState === "downloading")
-    return { tone: "wait", text: `Downloads ${engine}` };
+    return { tone: "wait", text: messages.downloads(engine) };
   if (mac.modelState === "none" || mac.modelState === null)
-    return { tone: "wait", text: `Waiting for ${engine}` };
+    return { tone: "wait", text: messages.waitingFor(engine) };
   // The Mac keeps its engine until it has the files of the chosen one.
   if (macChangesEngine(mac))
     return {
       tone: "ready",
-      text: `Ready with ${engine}. Downloads ${VOICE_ENGINES[mac.engineChoice].label}.`,
+      text: messages.readyChanging(
+        engine,
+        VOICE_ENGINES[mac.engineChoice].label,
+      ),
     };
-  return { tone: "ready", text: `Ready with ${engine}` };
+  return { tone: "ready", text: messages.ready(engine) };
 }
 
 function macChangesEngine(mac: VoiceMacView): boolean {
@@ -747,6 +763,7 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
     null,
   );
   const [error, setError] = React.useState<string | null>(null);
+  const messages = useMessages(VOICE_MESSAGES);
   const latest = React.useRef(0);
 
   const load = React.useCallback(async () => {
@@ -797,9 +814,7 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
       : null;
     if (start === null) {
       setError(
-        response.status === 503
-          ? "This deployment has no voice name zone yet. Every command uses the transcription service."
-          : "The Mac could not be added. Try again.",
+        response.status === 503 ? messages.noNameZone : messages.macNotAdded,
       );
       return;
     }
@@ -812,7 +827,7 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
       `${macsPath(organisationId)}/${macId}/revoke`,
       "POST",
     );
-    if (!response.ok) setError("The Mac could not be revoked. Try again.");
+    if (!response.ok) setError(messages.macNotRevoked);
     await load();
   };
   const chooseEngine = async (macId: string, engine: VoiceEngineId) => {
@@ -822,8 +837,7 @@ function useShopMacs(organisationId: string, open: boolean): ShopMacs {
       "POST",
       { engine },
     );
-    if (!response.ok)
-      setError("The speech engine could not be changed. Try again.");
+    if (!response.ok) setError(messages.engineNotChanged);
     await load();
   };
 
@@ -846,11 +860,12 @@ function ShopMacLink(
     open: () => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(VOICE_MESSAGES);
   const active = props.macs.filter((mac) => mac.state !== "revoked");
   const statuses = active.map(macStatus);
   const best =
     statuses.find((status) => status.tone === "ready") ?? statuses[0] ?? null;
-  const prefix = active.length > 1 ? `${active.length} Macs. ` : "";
+  const prefix = active.length > 1 ? messages.macCount(active.length) : "";
   return (
     <button
       type="button"
@@ -862,7 +877,7 @@ function ShopMacLink(
         <Laptop size={18} />
       </span>
       <span className="voice-mac-link-copy">
-        <span>Shop Mac</span>
+        <span>{messages.shopMac}</span>
         <small>
           {best === null ? null : (
             <span
@@ -871,7 +886,7 @@ function ShopMacLink(
               aria-hidden="true"
             />
           )}
-          {best === null ? "Not added" : `${prefix}${best.text}`}
+          {best === null ? messages.notAdded : `${prefix}${best.text}`}
         </small>
       </span>
       <ChevronRight aria-hidden="true" size={18} />
@@ -889,6 +904,7 @@ function ShopMacView(
   }>,
 ): React.ReactNode {
   const { macs, install, error, add, revoke, chooseEngine } = props.shopMacs;
+  const messages = useMessages(VOICE_MESSAGES);
   const active = (macs ?? []).filter((mac) => mac.state !== "revoked");
   return (
     <>
@@ -897,28 +913,24 @@ function ShopMacView(
           <button
             type="button"
             className="icon-button"
-            aria-label="Back to voice control"
+            aria-label={messages.backToVoiceControl}
             data-voice-view-focus=""
             onClick={props.back}
           >
             <ArrowLeft aria-hidden="true" size={18} />
           </button>
-          <h2 id={props.titleId}>Shop Mac</h2>
+          <h2 id={props.titleId}>{messages.shopMac}</h2>
         </div>
         <button
           type="button"
           className="icon-button"
-          aria-label="Close voice control"
+          aria-label={messages.closeVoiceControl}
           onClick={props.close}
         >
           <X aria-hidden="true" size={18} />
         </button>
       </div>
-      <p className="voice-lead">
-        A Mac with Apple silicon in the shop transcribes each command, so the
-        audio stays in the shop. If there is no Mac, each command uses the
-        transcription service.
-      </p>
+      <p className="voice-lead">{messages.shopMacLead}</p>
       {active.length === 0 ? null : (
         <ul className="voice-mac-list">
           {active.map((mac) => (
@@ -941,7 +953,7 @@ function ShopMacView(
           data-voice-add=""
           onClick={() => void add()}
         >
-          Add a shop Mac
+          {messages.addShopMac}
         </button>
       ) : (
         <InstallSteps start={install} />
@@ -951,7 +963,7 @@ function ShopMacView(
           {error}
         </p>
       )}
-      <p className="voice-note">Only owners and admins see this page.</p>
+      <p className="voice-note">{messages.managersOnly}</p>
     </>
   );
 }
@@ -966,6 +978,7 @@ function ShopMacRow(
 ): React.ReactNode {
   const { mac, hasCommand, revoke, chooseEngine } = props;
   const [confirming, setConfirming] = React.useState(false);
+  const messages = useMessages(VOICE_MESSAGES);
   const status = macStatus(mac);
   const pending = mac.state === "pending";
   return (
@@ -990,7 +1003,7 @@ function ShopMacRow(
               pending ? void revoke(mac.macId) : setConfirming(true)
             }
           >
-            {pending ? "Remove" : "Revoke"}
+            {pending ? messages.remove : messages.revoke}
           </button>
         )}
       </div>
@@ -998,32 +1011,25 @@ function ShopMacRow(
         <MacEngineChoice mac={mac} chooseEngine={chooseEngine} />
       ) : null}
       {pending && !hasCommand ? (
-        <p className="voice-note">
-          The install command shows one time and works for a short time. If you
-          do not have it, remove this Mac and add it again.
-        </p>
+        <p className="voice-note">{messages.installOnce}</p>
       ) : null}
       {confirming ? (
         <div className="voice-mac-confirm">
-          <p>
-            This Mac stops answering within about one minute. It deletes its
-            model, certificate and credential within about five minutes. To use
-            it again, add it again.
-          </p>
+          <p>{messages.revokeWarning}</p>
           <div className="voice-dialog-actions">
             <button
               type="button"
               className="voice-secondary-button"
               onClick={() => setConfirming(false)}
             >
-              Keep this Mac
+              {messages.keepMac}
             </button>
             <button
               type="button"
               className="primary-button"
               onClick={() => void revoke(mac.macId)}
             >
-              Revoke this Mac
+              {messages.revokeMac}
             </button>
           </div>
         </div>
@@ -1044,6 +1050,7 @@ function MacEngineChoice(
   }>,
 ): React.ReactNode {
   const { mac, chooseEngine } = props;
+  const messages = useMessages(VOICE_MESSAGES);
   const items = mac.engines.map((engine) => ({
     value: engine,
     label: VOICE_ENGINES[engine].label,
@@ -1052,7 +1059,7 @@ function MacEngineChoice(
   const running = VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE];
   return (
     <div className="voice-mac-engine">
-      <span>Speech engine</span>
+      <span>{messages.speechEngine}</span>
       <Select.Root
         items={items}
         value={mac.engineChoice}
@@ -1061,7 +1068,7 @@ function MacEngineChoice(
             void chooseEngine(mac.macId, engine);
         }}
       >
-        <Select.Trigger size="sm" aria-label="Speech engine">
+        <Select.Trigger size="sm" aria-label={messages.speechEngine}>
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>
@@ -1074,7 +1081,13 @@ function MacEngineChoice(
       </Select.Root>
       {macChangesEngine(mac) ? (
         <p className="voice-note">
-          {`The Mac downloads ${chosen.label} (${gigabytes(chosen.macDownloadBytes)}, ${chosen.licence} licence) and then changes to it. It uses ${gigabytes(chosen.macMemoryBytes)} of memory. Until then, it uses ${running.label}.`}
+          {messages.engineChange(
+            chosen.label,
+            gigabytes(chosen.macDownloadBytes),
+            chosen.licence,
+            gigabytes(chosen.macMemoryBytes),
+            running.label,
+          )}
         </p>
       ) : null}
     </div>
@@ -1090,13 +1103,17 @@ function InstallSteps(
   props: Readonly<{ start: VoiceMacEnrollmentStart }>,
 ): React.ReactNode {
   const command = installCommand(props.start);
+  const messages = useMessages(VOICE_MESSAGES);
   const [copy, setCopy] = React.useState<"ready" | "copied" | "failed">(
     "ready",
   );
-  const until = new Date(props.start.expiresAt).toLocaleTimeString([], {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const until = new Date(props.start.expiresAt).toLocaleTimeString(
+    portalLocale(),
+    {
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  );
   const copyCommand = () => {
     void navigator.clipboard.writeText(command).then(
       () => setCopy("copied"),
@@ -1105,11 +1122,7 @@ function InstallSteps(
   };
   return (
     <div className="voice-install">
-      <p>
-        Run this command in Terminal on the Mac before {until}. It downloads
-        about 0.7 GB now. {INSTALL_DOWNLOAD} It also accepts the Let's Encrypt
-        subscriber agreement for the Mac's certificate.
-      </p>
+      <p>{messages.installSteps(until, installDownload(messages))}</p>
       <code>
         {commandParts(command).map((part, index) => (
           <React.Fragment key={part}>
@@ -1126,13 +1139,13 @@ function InstallSteps(
             <Copy aria-hidden="true" size={16} />
           )}
           <span aria-live="polite">
-            {copy === "copied" ? "Copied" : "Copy command"}
+            {copy === "copied" ? messages.copied : messages.copyCommand}
           </span>
         </button>
       </div>
       {copy === "failed" ? (
         <p className="voice-error" role="alert">
-          The browser did not copy the command. Select the command and copy it.
+          {messages.copyFailed}
         </p>
       ) : null}
     </div>
@@ -1144,6 +1157,8 @@ function VoiceAccessPrompt(
   props: Props & Readonly<{ close: () => void }>,
 ): React.ReactNode {
   const { access, organisationId, session, close } = props;
+  const messages = useMessages(VOICE_MESSAGES);
+  const language = useLanguage();
   const [authority, setAuthority] = React.useState<
     "loading" | "grant" | "explain"
   >("loading");
@@ -1169,9 +1184,12 @@ function VoiceAccessPrompt(
     session.unlockSpeech();
     setPending("allow");
     setError(null);
-    const failed = await enableCapabilities(access, organisationId, [
-      VOICE_CAPABILITY,
-    ]);
+    const failed = await enableCapabilities(
+      access,
+      organisationId,
+      [VOICE_CAPABILITY],
+      language,
+    );
     setPending(null);
     if (failed !== null) {
       setError(failed);
@@ -1189,18 +1207,17 @@ function VoiceAccessPrompt(
     authority === "explain"
       ? {
           kind: "explain",
-          message:
-            "Ask an owner or admin of this workspace to allow voice control.",
+          message: messages.askManager,
           pending: null,
           error,
           primary: {
-            label: "Check again",
+            label: messages.checkAgain,
             onSelect: () => {
               close();
               void session.turnOn(chosenMicrophone());
             },
           },
-          secondary: { label: "Close", onSelect: decline },
+          secondary: { label: messages.close, onSelect: decline },
         }
       : {
           kind: "grant",
@@ -1213,24 +1230,23 @@ function VoiceAccessPrompt(
     <PermissionRequestDialog
       open={true}
       onClose={decline}
-      requester={{ name: "Voice control", icon: <PantryMark /> }}
+      requester={{ name: messages.voiceControl, icon: <PantryMark /> }}
       target={{
         name: props.workspaceName,
         icon: <Mic aria-hidden="true" size={30} strokeWidth={1.5} />,
       }}
-      title="Voice control would like to transcribe spoken commands"
+      title={messages.accessTitle}
       subtitle={
         authority === "explain"
-          ? "Voice control is off for this workspace."
-          : "Voice control is off for this workspace. Only allow this if you expected this request."
+          ? messages.accessOff
+          : messages.accessOffExpected
       }
-      listHeading="This will allow:"
+      listHeading={messages.accessListHeading}
       items={[
         {
           id: VOICE_CAPABILITY.capabilityId,
-          label: VOICE_CAPABILITY.label,
-          description:
-            "Owners and admins can give the chat agent commands by voice.",
+          label: messages.capability,
+          description: messages.capabilityDescription,
           required: true,
         },
       ]}
@@ -1240,8 +1256,11 @@ function VoiceAccessPrompt(
       footnote={
         authority === "explain" ? null : (
           <>
-            Applies to the whole workspace. Turn it off in{" "}
-            <a href={props.accessPath}>Access and data flow</a>.
+            {messages.accessFootnoteBefore}
+            <a href={props.accessPath}>
+              {workspacePageText("access", language).title}
+            </a>
+            {messages.accessFootnoteAfter}
           </>
         )
       }

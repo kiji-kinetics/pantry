@@ -25,17 +25,21 @@ from appliance_surface_kit import (
     textured_decal_material,
     textured_stainless_material,
 )
-from build_mixer_visuals import lathe, loft_z, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import (
+    boolean_cut,
     box,
     convert_curves,
     cylinder,
     empty,
     finish,
     frame,
+    lathe,
+    loft_z,
     look_at,
     material,
+    mesh_object,
     rounded_rectangle,
+    text,
     tube,
 )
 from inspect_induction import bounds
@@ -249,35 +253,6 @@ def palette():
         shader.inputs["IOR"].default_value = 1.49
         shader.inputs["Specular IOR Level"].default_value = 0.5
     return mat
-
-
-def text(name, value, position, size, surface, parent, front=False, bold=False):
-    curve = bpy.data.curves.new(name, "FONT")
-    curve.body = value
-    curve.size = size
-    curve.align_x = "CENTER"
-    curve.align_y = "CENTER"
-    curve.resolution_u = 4
-    curve.extrude = 0.000015
-    if bold:
-        curve.font = bpy.data.fonts.load(
-            "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-        )
-    obj = bpy.data.objects.new(name, curve)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.location = position
-    if front:
-        obj.rotation_euler.x = math.pi / 2
-    return finish(obj, name, surface, parent)
-
-
-def boolean_cut(obj, cutter):
-    bpy.context.view_layer.objects.active = obj
-    modifier = obj.modifiers.new("Authored opening", "BOOLEAN")
-    modifier.object = cutter
-    modifier.operation = "DIFFERENCE"
-    bpy.ops.object.modifier_apply(modifier=modifier.name)
-    bpy.data.objects.remove(cutter, do_unlink=True)
 
 
 def motor_base(root, mat):

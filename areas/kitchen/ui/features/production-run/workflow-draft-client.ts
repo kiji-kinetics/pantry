@@ -15,6 +15,8 @@ import {
   webSocketUrl,
   type DocumentConnection,
 } from "@kiji-kinetics/collaboration/portal/document-client";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { GRAPH_MESSAGES } from "./recipe-graph-messages";
 
 export type DraftConnectionView = Readonly<{
   status: "connecting" | "syncing" | "synced" | "reconnecting" | "failed";
@@ -99,7 +101,7 @@ export class WorkflowDraftClient {
   #requestSync(): void {
     const vector = this.doc.stateVector();
     if (!vector.ok) {
-      return this.#fail("The draft cannot be read.");
+      return this.#fail(draftWords().unreadable);
     }
     this.#socket.send({ kind: "sync_request", stateVector: vector.value });
   }
@@ -107,7 +109,7 @@ export class WorkflowDraftClient {
   #received(frame: unknown): void {
     const parsed = parseDraftServerMessage(frame);
     if (!parsed.ok) {
-      return this.#fail("The draft cannot be synchronized.");
+      return this.#fail(draftWords().unsynchronized);
     }
     this.#handle(parsed.value);
   }
@@ -117,7 +119,7 @@ export class WorkflowDraftClient {
       case "sync_response": {
         const applied = this.doc.apply(message.missingUpdate);
         if (!applied.ok) {
-          return this.#fail("The draft cannot be synchronized.");
+          return this.#fail(draftWords().unsynchronized);
         }
         this.#access = message.access;
         this.#socket.resetBackoff();
@@ -126,7 +128,7 @@ export class WorkflowDraftClient {
         this.#socket.mark("connected");
         this.#listener.changed();
         if (this.hasUnsyncedEdits() && this.#access !== "edit") {
-          return this.#fail("Your access to edit this draft ended.");
+          return this.#fail(draftWords().editEnded);
         }
         this.#submitUnacknowledged();
         this.#presence();
@@ -135,7 +137,7 @@ export class WorkflowDraftClient {
       case "update_broadcast": {
         const applied = this.doc.apply(message.update);
         if (!applied.ok) {
-          return this.#fail("The draft cannot be synchronized.");
+          return this.#fail(draftWords().unsynchronized);
         }
         this.#listener.changed();
         break;
@@ -143,7 +145,7 @@ export class WorkflowDraftClient {
       case "update_accepted": {
         const pending = this.#pending;
         if (pending === null || pending.id !== message.updateId) {
-          return this.#fail("The room sent an unexpected receipt.");
+          return this.#fail(draftWords().receipt);
         }
         this.#roomVector = pending.vector;
         this.#acknowledgedRevision = pending.revision;
@@ -160,8 +162,8 @@ export class WorkflowDraftClient {
       case "failure":
         return this.#fail(
           message.code === "access_revoked"
-            ? "Your access to this draft ended."
-            : "This draft is unavailable. Reload the page to reconnect.",
+            ? draftWords().accessEnded
+            : draftWords().unavailable,
         );
       default:
         return assertNever(message, "Unexpected draft message");
@@ -180,7 +182,7 @@ export class WorkflowDraftClient {
     const update = this.doc.syncUpdate(this.#roomVector);
     const vector = this.doc.stateVector();
     if (!update.ok || !vector.ok) {
-      return this.#fail("The draft cannot be saved. Reload the page.");
+      return this.#fail(draftWords().unsaved);
     }
     const id = crypto.randomUUID();
     this.#pending = { id, revision: this.#revision, vector: vector.value };
@@ -232,23 +234,29 @@ function statusOf(
   failure: string | null,
   unsynced: boolean,
 ): Pick<DraftConnectionView, "status" | "message"> {
+  const words = draftWords();
   switch (connection) {
     case "connecting":
     case "awaiting_sync":
-      return { status: "connecting", message: "Connecting the draft…" };
-    case "reconnecting":
       return {
-        status: "reconnecting",
-        message: "Reconnecting. Your changes stay on this page until then.",
+        status: "connecting",
+        message: GRAPH_MESSAGES[portalLanguage()].connecting,
       };
+    case "reconnecting":
+      return { status: "reconnecting", message: words.reconnecting };
     case "failed":
       return { status: "failed", message: failure ?? "" };
     case "syncing":
     case "connected":
       return unsynced
-        ? { status: "syncing", message: "Saving the draft…" }
-        : { status: "synced", message: "Draft saved." };
+        ? { status: "syncing", message: words.saving }
+        : { status: "synced", message: words.saved };
     default:
       return assertNever(connection, "Unexpected draft connection");
   }
+}
+
+/** The words of the draft connection in the Portal's language. */
+function draftWords(): (typeof GRAPH_MESSAGES)["en"]["draftConnection"] {
+  return GRAPH_MESSAGES[portalLanguage()].draftConnection;
 }

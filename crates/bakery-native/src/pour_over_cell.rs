@@ -3,12 +3,11 @@
 //! grounds, the server and a hot kettle. The MuJoCo world, the Rust water
 //! model and the controller advance together at every 2 ms step.
 use crate::{
-    appliance_motors::MotorState,
-    appliance_run::{Action, Checkpoint, Controller as ApplianceController, Initial, Lab},
+    appliance_run::{Action, Checkpoint, Initial, Lab},
     appliances::{Batch, Contents, Grinder, Program},
-    artifact::{ContactCapture, ContactObservation, ExecutionIdentity, digest},
+    artifact::{ContactObservation, ExecutionIdentity, digest},
     assets::Assets,
-    host::{CheckpointRef, Executing, Stopped},
+    host::{CheckpointRef, Executing},
     native::{StationBody, StationEngine, StationModelState, StationSite},
     pour_over_control::{
         CONTROL_STRIDE, Controller, Decision, Deviation, FINGER_OPEN_M, Failure, Layout, POURS,
@@ -16,12 +15,15 @@ use crate::{
     },
     pour_over_water::{Distribution, Placement, Point, Stream, Water, rotation_of},
     robot::Robot,
-    station_reply::{self, Digested, Header, no_carrier, reference},
+    station_grinder::{self, Station as GrinderStation},
+    station_reply::{
+        self, DenseAdvance, DenseIdentity, DenseSegment, Digested, Event, IdleRecording,
+        StationHost, StationWorld, finish_dense_advance, reference,
+    },
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 use nalgebra::{Quaternion, UnitQuaternion};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 const TIMESTEP: f64 = 0.002;
 const PLAN: &[&str] = &[
@@ -120,14 +122,6 @@ pub struct Sample {
     report: Option<Report>,
 }
 
-/// A controller event of a brew segment.
-#[derive(Serialize)]
-#[serde(tag = "kind", rename_all = "kebab-case")]
-pub enum Event {
-    Phase { step: usize, label: String },
-    Failure { step: usize },
-}
-
 #[derive(Clone, Serialize)]
 #[serde(
     tag = "kind",
@@ -145,45 +139,11 @@ pub enum Outcome {
     },
 }
 
-/// The motion of an idle interval: every sample and contact.
-#[derive(Serialize)]
-#[serde(
-    tag = "kind",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase"
-)]
-pub enum Motion {
-    Idle {
-        start_step: usize,
-        end_step: usize,
-        sample_stride: usize,
-        samples: Vec<Sample>,
-        contacts: ContactCapture,
-    },
-}
-
 /// An idle interval of the station.
-#[derive(Serialize)]
-pub struct Recording {
-    #[serde(flatten)]
-    header: Header,
-    motion: Motion,
-}
+pub type Recording = IdleRecording<Sample>;
 
 /// An interval of a brew.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Segment {
-    #[serde(flatten)]
-    header: Header,
-    attempt_id: String,
-    sequence: usize,
-    start_step: usize,
-    end_step: usize,
-    samples: Vec<Sample>,
-    contacts: ContactCapture,
-    events: Vec<Event>,
-}
+pub type Segment = DenseSegment<Sample>;
 
 pub type Reply = station_reply::Reply<Digested<Segment>, Recording, Outcome, Sample>;
 const COFFEE_G: u32 = 27;
@@ -267,23 +227,7 @@ pub struct Definition {
 
 impl Definition {
     pub fn new(assets: &Assets, cell_id: String, run_id: String, station: Station) -> Result<Self> {
-        let grinder_model_hash = match station.grinder {
-            Some(grinder) => {
-                let grinder_lab = Lab::open(
-                    assets.root(),
-                    Initial::Fresh {
-                        appliance: grinder.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    (grinder_lab.timestep() - 0.001).abs() < 1e-12,
-                    "The production grinder model requires a 1 ms timestep"
-                );
-                Some(grinder_lab.snapshot().model_hash)
-            }
-            None => None,
-        };
+        let grinder_model_hash = station_reply::grinder_model_hash(assets.root(), station.grinder)?;
         let definition = Self {
             schema_version: 1,
             fixture: Fixture::PourOver,
@@ -413,18 +357,7 @@ struct Saved {
     grinder: Option<Checkpoint>,
 }
 
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum Opening {
-    Create {
-        definition: Definition,
-    },
-    Restore {
-        content: String,
-        digest: String,
-        sequence: usize,
-    },
-}
+pub type Opening = station_reply::Opening<Definition>;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -432,37 +365,7 @@ pub enum Task {
     PourOverBrew,
 }
 
-#[derive(Deserialize)]
-#[serde(
-    tag = "op",
-    rename_all = "kebab-case",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum Command {
-    Open {
-        cell: String,
-        opening: Opening,
-    },
-    Start {
-        cell: String,
-        attempt_id: String,
-        task: Task,
-    },
-    Advance {
-        cell: String,
-        steps: usize,
-    },
-    Export {
-        cell: String,
-    },
-    Observe {
-        cell: String,
-    },
-    Dispose {
-        cell: String,
-    },
-}
+pub type Command = station_reply::Command<Definition, Task>;
 
 /// How one step ended an operation, if it did.
 enum Ended {
@@ -470,7 +373,7 @@ enum Ended {
     Failed(Failure),
 }
 
-struct World {
+pub struct World {
     definition: Definition,
     engine: StationEngine,
     grinder: Option<Lab>,
@@ -531,30 +434,12 @@ impl World {
             definition.station.kettle_water_c,
             water_kg(definition.station.coffee_g),
         )?;
-        let grinder = match definition.station.grinder {
-            Some(grinder_model) => {
-                let mut grinder_lab = Lab::open(
-                    assets.root(),
-                    Initial::Fresh {
-                        appliance: grinder_model.appliance(),
-                        contents: Contents::Empty,
-                    },
-                )?;
-                ensure!(
-                    Some(grinder_lab.snapshot().model_hash.as_str())
-                        == definition.grinder_model_hash.as_deref(),
-                    "Pour-over grinder model differs"
-                );
-                grinder_lab.command(&Action::GrindDial {
-                    radians: grinder_model.pour_over_dial_rad(),
-                })?;
-                for _ in 0..500 {
-                    grinder_lab.step()?;
-                }
-                Some(grinder_lab)
-            }
-            None => None,
-        };
+        let grinder = station_grinder::open(
+            assets.root(),
+            GrinderStation::PourOver,
+            definition.station.grinder,
+            definition.grinder_model_hash.as_deref(),
+        )?;
         let layout = layout(&engine);
         let mut world = Self {
             servo: Servo {
@@ -587,24 +472,13 @@ impl World {
         let layout = layout(&engine);
         engine.apply_model(&saved.model)?;
         engine.restore(&saved.integration_state)?;
-        let grinder = match (saved.definition.station.grinder, saved.grinder) {
-            (Some(grinder_model), Some(checkpoint)) => {
-                ensure!(
-                    Some(checkpoint.model_hash.as_str())
-                        == saved.definition.grinder_model_hash.as_deref()
-                        && checkpoint.appliance == grinder_model.appliance(),
-                    "Invalid pour-over grinder checkpoint"
-                );
-                Some(Lab::open(
-                    assets.root(),
-                    Initial::Continue {
-                        checkpoint: Box::new(checkpoint),
-                    },
-                )?)
-            }
-            (None, None) => None,
-            _ => bail!("Pour-over grinder checkpoint mismatch"),
-        };
+        let grinder = station_grinder::restore(
+            assets.root(),
+            GrinderStation::PourOver,
+            saved.definition.station.grinder,
+            saved.definition.grinder_model_hash.as_deref(),
+            saved.grinder,
+        )?;
         // Steps are the clock; the solver's running sum agrees within half a step.
         ensure!(
             (engine.time() - saved.steps as f64 * TIMESTEP).abs() < TIMESTEP / 2.,
@@ -905,7 +779,7 @@ impl World {
         };
         let step = *elapsed + 1;
         if (step - 1).is_multiple_of(CONTROL_STRIDE) {
-            let target = controller.target_for(&self.layout, step, TIMESTEP)?;
+            let target = controller.target_for(&self.layout, step, TIMESTEP);
             let Some(angles) =
                 self.engine
                     .solve_ik(target.point(), &target.rows(), controller.angles)
@@ -916,7 +790,6 @@ impl World {
             controller.angles = angles;
         }
         controller.fingers = controller.fingers_for(step, TIMESTEP);
-        controller.carrying = controller.carrying_for();
         // The declared fault removes the finger contacts during the second pour.
         if self.definition.station.fault == Fault::LostGrip
             && evidence.fault.is_none()
@@ -935,8 +808,11 @@ impl World {
                 label: "injected-grip-loss".into(),
             });
         }
-        let (angles, fingers, carrying) =
-            (controller.angles, controller.fingers, controller.carrying);
+        let (angles, fingers, carrying) = (
+            controller.angles,
+            controller.fingers,
+            controller.phase.carrying(),
+        );
         self.engine.step(&angles, fingers, carrying)?;
         if let Some(grinder) = &mut self.grinder {
             grinder.step()?;
@@ -946,17 +822,7 @@ impl World {
             } else if step == 3600 {
                 grinder.command(&Action::Purge { active: false })?;
             } else if step == 3750 {
-                let snapshot = grinder.snapshot();
-                let ApplianceController::Motor { motor, .. } = snapshot.controller else {
-                    bail!("Missing pour-over grinder state")
-                };
-                ensure!(
-                    matches!(motor.state, MotorState::Complete)
-                        && motor.work_j > 0.
-                        && motor.load_work_j > 0.,
-                    "Pour-over grinder did not finish the dose"
-                );
-                grinder.command(&Action::RemoveContents)?;
+                station_grinder::finish_dose(grinder, GrinderStation::PourOver)?;
             }
         }
         self.steps += 1;
@@ -1013,7 +879,7 @@ impl World {
         }
         if let Some(pair) = collision {
             // A dropped kettle meets the station: the grip failure explains it.
-            let reason = if controller.carrying && !sensed.pads_hold_handle {
+            let reason = if controller.phase.carrying() && !sensed.pads_hold_handle {
                 Failure::LostGrasp
             } else {
                 Failure::Collision
@@ -1049,14 +915,9 @@ impl World {
     fn advance(&mut self, allowance: usize) -> Result<Reply> {
         ensure!((1..=32).contains(&allowance), "Use 1–32 pour-over steps");
         let before = self.predecessor.clone();
-        let (attempt, sequence, start) = match &self.operation {
-            Operation::Idle => (None, 0, self.steps),
-            Operation::Running {
-                attempt_id,
-                sequence,
-                elapsed,
-                ..
-            } => (Some(attempt_id.clone()), *sequence, *elapsed),
+        let (attempt, sequence, start) = match self.executing() {
+            None => (None, 0, self.steps),
+            Some(op) => (Some(op.attempt_id), op.sequence, op.step),
         };
         let mut samples = vec![self.sample(start)?];
         let mut contacts = Vec::new();
@@ -1131,53 +992,24 @@ impl World {
         }
         let (_, checkpoint) = self.seal()?;
         self.predecessor = checkpoint.digest.clone();
-        let header = Header::new(
-            "pour-over-physics-recording",
-            &self.definition.cell_id,
-            &self.definition.run_id,
-            &self.definition.model_hash,
-            before,
-            checkpoint.digest.clone(),
-        );
-        let contacts = ContactCapture::Dense {
-            observations: contacts,
-        };
-        Ok(match attempt {
-            Some(attempt_id) => Reply::Advanced {
-                stop: if ended.is_some() {
-                    Stopped::Terminal
-                } else {
-                    Stopped::Allowance
-                },
-                segment: Digested::new(Segment {
-                    header,
-                    attempt_id,
-                    sequence,
-                    start_step: start,
-                    end_step: end,
-                    samples,
-                    contacts,
-                    events,
-                })?,
-                checkpoint,
-                outcome,
-                hold: (),
+        finish_dense_advance(DenseAdvance {
+            identity: DenseIdentity {
+                kind: "pour-over-physics-recording",
+                cell_id: &self.definition.cell_id,
+                run_id: &self.definition.run_id,
+                model_hash: &self.definition.model_hash,
+                predecessor: before,
             },
-            None => Reply::Rested {
-                stop: Stopped::Idle,
-                recording: Recording {
-                    header,
-                    motion: Motion::Idle {
-                        start_step: start,
-                        end_step: end,
-                        sample_stride: 1,
-                        samples,
-                        contacts,
-                    },
-                },
-                checkpoint,
-                hold: (),
-            },
+            attempt,
+            sequence,
+            start_step: start,
+            end_step: end,
+            terminal: ended.is_some(),
+            samples,
+            contacts,
+            events,
+            checkpoint,
+            outcome,
         })
     }
 }
@@ -1272,196 +1104,171 @@ fn record_evidence(
     }
 }
 
-#[derive(Default)]
-pub struct Host {
-    cells: BTreeMap<String, World>,
-}
+pub type Host = StationHost<World>;
 
-impl Host {
-    pub fn handle(&mut self, assets: &Assets, command: Command) -> Result<Reply> {
-        match command {
-            Command::Open { cell, opening } => {
-                ensure!(
-                    !self.cells.contains_key(&cell),
-                    "Pour-over cell already open"
-                );
-                let mut world = match opening {
-                    Opening::Create { definition } => {
-                        definition.validate(assets)?;
-                        World::create(assets, definition)?
-                    }
-                    Opening::Restore {
-                        content,
-                        digest: expected,
-                        sequence,
-                    } => {
-                        ensure!(
-                            content.len() <= 64 * 1024 * 1024
-                                && digest(content.as_bytes()) == expected,
-                            "Pour-over checkpoint digest differs"
-                        );
-                        let saved: Saved = crate::checkpoint::read(
-                            crate::checkpoint::Kind::PourOverCellCheckpoint,
-                            content.as_bytes(),
-                        )?;
-                        match &saved.operation {
-                            Operation::Running {
-                                sequence: current, ..
-                            } => ensure!(
-                                *current == sequence,
-                                "The checkpoint's next segment differs"
-                            ),
-                            Operation::Idle => {
-                                ensure!(sequence == 0, "Idle pour-over checkpoint has no sequence")
-                            }
-                        }
-                        World::restore(assets, saved, expected)?
-                    }
-                };
-                ensure!(
-                    world.definition.cell_id == cell,
-                    "Pour-over definition names another cell"
-                );
-                let (_, checkpoint) = world.seal()?;
-                world.predecessor = checkpoint.digest.clone();
-                let operation = match &world.operation {
-                    Operation::Idle => None,
-                    Operation::Running {
-                        attempt_id,
-                        elapsed,
-                        sequence,
-                        ..
-                    } => Some(Executing {
-                        attempt_id: attempt_id.clone(),
-                        step: *elapsed,
-                        sequence: *sequence,
-                    }),
-                };
-                self.cells.insert(cell, world);
-                Ok(Reply::Opened {
-                    checkpoint,
-                    slot: no_carrier(),
-                    operation,
-                })
-            }
-            Command::Start {
-                cell,
-                attempt_id,
-                task: Task::PourOverBrew,
-            } => {
-                let world = self
-                    .cells
-                    .get_mut(&cell)
-                    .context("Unknown pour-over cell")?;
-                ensure!(
-                    matches!(world.operation, Operation::Idle),
-                    "Pour-over cell is busy"
-                );
-                ensure!(
-                    world.status == Status::Prepared,
-                    "The station needs a new preparation before another brew"
-                );
-                ensure!(
-                    !attempt_id.is_empty() && attempt_id.len() <= 128,
-                    "Invalid pour-over attempt"
-                );
-                let tool = world.engine.site(StationSite::ToolGrasp);
-                let controller = Controller::new(
-                    Pose::new(tool.0, rotation_of(&tool.1)),
-                    world.servo.angles,
-                    world.engine.scale_load_kg(),
-                );
-                let coffee_g = world.definition.station.coffee_g;
-                if let Some(grinder) = &mut world.grinder {
-                    let before_grinder = grinder.snapshot();
-                    let prepare_result = (|| -> Result<()> {
-                        grinder.command(&Action::RemoveContents)?;
-                        grinder.command(&Action::Reset)?;
-                        grinder.command(&Action::SetContents {
-                            contents: Contents::Loaded {
-                                batch: Batch::coffee_dose(
-                                    format!("{attempt_id}-beans"),
-                                    f64::from(coffee_g),
-                                    0.25,
-                                ),
-                            },
-                        })?;
-                        grinder.command(&Action::Start {
-                            program: Program::Grind { duration_s: 6.75 },
-                        })
-                    })();
-                    if let Err(error) = prepare_result {
-                        *grinder = Lab::open(
-                            assets.root(),
-                            Initial::Continue {
-                                checkpoint: Box::new(before_grinder),
-                            },
-                        )?;
-                        return Err(error);
-                    }
-                }
-                world.operation = Operation::Running {
-                    attempt_id: attempt_id.clone(),
-                    elapsed: 0,
-                    sequence: 0,
-                    controller: Box::new(controller),
-                    evidence: Evidence {
-                        pours: Vec::new(),
-                        pickup: None,
-                        fault: None,
-                    },
-                };
-                Ok(Reply::Started {
-                    attempt_id,
-                    plan: PLAN,
-                })
-            }
-            Command::Advance { cell, steps } => {
-                let world = self
-                    .cells
-                    .get_mut(&cell)
-                    .context("Unknown pour-over cell")?;
-                let before = world.saved();
-                let predecessor = world.predecessor.clone();
-                match world.advance(steps) {
-                    Ok(reply) => Ok(reply),
-                    Err(error) => {
-                        // A refused advance keeps the accepted state.
-                        let restored = World::restore(assets, before, predecessor)?;
-                        self.cells.insert(cell, restored);
-                        Err(error)
-                    }
-                }
-            }
-            Command::Observe { cell } => {
-                let world = self.cells.get(&cell).context("Unknown pour-over cell")?;
-                let step = match &world.operation {
-                    Operation::Idle => world.steps,
-                    Operation::Running { elapsed, .. } => *elapsed,
-                };
-                Ok(Reply::Observed {
-                    model_hash: world.definition.model_hash.clone(),
-                    sample: world.sample(step)?,
-                    grinder_sample: None,
-                })
-            }
-            Command::Export { cell } => {
-                let world = self.cells.get(&cell).context("Unknown pour-over cell")?;
-                let (content, checkpoint) = world.seal()?;
-                let sequence = match &world.operation {
-                    Operation::Idle => 0,
-                    Operation::Running { sequence, .. } => *sequence,
-                };
-                Ok(Reply::Exported {
-                    content,
-                    checkpoint,
-                    sequence,
-                })
-            }
-            Command::Dispose { cell } => {
-                self.cells.remove(&cell).context("Unknown pour-over cell")?;
-                Ok(Reply::Disposed)
+impl StationWorld for World {
+    type Definition = Definition;
+    type Task = Task;
+    type Segment = Digested<Segment>;
+    type Recording = Recording;
+    type Outcome = Outcome;
+    type Sample = Sample;
+
+    const LABEL: &'static str = "pour-over";
+
+    fn create(assets: &Assets, cell: &str, definition: Definition) -> Result<Self> {
+        definition.validate(assets)?;
+        ensure!(
+            definition.cell_id == cell,
+            "Pour-over definition names another cell"
+        );
+        World::create(assets, definition)
+    }
+
+    fn restore(
+        assets: &Assets,
+        cell: &str,
+        content: &str,
+        expected: &str,
+        sequence: usize,
+    ) -> Result<Self> {
+        ensure!(
+            content.len() <= 64 * 1024 * 1024 && digest(content.as_bytes()) == expected,
+            "Pour-over checkpoint digest differs"
+        );
+        let saved: Saved = crate::checkpoint::read(
+            crate::checkpoint::Kind::PourOverCellCheckpoint,
+            content.as_bytes(),
+        )?;
+        match &saved.operation {
+            Operation::Running {
+                sequence: current, ..
+            } => ensure!(
+                *current == sequence,
+                "The checkpoint's next segment differs"
+            ),
+            Operation::Idle => {
+                ensure!(sequence == 0, "Idle pour-over checkpoint has no sequence")
             }
         }
+        let world = World::restore(assets, saved, expected.to_owned())?;
+        ensure!(
+            world.definition.cell_id == cell,
+            "Pour-over definition names another cell"
+        );
+        Ok(world)
+    }
+
+    fn seal_checkpoint(&self) -> Result<(String, CheckpointRef)> {
+        self.seal()
+    }
+
+    fn set_predecessor(&mut self, digest: String) {
+        self.predecessor = digest;
+    }
+
+    fn executing(&self) -> Option<Executing> {
+        match &self.operation {
+            Operation::Idle => None,
+            Operation::Running {
+                attempt_id,
+                elapsed,
+                sequence,
+                ..
+            } => Some(Executing {
+                attempt_id: attempt_id.clone(),
+                step: *elapsed,
+                sequence: *sequence,
+            }),
+        }
+    }
+
+    fn start(
+        &mut self,
+        assets: &Assets,
+        attempt_id: &str,
+        task: Task,
+    ) -> Result<&'static [&'static str]> {
+        let Task::PourOverBrew = task;
+        ensure!(
+            matches!(self.operation, Operation::Idle),
+            "Pour-over cell is busy"
+        );
+        ensure!(
+            self.status == Status::Prepared,
+            "The station needs a new preparation before another brew"
+        );
+        ensure!(
+            !attempt_id.is_empty() && attempt_id.len() <= 128,
+            "Invalid pour-over attempt"
+        );
+        let tool = self.engine.site(StationSite::ToolGrasp);
+        let controller = Controller::new(
+            Pose::new(tool.0, rotation_of(&tool.1)),
+            self.servo.angles,
+            self.engine.scale_load_kg(),
+        );
+        let coffee_g = self.definition.station.coffee_g;
+        if let Some(grinder) = &mut self.grinder {
+            let before_grinder = grinder.snapshot();
+            let prepare_result = (|| -> Result<()> {
+                grinder.command(&Action::RemoveContents)?;
+                grinder.command(&Action::Reset)?;
+                grinder.command(&Action::SetContents {
+                    contents: Contents::Loaded {
+                        batch: Batch::coffee_dose(
+                            format!("{attempt_id}-beans"),
+                            f64::from(coffee_g),
+                            0.25,
+                        ),
+                    },
+                })?;
+                grinder.command(&Action::Start {
+                    program: Program::Grind { duration_s: 6.75 },
+                })
+            })();
+            if let Err(error) = prepare_result {
+                *grinder = Lab::open(
+                    assets.root(),
+                    Initial::Continue {
+                        checkpoint: Box::new(before_grinder),
+                    },
+                )?;
+                return Err(error);
+            }
+        }
+        self.operation = Operation::Running {
+            attempt_id: attempt_id.to_owned(),
+            elapsed: 0,
+            sequence: 0,
+            controller: Box::new(controller),
+            evidence: Evidence {
+                pours: Vec::new(),
+                pickup: None,
+                fault: None,
+            },
+        };
+        Ok(PLAN)
+    }
+
+    fn advance(&mut self, assets: &Assets, steps: usize) -> Result<Reply> {
+        let before = self.saved();
+        let predecessor = self.predecessor.clone();
+        match World::advance(self, steps) {
+            Ok(reply) => Ok(reply),
+            Err(error) => {
+                // A refused advance keeps the accepted state.
+                *self = World::restore(assets, before, predecessor)?;
+                Err(error)
+            }
+        }
+    }
+
+    fn observe(&self) -> Result<(String, Sample, Option<crate::appliance_run::Sample>)> {
+        let step = match &self.operation {
+            Operation::Idle => self.steps,
+            Operation::Running { elapsed, .. } => *elapsed,
+        };
+        Ok((self.definition.model_hash.clone(), self.sample(step)?, None))
     }
 }

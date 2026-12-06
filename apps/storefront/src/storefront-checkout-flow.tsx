@@ -11,7 +11,9 @@ import {
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
+import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
+import { pickupTimeError } from "./order-ahead.tsx";
 import type {
   BuyerContext,
   BuyerOrderAccess,
@@ -58,7 +60,7 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe" || current.context.basket.kind !== "cafe")
       return;
-    const selection = cafeSelection(current.context.catalog, config);
+    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
     if (!selection.ok) {
       this.setState({
         ...current,
@@ -78,9 +80,25 @@ export const storefrontCheckoutFlow = {
         checkoutRevision: current.quote.revision,
         quoteDigest: current.quote.quote.quoteDigest,
         lines: cafeCheckoutLines(current.context.basket, selection.value),
+        // The page names the time only when it knows what the shop offers;
+        // else the quote keeps the time that it has.
+        ...(this.pickupTimes?.state === "open"
+          ? { pickupAt: this.heldPickupAt(current.context) ?? null }
+          : {}),
       },
     );
     if (!result.ok) {
+      const refusedTime = pickupTimeError(result.error, this.cafeLanguage);
+      if (refusedTime !== undefined) {
+        // Back to the menu, where the buyer chooses another time.
+        this.setState({
+          kind: "catalog",
+          context: current.context,
+          continuation: { kind: "pickup", quote: current.quote },
+          feedback: { kind: "error", message: refusedTime },
+        });
+        return;
+      }
       if (isQuoteExpiredError(result.error)) {
         this.setState({
           ...current,
@@ -228,6 +246,23 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe") return;
     if (context.basket.kind !== "cafe") return;
+    // Outside the shop's hours no cart and no checkout is sent (Plan 102),
+    // unless the buyer chose a later pickup time (Plan 104): the engine
+    // checks the hours at that time.
+    const hours = shopHoursNotice(
+      context.catalog.shopHours,
+      Date.now(),
+      this.cafeLanguage,
+    );
+    if (hours?.open === false && this.heldPickupAt(context) === undefined) {
+      this.setState({
+        kind: "catalog",
+        context,
+        continuation: { kind: "new" },
+        feedback: { kind: "error", message: hours.text },
+      });
+      return;
+    }
     this.setState({ kind: "quoting", context });
     const lines = cafeCheckoutLines(context.basket, selection);
     const prepared = await this.prepareBuyerCart(context, lines);
@@ -240,6 +275,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
+    const pickupAt = this.heldPickupAt(prepared.context);
     const result = await this.client.createPickupCheckout(
       config.merchantId,
       config.storefrontId,
@@ -256,16 +292,26 @@ export const storefrontCheckoutFlow = {
             buyerContactPolicy(prepared.context.session),
           ),
         },
+        ...(pickupAt === undefined ? {} : { pickupAt }),
       },
     );
     if (!result.ok) {
+      // The catalog state reads the pickup times again, so a full slot shows.
       this.setState({
         kind: "catalog",
         context: prepared.context,
         continuation: { kind: "new" },
         feedback: {
           kind: "error",
-          message: buyerClientError(result.error),
+          message:
+            pickupTimeError(result.error, this.cafeLanguage) ??
+            shopClosedError(
+              result.error,
+              prepared.context.catalog.shopHours,
+              Date.now(),
+              this.cafeLanguage,
+            ) ??
+            buyerClientError(result.error),
         },
       });
       return;

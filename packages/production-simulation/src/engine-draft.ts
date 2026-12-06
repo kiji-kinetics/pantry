@@ -1,4 +1,5 @@
 import type { AdmittedScenario } from "./admission.ts";
+import { cellStep, type CellEvent } from "./cell-phase.ts";
 import { indexDependencies } from "./dependencies.ts";
 import { activeWorkerTravelByResource } from "./worker-travel.ts";
 import type { AcceptedEvent, ArrivalOrder, DomainEvent } from "./events.ts";
@@ -216,6 +217,24 @@ export function held<Key, Value>(
   if (value === undefined)
     throw new Error(`The run holds no ${subject} ${String(id)}`);
   return value;
+}
+
+/**
+ * Applies one cell event in the draft. The engine checks evidence before it
+ * names an event, so a refused step is an engine fault, not input.
+ */
+export function stepCell(
+  draft: Draft,
+  cell: CellState,
+  event: CellEvent,
+): CellState {
+  const stepped = cellStep(cell, event);
+  if (!stepped.ok)
+    throw new Error(
+      `Cell ${cell.id} in phase ${stepped.error.phase} refuses ${stepped.error.event}`,
+    );
+  draft.cells.set(cell.id, stepped.value);
+  return stepped.value;
 }
 
 /** The definition a workflow task was instantiated from. */

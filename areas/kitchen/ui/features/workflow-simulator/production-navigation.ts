@@ -3,10 +3,8 @@ import type { BakerySurfaceCommandV1 } from "@kiji-kinetics/bakery-model/bakery-
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionReady } from "./production-session.ts";
 import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import {
-  stations,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 
 export type ProductionNavigation = Readonly<{

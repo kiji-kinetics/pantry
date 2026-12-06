@@ -10,12 +10,17 @@ import {
   ChevronDown,
   Eye,
   SlidersHorizontal,
-  ScanSearch,
+  PanelRight,
   SquareDashed,
 } from "lucide-react";
 import { SimulatorCanvasChrome } from "./canvas-chrome";
 import { PhysicsReplay } from "./physics-replay";
-import type { CatalogSection } from "./workflow-catalog";
+import { changeView } from "@kiji-kinetics/ui/view-change";
+import { catalogName } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 
 import { ComparisonDock } from "./docks/comparison";
 import { InspectorDock } from "./docks/inspector";
@@ -24,18 +29,94 @@ import { PlaybackDock } from "./docks/playback";
 import { SceneViewControls } from "./docks/scene-view";
 import { ScenariosDock } from "./docks/scenarios";
 import { InputsDock } from "./docks/workflow-inputs";
-import { WorkflowDock } from "./docks/workflow-dock";
+import { WorkflowDock, type WorkflowDockDetail } from "./docks/workflow-dock";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { releasePhysicsResultCache } from "../production-run/physics-result-directory";
+import { floorPlanWorkspace } from "./floor-plan-workspace";
+import { setVitrineDemandOrganisation } from "./vitrine-demand-store";
+import type { FactoryResult } from "../production-run/factory-comparison";
+import { readOvenRunFile } from "../production-run/oven-recipe-file";
+import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
+import { filesText } from "./production-recipe-files";
+import { message } from "./production-workspace-queries";
+import type { FloorRecipes } from "./recipe-setup";
+import { openPersistentWorkspaceRun } from "./shared-production-run";
 import {
   clock,
   metrics,
-  type Run,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { WorkflowSimulatorActionGroups } from "./simulator-actions";
 import {
   type SimulatorConnection,
   type SimulatorDock as Dock,
   type SimulatorShellView,
 } from "./simulator-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    showInterface: "Show interface",
+    workflow: "Workflow",
+    chooseWorkflow: "Choose a workflow",
+    viewDelays: (late: number) => `View delays: ${late} late`,
+    late: (late: number) => `${late} late ↗`,
+    panels: "Simulator panels",
+    recipes: "Recipes",
+    allRecipes: "All recipes",
+    inputs: "Inputs",
+    floorPlan: "Floor plan",
+    moreTools: "More simulator tools",
+    more: "More",
+    shiftEnd: (complete: boolean, end: string, unfinished: number) =>
+      `${complete ? "Finish" : "Shift ends"} ~${end} · ${unfinished} unfinished`,
+    scenarios: "Scenarios",
+    compare: "Compare",
+    robotRehearsal: "Robot rehearsal",
+    resetView: "Reset view",
+    hideInterface: "Hide interface",
+    agentApplied: "Agent changes applied to the draft.",
+    undoAgent: "Undo agent changes",
+    agentProposed: "Agent-proposed assumption changes",
+    preview: (
+      lateBefore: number,
+      unfinishedBefore: number,
+      lateAfter: number,
+      unfinishedAfter: number,
+    ) =>
+      `Compiled preview: ${lateBefore} late and ${unfinishedBefore} unfinished before; ${lateAfter} late and ${unfinishedAfter} unfinished after.`,
+    discard: "Discard",
+    applyToDraft: "Apply to draft",
+  },
+  ja: {
+    showInterface: "操作パネルを表示",
+    workflow: "ワークフロー",
+    chooseWorkflow: "ワークフローを選ぶ",
+    viewDelays: (late) => `遅延を見る: 遅れ${late}件`,
+    late: (late) => `遅れ${late}件 ↗`,
+    panels: "シミュレーターのパネル",
+    recipes: "レシピ",
+    allRecipes: "すべてのレシピ",
+    inputs: "条件",
+    floorPlan: "間取り図",
+    moreTools: "シミュレーターのその他の操作",
+    more: "その他",
+    shiftEnd: (complete, end, unfinished) =>
+      `${complete ? "終了" : "シフト終了"} 約${end} · 未完了${unfinished}件`,
+    scenarios: "シナリオ",
+    compare: "比較",
+    robotRehearsal: "ロボットのリハーサル",
+    resetView: "表示をリセット",
+    hideInterface: "操作パネルを隠す",
+    agentApplied: "エージェントの変更を下書きに適用しました。",
+    undoAgent: "エージェントの変更を元に戻す",
+    agentProposed: "エージェントが提案した前提の変更",
+    preview: (lateBefore, unfinishedBefore, lateAfter, unfinishedAfter) =>
+      `計算したプレビュー: 変更前は遅れ${lateBefore}件・未完了${unfinishedBefore}件、変更後は遅れ${lateAfter}件・未完了${unfinishedAfter}件です。`,
+    discard: "破棄",
+    applyToDraft: "下書きに適用",
+  },
+});
 
 type Props = Readonly<{
   robotRunner: EngineJobs;
@@ -51,23 +132,71 @@ type Props = Readonly<{
 }>;
 
 type ShellState = Readonly<{
-  workflowDockSubview: "catalog" | "steps";
-  initialCatalogSection: CatalogSection | null;
+  workflowDockPage: "catalog" | "detail";
+  workflowDockDetail: WorkflowDockDetail;
+  /** The results that a person keeps to compare, across recipe views. */
+  comparisons: readonly FactoryResult[];
+  fileNotice: string;
 }>;
+
+/** A setup of these recipes moves the camera to the station of the recipe. */
+const SETUP_STATIONS: Partial<Record<CatalogSection, StationId>> = {
+  "financier-batter": "stage",
+  "financier-bake": "bake",
+  "financier-pack": "pack",
+};
 
 export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
   state: ShellState = {
-    workflowDockSubview: "catalog",
-    initialCatalogSection: null,
+    workflowDockPage: "catalog",
+    workflowDockDetail: "steps",
+    comparisons: [],
+    fileNotice: "",
   };
   private readonly recording = React.createRef<PhysicsReplay>();
+  private mounted = false;
+  private fileGeneration = 0;
   cameraAvailable(camera: BakeryRecordingCameraView["camera"]): boolean {
     return this.recording.current?.cameraAvailable(camera) === true;
   }
   get doorInspectionAvailable(): boolean {
     return this.recording.current?.doorInspectionAvailable === true;
   }
+  componentDidMount(): void {
+    this.mounted = true;
+    this.syncOrganisationScope(null);
+  }
+  componentWillUnmount(): void {
+    this.mounted = false;
+    this.fileGeneration++;
+  }
+  private syncOrganisationScope(previousOrgId: string | null): void {
+    const nextOrgId =
+      this.props.connection.kind === "workspace"
+        ? this.props.connection.organisationId
+        : null;
+    floorPlanWorkspace.setOrganisationId(nextOrgId);
+    setVitrineDemandOrganisation(nextOrgId);
+    if (
+      previousOrgId !== null &&
+      nextOrgId !== null &&
+      previousOrgId !== nextOrgId
+    ) {
+      void releasePhysicsResultCache();
+    }
+  }
   componentDidUpdate(previous: Props): void {
+    const prevOrgId =
+      previous.connection.kind === "workspace"
+        ? previous.connection.organisationId
+        : null;
+    const nextOrgId =
+      this.props.connection.kind === "workspace"
+        ? this.props.connection.organisationId
+        : null;
+    if (prevOrgId !== nextOrgId) {
+      this.syncOrganisationScope(prevOrgId);
+    }
     if (previous.view.recording.open && !this.props.view.recording.open) {
       focusPhysicsTrigger();
     }
@@ -79,53 +208,156 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
       (before.kind !== "procedure" ||
         before.normal.source !== shift.normal.source)
     )
-      this.setState({ workflowDockSubview: "steps" });
+      this.showWorkflowSteps();
   }
   private toggleWorkflowDock(): void {
     if (
       this.props.view.dock === "workflow" &&
-      this.state.workflowDockSubview === "steps"
+      this.state.workflowDockPage === "detail"
     ) {
-      this.setState({ workflowDockSubview: "catalog" });
+      this.showWorkflowCatalog();
       return;
     }
-    this.setState({ workflowDockSubview: "catalog" });
+    this.showWorkflowCatalog();
     this.props.actions.shell.toggleDock("workflow");
   }
-  private setWorkflowDockSubview(
-    workflowDockSubview: "catalog" | "steps",
-  ): void {
-    this.setState({ workflowDockSubview });
+  private showWorkflowCatalog(): void {
+    this.setState({ workflowDockPage: "catalog" });
   }
+  private showWorkflowSteps(): void {
+    this.setState({ workflowDockPage: "detail", workflowDockDetail: "steps" });
+  }
+  /**
+   * A production opens its own page. Each other entry shows its setup in the
+   * Recipes panel, and the floor stays in view until a person prepares it.
+   */
   private openCatalogSection(section: CatalogSection): void {
-    const procedure =
-      section === "rehearsal-production" ? "rehearsal" : "financier";
-    const targetSection =
-      section === "rehearsal-production" ? "active-production" : section;
-    this.setState({ initialCatalogSection: targetSection });
-    this.props.actions.shell.openRecording();
-    this.props.actions.workspace({
-      kind: "openProduction",
-      procedure,
+    if (section === "active-production" || section === "rehearsal-production") {
+      changeView("forward", () => {
+        this.props.actions.shell.page({
+          kind: "productionOpened",
+          production: {
+            procedure:
+              section === "rehearsal-production" ? "rehearsal" : "financier",
+          },
+          catalogSection: "active-production",
+        });
+      });
+      return;
+    }
+    this.setState({
+      workflowDockPage: "detail",
+      workflowDockDetail: section,
+      fileNotice: "",
     });
+    this.props.actions.shell.openDock("workflow");
+    const station = SETUP_STATIONS[section];
+    if (station !== undefined)
+      this.props.actions.sceneView.focusStation(station);
+  }
+  /** The recipe view takes the place of the floor. */
+  private prepareRecipe(recipe: PreparedRecipe): void {
+    changeView("forward", () => {
+      const detail = this.state.workflowDockDetail;
+      this.props.actions.shell.page({
+        kind: "recipeOpened",
+        recipe,
+        from: "floor",
+        catalogSection:
+          this.state.workflowDockPage === "detail" && detail !== "steps"
+            ? detail
+            : null,
+      });
+    });
+  }
+
+  private async openRecipeFile(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ): Promise<void> {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (file === undefined) return;
+    const generation = ++this.fileGeneration;
+    this.setState({ fileNotice: filesText().checkingRoute });
+    try {
+      const source = await readOvenRunFile(file);
+      if (generation !== this.fileGeneration) return;
+      if (!source.ok) {
+        this.setState({ fileNotice: source.error });
+        return;
+      }
+      this.setState({ fileNotice: "" });
+      this.prepareRecipe({ kind: "oven", value: source.value });
+    } catch (error) {
+      if (generation === this.fileGeneration)
+        this.setState({ fileNotice: message(error) });
+    }
+  }
+  private async openSharedRun(id: string): Promise<void> {
+    const connection = this.props.connection;
+    if (connection.kind !== "workspace") return;
+    const source = await openPersistentWorkspaceRun(
+      connection.organisationId,
+      id,
+      controlRead,
+    );
+    if (this.mounted) this.prepareRecipe({ kind: "oven", value: source });
+  }
+  private runSpanner(launch: SpannerLaunchRequest): void {
+    this.openRecording();
+    this.recording.current?.launchSpanner(launch);
+  }
+  private openRecording(): void {
+    this.props.actions.shell.page({ kind: "recordingOpened" });
+  }
+  private captureComparison(result: FactoryResult): void {
+    const comparisons: FactoryResult[] = [];
+    for (const previous of this.state.comparisons)
+      if (previous.identity !== result.identity) comparisons.push(previous);
+    comparisons.push(result);
+    this.setState({ comparisons });
+  }
+  private clearComparisons(): void {
+    this.setState({ comparisons: [] });
+  }
+  private readonly floorActions = {
+    captureComparison: this.captureComparison.bind(this),
+    clearComparisons: this.clearComparisons.bind(this),
+    open: this.openFromProduction.bind(this),
+  };
+  private floor(): FloorRecipes {
+    return {
+      comparisons: this.state.comparisons,
+      ...this.floorActions,
+    };
   }
   private returnToCatalog(): void {
-    this.setState({
-      workflowDockSubview: "catalog",
-      initialCatalogSection: null,
+    changeView("back", () => {
+      this.setState({ workflowDockPage: "catalog" });
+      this.props.actions.shell.page({ kind: "recordingClosed" });
+      this.props.actions.shell.openDock("workflow");
     });
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
-    this.props.actions.shell.openDock("workflow");
+  }
+  /** A row of a production page's Recipes list that the floor opens. */
+  private openFromProduction(
+    id: "financier-morning" | "rehearsal-production" | "active-production",
+  ): void {
+    if (id === "financier-morning") {
+      this.openFinancierMorning();
+      return;
+    }
+    this.props.actions.shell.page({ kind: "recordingClosed" });
+    this.openCatalogSection(id);
   }
   private openFinancierMorning(): void {
-    this.setState({
-      workflowDockSubview: "steps",
-      initialCatalogSection: null,
+    changeView("back", () => {
+      this.setState({
+        workflowDockPage: "detail",
+        workflowDockDetail: "steps",
+      });
+      this.props.actions.shell.page({ kind: "recordingClosed" });
+      this.props.actions.shell.openDock("workflow");
     });
-    this.props.actions.workspace({ kind: "closeProduction" });
-    this.props.actions.recording.close();
-    this.props.actions.shell.openDock("workflow");
   }
   private toggleInspectorDock(): void {
     if (
@@ -175,6 +407,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     const run = this.props.view.run;
     const result = metrics(run);
     const dock = this.props.view.dock;
+    const floor = this.floor();
 
     return (
       <div
@@ -197,7 +430,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               onClick={this.props.actions.shell.toggleChrome}
             >
               <Eye size={15} aria-hidden="true" />
-              Show interface
+              {MESSAGES[portalLanguage()].showInterface}
               <kbd>H</kbd>
             </button>
           ) : null}
@@ -209,10 +442,33 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               state={this.props.view.workflowInput}
               actions={this.props.actions.workflowInput}
               open={dock === "workflow"}
-              subview={this.state.workflowDockSubview}
-              onSubviewChange={this.setWorkflowDockSubview.bind(this)}
+              page={this.state.workflowDockPage}
+              detail={this.state.workflowDockDetail}
+              live={
+                !this.props.view.recording.open ||
+                this.props.view.recipe?.from === "floor"
+              }
+              showCatalog={this.showWorkflowCatalog.bind(this)}
+              showSteps={this.showWorkflowSteps.bind(this)}
               openCatalogSection={this.openCatalogSection.bind(this)}
               selectBatch={this.props.actions.inspector.select}
+              setup={{
+                connection: this.props.connection,
+                settings: run.settings,
+                procedure:
+                  this.props.view.scenario.shift.kind === "procedure"
+                    ? this.props.view.scenario.shift.normal.source
+                    : null,
+                persistentSaveStatus:
+                  this.props.view.workspace.runSaves["persistent-production"],
+                saveChanged: this.props.actions.workspace,
+                prepared: this.prepareRecipe.bind(this),
+                runSpanner: this.runSpanner.bind(this),
+                openSharedRun: this.openSharedRun.bind(this),
+              }}
+              floor={floor}
+              fileNotice={this.state.fileNotice}
+              openFile={this.openRecipeFile.bind(this)}
             />
             <InputsDock
               state={this.props.view.workflowInput}
@@ -235,6 +491,10 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               stageMeasuredSettings={
                 this.props.actions.workflowInput.stageMeasuredSettings
               }
+              onVerifyInBrowser={this.openCatalogSection.bind(
+                this,
+                "active-production",
+              )}
             />
             <InspectorDock
               connection={this.props.connection}
@@ -290,8 +550,10 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
           browserNotice={this.props.view.workcellNotice}
           browserJob={this.props.view.browserJob}
           browser={this.props.actions.browser}
-          initialCatalogSection={this.state.initialCatalogSection}
-          openFinancierMorning={this.openFinancierMorning.bind(this)}
+          floor={floor}
+          recipe={this.props.view.recipe}
+          catalogSection={this.props.view.catalogSection}
+          page={this.props.actions.shell.page}
           returnToCatalog={this.returnToCatalog.bind(this)}
         />
       </div>
@@ -303,27 +565,41 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     result: ReturnType<typeof metrics>,
   ): React.ReactNode {
     const dock = this.props.view.dock;
+    const language = portalLanguage();
+    const messages = MESSAGES[language];
+    const words = SIMULATOR_WORDS[language];
+    const title = catalogName("financier-morning", language);
     const compact =
       this.props.view.playback.playback === "playing" &&
       (dock === "closed" || dock === "timeline");
     return (
       <header className="workflow-topbar" data-compact={compact}>
         <div className="workflow-topbar-row">
-          {/* The name and its arrow are the workflow picker. The arrow is the
-              button, with the name "Workflow" for a screen reader; a press
-              on the name does the same. */}
+          {/* The header reads as a path: Simulator / Recipes / the shift.
+              "Recipes" opens the list of recipes, robots and shifts, and a
+              press on the name does the same. The arrow, with the name
+              "Workflow", stays for a journey that opens the list by it. */}
           <div className="workflow-title-picker">
-            <h1
-              title="Financier morning"
+            <button
+              type="button"
+              className="workflow-crumb"
+              aria-label={messages.allRecipes}
+              aria-expanded={dock === "workflow"}
+              aria-controls="workflow-dock-workflow"
               onClick={this.toggleWorkflowDock.bind(this)}
             >
-              Financier morning
+              {messages.recipes}
+            </button>
+            <h1 title={title} onClick={this.toggleWorkflowDock.bind(this)}>
+              {title}
             </h1>
             <button
               id="workflow-toggle-workflow"
-              className="workflow-title-arrow"
-              aria-label="Workflow"
-              title="Choose a workflow"
+              className="workflow-title-arrow production-sr-alias"
+              style={{ right: "12px" }}
+              tabIndex={-1}
+              aria-label={messages.workflow}
+              title={messages.chooseWorkflow}
               aria-expanded={dock === "workflow"}
               aria-controls="workflow-dock-workflow"
               onClick={this.toggleWorkflowDock.bind(this)}
@@ -335,16 +611,17 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
             <button
               className="workflow-delay-summary"
               data-late={result.late > 0}
-              aria-label={`View delays: ${result.late} late`}
+              aria-label={messages.viewDelays(result.late)}
               onClick={this.props.actions.shell.openDock.bind(
                 this,
                 "comparison",
               )}
             >
-              {result.late} late ↗
+              {messages.late(result.late)}
             </button>
           )}
-          <nav aria-label="Simulator panels">
+          {!this.props.view.recording.open && <SimulatorHistoryControls />}
+          <nav aria-label={messages.panels}>
             <button
               type="button"
               className="production-sr-alias"
@@ -352,49 +629,50 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
               tabIndex={-1}
               onClick={this.openCatalogSection.bind(this, "cafe-shift")}
             >
-              Recipes
+              {messages.recipes}
             </button>
             {this.renderDockToggle(
               "inputs",
-              "Inputs",
+              messages.inputs,
               <SlidersHorizontal size={15} aria-hidden="true" />,
               false,
               true,
             )}
             {this.renderDockToggle(
-              "inspector",
-              "Details",
-              <ScanSearch size={15} aria-hidden="true" />,
-            )}
-            {this.renderDockToggle(
               "floorPlan",
-              "Floor plan",
+              messages.floorPlan,
               <SquareDashed size={15} aria-hidden="true" />,
               this.props.view.sceneView.scene === "unavailable",
             )}
             <ActionMenu
-              label="More simulator tools"
+              label={messages.moreTools}
               trigger={
                 <button
                   id="workflow-more"
                   type="button"
-                  aria-label="More simulator tools"
-                  title="More simulator tools"
+                  aria-label={messages.moreTools}
+                  title={messages.moreTools}
                 >
-                  <span className="workflow-command-label">More</span>
+                  <span className="workflow-command-label">
+                    {messages.more}
+                  </span>
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
               }
               sections={[
                 {
                   id: "shift",
-                  label: `${run.kind === "complete" ? "Finish" : "Shift ends"} ~${clock(Math.round(run.end / 60) * 60).slice(0, 5)} · ${result.unfinished} unfinished`,
+                  label: messages.shiftEnd(
+                    run.kind === "complete",
+                    clock(Math.round(run.end / 60) * 60).slice(0, 5),
+                    result.unfinished,
+                  ),
                   // Real shift data works without a workspace, so the local
                   // demo opens Scenarios too.
                   items: [
                     {
                       id: "scenarios",
-                      label: "Scenarios",
+                      label: messages.scenarios,
                       onSelect: this.props.actions.shell.toggleDock.bind(
                         this,
                         "scenarios",
@@ -402,7 +680,7 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     },
                     {
                       id: "compare",
-                      label: "Compare",
+                      label: messages.compare,
                       onSelect: this.props.actions.shell.toggleDock.bind(
                         this,
                         "comparison",
@@ -410,8 +688,8 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                     },
                     {
                       id: "rehearsal",
-                      label: "Robot rehearsal",
-                      onSelect: this.props.actions.shell.openRecording,
+                      label: messages.robotRehearsal,
+                      onSelect: this.openRecording.bind(this),
                     },
                   ],
                 },
@@ -420,12 +698,12 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                   items: [
                     {
                       id: "reset",
-                      label: "Reset view",
+                      label: messages.resetView,
                       onSelect: this.props.actions.shell.resetView.bind(this),
                     },
                     {
                       id: "hide",
-                      label: "Hide interface",
+                      label: messages.hideInterface,
                       shortcut: "H",
                       onSelect: this.props.actions.shell.toggleChrome,
                     },
@@ -433,8 +711,12 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                 },
               ]}
             />
+            {this.renderDockToggle(
+              "inspector",
+              words.details,
+              <PanelRight size={15} aria-hidden="true" />,
+            )}
           </nav>
-          {!this.props.view.recording.open && <SimulatorHistoryControls />}
         </div>
       </header>
     );
@@ -442,12 +724,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
 
   private renderSurfaceEdit(): React.ReactNode {
     const proposal = this.props.view.surfaceEditProposal;
+    const messages = MESSAGES[portalLanguage()];
     if (proposal === null) {
       return this.props.view.canUndoSurfaceEdit ? (
         <div className="workflow-surface-edit">
-          <span>Agent changes applied to the draft.</span>
+          <span>{messages.agentApplied}</span>
           <Button onClick={this.props.actions.surfaceEdit.undo}>
-            Undo agent changes
+            {messages.undoAgent}
           </Button>
         </div>
       ) : null;
@@ -455,13 +738,15 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     return (
       <section className="workflow-surface-edit" aria-live="polite">
         <div>
-          <strong>Agent-proposed assumption changes</strong>
+          <strong>{messages.agentProposed}</strong>
           <ul>{proposal.summary.map(renderSurfaceEditSummary)}</ul>
           <p>
-            Compiled preview: {proposal.preview.before.lateBatches} late and{" "}
-            {proposal.preview.before.unfinishedBatches} unfinished before;{" "}
-            {proposal.preview.after.lateBatches} late and{" "}
-            {proposal.preview.after.unfinishedBatches} unfinished after.
+            {messages.preview(
+              proposal.preview.before.lateBatches,
+              proposal.preview.before.unfinishedBatches,
+              proposal.preview.after.lateBatches,
+              proposal.preview.after.unfinishedBatches,
+            )}
           </p>
         </div>
         <div className="workflow-surface-edit-actions">
@@ -469,13 +754,13 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
             variant="link"
             onClick={this.props.actions.surfaceEdit.discard}
           >
-            Discard
+            {messages.discard}
           </Button>
           <Button
             variant="primary"
             onClick={this.props.actions.surfaceEdit.apply}
           >
-            Apply to draft
+            {messages.applyToDraft}
           </Button>
         </div>
       </section>

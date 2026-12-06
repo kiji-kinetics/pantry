@@ -19,6 +19,12 @@ import {
   planCafeMenu,
   publishedCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
+import { menuStockItems } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
+import {
+  cafeServingHours,
+  orderPageUrl,
+} from "@kiji-kinetics/area-cafe-contract/server/shop-facts";
 
 export {
   CAFE_MENU_ID,
@@ -144,10 +150,12 @@ export async function handleCommerceMenuPublicationControlRoute(
       `${authorized.organisationId}:${documentRevision}:${expectedMenuRevision ?? 0}:${JSON.stringify(hours ?? null)}`,
     )
   ).slice(0, 32)}`;
-  const result = await merchant.client.publishMenu({
+  // Plan 108: the changed option groups first, then the menu that pins them.
+  const result = await executeCafeMenuPublication(merchant.client, {
     merchantId: merchant.merchantId,
-    expectedMerchantRevision: stock.value.commerce.merchantRevision,
+    stock: stock.value,
     idempotencyKey,
+    groupWrites: plan.groupWrites,
     menu: {
       ...plan.menu,
       validity:
@@ -165,22 +173,34 @@ export async function handleCommerceMenuPublicationControlRoute(
                 })),
               },
     },
-    ...(expectedMenuRevision === undefined ? {} : { expectedMenuRevision }),
+    expectedMenuRevision,
   });
-  if (!result.ok) return controlError("commerce_unavailable", 503);
-  if (result.value.outcome === "rejected")
+  if (result.kind === "unavailable")
+    return controlError("commerce_unavailable", 503);
+  // Plan 108 phase 3: a stock effect that names a gone item or another unit.
+  if (result.kind === "option_stock_invalid")
+    return controlJson(
+      {
+        ok: false,
+        error: "menu_option_stock_invalid",
+        options: result.options,
+      },
+      409,
+    );
+  if (result.kind === "rejected")
     return controlJson(
       {
         ok: false,
         error:
-          "field" in result.value.error &&
-          result.value.error.field === "menu.validity"
+          "field" in result.error && result.error.field === "menu.validity"
             ? "menu_hours_invalid"
-            : result.value.error.code === "stale_merchant_revision" ||
-                result.value.error.code === "stale_resource_revision"
+            : result.error.code === "stale_merchant_revision" ||
+                result.error.code === "stale_resource_revision"
               ? "menu_publication_conflict"
-              : "menu_publication_refused",
-        detail: result.value.error.code,
+              : result.step === "group"
+                ? "menu_options_refused"
+                : "menu_publication_refused",
+        detail: result.error.code,
       },
       409,
     );
@@ -195,6 +215,9 @@ export async function handleCommerceMenuPublicationControlRoute(
       revision: (expectedMenuRevision ?? 0) + 1,
       entries: plan.menu.entries.length,
       documentRevision,
+      sourceTextCounts: plan.sourceTextCounts,
+      // Plan 108 D3: each changed or new option price, for the person.
+      priceChanges: plan.priceChanges,
     },
   });
 }
@@ -271,46 +294,10 @@ async function readCafeMenuOptions(
       published === undefined
         ? null
         : { revision: published.revision, entries: published.entries.length },
-    hours:
-      published?.validity.kind === "schedule"
-        ? {
-            timeZone: published.validity.timeZone,
-            slots: published.validity.slots,
-          }
-        : null,
+    hours: cafeServingHours(stock.value),
+    // Plan 108 phase 3: the items that an option's stock effect can name.
+    stockItems: menuStockItems(stock.value.commerce.resources.inventoryItems),
   });
-}
-
-/** Commerce serves each shop's café page at `/shops/<merchantId>`. */
-function hostedShopUrl(env: Env, merchantId: string): string | null {
-  const base = env.COMMERCE_BASE_URL?.trim();
-  if (base === undefined || base.length === 0) return null;
-  return `${base.replace(/\/+$/u, "")}/shops/${encodeURIComponent(merchantId)}`;
-}
-
-/**
- * The address of a shop's QR order page (Plan 40B phase 2): its shop name
- * in the order page address (`https://menu.kiji.sh/{name}`), or the hosted
- * page while it has no name.
- */
-export function orderPageUrl(
-  env: Env,
-  merchantId: string,
-  shopName: string | null,
-): string | null {
-  const origin = orderPageOrigin(env, shopName);
-  return origin === null ? hostedShopUrl(env, merchantId) : `${origin}/`;
-}
-
-function orderPageOrigin(env: Env, shopName: string | null): string | null {
-  const template = env.SHOP_ORDER_PAGE_ORIGIN?.trim();
-  if (
-    shopName === null ||
-    template === undefined ||
-    !template.includes("{name}")
-  )
-    return null;
-  return template.replace("{name}", shopName);
 }
 
 /**

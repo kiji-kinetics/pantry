@@ -24,6 +24,7 @@ import {
 } from "./model";
 import { assertNever, errorMessage } from "@kiji-kinetics/std";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { checkoutText } from "./checkout-messages";
 
 type CheckoutProfilesDispatch = React.Dispatch<CheckoutProfilesAction>;
 
@@ -133,7 +134,7 @@ export async function handleCreateSubmit(
         clearCreateForm: true,
       },
     });
-    toast.success("Draft created. Configure it, then review publication.");
+    toast.success(checkoutText().toast.draftCreated);
   } catch (error) {
     failCurrentCommand(context, error);
   }
@@ -149,7 +150,7 @@ export async function handleSaveSubmit(
     context.dispatch({
       kind: "operationFailed",
       organisationId: context.organisationId,
-      message: "The selected draft changed. Review it before saving.",
+      message: checkoutText().toast.draftChanged,
     });
     return;
   }
@@ -158,7 +159,7 @@ export async function handleSaveSubmit(
     context.dispatch({
       kind: "operationFailed",
       organisationId: context.organisationId,
-      message: readiness.blockers[0] ?? "The checkout profile is not ready.",
+      message: readiness.blockers[0] ?? checkoutText().toast.notReady,
     });
     return;
   }
@@ -185,7 +186,7 @@ export async function handleSaveSubmit(
         clearCreateForm: false,
       },
     });
-    toast.success(`Revision ${updated.profile.revision} saved.`);
+    toast.success(checkoutText().toast.revisionSaved(updated.profile.revision));
   } catch (error) {
     failCurrentCommand(context, error);
   }
@@ -245,7 +246,7 @@ function failCurrentCommand(
   context.dispatch({
     kind: "operationFailed",
     organisationId: context.organisationId,
-    message: errorMessage(error, "Checkout profile operation failed."),
+    message: errorMessage(error, checkoutText().toast.operationFailed),
   });
 }
 
@@ -274,7 +275,7 @@ async function loadProfiles(
       dispatch({
         kind: "loadFailed",
         organisationId,
-        message: errorMessage(error, "Checkout profile operation failed."),
+        message: errorMessage(error, checkoutText().toast.operationFailed),
       });
     }
   }
@@ -351,13 +352,14 @@ function saveCommandMatchesSource(command: SaveDraftCommand): boolean {
 }
 
 function reviewSuccessMessage(review: ReviewAction): string {
+  const text = checkoutText().toast;
   switch (review.kind) {
     case "publish":
-      return "Profile published. Review a storefront before activation.";
+      return text.published;
     case "activate":
-      return "Profile activated for new buyer sessions.";
+      return text.activated;
     case "retire":
-      return "Profile retired.";
+      return text.retired;
     default:
       return assertNever(review, "Unexpected checkout profile command");
   }

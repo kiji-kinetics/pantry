@@ -82,6 +82,23 @@ export async function buyerCatalogRoute(
     : jsonResponse(200, searchCatalog(catalog, search.query, search.limit));
 }
 
+/** The pickup times that the buyer can choose now (Plan 104). */
+export async function buyerPickupTimesRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "read_buyer_pickup_times">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const times = ctx.authority.readPickupTimes(
+    route.merchantId,
+    route.storefrontId,
+  );
+  return times === undefined
+    ? jsonResponse(404, { message: "Pickup storefront not found" })
+    : jsonResponse(200, times);
+}
+
 export async function buyerCollectionsRoute(
   ctx: HttpRouteContext,
   request: Request,

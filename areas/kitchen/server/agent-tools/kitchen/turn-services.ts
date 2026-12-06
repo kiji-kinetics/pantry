@@ -23,6 +23,8 @@ import {
   proposeBakeForEmbeddedHarness,
   readBakeRunForEmbeddedHarness,
   readBakesForEmbeddedHarness,
+  readSellOutsForEmbeddedHarness,
+  readBakePlanForEmbeddedHarness,
 } from "./bake-handlers";
 import {
   embeddedHarnessCostsTools,
@@ -50,6 +52,15 @@ import {
   readWorkflowCanvasForEmbeddedHarness,
 } from "./workflow-canvas-handlers";
 import { runKitchenScheduleForEmbeddedHarness } from "./schedule-run-handlers";
+import {
+  readKitchenFloorLayoutForEmbeddedHarness,
+  readKitchenProductWorkflowsForEmbeddedHarness,
+  runKitchenScenarioFromAnalyticsForEmbeddedHarness,
+  saveKitchenScenarioForEmbeddedHarness,
+  setKitchenFloorLayoutForEmbeddedHarness,
+  setKitchenProductWorkflowForEmbeddedHarness,
+  sweepKitchenScenarioForEmbeddedHarness,
+} from "./scenario-handlers";
 
 type RecipeWorkflowProposalRequest = Parameters<
   KitchenToolServices["proposeRecipeWorkflow"]
@@ -141,6 +152,8 @@ export function kitchenToolServices(
       stageConfigurationDraft,
     ),
     readBakes: tool(readBakesForEmbeddedHarness),
+    readSellOuts: tool(readSellOutsForEmbeddedHarness),
+    readBakePlan: tool(readBakePlanForEmbeddedHarness),
     proposeBake: tool(proposeBakeForEmbeddedHarness),
     proposeBakeStockLevel: proposeBakeStockLevelForEmbeddedHarness.bind(
       null,
@@ -155,6 +168,19 @@ export function kitchenToolServices(
     readBakeRun: tool(readBakeRunForEmbeddedHarness),
     pauseBakeRun: tool(pauseBakeRunForEmbeddedHarness),
     runKitchenSchedule: tool(runKitchenScheduleForEmbeddedHarness),
+    readKitchenProductWorkflows: tool(
+      readKitchenProductWorkflowsForEmbeddedHarness,
+    ),
+    setKitchenProductWorkflow: tool(
+      setKitchenProductWorkflowForEmbeddedHarness,
+    ),
+    runKitchenScenarioFromAnalytics: tool(
+      runKitchenScenarioFromAnalyticsForEmbeddedHarness,
+    ),
+    readKitchenFloorLayout: tool(readKitchenFloorLayoutForEmbeddedHarness),
+    setKitchenFloorLayout: tool(setKitchenFloorLayoutForEmbeddedHarness),
+    saveKitchenScenario: tool(saveKitchenScenarioForEmbeddedHarness),
+    sweepKitchenScenario: tool(sweepKitchenScenarioForEmbeddedHarness),
   };
 }
 
@@ -223,6 +249,7 @@ function proposeHandBakeForEmbeddedHarness(
         scope.database,
         scope.organisationId,
         request.inventoryItemId,
+        Date.now(),
       );
       if (level === null)
         throw new ToolRequestError(

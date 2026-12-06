@@ -11,14 +11,15 @@ import {
 } from "./physics-inspection";
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { SceneHost } from "../../production-run/scene-host";
+import { SceneHost } from "../../scene/scene-host";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { loadRobotVisual } from "./physics-robot-visual";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import {
   disposeWorkcellVisualBundle,
   loadWorkcellVisuals,
 } from "./physics-workcell-visuals";
-import { PhysicsModel, disposePhysicsObject } from "./physics-model";
+import { PhysicsModel } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { RehearsalBakery } from "./rehearsal-bakery";
@@ -31,6 +32,29 @@ import { robotCellPosition } from "@kiji-kinetics/production-simulation/simulato
 import { FloorPlan } from "./floor-plan";
 import { COLD_CELL } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-instances";
 import type { RecordedFitEvent } from "./floor-plan-geometry";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    recorded: "Robot cell · Recorded motion",
+    canvas:
+      "Bakery and recorded robot cell. Workflow, Timeline and Details provide equivalent task and resource controls.",
+    native: "Robot cell · Native simulation",
+    preview: "Recording preview · Bakery context",
+    proposal: "Rack proposal · Unapplied",
+    setup: "Layout setup · Simulation required",
+  },
+  ja: {
+    recorded: "ロボットセル · 記録された動き",
+    canvas:
+      "ベーカリーと記録されたロボットセルです。ワークフロー、タイムライン、詳細でも同じように作業と資源を操作できます。",
+    native: "ロボットセル · ネイティブのシミュレーション",
+    preview: "記録のプレビュー · ベーカリーの背景",
+    proposal: "ラックの提案 · 未適用",
+    setup: "配置の準備 · シミュレーションが必要",
+  },
+});
 
 // The Robot cell's instances, by their role in its two skills.
 const RACK = COLD_CELL.skills["table-to-rack"];
@@ -78,7 +102,7 @@ export class PhysicsScene {
     }
   });
   private readonly labels = new CSS2DRenderer();
-  private readonly cellLabel = sceneLabel("Robot cell · Recorded motion");
+  private readonly cellLabel = sceneLabel(MESSAGES[portalLanguage()].recorded);
   private readonly trays = new THREE.Group();
   private readonly trayMarkers = new Map<
     string,
@@ -170,7 +194,7 @@ export class PhysicsScene {
     );
     this.host.canvas.setAttribute(
       "aria-label",
-      "Bakery and recorded robot cell. Workflow, Timeline and Details provide equivalent task and resource controls.",
+      MESSAGES[portalLanguage()].canvas,
     );
     const grid = createBakeryGrid();
     this.scene.add(grid);
@@ -214,14 +238,14 @@ export class PhysicsScene {
       ),
     ]);
     if (this.disposed) {
-      robot.traverse(disposePhysicsObject);
+      robot.traverse(disposeObject);
       disposeWorkcellVisualBundle(visuals);
       return;
     }
     try {
       this.model.attachRobot(robot);
     } catch (error) {
-      robot.traverse(disposePhysicsObject);
+      robot.traverse(disposeObject);
       disposeWorkcellVisualBundle(visuals);
       throw error;
     }
@@ -254,8 +278,8 @@ export class PhysicsScene {
     this.cellLabel.element.textContent =
       placementLabel(layout) ??
       (workcell.kind === "active"
-        ? "Robot cell · Native simulation"
-        : "Recording preview · Bakery context");
+        ? MESSAGES[portalLanguage()].native
+        : MESSAGES[portalLanguage()].preview);
     if (trays !== null) this.updateTrays(trays);
     this.updateFloorPlan();
     this.render();
@@ -646,7 +670,7 @@ export class PhysicsScene {
     this.cellLabel.element.remove();
     for (const marker of this.trayMarkers.values())
       marker.label.element.remove();
-    this.trays.traverse(disposePhysicsObject);
+    this.trays.traverse(disposeObject);
     this.labels.domElement.remove();
     this.highlight.geometry.dispose();
     const highlightMaterials = Array.isArray(this.highlight.material)
@@ -676,7 +700,7 @@ function isLayoutFitCheck(layout: PhysicsFrame["layout"]): boolean {
 
 function placementLabel(layout: PhysicsFrame["layout"]): string | null {
   if (layout === null) return null;
-  if (layout.draft !== null) return "Rack proposal · Unapplied";
-  if (layout.setup) return "Layout setup · Simulation required";
+  if (layout.draft !== null) return MESSAGES[portalLanguage()].proposal;
+  if (layout.setup) return MESSAGES[portalLanguage()].setup;
   return null;
 }

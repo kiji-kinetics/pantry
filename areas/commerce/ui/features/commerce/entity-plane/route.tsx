@@ -38,6 +38,7 @@ import {
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
+  commerceCollectionName,
   commerceEntityTypeLabel,
   commerceStatusChip,
   formatCommerceAttributeValue,
@@ -76,6 +77,9 @@ import {
 } from "./supplier-directory";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   commerceEntityAttributeColumn,
   entityTableAttributeIds,
@@ -101,6 +105,10 @@ import {
 } from "./entity-plane-shared";
 import { CommerceEntityDossier, entityResourceLink } from "./entity-dossier";
 import { CommerceSavedViewEditor } from "./saved-view-editor";
+import {
+  ENTITY_PLANE_MESSAGES,
+  entityPlaneText,
+} from "./entity-plane-messages";
 import {
   commerceBoardIntentBlocksMutation,
   commerceListEntryStatusAnnouncement,
@@ -326,7 +334,7 @@ function failCommerceRefresh(
   return current.kind === "dossier" && current.page === "products"
     ? productRefreshFailure(
         current,
-        "The product could not refresh. Previously loaded details and your open draft have been kept on this page.",
+        entityPlaneText().route.productNotRefreshed,
       )
     : failure;
 }
@@ -353,10 +361,7 @@ async function loadCommerceCollection(
   try {
     const definition = findCommerceCollectionDefinition(metadata, selection);
     if (definition === null)
-      return {
-        kind: "failed",
-        message: "The selected commerce resource is no longer published.",
-      };
+      return { kind: "failed", message: entityPlaneText().route.notPublished };
     const result = await readCommerceGraph(
       organisationId,
       commerceCollectionQuery(selection),
@@ -364,10 +369,7 @@ async function loadCommerceCollection(
     );
     const model = buildPublishedCommerceCollectionModel(result, definition);
     if (!model.ok)
-      return {
-        kind: "failed",
-        message: "The collection returned an incomplete entity page.",
-      };
+      return { kind: "failed", message: entityPlaneText().route.incomplete };
     return {
       kind: "ready",
       model: model.value,
@@ -570,7 +572,7 @@ function commerceGraphErrorMessage(error: unknown): string {
   if (error instanceof ControlApiError) return error.message;
   return error instanceof Error
     ? error.message
-    : "Commerce data is unavailable.";
+    : entityPlaneText().route.unavailable;
 }
 
 function renderCommerceGraphRoute(
@@ -589,31 +591,20 @@ function renderCommerceGraphRoute(
   >,
   refresh: CommerceRefreshRevisionSetter,
 ): React.ReactNode {
+  const text = entityPlaneText().route;
   switch (state.kind) {
     case "loading":
-      return <PageSkeleton label="Loading commerce graph" />;
+      return <PageSkeleton label={text.loadingGraph} />;
     case "unauthorized":
       return (
         <EmptyState
-          title="Commerce is unavailable"
-          detail="Your role cannot view this commerce graph."
+          title={text.unauthorizedTitle}
+          detail={text.unauthorizedDetail}
           action={null}
         />
       );
     case "failed":
-      return (
-        <RecoverableError
-          message={state.message}
-          action={
-            <button
-              type="button"
-              onClick={refresh.bind(null, incrementCommerceRefreshRevision)}
-            >
-              Try again
-            </button>
-          }
-        />
-      );
+      return <CommerceGraphFailure message={state.message} refresh={refresh} />;
     case "overview":
       return (
         <CommerceGraphOverview
@@ -690,6 +681,25 @@ function renderCommerceGraphRoute(
   }
 }
 
+function CommerceGraphFailure(
+  props: Readonly<{ message: string; refresh: CommerceRefreshRevisionSetter }>,
+): React.ReactNode {
+  const common = useMessages(COMMON_MESSAGES);
+  return (
+    <RecoverableError
+      message={props.message}
+      action={
+        <button
+          type="button"
+          onClick={props.refresh.bind(null, incrementCommerceRefreshRevision)}
+        >
+          {common.tryAgain}
+        </button>
+      }
+    />
+  );
+}
+
 function commerceCollectionNames(
   collection: CommerceCollectionRouteState,
 ): ReadonlyMap<string, string> {
@@ -728,10 +738,11 @@ function CommerceGraphOverview(
     props.boardInteraction.canOperate &&
     props.boardInteraction.mutate !== undefined;
   // The page title already names this section: Purchasing.
+  const text = useMessages(ENTITY_PLANE_MESSAGES).route;
   return (
     <section
       className="portal-band commerce-panel commerce-purchasing"
-      aria-label="Suppliers"
+      aria-label={text.suppliers}
     >
       {inTabRow ? null : controls}
       <CommerceCollectionPanel
@@ -762,6 +773,7 @@ function CommerceCollectionPanel(
     actions: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).route;
   const [payoutsShown, setPayoutsShown] = React.useState(false);
   const [payoutStatus, setPayoutStatus] =
     React.useState<CommercePayoutsTabStatus>({ readable: true, attention: 0 });
@@ -783,11 +795,11 @@ function CommerceCollectionPanel(
       aria-labelledby="commerce-collection-title"
     >
       <h3 id="commerce-collection-title" className="visually-hidden">
-        Views
+        {text.views}
       </h3>
       <div className="commerce-collection-bar">
         <ViewTabs
-          label="Views"
+          label={text.views}
           tabs={[
             ...props.metadata.views.map(
               commerceViewTab.bind(null, selection, choose),
@@ -799,7 +811,7 @@ function CommerceCollectionPanel(
               ? [
                   {
                     id: "payouts",
-                    label: "Payouts",
+                    label: text.payouts,
                     selected: showPayouts,
                     select: setPayoutsShown.bind(null, true),
                     ...(attention === 0
@@ -807,7 +819,7 @@ function CommerceCollectionPanel(
                       : {
                           attention: {
                             count: attention,
-                            label: "need attention",
+                            label: text.needAttention,
                           },
                         }),
                   },
@@ -895,7 +907,7 @@ function commerceViewTab(
 ): ViewTab {
   return {
     id: String(view.viewId),
-    label: view.name,
+    label: commerceCollectionName(String(view.viewId), view.name),
     selected:
       selection !== null &&
       selection.kind === "saved_commerce_view" &&
@@ -913,7 +925,7 @@ function commerceListTab(
 ): ViewTab {
   return {
     id: String(list.listId),
-    label: list.name,
+    label: commerceCollectionName(String(list.listId), list.name),
     selected:
       selection !== null &&
       selection.kind === "commerce_list" &&
@@ -947,14 +959,15 @@ function CommerceCollectionContent(
     boardInteraction: CommerceBoardInteraction;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES);
   switch (props.collection.kind) {
     case "loading":
-      return <p className="empty-state commerce-empty">Loading…</p>;
+      return <p className="empty-state commerce-empty">{text.loading}</p>;
     case "unselected":
       return (
         <EmptyState
-          title="No views published yet"
-          detail="Views organise your commerce records into the lists your team works from. An administrator publishes them for this workspace."
+          title={text.route.noViewsTitle}
+          detail={text.route.noViewsDetail}
         />
       );
     case "failed":
@@ -1005,7 +1018,7 @@ function renderCommerceCollectionTable(
   if (!hasRows) {
     return (
       <p className="empty-state commerce-empty">
-        This collection has no entries.
+        {entityPlaneText().route.noEntries}
       </p>
     );
   }
@@ -1116,7 +1129,12 @@ function commerceCollectionSubjectLabel(
         ? String(model.view.source.entityTypeId.typeId)
         : null
       : String(model.list.entityTypeId.typeId);
-  if (typeId === null) return "Record";
+  if (typeId === null) return entityPlaneText().route.record;
+  return commerceTypeHeading(typeId);
+}
+
+/** The name of a record type as a column heading: "Supplier", "注文". */
+function commerceTypeHeading(typeId: string): string {
   const label = commerceEntityTypeLabel(typeId, false);
   return `${label.slice(0, 1).toLocaleUpperCase()}${label.slice(1)}`;
 }
@@ -1269,7 +1287,10 @@ function renderCollectionAttributeCell(
   return (
     <label className="commerce-table-status-control">
       <span className="visually-hidden">
-        Change {row.entity.displayName} {definition.definition.label}
+        {entityPlaneText().route.changeValue(
+          row.entity.displayName,
+          commerceAttributeLabel(String(definition.attributeId), definition),
+        )}
       </span>
       <Select.Root
         items={items}
@@ -1293,7 +1314,9 @@ function renderCollectionAttributeCell(
 function collectionSourceLabel(
   model: CommercePublishedCollectionModel,
 ): string {
-  return model.mode === "commerce_list" ? model.list.name : model.view.name;
+  return model.mode === "commerce_list"
+    ? commerceCollectionName(String(model.list.listId), model.list.name)
+    : commerceCollectionName(String(model.view.viewId), model.view.name);
 }
 
 function CommerceEntityTable(
@@ -1306,11 +1329,15 @@ function CommerceEntityTable(
   }>,
 ): React.ReactNode {
   const [pendingQuery, setPendingQuery] = React.useState(props.queryText);
+  const text = useMessages(ENTITY_PLANE_MESSAGES).route;
+  const typeId = pageEntityType(props.state.page);
   const model = buildEntityTypeTableModel(props.state.result, {
     origin: "system",
-    typeId: pageEntityType(props.state.page),
+    typeId,
   });
-  const title = commercePageEntityLabel(props.state.page);
+  const title = workspacePageText(props.state.page, useLanguage()).title;
+  const things = title.toLocaleLowerCase();
+  const query = props.queryText.trim();
   return (
     <section
       className="portal-band commerce-panel commerce-entity-list"
@@ -1328,7 +1355,7 @@ function CommerceEntityTable(
         )}
       >
         <label htmlFor="commerce-entity-search" className="visually-hidden">
-          Search {title.toLocaleLowerCase()}
+          {text.searchFor(things)}
         </label>
         <div>
           <span className="commerce-search-field">
@@ -1338,24 +1365,21 @@ function CommerceEntityTable(
               type="search"
               value={pendingQuery}
               onChange={setCommerceEntitySearch.bind(null, setPendingQuery)}
-              placeholder={`Search ${title.toLocaleLowerCase()}…`}
+              placeholder={text.searchPlaceholder(things)}
             />
           </span>
           <button type="submit" className="secondary">
-            Search
+            {text.search}
           </button>
         </div>
       </form>
       {renderCommerceEntityColumnTable(
         props.props,
         title,
+        commerceTypeHeading(typeId),
         model.rows,
-        props.queryText.trim().length === 0
-          ? `No ${title.toLocaleLowerCase()} yet`
-          : `No ${title.toLocaleLowerCase()} match “${props.queryText.trim()}”`,
-        props.queryText.trim().length === 0
-          ? `New ${title.toLocaleLowerCase()} show here.`
-          : "Check the spelling, or clear the search to see everything.",
+        query.length === 0 ? text.noneYet(things) : text.noMatch(things, query),
+        query.length === 0 ? text.newShowHere(things) : text.checkSpelling,
       )}
       {props.state.result.nextCursor === null ? null : (
         <button
@@ -1364,7 +1388,7 @@ function CommerceEntityTable(
           onClick={props.loadMore}
           disabled={props.state.loadingMore}
         >
-          {props.state.loadingMore ? "Loading more…" : "Load more"}
+          {props.state.loadingMore ? text.loadingMore : text.loadMore}
         </button>
       )}
     </section>
@@ -1374,6 +1398,7 @@ function CommerceEntityTable(
 function renderCommerceEntityColumnTable(
   props: CommerceEntityPlaneRouteProps,
   title: string,
+  nameHeading: string,
   rows: ReturnType<typeof buildEntityTypeTableModel>["rows"],
   emptyTitle: string,
   emptyDescription: string,
@@ -1383,7 +1408,7 @@ function renderCommerceEntityColumnTable(
   const columns: CrmColumn<CommerceEntity>[] = [
     {
       id: "name",
-      label: title.replace(/s$/u, ""),
+      label: nameHeading,
       width: 260,
       kind: "text",
       value: commerceEntityName,
@@ -1489,19 +1514,6 @@ function pageEntityType(
       return "product";
     case "orders":
       return "order";
-    default:
-      return assertNever(page, "Unhandled commerce graph value");
-  }
-}
-
-function commercePageEntityLabel(
-  page: Exclude<CommerceGraphPage, "suppliers">,
-): string {
-  switch (page) {
-    case "products":
-      return "Products";
-    case "orders":
-      return "Orders";
     default:
       return assertNever(page, "Unhandled commerce graph value");
   }

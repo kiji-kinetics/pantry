@@ -8,8 +8,9 @@ import type {
   PhysicsReplay,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { rackBindings, type WorkcellInput } from "./workcell-input.ts";
-import { workcellAt } from "./workcell-attempt.ts";
-import { continuationPrefix, type Run, type Handoff } from "./schedule.ts";
+import { settledAttemptAt } from "./workcell-attempt.ts";
+import { continuationPrefix } from "./production-workcells.ts";
+import { type Run, type Handoff } from "./schedule-types.ts";
 import type { ProductionWorkcell } from "./production-workcells.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
@@ -331,7 +332,7 @@ export function productionMaterialAt(
     time >= native.end
       ? native.operation.attempt.settledTime
       : continuationPrefix(native.operation) + time - native.start;
-  const projection = workcellAt(native.operation.attempt, elapsed);
+  const projection = settledAttemptAt(native.operation.attempt, elapsed);
   switch (projection.kind) {
     case "running":
       return {
@@ -359,12 +360,6 @@ export function productionMaterialAt(
             location: projection.tray,
             tool: "held",
           };
-    case "queued":
-    case "awaiting-evidence":
-    case "awaiting-return":
-      throw new Error(
-        "Production transfer has an incompatible attempt lifecycle.",
-      );
     default:
       return assertNever(projection);
   }

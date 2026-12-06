@@ -1,5 +1,6 @@
 import {
   isMenuScreenCode,
+  parseScreenLanguages,
   type MenuScreenSummary,
 } from "@kiji-kinetics/cafe-control-api";
 import {
@@ -358,6 +359,23 @@ export async function handleMenuBoardControlRoute(
             );
       }
       const body = await readJsonRecord(request);
+      // Plan 103: a body with `languages` sets the screen's languages.
+      if (body.ok && Object.hasOwn(body.value, "languages")) {
+        const languages = parseScreenLanguages(body.value.languages);
+        if (languages === null)
+          return controlError("menu_screen_invalid", 422);
+        const set = await command(env, authorized, {
+          kind: "set_screen_languages",
+          screenId: target.screenId,
+          languages,
+        });
+        return set.ok
+          ? controlJson({ ok: true })
+          : controlError(
+              set.error.code,
+              set.error.code === "organisation_placement_conflict" ? 503 : 404,
+            );
+      }
       const boardId = body.ok ? body.value.boardId : undefined;
       if (
         typeof boardId !== "string" ||

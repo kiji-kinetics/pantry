@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 1,
+  "name": "panasonic-kz-ck1402",
+  "title": "Panasonic KZ-CK1402 induction physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "5"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "ih_bench", "size": [2.0, 2.0, 0.05], "pos": [0.0, 0.0, -0.001], "type": "plane", "rgba": [0.28, 0.32, 0.35, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "kz_hob",
+      "target_mass_kg": 2.34,
+      "geoms": [
+        {"name": "kz_foot_fl_col", "size": [0.0095, 0.0025], "pos": [-0.12, -0.1274, 0.0025], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kz_foot_fr_col", "size": [0.0095, 0.0025], "pos": [0.12, -0.1274, 0.0025], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kz_foot_rl_col", "size": [0.0095, 0.0025], "pos": [-0.12, 0.1468, 0.0025], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kz_foot_rr_col", "size": [0.0095, 0.0025], "pos": [0.12, 0.1468, 0.0025], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "ih_housing", "size": [0.152, 0.148, 0.0238], "pos": [0.0, 0.0245, 0.0272], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "kz_front_deck_col", "size": [0.149, 0.025, 0.0202], "pos": [0.0, -0.1475, 0.0238], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "ih_plate", "size": [0.148, 0.143, 0.0015], "pos": [0.0, 0.0245, 0.0525], "type": "box", "group": "3", "friction": [0.5], "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kz_cord_coil_col", "size": [0.078, 0.07, 0.007], "pos": [0.08, 0.254, 0.013], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "kz_jis_plug_col", "size": [0.0215, 0.012, 0.008], "pos": [-0.0355, 0.32, 0.013], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "ih_zone", "size": [0.004], "pos": [0.0, 0.02, 0.054], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "kz_pan_touch_site", "size": [0.13, 0.002], "pos": [0.0, 0.02, 0.054], "type": "cylinder", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "kz_timer_button",
+          "pos": [-0.0786, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_timer_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_timer_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_simmer_button",
+          "pos": [-0.0566, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_simmer_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_simmer_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_high_button",
+          "pos": [-0.0386, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_high_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_high_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_down_button",
+          "pos": [0.0395, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_down_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_down_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_up_button",
+          "pos": [0.0573, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_up_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_up_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_course_button",
+          "pos": [0.0794, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.004,
+          "joints": [
+            {"name": "kz_course_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_course_button_col", "size": [0.0085, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_start_button",
+          "pos": [0.1045, -0.1465, 0.045],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "target_mass_kg": 0.006,
+          "joints": [
+            {"name": "kz_start_press", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "45", "range": [0.0, 0.0006], "springref": "-0.001", "damping": "0.25", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_start_button_col", "size": [0.0125, 0.0075, 0.0007], "pos": [0.0, 0.0, 0.0003], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_cooling_fan",
+          "pos": [-0.068, 0.025, 0.0045],
+          "target_mass_kg": 0.045,
+          "joints": [
+            {"name": "kz_fan_spin", "armature": "0.0002", "damping": "0.0004", "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "kz_cooling_fan_col", "size": [0.055, 0.0029], "pos": [0.0, 0.0, 0.0017], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "kz_magnetic_plug",
+          "pos": [0.124, 0.176, 0.024],
+          "quat": [0.92388, 0.0, 0.0, -0.382683],
+          "target_mass_kg": 0.085,
+          "joints": [
+            {"name": "kz_magnetic_breakaway", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "12", "range": [0.0, 0.04], "damping": "0.8", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "kz_magnetic_plug_col", "size": [0.013, 0.016, 0.008], "pos": [0.0, 0.008, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "live_setting",
+          "pos": [0.0, -0.145, 0.0462],
+          "quat": [0.990268, 0.139173, 0.0, 0.0],
+          "geoms": [
+            {"name": "live_setting_back", "size": [0.023, 0.008, 0.0003], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.008, 0.012, 0.015, 1.0], "mass": "0"},
+            {"name": "live_setting_0_a", "size": [0.00490667, 0.00088, 0.00015], "pos": [-0.0153333, 0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_b", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.01012, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_c", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.01012, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_d", "size": [0.00490667, 0.00088, 0.00015], "pos": [-0.0153333, -0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_e", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.0205467, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_f", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.0205467, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_g", "size": [0.00490667, 0.00088, 0.00015], "pos": [-0.0153333, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_h", "size": [0.000843333, 0.00088, 0.00015], "pos": [-0.0153333, -0.0048, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_0_i", "size": [0.000843333, 0.00088, 0.00015], "pos": [-0.0153333, 0.004, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_a", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0, 0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_b", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.00521333, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_c", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.00521333, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_d", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0, -0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_e", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.00521333, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_f", "size": [0.000843333, 0.00288, 0.00015], "pos": [-0.00521333, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_g", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_h", "size": [0.000843333, 0.00088, 0.00015], "pos": [0.0, -0.0048, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_1_i", "size": [0.000843333, 0.00088, 0.00015], "pos": [0.0, 0.004, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_a", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0153333, 0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_b", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.0205467, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_c", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.0205467, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_d", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0153333, -0.0064, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_e", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.01012, -0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_f", "size": [0.000843333, 0.00288, 0.00015], "pos": [0.01012, 0.00336, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_g", "size": [0.00490667, 0.00088, 0.00015], "pos": [0.0153333, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_h", "size": [0.000843333, 0.00088, 0.00015], "pos": [0.0153333, -0.0048, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_setting_2_i", "size": [0.000843333, 0.00088, 0.00015], "pos": [0.0153333, 0.004, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.015, 0.02, 0.02, 1.0], "mass": "0"},
+            {"name": "live_temperature_mode", "size": [0.002], "pos": [0.02, 0.0, 0.0007], "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.02, 0.025, 0.02, 1.0], "mass": "0"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ih_pan",
+      "pos": [0.0, 0.02, 0.058],
+      "target_mass_kg": 1.0,
+      "freejoint": "ih_pan_free",
+      "geoms": [
+        {"name": "ih_pan_base", "size": [0.1, 0.003], "pos": [0.0, 0.0, 0.003], "type": "cylinder", "group": "3", "friction": [0.5, 0.005, 0.0001]},
+        {"name": "ih_pan_handle", "size": [0.012, 0.0785016], "pos": [0.1875, 0.0, 0.0725], "quat": [0.64837, 0.0, -0.761325, 0.0], "type": "capsule", "group": "3", "friction": [0.5, 0.005, 0.0001]}
+      ],
+      "sites": [
+        {"name": "ih_pan_bottom", "size": [0.002], "group": "3"}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.094, 0.001], "pos": [0.0, 0.0, 0.006], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.75, 0.58, 0.3, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-0.5 -0.6 1", "dir": "0.276172 0.276172 -0.920575", "diffuse": "0.8 0.8 0.8"}
+    },
+    {
+      "tag": "light",
+      "attrs": {"castshadow": "false", "pos": "0.4 0.3 0.7", "dir": "-0.276172 -0.276172 -0.920575", "diffuse": "0.5 0.5 0.5"}
+    }
+  ],
+  "excludes": [
+    ["exclude_hob_kz_timer_button", "kz_hob", "kz_timer_button"],
+    ["exclude_hob_kz_simmer_button", "kz_hob", "kz_simmer_button"],
+    ["exclude_hob_kz_high_button", "kz_hob", "kz_high_button"],
+    ["exclude_hob_kz_down_button", "kz_hob", "kz_down_button"],
+    ["exclude_hob_kz_up_button", "kz_hob", "kz_up_button"],
+    ["exclude_hob_kz_course_button", "kz_hob", "kz_course_button"],
+    ["exclude_hob_kz_start_button", "kz_hob", "kz_start_button"],
+    ["exclude_hob_cooling_fan", "kz_hob", "kz_cooling_fan"],
+    ["exclude_hob_magnetic_plug", "kz_hob", "kz_magnetic_plug"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "kz_timer_actuator", "joint": "kz_timer_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_simmer_actuator", "joint": "kz_simmer_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_high_actuator", "joint": "kz_high_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_down_actuator", "joint": "kz_down_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_up_actuator", "joint": "kz_up_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_course_actuator", "joint": "kz_course_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_start_actuator", "joint": "kz_start_press", "ctrlrange": "0 0.0006", "forcerange": "0 8", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -1.5"},
+    {"kind": "general", "name": "kz_fan_drive", "joint": "kz_fan_spin", "ctrlrange": "0 260", "forcerange": "-0.5 0.5", "input": "vel", "biastype": "affine", "gainprm": "0.025", "biasprm": "0 0 -0.025"},
+    {"kind": "general", "name": "kz_magnetic_plug_actuator", "joint": "kz_magnetic_breakaway", "ctrlrange": "0 0.04", "forcerange": "-15 15", "input": "pos", "biastype": "affine", "gainprm": "60", "biasprm": "0 -60 -2"}
+  ],
+  "sensors": [
+    {"kind": "touch", "site": "kz_pan_touch_site", "name": "kz_pan_touch"},
+    {"kind": "jointvel", "joint": "kz_fan_spin", "name": "kz_fan_vel"},
+    {"kind": "jointpos", "joint": "kz_magnetic_breakaway", "name": "kz_magnetic_plug_pos"},
+    {"kind": "jointpos", "joint": "kz_timer_press", "name": "kz_timer_pos"},
+    {"kind": "jointpos", "joint": "kz_simmer_press", "name": "kz_simmer_pos"},
+    {"kind": "jointpos", "joint": "kz_high_press", "name": "kz_high_pos"},
+    {"kind": "jointpos", "joint": "kz_down_press", "name": "kz_down_pos"},
+    {"kind": "jointpos", "joint": "kz_up_press", "name": "kz_up_pos"},
+    {"kind": "jointpos", "joint": "kz_course_press", "name": "kz_course_pos"},
+    {"kind": "jointpos", "joint": "kz_start_press", "name": "kz_start_pos"},
+    {"kind": "framepos", "objtype": "site", "objname": "ih_pan_bottom", "reftype": "site", "refname": "ih_zone", "name": "kz_pan_sense"}
+  ]
+}

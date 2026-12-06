@@ -90,7 +90,58 @@ wait in a view.
 
 `SegmentedChoice` is one choice of two to four short options in a form, as a
 pill of native radios. Its `label` names the choice for a screen reader. Use
-`Select` for more options, and `ViewTabs` for the views of a page.
+`Select` for more options, and `ViewTabs` for the views of a page. An option
+with `lang` marks a label in another language, such as `日本語`.
+
+### ChoiceCards
+
+`ChoiceCards` is one choice of two to four options that need more words than
+a segment holds: a name and an optional second line on each card, as native
+radios. Its `label` is the visible name of the choice. Two options sit side
+by side, and more are one column. An option with `name` gives the card
+another name for a screen reader. Use `SegmentedChoice` for short words and
+`Select` for more options. Import it from `@kiji-kinetics/ui/choice-cards`.
+
+### Languages
+
+The Portal speaks English and Japanese
+([Plan 101](../../docs/plan-101-portal-languages.md)). Text that a person reads
+goes into a catalogue beside its component, in both languages:
+
+```tsx
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: { waiting: (count: number) => `${count} waiting` },
+  ja: { waiting: (count) => `${count}件が待っています` },
+});
+
+const messages = useMessages(MESSAGES);
+```
+
+- English is the source; the Japanese object gets its type, so a missing key
+  stops the type check. A value with a number or a name is a function.
+- `useLanguage()` gives the language. Code outside a component reads
+  `portalLanguage()` and `portalLocale()` from `language-state.ts`; pass
+  `portalLocale()` to each `Intl` call that the person reads. The formatters of
+  `formatting.ts` already follow the language.
+- `page-names.ts` names the pages, the sidebar entries, their groups and the
+  surface areas (`workspaceAreaLabel`) in Japanese. A new page needs its
+  Japanese name there.
+- A function or a prop that words text takes a required `language`. A contract
+  file takes it from its caller; it imports no more of `foundation/ui`.
+- A fixed value from the server (a status, a unit, a reason) gets its label
+  from a client catalogue keyed by the value, with the server's label as the
+  fallback.
+- `common-messages.ts` holds the words that several shared parts show:
+  Cancel, Close, Try again, Copy, Unavailable and the states of a task or a
+  step. Use it before you add one of these words to a catalogue.
+- The words of a timeline follow the language: `periodWords` gives "this
+  week" or "今週", a noun that a Japanese sentence follows with "の", and
+  `duration` gives "12 min" or "12分".
+- `LanguageChoice` (`preferences/language-choice.tsx`) is the choice of the
+  account menu.
 
 ### Select
 
@@ -123,6 +174,11 @@ const LOCATIONS = [
   </Select.Root>
 </label>;
 ```
+
+`SelectField` is that label with one `Select` for a fixed list of values:
+`label`, `items`, `value`, `onChange` and an optional `className` for the
+label. Use it for a form field with a dropdown, so that a page does not repeat
+the parts.
 
 - Pass `items` to `Select.Root`. Without it, `Select.Value` shows the raw
   value.
@@ -343,6 +399,9 @@ that the page calculated and reads nothing.
   value; a tile that is too small for its words shows none.
 - `HeatGrid` is a grid of shares, one cell for each row and column, with a
   frame around one cell.
+- `DemandBars` is the pieces sold on some days, with a lighter top for the
+  pieces lost after a sell-out, a mark for the level of each day and a dashed
+  line for a target level. Each bar sits on whole pixels.
 
 Say each fact of a chart in words beside it, at the size of the text. Do not
 add a second chart library; build a new chart in `charts.tsx` on visx.
@@ -716,30 +775,30 @@ at `/chat-preview.html?scenario=drafts&conversation=conv_00000000-0000-0000-0000
 
 ### Kiji mark
 
-`KijiMark` and `KijiIcon` draw the Kiji cat mark as inline SVG: a cat that
-looks at you, with no pudding since Plan 100 (N4). `KijiMark` has a transparent ground and a dark
-cat, so it belongs on a light surface. `KijiIcon` puts the mark on its cream
-tile, so it reads on a light surface and on a dark surface.
+`KijiMark` and `KijiIcon` draw the Kiji mark as inline SVG: the katakana キ
+(ki) of the Kiji logo pack, three shapes with sharp corners that lean to the
+left. The owner chose the キ mark on 2 December 2026 in place of the cat mark,
+and the logo pack replaced its drawing on 3 December 2026. `KijiMark` has a
+transparent ground and takes the colour of the text, so it reads on a light
+surface and on a dark surface. `KijiIcon` puts the white mark on its black
+tile.
 
 ```tsx
 <KijiIcon size={32} label="Kiji" />
-<KijiMark animated className="welcome-mark" />
+<KijiMark className="welcome-mark" />
 ```
 
-- `animated` makes the cat sway and the ears flick, one then the other. The less-motion setting of the device stops the motion.
 - `label` gives the accessible name. Without it, the mark is decoration.
 - `size` sets the width and the height in pixels. Without it, CSS sets them.
 
-`kiji-mark-paths.ts` and `kiji-mark.css` are generated. To change the
-curves, the colours or the motion, edit `scripts/brand/build-kiji-logo.mjs`
-and run it. `docs/brand/kiji-mark` holds the SVG files and the icon pack of the cat alone;
-[the older folder](../../docs/brand/purin-logo/README.md) holds the cat with the pudding.
+`kiji-mark-paths.ts` is generated. To change the shapes, the tiles
+or the colours, edit `scripts/brand/build-kiji-logo.mjs` and run it.
+`docs/brand/kiji-mark` holds the SVG files and the icon pack;
+[the older folder](../../docs/brand/purin-logo/README.md) holds the cat mark.
 
 `PantryMark` is the Portal brand: the sidebar, the sign-in page, the policy
-pages and the avatar of the agent. It shows `KijiMark` on the light theme and
-`KijiIcon` on the dark theme. `tone="mono"` draws the one-colour cat of
-`docs/brand/kiji-mark/kiji-mark-mono.svg` in the text colour; the sidebar
-uses it. A caller's class sets its size; without one, it fills its box.
+pages and the avatar of the agent. It draws `KijiMark` in the text colour. A
+caller's class sets its size; without one, it fills its box.
 
 ### Identity tiles
 
@@ -792,6 +851,15 @@ A `ConnectionDialog` follows its content height through a ResizeObserver
 on the `--motion-smooth` spring, so a change inside any child resizes it.
 A sheet that opens inside another sheet takes its place and grows from its
 size; the outer sheet grows back when the inner one closes.
+
+`changeView(direction, change)` in `view-change.ts` changes one view for
+another with a cross-fade of the browser (a view transition): the old view
+stays on screen while `change` applies, then fades to the new one. During the
+fade the root element has `data-view-change="forward"` or `"back"`. The page
+gives its moving part a `view-transition-name` under that attribute and sets
+the motion of each direction in its own CSS. `change` runs a moment later.
+Reduced motion, a page that draws no frame and a browser without view
+transitions get the change at once.
 
 `GlideHighlight` draws one highlight for a whole menu or list. Render it as the
 first child of the container with a `target` selector, such as

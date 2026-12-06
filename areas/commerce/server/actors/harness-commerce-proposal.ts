@@ -56,6 +56,7 @@ import {
   slackMayApproveAction,
 } from "../action-model";
 import { isEngineAction } from "../engine-action";
+import { readMenuPriceItem } from "../menu-price-action";
 import type {
   ChangeMenuPriceAction,
   CommerceActionError,
@@ -80,6 +81,10 @@ import {
   CAFE_STOREFRONT_ID,
   planCafeMenu,
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
+import {
+  invalidOptionStock,
+  priceChangeText,
+} from "@kiji-kinetics/area-cafe-contract/server/menu-options";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
@@ -675,6 +680,12 @@ export async function proposeCafeMenuPublicationForHarness(
     throw new MenuDraftRequestError(
       `The café cannot sell these items now, because each one needs a listed offer and a stock plan: ${plan.items.join(", ")}. Tell the person, or remove them from the draft.`,
     );
+  // Plan 108 phase 3: the publication would write nothing, so say it now.
+  const invalidStock = invalidOptionStock(plan.groupWrites, stock.value);
+  if (invalidStock.length > 0)
+    throw new MenuDraftRequestError(
+      `The stock change of these options names a stock item that is gone or that uses another unit: ${invalidStock.join(", ")}. Read the stock items with menu_draft_read (stockItems true) and correct each one with set_option_stock.`,
+    );
   const action: PublishCafeMenuAction = {
     kind: "publish_cafe_menu",
     documentRevision: request.documentRevision,
@@ -686,8 +697,10 @@ export async function proposeCafeMenuPublicationForHarness(
     })),
     addedEntryIds: plan.addedEntryIds,
     removedNames: plan.removedNames,
+    groupWrites: plan.groupWrites,
+    priceChanges: plan.priceChanges,
   };
-  return recordCommerceProposal(input, origin, {
+  const recorded = await recordCommerceProposal(input, origin, {
     organisation,
     request: action,
     integrationAccountId: commerceAuthority.integrationAccountId,
@@ -697,6 +710,10 @@ export async function proposeCafeMenuPublicationForHarness(
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildCafeMenuActionDraft(action),
   });
+  // Plan 108 D3: the agent names each option price change to the person.
+  return plan.priceChanges.length === 0
+    ? recorded
+    : { ...recorded, optionPriceChanges: plan.priceChanges.map(priceChangeText) };
 }
 
 /**
@@ -718,48 +735,19 @@ export async function proposeMenuPriceForHarness(
     client,
   } = await openMerchantProposal(input, "menu price proposal");
   await requireSessionExecution(input.execution, input.lease);
-  const [stock, draft] = await Promise.all([
-    client.readStockSnapshot(merchantId),
+  const [item, draft] = await Promise.all([
+    readMenuPriceItem(client, merchantId, request.itemId),
     organisation.readMenuDraft({ organisationId }),
   ]);
   await requireSessionExecution(input.execution, input.lease);
-  if (!stock.ok) throw new Error("menu price stock read failed");
-  const menu = stock.value.foodService.resources.menus.find(
-    (candidate) =>
-      candidate.menuId === CAFE_MENU_ID &&
-      candidate.lifecycle.state === "published",
-  );
-  const entry = menu?.entries.find(
-    (candidate) =>
-      candidate.menuEntryId === request.itemId &&
-      candidate.lifecycle === "active",
-  );
-  if (entry === undefined)
-    throw new MenuBoardRequestError(
-      "That item is not on the published menu. Read the boards again with menu_board_read and use an itemId from its items.",
-    );
-  const offer = stock.value.commerce.resources.offers.find(
-    (candidate) => candidate.id === entry.offerId,
-  );
-  if (offer === undefined || offer.lifecycle.state !== "listed")
-    throw new MenuBoardRequestError(
-      "That item has no listed price now, so its price cannot change here.",
-    );
-  const before = {
-    price: offer.price,
-    compareAtPrice:
-      offer.compareAtPrice !== null &&
-      offer.compareAtPrice.amountMinor > offer.price.amountMinor
-        ? offer.compareAtPrice
-        : null,
-  };
+  const { before } = item;
   const wasPrice = before.compareAtPrice ?? before.price;
   if (request.deal && request.priceMinor >= wasPrice.amountMinor)
     throw new MenuBoardRequestError(
       `A deal price must be lower than ${wasPrice.amountMinor} ${wasPrice.currency} minor units, the price that the board shows as the earlier price.`,
     );
   const after = {
-    price: { amountMinor: request.priceMinor, currency: offer.price.currency },
+    price: { amountMinor: request.priceMinor, currency: before.price.currency },
     compareAtPrice: request.deal ? wasPrice : null,
   };
   if (
@@ -772,22 +760,16 @@ export async function proposeMenuPriceForHarness(
     );
   const itemName =
     (draft.ok
-      ? draft.value.draft.items.find((item) => item.id === entry.menuEntryId)
+      ? draft.value.draft.items.find((entry) => entry.id === item.menuEntryId)
           ?.displayName
       : undefined) ??
-    stock.value.commerce.resources.products.find(
-      (product) =>
-        product.id ===
-        stock.value.commerce.resources.variants.find(
-          (variant) => variant.id === offer.variantId,
-        )?.productId,
-    )?.title ??
-    entry.menuEntryId;
+    item.productTitle ??
+    item.menuEntryId;
   const action: ChangeMenuPriceAction = {
     kind: "change_menu_price",
-    offerId: offer.id,
-    expectedOfferRevision: offer.revision,
-    menuEntryId: entry.menuEntryId,
+    offerId: item.offerId,
+    expectedOfferRevision: item.offerRevision,
+    menuEntryId: item.menuEntryId,
     itemName: itemName.slice(0, 280),
     before,
     after,
@@ -798,7 +780,7 @@ export async function proposeMenuPriceForHarness(
     integrationAccountId: commerceAuthority.integrationAccountId,
     commerceAuthority,
     provenance: null,
-    resourceId: offer.id,
+    resourceId: item.offerId,
     changeFacts: { title: null, fromPriceMinor: null, allowedRange: null },
     buildDraft: () => buildMenuPriceActionDraft(action),
   });

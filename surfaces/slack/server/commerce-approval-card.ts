@@ -138,7 +138,12 @@ export function commerceChangeSummary(
         siteOriginsText(change),
       );
     case "publish_cafe_menu":
-      return summaryText(`Publish the menu "${change.menu.name}"`, null);
+      return summaryText(
+        `Publish the menu "${change.menu.name}"`,
+        change.priceChanges.length === 0
+          ? null
+          : change.priceChanges.map(optionPriceText).join(" · "),
+      );
     case "change_menu_price":
       return summaryText(
         menuPriceChangeKind(change) === "deal"
@@ -190,6 +195,20 @@ function menuPriceText(side: MenuPriceSide): string {
   return side.compareAtPrice === null
     ? price
     : `${price} (was ${formatMoney(side.compareAtPrice.amountMinor, side.compareAtPrice.currency)})`;
+}
+
+/** Plan 108: "Oat milk: 100 JPY → 120 JPY", or "Soy milk: 80 JPY (new)". */
+function optionPriceText(
+  change: Readonly<{
+    option: string;
+    before: Readonly<{ amountMinor: number; currency: string }> | null;
+    after: Readonly<{ amountMinor: number; currency: string }>;
+  }>,
+): string {
+  const after = formatMoney(change.after.amountMinor, change.after.currency);
+  return change.before === null
+    ? `${change.option}: ${after} (new)`
+    : `${change.option}: ${formatMoney(change.before.amountMinor, change.before.currency)} → ${after}`;
 }
 
 function formatMoney(minor: number, currency: string): string {

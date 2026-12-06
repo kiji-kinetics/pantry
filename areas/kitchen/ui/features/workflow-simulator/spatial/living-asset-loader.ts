@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { clone as cloneSkinnedObject } from "three/addons/utils/SkeletonUtils.js";
-import { loadVisual, preloadVisual } from "./physics-asset-loader";
+import { loadVisual, preloadVisual } from "../../scene/asset-loader";
 import humanPatissierUrl from "../../../../../../assets/bakery-living/human-patissier.glb?url";
 import botanicalPlantersUrl from "../../../../../../assets/bakery-living/botanical-planters.glb?url";
 

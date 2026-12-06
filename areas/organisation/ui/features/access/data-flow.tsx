@@ -17,6 +17,10 @@ import type {
   AccessControlSubjectView,
   AccessControlView,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { ACCESS_MESSAGES, accessMessages } from "./access-messages";
 import "./data-flow.css";
 
 export type DataFlowCheck =
@@ -38,15 +42,11 @@ export type DataFlowCheck =
 
 type DataFlowCheckKind = DataFlowCheck["kind"];
 
-const CHECK_KINDS: ReadonlyArray<{ value: DataFlowCheckKind; label: string }> =
-  [
-    {
-      value: "conversation_delivery",
-      label: "Deliver to a conversation or workflow",
-    },
-    { value: "tool_effect", label: "Use for a tool effect" },
-    { value: "context_read", label: "Read into a Case" },
-  ];
+const CHECK_KINDS: readonly DataFlowCheckKind[] = [
+  "conversation_delivery",
+  "tool_effect",
+  "context_read",
+];
 
 export function SourcePolicyListView(
   props: Readonly<{
@@ -59,17 +59,18 @@ export function SourcePolicyListView(
     loadingMore: boolean;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES).flow;
   return (
     <section
       className="access35-section"
       aria-labelledby="access35-sources-title"
     >
-      <h2 id="access35-sources-title">Can this data be shared?</h2>
+      <h2 id="access35-sources-title">{messages.canShare}</h2>
       {props.view.sourceFlowPolicies.items.length === 0 ? (
         <div className="access35-empty">
-          <h3>No protected sources yet</h3>
+          <h3>{messages.noSources}</h3>
           <Link className="access35-empty-action" to={props.accessPath}>
-            Go to Access
+            {messages.goToAccess}
           </Link>
         </div>
       ) : (
@@ -91,7 +92,7 @@ export function SourcePolicyListView(
           disabled={props.loadingMore}
           onClick={props.loadMore}
         >
-          {props.loadingMore ? "Loading more sources…" : "Load more sources"}
+          {props.loadingMore ? messages.loadingMore : messages.loadMore}
         </button>
       )}
     </section>
@@ -111,6 +112,13 @@ export function DestinationCheckDialog(
     submit: (check: DataFlowCheck) => void;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.flow;
+  const common = useMessages(COMMON_MESSAGES);
+  const checkKinds = CHECK_KINDS.map((value) => ({
+    value,
+    label: words.kinds[value],
+  }));
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [checkKind, setCheckKind] = React.useState<DataFlowCheckKind>(
     "conversation_delivery",
@@ -137,20 +145,17 @@ export function DestinationCheckDialog(
       >
         <DialogHeading
           id="access35-data-flow-dialog-title"
-          title="Check destination"
+          title={messages.checkDestination}
           close={props.close}
         />
-        <p>
-          Evaluate these protected sources against one exact current
-          destination, effect, or Case.
-        </p>
+        <p>{words.evaluate}</p>
         <ul className="access35-selected-sources">
           {props.sources.map(renderSelectedSource)}
         </ul>
-        <label htmlFor="access35-check-kind">Question</label>
+        <label htmlFor="access35-check-kind">{words.question}</label>
         <Select.Root
           required
-          items={CHECK_KINDS}
+          items={checkKinds}
           value={checkKind}
           onValueChange={changeCheckKind.bind(null, setCheckKind, setTargetRef)}
         >
@@ -158,7 +163,7 @@ export function DestinationCheckDialog(
             <Select.Value />
           </Select.Trigger>
           <Select.Popup>
-            {CHECK_KINDS.map((item) => (
+            {checkKinds.map((item) => (
               <Select.Item
                 key={item.value}
                 value={item.value}
@@ -171,7 +176,7 @@ export function DestinationCheckDialog(
             ))}
           </Select.Popup>
         </Select.Root>
-        <label htmlFor="access35-authority">Who is using this data?</label>
+        <label htmlFor="access35-authority">{words.whoUses}</label>
         <Select.Root
           required
           items={props.authorities.map(optionItem)}
@@ -179,7 +184,7 @@ export function DestinationCheckDialog(
           onValueChange={(value) => setAuthorityRef(value ?? "")}
         >
           <Select.Trigger id="access35-authority">
-            <Select.Value placeholder="Select a subject" />
+            <Select.Value placeholder={words.selectSubject} />
           </Select.Trigger>
           <Select.Popup>{props.authorities.map(renderOption)}</Select.Popup>
         </Select.Root>
@@ -193,10 +198,10 @@ export function DestinationCheckDialog(
         />
         <div className="access35-dialog-actions">
           <button type="button" className="secondary" onClick={props.close}>
-            Cancel
+            {common.cancel}
           </button>
           <button type="submit" disabled={props.busy}>
-            {props.busy ? "Checking data flow…" : "Check data flow"}
+            {props.busy ? words.checking : words.check}
           </button>
         </div>
       </form>
@@ -214,11 +219,13 @@ function DataFlowTargetField(
     change: React.Dispatch<React.SetStateAction<string>>;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.flow;
   switch (props.checkKind) {
     case "conversation_delivery":
       return (
         <>
-          <label htmlFor="access35-check-target">Destination</label>
+          <label htmlFor="access35-check-target">{words.destination}</label>
           <Select.Root
             required
             items={props.destinations.map(optionItem)}
@@ -226,7 +233,7 @@ function DataFlowTargetField(
             onValueChange={(value) => props.change(value ?? "")}
           >
             <Select.Trigger id="access35-check-target">
-              <Select.Value placeholder="Select a conversation or workflow" />
+              <Select.Value placeholder={words.selectDestination} />
             </Select.Trigger>
             <Select.Popup>
               {props.destinations.map(renderOption)}
@@ -237,7 +244,7 @@ function DataFlowTargetField(
     case "tool_effect":
       return (
         <>
-          <label htmlFor="access35-check-target">Tool effect</label>
+          <label htmlFor="access35-check-target">{words.toolEffect}</label>
           <Select.Root
             required
             items={props.targetGrants.map(targetGrantItem)}
@@ -245,7 +252,7 @@ function DataFlowTargetField(
             onValueChange={(value) => props.change(value ?? "")}
           >
             <Select.Trigger id="access35-check-target">
-              <Select.Value placeholder="Select a capability and exact target" />
+              <Select.Value placeholder={words.selectTarget} />
             </Select.Trigger>
             <Select.Popup>
               {props.targetGrants.map(renderTargetGrantOption)}
@@ -256,7 +263,7 @@ function DataFlowTargetField(
     case "context_read":
       return (
         <>
-          <label htmlFor="access35-check-target">Case</label>
+          <label htmlFor="access35-check-target">{messages.case}</label>
           <Select.Root
             required
             items={props.cases.map(optionItem)}
@@ -264,7 +271,7 @@ function DataFlowTargetField(
             onValueChange={(value) => props.change(value ?? "")}
           >
             <Select.Trigger id="access35-check-target">
-              <Select.Value placeholder="Select a current Case" />
+              <Select.Value placeholder={messages.selectCurrentCase} />
             </Select.Trigger>
             <Select.Popup>{props.cases.map(renderOption)}</Select.Popup>
           </Select.Root>
@@ -284,12 +291,17 @@ function renderSource(
   check: (source: AccessControlSourcePolicyView) => void,
   source: AccessControlSourcePolicyView,
 ): React.ReactNode {
+  const messages = accessMessages();
+  const words = messages.flow;
   const readers =
     source.readers.length === 0
-      ? "No readers"
-      : `Readers: ${source.readers.map(subjectLabel).join(", ")}`;
+      ? words.noReaders
+      : words.readers(
+          source.readers.map(subjectLabel).join(messages.listSeparator),
+        );
   const meta = [source.owner.label, source.capability.label, readers];
-  if (source.availability.kind !== "available") meta.push("Unavailable");
+  if (source.availability.kind !== "available")
+    meta.push(COMMON_MESSAGES[portalLanguage()].unavailable);
   return (
     <li className="access35-action-row" key={source.sourceRefId}>
       <div className="access35-action-text">
@@ -302,16 +314,16 @@ function renderSource(
             type="checkbox"
             checked={selected.has(source.sourceRefId)}
             onChange={toggle.bind(null, source)}
-            aria-label={`Include ${source.resourceLabel}`}
+            aria-label={words.includeSource(source.resourceLabel)}
           />
-          <span aria-hidden="true">Include</span>
+          <span aria-hidden="true">{words.include}</span>
         </label>
         <button
           type="button"
           className="secondary"
           onClick={check.bind(null, source)}
         >
-          Check destination
+          {messages.checkDestination}
         </button>
       </div>
     </li>

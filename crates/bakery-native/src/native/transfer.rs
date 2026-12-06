@@ -320,10 +320,6 @@ impl Engine {
         self.model.forward(&mut self.live);
     }
 
-    pub fn tray_parked(&self) -> bool {
-        self.parked
-    }
-
     /// The reference body's pose and spatial velocity, in a persistent cell.
     pub fn reference(&self) -> Option<([f64; 7], [f64; 6])> {
         let body = self.reference?;
@@ -554,7 +550,15 @@ impl Engine {
                 .unwrap(),
             mass: self.model.body_mass()[self.tray],
         });
-        servo::command(&self.model, &mut self.live, &self.arm, angles, payload);
+        servo::command(
+            &self.model,
+            &mut self.live,
+            &self.arm,
+            &servo::GAINS,
+            angles,
+            None,
+            payload,
+        );
         self.live.ctrl_mut()[self.clamp_actuator] = jaw;
         self.model.step(&mut self.live, &mut self.stages);
         if self.parked {

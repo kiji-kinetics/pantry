@@ -18,7 +18,7 @@ createRoot(root).render(
     <section className="portal-band commerce-action-status">
       <div className="action-status-heading">
         <div>
-          <h2>{commerceActionTitle("commerce.menu.publish")}</h2>
+          <h2>{commerceActionTitle("commerce.menu.publish", "en")}</h2>
         </div>
         <span className="action-state action-state-proposed">
           Waiting for approval
@@ -52,6 +52,15 @@ createRoot(root).render(
           ],
           addedEntryIds: ["item_ginger"],
           removedNames: ["Sesame cookie"],
+          changedOptionGroups: ["Milk"],
+          priceChanges: [
+            {
+              group: "Milk",
+              option: "Oat milk",
+              before: { amountMinor: 100, currency: "JPY" },
+              after: { amountMinor: 120, currency: "JPY" },
+            },
+          ],
         }}
       />
     </section>
@@ -64,7 +73,7 @@ createRoot(root).render(
     >
       <div className="action-status-heading">
         <div>
-          <h2>{commerceActionTitle("commerce.menu.change_price")}</h2>
+          <h2>{commerceActionTitle("commerce.menu.change_price", "en")}</h2>
         </div>
         <span className="action-state action-state-proposed">
           Waiting for approval

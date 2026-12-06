@@ -1,4 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 export type FloorMaterialId =
   | "herringbone-oak"
@@ -347,4 +348,116 @@ export function subscribeStoreInteriorDesign(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+type InteriorText = Readonly<{ label: string; detail: string }>;
+
+/** The Japanese name and note of each interior choice and theme (Plan 101). */
+const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
+  "herringbone-oak": {
+    label: "ホワイトオークのヘリンボーン",
+    detail: "ホールは温かみのあるパーケット、洗い場はタイル",
+  },
+  "terrazzo-stone": {
+    label: "東京の職人テラゾー",
+    detail: "大理石の粒を混ぜた、温かいアラバスター色の研ぎ出し",
+  },
+  "limestone-checker": {
+    label: "パリの石灰岩とカボション",
+    detail: "クリーム色の石のタイルに、炭色のカボション",
+  },
+  "quarry-terracotta": {
+    label: "ブーランジェリーのテラコッタ",
+    detail: "滑りにくい目地の、温かい粘土の床タイル",
+  },
+  "smoked-cedar": {
+    label: "燻した杉の幅広板",
+    detail: "深く焼いた日本の杉の板",
+  },
+  "limewash-hinoki": {
+    label: "石灰塗りとヒノキの腰壁",
+    detail: "温かい塗り壁と、縦溝のヒノキの腰壁",
+  },
+  "parisian-boiserie": {
+    label: "パリのアイボリーの羽目板",
+    detail: "パティスリーの装飾壁と、真鍮の見切り",
+  },
+  "board-concrete": {
+    label: "コンクリートとオーク",
+    detail: "打ち放しの壁と柱に、オークの吸音ルーバー",
+  },
+  "juraku-lattice": {
+    label: "京都の聚楽壁と杉の格子",
+    detail: "砂の質感の土壁と、縦の杉格子",
+  },
+  "blackened-steel": {
+    label: "黒皮鉄と真鍮",
+    detail: "濃いブロンズの店頭サッシと、真鍮の取っ手",
+  },
+  "aged-brass": {
+    label: "古色の真鍮",
+    detail: "磨いた真鍮の枠、ショーケースの縁、金物",
+  },
+  "natural-oak": {
+    label: "ヒノキとステンレス",
+    detail: "木の店頭サッシと、つや消しステンレスの金物",
+  },
+  "brass-pendants": {
+    label: "ガラスと真鍮のペンダント",
+    detail: "カウンターと作業台の上の、リブ入りガラスのペンダント",
+  },
+  "atelier-track": {
+    label: "ライン照明とスポット",
+    detail: "吊り下げのレールに、3000K の温かいスポット",
+  },
+  "washi-lanterns": {
+    label: "和紙のランタン",
+    detail: "木の輪のついた、やわらかい和紙の照明",
+  },
+  "smart-cutaway": {
+    label: "ドールハウス風の断面",
+    detail: "奥と仕切りの壁は高く、店頭は低く、見回しやすい表示",
+  },
+  cutaway: {
+    label: "1.15 m の低い断面",
+    detail: "腰の高さの壁で、360°見渡せます",
+  },
+  full: {
+    label: "天井まで 2.7 m",
+    detail: "天井の照明まで含めた、全体の囲い",
+  },
+  "kuramae-artisan": {
+    label: "蔵前の職人パティスリー",
+    detail: "オークのヘリンボーン、石灰塗りとヒノキの腰壁、黒皮鉄",
+  },
+  "noix-parisien": {
+    label: "パリのパティスリー · Noix",
+    detail: "石灰岩のカボション、アイボリーの羽目板、古色の真鍮と大理石",
+  },
+  "kiyosumi-minimal": {
+    label: "清澄のロースタリーとコンクリート",
+    detail: "テラゾー、打ち放しコンクリート、ライン照明",
+  },
+  "kyoto-machiya": {
+    label: "京町家の木と漆喰",
+    detail: "燻した杉の床、聚楽壁、杉格子と和紙の照明",
+  },
+} satisfies Record<
+  | FloorMaterialId
+  | WallMaterialId
+  | FixtureFinishId
+  | LightingStyleId
+  | WallHeightMode
+  | StoreInteriorPresetId,
+  InteriorText
+>;
+
+/** The name and note of an interior choice or theme in the Portal's language. */
+export function interiorText(
+  choice: Readonly<{ id: string } & InteriorText>,
+): InteriorText {
+  return (
+    (portalLanguage() === "ja" ? JAPANESE_INTERIOR[choice.id] : undefined) ??
+    choice
+  );
 }

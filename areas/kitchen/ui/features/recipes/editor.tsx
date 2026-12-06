@@ -14,7 +14,11 @@ import {
   controlRead,
   ControlApiError,
 } from "@kiji-kinetics/control/portal/control-client";
+import type { Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { Select } from "@kiji-kinetics/ui/select";
+import { COST_UNIT_NAMES } from "../costs/costs-messages";
+import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
 import {
   recipesPath,
   recipeError,
@@ -39,6 +43,7 @@ type Operation =
   | { kind: "failed"; message: string }
   | { kind: "saved"; recipeId: string; message: string };
 type Props = Readonly<{
+  language: Language;
   organisationId: string;
   collection: RecipeCollection;
   source: RecipeRevision | null;
@@ -56,6 +61,12 @@ export class RecipeEditor extends React.Component<Props, State> {
   };
   hasUnsavedChanges(): boolean {
     return this.state.dirty;
+  }
+  private get text(): RecipesText["editor"] {
+    return RECIPES_MESSAGES[this.props.language].editor;
+  }
+  private unitName(unit: RecipeItem["baseUnit"]): string {
+    return COST_UNIT_NAMES[this.props.language][unit];
   }
   private readonly recipeId =
     this.props.source?.recipeId ?? `recipe_${crypto.randomUUID()}`;
@@ -137,7 +148,7 @@ export class RecipeEditor extends React.Component<Props, State> {
       });
   }
   private cancel(): void {
-    if (!this.state.dirty || window.confirm("Discard unsaved recipe changes?"))
+    if (!this.state.dirty || window.confirm(this.text.discard))
       this.props.cancel();
   }
   private async save(event: React.FormEvent): Promise<void> {
@@ -149,7 +160,12 @@ export class RecipeEditor extends React.Component<Props, State> {
         this.state.operation.kind === "uncertain"
           ? this.state.operation.submission
           : {
-              body: writeRecipe(this.props, this.recipeId, this.state.draft),
+              body: writeRecipe(
+                this.props,
+                this.recipeId,
+                this.state.draft,
+                this.text.chooseActive,
+              ),
               key: crypto.randomUUID(),
             };
     } catch (error) {
@@ -180,8 +196,7 @@ export class RecipeEditor extends React.Component<Props, State> {
         this.setState({
           operation: {
             kind: "failed",
-            message:
-              "The recipe could not be saved. Return to the library and refresh before you retry. Your changes remain here.",
+            message: this.text.refused,
           },
         });
       } else
@@ -189,8 +204,7 @@ export class RecipeEditor extends React.Component<Props, State> {
           operation: {
             kind: "uncertain",
             submission,
-            message:
-              "The save result is unknown. Retry the same save to check its result.",
+            message: this.text.unknown,
           },
         });
       return;
@@ -200,7 +214,7 @@ export class RecipeEditor extends React.Component<Props, State> {
       operation: {
         kind: "saved",
         recipeId: this.recipeId,
-        message: "Recipe saved. Refresh the library to see it.",
+        message: this.text.savedRefresh,
       },
     });
     await this.refresh();
@@ -216,7 +230,7 @@ export class RecipeEditor extends React.Component<Props, State> {
         operation: {
           kind: "saved",
           recipeId: this.recipeId,
-          message: `Recipe saved. ${recipeError(error)}`,
+          message: this.text.savedWith(recipeError(error)),
         },
       });
     }
@@ -228,15 +242,16 @@ export class RecipeEditor extends React.Component<Props, State> {
     const item = this.props.collection.items.find(
       itemWithId.bind(null, ingredient.itemId),
     );
+    const text = this.text;
     return (
       <div className="recipe-ingredient" key={ingredient.key}>
         <label>
-          Ingredient {index + 1}
+          {text.ingredientNumber(index + 1)}
           <Select.Root
             required
             items={[
-              { value: "", label: "Choose an ingredient" },
-              ...this.props.collection.items.map(recipeItem),
+              { value: "", label: text.chooseIngredient },
+              ...this.props.collection.items.map(this.itemChoice.bind(this)),
             ]}
             value={ingredient.itemId}
             onValueChange={this.ingredientValue.bind(
@@ -249,13 +264,15 @@ export class RecipeEditor extends React.Component<Props, State> {
               <Select.Value />
             </Select.Trigger>
             <Select.Popup>
-              <Select.Item value="">Choose an ingredient</Select.Item>
-              {this.props.collection.items.map(itemOption)}
+              <Select.Item value="">{text.chooseIngredient}</Select.Item>
+              {this.props.collection.items.map(this.itemOption.bind(this))}
             </Select.Popup>
           </Select.Root>
         </label>
         <label>
-          Quantity ({item?.baseUnit ?? "select ingredient"})
+          {text.quantityOf(
+            item === undefined ? null : this.unitName(item.baseUnit),
+          )}
           <input
             required
             inputMode="decimal"
@@ -265,16 +282,45 @@ export class RecipeEditor extends React.Component<Props, State> {
         </label>
         <button
           type="button"
-          aria-label={`Remove ingredient ${index + 1}`}
+          aria-label={text.removeNumber(index + 1)}
           onClick={this.remove.bind(this, ingredient.key)}
         >
-          Remove
+          {text.remove}
         </button>
       </div>
     );
   }
+  /** An inventory item as a choice: its name, its unit, and if it is inactive. */
+  private itemChoice(item: RecipeItem): { value: string; label: string } {
+    return {
+      value: item.id,
+      label: this.text.item(
+        item.name,
+        this.unitName(item.baseUnit),
+        item.lifecycle === "active",
+      ),
+    };
+  }
+  private itemOption(item: RecipeItem): React.ReactNode {
+    const choice = this.itemChoice(item);
+    return (
+      <Select.Item
+        key={choice.value}
+        value={choice.value}
+        disabled={item.lifecycle !== "active"}
+      >
+        {choice.label}
+      </Select.Item>
+    );
+  }
   render(): React.ReactNode {
     const { draft, operation } = this.state;
+    const messages = RECIPES_MESSAGES[this.props.language];
+    const text = messages.editor;
+    const outputKinds = [
+      { value: "immediate", label: messages.madeToOrder },
+      { value: "stocked", label: text.addStock },
+    ];
     const locked =
       operation.kind === "saving" ||
       operation.kind === "uncertain" ||
@@ -286,25 +332,19 @@ export class RecipeEditor extends React.Component<Props, State> {
           )
         : undefined;
     return (
-      <section
-        className="recipes-page recipe-editor"
-        aria-label="Recipe editor"
-      >
+      <section className="recipes-page recipe-editor" aria-label={text.label}>
         <header>
           <h2>
             {this.props.source === null
-              ? "Create recipe"
-              : `Edit ${this.props.source.name}`}
+              ? messages.create
+              : text.editName(this.props.source.name)}
           </h2>
-          <p>
-            Save a new revision. Existing menus and production requests keep
-            their selected revision.
-          </p>
+          <p>{text.intro}</p>
         </header>
         <form onSubmit={this.save.bind(this)}>
           <fieldset disabled={locked}>
             <label>
-              Recipe name
+              {text.name}
               <input
                 autoFocus
                 required
@@ -313,11 +353,11 @@ export class RecipeEditor extends React.Component<Props, State> {
                 onChange={this.name.bind(this)}
               />
             </label>
-            <h3>Output</h3>
+            <h3>{text.output}</h3>
             <label>
-              Output type
+              {text.outputType}
               <Select.Root
-                items={OUTPUT_KINDS}
+                items={outputKinds}
                 value={draft.output.kind}
                 onValueChange={this.outputKind.bind(this)}
               >
@@ -325,7 +365,7 @@ export class RecipeEditor extends React.Component<Props, State> {
                   <Select.Value />
                 </Select.Trigger>
                 <Select.Popup>
-                  {OUTPUT_KINDS.map((kind) => (
+                  {outputKinds.map((kind) => (
                     <Select.Item key={kind.value} value={kind.value}>
                       {kind.label}
                     </Select.Item>
@@ -336,12 +376,14 @@ export class RecipeEditor extends React.Component<Props, State> {
             {draft.output.kind === "stocked" && (
               <div className="recipe-output">
                 <label>
-                  Output inventory item
+                  {text.outputItem}
                   <Select.Root
                     required
                     items={[
-                      { value: "", label: "Choose an item" },
-                      ...this.props.collection.items.map(recipeItem),
+                      { value: "", label: text.chooseItem },
+                      ...this.props.collection.items.map(
+                        this.itemChoice.bind(this),
+                      ),
                     ]}
                     value={draft.output.itemId}
                     onValueChange={this.outputValue.bind(this, "itemId")}
@@ -350,13 +392,19 @@ export class RecipeEditor extends React.Component<Props, State> {
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Popup>
-                      <Select.Item value="">Choose an item</Select.Item>
-                      {this.props.collection.items.map(itemOption)}
+                      <Select.Item value="">{text.chooseItem}</Select.Item>
+                      {this.props.collection.items.map(
+                        this.itemOption.bind(this),
+                      )}
                     </Select.Popup>
                   </Select.Root>
                 </label>
                 <label>
-                  Batch yield ({outputItem?.baseUnit ?? "select item"})
+                  {text.batchYield(
+                    outputItem === undefined
+                      ? null
+                      : this.unitName(outputItem.baseUnit),
+                  )}
                   <input
                     required
                     inputMode="decimal"
@@ -366,14 +414,11 @@ export class RecipeEditor extends React.Component<Props, State> {
                 </label>
               </div>
             )}
-            <h3>Ingredients per batch</h3>
-            <p>
-              Use each inventory item's base unit. Each ingredient can appear
-              once.
-            </p>
+            <h3>{text.perBatch}</h3>
+            <p>{text.baseUnit}</p>
             {draft.ingredients.map(this.ingredientRow.bind(this))}
             <button type="button" onClick={this.add.bind(this)}>
-              Add ingredient
+              {text.add}
             </button>
           </fieldset>
           {operation.kind !== "idle" && operation.kind !== "saving" && (
@@ -389,11 +434,11 @@ export class RecipeEditor extends React.Component<Props, State> {
               }
               onClick={this.cancel.bind(this)}
             >
-              Cancel
+              {COMMON_MESSAGES[this.props.language].cancel}
             </button>
             {operation.kind === "saved" ? (
               <button type="button" onClick={this.refresh.bind(this)}>
-                Refresh library
+                {text.refresh}
               </button>
             ) : (
               <button
@@ -402,10 +447,10 @@ export class RecipeEditor extends React.Component<Props, State> {
                 disabled={operation.kind === "saving"}
               >
                 {operation.kind === "saving"
-                  ? "Saving…"
+                  ? text.saving
                   : operation.kind === "uncertain"
-                    ? "Retry save"
-                    : "Save recipe"}
+                    ? text.retry
+                    : text.save}
               </button>
             )}
           </footer>
@@ -447,28 +492,6 @@ function recipeDraft(source: RecipeRevision | null): Draft {
 function itemWithId(id: string, item: RecipeItem): boolean {
   return item.id === id;
 }
-const OUTPUT_KINDS = [
-  { value: "immediate", label: "Made to order" },
-  { value: "stocked", label: "Add finished stock" },
-];
-function recipeItem(item: RecipeItem): { value: string; label: string } {
-  return {
-    value: item.id,
-    label: `${item.name} · ${item.baseUnit}${item.lifecycle === "active" ? "" : " (inactive)"}`,
-  };
-}
-function itemOption(item: RecipeItem): React.ReactNode {
-  return (
-    <Select.Item
-      key={item.id}
-      value={item.id}
-      disabled={item.lifecycle !== "active"}
-    >
-      {item.name} · {item.baseUnit}
-      {item.lifecycle === "active" ? "" : " (inactive)"}
-    </Select.Item>
-  );
-}
 function otherIngredient(key: string, ingredient: Ingredient): boolean {
   return ingredient.key !== key;
 }
@@ -485,17 +508,22 @@ function changeIngredient(
     amount: field === "amount" ? value : ingredient.amount,
   };
 }
-function requireItem(items: RecipeCollection["items"], id: string): RecipeItem {
+function requireItem(
+  items: RecipeCollection["items"],
+  id: string,
+  chooseActive: string,
+): RecipeItem {
   const item = items.find(itemWithId.bind(null, id));
   if (item === undefined || item.lifecycle !== "active")
-    throw new Error("Choose an active inventory item.");
+    throw new Error(chooseActive);
   return item;
 }
 function ingredientInput(
   items: RecipeCollection["items"],
+  chooseActive: string,
   ingredient: Ingredient,
 ): RecipeRevision["inputs"][number] {
-  const item = requireItem(items, ingredient.itemId);
+  const item = requireItem(items, ingredient.itemId, chooseActive);
   return {
     inventoryItemId: item.id,
     quantity: parseInventoryQuantityText(ingredient.amount, item.baseUnit),
@@ -505,10 +533,15 @@ function writeRecipe(
   props: Props,
   recipeId: string,
   draft: Draft,
+  chooseActive: string,
 ): RecipeWrite {
   let output: RecipeRevision["output"] = { kind: "immediate" };
   if (draft.output.kind === "stocked") {
-    const item = requireItem(props.collection.items, draft.output.itemId);
+    const item = requireItem(
+      props.collection.items,
+      draft.output.itemId,
+      chooseActive,
+    );
     output = {
       kind: "stocked",
       inventoryItemId: item.id,
@@ -522,7 +555,7 @@ function writeRecipe(
     recipeId,
     name: draft.name.trim(),
     inputs: draft.ingredients.map(
-      ingredientInput.bind(null, props.collection.items),
+      ingredientInput.bind(null, props.collection.items, chooseActive),
     ),
     output,
   };

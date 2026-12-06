@@ -94,6 +94,7 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/stock-action-execution";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import { executeCafeMenuPublication } from "@kiji-kinetics/area-cafe-contract/server/menu-publication-executor";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -1654,17 +1655,21 @@ async function publishApprovedCafeMenu(
   const merchantId = merchantBinding.value.merchantId;
   const stock = await client.readStockSnapshot(merchantId);
   if (!stock.ok) return { ok: true, value: { kind: "indeterminate" } };
-  const published = await client.publishMenu({
+  // Plan 108: the signed option groups first, then the menu that pins them.
+  const published = await executeCafeMenuPublication(client, {
     merchantId,
-    expectedMerchantRevision: stock.value.commerce.merchantRevision,
+    stock: stock.value,
     idempotencyKey: input.action.idempotencyKey,
+    groupWrites: input.path.groupWrites,
     menu: input.path.menu,
-    ...(input.path.expectedMenuRevision === null
-      ? {}
-      : { expectedMenuRevision: input.path.expectedMenuRevision }),
+    expectedMenuRevision: input.path.expectedMenuRevision ?? undefined,
   });
-  if (!published.ok) return { ok: true, value: { kind: "indeterminate" } };
-  if (published.value.outcome === "rejected")
+  if (published.kind === "unavailable")
+    return { ok: true, value: { kind: "indeterminate" } };
+  if (
+    published.kind === "rejected" ||
+    published.kind === "option_stock_invalid"
+  )
     return { ok: true, value: { kind: "absent" } };
   await signalCafeMenuScreens(input.env, input.action);
   return {
@@ -1672,7 +1677,7 @@ async function publishApprovedCafeMenu(
     value: {
       kind: "settled",
       receipt: commerceReceipt({
-        receipt: published.value.receipt,
+        receipt: published.result.receipt,
         actionNonce: input.action.action.nonce.value,
         resourceId: input.path.menu.menuId,
         projectionKind: "cafe_menu",

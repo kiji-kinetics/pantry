@@ -19,11 +19,7 @@ import { commerceTransition } from "@kiji-kinetics/commerce-contracts";
 
 import { writePayment } from "../commerce-persistence.ts";
 import type { CommerceDatabase } from "../database.ts";
-import {
-  findResource,
-  sameMoney,
-  sha256,
-} from "../commerce-authority/checkout-shared.ts";
+import { sameMoney, sha256 } from "../commerce-authority/checkout-shared.ts";
 import type {
   CommerceMutation,
   MerchantRow,
@@ -39,6 +35,7 @@ import {
 } from "../commerce-authority/order-changes.ts";
 import { writeManualTender, type ManualTender } from "./manual-tender.ts";
 import { orderBalance } from "./position.ts";
+import { commandHistory } from "../commerce-authority/command-history.ts";
 
 type OrderManualPaymentPlan = Readonly<{
   order: CommerceOrderV1;
@@ -53,7 +50,7 @@ export function planOrderManualPayment(
   command: RecordCommerceOrderManualPaymentV1,
   resources: CommerceMerchantSnapshotV1["resources"],
 ): OrderManualPaymentPlan | CommerceMutationErrorV1 {
-  const order = findResource(resources.orders, command.orderId);
+  const order = commandHistory(resources).order(command.orderId);
   if (order === undefined)
     return { code: "resource_not_found", kind: "order", id: command.orderId };
   if (order.revision !== command.expectedOrderRevision)
@@ -64,7 +61,7 @@ export function planOrderManualPayment(
       expected: command.expectedOrderRevision,
       actual: order.revision,
     };
-  if (findResource(resources.payments, command.paymentId) !== undefined)
+  if (commandHistory(resources).payment(command.paymentId) !== undefined)
     return {
       code: "resource_already_exists",
       kind: "payment",
@@ -76,7 +73,10 @@ export function planOrderManualPayment(
     "pay_balance",
   );
   if (!payBalance.allowed) return payBalance.refusal;
-  const outstanding = orderBalance(order, resources.payments).outstanding;
+  const outstanding = orderBalance(
+    order,
+    commandHistory(resources).paymentsOf(order.id),
+  ).outstanding;
   if (outstanding.amountMinor === 0)
     return {
       code: "resource_relationship_invalid",

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import type { OrderTime } from "@kiji-kinetics/control-api";
 
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   duration,
   nowIn,
@@ -25,19 +26,23 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { readOrderTimes } from "./requests";
 import { NeedsReview } from "./needs-review";
+import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 
 // How long each order took: a bar from when it was placed to when its stage
 // began, or to now for an order that is still preparing. An order is late only
 // against the time the shop itself promised, so late orders come first and no
 // target is made up here.
 
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "late", name: "Late", emphasis: true },
-  { key: "preparing", name: "Preparing", emphasis: false },
-  { key: "ready", name: "Ready", emphasis: false },
-  { key: "finished", name: "Finished", emphasis: false },
-  { key: "cancelled", name: "Cancelled", emphasis: false },
-];
+function sections(text: OrdersText): readonly TimeLanesSection[] {
+  const names = text.timeline.sections;
+  return [
+    { key: "late", name: names.late, emphasis: true },
+    { key: "preparing", name: names.preparing, emphasis: false },
+    { key: "ready", name: names.ready, emphasis: false },
+    { key: "finished", name: names.finished, emphasis: false },
+    { key: "cancelled", name: names.cancelled, emphasis: false },
+  ];
+}
 
 /** When the order stopped being worked on; now for one still preparing. */
 function endOf(order: OrderTime, clock: number): number {
@@ -50,21 +55,23 @@ function lateBy(order: OrderTime, clock: number): number {
   return Math.max(endOf(order, clock) - Date.parse(order.expectedBy), 0);
 }
 
-function linesLabel(order: OrderTime): string {
+function linesLabel(text: OrdersText, order: OrderTime): string {
   const first = order.lines[0];
-  if (first === undefined) return "Order";
-  const title = first.title ?? "Item";
+  if (first === undefined) return text.order;
+  const title = first.title ?? text.timeline.item;
   const more = order.lines.length - 1;
   return more === 0
-    ? `${title} × ${String(first.quantity)}`
-    : `${title} + ${String(more)} more`;
+    ? text.timeline.oneLine(title, String(first.quantity))
+    : text.timeline.moreLines(title, String(more));
 }
 
 function orderItem(
+  text: OrdersText,
   order: OrderTime,
   clock: number,
   onOpen: (orderId: string) => void,
 ): TimeLanesItem {
+  const words = text.timeline;
   const late = lateBy(order, clock);
   const start = Date.parse(order.placedAt);
   const end = Math.max(endOf(order, clock), start);
@@ -79,26 +86,26 @@ function orderItem(
             ? "green"
             : "grey";
   const steps: TimeLanesStep[] = [
-    { at: start, text: "Placed", tone: "info" },
+    { at: start, text: words.placed, tone: "info" },
     ...(order.expectedBy === null
       ? []
       : [
           {
             at: Date.parse(order.expectedBy),
-            text: "Promised by",
+            text: words.promisedBy,
             tone: "wait" as const,
           },
         ]),
     order.stageAt === null
-      ? { at: null, text: "Still preparing", tone: "info" as const }
+      ? { at: null, text: words.stillPreparing, tone: "info" as const }
       : {
           at: Date.parse(order.stageAt),
           text:
             order.stage === "ready"
-              ? "Ready for the buyer"
+              ? words.readyForBuyer
               : order.stage === "finished"
-                ? "Handed over"
-                : "Cancelled",
+                ? words.handedOver
+                : words.sections.cancelled,
           tone:
             order.stage === "cancelled"
               ? ("failed" as const)
@@ -110,19 +117,20 @@ function orderItem(
     section: late > 0 ? "late" : order.stage,
     start,
     end,
-    title: `${order.code} · ${linesLabel(order)}`,
+    title: `${order.code} · ${linesLabel(text, order)}`,
     untitled: false,
     suffix:
       late > 0
-        ? `${duration(late)} late`
+        ? words.late(duration(late))
         : order.stage === "cancelled"
-          ? "Cancelled"
+          ? words.sections.cancelled
           : duration(end - start),
     suffixTone: late > 0 ? "red" : "grey",
     tone,
     avatar: {
       tone,
-      letter: order.channel === "online" ? "O" : "C",
+      letter:
+        order.channel === "online" ? words.onlineLetter : words.counterLetter,
       // The photo of the first line's product, when it has one.
       image: order.lines[0]?.image?.url,
     },
@@ -130,13 +138,10 @@ function orderItem(
     parent: null,
     muted: order.stage === "finished" && late === 0,
     card: {
-      meta: `${order.channel === "online" ? "Online" : "At the counter"} · ${formatMoneyMinor(order.amount.amountMinor, order.amount.currency)}`,
+      meta: `${order.channel === "online" ? words.online : words.atCounter} · ${formatMoneyMinor(order.amount.amountMinor, order.amount.currency)}`,
       steps,
-      note:
-        late > 0 && order.stage === "finished"
-          ? "A hand-over time can include the time that the buyer took to come."
-          : null,
-      action: { label: "Open order", run: () => onOpen(order.orderId) },
+      note: late > 0 && order.stage === "finished" ? words.lateNote : null,
+      action: { label: words.openOrder, run: () => onOpen(order.orderId) },
     },
   };
 }
@@ -151,9 +156,11 @@ function OrderTimeLanes(props: {
 }): React.ReactNode {
   const { control, clock, orders, onOpen } = props;
   const { period } = control;
+  const text = useMessages(ORDERS_MESSAGES);
+  const words = text.timeline;
   const [range, setRange] = usePeriodRange(period);
   const now = nowIn(period, clock);
-  const items = orders.map((order) => orderItem(order, clock, onOpen));
+  const items = orders.map((order) => orderItem(text, order, clock, onOpen));
   const count = (section: string): number =>
     items.filter((item) => item.section === section).length;
   const placed = orders.filter((order) => order.stage !== "cancelled");
@@ -175,41 +182,34 @@ function OrderTimeLanes(props: {
       onFit={() => setRange(null)}
       summary={
         <>
-          <span>
-            <b>{placed.length}</b> {placed.length === 1 ? "order" : "orders"}
-          </span>
+          <span>{words.orders(placed.length)}</span>
           {count("late") > 0 ? (
             <span className="time-lanes-summary-failed">
-              <b>{count("late")}</b> late
+              {words.lateCount(count("late"))}
             </span>
           ) : null}
           {average === null ? null : (
-            <span>
-              <b>{duration(average)}</b> on average
-            </span>
+            <span>{words.average(duration(average))}</span>
           )}
         </>
       }
       notes={
         props.truncated ? (
-          <TimeLanesNote>
-            The view shows the most recent orders {periodWords(period)}. There
-            are more.
-          </TimeLanesNote>
+          <TimeLanesNote>{words.truncated(periodWords(period))}</TimeLanesNote>
         ) : null
       }
       empty={
         items.length === 0
           ? {
-              title: `No orders ${periodWords(period)}`,
-              detail: "An order shows here from the time it is placed.",
+              title: words.empty(periodWords(period)),
+              detail: words.emptyDetail,
             }
           : null
       }
     >
       <TimeLanes
-        label="How long each order took, with late orders first"
-        sections={SECTIONS}
+        label={words.label}
+        sections={sections(text)}
         items={items}
         bounds={[period.from, period.to]}
         now={now}
@@ -218,9 +218,17 @@ function OrderTimeLanes(props: {
         legend={
           <TimeLanesKey
             owners={[
-              { tone: "red", letter: "!", name: "Late" },
-              { tone: "violet", letter: "O", name: "Online" },
-              { tone: "violet", letter: "C", name: "At the counter" },
+              { tone: "red", letter: "!", name: words.sections.late },
+              {
+                tone: "violet",
+                letter: words.onlineLetter,
+                name: words.online,
+              },
+              {
+                tone: "violet",
+                letter: words.counterLetter,
+                name: words.atCounter,
+              },
             ]}
             link={null}
           />
@@ -236,6 +244,7 @@ function OrderTimes(props: {
   readonly onOpen: (orderId: string) => void;
 }): React.ReactNode {
   const { organisationId } = props;
+  const words = useMessages(ORDERS_MESSAGES).timeline;
   const control = usePeriod();
   const reader = React.useCallback(
     (window: PeriodWindow, signal: AbortSignal) =>
@@ -244,8 +253,8 @@ function OrderTimes(props: {
   );
   const read = usePeriodRead(control, reader, {
     record: `order-times:${organisationId}`,
-    loading: "Loading the order times",
-    failed: "The order times could not be read.",
+    loading: words.loading,
+    failed: words.failed,
     empty: (window) => window.orders.length === 0,
   });
   return (
@@ -260,11 +269,15 @@ function OrderTimes(props: {
   );
 }
 
-const ORDER_VIEWS = [
-  { view: "list", name: "List" },
-  { view: "timeline", name: "Timeline" },
-  { view: "review", name: "Needs review" },
-] as const;
+const ORDER_VIEWS = ["list", "timeline", "review"] as const;
+
+type OrderView = (typeof ORDER_VIEWS)[number];
+
+function orderViews(
+  text: OrdersText,
+): readonly Readonly<{ view: OrderView; name: string }>[] {
+  return ORDER_VIEWS.map((view) => ({ view, name: text.views[view] }));
+}
 
 /**
  * The order list, its timeline and the items that need review, for staff who
@@ -277,8 +290,8 @@ export function OrdersDisplay(props: {
   /** An owner or admin may send a resolution for approval. */
   readonly canResolve: boolean;
 }): React.ReactNode {
-  const [view, setView] =
-    React.useState<(typeof ORDER_VIEWS)[number]["view"]>("list");
+  const text = useMessages(ORDERS_MESSAGES);
+  const [view, setView] = React.useState<OrderView>("list");
   const navigate = useNavigate();
   const { orderHref } = props;
   const open = React.useCallback(
@@ -289,9 +302,9 @@ export function OrdersDisplay(props: {
     <>
       <div className="orders-display">
         <ViewSwitch
-          label="Show orders as"
+          label={text.showAs}
           value={view}
-          views={ORDER_VIEWS}
+          views={orderViews(text)}
           onChange={setView}
         />
         {view === "timeline" ? (

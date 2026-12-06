@@ -129,6 +129,9 @@ export function buyerPickupCheckoutRefreshRequestDigest(
       command.checkoutRevision,
       command.quoteDigest,
       command.lines,
+      // Only a refresh that changes the pickup time names it, so the digest
+      // of every other refresh stays as it was.
+      ...(command.pickupAt === undefined ? [] : [command.pickupAt]),
     ]),
   );
 }

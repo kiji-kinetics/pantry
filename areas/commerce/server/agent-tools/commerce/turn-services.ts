@@ -36,6 +36,7 @@ import {
 import {
   advanceOrderQueueForEmbeddedHarness,
   markSoldOutForEmbeddedHarness,
+  recordSellOutAskForEmbeddedHarness,
   prepareCommerceReadForEmbeddedHarness,
   readCounterSaleForEmbeddedHarness,
   readEntityContextForEmbeddedHarness,
@@ -60,6 +61,10 @@ import type {
   CommerceToolServices,
   HarnessConfigurationProposalRequest,
 } from "./services";
+import {
+  readOrderAheadForEmbeddedHarness,
+  setOrderAheadForEmbeddedHarness,
+} from "./order-ahead-handlers";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
@@ -124,6 +129,9 @@ export function commerceToolServices(
       advanceOrderQueue: tool(advanceOrderQueueForEmbeddedHarness),
       readSoldOut: tool(readSoldOutForEmbeddedHarness),
       markSoldOut: tool(markSoldOutForEmbeddedHarness),
+      recordSellOutAsk: tool(recordSellOutAskForEmbeddedHarness),
+      readOrderAhead: tool(readOrderAheadForEmbeddedHarness),
+      setOrderAhead: tool(setOrderAheadForEmbeddedHarness),
     },
     proposeMenuPrice: tool(proposeMenuPriceForHarness),
     costs: costsCommerce(turn),

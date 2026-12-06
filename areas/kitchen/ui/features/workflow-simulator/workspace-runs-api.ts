@@ -1,14 +1,19 @@
 import { readEspressoRun } from "@kiji-kinetics/bakery-model/espresso-rehearsal-file";
 import {
-  isRunSnapshotId,
   parseRunSnapshot,
-  parseRunSnapshotSummary,
-  parseRunSnapshotPage,
   type RunSnapshot,
+} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import {
+  isRunSnapshotId,
+  parsePreparedRunReply,
+  parseRunArtifactReply,
+  parseRunSnapshotPageReply,
+  parseSavedRunReply,
+  parseStagedArtifactReply,
   type RunSnapshotPage,
   type RunSnapshotKind,
   type RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -25,7 +30,14 @@ import {
 import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
 import type { ProductionScenarioRead } from "./production-scenario-api";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
-import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
+import {
+  assertNever,
+  isRecord,
+  parseJsonOrNull,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   readOvenSave,
   savedCellDefinitions,
@@ -40,6 +52,60 @@ import {
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import { visitSharedArtifacts } from "@kiji-kinetics/production-simulation/simulator/shared-artifact-batches";
 import { parseApplianceWorkflow } from "@kiji-kinetics/bakery-model/bakery-appliance-workflow";
+
+const API_TEXT = defineMessages({
+  en: {
+    runName: "Enter a run name from 1 to 80 characters.",
+    invalidRehearsal:
+      "This saved rehearsal is invalid. Your current run is unchanged.",
+    productionName: "Enter a production run name from 1 to 80 characters.",
+    responseUncertain: (name: string) =>
+      `The save response is uncertain. Check the saved run “${name}” before you try again.`,
+    receiptUnverified: (name: string) =>
+      `The save receipt could not be verified. Check the saved run “${name}” before you try again.`,
+    copyDiffers: "The saved copy differs from the submitted run.",
+    unreadableCopy: "Unable to read the saved copy.",
+    unreadableRuns: "Unable to read saved runs. Refresh the list to try again.",
+    mismatch: "The saved run does not match the reviewed copy.",
+    bounded: "Use a name from 1 to 80 characters and a bounded run document.",
+    invalidProduction:
+      "This saved production run is invalid. Your current run is unchanged.",
+    exactId: "Choose an exact saved run ID.",
+    invalidDocument: "The saved run document is invalid.",
+    contentDiffers:
+      "The saved run content differs from the requested ID. Your current run is unchanged.",
+    staleScenario:
+      "The saved production scenario is stale or unavailable. Your current run is unchanged.",
+  },
+  ja: {
+    runName: "実行の名前は1〜80文字で入力してください。",
+    invalidRehearsal:
+      "この保存したリハーサルは無効です。現在の実行は変わりません。",
+    productionName: "製造の実行の名前は1〜80文字で入力してください。",
+    responseUncertain: (name) =>
+      `保存の応答が不明です。再試行の前に、保存した実行「${name}」を確認してください。`,
+    receiptUnverified: (name) =>
+      `保存の受領を確認できませんでした。再試行の前に、保存した実行「${name}」を確認してください。`,
+    copyDiffers: "保存したコピーが送った実行と違います。",
+    unreadableCopy: "保存したコピーを読み込めません。",
+    unreadableRuns:
+      "保存した実行を読み込めません。一覧を更新して再試行してください。",
+    mismatch: "保存した実行が確認したコピーと一致しません。",
+    bounded: "名前は1〜80文字にし、実行のデータは上限内にしてください。",
+    invalidProduction:
+      "この保存した製造の実行は無効です。現在の実行は変わりません。",
+    exactId: "保存した実行のIDを正確に選んでください。",
+    invalidDocument: "保存した実行のデータが無効です。",
+    contentDiffers:
+      "保存した実行の内容が指定したIDと違います。現在の実行は変わりません。",
+    staleScenario:
+      "保存した製造のシナリオが古いか、利用できません。現在の実行は変わりません。",
+  },
+});
+
+function apiText(): (typeof API_TEXT)["en"] {
+  return API_TEXT[portalLanguage()];
+}
 
 type Read = (path: string) => Promise<unknown>;
 
@@ -77,7 +143,7 @@ export async function prepareRehearsalRunWorkspace(
   const document: unknown = JSON.parse(exportRehearsalWorkcells(plan));
   const snapshot = parseRunSnapshot({ name, document });
   if (snapshot === null || snapshot.kind !== "rehearsal")
-    throw new Error("Enter a run name from 1 to 80 characters.");
+    throw new Error(apiText().runName);
   await checkRehearsal(snapshot.file);
   return prepareSnapshot(snapshot);
 }
@@ -91,9 +157,7 @@ export async function openRehearsalRunWorkspace(
 ): Promise<RehearsalConversion & Readonly<{ savedRun: SavedWorkspaceRun }>> {
   const snapshot = await readExactWorkspaceRun(organisationId, id, read);
   if (snapshot.kind !== "rehearsal")
-    throw new Error(
-      "This saved rehearsal is invalid. Your current run is unchanged.",
-    );
+    throw new Error(apiText().invalidRehearsal);
   const opened = await openRehearsalDocument(snapshot.file, settings);
   if (opened.kind === "rejected") throw new Error(opened.message);
   return {
@@ -114,7 +178,7 @@ export async function prepareProductionWorkspaceRun(
   const document: unknown = JSON.parse(exportProductionWorkcells(plan));
   const snapshot = parseRunSnapshot({ name, document });
   if (snapshot === null || snapshot.kind !== "production")
-    throw new Error("Enter a production run name from 1 to 80 characters.");
+    throw new Error(apiText().productionName);
   await checkProduction(snapshot.file);
   await verifyProductionSource(plan, organisationId, readDefinition);
   return prepareSnapshot(snapshot);
@@ -203,13 +267,10 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save response is uncertain. Check the saved run “${prepared.snapshot.name}” before you try again.`,
+      message: apiText().responseUncertain(prepared.snapshot.name),
     };
   }
-  const result =
-    isRecord(response) && response.ok === true
-      ? parseRunSnapshotSummary(response.snapshot)
-      : null;
+  const result = parseSavedRunReply(response);
   if (
     result === null ||
     result.id !== prepared.id ||
@@ -220,14 +281,14 @@ async function persistSnapshot(
     return {
       kind: "outcome-unknown",
       id: prepared.id,
-      message: `The save receipt could not be verified. Check the saved run “${prepared.snapshot.name}” before you try again.`,
+      message: apiText().receiptUnverified(prepared.snapshot.name),
     };
   try {
     const saved = parseRunSnapshot(
       await read(`${workspaceRunPath(organisationId)}/${result.id}`),
     );
     if (saved === null || saved.content !== snapshot.content)
-      throw new Error("The saved copy differs from the submitted run.");
+      throw new Error(apiText().copyDiffers);
     if (saved.kind === "persistent-production")
       await verifyPersistentArtifacts(organisationId, result.id, saved, read);
     else await check(saved.file);
@@ -237,9 +298,7 @@ async function persistSnapshot(
       kind: "saved-readback-failed",
       snapshot: result,
       message:
-        error instanceof Error
-          ? error.message
-          : "Unable to read the saved copy.",
+        error instanceof Error ? error.message : apiText().unreadableCopy,
     };
   }
 }
@@ -264,17 +323,8 @@ export async function readWorkspaceRuns(
     workspaceRunPath(organisationId) +
     (cursor === null ? "" : `?cursor=${encodeURIComponent(cursor)}`);
   const response = await read(path);
-  const page =
-    isRecord(response) && response.ok === true
-      ? parseRunSnapshotPage({
-          snapshots: response.snapshots,
-          nextCursor: response.nextCursor,
-        })
-      : null;
-  if (page === null)
-    throw new Error(
-      "Unable to read saved runs. Refresh the list to try again.",
-    );
+  const page = parseRunSnapshotPageReply(response);
+  if (page === null) throw new Error(apiText().unreadableRuns);
   const snapshots: RunSnapshotSummary[] = [];
   for (const snapshot of page.snapshots) {
     if (snapshot.kind === kind) snapshots.push(snapshot);
@@ -301,7 +351,7 @@ export async function verifyStoredWorkspaceRun(
     throw error;
   }
   if (stored.kind !== kind || stored.name !== name)
-    throw new Error("The saved run does not match the reviewed copy.");
+    throw new Error(apiText().mismatch);
   if (kind === "persistent-production")
     await verifyPersistentArtifacts(organisationId, id, stored, read);
   else await snapshotCheck(kind)(stored.file);
@@ -339,9 +389,7 @@ export async function preparePersistentWorkspaceRun(
     document: { kind: "saved", document: save.document, artifacts: [] },
   });
   if (snapshot === null || snapshot.kind !== "persistent-production")
-    throw new Error(
-      "Use a name from 1 to 80 characters and a bounded run document.",
-    );
+    throw new Error(apiText().bounded);
   const artifacts = new Map<string, RunArtifactFile>();
   for (const artifact of save.artifacts)
     artifacts.set(artifact.digest, artifact);
@@ -372,19 +420,15 @@ async function stageWorkspaceArtifacts(
     },
     "Prepare reviewed production save",
   );
-  if (
-    !isRecord(response) ||
-    response.ok !== true ||
-    response.id !== prepared.id ||
-    !Array.isArray(response.missing)
-  )
+  const index = parsePreparedRunReply(response);
+  if (index === null || index.id !== prepared.id)
     throw new Error("The prepared save returned an invalid artifact index.");
   const files = new Map<string, RunArtifactFile>();
   for (const file of prepared.files) files.set(file.digest, file);
   const requested = new Set<string>();
   const pending: RunArtifactFile[] = [];
-  for (const digest of response.missing) {
-    if (typeof digest !== "string" || requested.has(digest))
+  for (const digest of index.missing) {
+    if (requested.has(digest))
       throw new Error(
         "The prepared save returned a duplicate or invalid artifact.",
       );
@@ -410,11 +454,11 @@ async function uploadSharedArtifact(
     { content: await file.read() },
     "Upload reviewed production artifact",
   );
+  const receipt = parseStagedArtifactReply(reply);
   if (
-    !isRecord(reply) ||
-    reply.ok !== true ||
-    reply.digest !== file.digest ||
-    reply.byteLength !== file.byteLength
+    receipt === null ||
+    receipt.digest !== file.digest ||
+    receipt.byteLength !== file.byteLength
   )
     throw new Error("The artifact upload returned an invalid receipt.");
 }
@@ -499,15 +543,12 @@ export async function readSharedRunArtifact(
   entry: ResumableDocument["artifacts"][number],
   read: Read,
 ): Promise<RunArtifactFile> {
-  const raw = await read(
-    `${workspaceRunPath(organisationId)}/${id}/artifacts/${entry.digest}`,
+  const raw = parseRunArtifactReply(
+    await read(
+      `${workspaceRunPath(organisationId)}/${id}/artifacts/${entry.digest}`,
+    ),
   );
-  if (
-    !isRecord(raw) ||
-    typeof raw.digest !== "string" ||
-    raw.digest !== entry.digest ||
-    typeof raw.content !== "string"
-  )
+  if (raw === null || raw.digest !== entry.digest)
     throw new Error("The shared artifact response is invalid.");
   const artifact = await RunArtifactFile.fromContent(raw.digest, raw.content);
   if (artifact.byteLength !== entry.byteLength)
@@ -536,9 +577,7 @@ export async function openProductionWorkspaceRun(
 > {
   const snapshot = await readExactWorkspaceRun(organisationId, id, read);
   if (snapshot.kind !== "production")
-    throw new Error(
-      "This saved production run is invalid. Your current run is unchanged.",
-    );
+    throw new Error(apiText().invalidProduction);
   const parsed = await parseProductionWorkcells(snapshot.file);
   if (parsed.kind === "rejected") throw new Error(parsed.message);
   const procedure = await verifyProductionSource(
@@ -564,16 +603,13 @@ export async function readExactWorkspaceRun(
   id: string,
   read: Read,
 ): Promise<RunSnapshot> {
-  if (!isRunSnapshotId(id)) throw new Error("Choose an exact saved run ID.");
+  if (!isRunSnapshotId(id)) throw new Error(apiText().exactId);
   const snapshot = parseRunSnapshot(
     await read(`${workspaceRunPath(organisationId)}/${id}`),
   );
-  if (snapshot === null) throw new Error("The saved run document is invalid.");
+  if (snapshot === null) throw new Error(apiText().invalidDocument);
   const prepared = await prepareSnapshot(snapshot);
-  if (prepared.id !== id)
-    throw new Error(
-      "The saved run content differs from the requested ID. Your current run is unchanged.",
-    );
+  if (prepared.id !== id) throw new Error(apiText().contentDiffers);
   return snapshot;
 }
 
@@ -597,9 +633,7 @@ export async function verifyProductionSource(
         source.definition.definitionFingerprint ||
       opened.definition.id !== source.definition.id
     )
-      throw new Error(
-        "The saved production scenario is stale or unavailable. Your current run is unchanged.",
-      );
+      throw new Error(apiText().staleScenario);
     return opened.procedure;
   }
   return null;
@@ -622,6 +656,6 @@ export async function prepareEspressoWorkspaceRun(
     snapshot === null ||
     (snapshot.kind !== "linea" && snapshot.kind !== "eagle")
   )
-    throw new Error("Enter a run name from 1 to 80 characters.");
+    throw new Error(apiText().runName);
   return prepareSnapshot(snapshot);
 }

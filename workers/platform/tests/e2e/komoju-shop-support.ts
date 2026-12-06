@@ -11,20 +11,15 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { paymentPolicyBindingId } from "@kiji-kinetics/commerce-contracts";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { publishCafeMenu, required } from "./cafe-order-support";
-import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { commerceClient } from "./commerce-support";
 import { trustShopDeliveries } from "./commerce-journey-support";
 import { FakeKomoju, network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import {
   MERCHANT,
-  OWNER,
   installEffectAuthority,
-  postControl,
   providerClient,
 } from "./pi-sdk-effect-support";
 import {
@@ -298,44 +293,6 @@ async function notify(komoju: FakeKomoju, paymentId: string): Promise<unknown> {
 function pickupInThreeDays(): string {
   const day = new Date(Date.now() + 3 * 86_400_000);
   return `${day.toISOString().slice(0, 10)}T03:00:00.000Z`;
-}
-
-/** The owner's step-up approval of one waiting action. */
-export async function approve(
-  session: IssuedControlSession,
-  nonce: string,
-  name: string,
-): Promise<void> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
-    now: Date.now(),
-  });
-  if (!action.ok) throw new Error(action.error.code);
-  const config = googleConfig(env);
-  if (config === null) throw new Error("Missing approval configuration");
-  const grant = await completeCommerceApprovalFixture({
-    db: env.DB,
-    config,
-    action: action.value.action,
-    userId: OWNER,
-    subject: "e2e-slack-actor",
-    email: "e2e-slack-actor@example.invalid",
-    stepUpId: `${name}-step-up`,
-  });
-  const approved = await postControl(
-    session,
-    `/${nonce}/approval`,
-    {},
-    `${name}-approve`,
-    grant,
-  );
-  expect(approved.status, await approved.clone().text()).toBe(200);
 }
 
 export async function openCapture(paymentAttemptId: string) {

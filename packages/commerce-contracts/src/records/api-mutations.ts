@@ -38,6 +38,7 @@ import {
 } from "../state-machine.ts";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import { BUILT_IN_PLUGIN_RECEIPT_KINDS } from "../commerce-plugins.ts";
+import { shopOpeningSchema } from "./api-shop-hours.ts";
 import { Nullable } from "./client-wire-fields.ts";
 import { commerceFoodServiceObservationV1Schema } from "./api-food-service.ts";
 import {
@@ -279,6 +280,11 @@ export const commerceMutationErrorV1Schema = Type.Union([
   ReadonlyOpenObject({
     code: Type.Literal("idempotency_conflict"),
     idempotencyKey: text,
+  }),
+  // The shop is closed now (Plan 102); null: no opening in the next 60 days.
+  ReadonlyOpenObject({
+    code: Type.Literal("shop_closed"),
+    nextOpening: Type.Union([shopOpeningSchema, Type.Null()]),
   }),
   invalidTransitionSchema,
 ]);

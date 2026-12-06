@@ -23,9 +23,14 @@ import {
   counterSaleRead,
   orderQueueAdvance,
   orderQueueRead,
+  sellOutAskRecord,
   soldOutMark,
   soldOutRead,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-queue";
+import {
+  orderAheadRead,
+  orderAheadSet,
+} from "@kiji-kinetics/area-cafe/server/agent-tools/commerce/order-ahead";
 import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payments";
 import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
 import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
@@ -73,6 +78,7 @@ import {
   menuDraftRead,
   menuPriceProposal,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/drafts";
+import { menuTranslationWrite } from "@kiji-kinetics/area-cafe/server/agent-tools/drafts/menu-translations";
 import {
   fileRead,
   fileSearch,
@@ -81,12 +87,21 @@ import {
 import {
   airtableApiRead,
   airtableApiWrite,
+  googleProfileRead,
   integrationList,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/integrations/integrations";
 import {
   jevFeaturesManage,
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
+import {
+  shopHoursPropose,
+  shopHoursRead,
+} from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
+import {
+  rosterRead,
+  rosterShiftSet,
+} from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
@@ -101,8 +116,17 @@ import {
   costsRead,
   costsSheetEdit,
   handBakeProposal,
+  kitchenFloorLayoutRead,
+  kitchenFloorLayoutSet,
+  kitchenProductWorkflowsRead,
+  kitchenProductWorkflowsSet,
+  kitchenScenarioFromAnalytics,
+  kitchenScenarioSave,
+  kitchenScenarioSweep,
   kitchenScheduleRun,
   lotCostSave,
+  sellOutReportRead,
+  bakePlanRead,
   PASTRY_BENCH_VIEW_TOOLS,
   productionPlanEdit,
   productionPlanRead,
@@ -168,6 +192,7 @@ export const TOOLS = [
   orderQueueAdvance,
   soldOutRead,
   soldOutMark,
+  sellOutAskRecord,
   recipeRead,
   recipeSave,
   costsRead,
@@ -197,6 +222,7 @@ export const TOOLS = [
   productDescriptionDraftEdit,
   menuDraftRead,
   menuDraftEdit,
+  menuTranslationWrite,
   menuBoardRead,
   menuBoardEdit,
   menuBoardComment,
@@ -224,12 +250,28 @@ export const TOOLS = [
   messageAttachmentInspect,
   messageLinkRead,
   bakeRead,
+  sellOutReportRead,
+  bakePlanRead,
   bakeProposal,
   bakeStockLevelProposal,
   bakeRunRead,
   bakeRunPause,
   handBakeProposal,
   kitchenScheduleRun,
+  kitchenFloorLayoutRead,
+  kitchenFloorLayoutSet,
+  kitchenProductWorkflowsRead,
+  kitchenProductWorkflowsSet,
+  kitchenScenarioFromAnalytics,
+  kitchenScenarioSave,
+  kitchenScenarioSweep,
+  orderAheadRead,
+  orderAheadSet,
+  googleProfileRead,
+  shopHoursRead,
+  shopHoursPropose,
+  rosterRead,
+  rosterShiftSet,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

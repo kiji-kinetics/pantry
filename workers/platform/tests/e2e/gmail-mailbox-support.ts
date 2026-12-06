@@ -191,6 +191,7 @@ export async function setUpMailbox(
     portalSetupTransport(person),
     { organisationId, integrationAccountId: account },
     { kind: "automatic" },
+    "en",
   );
   expect(plan.next).toBeNull();
 }

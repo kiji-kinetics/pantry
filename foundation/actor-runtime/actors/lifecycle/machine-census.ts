@@ -77,11 +77,12 @@ export function censusOfActorMachines(
       store.path === undefined
         ? store.column
         : `json_extract(${store.column}, '${store.path}')`;
+    const rows = store.rows === undefined ? "" : ` WHERE (${store.rows})`;
     const counts = new Map(
       sql
         .exec<{ state: string; count: number }>(
           `SELECT ${stateOf} AS state, COUNT(*) AS count
-           FROM ${store.table} GROUP BY ${stateOf}`,
+           FROM ${store.table}${rows} GROUP BY ${stateOf}`,
         )
         .toArray()
         .map((row) => [row.state, row.count]),
@@ -93,7 +94,12 @@ export function censusOfActorMachines(
         : stateAges(
             sql,
             machine,
-            { table: store.table, stateOf, since: store.since },
+            {
+              table: store.table,
+              stateOf,
+              since: store.since,
+              rows: store.rows,
+            },
             held,
             { counts, clock },
           );
@@ -116,7 +122,12 @@ export function censusOfActorMachines(
 function stateAges(
   sql: SqlStorage,
   machine: MachineDefinition,
-  store: Readonly<{ table: string; stateOf: string; since: string }>,
+  store: Readonly<{
+    table: string;
+    stateOf: string;
+    since: string;
+    rows: string | undefined;
+  }>,
   states: readonly string[],
   context: Readonly<{
     counts: ReadonlyMap<string, number>;
@@ -129,7 +140,9 @@ function stateAges(
       .exec<{ state: string; since: SqlStorageValue }>(
         `SELECT ${store.stateOf} AS state, ${store.since} AS since
          FROM ${store.table}
-         WHERE ${store.stateOf} IN (${states.map(() => "?").join(", ")})`,
+         WHERE ${store.stateOf} IN (${states.map(() => "?").join(", ")})${
+           store.rows === undefined ? "" : ` AND (${store.rows})`
+         }`,
         ...states,
       )
       .toArray();

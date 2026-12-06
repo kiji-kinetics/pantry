@@ -27,6 +27,12 @@ import type {
 import type { ShipmentEntityId } from "./identifiers.ts";
 import { normalizedTextSchema } from "./fields.ts";
 import {
+  menuEntryTranslationsSchema,
+  menuLanguageSchema,
+  menuLanguagesSchema,
+  menuNameTranslationsSchema,
+} from "./menu-translations.ts";
+import {
   ImmutableArray,
   ReadonlyOpenObject,
   wireRecordParser,
@@ -206,6 +212,8 @@ const modifierOptionInputSchema = ReadonlyOpenObject({
   name: text,
   priceDelta: moneySchema,
   requirementAdjustments: ImmutableArray(adjustmentSchema),
+  /** Plan 103: the option's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierOptionInput = Static<typeof modifierOptionInputSchema>;
 
@@ -215,6 +223,8 @@ const modifierGroupRevisionInputSchema = ReadonlyOpenObject({
   minimumSelections: NonNegativeInteger,
   maximumSelections: PositiveInteger,
   options: ImmutableArray(modifierOptionInputSchema),
+  /** Plan 103: the group's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevisionInput = Static<
   typeof modifierGroupRevisionInputSchema
@@ -223,6 +233,11 @@ export type ModifierGroupRevisionInput = Static<
 const createModifierGroupRevisionCommandSchema = foodServiceCommand({
   schemaVersion: Type.Literal("commerce.create-modifier-group-revision.v1"),
   modifierGroupRevision: modifierGroupRevisionInputSchema,
+  /**
+   * Plan 108: the latest revision that a new revision replaces; absent for a
+   * new group. A menu shows the revision that it pins.
+   */
+  expectedRevision: Type.Optional(PositiveInteger),
 });
 export type CreateModifierGroupRevisionCommand = Static<
   typeof createModifierGroupRevisionCommandSchema
@@ -264,6 +279,7 @@ const menuSectionInputSchema = ReadonlyOpenObject({
   sectionId: text,
   name: text,
   position: NonNegativeInteger,
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuSectionInput = Static<typeof menuSectionInputSchema>;
 
@@ -280,6 +296,13 @@ const menuEntryInputSchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroupRevisions: ImmutableArray(modifierGroupReferenceSchema),
+  /**
+   * Plan 103: the item's name and description on this menu, in the menu's
+   * source language. Without them a buyer sees the product's title.
+   */
+  name: Type.Optional(text),
+  description: Type.Optional(Type.String()),
+  translations: Type.Optional(menuEntryTranslationsSchema),
 });
 export type MenuEntryInput = Static<typeof menuEntryInputSchema>;
 
@@ -291,6 +314,10 @@ const menuInputSchema = ReadonlyOpenObject({
   validity: menuValiditySchema,
   sections: ImmutableArray(menuSectionInputSchema),
   entries: ImmutableArray(menuEntryInputSchema),
+  /** Plan 103: the language of the names, and the translation languages. */
+  sourceLanguage: Type.Optional(menuLanguageSchema),
+  languages: Type.Optional(menuLanguagesSchema),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuInput = Static<typeof menuInputSchema>;
 
@@ -319,6 +346,27 @@ const markSoldOutCommandSchema = foodServiceCommand({
   ]),
 });
 export type MarkSoldOutCommand = Static<typeof markSoldOutCommandSchema>;
+
+/**
+ * One customer asked for a product that is off sale at a location (Plan 106),
+ * or the person who recorded the ask takes it back. It holds no customer data.
+ */
+const recordSellOutAskCommandSchema = foodServiceCommand({
+  schemaVersion: Type.Literal("commerce.record-sell-out-ask.v1"),
+  ask: Type.Union([
+    ReadonlyOpenObject({
+      kind: Type.Literal("asked"),
+      askId: text,
+      locationId: text,
+      variantId: text,
+      source: Type.Union([Type.Literal("counter"), Type.Literal("agent")]),
+    }),
+    ReadonlyOpenObject({ kind: Type.Literal("withdrawn"), askId: text }),
+  ]),
+});
+export type RecordSellOutAskCommand = Static<
+  typeof recordSellOutAskCommandSchema
+>;
 
 const commerceSoldOutMarksV1Schema = ReadonlyOpenObject({
   schemaVersion: Type.Literal("commerce.sold-out-marks.v1"),
@@ -471,6 +519,7 @@ const menuResourceSchema = namedResource<Menu>(
         position: NonNegativeInteger,
         menuId: text,
         revision: PositiveInteger,
+        translations: Type.Optional(menuNameTranslationsSchema),
       }),
     ),
     entries: ImmutableArray(
@@ -484,6 +533,9 @@ const menuResourceSchema = namedResource<Menu>(
         modifierGroupRevisions: ImmutableArray(modifierGroupReferenceSchema),
         revision: PositiveInteger,
         lifecycle: activeOrInactive,
+        name: Type.Optional(text),
+        description: Type.Optional(Type.String()),
+        translations: Type.Optional(menuEntryTranslationsSchema),
       }),
     ),
     lifecycle: Type.Union([
@@ -497,6 +549,9 @@ const menuResourceSchema = namedResource<Menu>(
         archivedAt: timestampSchema,
       }),
     ]),
+    sourceLanguage: Type.Optional(menuLanguageSchema),
+    languages: Type.Optional(menuLanguagesSchema),
+    translations: Type.Optional(menuNameTranslationsSchema),
   }),
 );
 
@@ -512,6 +567,7 @@ const modifierGroupRevisionResourceSchema =
       maximumSelections: PositiveInteger,
       options: ImmutableArray(modifierOptionInputSchema),
       lifecycle: revisionLifecycleSchema,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   );
 
@@ -712,6 +768,9 @@ export const parsePublishMenuCommand = wireRecordParser(
 );
 export const parseMarkSoldOutCommand = wireRecordParser(
   markSoldOutCommandSchema,
+);
+export const parseRecordSellOutAskCommand = wireRecordParser(
+  recordSellOutAskCommandSchema,
 );
 export const parseCommerceSoldOutMarksV1 = wireRecordParser(
   commerceSoldOutMarksV1Schema,

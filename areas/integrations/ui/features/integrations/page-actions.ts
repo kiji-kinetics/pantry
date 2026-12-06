@@ -58,12 +58,34 @@ import {
   readControlRole,
   readCuePresetId,
 } from "./settings-support";
-import type { CredentialActionOutcome, IntegrationsCommand, IntegrationsPageActions, IntegrationsRouteData, IntegrationsRouteMutationContext, IntegrationsRouteProps, PendingProviderConnection, ProviderConnectionCommand, SettingsConfirmTimer, SettingsMutationFeedback, SettingsRouteContent, WorkspaceSettingsCommand, WorkspaceSettingsPageActions, WorkspaceSettingsRouteData, WorkspaceSettingsRouteMutationContext } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  integrationsRouteMessages,
+  settingsMessages,
+} from "./settings-messages";
+import type {
+  CredentialActionOutcome,
+  IntegrationsCommand,
+  IntegrationsPageActions,
+  IntegrationsRouteData,
+  IntegrationsRouteMutationContext,
+  IntegrationsRouteProps,
+  PendingProviderConnection,
+  ProviderConnectionCommand,
+  SettingsConfirmTimer,
+  SettingsMutationFeedback,
+  SettingsRouteContent,
+  WorkspaceSettingsCommand,
+  WorkspaceSettingsPageActions,
+  WorkspaceSettingsRouteData,
+  WorkspaceSettingsRouteMutationContext,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 
 export function createIntegrationsPageActions(
   context: IntegrationsRouteMutationContext,
 ): IntegrationsPageActions {
+  const messages = integrationsRouteMessages();
   return {
     activate: activateIntegrationsWorkspace.bind(null, context),
     syncCommerceSystem: runIntegrationsCommand.bind(
@@ -71,7 +93,7 @@ export function createIntegrationsPageActions(
       context,
       { kind: "sync_commerce" },
       { kind: "sync_commerce" },
-      "Commerce data is current.",
+      messages.commerceCurrent,
     ),
     syncCommerceSystemQuietly: runIntegrationsCommand.bind(
       null,
@@ -85,14 +107,14 @@ export function createIntegrationsPageActions(
       context,
       { kind: "provision_commerce" },
       { kind: "provision_commerce" },
-      "Kiji Checkout is ready.",
+      messages.checkoutReady,
     ),
     publishExportCoordination: runIntegrationsCommand.bind(
       null,
       context,
       { kind: "publish_export_coordination" },
       { kind: "provision_commerce" },
-      "Export tools are ready.",
+      messages.exportToolsReady,
     ),
     selectShopifyCommerce: selectShopifyCommerce.bind(null, context),
     connectShopify: connectShopify.bind(null, context),
@@ -114,13 +136,13 @@ export function createIntegrationsPageActions(
       null,
       context,
       { kind: "connect_codex" },
-      "OpenAI is ready for you to finish signing in.",
+      messages.openAiSignIn,
     ),
     reconnectCodex: runCodexConnection.bind(
       null,
       context,
       { kind: "reconnect_codex" },
-      "OpenAI is ready for you to reconnect.",
+      messages.openAiReconnect,
     ),
     cancelCodexAuthorization: cancelCodexAuthorization.bind(null, context),
     completeCodexAuthorization: completeCodexAuthorization.bind(null, context),
@@ -130,7 +152,7 @@ export function createIntegrationsPageActions(
       context,
       { kind: "disconnect_codex" },
       { kind: "codex_connection" },
-      "ChatGPT disconnected.",
+      messages.chatGptDisconnected,
     ),
     saveInferenceSelection: saveInferenceSelection.bind(null, context),
     selectSignedInAccount: selectSignedInAccount.bind(null, context),
@@ -154,14 +176,20 @@ export function createIntegrationsPageActions(
     disableMailbox: disableAgentMailbox.bind(null, context),
     revokeMailbox: revokeAgentMailbox.bind(null, context),
     loadEmailReply: loadEmailReplyPreview.bind(null, context),
-    editEmailReply: editReplyBody.bind(null, context.props.organisationId),
+    editEmailReply: editReplyBody.bind(
+      null,
+      context.props.organisationId,
+      portalLanguage,
+    ),
     saveEmailReplyDraft: saveEmailReplyDraft.bind(
       null,
       context.props.organisationId,
+      portalLanguage,
     ),
     reloadEmailReplyDraft: reloadEmailReplyDraft.bind(
       null,
       context.props.organisationId,
+      portalLanguage,
     ),
     approveEmailReply: approveEmailReply.bind(null, context),
     rejectEmailReply: rejectEmailReply.bind(null, context),
@@ -177,6 +205,7 @@ export function createIntegrationsPageActions(
 export function createWorkspaceSettingsPageActions(
   context: WorkspaceSettingsRouteMutationContext,
 ): WorkspaceSettingsPageActions {
+  const messages = settingsMessages();
   return {
     changeMemberRole: changeWorkspaceMemberRole.bind(null, context),
     removeMember: removeWorkspaceMember.bind(null, context),
@@ -187,14 +216,14 @@ export function createWorkspaceSettingsPageActions(
       context,
       { kind: "archive_workspace" },
       { kind: "workspace_lifecycle" },
-      "Workspace archived. Restoration remains available until purge starts.",
+      messages.workspaceArchived,
     ),
     restoreOrganisation: runWorkspaceCommand.bind(
       null,
       context,
       { kind: "restore_workspace" },
       { kind: "workspace_lifecycle" },
-      "Workspace restored to configuration.",
+      messages.workspaceRestored,
     ),
   };
 }
@@ -291,7 +320,7 @@ async function connectShopify(
   if (typeof shopDomain !== "string" || shopDomain.trim().length === 0) {
     context.setFeedback({
       mutation: { kind: "connect_provider", provider: "shopify" },
-      message: "Enter the myshopify.com domain.",
+      message: integrationsRouteMessages().enterShopifyDomain,
     });
     return;
   }
@@ -391,7 +420,7 @@ async function selectSlackDmOrganisation(
       integrationAccountId,
     },
     { kind: "integration_account", integrationAccountId },
-    "New Slack DM Cases will use this organisation.",
+    integrationsRouteMessages().slackDmOrganisation,
   );
 }
 
@@ -433,7 +462,7 @@ async function cancelCodexAuthorization(
     context,
     { kind: "cancel_codex_authorization", attemptId },
     { kind: "codex_connection" },
-    "ChatGPT connection cancelled.",
+    integrationsRouteMessages().chatGptCancelled,
   );
 }
 
@@ -446,7 +475,7 @@ async function completeCodexAuthorization(
     context,
     { kind: "complete_codex_authorization", attemptId, callbackUrl },
     { kind: "codex_connection" },
-    "ChatGPT connected.",
+    integrationsRouteMessages().chatGptConnected,
   );
 }
 
@@ -540,7 +569,7 @@ async function selectShopifyCommerce(
       expectedRevision: data.commerceSystem?.revision ?? 0,
     },
     { kind: "select_commerce", integrationAccountId },
-    "Shopify is now the selected commerce system.",
+    integrationsRouteMessages().shopifySelected,
   );
 }
 
@@ -555,7 +584,7 @@ async function disableIntegrationAccount(
     context,
     { kind: "disable_account", integrationAccountId },
     { kind: "integration_account", integrationAccountId },
-    "Integration disabled.",
+    integrationsRouteMessages().integrationDisabled,
   );
 }
 
@@ -632,7 +661,7 @@ async function rotateAccountCredential(
     context,
     integrationAccountId,
     { kind: "rotate_credential", integrationAccountId, replacementSecret },
-    "The new key is active.",
+    integrationsRouteMessages().newKeyActive,
   );
   return outcome;
 }
@@ -655,7 +684,7 @@ async function runCredentialCommand(
     return {
       kind: "failed",
       errorKind: "unknown",
-      message: "Another change to this connection is in progress. Try again.",
+      message: integrationsRouteMessages().connectionBusy,
     };
   }
   try {
@@ -696,7 +725,7 @@ async function setDefaultIntegrationAccount(
     context,
     event,
     "set_default_account",
-    "Default account updated.",
+    integrationsRouteMessages().defaultAccountUpdated,
   );
 }
 
@@ -708,7 +737,7 @@ async function refreshAccountResources(
     context,
     event,
     "refresh_account_resources",
-    "Provider resources refreshed.",
+    integrationsRouteMessages().resourcesRefreshed,
   );
 }
 
@@ -732,8 +761,8 @@ async function removeIntegrationAccount(
     { kind, integrationAccountId },
     { kind: "integration_account", integrationAccountId },
     account.provider === "slack"
-      ? "Slack workspace removed."
-      : "Integration removed.",
+      ? integrationsRouteMessages().slackWorkspaceRemoved
+      : integrationsRouteMessages().integrationRemoved,
   );
 }
 
@@ -792,7 +821,7 @@ async function activateIntegrationsWorkspace(
       readinessHash: data.readiness.readinessHash,
     },
     { kind: "activation" },
-    "Workspace activated.",
+    integrationsRouteMessages().workspaceActivated,
   );
 }
 
@@ -810,7 +839,7 @@ async function saveIntegrationsSetup(
     context.setSetupFeedback({
       kind: "error",
       field: "form",
-      message: "Choose a valid policy and cue preset.",
+      message: integrationsRouteMessages().invalidSetupChoice,
     });
     return;
   }
@@ -848,11 +877,9 @@ async function saveIntegrationsSetup(
     );
     completeSettingsMutation(context.setMutations, mutation);
     context.setFeedback(null);
-    context.setSetupFeedback({
-      kind: "success",
-      message: "Channel added.",
-    });
-    toast.success("Channel added.");
+    const channelAdded = integrationsRouteMessages().channelAdded;
+    context.setSetupFeedback({ kind: "success", message: channelAdded });
+    toast.success(channelAdded);
   } catch (error) {
     completeSettingsMutation(context.setMutations, mutation);
     context.setSetupFeedback({
@@ -862,10 +889,6 @@ async function saveIntegrationsSetup(
     });
   }
 }
-
-/** Pantry shows an invitation link one time, so an open invitation has no link to show. */
-const INVITATION_OPEN_MESSAGE =
-  "This email already has an invitation link. Revoke the invitation to make a new link.";
 
 function createWorkspaceMutation(
   context: WorkspaceSettingsRouteMutationContext,
@@ -900,17 +923,20 @@ async function runWorkspaceCommand(
       context.setContent,
     );
     completeSettingsMutation(context.setMutations, mutation);
+    const messages = settingsMessages();
     if (result.kind === "invitation_open") {
-      context.setFeedback({ mutation, message: INVITATION_OPEN_MESSAGE });
+      context.setFeedback({ mutation, message: messages.invitationOpen });
       return;
     }
     context.setFeedback(
       result.kind === "invitation_created"
         ? {
             mutation,
-            message:
-              "Share this link with the invited person. They must accept it with their Google account.",
-            link: { label: "Invitation link", href: result.acceptanceHref },
+            message: messages.invitationShare,
+            link: {
+              label: messages.invitationLink,
+              href: result.acceptanceHref,
+            },
           }
         : null,
     );
@@ -932,7 +958,7 @@ async function changeWorkspaceMemberRole(
     context,
     { kind: "change_member_role", userId, role },
     { kind: "member", userId },
-    "Team role updated.",
+    settingsMessages().roleUpdated,
   );
 }
 
@@ -946,7 +972,7 @@ async function removeWorkspaceMember(
     context,
     { kind: "remove_member", userId },
     { kind: "member", userId },
-    "Team member removed.",
+    settingsMessages().memberRemoved,
   );
 }
 
@@ -960,7 +986,7 @@ async function revokeWorkspaceInvitation(
     context,
     { kind: "revoke_invitation", invitationId },
     { kind: "invitation", invitationId },
-    "Invitation revoked.",
+    settingsMessages().invitationRevoked,
   );
 }
 
@@ -975,7 +1001,7 @@ async function inviteWorkspaceMember(
   if (typeof email !== "string" || email.trim().length === 0 || role === null) {
     context.setFeedback({
       mutation: { kind: "invite_member" },
-      message: "Enter a valid email and team role.",
+      message: settingsMessages().invitationInvalid,
     });
     return;
   }
@@ -983,7 +1009,7 @@ async function inviteWorkspaceMember(
     context,
     { kind: "invite_member", email: email.trim(), role },
     { kind: "invite_member" },
-    `Invitation created for ${email.trim().toLowerCase()}.`,
+    settingsMessages().invitationCreated(email.trim().toLowerCase()),
   );
 }
 
@@ -1045,7 +1071,7 @@ function updateCommerceSyncProblem(
 function settingsMutationProblem(error: unknown): string {
   return error instanceof ControlApiError
     ? error.message
-    : "This change could not be saved. Try again.";
+    : settingsMessages().changeNotSaved;
 }
 
 export function requestSettingsConfirm(
@@ -1082,7 +1108,9 @@ function clearSettingsConfirmTimer(timer: SettingsConfirmTimer): void {
   timer.current = null;
 }
 
-export function settingsConfirmCleanup(timer: SettingsConfirmTimer): () => void {
+export function settingsConfirmCleanup(
+  timer: SettingsConfirmTimer,
+): () => void {
   return clearSettingsConfirmTimer.bind(null, timer);
 }
 

@@ -17,7 +17,9 @@ import { commerceActionStateLabel, commerceActionTitle } from "@kiji-kinetics/ar
 import { commerceActionDetailSummary, renderCommerceActionChange } from "./commerce-action-status";
 import { signInForApproval } from "@kiji-kinetics/control/portal/approval-sign-in-popup";
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
-import { GOVERNED_ACTION_ALLOW, governedActionRefusal } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
+import { governedActionAllow, governedActionRefusal } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 import "./chat-commerce-action-card.css";
 
 /**
@@ -83,6 +85,9 @@ function ChatCommerceActionCard(props: Readonly<{
   nonce: string;
   canManage: boolean;
 }>): React.ReactNode {
+  const language = useLanguage();
+  const messages = GOVERNED_ACTION_MESSAGES[language];
+  const text = messages.chat;
   const [state, setState] = React.useState<CardState>({ kind: "loading" });
   const [busy, setBusy] = React.useState<"approve" | "reject" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -112,10 +117,10 @@ function ChatCommerceActionCard(props: Readonly<{
     );
     const status = parseCommerceActionExecutionResponse(raw);
     await read();
-    if (status.state === "confirmed") toast.success("The change is live.");
-    else if (status.state === "failed") toast.error("The change failed. Check the card for the recorded outcome.");
-    else toast.info("The shop has not confirmed the change yet. Check this card again later.");
-  }, [props.organisationId, props.nonce, read]);
+    if (status.state === "confirmed") toast.success(text.live);
+    else if (status.state === "failed") toast.error(text.failed);
+    else toast.info(text.notConfirmed);
+  }, [props.organisationId, props.nonce, read, text]);
 
   const approveThenApply = React.useCallback(async (): Promise<void> => {
     // The approval key is the action's own, so a second approval after the
@@ -143,7 +148,7 @@ function ChatCommerceActionCard(props: Readonly<{
         if (action.state === "signed") await apply();
         else await approveThenApply();
       } catch {
-        setError("The change could not be approved and applied. Try again.");
+        setError(text.notApprovedAndApplied);
         await read();
       } finally {
         setBusy(null);
@@ -152,14 +157,14 @@ function ChatCommerceActionCard(props: Readonly<{
     return () => {
       current = false;
     };
-  }, [read, apply, approveThenApply, props.nonce]);
+  }, [read, apply, approveThenApply, props.nonce, text]);
 
-  if (state.kind === "loading") return <section className="chat-commerce-action" aria-busy="true" aria-label="Proposed change">Loading the proposed change…</section>;
+  if (state.kind === "loading") return <section className="chat-commerce-action" aria-busy="true" aria-label={text.proposedChange}>{text.loading}</section>;
   if (state.kind === "missing") return null;
-  if (state.kind === "unavailable") return <section className="chat-commerce-action" aria-label="Proposed change">
-    <p className="chat-commerce-action-summary">Kiji Pantry cannot read this proposed change now, so it cannot be approved yet.</p>
+  if (state.kind === "unavailable") return <section className="chat-commerce-action" aria-label={text.proposedChange}>
+    <p className="chat-commerce-action-summary">{text.cannotRead}</p>
     <div className="chat-commerce-action-buttons">
-      <button type="button" className="secondary-button" onClick={() => { setState({ kind: "loading" }); void read(); }}>Try again</button>
+      <button type="button" className="secondary-button" onClick={() => { setState({ kind: "loading" }); void read(); }}>{messages.tryAgain}</button>
     </div>
   </section>;
   const action = state.action;
@@ -181,7 +186,7 @@ function ChatCommerceActionCard(props: Readonly<{
           await approveThenApply();
         } catch (second) {
           if (second instanceof ControlApiError && second.kind === "approval_step_up_required") {
-            setError("The sign-in did not finish, so nothing changed. Try again.");
+            setError(text.signInUnfinished);
             await read();
             return;
           }
@@ -198,7 +203,7 @@ function ChatCommerceActionCard(props: Readonly<{
         window.location.assign(`/v1/control/auth/google/start?${query.toString()}`);
         return;
       }
-      setError(failure instanceof Error ? failure.message : "The change could not be approved. Try again.");
+      setError(failure instanceof Error ? failure.message : text.notApproved);
       await read();
     } finally {
       setBusy(null);
@@ -218,33 +223,34 @@ function ChatCommerceActionCard(props: Readonly<{
       );
       const pending = readPendingCommerceApproval();
       if (pending?.actionNonce === props.nonce) clearPendingCommerceApproval(pending);
-      toast.info("Change rejected. Nothing changed in the shop.");
+      toast.info(text.rejected);
       await read();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The change could not be rejected. Try again.");
+      setError(failure instanceof Error ? failure.message : text.notRejected);
     } finally {
       setBusy(null);
     }
   };
 
-  return <section className="chat-commerce-action" aria-label={commerceActionTitle(action.verb)}>
+  const allow = governedActionAllow(language);
+  return <section className="chat-commerce-action" aria-label={commerceActionTitle(action.verb, language)}>
     <header>
-      <h3>{commerceActionTitle(action.verb)}</h3>
-      <span className={`action-state action-state-${action.state}`}>{commerceActionStateLabel(action.state)}</span>
+      <h3>{commerceActionTitle(action.verb, language)}</h3>
+      <span className={`action-state action-state-${action.state}`}>{commerceActionStateLabel(action.state, language)}</span>
     </header>
-    <p className="chat-commerce-action-summary">{commerceActionDetailSummary(action.details)}</p>
-    <div className="chat-commerce-action-change">{renderCommerceActionChange(action, null)}</div>
-    {(waiting || signed) && !props.canManage ? <p className="notice-text">An owner or admin can approve this change.</p> : null}
+    <p className="chat-commerce-action-summary">{commerceActionDetailSummary(action.details, language)}</p>
+    <div className="chat-commerce-action-change">{renderCommerceActionChange(action, null, language)}</div>
+    {(waiting || signed) && !props.canManage ? <p className="notice-text">{messages.ownerOrAdmin}</p> : null}
     {(waiting || signed) && props.canManage ? <DecisionButtons
       className="chat-commerce-action-buttons"
-      groupLabel="Decide on this change"
+      groupLabel={text.decideGroup}
       disabled={busy !== null}
       allow={{
-        label: busy === "approve" ? "Applying…" : signed ? GOVERNED_ACTION_ALLOW.apply : GOVERNED_ACTION_ALLOW.approve,
+        label: busy === "approve" ? text.applying : signed ? allow.apply : allow.approve,
         className: "primary-button",
         onSelect: signed ? applyNow : approve,
       }}
-      refuse={waiting ? governedActionRefusal({ onSelect: reject, className: "secondary-button" }) : null}
+      refuse={waiting ? governedActionRefusal({ onSelect: reject, className: "secondary-button", language }) : null}
     /> : null}
     {error === null ? null : <p className="description-draft-error" role="alert">{error}</p>}
   </section>;
@@ -255,7 +261,7 @@ function ChatCommerceActionCard(props: Readonly<{
     try {
       await apply();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The change could not be applied. Try again.");
+      setError(failure instanceof Error ? failure.message : text.notApplied);
     } finally {
       setBusy(null);
     }

@@ -13,7 +13,6 @@ import { toolOutput } from "./chat-journey-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
-  approve,
   latePaidVoucher,
   openCapture,
   openKomojuShop,
@@ -23,6 +22,7 @@ import {
 } from "./komoju-shop-support";
 import {
   OWNER,
+  approveAsOwner,
   listingNonce,
   postControl,
   sendListingMessage,
@@ -113,7 +113,7 @@ it(
     expect((await openCapture(late.paymentAttemptId))?.lifecycle.state).toBe(
       "capture_unplaced",
     );
-    await approve(shop.owner, resolutionNonce, "chat-resolution");
+    await approveAsOwner(shop.owner, resolutionNonce, "chat-resolution");
     await execute(shop.owner, resolutionNonce, "chat-resolution");
     expect(await openCapture(late.paymentAttemptId)).toMatchObject({
       lifecycle: { state: "resolved", resolution: "refunded" },
@@ -132,7 +132,7 @@ it(
       .toContain("PI_REFUND_WAITING");
     const refundNonce = listingNonce(requests);
     expect((await paymentOf(paid.orderId)).lifecycle.state).toBe("captured");
-    await approve(shop.owner, refundNonce, "chat-refund");
+    await approveAsOwner(shop.owner, refundNonce, "chat-refund");
     await execute(shop.owner, refundNonce, "chat-refund");
     const refunded = await paymentOf(paid.orderId);
     expect(refunded.lifecycle).toMatchObject({

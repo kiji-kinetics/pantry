@@ -1,5 +1,7 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseProductSalesWindow } from "../../commerce-authority/product-sales.ts";
+import { parseSkuDemandTimelineQuery } from "../../commerce-authority/sku-demand-timeline.ts";
+import { parseSellOutQuery } from "../../plugins/food-service/index.ts";
 import { parseBankPayoutWindow } from "../../payments/bank-payouts.ts";
 import { errorMessage } from "@kiji-kinetics/std";
 import type { HttpRouteContext } from "../context.ts";
@@ -101,6 +103,26 @@ export async function readSalesTimelineRoute(
     : jsonResponse(200, timeline);
 }
 
+export async function readSkuDemandTimelineRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_sku_demand_timeline"
+  >,
+): Promise<Response> {
+  const query = parseSkuDemandTimelineQuery(url.searchParams);
+  if (query === null)
+    return jsonResponse(422, {
+      message:
+        "locationId, a known IANA timeZone and a valid UTC start/end window (<= 57 days for buckets with 15/30/60 minute buckets, <= 48 hours for exact) are required",
+    });
+  const timeline = ctx.authority.readSkuDemandTimeline(route.merchantId, query);
+  return timeline === undefined
+    ? jsonResponse(404, { message: "Merchant or location not found" })
+    : jsonResponse(200, timeline);
+}
+
 export async function readBankPayoutsRoute(
   ctx: HttpRouteContext,
   url: URL,
@@ -138,9 +160,34 @@ export async function readSnapshotRoute(
     : jsonResponse(200, snapshot);
 }
 
+/** The merchant revision that a command names, without any record. */
+export async function readMerchantRevisionRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_revision">,
+): Promise<Response> {
+  const revision = ctx.authority.readMerchantRevision(route.merchantId);
+  return revision === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, revision);
+}
+
+/** The catalog of the merchant snapshot, without the order history. */
+export async function readMerchantCatalogRoute(
+  ctx: HttpRouteContext,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_merchant_catalog">,
+): Promise<Response> {
+  const catalog = ctx.authority.readMerchantCatalog(route.merchantId);
+  return catalog === undefined
+    ? jsonResponse(404, { message: "Merchant not found" })
+    : jsonResponse(200, catalog);
+}
+
 export async function readMigrationInventoryRoute(
   ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_migration_inventory">,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_migration_inventory"
+  >,
 ): Promise<Response> {
   const inventory = ctx.authority.readMigrationInventory(route.merchantId);
   return inventory === undefined
@@ -150,7 +197,10 @@ export async function readMigrationInventoryRoute(
 
 export async function readFoodServiceSnapshotRoute(
   ctx: HttpRouteContext,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_food_service_snapshot">,
+  route: Variant<
+    Exclude<CommerceRoute, BuyerRoute>,
+    "read_food_service_snapshot"
+  >,
 ): Promise<Response> {
   const snapshot = ctx.authority.readFoodServiceSnapshot(route.merchantId);
   return snapshot === undefined
@@ -186,6 +236,23 @@ export async function readSoldOutMarksRoute(
   return marks === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, marks);
+}
+
+export async function readSellOutReportRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_sell_out_report">,
+): Promise<Response> {
+  const query = parseSellOutQuery(url.searchParams);
+  if (query === null)
+    return jsonResponse(422, {
+      message:
+        "locationId, a known IANA timeZone and a UTC start/end window of at most 57 days are required",
+    });
+  const report = ctx.authority.readSellOutReport(route.merchantId, query);
+  return report === undefined
+    ? jsonResponse(404, { message: "Merchant or location not found" })
+    : jsonResponse(200, report);
 }
 
 export async function readPreparationTicketRoute(

@@ -19,9 +19,11 @@ import "./charts.css";
  * the text, so a person and a screen reader get the facts without the chart.
  */
 
-const ACCENT = "var(--pantry-accent)";
+/** A filled area of a chart, and its stronger step for a line or a point. */
+const ACCENT = "var(--pantry-chart-accent)";
+const ACCENT_LINE = "var(--pantry-chart-accent-line)";
 const OK = "var(--pantry-chart-ok)";
-const BAD = "var(--danger-text)";
+const BAD = "var(--pantry-state-bad-line)";
 
 /** One frame for a chart: its title, its facts in one line, and the chart. */
 export function ChartCard(
@@ -61,7 +63,8 @@ export function ChartLine(
   return <p className="pantry-chart-line">{props.children}</p>;
 }
 
-type LegendMark = "line" | "dots" | "dash";
+/** A line, a dotted or a dashed line, a bar, a light bar, or a level mark. */
+type LegendMark = "line" | "dots" | "dash" | "fill" | "faint" | "tick";
 
 /** The names of the lines of a chart. */
 export function ChartLegend(
@@ -281,7 +284,7 @@ export function PaceChart(
               x={(point) => x(point.at)}
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
-              stroke={ACCENT}
+              stroke={ACCENT_LINE}
               strokeWidth={1.5}
               strokeDasharray="4 5"
               strokeLinecap="round"
@@ -292,7 +295,7 @@ export function PaceChart(
               x={(point) => x(point.at)}
               y={(point) => y(point.value)}
               curve={curveMonotoneX}
-              stroke={ACCENT}
+              stroke={ACCENT_LINE}
               strokeWidth={2.5}
               strokeLinecap="round"
             />
@@ -302,7 +305,7 @@ export function PaceChart(
                 cy={y(end.value)}
                 r={3}
                 fill="var(--paper)"
-                stroke={ACCENT}
+                stroke={ACCENT_LINE}
                 strokeWidth={1.5}
               />
             )}
@@ -312,7 +315,7 @@ export function PaceChart(
                   cx={x(last.at)}
                   cy={y(last.value)}
                   r={4.5}
-                  fill={ACCENT}
+                  fill={ACCENT_LINE}
                   stroke="var(--paper)"
                   strokeWidth={2}
                 />
@@ -414,12 +417,19 @@ export function LevelBar(
   );
 }
 
-/** One part of a whole. `accent` marks the part that the bar is about. */
+/** The state of a thing, as the color of its mark. */
+type StateTone = "ok" | "busy" | "warn" | "bad" | "muted";
+
+/**
+ * One part of a whole. `accent` marks the part that the bar is about. A part
+ * with a `tone` has the color of that state, in place of a shade.
+ */
 export type SharePart = Readonly<{
   label: string;
   value: number;
   text: string;
   accent?: boolean;
+  tone?: StateTone;
 }>;
 
 /**
@@ -438,7 +448,8 @@ export function ShareBar(
         {parts.map((part, index) => (
           <span
             key={part.label}
-            data-shade={shade(index)}
+            data-shade={part.tone === undefined ? shade(index) : undefined}
+            data-tone={part.tone}
             style={{ flexGrow: part.value }}
           />
         ))}
@@ -446,12 +457,256 @@ export function ShareBar(
       <p aria-hidden="true">
         {parts.map((part, index) => (
           <span key={part.label}>
-            <i data-shade={shade(index)} />
+            <i
+              data-shade={part.tone === undefined ? shade(index) : undefined}
+              data-tone={part.tone}
+            />
             {part.label} <strong>{part.text}</strong>
           </span>
         ))}
       </p>
     </div>
+  );
+}
+
+/** One span of a `StateStrip`. */
+type StateSpan = Readonly<{ from: number; to: number; tone: StateTone }>;
+
+/**
+ * The states of one thing through a period, as one strip: what a device did
+ * in the last 24 hours. The page says the facts in `label`.
+ */
+export function StateStrip(
+  props: Readonly<{
+    /** In the order of time. */
+    spans: readonly StateSpan[];
+    label: string;
+  }>,
+): React.ReactNode {
+  return (
+    <span className="pantry-state-strip" role="img" aria-label={props.label}>
+      {props.spans.map((span) => (
+        <span
+          key={span.from}
+          data-tone={span.tone}
+          style={{ flexGrow: Math.max(0, span.to - span.from) }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** A value at one time. */
+type TrendPoint = Readonly<{ at: number; value: number }>;
+
+/** The lowest and the highest value, with room, so a flat line stays level. */
+function trendDomain(points: readonly TrendPoint[]): [number, number] {
+  const values = points.map((point) => point.value);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const room = Math.max((high - low) * 0.15, Math.abs(high) * 0.02, 1);
+  return [low - room, high + room];
+}
+
+/**
+ * A small line with no axis, for a row of a list: the last hour of a
+ * measure. It is decoration; the row says the latest value beside it.
+ */
+export function Sparkline(
+  props: Readonly<{
+    width: number;
+    height: number;
+    /** In the order of time. */
+    points: readonly TrendPoint[];
+    tone: StateTone;
+  }>,
+): React.ReactNode {
+  const { width, height, points } = props;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined || points.length < 2)
+    return null;
+  const x = scaleLinear({
+    domain: [first.at, last.at],
+    range: [2, width - 5],
+  });
+  const y = scaleLinear({
+    domain: trendDomain(points),
+    range: [height - 3, 3],
+  });
+  return (
+    <svg
+      className="pantry-sparkline"
+      data-tone={props.tone}
+      width={width}
+      height={height}
+      aria-hidden="true"
+    >
+      <LinePath<TrendPoint>
+        data={[...points]}
+        x={(point) => x(point.at)}
+        y={(point) => y(point.value)}
+        curve={curveMonotoneX}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+      />
+      <circle cx={x(last.at)} cy={y(last.value)} r={2.5} />
+    </svg>
+  );
+}
+
+/** A time with a name on a `TrendChart`: when a fault began. */
+type TrendMark = Readonly<{ at: number; label: string }>;
+
+/**
+ * One measure through a period, with its events: the temperature of an oven
+ * and the time of its fault. A mark is a dashed line at its time, and the
+ * newest mark has its name.
+ */
+export function TrendChart(
+  props: Readonly<{
+    height: number;
+    /** In the order of time. */
+    points: readonly TrendPoint[];
+    marks: readonly TrendMark[];
+    /** The words of a value on the value axis: "220 °C". */
+    formatValue: (value: number) => string;
+    /** The words of a time on the time axis: "14:00". */
+    formatTime: (at: number) => string;
+    /** What the chart shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const id = React.useId();
+  const { points, height } = props;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined || points.length < 2)
+    return null;
+  const marks = props.marks.filter(
+    (mark) => mark.at >= first.at && mark.at <= last.at,
+  );
+  const named = marks[marks.length - 1];
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 52;
+        const base = height - 22;
+        const x = scaleLinear({
+          domain: [first.at, last.at],
+          range: [0, width - gutter],
+        });
+        const y = scaleLinear({
+          domain: trendDomain(points),
+          range: [base, 18],
+        });
+        const rows = y.ticks(3);
+        const times = [first.at, (first.at + last.at) / 2, last.at];
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            <LinearGradient
+              id={`${id}-fill`}
+              from={ACCENT}
+              to={ACCENT}
+              fromOpacity={0.14}
+              toOpacity={0}
+            />
+            <GridRows
+              scale={y}
+              width={width - gutter}
+              tickValues={rows}
+              stroke="var(--border)"
+              strokeDasharray="2 4"
+            />
+            {rows.map((value) => (
+              <text
+                key={value}
+                className="pantry-chart-tick"
+                x={width}
+                y={y(value) + 4}
+                textAnchor="end"
+              >
+                {props.formatValue(value)}
+              </text>
+            ))}
+            <line
+              x1={0}
+              x2={width - gutter}
+              y1={base}
+              y2={base}
+              stroke="var(--border)"
+            />
+            {times.map((at, index) => (
+              <text
+                key={at}
+                className="pantry-chart-tick"
+                x={x(at)}
+                y={height - 4}
+                textAnchor={
+                  index === 0 ? "start" : index === 1 ? "middle" : "end"
+                }
+              >
+                {props.formatTime(at)}
+              </text>
+            ))}
+            <AreaClosed<TrendPoint>
+              data={[...points]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              yScale={y}
+              curve={curveMonotoneX}
+              fill={`url(#${id}-fill)`}
+            />
+            <LinePath<TrendPoint>
+              data={[...points]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              curve={curveMonotoneX}
+              stroke={ACCENT_LINE}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            {marks.map((mark) => (
+              <line
+                key={mark.at}
+                x1={x(mark.at)}
+                x2={x(mark.at)}
+                y1={16}
+                y2={base}
+                stroke={BAD}
+                strokeDasharray="3 3"
+              />
+            ))}
+            {named === undefined ? null : (
+              <text
+                className="pantry-chart-mark"
+                data-tone="bad"
+                x={x(named.at)}
+                y={11}
+                textAnchor={
+                  x(named.at) > (width - gutter) / 2 ? "end" : "start"
+                }
+              >
+                {named.label}
+              </text>
+            )}
+            <circle
+              cx={x(last.at)}
+              cy={y(last.value)}
+              r={4}
+              fill={ACCENT_LINE}
+              stroke="var(--paper)"
+              strokeWidth={2}
+            />
+          </svg>
+        );
+      }}
+    </Sized>
   );
 }
 
@@ -485,6 +740,158 @@ export function DayBars(
         </li>
       ))}
     </ol>
+  );
+}
+
+/** One day of a `DemandBars` chart. */
+type DemandDay = Readonly<{
+  /** The short name of the day: "30 Nov". */
+  label: string;
+  sold: number;
+  /** The pieces that customers still wanted after a sell-out. */
+  lost: number;
+  /** The level of that day. */
+  level: number;
+}>;
+
+/**
+ * The pieces sold on some days against the level of each day: the bars of
+ * the bake plan. A bar is the pieces sold, and its lighter top the pieces
+ * lost after a sell-out, so the whole bar is the demand. A short line marks
+ * the level of each day, and a dashed line the level of `target`. Each bar
+ * sits on whole pixels.
+ */
+export function DemandBars(
+  props: Readonly<{
+    height: number;
+    /** In the order of time. */
+    days: readonly DemandDay[];
+    /** A level across all days, such as a suggested one; null for none. */
+    target: Readonly<{ value: number; label: string }> | null;
+    /** What the chart shows, for a screen reader. */
+    label: string;
+  }>,
+): React.ReactNode {
+  const { days, height, target } = props;
+  const top = Math.max(
+    1,
+    target?.value ?? 0,
+    ...days.map((day) => Math.max(day.sold + day.lost, day.level)),
+  );
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const gutter = 32;
+        const base = Math.round(height - 22);
+        const plot = width - gutter;
+        const y = scaleLinear({ domain: [0, top], range: [base, 16], nice: 4 });
+        const x = scaleBand({
+          domain: days.map((_, index) => index),
+          range: [0, plot],
+          padding: 0.4,
+        });
+        const rows = y.ticks(3).filter((value) => value > 0);
+        const at = (value: number): number => Math.round(y(value));
+        const bar = Math.max(2, Math.round(x.bandwidth()));
+        const targetAt = target === null ? null : at(target.value);
+        return (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-label={props.label}
+          >
+            <GridRows
+              scale={y}
+              width={plot}
+              tickValues={rows}
+              stroke="var(--border)"
+              strokeDasharray="2 4"
+            />
+            {rows.map((value) => (
+              <text
+                key={value}
+                className="pantry-chart-tick"
+                x={width}
+                y={y(value) + 4}
+                textAnchor="end"
+              >
+                {value}
+              </text>
+            ))}
+            <line x1={0} x2={plot} y1={base} y2={base} stroke="var(--border)" />
+            {days.map((day, index) => {
+              const left = Math.round(x(index) ?? 0);
+              const sold = at(day.sold);
+              const demand = at(day.sold + day.lost);
+              const level = at(day.level);
+              return (
+                <Group key={day.label}>
+                  {day.lost > 0 && sold - demand > 2 ? (
+                    // A dashed edge of one pixel: inset by half a pixel, so
+                    // that it stays sharp.
+                    <rect
+                      className="pantry-demand-lost"
+                      x={left + 0.5}
+                      y={demand + 0.5}
+                      width={bar - 1}
+                      height={sold - demand - 2}
+                      rx={3}
+                    />
+                  ) : null}
+                  {base - sold > 0 ? (
+                    <rect
+                      className="pantry-demand-sold"
+                      x={left}
+                      y={sold}
+                      width={bar}
+                      height={base - sold}
+                      rx={3}
+                    />
+                  ) : null}
+                  <line
+                    className="pantry-demand-level"
+                    x1={left - 5}
+                    x2={left + bar + 5}
+                    y1={level}
+                    y2={level}
+                  />
+                  <text
+                    className="pantry-chart-tick"
+                    x={left + bar / 2}
+                    y={height - 4}
+                    textAnchor="middle"
+                  >
+                    {day.label}
+                  </text>
+                </Group>
+              );
+            })}
+            {target === null || targetAt === null ? null : (
+              <>
+                <line
+                  x1={0}
+                  x2={plot}
+                  y1={targetAt}
+                  y2={targetAt}
+                  stroke={ACCENT_LINE}
+                  strokeWidth={2}
+                  strokeDasharray="5 4"
+                />
+                <text
+                  className="pantry-chart-mark"
+                  x={plot}
+                  y={Math.max(12, targetAt - 6)}
+                  textAnchor="end"
+                >
+                  {target.label}
+                </text>
+              </>
+            )}
+          </svg>
+        );
+      }}
+    </Sized>
   );
 }
 
@@ -555,7 +962,7 @@ export function HeatGrid(
                     height={y.bandwidth()}
                     rx={4}
                     style={{
-                      fill: `color-mix(in oklab, var(--pantry-accent) ${Math.round(
+                      fill: `color-mix(in oklab, var(--pantry-chart-accent) ${Math.round(
                         Math.max(
                           0,
                           Math.min(1, shares[rowIndex]?.[columnIndex] ?? 0),
@@ -616,6 +1023,30 @@ type MixNode = Readonly<{
   children: readonly MixNode[];
 }>;
 
+/** A kana, a kanji, a hangul or a full-width form is about two units wide. */
+const WIDE_CHARACTER =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}　-〿＀-｠￠-￦]/u;
+
+/**
+ * The label in `room` units: a Latin letter is one unit, a wide character
+ * two. A label that is too long ends in an ellipsis.
+ */
+function fitLabel(label: string, room: number): string {
+  const characters = [...label];
+  const unit = (character: string): number =>
+    WIDE_CHARACTER.test(character) ? 2 : 1;
+  if (characters.reduce((sum, character) => sum + unit(character), 0) <= room)
+    return label;
+  let used = 0;
+  let end = 0;
+  for (const character of characters) {
+    used += unit(character);
+    if (used > room - 1) break;
+    end += 1;
+  }
+  return `${characters.slice(0, end).join("").trimEnd()}…`;
+}
+
 /**
  * The parts of one whole as tiles, each with the size of its value: what the
  * shop sold, by product. The largest parts have the accent color. A tile
@@ -660,14 +1091,11 @@ export function MixChart(
                 const tileWidth = leaf.x1 - leaf.x0;
                 const tileHeight = leaf.y1 - leaf.y0;
                 const shade = rank < 2 ? 0 : rank < 5 ? 1 : 2;
-                // A character of the label needs about 6.5 pixels; a label
-                // that is too long ends in an ellipsis.
+                // A unit of the label needs about 6.5 pixels; a label that is
+                // too long ends in an ellipsis.
                 const room = Math.floor((tileWidth - 20) / 6.5);
                 const fits = tileHeight > 40 && room >= 5;
-                const name =
-                  part.label.length <= room
-                    ? part.label
-                    : `${part.label.slice(0, room - 1).trimEnd()}…`;
+                const name = fitLabel(part.label, room);
                 return (
                   <Group key={part.label} left={leaf.x0} top={leaf.y0}>
                     <rect

@@ -432,8 +432,10 @@ function results(run) {
   return E.runResults(run, { after: null, through: run.position.time });
 }
 
+/** The cell in its stored shape, from a run in memory or a saved state. */
 function cellOf(run) {
-  return run.cells[0];
+  const cell = run.cells[0];
+  return "phase" in cell ? currentEngine.storedCell(cell) : cell;
 }
 
 function seconds(time) {
@@ -789,7 +791,8 @@ for (let leg = 1; leg <= INTERRUPTIONS.length + 1; leg += 1) {
       }),
     );
     assert.deepEqual(restored, cell.committed.checkpoint);
-    const source = document.state;
+    // An opened save keeps the stored shape; the engine continues a run.
+    const source = value(E.runFromStored(document.state));
     run = value(
       E.continueRun(
         source,
@@ -1256,7 +1259,7 @@ const other = await E.openResumable(
 );
 assert.equal(other.error?.reason, "backend_differs");
 rejections.snapshotOpenedByAnotherBackend = other.error.reason;
-const unindexed = await E.resumableDocument(
+const unindexed = await E.storedDocument(
   lastSaved.state,
   bundle,
   lastSaved.artifacts.slice(1),

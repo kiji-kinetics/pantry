@@ -1,3 +1,4 @@
+import { sampleSimulatorState } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/floor-shift";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import recording from "../../../assets/bakery-mujoco/fr10-workcell/recordings/nominal.json";
 import { parsePhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
@@ -9,10 +10,7 @@ import {
   rehearsalFromRecording,
   rehearsalSettings,
 } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
-import {
-  initialSimulatorState,
-  applyBakeryWorkspaceAction,
-} from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
+import { applyBakeryWorkspaceAction } from "@kiji-kinetics/area-kitchen/ui/features/workflow-simulator/simulator-state";
 
 const transport = vi.hoisted(createTransport);
 function createTransport() {
@@ -76,8 +74,10 @@ function summary(character, name) {
     bytes: 500,
   };
 }
+// The first state does not change; each mount starts from it.
+const firstState = await sampleSimulatorState("closed");
 function mount() {
-  workspaceState = initialSimulatorState("closed");
+  workspaceState = firstState;
   transport.read.mockResolvedValueOnce(firstPage);
   panel = new PanelHarness({
     kind: "rehearsal-run",

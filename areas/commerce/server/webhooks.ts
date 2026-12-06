@@ -8,6 +8,7 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { MenuBoardOrganisationActor } from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
+import { PANTRY_WEBHOOK_SUBSCRIPTION_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import { decodeBase64, encodeBase64, isRecord } from "@kiji-kinetics/std";
 
 import type { CommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
@@ -29,7 +30,6 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import { PANTRY_WEBHOOK_SUBSCRIPTION_ID } from "./merchant-webhooks";
 import { touchesOrderQueue } from "./order-queue-events";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 

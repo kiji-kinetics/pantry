@@ -1,5 +1,5 @@
 import { assertNever } from "@kiji-kinetics/std";
-import type { GrinderModel } from "../../native/cell-adapter.ts";
+import type { GrinderModel } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { TravelRoute } from "../../scenario.ts";
 import type { CarryoverMiseEnPlaceLot } from "./mise-en-place.ts";
 

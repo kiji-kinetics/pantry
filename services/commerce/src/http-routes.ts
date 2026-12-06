@@ -252,6 +252,8 @@ export type CommerceRoute =
       profile: CommerceDemoProfile;
     }>
   | Readonly<{ kind: "read_snapshot"; merchantId: string }>
+  | Readonly<{ kind: "read_merchant_revision"; merchantId: string }>
+  | Readonly<{ kind: "read_merchant_catalog"; merchantId: string }>
   | Readonly<{ kind: "read_product_sales"; merchantId: string }>
   | Readonly<{ kind: "read_failed_payments"; merchantId: string }>
   | Readonly<{ kind: "read_payments"; merchantId: string }>
@@ -264,6 +266,7 @@ export type CommerceRoute =
     }>
   | Readonly<{ kind: "read_order_times"; merchantId: string }>
   | Readonly<{ kind: "read_sales_timeline"; merchantId: string }>
+  | Readonly<{ kind: "read_sku_demand_timeline"; merchantId: string }>
   | Readonly<{ kind: "read_bank_payouts"; merchantId: string }>
   | Readonly<{ kind: "read_migration_inventory"; merchantId: string }>
   | Readonly<{ kind: "read_stock_snapshot"; merchantId: string }>
@@ -440,6 +443,21 @@ export type CommerceRoute =
       merchantId: string;
       storefrontId: string;
     }>
+  | Readonly<{
+      kind: "read_storefront_pickup_ahead";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "set_storefront_pickup_ahead";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_buyer_pickup_times";
+      merchantId: string;
+      storefrontId: string;
+    }>
   | Readonly<{ kind: "update_variant"; merchantId: string; variantId: string }>
   | Readonly<{ kind: "update_offer"; merchantId: string; offerId: string }>
   | Readonly<{
@@ -608,6 +626,7 @@ const BUYER_ROUTE_KINDS = [
   "create_buyer_session",
   "read_buyer_catalog",
   "search_buyer_catalog",
+  "read_buyer_pickup_times",
   "create_buyer_cart",
   "read_buyer_cart",
   "replace_buyer_cart",
@@ -667,6 +686,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog/search",
     "search_buyer_catalog",
+  ),
+  route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/pickup-times",
+    "read_buyer_pickup_times",
   ),
   route(
     "POST",
@@ -812,6 +836,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/site-origins",
     "set_storefront_site_origins",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead",
+    "read_storefront_pickup_ahead",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead",
+    "set_storefront_pickup_ahead",
   ),
   {
     method: "GET",
@@ -966,10 +1000,25 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
   ),
   route(
     "GET",
+    "/v1/admin/merchants/:merchantId/reports/sku-demand-timeline",
+    "read_sku_demand_timeline",
+  ),
+  route(
+    "GET",
     "/v1/admin/merchants/:merchantId/reports/bank-payouts",
     "read_bank_payouts",
   ),
   route("GET", "/v1/admin/merchants/:merchantId/snapshot", "read_snapshot"),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/revision",
+    "read_merchant_revision",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/catalog",
+    "read_merchant_catalog",
+  ),
   route(
     "GET",
     "/v1/admin/merchants/:merchantId/migration-inventory",

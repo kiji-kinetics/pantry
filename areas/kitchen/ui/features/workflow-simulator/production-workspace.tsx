@@ -1,4 +1,15 @@
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import {
+  newActivityToken,
+  productionBusy,
+  type ProductionActivityKind,
+} from "./production-activity";
+import * as RehearsalAuthoring from "./production-rehearsal-authoring";
+import * as RecipeFiles from "./production-recipe-files";
+import * as SurfaceViews from "./production-surface-views";
+import type { RecipeView, SimulatorPageAction } from "./page-view";
+import { runJobActive } from "../production-run/run-job";
+import { simulatorNotices } from "./simulator-notices";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import * as Views from "./workspace-views";
 // Loads here, as before the split, so that the CSS order stays the same.
 import "@kiji-kinetics/ui/select";
@@ -7,31 +18,17 @@ import { SimulatorHistoryControls } from "./docks/history-controls";
 import { ChevronDown, LocateFixed, Map as MapIcon } from "lucide-react";
 import type {
   FinancierBakeOutcome,
-  FinancierBakeRecipeConfig,
   FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBatterOutcome,
-  FinancierBatterRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierPackOutcome,
-  FinancierPackRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type { CafeShiftRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
-import { workspaceTitle, type CatalogSection } from "./workflow-catalog";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
-import { downloadBakeryFile } from "./file-download";
-import type { FactoryResult } from "../production-run/factory-comparison";
+import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import { workspaceTitle, type CatalogEntryId } from "./workflow-catalog";
+import type { CatalogSection, PreparedRecipe } from "./recipe-views";
+import { downloadBakeryFile } from "../shared/file-download";
 import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
-import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import {
   prepareProductionFile,
@@ -63,23 +60,18 @@ import type {
   ProductionTaskChoice,
   ProductionAssignment,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import type {
-  ProductionWorkcells,
-  ProductionWorkcell,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import type { ProductionWorkcell } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits";
 import {
-  appliedRunPatch,
   compileProductionDraft,
   editProductionDraft,
   prepareProductionPreview,
   type ProductionDraftEdit,
 } from "./production-draft";
-import {
-  metrics,
-  type Interval,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { metrics } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { type Interval } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { SceneController } from "./scene-controller";
+import type { SceneLife } from "../scene/scene-life";
 import type { RecordingReplayActions } from "./simulator-actions";
 import {
   selectionForInterval,
@@ -96,16 +88,17 @@ import type {
 } from "./simulator-state";
 import type {
   FinancierPreset,
-  ProductionPending as Pending,
   ProductionSession as State,
 } from "./production-session";
+import {
+  recordingCandidate,
+  replacementReview,
+  type RecordingCandidate,
+} from "./production-review";
 import { readProductionScenario } from "./production-scenario-api";
 // Loads here, as before the split, so that the CSS order stays the same.
 import "./recording-candidate-preview";
-import {
-  acceptProductionCandidate,
-  readyProduction,
-} from "./scheduled-rehearsal";
+import { acceptProductionCandidate } from "./scheduled-rehearsal";
 import type { RehearsalPreset } from "@kiji-kinetics/production-simulation/simulator/rehearsal-presets";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -116,13 +109,87 @@ import {
   nativeTaskFor,
   productionReplacementLabel,
 } from "./production-workspace-queries";
-import {
-  productionDefinitionFiles,
-  productionRecipeViews,
-} from "./production-recipe-files";
-import { productionRehearsalAuthoring } from "./production-rehearsal-authoring";
-import { productionSurfaceViews } from "./production-surface-views";
-import { productionAuthorViews } from "./production-author-views";
+
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+import type { FloorRecipes } from "./recipe-setup";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
+
+const WORKSPACE_TEXT = defineMessages({
+  en: {
+    oneBatchPrepared:
+      "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result.",
+    replacementReview: "Review production replacement",
+    freshRun: (label: string) => `${label} as a fresh run.`,
+    replaces: (current: number, proposed: number) =>
+      `This replaces ${current} accepted results with ${proposed} new native requests. Saved runs are kept.`,
+    confirmReplacement: "Confirm production replacement",
+    discardReplacement: "Discard production replacement",
+    readingFile: "Reading file…",
+    fileChecked:
+      "File checked. Review and confirm below; the current run is unchanged.",
+    startedFromConversion:
+      "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+    rehearsal: "Multi-tray rehearsal",
+    production: "Multi-batch production",
+    workflow: "Workflow",
+    chooseWorkflow: "Choose a workflow",
+    recipes: "Recipes",
+    allRecipes: "All recipes",
+    views: "Production workcell views",
+    editTrays: "Edit trays",
+    editScenario: "Edit scenario",
+    backToExamples: "Back to examples",
+    sceneUnavailable:
+      "3D unavailable. Workflow, Timeline, Details and file controls remain usable.",
+    resizeWidth: "Resize panel width",
+    resizeWidthHint: "Drag to resize width (double-click to reset)",
+    playProduction: "Play production",
+    unfinished: (count: number) => `${count} unfinished`,
+    productionTime: "Production time",
+    timeline: "Timeline",
+    cameraControls: "Camera controls",
+    recenter: "Recenter camera",
+    topView: "Top view",
+  },
+  ja: {
+    oneBatchPrepared:
+      "フィナンシェ + ロボットを準備しました。適用済みの製造時間で1バッチ1天板です。天板はネイティブ結果を待っています。",
+    replacementReview: "製造の置き換えを確認",
+    freshRun: (label) => `${label}を新しい実行として行います。`,
+    replaces: (current, proposed) =>
+      `受け入れた結果${current}件を、新しいネイティブリクエスト${proposed}件に置き換えます。保存した実行は残ります。`,
+    confirmReplacement: "製造の置き換えを確定",
+    discardReplacement: "製造の置き換えを破棄",
+    readingFile: "ファイルを読み込み中…",
+    fileChecked:
+      "ファイルを確認しました。下で確認して確定します。現在の実行は変わりません。",
+    startedFromConversion:
+      "変換した実行から新しいリハーサルを始めました。引き継がなかった内容は含みません。",
+    rehearsal: "複数天板のリハーサル",
+    production: "複数バッチの製造",
+    workflow: "ワークフロー",
+    chooseWorkflow: "ワークフローを選ぶ",
+    recipes: "レシピ",
+    allRecipes: "すべてのレシピ",
+    views: "製造ワークセルの表示",
+    editTrays: "天板を編集",
+    editScenario: "シナリオを編集",
+    backToExamples: "例に戻る",
+    sceneUnavailable:
+      "3D表示は利用できません。ワークフロー、タイムライン、詳細、ファイルの操作は使えます。",
+    resizeWidth: "パネルの幅を変更",
+    resizeWidthHint: "ドラッグで幅を変更 (ダブルクリックで元に戻す)",
+    playProduction: "製造を再生",
+    unfinished: (count) => `未完了${count}件`,
+    productionTime: "製造の時刻",
+    timeline: "タイムライン",
+    cameraControls: "カメラの操作",
+    recenter: "カメラを中央に戻す",
+    topView: "真上",
+  },
+});
 
 type Props = Readonly<{
   cameraView: WorkspaceCameraView;
@@ -150,7 +217,6 @@ type Props = Readonly<{
   runSaveProposal: AgentRunSaveProposal | null;
   session: State;
   playback: RecordingReplayActions;
-  changed(patch: Partial<State>): void;
   // Commits a prepared tray edit to the plan it was prepared from.
   rehearsalEdited(edit: PreparedRehearsalEdit): void;
   // Financier authoring: a draft edit, a compiled preview, applying it.
@@ -171,6 +237,22 @@ type Props = Readonly<{
       | "productionPreviewApplied"
       | "workspaceRunOpenPrepared"
       | "workspaceRunOpenResolved"
+      | "productionActivityStarted"
+      | "productionActivitySettled"
+      | "productionActivityCancelled"
+      | "productionNoticeShown"
+      | "productionSceneChanged"
+      | "financierPresetChosen"
+      | "manualTaskSelected"
+      | "productionPrepared"
+      | "rehearsalPrepared"
+      | "productionPreparationFailed"
+      | "productionDefinitionOpened"
+      | "productionSaveVerified"
+      | "productionSaveReported"
+      | "productionConversionStarted"
+      | "productionReviewOpened"
+      | "productionReviewClosed"
     >,
   ): void;
   browserJob: SimulatorState["browserJob"];
@@ -178,10 +260,14 @@ type Props = Readonly<{
   runInBrowser(): void;
   stopSimulation(): void;
   runSpanner(launch: SpannerLaunchRequest): void;
-  persistentOvenVisible(visible: boolean): void;
   close(): void;
-  initialCatalogSection?: CatalogSection | null;
-  openFinancierMorning?: () => void;
+  /** The floor's comparisons and its rows of the Recipes list. */
+  floor: FloorRecipes;
+  /** The recipe view that takes the place of the production. */
+  recipe: RecipeView | null;
+  /** The section of the Recipes list that the workspace opens on. */
+  catalogSection: CatalogSection | null;
+  page(action: SimulatorPageAction): void;
   returnToCatalog?: () => void;
 }>;
 
@@ -194,19 +280,8 @@ type MenuSnapshot = Readonly<{
 }>;
 
 type RehearsalAuthoring = Readonly<{
-  comparisons: readonly FactoryResult[];
   rackCase: "nominal" | "slip";
   preset: RehearsalPreset;
-  oven: OvenRunSource | null;
-  siphon: SiphonRecipeConfig | null;
-  latte: LatteRecipeConfig | null;
-  blackSesame: BlackSesameCobotRecipeConfig | null;
-  gingerTea: GingerTeaCobotRecipeConfig | null;
-  financierBatter: FinancierBatterRecipeConfig | null;
-  financierBake: FinancierBakeRecipeConfig | null;
-  financierPack: FinancierPackRecipeConfig | null;
-  pastryBench: PastryBenchRecipeConfig | null;
-  cafeShift: CafeShiftRecipeConfig | null;
   calibratedBatter: Variant<FinancierBatterOutcome, "completed"> | null;
   calibratedBake: Variant<FinancierBakeOutcome, "completed"> | null;
   calibratedPack: Variant<FinancierPackOutcome, "completed"> | null;
@@ -218,7 +293,6 @@ type RehearsalAuthoring = Readonly<{
   activeBatchId: string | null;
   panelHidden: boolean;
   panelWidth: number | null;
-  panelHeight: number | null;
   menuHistory: readonly MenuSnapshot[];
   transitionDirection: "forward" | "back";
 }>;
@@ -228,19 +302,8 @@ export class ProductionWorkspace extends React.Component<
   RehearsalAuthoring
 > {
   state: RehearsalAuthoring = {
-    comparisons: [],
     rackCase: "nominal",
     preset: "two-trays",
-    oven: null,
-    siphon: null,
-    latte: null,
-    blackSesame: null,
-    gingerTea: null,
-    financierBatter: null,
-    financierBake: null,
-    financierPack: null,
-    pastryBench: null,
-    cafeShift: null,
     calibratedBatter: null,
     calibratedBake: null,
     calibratedPack: null,
@@ -248,16 +311,18 @@ export class ProductionWorkspace extends React.Component<
     authorRoute: "cold-racking",
     timelineOpen: false,
     catalogOpen: false,
-    catalogSection: this.props.initialCatalogSection ?? "active-production",
+    catalogSection: this.props.catalogSection ?? "active-production",
     activeBatchId: null,
     panelHidden: false,
     panelWidth: null,
-    panelHeight: null,
     menuHistory: [],
     transitionDirection: "forward",
   };
   private readonly host = React.createRef<HTMLDivElement>();
   private readonly panelBox = React.createRef<HTMLDivElement>();
+  private readonly panelScroll = React.createRef<HTMLDivElement>();
+  /** The place in the Recipes list, for a person who goes back to it. */
+  private listScroll = 0;
   private readonly heading = React.createRef<HTMLHeadingElement>();
   readonly recordingHeading = React.createRef<HTMLHeadingElement>();
   readonly runReviewHeading = React.createRef<HTMLHeadingElement>();
@@ -267,9 +332,8 @@ export class ProductionWorkspace extends React.Component<
   static contextType = PlaybackTimeContext;
   declare context: React.ContextType<typeof PlaybackTimeContext>;
   private unsubscribeTime: (() => void) | null = null;
-  sceneMounted = false;
-  generation = 0;
   private restoringMenu = false;
+  private definitionRequested = false;
 
   componentDidMount(): void {
     this.mounted = true;
@@ -277,25 +341,44 @@ export class ProductionWorkspace extends React.Component<
     // The scene follows the live playback time, outside React state.
     this.unsubscribeTime = this.context.subscribe(this.updateScene.bind(this));
     this.updateScene();
-    if (this.props.session.data.kind === "loading")
-      void (this.props.session.procedure === "rehearsal"
-        ? this.prepareRehearsal("two-trays")
-        : this.prepare());
+    // The page paused and stopped its runs; the recipe view has no scene.
+    if (this.props.recipe !== null) this.disposeScene();
+    this.ensurePrepared();
   }
-  componentDidUpdate(previous: Props): void {
+  /**
+   * Compiles the production one time. A recipe view of the floor needs no
+   * production, so the compile waits until the production itself shows.
+   */
+  private ensurePrepared(): void {
     if (
-      this.props.initialCatalogSection !== undefined &&
-      this.props.initialCatalogSection !== previous.initialCatalogSection
-    ) {
+      this.definitionRequested ||
+      this.props.recipe !== null ||
+      this.props.session.data.kind !== "loading"
+    )
+      return;
+    this.definitionRequested = true;
+    void (this.props.session.procedure === "rehearsal"
+      ? RehearsalAuthoring.prepareRehearsal(this, "two-trays")
+      : this.prepare());
+  }
+  componentDidUpdate(previous: Props, previousState: RehearsalAuthoring): void {
+    this.showPanelPlace(previous, previousState);
+    if (this.props.catalogSection !== previous.catalogSection) {
       this.setState({
         catalogOpen: false,
-        catalogSection: this.props.initialCatalogSection ?? "active-production",
+        catalogSection: this.props.catalogSection ?? "active-production",
         activeBatchId: null,
         panelHidden: false,
         menuHistory: [],
         transitionDirection: "forward",
       });
     }
+    // A recipe view took the place of the production.
+    if (
+      this.props.recipe !== null &&
+      this.props.recipe.recipe !== previous.recipe?.recipe
+    )
+      this.disposeScene();
     // An agent-prepared save opens Files so the operator can review it.
     if (
       this.props.runSaveProposal !== null &&
@@ -331,21 +414,52 @@ export class ProductionWorkspace extends React.Component<
       }
     }
     if (
-      previous.session.pending !== this.props.session.pending &&
-      this.props.session.pending.kind === "recording"
+      previous.session.review !== this.props.session.review &&
+      this.props.session.review.kind === "recording"
     )
       this.recordingHeading.current?.focus();
     if (
-      previous.session.pending !== this.props.session.pending &&
-      this.props.session.pending.kind === "run"
+      previous.session.review !== this.props.session.review &&
+      this.props.session.review.kind === "run"
     )
       this.runReviewHeading.current?.focus();
+    this.ensurePrepared();
     this.updateScene();
     if (
       previous.cameraView.cameraResetRevision !==
       this.props.cameraView.cameraResetRevision
     )
       this.scene.resetView();
+  }
+  /** The Recipes list: the Workflow panel with no section and no batch. */
+  private showsList(): boolean {
+    return (
+      this.activePanel() === "workflow" &&
+      this.state.catalogSection === null &&
+      this.state.activeBatchId === null
+    );
+  }
+  /**
+   * A new page of the side panel opens at its top, and the Recipes list at
+   * the place where the person left it, as in the Recipes panel of the floor.
+   */
+  private showPanelPlace(
+    previous: Props,
+    previousState: RehearsalAuthoring,
+  ): void {
+    const node = this.panelScroll.current;
+    if (
+      node === null ||
+      (previous.session.panel === this.props.session.panel &&
+        previousState.catalogSection === this.state.catalogSection &&
+        previousState.activeBatchId === this.state.activeBatchId &&
+        previousState.authorRoute === this.state.authorRoute)
+    )
+      return;
+    node.scrollTop = this.showsList() ? this.listScroll : 0;
+  }
+  private keepListPlace(event: React.UIEvent<HTMLDivElement>): void {
+    if (this.showsList()) this.listScroll = event.currentTarget.scrollTop;
   }
   private activePanel(): "workflow" | "author" | "details" | "files" {
     return this.props.session.panel === "timeline"
@@ -427,6 +541,25 @@ export class ProductionWorkspace extends React.Component<
     if (!timelineOpen && this.props.session.panel === "timeline")
       this.panel("workflow");
   }
+  /**
+   * A row of the Recipes list. The production on screen shows its batches;
+   * the other production and the Financier morning shift open from the floor;
+   * each other row shows its setup in this panel.
+   */
+  openCatalogRow(id: CatalogEntryId): void {
+    const own =
+      this.props.session.procedure === "rehearsal"
+        ? "rehearsal-production"
+        : "active-production";
+    if (id === own) this.openCatalogSection("active-production");
+    else if (
+      id === "financier-morning" ||
+      id === "rehearsal-production" ||
+      id === "active-production"
+    )
+      this.props.floor.open(id);
+    else this.openCatalogSection(id);
+  }
   openCatalogSection(catalogSection: CatalogSection): void {
     this.setState({
       menuHistory: [...this.state.menuHistory, this.currentMenuSnapshot()],
@@ -446,49 +579,32 @@ export class ProductionWorkspace extends React.Component<
       transitionDirection: "forward",
     });
   }
-  private startPanelResize(
-    axis: "x" | "y" | "xy",
-    event: React.PointerEvent<HTMLDivElement>,
-  ): void {
+  /** The panel is a column of the frame; a person changes its width. */
+  private startPanelResize(event: React.PointerEvent<HTMLDivElement>): void {
     if (event.button !== 0) return;
     const panelEl = this.panelBox.current;
     if (panelEl === null) return;
     event.preventDefault();
     event.stopPropagation();
-    const rect = panelEl.getBoundingClientRect();
     const startX = event.clientX;
-    const startY = event.clientY;
-    const startWidth = rect.width;
-    const startHeight = rect.height;
-    const target = event.currentTarget;
-    const pointerId = event.pointerId;
+    const startWidth = panelEl.getBoundingClientRect().width;
+    // The panel of the details is at the end: a pull to the start widens it.
+    const direction = panelEl.matches('[data-side="end"]') ? -1 : 1;
     try {
-      target.setPointerCapture(pointerId);
+      event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
       // Synthetic pointer events may not support capture.
     }
     const onMove = (moveEvent: PointerEvent): void => {
-      const nextWidth =
-        axis === "x" || axis === "xy"
-          ? Math.max(
-              340,
-              Math.min(
-                window.innerWidth - 24,
-                Math.round(startWidth + (moveEvent.clientX - startX)),
-              ),
-            )
-          : this.state.panelWidth;
-      const nextHeight =
-        axis === "y" || axis === "xy"
-          ? Math.max(
-              220,
-              Math.min(
-                window.innerHeight - 130,
-                Math.round(startHeight + (moveEvent.clientY - startY)),
-              ),
-            )
-          : this.state.panelHeight;
-      this.setState({ panelWidth: nextWidth, panelHeight: nextHeight });
+      this.setState({
+        panelWidth: Math.max(
+          340,
+          Math.min(
+            window.innerWidth * 0.6,
+            Math.round(startWidth + direction * (moveEvent.clientX - startX)),
+          ),
+        ),
+      });
     };
     const onEnd = (): void => {
       window.removeEventListener("pointermove", onMove);
@@ -500,7 +616,7 @@ export class ProductionWorkspace extends React.Component<
     window.addEventListener("pointercancel", onEnd);
   }
   private resetPanelSize(): void {
-    this.setState({ panelWidth: null, panelHeight: null });
+    this.setState({ panelWidth: null });
   }
   private toggleCamera(): void {
     this.props.controlView({
@@ -522,9 +638,10 @@ export class ProductionWorkspace extends React.Component<
       time: this.context.get(),
       selection: this.props.session.selection,
       top: this.props.cameraView.camera === "overhead",
+      language: portalLanguage(),
     };
-    if (!this.sceneMounted) {
-      this.sceneMounted = true;
+    const scene = this.scene.status;
+    if (scene === "idle" || scene === "disposed") {
       this.scene.mount(
         this.host.current,
         frame,
@@ -534,24 +651,66 @@ export class ProductionWorkspace extends React.Component<
     } else this.scene.update(frame);
   }
   componentWillUnmount(): void {
-    this.mounted = false;
-    this.generation++;
-    this.unsubscribeTime?.();
-    // React can mount the same instance again (StrictMode does it at once in
-    // development); the next mount must load a new scene.
+    // The session outlives the workspace: it hears the dispose of the scene,
+    // so the next mount does not start from a "ready" that is gone.
     this.disposeScene();
-    this.props.persistentOvenVisible(false);
+    this.mounted = false;
+    // An activity in flight ends with the workspace, so the session is not
+    // left busy; the next mount asks for the production again.
+    this.props.authored({
+      kind: "productionActivityCancelled",
+      kinds: ["reading", "opening", "saving", "preparing"],
+    });
+    this.definitionRequested = false;
+    this.unsubscribeTime?.();
   }
-  /** Frees the scene; the next updateScene mounts a new one. */
+  /**
+   * Frees the scene; the next updateScene mounts a new one. React can mount
+   * the same instance again (StrictMode does it at once in development).
+   */
   disposeScene(): void {
     this.scene.dispose();
-    this.sceneMounted = false;
   }
-  update(patch: Partial<State>): void {
-    this.props.changed(patch);
+  /** Shows a notice in the session. */
+  notify(notice: string): void {
+    this.props.authored({ kind: "productionNoticeShown", notice });
   }
-  private sceneStatus(scene: "ready" | "unavailable"): void {
-    if (this.mounted) this.update({ scene });
+  /** Starts a session activity and returns its token (Refactor 18, step 6). */
+  begin(kind: ProductionActivityKind, notice?: string): string {
+    const token = newActivityToken();
+    this.props.authored(
+      notice === undefined
+        ? { kind: "productionActivityStarted", activity: { kind, token } }
+        : {
+            kind: "productionActivityStarted",
+            activity: { kind, token },
+            notice,
+          },
+    );
+    return token;
+  }
+  /** Ends the activity of this token; its result applies only while it runs. */
+  settle(token: string, then: BakeryWorkspaceAction | null = null): void {
+    this.props.authored({ kind: "productionActivitySettled", token, then });
+  }
+  /** Ends the activity of this token with a notice. */
+  settleNotice(token: string, notice: string): void {
+    this.settle(token, { kind: "productionNoticeShown", notice });
+  }
+  /** True while the session runs the activity of this token. */
+  holds(token: string): boolean {
+    return this.props.session.activity.token === token;
+  }
+  /** A change of the run or the draft makes a preparation in flight stale. */
+  cancelPreparation(): void {
+    this.props.authored({
+      kind: "productionActivityCancelled",
+      kinds: ["preparing"],
+    });
+  }
+  private sceneStatus(scene: SceneLife): void {
+    if (this.mounted)
+      this.props.authored({ kind: "productionSceneChanged", scene });
   }
   select(selection: Selection): void {
     const data = this.props.session.data;
@@ -601,20 +760,20 @@ export class ProductionWorkspace extends React.Component<
     try {
       settings = financierSettings(this.props.settings, preset);
     } catch (error) {
-      this.update({ notice: message(error) });
+      this.notify(message(error));
       return;
     }
     await this.prepareDefinition(
       settings,
       defaultAssignments(settings),
       preset === "one-batch"
-        ? "Financier + robot prepared: one batch of one tray on applied production timings. Its tray awaits a native result."
+        ? WORKSPACE_TEXT[portalLanguage()].oneBatchPrepared
         : undefined,
     );
   }
   chooseFinancierPreset(value: string | null): void {
     if (value === "procedure" || value === "one-batch")
-      this.update({ financierPreset: value });
+      this.props.authored({ kind: "financierPresetChosen", preset: value });
   }
   startFinancierPreset(): void {
     void this.reviewProductionReplacement(this.props.session.financierPreset);
@@ -622,9 +781,10 @@ export class ProductionWorkspace extends React.Component<
   async prepareDefinition(
     settings: Settings,
     draft: readonly ProductionAssignment[],
-    notice = "Production prepared. Each assigned tray awaits its own native result; export a request from Files.",
+    notice = PRODUCTION_TEXT[portalLanguage()].productionPrepared,
   ): Promise<void> {
-    const generation = ++this.generation;
+    this.definitionRequested = true;
+    const token = this.begin("preparing");
     try {
       const procedure =
         this.props.session.sourceProcedure ?? this.props.procedure;
@@ -638,17 +798,19 @@ export class ProductionWorkspace extends React.Component<
           ? null
           : await bakeryFingerprint(procedure.revisionKey),
       );
-      if (!this.mounted || generation !== this.generation) return;
-      this.apply(plan, notice);
+      if (this.holds(token)) this.props.playback.pause();
+      this.settle(token, { kind: "productionPrepared", plan, notice });
     } catch (error) {
-      if (!this.mounted || generation !== this.generation) return;
-      this.update({ data: { kind: "failed" }, notice: message(error) });
+      this.settle(token, {
+        kind: "productionPreparationFailed",
+        notice: message(error),
+      });
     }
   }
   // Chat makes the same edits; the workspace applies them.
   editDraft(edit: ProductionDraftEdit): void {
     if (editProductionDraft(this.props.session, edit).kind === "ready")
-      this.generation++;
+      this.cancelPreparation();
     this.props.authored({ kind: "productionDraftEdited", edit });
   }
   toggleAssignment(
@@ -764,30 +926,33 @@ export class ProductionWorkspace extends React.Component<
       void this.reviewProductionReplacement("preview");
       return;
     }
-    this.generation++;
+    this.cancelPreparation();
     this.props.authored({ kind: "productionPreviewApplied", preview });
   }
   private async reviewProductionReplacement(
     source: BakeryProductionReplacementSource,
   ): Promise<void> {
-    const generation = ++this.generation;
-    const result = await prepareProductionReplacement(
-      this.props.session,
-      source,
-      this.props.settings,
-      this.props.session.sourceProcedure ?? this.props.procedure,
-      this.props.layout,
-    );
-    if (!this.mounted || generation !== this.generation) return;
-    if (result.kind === "rejected") this.update({ notice: result.message });
-    else
-      this.props.authored({
-        kind: "productionReplacementPrepared",
-        review: result.review,
-      });
+    const token = this.begin("preparing");
+    try {
+      const result = await prepareProductionReplacement(
+        this.props.session,
+        source,
+        this.props.settings,
+        this.props.session.sourceProcedure ?? this.props.procedure,
+        this.props.layout,
+      );
+      if (result.kind === "rejected") this.settleNotice(token, result.message);
+      else
+        this.settle(token, {
+          kind: "productionReplacementPrepared",
+          review: result.review,
+        });
+    } catch (error) {
+      this.settleNotice(token, message(error));
+    }
   }
   private resolveProductionReplacement(decision: "apply" | "discard"): void {
-    const review = this.props.session.replacement;
+    const review = replacementReview(this.props.session);
     if (review !== null)
       this.props.authored({
         kind: "productionReplacementResolved",
@@ -796,33 +961,35 @@ export class ProductionWorkspace extends React.Component<
       });
   }
   productionReplacementReview(): React.ReactNode {
-    const review = this.props.session.replacement;
+    const review = replacementReview(this.props.session);
     if (review === null) return null;
+    const text = WORKSPACE_TEXT[portalLanguage()];
     return (
       <section
         className="workcell-save-review"
-        aria-label="Review production replacement"
+        aria-label={text.replacementReview}
       >
-        <h4>Review production replacement</h4>
+        <h4>{text.replacementReview}</h4>
         <p>
-          {productionReplacementLabel(review.summary.source)} as a fresh run.
+          {text.freshRun(productionReplacementLabel(review.summary.source))}
         </p>
         <p>
-          This replaces {review.summary.currentResults} accepted results with{" "}
-          {review.summary.proposedOperations} new native requests. Saved runs
-          are kept.
+          {text.replaces(
+            review.summary.currentResults,
+            review.summary.proposedOperations,
+          )}
         </p>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "apply")}
         >
-          Confirm production replacement
+          {text.confirmReplacement}
         </button>
         <button
           type="button"
           onClick={this.resolveProductionReplacement.bind(this, "discard")}
         >
-          Discard production replacement
+          {text.discardReplacement}
         </button>
       </section>
     );
@@ -831,387 +998,20 @@ export class ProductionWorkspace extends React.Component<
     this.editDraft({ kind: "discard" });
   }
   async previewDraft(): Promise<void> {
-    this.generation++;
-    const preview = await prepareProductionPreview(
-      this.props.session,
-      this.props.procedure,
-      this.props.layout,
-    );
-    if (preview !== null)
-      this.props.authored({ kind: "productionPreviewed", preview });
-  }
-  showOven(...args: Parameters<typeof productionRecipeViews.showOven>) {
-    return productionRecipeViews.showOven.apply(this, args);
-  }
-  openSharedProduction(
-    ...args: Parameters<typeof productionRecipeViews.openSharedProduction>
-  ) {
-    return productionRecipeViews.openSharedProduction.apply(this, args);
-  }
-  private closeOven(
-    ...args: Parameters<typeof productionRecipeViews.closeOven>
-  ) {
-    return productionRecipeViews.closeOven.apply(this, args);
-  }
-  showSiphon(...args: Parameters<typeof productionRecipeViews.showSiphon>) {
-    return productionRecipeViews.showSiphon.apply(this, args);
-  }
-  private closeSiphon(
-    ...args: Parameters<typeof productionRecipeViews.closeSiphon>
-  ) {
-    return productionRecipeViews.closeSiphon.apply(this, args);
-  }
-  showLatte(...args: Parameters<typeof productionRecipeViews.showLatte>) {
-    return productionRecipeViews.showLatte.apply(this, args);
-  }
-  private closeLatte(
-    ...args: Parameters<typeof productionRecipeViews.closeLatte>
-  ) {
-    return productionRecipeViews.closeLatte.apply(this, args);
-  }
-  showBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.showBlackSesame>
-  ) {
-    return productionRecipeViews.showBlackSesame.apply(this, args);
-  }
-  private closeBlackSesame(
-    ...args: Parameters<typeof productionRecipeViews.closeBlackSesame>
-  ) {
-    return productionRecipeViews.closeBlackSesame.apply(this, args);
-  }
-  showGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.showGingerTea>
-  ) {
-    return productionRecipeViews.showGingerTea.apply(this, args);
-  }
-  private closeGingerTea(
-    ...args: Parameters<typeof productionRecipeViews.closeGingerTea>
-  ) {
-    return productionRecipeViews.closeGingerTea.apply(this, args);
-  }
-  showFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBatter>
-  ) {
-    return productionRecipeViews.showFinancierBatter.apply(this, args);
-  }
-  private closeFinancierBatter(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBatter>
-  ) {
-    return productionRecipeViews.closeFinancierBatter.apply(this, args);
-  }
-  showFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierBake>
-  ) {
-    return productionRecipeViews.showFinancierBake.apply(this, args);
-  }
-  private closeFinancierBake(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierBake>
-  ) {
-    return productionRecipeViews.closeFinancierBake.apply(this, args);
-  }
-  showFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.showFinancierPack>
-  ) {
-    return productionRecipeViews.showFinancierPack.apply(this, args);
-  }
-  private closeFinancierPack(
-    ...args: Parameters<typeof productionRecipeViews.closeFinancierPack>
-  ) {
-    return productionRecipeViews.closeFinancierPack.apply(this, args);
-  }
-  showPastryBench(
-    ...args: Parameters<typeof productionRecipeViews.showPastryBench>
-  ) {
-    return productionRecipeViews.showPastryBench.apply(this, args);
-  }
-  private closePastryBench(
-    ...args: Parameters<typeof productionRecipeViews.closePastryBench>
-  ) {
-    return productionRecipeViews.closePastryBench.apply(this, args);
-  }
-  showCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.showCafeShift>
-  ) {
-    return productionRecipeViews.showCafeShift.apply(this, args);
-  }
-  private closeCafeShift(
-    ...args: Parameters<typeof productionRecipeViews.closeCafeShift>
-  ) {
-    return productionRecipeViews.closeCafeShift.apply(this, args);
-  }
-  private applyCafeShiftToSchedule(
-    ...args: Parameters<typeof productionRecipeViews.applyCafeShiftToSchedule>
-  ) {
-    return productionRecipeViews.applyCafeShiftToSchedule.apply(this, args);
-  }
-  private applyFinancierBatterToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierBatterToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierBatterToSchedule.apply(
-      this,
-      args,
-    );
-  }
-  private applyFinancierBakeToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierBakeToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierBakeToSchedule.apply(this, args);
-  }
-  applyHandoffRecoveryPreset(
-    ...args: Parameters<typeof productionRecipeViews.applyHandoffRecoveryPreset>
-  ) {
-    return productionRecipeViews.applyHandoffRecoveryPreset.apply(this, args);
-  }
-  private applyFinancierPackToSchedule(
-    ...args: Parameters<
-      typeof productionRecipeViews.applyFinancierPackToSchedule
-    >
-  ) {
-    return productionRecipeViews.applyFinancierPackToSchedule.apply(this, args);
-  }
-  chooseAuthorRoute(
-    ...args: Parameters<typeof productionRecipeViews.chooseAuthorRoute>
-  ) {
-    return productionRecipeViews.chooseAuthorRoute.apply(this, args);
-  }
-  authorRouteChoice(
-    ...args: Parameters<typeof productionRecipeViews.authorRouteChoice>
-  ) {
-    return productionRecipeViews.authorRouteChoice.apply(this, args);
-  }
-  openOvenFile(
-    ...args: Parameters<typeof productionDefinitionFiles.openOvenFile>
-  ) {
-    return productionDefinitionFiles.openOvenFile.apply(this, args);
-  }
-  openDefinition(
-    ...args: Parameters<typeof productionDefinitionFiles.openDefinition>
-  ) {
-    return productionDefinitionFiles.openDefinition.apply(this, args);
-  }
-  saveDefinition(
-    ...args: Parameters<typeof productionDefinitionFiles.saveDefinition>
-  ) {
-    return productionDefinitionFiles.saveDefinition.apply(this, args);
-  }
-  private prepareRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.prepareRehearsal>
-  ) {
-    return productionRehearsalAuthoring.prepareRehearsal.apply(this, args);
-  }
-  choosePreset(
-    ...args: Parameters<typeof productionRehearsalAuthoring.choosePreset>
-  ) {
-    return productionRehearsalAuthoring.choosePreset.apply(this, args);
-  }
-  startPreset(
-    ...args: Parameters<typeof productionRehearsalAuthoring.startPreset>
-  ) {
-    return productionRehearsalAuthoring.startPreset.apply(this, args);
-  }
-  applyRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.applyRehearsal>
-  ) {
-    return productionRehearsalAuthoring.applyRehearsal.apply(this, args);
-  }
-  editRehearsal(
-    ...args: Parameters<typeof productionRehearsalAuthoring.editRehearsal>
-  ) {
-    return productionRehearsalAuthoring.editRehearsal.apply(this, args);
-  }
-  addRehearsalChain(
-    ...args: Parameters<typeof productionRehearsalAuthoring.addRehearsalChain>
-  ) {
-    return productionRehearsalAuthoring.addRehearsalChain.apply(this, args);
-  }
-  rackCase(...args: Parameters<typeof productionRehearsalAuthoring.rackCase>) {
-    return productionRehearsalAuthoring.rackCase.apply(this, args);
-  }
-  rehearsalIngredients(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalIngredients
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalIngredients.apply(this, args);
-  }
-  ingredientEditor(
-    ...args: Parameters<typeof productionRehearsalAuthoring.ingredientEditor>
-  ) {
-    return productionRehearsalAuthoring.ingredientEditor.apply(this, args);
-  }
-  rehearsalWorker(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalWorker>
-  ) {
-    return productionRehearsalAuthoring.rehearsalWorker.apply(this, args);
-  }
-  rehearsalCell(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalCell>
-  ) {
-    return productionRehearsalAuthoring.rehearsalCell.apply(this, args);
-  }
-  rehearsalStart(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalStart>
-  ) {
-    return productionRehearsalAuthoring.rehearsalStart.apply(this, args);
-  }
-  rehearsalPrerequisite(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalPrerequisite
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalPrerequisite.apply(this, args);
-  }
-  resetRehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.resetRehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.resetRehearsalTray.apply(this, args);
-  }
-  removeRehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.removeRehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.removeRehearsalTray.apply(this, args);
-  }
-  reviewRehearsalChange(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.reviewRehearsalChange
-    >
-  ) {
-    return productionRehearsalAuthoring.reviewRehearsalChange.apply(this, args);
-  }
-  resolveRehearsalReview(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.resolveRehearsalReview
-    >
-  ) {
-    return productionRehearsalAuthoring.resolveRehearsalReview.apply(
-      this,
-      args,
-    );
-  }
-  rehearsalChangeReview(
-    ...args: Parameters<
-      typeof productionRehearsalAuthoring.rehearsalChangeReview
-    >
-  ) {
-    return productionRehearsalAuthoring.rehearsalChangeReview.apply(this, args);
-  }
-  locked(...args: Parameters<typeof productionRehearsalAuthoring.locked>) {
-    return productionRehearsalAuthoring.locked.apply(this, args);
-  }
-  rehearsalAuthor(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalAuthor>
-  ) {
-    return productionRehearsalAuthoring.rehearsalAuthor.apply(this, args);
-  }
-  trayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.trayLayout>
-  ) {
-    return productionRehearsalAuthoring.trayLayout.apply(this, args);
-  }
-  previewTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.previewTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.previewTrayLayout.apply(this, args);
-  }
-  prepareTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.prepareTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.prepareTrayLayout.apply(this, args);
-  }
-  discardTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.discardTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.discardTrayLayout.apply(this, args);
-  }
-  applyTrayLayout(
-    ...args: Parameters<typeof productionRehearsalAuthoring.applyTrayLayout>
-  ) {
-    return productionRehearsalAuthoring.applyTrayLayout.apply(this, args);
-  }
-  editFaults(
-    ...args: Parameters<typeof productionRehearsalAuthoring.editFaults>
-  ) {
-    return productionRehearsalAuthoring.editFaults.apply(this, args);
-  }
-  outageResource(
-    ...args: Parameters<typeof productionRehearsalAuthoring.outageResource>
-  ) {
-    return productionRehearsalAuthoring.outageResource.apply(this, args);
-  }
-  outageTime(
-    ...args: Parameters<typeof productionRehearsalAuthoring.outageTime>
-  ) {
-    return productionRehearsalAuthoring.outageTime.apply(this, args);
-  }
-  failureTask(
-    ...args: Parameters<typeof productionRehearsalAuthoring.failureTask>
-  ) {
-    return productionRehearsalAuthoring.failureTask.apply(this, args);
-  }
-  failureAfter(
-    ...args: Parameters<typeof productionRehearsalAuthoring.failureAfter>
-  ) {
-    return productionRehearsalAuthoring.failureAfter.apply(this, args);
-  }
-  recoveryTask(
-    ...args: Parameters<typeof productionRehearsalAuthoring.recoveryTask>
-  ) {
-    return productionRehearsalAuthoring.recoveryTask.apply(this, args);
-  }
-  recoverySeconds(
-    ...args: Parameters<typeof productionRehearsalAuthoring.recoverySeconds>
-  ) {
-    return productionRehearsalAuthoring.recoverySeconds.apply(this, args);
-  }
-  rehearsalFaults(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalFaults>
-  ) {
-    return productionRehearsalAuthoring.rehearsalFaults.apply(this, args);
-  }
-  pinBaseline(
-    ...args: Parameters<typeof productionRehearsalAuthoring.pinBaseline>
-  ) {
-    return productionRehearsalAuthoring.pinBaseline.apply(this, args);
-  }
-  clearBaseline(
-    ...args: Parameters<typeof productionRehearsalAuthoring.clearBaseline>
-  ) {
-    return productionRehearsalAuthoring.clearBaseline.apply(this, args);
-  }
-  baselineComparison(
-    ...args: Parameters<typeof productionRehearsalAuthoring.baselineComparison>
-  ) {
-    return productionRehearsalAuthoring.baselineComparison.apply(this, args);
-  }
-  rehearsalTray(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalTray>
-  ) {
-    return productionRehearsalAuthoring.rehearsalTray.apply(this, args);
-  }
-  rehearsalStep(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalStep>
-  ) {
-    return productionRehearsalAuthoring.rehearsalStep.apply(this, args);
-  }
-  rehearsalChoice(
-    ...args: Parameters<typeof productionRehearsalAuthoring.rehearsalChoice>
-  ) {
-    return productionRehearsalAuthoring.rehearsalChoice.apply(this, args);
-  }
-  private apply(plan: ProductionWorkcells, notice: string): void {
-    this.generation++;
-    this.props.playback.pause();
-    this.update(
-      appliedRunPatch(
+    const token = this.begin("preparing");
+    try {
+      const preview = await prepareProductionPreview(
         this.props.session,
-        readyProduction(plan, this.props.layout),
-        notice,
-      ),
-    );
+        this.props.procedure,
+        this.props.layout,
+      );
+      this.settle(
+        token,
+        preview === null ? null : { kind: "productionPreviewed", preview },
+      );
+    } catch (error) {
+      this.settleNotice(token, message(error));
+    }
   }
   selectedOperation(): ProductionWorkcell | null {
     if (this.props.session.data.kind !== "ready") return null;
@@ -1223,7 +1023,7 @@ export class ProductionWorkspace extends React.Component<
   }
   inspectRequest(operationId: string): void {
     const data = this.props.session.data;
-    if (data.kind !== "ready" || this.props.session.reading) return;
+    if (data.kind !== "ready" || productionBusy(this.props.session)) return;
     const navigation = prepareProductionNavigation(data, {
       selection: { kind: "operation", id: operationId },
       cursorSeconds: this.props.session.cursor.time,
@@ -1249,26 +1049,33 @@ export class ProductionWorkspace extends React.Component<
       const file = exportProductionFile(this.props.session, kind);
       downloadBakeryFile(file.name, file.text);
     } catch (error) {
-      this.update({ notice: message(error) });
+      this.notify(message(error));
     }
   }
   async open(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (file === undefined || this.props.session.data.kind !== "ready") return;
+    // A file candidate would race the run's own results (Refactor 18, 5B).
+    if (runJobActive(this.props.browserJob)) {
+      this.notify(simulatorNotices().fileDuringRun);
+      return;
+    }
     const session = this.props.session;
-    const generation = ++this.generation;
     this.props.playback.pause();
-    this.update({
-      reading: true,
-      pending: { kind: "none" },
-      notice: "Reading file…",
+    const token = this.begin(
+      "reading",
+      WORKSPACE_TEXT[portalLanguage()].readingFile,
+    );
+    this.props.authored({
+      kind: "productionReviewClosed",
+      kinds: ["recording", "run"],
     });
     try {
       if (file.size > MAX_EXPERIMENT_BYTES)
-        throw new Error("Choose a file within the recording size limit.");
+        throw new Error(PRODUCTION_TEXT[portalLanguage()].fileTooLarge);
       const text = await file.text();
-      const pending = await prepareProductionFile(
+      const review = await prepareProductionFile(
         session,
         this.props.settings,
         text,
@@ -1281,45 +1088,48 @@ export class ProductionWorkspace extends React.Component<
           : { kind: "local" },
         this.state.rackCase,
       );
-      if (this.mounted && generation === this.generation)
-        this.update({
-          pending,
-          notice:
-            "File checked. Review and confirm below; the current run is unchanged.",
-        });
+      this.settle(token, {
+        kind: "productionReviewOpened",
+        review,
+        notice: WORKSPACE_TEXT[portalLanguage()].fileChecked,
+      });
     } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({ notice: message(error) });
-    } finally {
-      if (this.mounted && generation === this.generation)
-        this.update({ reading: false });
+      this.settleNotice(token, message(error));
     }
   }
   // Prepare acceptance and its successor together, then commit against this plan.
-  private async acceptResult(
-    pending: Variant<Pending, "recording">,
-  ): Promise<void> {
+  private async acceptResult(candidate: RecordingCandidate): Promise<void> {
     if (this.props.session.data.kind !== "ready") return;
     const plan = this.props.session.data.plan;
-    const generation = ++this.generation;
     this.props.playback.pause();
-    const bound = await acceptProductionCandidate(plan, pending);
-    if (
-      !this.mounted ||
-      generation !== this.generation ||
-      this.props.session.data.kind !== "ready" ||
-      this.props.session.data.plan !== plan
-    )
-      return;
-    if (bound.kind === "rejected") {
-      this.update({ pending: { kind: "none" }, notice: bound.message });
+    const token = this.begin("preparing");
+    let bound: Awaited<ReturnType<typeof acceptProductionCandidate>>;
+    try {
+      bound = await acceptProductionCandidate(plan, candidate);
+    } catch (error) {
+      this.settleNotice(token, message(error));
       return;
     }
-    this.props.authored({
+    if (
+      this.props.session.data.kind !== "ready" ||
+      this.props.session.data.plan !== plan
+    ) {
+      this.settle(token);
+      return;
+    }
+    if (bound.kind === "rejected") {
+      this.settle(token, {
+        kind: "productionReviewClosed",
+        kinds: ["recording"],
+        notice: bound.message,
+      });
+      return;
+    }
+    this.settle(token, {
       kind: "acceptRecording",
       target: {
         kind: "production",
-        candidate: pending,
+        candidate,
         accepted: { from: plan, plan: bound.plan },
       },
     });
@@ -1329,17 +1139,16 @@ export class ProductionWorkspace extends React.Component<
     this.downloadFile("handoff");
   }
   startFromConversion(): void {
-    this.update({
-      readOnly: [],
-      notice:
-        "Started a new rehearsal from the converted run. It no longer includes what was not carried forward.",
+    this.props.authored({
+      kind: "productionConversionStarted",
+      notice: WORKSPACE_TEXT[portalLanguage()].startedFromConversion,
     });
   }
   resolveRunOpen(
     review: WorkspaceRunReview,
     decision: "apply" | "discard",
   ): void {
-    this.generation++;
+    this.cancelPreparation();
     this.props.playback.pause();
     this.props.authored({
       kind: "workspaceRunOpenResolved",
@@ -1349,32 +1158,16 @@ export class ProductionWorkspace extends React.Component<
   }
   accept(): void {
     if (this.props.session.data.kind !== "ready") return;
-    const pending = this.props.session.pending;
-    if (pending.kind === "none") return;
-    if (pending.kind === "run") {
-      this.resolveRunOpen(pending.review, "apply");
-      return;
-    }
-    void this.acceptResult(pending);
+    const review = this.props.session.review;
+    if (review.kind === "run") this.resolveRunOpen(review.review, "apply");
+    else if (review.kind === "recording") void this.acceptResult(review);
   }
   discardRecording(): void {
-    if (this.props.session.pending.kind !== "recording") return;
-    this.generation++;
-    this.props.authored({
-      kind: "productionCandidateDiscarded",
-      candidate: this.props.session.pending,
-    });
+    const candidate = recordingCandidate(this.props.session);
+    if (candidate === null) return;
+    this.cancelPreparation();
+    this.props.authored({ kind: "productionCandidateDiscarded", candidate });
     this.fileInput.current?.focus();
-  }
-  captureComparison(result: FactoryResult): void {
-    const comparisons: FactoryResult[] = [];
-    for (const previous of this.state.comparisons)
-      if (previous.identity !== result.identity) comparisons.push(previous);
-    comparisons.push(result);
-    this.setState({ comparisons });
-  }
-  clearComparisons(): void {
-    this.setState({ comparisons: [] });
   }
   private recipeWorkspaceFor = {
     connection: null as SimulatorConnection | null,
@@ -1405,92 +1198,91 @@ export class ProductionWorkspace extends React.Component<
       </RecipeWorkspaceContext.Provider>
     );
   }
+  private renderRecipe(recipe: PreparedRecipe): React.ReactNode {
+    const close = RecipeFiles.closeRecipe.bind(null, this);
+    switch (recipe.kind) {
+      case "latte":
+        return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
+      case "blackSesame":
+        return (
+          <Views.BlackSesameWorkspace recipe={recipe.value} close={close} />
+        );
+      case "gingerTea":
+        return <Views.GingerTeaWorkspace recipe={recipe.value} close={close} />;
+      case "financierBatter":
+        return (
+          <Views.FinancierBatterWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={RecipeFiles.applyFinancierBatterToSchedule.bind(
+              null,
+              this,
+            )}
+          />
+        );
+      case "financierBake":
+        return (
+          <Views.FinancierBakeWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={RecipeFiles.applyFinancierBakeToSchedule.bind(
+              null,
+              this,
+            )}
+          />
+        );
+      case "financierPack":
+        return (
+          <Views.FinancierPackWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={RecipeFiles.applyFinancierPackToSchedule.bind(
+              null,
+              this,
+            )}
+          />
+        );
+      case "pastryBench":
+        return (
+          <Views.PastryBenchWorkspace
+            organisationId={
+              this.props.connection.kind === "workspace"
+                ? this.props.connection.organisationId
+                : undefined
+            }
+            recipe={recipe.value}
+            close={close}
+          />
+        );
+      case "cafeShift":
+        return (
+          <Views.CafeShiftWorkspace
+            recipe={recipe.value}
+            close={close}
+            applyToSchedule={RecipeFiles.applyCafeShiftToSchedule.bind(
+              null,
+              this,
+            )}
+          />
+        );
+      case "oven":
+        return (
+          <Views.OvenWorkspace
+            source={recipe.value}
+            comparisons={this.props.floor.comparisons}
+            captureComparison={this.props.floor.captureComparison}
+            clearComparisons={this.props.floor.clearComparisons}
+            connection={this.props.connection}
+            saveStatus={this.props.persistentSaveStatus}
+            saveChanged={this.props.saveChanged}
+            close={close}
+          />
+        );
+    }
+  }
   private renderSurface(): React.ReactNode {
-    if (this.state.siphon !== null)
-      return (
-        <Views.SiphonWorkspace
-          recipe={this.state.siphon}
-          close={this.closeSiphon.bind(this)}
-        />
-      );
-    if (this.state.latte !== null)
-      return (
-        <Views.LatteWorkspace
-          recipe={this.state.latte}
-          close={this.closeLatte.bind(this)}
-        />
-      );
-    if (this.state.blackSesame !== null)
-      return (
-        <Views.BlackSesameWorkspace
-          recipe={this.state.blackSesame}
-          close={this.closeBlackSesame.bind(this)}
-        />
-      );
-    if (this.state.gingerTea !== null)
-      return (
-        <Views.GingerTeaWorkspace
-          recipe={this.state.gingerTea}
-          close={this.closeGingerTea.bind(this)}
-        />
-      );
-    if (this.state.financierBatter !== null)
-      return (
-        <Views.FinancierBatterWorkspace
-          recipe={this.state.financierBatter}
-          close={this.closeFinancierBatter.bind(this)}
-          applyToSchedule={this.applyFinancierBatterToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierBake !== null)
-      return (
-        <Views.FinancierBakeWorkspace
-          recipe={this.state.financierBake}
-          close={this.closeFinancierBake.bind(this)}
-          applyToSchedule={this.applyFinancierBakeToSchedule.bind(this)}
-        />
-      );
-    if (this.state.financierPack !== null)
-      return (
-        <Views.FinancierPackWorkspace
-          recipe={this.state.financierPack}
-          close={this.closeFinancierPack.bind(this)}
-          applyToSchedule={this.applyFinancierPackToSchedule.bind(this)}
-        />
-      );
-    if (this.state.pastryBench !== null)
-      return (
-        <Views.PastryBenchWorkspace
-          organisationId={
-            this.props.connection.kind === "workspace"
-              ? this.props.connection.organisationId
-              : undefined
-          }
-          recipe={this.state.pastryBench}
-          close={this.closePastryBench.bind(this)}
-        />
-      );
-    if (this.state.cafeShift !== null)
-      return (
-        <Views.CafeShiftWorkspace
-          recipe={this.state.cafeShift}
-          close={this.closeCafeShift.bind(this)}
-          applyToSchedule={this.applyCafeShiftToSchedule.bind(this)}
-        />
-      );
-    if (this.state.oven !== null)
-      return (
-        <Views.OvenWorkspace
-          source={this.state.oven}
-          comparisons={this.state.comparisons}
-          captureComparison={this.captureComparison.bind(this)}
-          clearComparisons={this.clearComparisons.bind(this)}
-          connection={this.props.connection}
-          saveStatus={this.props.persistentSaveStatus}
-          saveChanged={this.props.saveChanged}
-          close={this.closeOven.bind(this)}
-        />
-      );
+    const recipe = this.props.recipe;
+    if (recipe !== null) return this.renderRecipe(recipe.recipe);
     const data = this.props.session.data;
     const activePanel =
       this.props.session.panel === "timeline"
@@ -1498,13 +1290,16 @@ export class ProductionWorkspace extends React.Component<
         : this.props.session.panel;
     const timelineOpen =
       this.state.timelineOpen || this.props.session.panel === "timeline";
+    const language = portalLanguage();
+    const text = WORKSPACE_TEXT[language];
+    const shared = PRODUCTION_TEXT[language];
     return (
       <section
         className="production-workspace"
         aria-label={
           this.props.session.procedure === "rehearsal"
-            ? "Multi-tray rehearsal"
-            : "Multi-batch production"
+            ? text.rehearsal
+            : text.production
         }
       >
         <div
@@ -1517,6 +1312,14 @@ export class ProductionWorkspace extends React.Component<
             {/* The name and its arrow are the workflow picker, as in the bar
                 of the shift. The arrow is the button named "Workflow". */}
             <div className="workflow-title-picker">
+              <button
+                type="button"
+                className="workflow-crumb"
+                aria-label={text.allRecipes}
+                onClick={this.selectPanel.bind(this, "workflow")}
+              >
+                {text.recipes}
+              </button>
               <h2
                 ref={this.heading}
                 tabIndex={-1}
@@ -1530,8 +1333,8 @@ export class ProductionWorkspace extends React.Component<
               <button
                 type="button"
                 className="workflow-title-arrow"
-                aria-label="Workflow"
-                title="Choose a workflow"
+                aria-label={text.workflow}
+                title={text.chooseWorkflow}
                 aria-pressed={
                   !this.state.panelHidden && activePanel === "workflow"
                 }
@@ -1540,7 +1343,7 @@ export class ProductionWorkspace extends React.Component<
                 <ChevronDown size={15} aria-hidden="true" />
               </button>
             </div>
-            <nav aria-label="Production workcell views">
+            <nav aria-label={text.views}>
               <button
                 type="button"
                 className="production-sr-alias"
@@ -1550,7 +1353,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "author")}
               >
-                Inputs
+                {shared.inputs}
               </button>
               <button
                 type="button"
@@ -1559,8 +1362,8 @@ export class ProductionWorkspace extends React.Component<
                 onClick={this.selectPanel.bind(this, "author")}
               >
                 {this.props.session.procedure === "rehearsal"
-                  ? "Edit trays"
-                  : "Edit scenario"}
+                  ? text.editTrays
+                  : text.editScenario}
               </button>
               <button
                 type="button"
@@ -1570,7 +1373,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "details")}
               >
-                Details
+                {SIMULATOR_WORDS[language].details}
               </button>
               <button
                 type="button"
@@ -1579,7 +1382,7 @@ export class ProductionWorkspace extends React.Component<
                 }
                 onClick={this.selectPanel.bind(this, "files")}
               >
-                Files
+                {shared.files}
               </button>
               <button
                 type="button"
@@ -1587,7 +1390,7 @@ export class ProductionWorkspace extends React.Component<
                 tabIndex={-1}
                 onClick={this.props.close}
               >
-                Back to examples
+                {text.backToExamples}
               </button>
             </nav>
             <SimulatorHistoryControls />
@@ -1598,22 +1401,22 @@ export class ProductionWorkspace extends React.Component<
           className="production-panel"
           data-panel={activePanel}
           hidden={this.state.panelHidden}
-          style={{
-            ...(this.state.panelWidth !== null
-              ? {
-                  width: `${this.state.panelWidth}px`,
-                  maxWidth: "calc(100vw - 24px)",
-                }
-              : null),
-            ...(this.state.panelHeight !== null
-              ? {
-                  height: `${this.state.panelHeight}px`,
-                  maxHeight: "calc(100vh - 130px)",
-                }
-              : null),
-          }}
+          data-side={
+            activePanel === "author" || activePanel === "details"
+              ? "end"
+              : "start"
+          }
+          style={
+            this.state.panelWidth !== null
+              ? { width: `${this.state.panelWidth}px` }
+              : undefined
+          }
         >
-          <div className="production-panel-scroll">
+          <div
+            ref={this.panelScroll}
+            className="production-panel-scroll"
+            onScroll={this.keepListPlace.bind(this)}
+          >
             <p
               role="status"
               className="production-notice"
@@ -1624,10 +1427,7 @@ export class ProductionWorkspace extends React.Component<
               {this.props.session.notice}
             </p>
             {this.props.session.scene === "unavailable" && (
-              <p>
-                3D unavailable. Workflow, Timeline, Details and file controls
-                remain usable.
-              </p>
+              <p>{text.sceneUnavailable}</p>
             )}
             {!this.state.panelHidden && data.kind === "ready" && (
               <div
@@ -1635,7 +1435,7 @@ export class ProductionWorkspace extends React.Component<
                 className="production-panel-stage"
                 data-direction={this.state.transitionDirection}
               >
-                {this.content(data)}
+                {SurfaceViews.content(this, data)}
               </div>
             )}
           </div>
@@ -1643,25 +1443,9 @@ export class ProductionWorkspace extends React.Component<
             className="production-panel-resizer-x"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize panel width"
-            title="Drag to resize width (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "x")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-y"
-            role="separator"
-            aria-orientation="horizontal"
-            aria-label="Resize panel height"
-            title="Drag to resize height (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "y")}
-            onDoubleClick={this.resetPanelSize.bind(this)}
-          />
-          <div
-            className="production-panel-resizer-corner"
-            aria-hidden="true"
-            title="Drag to resize panel (double-click to reset)"
-            onPointerDown={this.startPanelResize.bind(this, "xy")}
+            aria-label={text.resizeWidth}
+            title={text.resizeWidthHint}
+            onPointerDown={this.startPanelResize.bind(this)}
             onDoubleClick={this.resetPanelSize.bind(this)}
           />
         </div>
@@ -1676,30 +1460,32 @@ export class ProductionWorkspace extends React.Component<
                 data-open={timelineOpen}
               >
                 <div className="production-timeline-inner">
-                  {this.timelineDrawer(data)}
+                  {SurfaceViews.timelineDrawer(this, data)}
                 </div>
               </div>
               <div className="production-transport-row">
-                {this.browserExecution(data)}
+                {SurfaceViews.browserExecution(this, data)}
                 <button
                   type="button"
                   className="production-play-button"
                   onClick={this.props.playback.toggle}
                 >
                   {this.props.session.cursor.playback === "playing"
-                    ? "Pause"
-                    : "Play production"}
+                    ? SIMULATOR_WORDS[language].pause
+                    : text.playProduction}
                 </button>
                 <div className="production-scrubber">
                   <strong>
                     <PlaybackTimeText text={elapsedText} /> /{" "}
                     {elapsedText(data.run.end)} ·{" "}
-                    {metrics(data.run).unfinished} unfinished
+                    {text.unfinished(metrics(data.run).unfinished)}
                   </strong>
                   <label>
-                    <span className="production-sr-only">Production time</span>
+                    <span className="production-sr-only">
+                      {text.productionTime}
+                    </span>
                     <PlaybackScrubber
-                      aria-label="Production time"
+                      aria-label={text.productionTime}
                       min="0"
                       end={data.run.end}
                       step="any"
@@ -1713,7 +1499,7 @@ export class ProductionWorkspace extends React.Component<
                   aria-expanded={timelineOpen}
                   onClick={this.toggleTimeline.bind(this)}
                 >
-                  <span>Timeline</span>
+                  <span>{text.timeline}</span>
                   <span aria-hidden="true">{timelineOpen ? "▾" : "▴"}</span>
                 </button>
               </div>
@@ -1722,12 +1508,12 @@ export class ProductionWorkspace extends React.Component<
           <div
             className="production-camera-bar workflow-scene-controls"
             role="group"
-            aria-label="Camera controls"
+            aria-label={text.cameraControls}
           >
             <button
               type="button"
-              aria-label="Recenter camera"
-              data-tooltip="Recenter camera"
+              aria-label={text.recenter}
+              data-tooltip={text.recenter}
               disabled={this.props.session.scene !== "ready"}
               onClick={this.resetCamera.bind(this)}
             >
@@ -1737,8 +1523,8 @@ export class ProductionWorkspace extends React.Component<
               <BakeryAppearanceControl />
               <button
                 type="button"
-                aria-label="Top view"
-                data-tooltip="Top view"
+                aria-label={text.topView}
+                data-tooltip={text.topView}
                 disabled={this.props.session.scene !== "ready"}
                 aria-pressed={this.props.cameraView.camera === "overhead"}
                 onClick={this.toggleCamera.bind(this)}
@@ -1750,132 +1536,5 @@ export class ProductionWorkspace extends React.Component<
         </div>
       </section>
     );
-  }
-  private timelineDrawer(
-    ...args: Parameters<typeof productionSurfaceViews.timelineDrawer>
-  ) {
-    return productionSurfaceViews.timelineDrawer.apply(this, args);
-  }
-  executing(...args: Parameters<typeof productionSurfaceViews.executing>) {
-    return productionSurfaceViews.executing.apply(this, args);
-  }
-  private browserExecution(
-    ...args: Parameters<typeof productionSurfaceViews.browserExecution>
-  ) {
-    return productionSurfaceViews.browserExecution.apply(this, args);
-  }
-  runInBrowser(
-    ...args: Parameters<typeof productionSurfaceViews.runInBrowser>
-  ) {
-    return productionSurfaceViews.runInBrowser.apply(this, args);
-  }
-  catalogSectionContent(
-    ...args: Parameters<typeof productionSurfaceViews.catalogSectionContent>
-  ) {
-    return productionSurfaceViews.catalogSectionContent.apply(this, args);
-  }
-  catalogMenuList(
-    ...args: Parameters<typeof productionSurfaceViews.catalogMenuList>
-  ) {
-    return productionSurfaceViews.catalogMenuList.apply(this, args);
-  }
-  private content(...args: Parameters<typeof productionSurfaceViews.content>) {
-    return productionSurfaceViews.content.apply(this, args);
-  }
-  hybridBatchChain(
-    ...args: Parameters<typeof productionSurfaceViews.hybridBatchChain>
-  ) {
-    return productionSurfaceViews.hybridBatchChain.apply(this, args);
-  }
-  hybridBatchCard(
-    ...args: Parameters<typeof productionSurfaceViews.hybridBatchCard>
-  ) {
-    return productionSurfaceViews.hybridBatchCard.apply(this, args);
-  }
-  hybridStepChip(
-    ...args: Parameters<typeof productionSurfaceViews.hybridStepChip>
-  ) {
-    return productionSurfaceViews.hybridStepChip.apply(this, args);
-  }
-  nativeCanvasNode(
-    ...args: Parameters<typeof productionSurfaceViews.nativeCanvasNode>
-  ) {
-    return productionSurfaceViews.nativeCanvasNode.apply(this, args);
-  }
-  plannedCanvasNode(
-    ...args: Parameters<typeof productionSurfaceViews.plannedCanvasNode>
-  ) {
-    return productionSurfaceViews.plannedCanvasNode.apply(this, args);
-  }
-  selectManualTask(
-    ...args: Parameters<typeof productionAuthorViews.selectManualTask>
-  ) {
-    return productionAuthorViews.selectManualTask.apply(this, args);
-  }
-  editManualTask(
-    ...args: Parameters<typeof productionAuthorViews.editManualTask>
-  ) {
-    return productionAuthorViews.editManualTask.apply(this, args);
-  }
-  manualWorker(...args: Parameters<typeof productionAuthorViews.manualWorker>) {
-    return productionAuthorViews.manualWorker.apply(this, args);
-  }
-  manualStart(...args: Parameters<typeof productionAuthorViews.manualStart>) {
-    return productionAuthorViews.manualStart.apply(this, args);
-  }
-  manualDependency(
-    ...args: Parameters<typeof productionAuthorViews.manualDependency>
-  ) {
-    return productionAuthorViews.manualDependency.apply(this, args);
-  }
-  manualPredecessor(
-    ...args: Parameters<typeof productionAuthorViews.manualPredecessor>
-  ) {
-    return productionAuthorViews.manualPredecessor.apply(this, args);
-  }
-  manualAuthor(...args: Parameters<typeof productionAuthorViews.manualAuthor>) {
-    return productionAuthorViews.manualAuthor.apply(this, args);
-  }
-  author(...args: Parameters<typeof productionAuthorViews.author>) {
-    return productionAuthorViews.author.apply(this, args);
-  }
-  batchDetail(...args: Parameters<typeof productionAuthorViews.batchDetail>) {
-    return productionAuthorViews.batchDetail.apply(this, args);
-  }
-  task(...args: Parameters<typeof productionAuthorViews.task>) {
-    return productionAuthorViews.task.apply(this, args);
-  }
-  waitSummary(...args: Parameters<typeof productionAuthorViews.waitSummary>) {
-    return productionAuthorViews.waitSummary.apply(this, args);
-  }
-  requestCard(...args: Parameters<typeof productionAuthorViews.requestCard>) {
-    return productionAuthorViews.requestCard.apply(this, args);
-  }
-  hold(...args: Parameters<typeof productionAuthorViews.hold>) {
-    return productionAuthorViews.hold.apply(this, args);
-  }
-  unresolvedWait(
-    ...args: Parameters<typeof productionAuthorViews.unresolvedWait>
-  ) {
-    return productionAuthorViews.unresolvedWait.apply(this, args);
-  }
-  track(...args: Parameters<typeof productionAuthorViews.track>) {
-    return productionAuthorViews.track.apply(this, args);
-  }
-  workerTrack(...args: Parameters<typeof productionAuthorViews.workerTrack>) {
-    return productionAuthorViews.workerTrack.apply(this, args);
-  }
-  detailsModeTabs(
-    ...args: Parameters<typeof productionAuthorViews.detailsModeTabs>
-  ) {
-    return productionAuthorViews.detailsModeTabs.apply(this, args);
-  }
-  details(...args: Parameters<typeof productionAuthorViews.details>) {
-    return productionAuthorViews.details.apply(this, args);
-  }
-  materialDetails(
-    ...args: Parameters<typeof productionAuthorViews.materialDetails>
-  ) {
-    return productionAuthorViews.materialDetails.apply(this, args);
   }
 }

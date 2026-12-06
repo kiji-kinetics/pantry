@@ -8,7 +8,7 @@ import type {
 
 // What one browser MuJoCo job runs and returns. Kept apart from the worker
 // host so schedulers and tests can name tasks without a DOM.
-export type BrowserPhysicsMode =
+type BrowserPhysicsMode =
   "transfer" | "oven-cycle" | "rack-cycle" | "loading" | "oven-handoff";
 export type BrowserPhysicsTask =
   | Readonly<{

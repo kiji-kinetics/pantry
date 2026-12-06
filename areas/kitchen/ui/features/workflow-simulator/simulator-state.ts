@@ -1,4 +1,30 @@
-import type { JobProgress } from "../production-run/job-progress";
+import {
+  IDLE_ACTIVITY,
+  productionBusy,
+  type ProductionActivityKind,
+} from "./production-activity";
+import type { RecipeView } from "./page-view";
+import type { CatalogSection } from "./recipe-views";
+import {
+  NO_REVIEW,
+  rehearsalReview,
+  replacementReview,
+  resultPending,
+  resultReview,
+  reviewBlocks,
+  runReview,
+  withoutResult,
+  type ProductionReview,
+  type RecordingCandidate,
+  type ResultReview,
+} from "./production-review";
+import {
+  IDLE_RUN_JOB,
+  runJobActive,
+  type RunJob,
+} from "../production-run/run-job";
+import type { SceneLife } from "../scene/scene-life";
+import { simulatorNotices } from "./simulator-notices";
 import type {
   BakeryWorkspaceViewAction,
   BakeryRecordingCameraView,
@@ -14,6 +40,7 @@ import {
   productionReplacementCurrent,
   acceptedProductionResults,
   newDraftIdentity,
+  identityAfterSave,
   type PreparedProductionReplacement,
 } from "./production-draft.ts";
 import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";
@@ -24,24 +51,18 @@ import {
 export type SceneLabelMode = "auto" | "all" | "off";
 import { sessionPlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type { PlaybackSnapshot } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import {
-  sampleSettings,
-  type Settings,
-  type SettingsField,
-  type SettingsResult,
+import type {
+  SettingsField,
+  SettingsResult,
 } from "@kiji-kinetics/bakery-model/bakery";
 
+import type { ProcedureRun } from "@kiji-kinetics/production-simulation/simulator/procedure";
+import { simulateProduction } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
 import {
-  runProcedure,
-  type ProcedureRun,
-} from "@kiji-kinetics/production-simulation/simulator/procedure";
-import {
-  simulate,
-  simulateProduction,
   type Run,
-  type ScheduleSpatialLayout,
   type ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import {
   selectionExists,
   selectionForRun,
@@ -51,13 +72,18 @@ import type { CommerceMutationTransport } from "@kiji-kinetics/area-commerce-con
 import type {
   RunSnapshotKind,
   RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type {
   PreparedWorkspaceRun,
   WorkspaceRunSave,
 } from "./workspace-runs-api.ts";
 import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { rehearsalSessionPatch } from "./scheduled-rehearsal.ts";
+import {
+  readyProduction,
+  rehearsalSessionPatch,
+} from "./scheduled-rehearsal.ts";
+import type { ProductionScenario } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
+import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import type { PreparedRehearsalEdit } from "./rehearsal-edits.ts";
 import {
   appliedRunPatch,
@@ -69,7 +95,6 @@ import {
 import {
   initialProductionSession,
   type FinancierPreset,
-  type ProductionPending,
   type ProductionReady,
   type ProductionSession,
 } from "./production-session.ts";
@@ -98,10 +123,11 @@ import {
   updateActivePlayback,
   workflowReplay,
   type PlaybackSession,
+  type PlaybackUpdate,
   type RecordingReplayView,
   type ReplayState,
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import type { Variant, StrictUnion } from "@kiji-kinetics/type-utils";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
 type BakeryWorkspaceIdentity = Readonly<{
@@ -245,9 +271,77 @@ export type BakeryWorkspaceAction =
       plan: ProductionWorkcells;
       notice: string;
     }>
+  // Refactor 18, step 6: typed changes of the production session. The
+  // reducer builds each change from the session that it changes.
+  | Readonly<{ kind: "productionNoticeShown"; notice: string }>
+  | Readonly<{ kind: "productionSceneChanged"; scene: SceneLife }>
+  | Readonly<{ kind: "financierPresetChosen"; preset: FinancierPreset }>
+  | Readonly<{ kind: "manualTaskSelected"; id: string }>
+  // A compiled production or rehearsal plan replaces the run.
   | Readonly<{
-      kind: "productionSessionChanged";
-      patch: Partial<ProductionSession>;
+      kind: "productionPrepared";
+      plan: ProductionWorkcells;
+      notice: string;
+    }>
+  | Readonly<{
+      kind: "rehearsalPrepared";
+      plan: ProductionWorkcells;
+      notice: string;
+      keepView: boolean;
+      readOnly: readonly string[];
+    }>
+  | Readonly<{ kind: "productionPreparationFailed"; notice: string }>
+  | Readonly<{
+      kind: "productionDefinitionOpened";
+      definition: ProductionScenario;
+      procedure: CompiledProcedure | null;
+      plan: ProductionWorkcells;
+      notice: string;
+    }>
+  // A verified save. `data` is the attached run when the run is the saved one.
+  | Readonly<{
+      kind: "productionSaveVerified";
+      definition: ProductionScenario;
+      preview: ProductionWorkcells;
+      data: ProductionWorkcells | null;
+      notice: string;
+    }>
+  // Any other save outcome: the draft identity follows the session's own.
+  | Readonly<{
+      kind: "productionSaveReported";
+      draftId: string;
+      unchanged: boolean;
+      notice: string;
+    }>
+  | Readonly<{ kind: "productionConversionStarted"; notice: string }>
+  // A file result, a run result or a rack layout opens as the one review.
+  | Readonly<{
+      kind: "productionReviewOpened";
+      review: ResultReview | Variant<ProductionReview, "layout">;
+      notice?: string;
+      cursor?: PlaybackUpdate;
+    }>
+  | Readonly<{
+      kind: "productionReviewClosed";
+      kinds: readonly ProductionReview["kind"][];
+      notice?: string;
+    }>
+  // Refactor 18, step 6: a session activity starts and ends by its token,
+  // so an older operation cannot end or change a newer one. The end comes
+  // first, then its result, as the guards of the result refuse a busy session.
+  | Readonly<{
+      kind: "productionActivityStarted";
+      activity: Readonly<{ kind: ProductionActivityKind; token: string }>;
+      notice?: string;
+    }>
+  | Readonly<{
+      kind: "productionActivitySettled";
+      token: string;
+      then: BakeryWorkspaceAction | null;
+    }>
+  | Readonly<{
+      kind: "productionActivityCancelled";
+      kinds: readonly ProductionActivityKind[];
     }>
   // A prepared tray edit, applied only to the plan it was prepared from.
   | Readonly<{
@@ -267,7 +361,7 @@ export type BakeryWorkspaceAction =
     }>
   | Readonly<{
       kind: "productionCandidateDiscarded";
-      candidate: Variant<ProductionPending, "recording">;
+      candidate: RecordingCandidate;
     }>
   | Readonly<{ kind: "productionNavigated"; navigation: ProductionNavigation }>
   | Readonly<{
@@ -386,7 +480,7 @@ export type BakeryWorkspaceAction =
 
 export type RecordingAcceptanceTarget = Readonly<{
   kind: "production";
-  candidate: Variant<ProductionPending, "recording">;
+  candidate: RecordingCandidate;
 }>;
 
 export type PreparedRecordingAcceptance = RecordingAcceptanceTarget &
@@ -423,7 +517,8 @@ export type SimulatorShift =
 
 export type SimulatorDock = BakeryShiftDock;
 
-type RunSourceState = Readonly<{
+/** The floor runs that the page shows, and the layout that they ran on. */
+export type RunSourceState = Readonly<{
   baseline: Run;
   shift: SimulatorShift;
   variant: ScheduleVariant;
@@ -432,7 +527,8 @@ type RunSourceState = Readonly<{
 }>;
 
 export type SceneLoadState = Readonly<{
-  status: "loading" | "ready" | "unavailable";
+  /** The life of the shift scene; its scene controller writes it. */
+  status: SceneLife;
 }>;
 
 export type ProcedureLoadState =
@@ -466,10 +562,17 @@ export type SimulatorViewState = Readonly<{
   overviewFits: boolean;
   /** Hidden chrome leaves only the playback bar over the 3D view. */
   chrome: "shown" | "hidden";
+  /** The open recipe view, in the place of the floor or the production. */
+  recipe: RecipeView | null;
+  /** The section of the Recipes list that a production opens on. */
+  catalogSection: CatalogSection | null;
 }>;
 
 /** View choices a person keeps between visits. */
-type SimulatorViewPreferences = Pick<SimulatorViewState, "labels" | "minimap">;
+export type SimulatorViewPreferences = Pick<
+  SimulatorViewState,
+  "labels" | "minimap"
+>;
 
 export const defaultViewPreferences: SimulatorViewPreferences = {
   labels: "auto",
@@ -486,34 +589,12 @@ export type SimulatorState = Readonly<{
   view: SimulatorViewState;
   // Browser MuJoCo runs of the open production or rehearsal run.
   workcellNotice: string;
-  browserJob: StrictUnion<
-    | Readonly<{ kind: "idle" }>
-    | Readonly<{
-        kind: "loading" | "running";
-        generation: number;
-        operationId: string;
-        /** The step of the running operation, and its expected length. */
-        steps?: Readonly<{ step: number; planned: number }>;
-      }>
-    | Readonly<{ kind: "failed"; message: string }>
-  >;
+  /**
+   * The job of the page's browser production run. Only the route writes it,
+   * from the runner's job (Refactor 18, step 5B); reducers read it.
+   */
+  browserJob: RunJob;
 }>;
-
-/** The browser job of a production run as one engine job reports it. */
-export function jobState(
-  generation: number,
-  operationId: string,
-  progress: JobProgress,
-): SimulatorState["browserJob"] {
-  return progress.stage === "loading"
-    ? { kind: "loading", generation, operationId }
-    : {
-        kind: "running",
-        generation,
-        operationId,
-        steps: { step: progress.step, planned: progress.planned },
-      };
-}
 
 export type WorkflowInputView = Pick<RunSourceState, "shift" | "variant"> &
   Pick<ReplayState, "time"> &
@@ -571,6 +652,9 @@ export type SimulatorShellView = Readonly<{
   playback: PlaybackView;
   sceneView: SceneControlsView;
   recording: RecordingReplayView;
+  /** The open recipe view and the Recipes section of a production. */
+  recipe: SimulatorViewState["recipe"];
+  catalogSection: SimulatorViewState["catalogSection"];
   workcellNotice: string;
   browserJob: SimulatorState["browserJob"];
 }>;
@@ -636,6 +720,13 @@ export type SimulatorExperimentAction =
       notice: string;
     }>
   | Readonly<{
+      // An undo of a shown shift: the runs of kept inputs and the scenario of
+      // that time. The draft revision and the epoch move on.
+      kind: "shiftRestored";
+      run: RunSourceState;
+      scenario: ScenarioDraftState;
+    }>
+  | Readonly<{
       // The layout moved without a change of walk times; runs stay.
       kind: "spatialLayoutChanged";
       layout: ScheduleSpatialLayout | null;
@@ -675,13 +766,16 @@ type SimulatorWorkspaceAction =
     }>
   | Readonly<{ kind: "noticeChanged"; notice: string }>;
 
+/**
+ * The first state of the Simulator. `shift` is the sample shift as the engine
+ * ran it on `layout` (`sampleSimulatorState` in `floor-shift.ts` runs it).
+ */
 export function initialSimulatorState(
   dock: SimulatorDock,
+  shift: Variant<SimulatorShift, "sample">,
   preferences: SimulatorViewPreferences = defaultViewPreferences,
   layout: ScheduleSpatialLayout | null = null,
 ): SimulatorState {
-  const settings = sampleSettings();
-  const normal = simulate(settings, "normal", layout);
   return {
     workspace: {
       kind: "shift",
@@ -701,19 +795,15 @@ export function initialSimulatorState(
       scenarioSaveProposal: { kind: "none" },
     },
     run: {
-      baseline: normal,
-      shift: {
-        kind: "sample",
-        normal,
-        outage: simulate(settings, "outage", layout),
-      },
+      baseline: shift.normal,
+      shift,
       variant: "normal",
       layout,
     },
     replay: initialPlaybackSession(),
     workcellNotice: "",
-    browserJob: { kind: "idle" },
-    scene: { status: "loading" },
+    browserJob: IDLE_RUN_JOB,
+    scene: { status: "idle" },
     procedureLoad: { kind: "idle" },
     scenario: {
       assumptionDraft: new Map(),
@@ -721,7 +811,7 @@ export function initialSimulatorState(
       surfaceEditProposal: null,
       surfaceEditUndo: null,
       error: null,
-      notice: "Shift ready",
+      notice: simulatorNotices().shiftReady,
       copyId: `scenario-${crypto.randomUUID()}`,
       copyName: "",
       copyNote: "",
@@ -736,6 +826,8 @@ export function initialSimulatorState(
       minimap: preferences.minimap,
       overviewFits: false,
       chrome: "shown",
+      recipe: null,
+      catalogSection: null,
     },
   };
 }
@@ -756,17 +848,6 @@ export function activeRun(state: SimulatorState): Run {
   return state.run.variant === "normal" ? normalRun(state) : outageRun(state);
 }
 
-export function procedureShift(
-  procedure: Parameters<typeof runProcedure>[0],
-  layout: ScheduleSpatialLayout | null,
-): Variant<SimulatorShift, "procedure"> {
-  return {
-    kind: "procedure",
-    normal: runProcedure(procedure, "normal", layout),
-    outage: runProcedure(procedure, "outage", layout),
-  };
-}
-
 /** The compiled procedure of the shift; null for the local sample. */
 export function shiftProcedure(
   state: SimulatorState,
@@ -774,32 +855,6 @@ export function shiftProcedure(
   return state.run.shift.kind === "procedure"
     ? state.run.shift.normal.source
     : null;
-}
-
-export function sampleShift(
-  settings: Settings,
-  layout: ScheduleSpatialLayout | null,
-): Variant<SimulatorShift, "sample"> {
-  return {
-    kind: "sample",
-    normal: simulate(settings, "normal", layout),
-    outage: simulate(settings, "outage", layout),
-  };
-}
-
-/** Run a shift again on `layout`, with new settings when they are given. */
-export function rerunShift(
-  shift: SimulatorShift,
-  layout: ScheduleSpatialLayout | null,
-  settings?: Settings,
-): SimulatorShift {
-  if (shift.kind === "sample")
-    return sampleShift(settings ?? shift.normal.settings, layout);
-  const source = shift.normal.source;
-  return procedureShift(
-    settings === undefined ? source : { ...source, settings },
-    layout,
-  );
 }
 
 export function simulatorShellView(state: SimulatorState): SimulatorShellView {
@@ -857,6 +912,8 @@ export function simulatorShellView(state: SimulatorState): SimulatorShellView {
       overviewAvailable: overviewAvailable(state.view),
     },
     recording: recordingReplayView(state.replay),
+    recipe: state.view.recipe,
+    catalogSection: state.view.catalogSection,
     workcellNotice: state.workcellNotice,
     browserJob: state.browserJob,
   };
@@ -895,6 +952,7 @@ export function applyBakeryWorkspaceAction(
         view: {
           ...state.view,
           camera: state.view.camera === "overhead" ? "overhead" : "perspective",
+          recipe: null,
         },
         workspace: {
           kind: "shift",
@@ -948,17 +1006,17 @@ export function applyBakeryWorkspaceAction(
       if (state.workspace.kind !== "production") return state;
       return {
         ...state,
+        // A recipe view takes the place of the production and ends with it.
+        view: { ...state.view, recipe: null },
         workspace: {
           kind: "rehearsal",
           surfaceSessionId: state.workspace.surfaceSessionId,
           surfaceEpoch: state.workspace.surfaceEpoch + 1,
           production: {
             ...state.workspace.production,
-            savingDefinition: false,
-            openingDefinition: false,
-            reading: false,
+            activity: IDLE_ACTIVITY,
             identity:
-              state.workspace.production.savingDefinition &&
+              state.workspace.production.activity.kind === "saving" &&
               state.workspace.production.identity.kind === "new"
                 ? {
                     kind: "uncertain",
@@ -1010,110 +1068,165 @@ export function applyBakeryWorkspaceAction(
         },
       };
     }
-    case "productionSessionChanged": {
-      if (state.workspace.kind !== "production") return state;
-      const candidate: ProductionSession = {
-        ...state.workspace.production,
-        ...action.patch,
-      };
-      let merged =
-        candidate.replacement !== null &&
-        !productionReplacementCurrent(candidate, candidate.replacement)
-          ? { ...candidate, replacement: null }
-          : candidate;
-      if (
-        merged.pending.kind === "run" &&
-        !workspaceRunReviewCurrent(merged, merged.pending.review)
-      )
-        merged = { ...merged, pending: { kind: "none" } };
-      // Reviews belong to the plan they were prepared from.
-      const session: ProductionSession = productionRunIdentityChanged(
-        state.workspace.production,
-        merged,
-      )
-        ? {
-            ...merged,
-            layout: "layout" in action.patch ? merged.layout : null,
-            rehearsalReview: null,
-          }
-        : merged;
-      const changed =
-        productionRunIdentityChanged(state.workspace.production, session) ||
-        state.workspace.production.pending !== session.pending;
-      const observed: SimulatorState = {
-        ...state,
-        workspace: {
-          kind: "production",
-          surfaceSessionId: state.workspace.surfaceSessionId,
-          surfaceEpoch: state.workspace.surfaceEpoch,
-          production: session,
-          parkedProduction: state.workspace.parkedProduction,
-          runSaves: state.workspace.runSaves,
-          runSaveProposal: state.workspace.runSaveProposal,
-          scenarioSaveProposal: state.workspace.scenarioSaveProposal,
-        },
-      };
-      return changed
-        ? applyBakeryWorkspaceAction({ kind: "activeRunChanged" }, observed)
-        : observed;
+    case "productionActivityStarted":
+      return state.workspace.kind !== "production"
+        ? state
+        : changeProduction(
+            state,
+            action.notice === undefined
+              ? { activity: action.activity }
+              : { activity: action.activity, notice: action.notice },
+          );
+    case "productionActivitySettled": {
+      if (!activityHolds(state, action.token)) return state;
+      const idle = changeProduction(state, { activity: IDLE_ACTIVITY });
+      return action.then === null
+        ? idle
+        : applyBakeryWorkspaceAction(action.then, idle);
     }
+    case "productionActivityCancelled":
+      return state.workspace.kind === "production" &&
+        state.workspace.production.activity.kind !== "idle" &&
+        action.kinds.includes(state.workspace.production.activity.kind)
+        ? changeProduction(state, { activity: IDLE_ACTIVITY })
+        : state;
+    case "productionNoticeShown":
+      return changeProduction(state, { notice: action.notice });
+    case "productionSceneChanged":
+      return changeProduction(state, { scene: action.scene });
+    case "financierPresetChosen":
+      return changeProduction(state, { financierPreset: action.preset });
+    case "manualTaskSelected":
+      return changeProduction(state, { manualTaskId: action.id });
+    case "productionPrepared":
+      return state.workspace.kind !== "production"
+        ? state
+        : changeProduction(
+            state,
+            appliedRunPatch(
+              state.workspace.production,
+              readyProduction(action.plan, state.run.layout),
+              action.notice,
+            ),
+          );
+    case "rehearsalPrepared":
+      return state.workspace.kind !== "production"
+        ? state
+        : changeProduction(
+            state,
+            rehearsalSessionPatch(
+              state.workspace.production,
+              action.plan,
+              action.notice,
+              action.keepView,
+              state.run.layout,
+              action.readOnly,
+            ),
+          );
+    case "productionPreparationFailed":
+      return changeProduction(state, {
+        data: { kind: "failed" },
+        notice: action.notice,
+      });
+    case "productionDefinitionOpened": {
+      const definition = action.definition;
+      return changeProduction(state, {
+        draft: definition.assignments,
+        manualTasks: definition.manualTasks,
+        presentation: definition.presentation,
+        draftVariant: definition.variant,
+        draftName: definition.name,
+        draftNote: definition.note,
+        identity: { kind: "saved", definition },
+        sourceProcedure: action.procedure,
+        preview: readyProduction(action.plan, state.run.layout),
+        notice: action.notice,
+      });
+    }
+    case "productionSaveVerified": {
+      const saved: Partial<ProductionSession> = {
+        identity: { kind: "saved", definition: action.definition },
+        preview: readyProduction(action.preview, state.run.layout),
+        notice: action.notice,
+      };
+      return changeProduction(
+        state,
+        action.data === null
+          ? saved
+          : { ...saved, data: readyProduction(action.data, state.run.layout) },
+      );
+    }
+    case "productionSaveReported":
+      return state.workspace.kind !== "production"
+        ? state
+        : changeProduction(state, {
+            identity: identityAfterSave(
+              state.workspace.production.identity,
+              action.draftId,
+              action.unchanged,
+            ),
+            notice: action.notice,
+          });
+    case "productionConversionStarted":
+      return changeProduction(state, { readOnly: [], notice: action.notice });
+    case "productionReviewOpened": {
+      if (state.workspace.kind !== "production") return state;
+      // A rack layout waits while a candidate, a run or a change waits.
+      if (
+        action.review.kind === "layout" &&
+        reviewBlocks(state.workspace.production)
+      )
+        return state;
+      return changeProduction(state, {
+        review: action.review,
+        panel: action.review.kind === "layout" ? "author" : "files",
+        ...(action.notice === undefined ? {} : { notice: action.notice }),
+        ...(action.cursor === undefined ? {} : { cursor: action.cursor }),
+      });
+    }
+    case "productionReviewClosed":
+      return state.workspace.kind !== "production" ||
+        !action.kinds.includes(state.workspace.production.review.kind)
+        ? action.notice === undefined
+          ? state
+          : changeProduction(state, { notice: action.notice })
+        : changeProduction(state, {
+            review: NO_REVIEW,
+            ...(action.notice === undefined ? {} : { notice: action.notice }),
+          });
     case "workspaceRunOpenPrepared": {
       if (
         !canOpenWorkspaceRun(state) ||
         state.workspace.kind !== "production" ||
-        state.workspace.production.pending.kind !== "none" ||
+        resultPending(state.workspace.production) ||
         !workspaceRunReviewCurrent(state.workspace.production, action.review)
       )
         return state;
       const session = state.workspace.production;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            pending: { kind: "run", review: action.review },
-            panel: "files",
-            cursor: { time: session.cursor.time, playback: "paused" },
-            notice:
-              "Saved run checked. Review its setup and recorded results before replacing the current run.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        review: { kind: "run", review: action.review },
+        panel: "files",
+        cursor: { time: session.cursor.time, playback: "paused" },
+        notice: simulatorNotices().savedRunChecked,
+      });
     }
     case "workspaceRunOpenResolved": {
       if (state.workspace.kind !== "production") return state;
       const session = state.workspace.production;
-      if (
-        session.pending.kind !== "run" ||
-        session.pending.review !== action.review
-      )
-        return state;
+      if (runReview(session) !== action.review) return state;
       if (action.decision === "discard")
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: {
-              pending: { kind: "none" },
-              notice: "Saved run review discarded. The current run is kept.",
-            },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          review: NO_REVIEW,
+          notice: simulatorNotices().savedRunDiscarded,
+        });
       if (
         !canOpenWorkspaceRun(state) ||
         !workspaceRunReviewCurrent(session, action.review)
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: workspaceRunReviewPatch(
-            session,
-            action.review,
-            state.run.layout,
-          ),
-        },
+      return changeProduction(
         state,
+        workspaceRunReviewPatch(session, action.review, state.run.layout),
       );
     }
     case "productionPanelShown": {
@@ -1122,15 +1235,12 @@ export function applyBakeryWorkspaceAction(
         state.workspace.production.data !== action.from
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        { kind: "productionSessionChanged", patch: { panel: action.panel } },
-        state,
-      );
+      return changeProduction(state, { panel: action.panel });
     }
     case "productionNavigated": {
       if (
         state.workspace.kind !== "production" ||
-        state.workspace.production.reading ||
+        productionBusy(state.workspace.production) ||
         state.workspace.production.data !== action.navigation.from
       )
         return state;
@@ -1139,17 +1249,11 @@ export function applyBakeryWorkspaceAction(
         return state;
       if (target.kind === "operation") {
         if (!from.plan.operations.includes(target.operation)) return state;
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: {
-              operationId: target.operation.id,
-              panel: "files",
-              cursor: { time, playback: "paused" },
-            },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          operationId: target.operation.id,
+          panel: "files",
+          cursor: { time, playback: "paused" },
+        });
       }
       if (!selectionExists(from.run, target.selection)) return state;
       let operationId = state.workspace.production.operationId;
@@ -1159,43 +1263,30 @@ export function applyBakeryWorkspaceAction(
         );
         if (operation !== undefined) operationId = operation.id;
       }
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            selection: target.selection,
-            operationId,
-            panel: "details",
-            cursor: { time, playback: "paused" },
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        selection: target.selection,
+        operationId,
+        panel: "details",
+        cursor: { time, playback: "paused" },
+      });
     }
     case "productionBaselineChanged": {
       if (state.workspace.kind !== "production") return state;
       const session = state.workspace.production;
       if (
         session.data.kind !== "ready" ||
-        session.reading ||
+        productionBusy(session) ||
         (session.preview?.run ?? session.data.run) !== action.source ||
         session.baseline !== action.baseline
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            baseline:
-              action.action === "pin" ? summarizeRun(action.source) : null,
-            notice:
-              action.action === "pin"
-                ? "Current run pinned as the comparison baseline."
-                : "Baseline cleared.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        baseline: action.action === "pin" ? summarizeRun(action.source) : null,
+        notice:
+          action.action === "pin"
+            ? simulatorNotices().baselinePinned
+            : simulatorNotices().baselineCleared,
+      });
     }
     case "rehearsalReviewPrepared": {
       if (
@@ -1203,62 +1294,43 @@ export function applyBakeryWorkspaceAction(
         state.workspace.kind !== "production" ||
         state.workspace.production.data.kind !== "ready" ||
         state.workspace.production.data.plan !== action.review.edit.from ||
-        state.workspace.production.rehearsalReview !== null
+        rehearsalReview(state.workspace.production) !== null
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            rehearsalReview: action.review,
-            panel: "author",
-            notice: "Review this change before replacing trays or results.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        review: { kind: "rehearsal", review: action.review },
+        panel: "author",
+        notice: simulatorNotices().reviewChange,
+      });
     }
     case "rehearsalReviewResolved": {
       if (
         state.workspace.kind !== "production" ||
-        state.workspace.production.rehearsalReview !== action.review ||
+        rehearsalReview(state.workspace.production) !== action.review ||
         state.workspace.production.data.kind !== "ready" ||
         state.workspace.production.data.plan !== action.review.edit.from
       )
         return state;
       if (action.decision === "discard")
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: {
-              rehearsalReview: null,
-              notice: "Change discarded. The rehearsal is unchanged.",
-            },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          review: NO_REVIEW,
+          notice: simulatorNotices().changeDiscarded,
+        });
       if (!canReviewRehearsal(state)) return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: rehearsalSessionPatch(
-            state.workspace.production,
-            action.review.edit.plan,
-            action.review.edit.notice,
-            false,
-            state.run.layout,
-          ),
-        },
+      return changeProduction(
         state,
+        rehearsalSessionPatch(
+          state.workspace.production,
+          action.review.edit.plan,
+          action.review.edit.notice,
+          false,
+          state.run.layout,
+        ),
       );
     }
     case "rehearsalEdited": {
       if (state.workspace.kind !== "production") return state;
-      if (
-        state.browserJob.kind === "loading" ||
-        state.browserJob.kind === "running"
-      )
-        return state;
+      if (runJobActive(state.browserJob)) return state;
       const session = state.workspace.production;
       if (
         session.procedure !== "rehearsal" ||
@@ -1267,22 +1339,16 @@ export function applyBakeryWorkspaceAction(
         session.data.plan !== action.edit.from
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            ...rehearsalSessionPatch(
-              session,
-              action.edit.plan,
-              action.edit.notice,
-              true,
-              state.run.layout,
-            ),
-            cursor: { time: session.cursor.time, playback: "paused" },
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        ...rehearsalSessionPatch(
+          session,
+          action.edit.plan,
+          action.edit.notice,
+          true,
+          state.run.layout,
+        ),
+        cursor: { time: session.cursor.time, playback: "paused" },
+      });
     }
     case "productionDraftEdited": {
       if (state.workspace.kind !== "production") return state;
@@ -1290,62 +1356,41 @@ export function applyBakeryWorkspaceAction(
       if (session.procedure !== "financier" || session.data.kind !== "ready")
         return state;
       const result = editProductionDraft(session, action.edit);
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch:
-            result.kind === "ready" ? result.patch : { notice: result.message },
-        },
+      return changeProduction(
         state,
+        result.kind === "ready" ? result.patch : { notice: result.message },
       );
     }
     case "productionPreviewed": {
       if (state.workspace.kind !== "production") return state;
       const patch = previewPatch(state.workspace.production, action.preview);
-      return patch === null
-        ? state
-        : applyBakeryWorkspaceAction(
-            { kind: "productionSessionChanged", patch },
-            state,
-          );
+      return patch === null ? state : changeProduction(state, patch);
     }
     case "productionReplacementPrepared": {
       if (
         !canReplaceProduction(state) ||
         state.workspace.kind !== "production" ||
-        state.workspace.production.replacement !== null ||
+        replacementReview(state.workspace.production) !== null ||
         !productionReplacementCurrent(state.workspace.production, action.review)
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            replacement: action.review,
-            panel: "author",
-            notice: "Review the production replacement before applying it.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        review: { kind: "replacement", review: action.review },
+        panel: "author",
+        notice: simulatorNotices().reviewReplacement,
+      });
     }
     case "productionReplacementResolved": {
       if (
         state.workspace.kind !== "production" ||
-        state.workspace.production.replacement !== action.review
+        replacementReview(state.workspace.production) !== action.review
       )
         return state;
       if (action.decision === "discard")
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: {
-              replacement: null,
-              notice: "Replacement discarded. The production run is unchanged.",
-            },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          review: NO_REVIEW,
+          notice: simulatorNotices().replacementDiscarded,
+        });
       if (
         !canReplaceProduction(state) ||
         !productionReplacementCurrent(state.workspace.production, action.review)
@@ -1353,27 +1398,21 @@ export function applyBakeryWorkspaceAction(
         return state;
       const session = state.workspace.production;
       const preset = action.review.summary.source;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            ...appliedRunPatch(
-              session,
-              action.review.proposed,
-              "Replacement applied. New native requests are ready in Files.",
-            ),
-            replacement: null,
-            ...(preset === "preview"
-              ? {}
-              : {
-                  identity: newDraftIdentity(),
-                  sourceProcedure: null,
-                  financierPreset: preset,
-                }),
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        ...appliedRunPatch(
+          session,
+          action.review.proposed,
+          simulatorNotices().replacementApplied,
+        ),
+        review: NO_REVIEW,
+        ...(preset === "preview"
+          ? {}
+          : {
+              identity: newDraftIdentity(),
+              sourceProcedure: null,
+              financierPreset: preset,
+            }),
+      });
     }
     case "productionPreviewApplied": {
       if (state.workspace.kind !== "production") return state;
@@ -1382,63 +1421,50 @@ export function applyBakeryWorkspaceAction(
         !canReplaceProduction(state) ||
         session.data.kind !== "ready" ||
         acceptedProductionResults(session.data.plan) > 0 ||
-        session.replacement !== null ||
+        replacementReview(session) !== null ||
         session.procedure !== "financier" ||
         session.preview === null ||
         session.preview !== action.preview
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: appliedRunPatch(
-            session,
-            action.preview,
-            "Preview applied. New native requests are ready in Files.",
-          ),
-        },
+      return changeProduction(
         state,
+        appliedRunPatch(
+          session,
+          action.preview,
+          simulatorNotices().previewApplied,
+        ),
       );
     }
     case "productionCandidateDiscarded": {
       if (
         state.workspace.kind !== "production" ||
-        state.workspace.production.pending !== action.candidate
+        state.workspace.production.review !== action.candidate
       )
         return state;
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            pending: { kind: "none" },
-            notice:
-              "Current production run kept. The native result was not accepted.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        review: NO_REVIEW,
+        notice: simulatorNotices().runKept,
+      });
     }
     case "acceptRecording": {
       const target = action.target;
       if (state.workspace.kind !== "production") return state;
       const session = state.workspace.production;
-      if (session.data.kind !== "ready" || session.pending !== target.candidate)
+      if (session.data.kind !== "ready" || session.review !== target.candidate)
         return state;
       const result =
         target.accepted.from === session.data.plan
           ? { kind: "ready" as const, plan: target.accepted.plan }
           : {
               kind: "rejected" as const,
-              message: "The run changed before acceptance.",
+              message: simulatorNotices().runChangedBeforeAcceptance,
             };
       if (result.kind === "rejected")
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: { pending: { kind: "none" }, notice: result.message },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          review: NO_REVIEW,
+          notice: result.message,
+        });
       const operation = result.plan.operations.find(
         productionOperationHasId.bind(null, target.candidate.operationId),
       );
@@ -1448,22 +1474,15 @@ export function applyBakeryWorkspaceAction(
         plan: result.plan,
         run: simulateProduction(result.plan, state.run.layout),
       };
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            data: accepted,
-            preview: accepted,
-            cursor: { time: 0, playback: "paused" },
-            pending: { kind: "none" },
-            operationId: operation.id,
-            selection: { kind: "batch", id: operation.batchId },
-            notice:
-              "Matching native evidence accepted. Production recomputed through the same scheduler.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        data: accepted,
+        preview: accepted,
+        cursor: { time: 0, playback: "paused" },
+        review: NO_REVIEW,
+        operationId: operation.id,
+        selection: { kind: "batch", id: operation.batchId },
+        notice: simulatorNotices().evidenceAccepted,
+      });
     }
     case "productionBrowserCommitted": {
       // Run in browser authorizes its own results. A changed run rejects them.
@@ -1484,33 +1503,26 @@ export function applyBakeryWorkspaceAction(
         plan: action.next,
         run,
       };
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            data: committed,
-            // Only a preview of the running plan follows its results. A draft
-            // stays unchanged; applying it replaces this run.
-            preview:
-              session.preview !== null &&
-              session.preview.plan === action.previous
-                ? committed
-                : session.preview,
-            cursor: {
-              time: Math.min(session.cursor.time, run.end),
-              playback: "paused",
-            },
-            pending: { kind: "none" },
-            operationId: operation.id,
-            selection: { kind: "batch", id: operation.batchId },
-            notice:
-              operation.attempt.kind === "awaiting-evidence"
-                ? `Running ${operation.id} in this browser.`
-                : `Browser result accepted for ${operation.id}. Production recomputed through the same scheduler.`,
-          },
+      return changeProduction(state, {
+        data: committed,
+        // Only a preview of the running plan follows its results. A draft
+        // stays unchanged; applying it replaces this run.
+        preview:
+          session.preview !== null && session.preview.plan === action.previous
+            ? committed
+            : session.preview,
+        cursor: {
+          time: Math.min(session.cursor.time, run.end),
+          playback: "paused",
         },
-        state,
-      );
+        review: withoutResult(session),
+        operationId: operation.id,
+        selection: { kind: "batch", id: operation.batchId },
+        notice:
+          operation.attempt.kind === "awaiting-evidence"
+            ? `Running ${operation.id} in this browser.`
+            : `Browser result accepted for ${operation.id}. Production recomputed through the same scheduler.`,
+      });
     }
     case "productionBrowserReset": {
       if (state.workspace.kind !== "production") return state;
@@ -1526,24 +1538,16 @@ export function applyBakeryWorkspaceAction(
         plan: action.next,
         run,
       };
-      return applyBakeryWorkspaceAction(
-        {
-          kind: "productionSessionChanged",
-          patch: {
-            data: reset,
-            preview:
-              session.preview !== null &&
-              session.preview.plan === action.previous
-                ? reset
-                : session.preview,
-            cursor: { time: 0, playback: "paused" },
-            pending: { kind: "none" },
-            notice:
-              "Previous native results cleared. Running MuJoCo in this browser.",
-          },
-        },
-        state,
-      );
+      return changeProduction(state, {
+        data: reset,
+        preview:
+          session.preview !== null && session.preview.plan === action.previous
+            ? reset
+            : session.preview,
+        cursor: { time: 0, playback: "paused" },
+        review: withoutResult(session),
+        notice: simulatorNotices().resultsCleared,
+      });
     }
     case "workspaceRunSaveProposed": {
       if (
@@ -1633,7 +1637,7 @@ export function applyBakeryWorkspaceAction(
             payload: proposal.payload,
             manifest: proposal.manifest,
             effectId: proposal.effectId,
-            message: "Saving the reviewed copy…",
+            message: simulatorNotices().savingCopy,
           },
         },
       };
@@ -1914,6 +1918,7 @@ export function applySimulatorReplayAction(
         view: {
           ...state.view,
           camera: state.view.camera === "overhead" ? "overhead" : "perspective",
+          recipe: null,
         },
         replay: closePhysicsReplay(state.replay),
       };
@@ -1937,13 +1942,9 @@ export function applySimulatorReplayAction(
     }
     case "frameUpdated":
       if (state.workspace.kind === "production")
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: { cursor: { time: action.time, playback: action.playback } },
-          },
-          state,
-        );
+        return changeProduction(state, {
+          cursor: { time: action.time, playback: action.playback },
+        });
       return {
         ...state,
         replay: updateActivePlayback(state.replay, action),
@@ -1951,21 +1952,15 @@ export function applySimulatorReplayAction(
     case "goTo":
       if (state.workspace.kind === "production") {
         if (!Number.isFinite(action.time)) return state;
-        return applyBakeryWorkspaceAction(
-          {
-            kind: "productionSessionChanged",
-            patch: {
-              cursor: {
-                time: Math.max(
-                  0,
-                  Math.min(simulatorPlaybackSnapshot(state).end, action.time),
-                ),
-                playback: "paused",
-              },
-            },
+        return changeProduction(state, {
+          cursor: {
+            time: Math.max(
+              0,
+              Math.min(simulatorPlaybackSnapshot(state).end, action.time),
+            ),
+            playback: "paused",
           },
-          state,
-        );
+        });
       }
       return {
         ...state,
@@ -2177,9 +2172,11 @@ export function applySimulatorSceneStatus(
   state: SimulatorState,
 ): SimulatorState {
   switch (status) {
+    case "idle":
     case "loading":
     case "ready":
     case "unavailable":
+    case "disposed":
       return { ...state, scene: { status } };
     default:
       return assertNever(status, "Unexpected simulator action");
@@ -2222,6 +2219,18 @@ export function applySimulatorExperimentAction(
         "normal",
         action.copyId,
         action.notice,
+      );
+    case "shiftRestored":
+      return applyBakeryWorkspaceAction(
+        { kind: "activeRunChanged" },
+        {
+          ...state,
+          run: action.run,
+          scenario: {
+            ...action.scenario,
+            draftRevision: state.scenario.draftRevision + 1,
+          },
+        },
       );
     case "spatialLayoutChanged":
       return { ...state, run: { ...state.run, layout: action.layout } };
@@ -2310,7 +2319,7 @@ export function applySimulatorExperimentAction(
           surfaceEditProposal: null,
           surfaceEditUndo: state.scenario.assumptionDraft,
           error: null,
-          notice: "Reviewed agent changes are in the assumption draft.",
+          notice: simulatorNotices().agentChangesInDraft,
         },
       };
     }
@@ -2325,7 +2334,7 @@ export function applySimulatorExperimentAction(
           surfaceEditProposal: null,
           surfaceEditUndo: null,
           error: null,
-          notice: "Reviewed agent changes were undone.",
+          notice: simulatorNotices().agentChangesUndone,
         },
       };
     case "assumptionsInvalid":
@@ -2461,8 +2470,7 @@ function presetSession(
   return {
     ...session,
     financierPreset: preset,
-    notice:
-      "Your production run is still open. Use Replace with preset in Edit scenario to start from this preset.",
+    notice: simulatorNotices().productionStillOpen,
   };
 }
 
@@ -2489,14 +2497,11 @@ export function canOpenWorkspaceRun(state: SimulatorState): boolean {
     ];
   return (
     session.data.kind === "ready" &&
-    !session.reading &&
-    !session.openingDefinition &&
-    !session.savingDefinition &&
-    session.pending.kind !== "recording" &&
-    session.rehearsalReview === null &&
-    session.replacement === null &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !productionBusy(session) &&
+    session.review.kind !== "recording" &&
+    session.review.kind !== "rehearsal" &&
+    session.review.kind !== "replacement" &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     state.workspace.scenarioSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
@@ -2513,10 +2518,9 @@ export function canReviewRehearsal(state: SimulatorState): boolean {
     session.procedure === "rehearsal" &&
     session.data.kind === "ready" &&
     session.readOnly.length === 0 &&
-    !session.reading &&
-    session.pending.kind === "none" &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !productionBusy(session) &&
+    !resultPending(session) &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
     save.kind !== "outcome-unknown" &&
@@ -2531,12 +2535,9 @@ export function canReplaceProduction(state: SimulatorState): boolean {
   return (
     session.procedure === "financier" &&
     session.data.kind === "ready" &&
-    session.pending.kind === "none" &&
-    !session.reading &&
-    !session.openingDefinition &&
-    !session.savingDefinition &&
-    state.browserJob.kind !== "loading" &&
-    state.browserJob.kind !== "running" &&
+    !resultPending(session) &&
+    !productionBusy(session) &&
+    !runJobActive(state.browserJob) &&
     state.workspace.runSaveProposal.kind === "none" &&
     state.workspace.scenarioSaveProposal.kind === "none" &&
     save.kind !== "saving" &&
@@ -2549,18 +2550,79 @@ export function applySimulatorBrowserStop(
   wasRunning: boolean,
   state: SimulatorState,
 ): SimulatorState {
-  const message = wasRunning
-    ? "Browser simulation stopped. Completed tasks are preserved; run again to continue."
-    : "";
-  const stopped: SimulatorState = {
-    ...state,
-    browserJob: { kind: "idle" },
-    workcellNotice: message,
-  };
+  const message = wasRunning ? simulatorNotices().browserStopped : "";
+  // The runner moves the job; the page only says that the run stopped.
+  const stopped: SimulatorState = { ...state, workcellNotice: message };
   return wasRunning && state.workspace.kind === "production"
-    ? applyBakeryWorkspaceAction(
-        { kind: "productionSessionChanged", patch: { notice: message } },
-        stopped,
-      )
+    ? changeProduction(stopped, { notice: message })
     : stopped;
+}
+
+/** True while the open production session runs the activity of this token. */
+function activityHolds(state: SimulatorState, token: string): boolean {
+  return (
+    state.workspace.kind === "production" &&
+    state.workspace.production.activity.token === token
+  );
+}
+
+/**
+ * The review that stays after a session change. A replacement or a saved run
+ * that no longer matches the session closes. A rehearsal change or a rack
+ * layout belongs to the plan it was prepared from, so a new plan closes it,
+ * unless the change itself opens the layout review.
+ */
+function currentReview(
+  previous: ProductionSession,
+  next: ProductionSession,
+  patched: boolean,
+): ProductionReview {
+  const review = next.review;
+  if (
+    (review.kind === "replacement" &&
+      !productionReplacementCurrent(next, review.review)) ||
+    (review.kind === "run" && !workspaceRunReviewCurrent(next, review.review))
+  )
+    return NO_REVIEW;
+  if (!productionRunIdentityChanged(previous, next)) return review;
+  if (review.kind === "rehearsal") return NO_REVIEW;
+  if (review.kind === "layout")
+    return patched && review !== previous.review ? review : NO_REVIEW;
+  return review;
+}
+
+/**
+ * The one change of the production session. Each typed action builds its
+ * patch from the session it changes; no component sends a patch.
+ */
+function changeProduction(
+  state: SimulatorState,
+  patch: Partial<ProductionSession>,
+): SimulatorState {
+  if (state.workspace.kind !== "production") return state;
+  const previous = state.workspace.production;
+  const candidate: ProductionSession = { ...previous, ...patch };
+  const session: ProductionSession = {
+    ...candidate,
+    review: currentReview(previous, candidate, "review" in patch),
+  };
+  const changed =
+    productionRunIdentityChanged(previous, session) ||
+    resultReview(previous) !== resultReview(session);
+  const observed: SimulatorState = {
+    ...state,
+    workspace: {
+      kind: "production",
+      surfaceSessionId: state.workspace.surfaceSessionId,
+      surfaceEpoch: state.workspace.surfaceEpoch,
+      production: session,
+      parkedProduction: state.workspace.parkedProduction,
+      runSaves: state.workspace.runSaves,
+      runSaveProposal: state.workspace.runSaveProposal,
+      scenarioSaveProposal: state.workspace.scenarioSaveProposal,
+    },
+  };
+  return changed
+    ? applyBakeryWorkspaceAction({ kind: "activeRunChanged" }, observed)
+    : observed;
 }

@@ -1,6 +1,12 @@
 import { setStorage } from "./engine-storage.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { emit, held, type Draft, type WorkflowTask } from "./engine-draft.ts";
+import {
+  emit,
+  held,
+  stepCell,
+  type Draft,
+  type WorkflowTask,
+} from "./engine-draft.ts";
 import {
   boundaryId,
   type BoundaryId,
@@ -19,12 +25,7 @@ import {
 } from "./physics.ts";
 import type { CarrierStep, TaskDefinition } from "./scenario.ts";
 import type { Blocker, CarrierState, WorkflowInstanceState } from "./state.ts";
-import {
-  advance as later,
-  elapsed,
-  type LogicalTime,
-  type TickDuration,
-} from "./time.ts";
+import { advance as later, type LogicalTime } from "./time.ts";
 
 /**
  * Carriers and their custody. A carrier is in one place at any logical time:
@@ -138,14 +139,14 @@ export function carrierBlockers(
       blockers.push({ kind: "destination", storage: step.to });
     const entered = cellOf(draft, step.to);
     if (entered === null || cellOf(draft, step.from) === entered) continue;
-    if (held(draft.cells, entered, "cell").hold.kind === "unresolved")
+    if (held(draft.cells, entered, "cell").phase.kind === "faulted")
       blockers.push({ kind: "cell-state", cell: entered });
     else if (cellClaimed(draft, entered))
       blockers.push({ kind: "cell-slot", cell: entered });
   }
   if (definition.executor.kind === "native") {
     const cell = held(draft.cells, definition.executor.operation.cell, "cell");
-    if (cell.attempt !== null || cell.hold.kind === "unresolved")
+    if (cell.phase.kind !== "idle" && cell.phase.kind !== "held")
       blockers.push({ kind: "cell-state", cell: cell.id });
   }
   return blockers;
@@ -228,31 +229,15 @@ export function bindCarriers(
  */
 export function wake(draft: Draft, cellId: CellId, time: LogicalTime): void {
   const cell = held(draft.cells, cellId, "cell");
-  if (cell.hold.kind !== "settled") return;
+  if (cell.phase.kind !== "held") return;
+  const model = cell.phase.hold.model;
   const scheduled: (typeof draft.scheduled)[number][] = [];
   for (const event of draft.scheduled)
     if (event.kind !== "hold-expiry" || event.cell !== cellId)
       scheduled.push(event);
   draft.scheduled = scheduled;
-  draft.cells.set(cellId, {
-    ...cell,
-    hold: { kind: "evolving" },
-    committed: {
-      ...cell.committed,
-      boundary: time,
-      clock: {
-        ...cell.committed.clock,
-        held: (cell.committed.clock.held +
-          elapsed(cell.committed.boundary, time)) as TickDuration,
-      },
-    },
-  });
-  emit(draft, time, {
-    kind: "cell-hold",
-    cell: cellId,
-    state: "left",
-    model: cell.hold.model,
-  });
+  stepCell(draft, cell, { kind: "woke", at: time });
+  emit(draft, time, { kind: "cell-hold", cell: cellId, state: "left", model });
 }
 
 /**
@@ -270,23 +255,22 @@ function commitBoundary(
   // A carrier entering or leaving ends the hold before anything changes.
   wake(draft, cellId, time);
   const cell = held(draft.cells, cellId, "cell");
-  if (cell.attempt !== null || cell.committed.boundary !== time)
+  if (cell.phase.kind !== "idle" || cell.committed.boundary !== time)
     throw new Error(`Cell ${cellId} cannot change its carrier now`);
   const slot = slotAfter(cell.slot, operation);
   if (slot === null)
     throw new Error(`Cell ${cellId} cannot take boundary ${boundary}`);
   const predecessor = cell.committed.checkpoint.digest;
-  for (const candidate of cell.prepared) {
+  for (const candidate of cell.phase.prepared) {
     if (
       candidate.boundary !== boundary ||
       candidate.predecessor !== predecessor
     )
       continue;
-    draft.cells.set(cellId, {
-      ...cell,
+    stepCell(draft, cell, {
+      kind: "boundary-committed",
       slot,
-      committed: { ...cell.committed, checkpoint: candidate.checkpoint },
-      prepared: [],
+      checkpoint: candidate.checkpoint,
     });
     emit(draft, time, {
       kind: "cell-committed",

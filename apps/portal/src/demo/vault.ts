@@ -1,15 +1,43 @@
 import type { VaultEvent, VaultItemView } from "@kiji-kinetics/control-api";
 import type { CredentialAccountRecord } from "@kiji-kinetics/control-api/portal/credential-inventory";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+
 import { isRead, ok, type DemoArea } from "./answers";
+import { LOCATIONS, supplierName } from "./catalogue";
 import { DAY, HOUR } from "./clock";
-import { ACCOUNTS, ORGANISATION_ID } from "./workspace";
+import { demoText } from "./language";
+import { DEMO_PERSON } from "./shop";
+import { ACCOUNTS, ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
 /*
  * The Vault of the demo shop: the website logins and contact profiles that
  * the agents use, the history of them, and the keys of the connected
  * services. No view carries a secret, as in a real shop.
  */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      orders: (supplier: string) => `${supplier} orders`,
+      wholesale: (supplier: string) => `${supplier} wholesale`,
+      delivery: "Delivery partner portal",
+      invoices: "Invoices",
+      address: {
+        line1: "2-14-5 Kagurazaka",
+        city: "Shinjuku-ku",
+        region: "Tokyo",
+      },
+    },
+    ja: {
+      orders: (supplier) => `${supplier}の発注`,
+      wholesale: (supplier) => `${supplier}の卸売`,
+      delivery: "デリバリーパートナーのポータル",
+      invoices: "請求書",
+      address: { line1: "神楽坂2-14-5", city: "新宿区", region: "東京都" },
+    },
+  }),
+);
 
 /** An item or event ID is 32 hex characters; the demo counts them. */
 function hexId(prefix: string, index: number): string {
@@ -42,7 +70,6 @@ function login(
 function contact(
   index: number,
   label: string,
-  fullName: string,
   email: string,
   taxRegistrationNumber: string | null,
 ): VaultItemView {
@@ -53,15 +80,15 @@ function contact(
     store: "pantry",
     label,
     contact: {
-      fullName,
-      company: "Demo Pâtisserie",
+      fullName: DEMO_PERSON.displayName,
+      company: ORGANISATION_NAME,
       email,
       phone: "+81 3-5550-0142",
       address: {
-        line1: "2-14-5 Kagurazaka",
+        line1: TEXT.address.line1,
         line2: null,
-        city: "Shinjuku-ku",
-        region: "Tokyo",
+        city: TEXT.address.city,
+        region: TEXT.address.region,
         postalCode: "162-0825",
         country: "JP",
       },
@@ -77,7 +104,7 @@ function items(): readonly VaultItemView[] {
   return [
     login(
       1,
-      "Hinata Dairy orders",
+      TEXT.orders(supplierName("hinata_dairy")),
       ["https://orders.hinata-dairy.example"],
       "orders@demo.example",
       140,
@@ -85,14 +112,14 @@ function items(): readonly VaultItemView[] {
     ),
     login(
       2,
-      "Komorebi Mills wholesale",
+      TEXT.wholesale(supplierName("komorebi_mills")),
       ["https://wholesale.komorebi-mills.example"],
       "orders@demo.example",
       96,
     ),
     login(
       3,
-      "Orizuru Packaging",
+      supplierName("orizuru_packaging"),
       ["https://shop.orizuru-packaging.example"],
       "hello@demo.example",
       61,
@@ -100,7 +127,7 @@ function items(): readonly VaultItemView[] {
     ),
     login(
       4,
-      "Delivery partner portal",
+      TEXT.delivery,
       [
         "https://merchant.delivery-partner.example",
         "https://restaurant.delivery-partner.example",
@@ -108,14 +135,8 @@ function items(): readonly VaultItemView[] {
       "cafe@demo.example",
       33,
     ),
-    contact(1, "Shop", "Demo owner", "hello@demo.example", null),
-    contact(
-      2,
-      "Invoices",
-      "Demo owner",
-      "accounts@demo.example",
-      "T1234567890123",
-    ),
+    contact(1, LOCATIONS.shop.name, "hello@demo.example", null),
+    contact(2, TEXT.invoices, "accounts@demo.example", "T1234567890123"),
   ];
 }
 

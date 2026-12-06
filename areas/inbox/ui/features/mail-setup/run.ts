@@ -6,6 +6,38 @@ import {
   type MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+/** Why a mailbox's setup stopped, in words the person can act on. */
+const SETUP_TEXT = defineMessages({
+  en: {
+    unreadable: "The server returned a mailbox setup this page cannot read.",
+    unfinished: "The setup did not finish. Open the mailbox and try again.",
+    notTurnedOn:
+      "The mailbox is set up, and it did not turn on. Open it to see what it still needs.",
+    modelChanged:
+      "The workspace's AI model or its terms changed. Read the new terms, then press again.",
+    scopeForbidden:
+      "Your account role cannot give an agent access to this mailbox. Ask an owner of the account to turn it on.",
+  },
+  ja: {
+    unreadable:
+      "サーバーから、このページで読めないメールボックスの設定が返されました。",
+    unfinished:
+      "設定が完了しませんでした。メールボックスを開いて、もう一度お試しください。",
+    notTurnedOn:
+      "メールボックスの設定は終わりましたが、オンになりませんでした。メールボックスを開いて、まだ必要なものを確認してください。",
+    modelChanged:
+      "ワークスペースのAIモデルか、その利用規約が変わりました。新しい規約を読んでから、もう一度押してください。",
+    scopeForbidden:
+      "あなたのアカウントの役割では、エージェントにこのメールボックスへのアクセスを与えられません。アカウントのオーナーに、オンにするよう依頼してください。",
+  },
+});
+
+/** The setup words in a language. The caller passes the Portal's language. */
+export function setupText(language: Language): (typeof SETUP_TEXT)["en"] {
+  return SETUP_TEXT[language];
+}
 
 export type MailboxSetupTransport = Readonly<{
   read: (path: string) => Promise<unknown>;
@@ -32,15 +64,13 @@ export async function readMailboxSetup(
   transport: MailboxSetupTransport,
   target: MailboxSetupTarget,
   choice: MailboxSetupAgentChoice,
+  language: Language,
 ): Promise<MailboxSetupPlan> {
   const raw = await transport.read(
     `${agentMailboxPath(target)}/setup?agent=${encodeURIComponent(encodeMailboxSetupAgentChoice(choice))}`,
   );
   const plan = isRecord(raw) ? parseMailboxSetupPlan(raw.setup) : null;
-  if (plan === null)
-    throw new Error(
-      "The server returned a mailbox setup this page cannot read.",
-    );
+  if (plan === null) throw new Error(setupText(language).unreadable);
   return plan;
 }
 
@@ -57,10 +87,11 @@ export async function runMailboxSetup(
   transport: MailboxSetupTransport,
   target: MailboxSetupTarget,
   choice: MailboxSetupAgentChoice,
+  language: Language,
 ): Promise<MailboxSetupPlan> {
   let agent = choice;
   for (let made = 0; made <= MAX_CHANGES; made += 1) {
-    const plan = await readMailboxSetup(transport, target, agent);
+    const plan = await readMailboxSetup(transport, target, agent, language);
     if (plan.next === null) return plan;
     // The first read settles an automatic choice. The later reads keep it.
     agent = plan.agent.choice;
@@ -70,7 +101,7 @@ export async function runMailboxSetup(
       plan.next.body,
     );
   }
-  throw new Error("The setup did not finish. Open the mailbox and try again.");
+  throw new Error(setupText(language).unfinished);
 }
 
 function changePath(

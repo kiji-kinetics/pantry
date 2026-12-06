@@ -184,6 +184,21 @@ export function attemptId(task: TaskId, attempt: number): AttemptId {
   return `${task}@${attempt}` as AttemptId;
 }
 
+/** The first attempt of a task. Each later one is {@link nextAttemptId}. */
+export function firstAttemptId(task: TaskId): AttemptId {
+  return attemptId(task, 1);
+}
+
+/** The attempt of the same task after `attempt`. */
+export function nextAttemptId(attempt: AttemptId): AttemptId {
+  // A task identity has no "@" (`parseStoredId`), so the last one ends it.
+  const at = attempt.lastIndexOf("@");
+  return attemptId(
+    attempt.slice(0, at) as TaskId,
+    Number(attempt.slice(at + 1)) + 1,
+  );
+}
+
 /**
  * A carrier entering or leaving a cell through one step of one task. The
  * identity is the same however often the boundary is prepared.

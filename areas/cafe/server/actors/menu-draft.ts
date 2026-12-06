@@ -5,9 +5,12 @@ import {
   type MenuDraftCrdtError,
   type MenuDraftCrdtResult,
   type MenuDraftSnapshot,
+  type MenuOptionImport,
+  type MenuOptionStockChange,
   type MenuDraftStateVector,
   type MenuDraftUpdate,
   type MenuPresenceSelection,
+  type MenuTranslationWrite,
 } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftServerMessage,
@@ -28,6 +31,7 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   CollaborationRoom,
+  type CollaborationMutationAuthority,
   type CollaborationRoomBacking,
   type CollaborationRoomProtocol,
   type CollaborationRoomServerMessage,
@@ -36,6 +40,12 @@ import {
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { readLiveMenuOptions } from "../menu-option-import";
+
+/** How long the import of the live options may take before an editor joins. */
+const OPTION_IMPORT_MS = 15_000;
 
 const MENU_DRAFT_ID = "cafe-menu";
 type StoredMenuDraft = Readonly<{ document: MenuDraftDoc; revision: number }>;
@@ -75,7 +85,47 @@ export type MenuDraftEdit =
       sectionId: string;
       order: number;
     }>
-  | Readonly<{ kind: "remove_item"; itemId: string }>;
+  | Readonly<{ kind: "remove_item"; itemId: string }>
+  /** Plan 103: translations that Sous Chef wrote; it never changes a source text. */
+  | Readonly<{
+      kind: "write_translations";
+      translations: readonly MenuTranslationWrite[];
+    }>
+  | MenuOptionEdit;
+
+/** Plan 108 D9: Sous Chef's changes of the option groups. */
+export type MenuOptionEdit =
+  | Readonly<{
+      kind: "add_option_group";
+      name: string;
+      minimum: number;
+      maximum: number;
+    }>
+  | Readonly<{
+      kind: "edit_option_group";
+      groupId: string;
+      name: string | null;
+      minimum: number | null;
+      maximum: number | null;
+    }>
+  | Readonly<{ kind: "remove_option_group"; groupId: string }>
+  | Readonly<{ kind: "add_option"; groupId: string; name: string; price: number }>
+  | Readonly<{
+      kind: "edit_option";
+      groupId: string;
+      optionId: string;
+      name: string | null;
+      price: number | null;
+    }>
+  | Readonly<{ kind: "remove_option"; groupId: string; optionId: string }>
+  | Readonly<{ kind: "set_item_option_groups"; itemId: string; groupIds: readonly string[] }>
+  /** Phase 3: the whole stock effect of an option; [] means none. */
+  | Readonly<{
+      kind: "set_option_stock";
+      groupId: string;
+      optionId: string;
+      stock: readonly MenuOptionStockChange[];
+    }>;
 
 export type MenuDraftAgentEdit = Readonly<{
   agent: CollaborationAgent;
@@ -119,6 +169,26 @@ export class MenuDraftRooms {
     });
     if (identity === null || identity.displayName.length > 256)
       return controlError("access_revoked", 403);
+    // Plan 108 D4 and phase 3: an editor's draft gets the live options, or
+    // the one-time stock fill, before its first options edit. A viewer
+    // changes nothing.
+    if (authorized.membership.role !== "viewer") {
+      const created = this.#storage.transactionSync(
+        initializeMenuDraft.bind(null, this.#storage.sql, authorized.authenticated.session.userId),
+      );
+      if (created.ok) {
+        created.value.document.destroy();
+        await this.#importLiveOptions(authorized.organisationId, {
+          scope,
+          origin: {
+            kind: "control_session",
+            controlSessionId: authorized.authenticated.session.controlSessionId,
+          },
+          userId: authorized.authenticated.session.userId,
+          deadlineAt: Date.now() + OPTION_IMPORT_MS,
+        });
+      }
+    }
     return this.#room(authorized.organisationId).open(
       authorized,
       identity.displayName,
@@ -141,6 +211,14 @@ export class MenuDraftRooms {
     } finally {
       stored.value.document.destroy();
     }
+  }
+
+  /** The shop's menu draft, or an empty menu before anyone opened it. */
+  currentDraft(): MenuDraftSnapshot {
+    const read = this.read();
+    return read.ok
+      ? read.value.draft
+      : { title: "Café menu", sections: [], items: [] };
   }
 
   /**
@@ -169,6 +247,12 @@ export class MenuDraftRooms {
     );
     if (!created.ok) return created;
     created.value.document.destroy();
+    await this.#importLiveOptions(organisationId, {
+      scope,
+      origin: { kind: "session_turn", execution: input.execution },
+      userId: input.userId,
+      deadlineAt: input.deadlineAt,
+    });
     const operationId = await sha256Hex(input.operationId);
     const edited = await this.#room(organisationId).mutate(
       {
@@ -218,6 +302,44 @@ export class MenuDraftRooms {
     } finally {
       stored.value.document.destroy();
     }
+  }
+
+  /**
+   * Plan 108: the live options of the shop into the draft, in one update
+   * that open pages get: the import of D4 into a draft that holds no options
+   * yet, or the one-time stock fill of a draft of phase 2 (each option's stock
+   * effect from the latest Commerce revision). It reads Commerce only while
+   * the draft waits for one of them, and the import writes nothing for a
+   * shop with no live group. A failed read leaves the draft as it is: the
+   * next editor tries again.
+   */
+  async #importLiveOptions(
+    organisationId: OrganisationId,
+    authority: CollaborationMutationAuthority,
+  ): Promise<void> {
+    const stored = readMenuDraft(this.#storage.sql);
+    if (!stored.ok) return;
+    const waits = stored.value.document.needsLiveOptions();
+    stored.value.document.destroy();
+    if (!waits) return;
+    const live = await readLiveMenuOptions(this.#env, authority.scope);
+    if (live === "unavailable") {
+      traceWarn("menu_draft.option_import_unavailable", {
+        requestId: newRequestId(),
+        organisation_id: String(organisationId),
+      });
+      return;
+    }
+    const result = await this.#room(organisationId).mutate(
+      authority,
+      applyOptionImport.bind(null, this.#storage.sql, live, authority.userId),
+    );
+    if (!result.ok)
+      traceWarn("menu_draft.option_import_failed", {
+        requestId: newRequestId(),
+        organisation_id: String(organisationId),
+        code: result.error.code,
+      });
   }
 
   #room(organisationId: OrganisationId): MenuRoom {
@@ -313,15 +435,7 @@ class MenuDraftBacking implements CollaborationRoomBacking<
   }
 
   persist(state: Uint8Array, userId: UserId): void {
-    this.#storage.sql.exec(
-      `UPDATE menu_draft
-       SET encoded_state = ?, revision = revision + 1, updated_by_app_user = ?, updated_at = ?
-       WHERE singleton_id = ?`,
-      state,
-      userId,
-      Date.now(),
-      MENU_DRAFT_ID,
-    );
+    writeMenuDraftState(this.#storage.sql, state, userId);
   }
 }
 
@@ -364,6 +478,7 @@ function menuEditTarget(edit: MenuDraftEdit): string {
   switch (edit.kind) {
     case "rename_menu":
     case "add_section":
+    case "write_translations":
       return "menu";
     case "add_item":
       return edit.sectionId;
@@ -371,7 +486,17 @@ function menuEditTarget(edit: MenuDraftEdit): string {
     case "describe_item":
     case "move_item":
     case "remove_item":
+    case "set_item_option_groups":
       return edit.itemId;
+    case "add_option_group":
+      return "menu";
+    case "edit_option_group":
+    case "remove_option_group":
+    case "add_option":
+    case "edit_option":
+    case "remove_option":
+    case "set_option_stock":
+      return edit.groupId;
     default:
       return assertNever(edit);
   }
@@ -390,17 +515,8 @@ function applyMenuEdit(
   try {
     const update = menuEditUpdate(document, input.edit, operationId);
     if (!update.ok) return update;
-    const state = document.state();
-    if (!state.ok) return state;
-    sql.exec(
-      `UPDATE menu_draft
-       SET encoded_state = ?, revision = revision + 1, updated_by_app_user = ?, updated_at = ?
-       WHERE singleton_id = ?`,
-      state.value.encode(),
-      input.userId,
-      Date.now(),
-      MENU_DRAFT_ID,
-    );
+    const persisted = persistMenuDraft(sql, document, input.userId);
+    if (!persisted.ok) return persisted;
     return { ok: true, value: { value: null, update: update.value } };
   } finally {
     document.destroy();
@@ -449,9 +565,93 @@ function menuEditUpdate(
       });
     case "remove_item":
       return document.deleteItem(edit.itemId);
+    case "write_translations":
+      return document.translate(edit.translations, "agent");
+    case "add_option_group":
+      return document.addOptionGroup({
+        id: `option_group_${operationId.slice(0, 32)}`,
+        name: edit.name,
+        order: nextOrder((draft.optionGroups ?? []).map(orderOf)),
+        minimum: edit.minimum,
+        maximum: edit.maximum,
+      });
+    case "edit_option_group":
+      return document.editOptionGroup(edit.groupId, {
+        ...(edit.name === null ? {} : { name: edit.name }),
+        ...(edit.minimum === null ? {} : { minimum: edit.minimum }),
+        ...(edit.maximum === null ? {} : { maximum: edit.maximum }),
+      });
+    case "remove_option_group":
+      return document.deleteOptionGroup(edit.groupId);
+    case "add_option":
+      return document.addOption(edit.groupId, {
+        id: `option_${operationId.slice(0, 32)}`,
+        name: edit.name,
+        price: edit.price,
+        order: nextOrder(
+          (draft.optionGroups?.find((group) => group.id === edit.groupId)?.options ?? []).map(orderOf),
+        ),
+      });
+    case "edit_option":
+      return document.editOption(edit.groupId, edit.optionId, {
+        ...(edit.name === null ? {} : { name: edit.name }),
+        ...(edit.price === null ? {} : { price: edit.price }),
+      });
+    case "remove_option":
+      return document.deleteOption(edit.groupId, edit.optionId);
+    case "set_item_option_groups":
+      return document.setItemOptionGroups(edit.itemId, edit.groupIds);
+    case "set_option_stock":
+      return document.setOptionStock(edit.groupId, edit.optionId, edit.stock);
     default:
       return assertNever(edit);
   }
+}
+
+/** Plan 108: one stored update with the live options or the stock fill, or no write. */
+function applyOptionImport(
+  sql: SqlStorage,
+  live: MenuOptionImport,
+  userId: UserId,
+): MenuDraftCrdtResult<
+  Readonly<{ value: null; update: MenuDraftUpdate | null }>
+> {
+  const stored = readMenuDraft(sql);
+  if (!stored.ok) return stored;
+  const document = stored.value.document;
+  try {
+    const update = document.takeLiveOptions(live);
+    if (!update.ok) return update;
+    if (update.value === null) return { ok: true, value: { value: null, update: null } };
+    persistMenuDraft(sql, document, userId);
+    return { ok: true, value: { value: null, update: update.value } };
+  } finally {
+    document.destroy();
+  }
+}
+
+/** Stores the document as the next revision of the draft. */
+function persistMenuDraft(
+  sql: SqlStorage,
+  document: MenuDraftDoc,
+  userId: UserId,
+): MenuDraftCrdtResult<null> {
+  const state = document.state();
+  if (!state.ok) return state;
+  writeMenuDraftState(sql, state.value.encode(), userId);
+  return { ok: true, value: null };
+}
+
+function writeMenuDraftState(sql: SqlStorage, state: Uint8Array, userId: UserId): void {
+  sql.exec(
+    `UPDATE menu_draft
+     SET encoded_state = ?, revision = revision + 1, updated_by_app_user = ?, updated_at = ?
+     WHERE singleton_id = ?`,
+    state,
+    userId,
+    Date.now(),
+    MENU_DRAFT_ID,
+  );
 }
 
 function orderOf(section: Readonly<{ order: number }>): number {

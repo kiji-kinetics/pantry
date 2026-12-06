@@ -41,7 +41,46 @@ import {
   type TraceStatus,
 } from "@kiji-kinetics/ui/trace";
 import type { ChatWork } from "@kiji-kinetics/control-api/portal/chat";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
 import "./execution-trace.css";
+
+const TRACE_MESSAGES = defineMessages({
+  en: {
+    agentActivity: "Agent activity",
+    toolsAndRuns: "Tools and agent runs",
+    loadingActivity: "Loading recorded activity…",
+    retryActivity: "Retry activity",
+    refreshActivity: "Refresh activity",
+    noActivity: "No activity has been recorded yet.",
+    truncated: "Some recorded activity did not fit in this view.",
+    running: "Running",
+    loadingDetails: "Loading step details…",
+    providerUnknown:
+      "The provider outcome is unknown. Reconcile the existing action before another attempt.",
+    preview: "This is a preview of a longer stored value.",
+  },
+  ja: {
+    agentActivity: "エージェントのアクティビティ",
+    toolsAndRuns: "ツールとエージェントの実行",
+    loadingActivity: "記録されたアクティビティを読み込み中…",
+    retryActivity: "アクティビティを再読み込み",
+    refreshActivity: "アクティビティを更新",
+    noActivity: "アクティビティはまだ記録されていません。",
+    truncated:
+      "記録されたアクティビティの一部は、この表示に入りきりませんでした。",
+    running: "実行中",
+    loadingDetails: "手順の詳細を読み込み中…",
+    providerUnknown:
+      "提供元での結果が不明です。もう一度試す前に、既存の操作の結果を照合してください。",
+    preview: "保存された長い値の一部を表示しています。",
+  },
+});
+
+/** The trace text in the Portal's language. */
+function traceText(): (typeof TRACE_MESSAGES)["en"] {
+  return TRACE_MESSAGES[portalLanguage()];
+}
 
 const transport = { read: controlRead };
 type ReadState =
@@ -118,7 +157,10 @@ export class ChatExecutionTrace extends React.Component<
     } catch (error) {
       if (this.mounted && generation === this.generation)
         this.setState({
-          read: { kind: "failed", message: executionErrorMessage(error) },
+          read: {
+            kind: "failed",
+            message: executionErrorMessage(error, portalLanguage()),
+          },
         });
     } finally {
       this.reading = false;
@@ -143,6 +185,7 @@ export class ChatExecutionTrace extends React.Component<
   }
   render(): React.ReactNode {
     const read = this.state.read;
+    const text = traceText();
     return (
       <Trace className="chat-execution-trace">
         <TraceCollapsible
@@ -154,19 +197,19 @@ export class ChatExecutionTrace extends React.Component<
               <TraceIcon>
                 <Layers />
               </TraceIcon>
-              <TraceTitle>Agent activity</TraceTitle>
-              <TraceDescription>Tools and agent runs</TraceDescription>
+              <TraceTitle>{text.agentActivity}</TraceTitle>
+              <TraceDescription>{text.toolsAndRuns}</TraceDescription>
             </TraceLine>
           </TraceCollapsibleTrigger>
           <TraceCollapsibleContent keepMounted>
             {read.kind === "idle" || read.kind === "loading" ? (
-              <p role="status">Loading recorded activity…</p>
+              <p role="status">{text.loadingActivity}</p>
             ) : null}
             {read.kind === "failed" ? (
               <div role="status">
                 <p>{read.message}</p>
                 <button type="button" onClick={this.refresh.bind(this)}>
-                  Retry activity
+                  {text.retryActivity}
                 </button>
               </div>
             ) : null}
@@ -183,7 +226,7 @@ export class ChatExecutionTrace extends React.Component<
                 type="button"
                 onClick={this.refresh.bind(this)}
               >
-                Refresh activity
+                {text.refreshActivity}
               </button>
             ) : null}
           </TraceCollapsibleContent>
@@ -272,24 +315,26 @@ class ExecutionRows extends React.Component<{
   }
   render(): React.ReactNode {
     const tree = executionTree(this.props.execution);
+    const text = traceText();
+    const language = portalLanguage();
     return (
       <>
         {tree.roots.length === 0 ? (
-          <p>No activity has been recorded yet.</p>
+          <p>{text.noActivity}</p>
         ) : (
           <Trace>{tree.roots.map(this.renderRoot.bind(this, tree))}</Trace>
         )}
         {this.props.execution.limitations.includes("truncated") ? (
-          <p>Some recorded activity did not fit in this view.</p>
+          <p>{text.truncated}</p>
         ) : null}
         {this.props.execution.limitations.includes("session_unavailable") ? (
-          <p>{limitationSentence("session_unavailable")}</p>
+          <p>{limitationSentence("session_unavailable", language)}</p>
         ) : null}
         {this.props.execution.limitations.includes("effect_unavailable") ? (
-          <p>{limitationSentence("effect_unavailable")}</p>
+          <p>{limitationSentence("effect_unavailable", language)}</p>
         ) : null}
         {this.props.execution.limitations.includes("record_invalid") ? (
-          <p>{limitationSentence("record_invalid")}</p>
+          <p>{limitationSentence("record_invalid", language)}</p>
         ) : null}
       </>
     );
@@ -331,13 +376,17 @@ class ExecutionRow extends React.Component<
     const detail = isDetailedNode(node);
     const status = executionTraceStatus(node, execution);
     const Icon = executionIcon(node);
-    const label = status === "running" ? "Running" : nodeStatus(node).label;
+    const language = portalLanguage();
+    const label =
+      status === "running"
+        ? traceText().running
+        : nodeStatus(node, language).label;
     const line = (
       <TraceLine status={status}>
         <TraceIcon>
           <Icon />
         </TraceIcon>
-        <TraceTitle>{nodeTitle(node)}</TraceTitle>
+        <TraceTitle>{nodeTitle(node, language)}</TraceTitle>
         <TraceDescription>{label}</TraceDescription>
       </TraceLine>
     );
@@ -408,28 +457,28 @@ class ExecutionDetail extends React.Component<
       if (generation === this.generation)
         this.setState({
           kind: "failed",
-          message: executionErrorMessage(error),
+          message: executionErrorMessage(error, portalLanguage()),
         });
     }
   }
   render(): React.ReactNode {
+    const text = traceText();
     switch (this.state.kind) {
       case "loading":
-        return <p role="status">Loading step details…</p>;
+        return <p role="status">{text.loadingDetails}</p>;
       case "failed":
         return <p role="status">{this.state.message}</p>;
       case "ready":
         return (
           <div className="chat-execution-detail">
             <dl className="operations-trace-facts">
-              {nodeFacts(this.state.detail.node).map(renderFact)}
+              {nodeFacts(this.state.detail.node, portalLanguage()).map(
+                renderFact,
+              )}
             </dl>
             {this.state.detail.node.kind === "effect" &&
             this.state.detail.node.state === "indeterminate" ? (
-              <p>
-                The provider outcome is unknown. Reconcile the existing action
-                before another attempt.
-              </p>
+              <p>{text.providerUnknown}</p>
             ) : null}
             {this.state.detail.content.length === 0
               ? null
@@ -451,7 +500,7 @@ function renderFact(
       <dd>
         {fact.time === undefined
           ? fact.value
-          : new Date(fact.time).toLocaleString()}
+          : new Date(fact.time).toLocaleString(portalLocale())}
       </dd>
     </React.Fragment>
   );
@@ -463,11 +512,9 @@ function renderContent(
 ): React.ReactNode {
   return (
     <section key={`${part.role}:${index}`}>
-      <h4>{contentRoleLabel(part.role)}</h4>
+      <h4>{contentRoleLabel(part.role, portalLanguage())}</h4>
       <pre tabIndex={0}>{part.text}</pre>
-      {part.truncated ? (
-        <p>This is a preview of a longer stored value.</p>
-      ) : null}
+      {part.truncated ? <p>{traceText().preview}</p> : null}
     </section>
   );
 }

@@ -454,8 +454,6 @@ jobs:
             output/bakery-ci/production-run
             output/bakery-ci/financier
             output/bakery-ci/financier-browser
-            output/bakery-ci/native-financier
-            output/bakery-ci/native-financier-browser
             output/bakery-ci/oven-financier
             output/bakery-ci/oven-financier-browser
             output/bakery-ci/oven-workspace-browser

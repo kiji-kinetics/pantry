@@ -244,7 +244,7 @@ export function parseProcedureAssumptions(
 }
 
 // Entity-plane parsing and authorization precede this cross-record domain boundary.
-export function compileProcedure(
+function compileProcedure(
   snapshot: ProcedureSnapshot,
   assumptions: Settings,
 ): ProcedureResult {

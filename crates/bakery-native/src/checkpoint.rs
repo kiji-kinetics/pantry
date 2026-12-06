@@ -21,6 +21,9 @@ pub enum Kind {
     RackCellCheckpoint,
     EspressoCellCheckpoint,
     PourOverCellCheckpoint,
+    GantryCellCheckpoint,
+    TwoArmCellCheckpoint,
+    LooseTinCellCheckpoint,
     ApplianceCheckpoint,
 }
 

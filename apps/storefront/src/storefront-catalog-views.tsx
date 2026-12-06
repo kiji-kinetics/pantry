@@ -6,6 +6,14 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { OrderMenu, type OrderMenuSection } from "./order-menu.tsx";
+import {
+  PickupTimeField,
+  UsualBar,
+  nextFreePickupTime,
+  orderForLaterStatus,
+  shopServesNow,
+  usualLines,
+} from "./order-ahead.tsx";
 import { CartDrawer } from "./shop-parts.tsx";
 import {
   PatisserieMenu,
@@ -70,6 +78,7 @@ import {
   MobileCheckoutBar,
 } from "./storefront-views.tsx";
 import { CAFE_FLAVOR_MENU_COPY } from "./cafe-copy.ts";
+import { shopHoursNotice, type ShopHoursNotice } from "./shop-hours-status.ts";
 import {
   contactFieldError,
   normalizedShippingAddress,
@@ -85,20 +94,52 @@ export const storefrontCatalogViews = {
     state: Variant<StorefrontState, "catalog">,
     config: CafeConfiguration,
   ): React.ReactNode {
-    const selection = cafeSelection(state.context.catalog, config);
+    const selection = cafeSelection(state.context.catalog, config, this.cafeLanguage);
     const basket =
       state.context.basket.kind === "cafe"
         ? state.context.basket
         : initialCafeBasket();
     const hasItems = cafeBasketHasItems(basket);
-    const copy = cafeInterfaceCopy(this.cafeLanguage);
+    const servingNow = shopServesNow(state.context.catalog.menus);
+    const openCopy = cafeInterfaceCopy(this.cafeLanguage);
+    // A shop that serves later says so in the place of "Open for pickup".
+    const copy = servingNow
+      ? openCopy
+      : { ...openCopy, pickupOpen: orderForLaterStatus(this.cafeLanguage) };
     const contactPolicy = buyerContactPolicy(state.context.session);
     const shopName = config.showcase
       ? config.name
       : state.context.session.checkoutProfileConfiguration.presentationPolicy
           .merchantDisplayName;
+    // Outside the shop's hours the page takes no order for now (Plan 102); a
+    // later pickup time that the buyer chose is still an order (Plan 104).
+    const hours = shopHoursNotice(
+      state.context.catalog.shopHours,
+      Date.now(),
+      this.cafeLanguage,
+    );
+    const closedNow = hours?.open === false;
+    const closed = closedNow && this.heldPickupAt(state.context) === undefined;
     // A shop's own pages open the cart as a drawer; the Nuki demo has a column.
     const cartDrawer = config.presentation !== "nuki";
+    // "My usual": only for an empty order that has no quote yet.
+    const usual =
+      selection.ok &&
+      !hasItems &&
+      this.usual !== undefined &&
+      state.continuation.kind === "new" &&
+      (servingNow || nextFreePickupTime(this.pickupTimes) !== undefined)
+        ? usualLines(this.usual, selection.value, this.cafeLanguage)
+        : undefined;
+    const usualBar =
+      usual === undefined ? null : (
+        <UsualBar
+          lines={usual}
+          language={this.cafeLanguage}
+          onOrder={this.orderUsual}
+          onForget={this.forgetUsual}
+        />
+      );
     return (
       <div
         className={
@@ -107,10 +148,17 @@ export const storefrontCatalogViews = {
       >
         {selection.ok ? (
           <>
+            {cartDrawer ? usualBar : null}
             {config.presentation === "patisserie" ? (
               this.renderPatisserieMenu(selection.value, basket, shopName)
             ) : config.presentation === "menu" ? (
-              this.renderPublishedMenu(selection.value, basket, copy, shopName)
+              this.renderPublishedMenu(
+                selection.value,
+                basket,
+                copy,
+                shopName,
+                hours,
+              )
             ) : (
               <>
                 <nav
@@ -151,9 +199,9 @@ export const storefrontCatalogViews = {
                       <p>{copy.introduction}</p>
                     </div>
                     <div className="pickup-note">
-                      <span aria-hidden="true">●</span>
-                      <strong>{copy.pickupOpen}</strong>
-                      <small>{copy.pickupDetail}</small>
+                      <span aria-hidden="true">{closedNow ? "○" : "●"}</span>
+                      <strong>{hours?.text ?? copy.pickupOpen}</strong>
+                      {closedNow ? null : <small>{copy.pickupDetail}</small>}
                     </div>
                   </header>
                   <div className="cafe-menu-heading">
@@ -251,7 +299,9 @@ export const storefrontCatalogViews = {
                     )}
                   </ul>
                 ) : (
-                  <p className="empty-basket">{copy.emptyBasket}</p>
+                  ((cartDrawer ? null : usualBar) ?? (
+                    <p className="empty-basket">{copy.emptyBasket}</p>
+                  ))
                 )}
                 {hasItems ? (
                   <div className="basket-total">
@@ -266,6 +316,13 @@ export const storefrontCatalogViews = {
                   noValidate
                   onSubmit={this.createCafeQuote}
                 >
+                  <PickupTimeField
+                    times={this.pickupTimes}
+                    choice={this.heldPickupAt(state.context)}
+                    servingNow={servingNow}
+                    language={this.cafeLanguage}
+                    onChoose={this.choosePickupTime}
+                  />
                   <p className="basket-footnote">
                     {buyerContactPolicyCopy(contactPolicy, this.cafeLanguage)}
                   </p>
@@ -311,11 +368,13 @@ export const storefrontCatalogViews = {
                   <button
                     className="primary-button"
                     type="submit"
-                    disabled={!hasItems}
+                    disabled={!hasItems || closed}
                   >
                     {copy.checkout}
                   </button>
-                  <p className="basket-footnote">{copy.checkoutDetail}</p>
+                  <p className="basket-footnote">
+                    {closed ? hours?.text : copy.checkoutDetail}
+                  </p>
                 </form>
               </aside>,
             )}
@@ -424,6 +483,7 @@ export const storefrontCatalogViews = {
     basket: CafeBasket,
     copy: CafeInterfaceCopy,
     shopName: string,
+    hours: ShopHoursNotice | undefined,
   ): React.ReactNode {
     const sections = publishedMenuSections(selection, copy.categoryMenu).map(
       (section): OrderMenuSection => ({
@@ -460,6 +520,7 @@ export const storefrontCatalogViews = {
     return (
       <OrderMenu
         shopName={shopName}
+        hours={hours}
         copy={copy}
         sections={sections}
         {...(orderStatusHref === undefined
@@ -500,6 +561,7 @@ export const storefrontCatalogViews = {
         )}
         disabled={product.entry.availability === "unavailable"}
         language={this.cafeLanguage}
+        demo={product.config.flavor !== "menu"}
         label={label}
         onChange={this.changeCafeModifier}
       />

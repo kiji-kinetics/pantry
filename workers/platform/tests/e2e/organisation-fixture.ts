@@ -116,12 +116,41 @@ export async function activateOrganisation(
   organisationId: OrganisationId,
 ): Promise<void> {
   const scope = await requireOrganisationExecutionScope(env, organisationId);
-  await scope.database
-    .prepare(
-      "UPDATE organisation_onboarding SET lifecycle = 'active', activation_attempt_id = NULL, readiness_version = NULL, activation_receipt_id = ?, activated_at = ? WHERE organisation_id = ?",
-    )
-    .bind(`receipt_fixture_${organisationId}`, Date.now(), organisationId)
-    .run();
+  const now = Date.now();
+  const attemptId = `attempt_fixture_${organisationId}`;
+  const receiptId = `receipt_fixture_${organisationId}`;
+  // The receipt that the onboarding projection and a person's Commerce
+  // proposal read, as activation writes it.
+  await scope.database.batch([
+    scope.database
+      .prepare(
+        `INSERT OR IGNORE INTO organisation_activation_attempt (
+       activation_attempt_id, organisation_id, readiness_version, readiness_hash,
+       status, started_at, updated_at, completed_at
+     ) VALUES (?, ?, 1, 'fixture-ready', 'completed', ?, ?, ?)`,
+      )
+      .bind(attemptId, organisationId, now, now, now),
+    scope.database
+      .prepare(
+        `INSERT OR IGNORE INTO organisation_activation_receipt (
+       activation_receipt_id, activation_attempt_id, organisation_id, readiness_hash,
+       policy_snapshot_id, cue_snapshot_id, capability_profile, activated_at
+     ) VALUES (?, ?, ?, 'fixture-ready', ?, ?, 'read_and_propose', ?)`,
+      )
+      .bind(
+        receiptId,
+        attemptId,
+        organisationId,
+        `policy_fixture_${organisationId}`,
+        `cue_fixture_${organisationId}`,
+        now,
+      ),
+    scope.database
+      .prepare(
+        "UPDATE organisation_onboarding SET lifecycle = 'active', activation_attempt_id = NULL, readiness_version = NULL, activation_receipt_id = ?, activated_at = ? WHERE organisation_id = ?",
+      )
+      .bind(receiptId, now, organisationId),
+  ]);
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,

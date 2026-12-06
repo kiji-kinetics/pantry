@@ -6,6 +6,8 @@ import {
 } from "@kiji-kinetics/bakery-workflow/layout";
 import React from "react";
 import type { RecipeGraphEdge, RecipeGraphNode } from "./recipe-graph";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { GRAPH_MESSAGES } from "./recipe-graph-messages";
 
 export const WIDTH = NODE_WIDTH;
 export const HEIGHT = NODE_HEIGHT;
@@ -148,7 +150,7 @@ export function edgePath(
       <path d={wire.d} />
       {edge.branch !== null && (
         <text x={wire.label.x} y={wire.label.y} textAnchor="middle">
-          {edge.branch === "accept" ? "Accept" : "Reject"}
+          {GRAPH_MESSAGES[portalLanguage()][edge.branch]}
         </text>
       )}
     </g>

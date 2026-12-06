@@ -16,17 +16,8 @@ import {
   listPaymentDisputesForOrder,
   listRefundAttemptsForOrder,
 } from "../../payments/payment-records.ts";
-import {
-  listFulfillments,
-  listOrders,
-  listPayments,
-  listShipments,
-} from "../../commerce-persistence.ts";
-import {
-  checkoutOrderProfileMatches,
-  findResource,
-  sameMoney,
-} from "../checkout-shared.ts";
+import { readHistory } from "../command-history.ts";
+import { checkoutOrderProfileMatches, sameMoney } from "../checkout-shared.ts";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { balanceCheckoutOrder, readPaymentChange } from "../order-changes.ts";
 import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
@@ -38,7 +29,7 @@ import {
 import {
   buyerCancellationRefundStatus,
   buyerPlacementFulfillmentState,
-  onlyBuyerOrder,
+  buyerOrderOf,
   onlyFulfillmentForOrder,
   orderBuyer,
   placedOrderPayments,
@@ -167,18 +158,11 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       merchantId,
       paymentId,
     );
-    const payment = findResource(
-      listPayments(this.options.database, merchantId),
-      paymentId,
-    );
-    const fulfillment = listFulfillments(
-      this.options.database,
-      merchantId,
-    ).find(
-      (candidate) =>
-        candidate.orderId === balance.orderId &&
-        candidate.lifecycle.state !== "cancelled",
-    );
+    const history = readHistory(this.options.database, merchantId);
+    const payment = history.payment(paymentId);
+    const fulfillment = history
+      .fulfillmentsOf(balance.orderId)
+      .find((candidate) => candidate.lifecycle.state !== "cancelled");
     if (
       change?.checkoutId !== checkoutId ||
       change.orderId !== balance.orderId ||
@@ -231,18 +215,10 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
     ) {
       return undefined;
     }
-    const order = findResource(
-      listOrders(this.options.database, merchantId),
-      orderId,
-    );
-    const payment = findResource(
-      listPayments(this.options.database, merchantId),
-      paymentId,
-    );
-    const fulfillment = findResource(
-      listFulfillments(this.options.database, merchantId),
-      fulfillmentId,
-    );
+    const history = readHistory(this.options.database, merchantId);
+    const order = history.order(orderId);
+    const payment = history.payment(paymentId);
+    const fulfillment = history.fulfillment(fulfillmentId);
     const paymentAttempt =
       checkout.lifecycle.paymentAttemptId === undefined
         ? undefined
@@ -293,11 +269,9 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
         },
       };
     }
-    const shipments = listShipments(this.options.database, merchantId).filter(
-      (candidate) =>
-        candidate.orderId === orderId &&
-        candidate.fulfillmentId === fulfillmentId,
-    );
+    const shipments = history
+      .shipmentsOf(orderId)
+      .filter((candidate) => candidate.fulfillmentId === fulfillmentId);
     const shipment = shipments.length === 1 ? shipments[0] : undefined;
     if (
       fulfillment.kind !== "shipping" ||
@@ -350,16 +324,16 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
     ) {
       return undefined;
     }
-    const order = onlyBuyerOrder(
-      listOrders(this.options.database, merchantId),
+    const history = readHistory(this.options.database, merchantId);
+    const order = buyerOrderOf(
+      history.order(checkout.lifecycle.orderId),
       storefrontId,
       checkoutId,
-      checkout.lifecycle.orderId,
       requireCheckoutProfile(checkout),
     );
     if (order === undefined) return undefined;
     const payments = placedOrderPayments(
-      listPayments(this.options.database, merchantId),
+      history.paymentsOf(order.id),
       order.id,
       checkout,
     );
@@ -373,7 +347,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
             checkout.lifecycle.paymentAttemptId,
           );
     const fulfillment = onlyFulfillmentForOrder(
-      listFulfillments(this.options.database, merchantId),
+      history.fulfillmentsOf(order.id),
       order.id,
     );
     if (
@@ -496,11 +470,9 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       payment.lifecycle.state !== "captured"
     )
       return undefined;
-    const shipments = listShipments(this.options.database, merchantId).filter(
-      (candidate) =>
-        candidate.orderId === order.id &&
-        candidate.fulfillmentId === fulfillment.id,
-    );
+    const shipments = history
+      .shipmentsOf(order.id)
+      .filter((candidate) => candidate.fulfillmentId === fulfillment.id);
     const shipment = shipments.length === 1 ? shipments[0] : undefined;
     if (
       shipment?.kind !== "first_party" ||

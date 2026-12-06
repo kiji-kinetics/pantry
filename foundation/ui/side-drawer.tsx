@@ -1,6 +1,8 @@
 import React from "react";
 import { X } from "lucide-react";
+import { COMMON_MESSAGES } from "./common-messages";
 import { cancelDialog, syncDialog } from "./dialog";
+import { useMessages } from "./language";
 import "./side-drawer.css";
 
 export type SideDrawerProps = {
@@ -27,6 +29,7 @@ export function SideDrawer(props: SideDrawerProps): React.ReactNode {
   const ownRef = React.useRef<HTMLDialogElement>(null);
   const dialog = props.dialogRef ?? ownRef;
   const headingId = React.useId();
+  const common = useMessages(COMMON_MESSAGES);
   React.useEffect(() => {
     syncDialog(dialog, props.open);
   }, [dialog, props.open]);
@@ -47,7 +50,7 @@ export function SideDrawer(props: SideDrawerProps): React.ReactNode {
             <button
               type="button"
               className="icon-button"
-              aria-label="Close"
+              aria-label={common.close}
               onClick={props.close}
             >
               <X size={18} aria-hidden="true" />

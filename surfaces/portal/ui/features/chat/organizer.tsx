@@ -40,7 +40,215 @@ import { mutateChatDirectory, mutateProject, permanentlyDeleteChat, updateChatCo
 import type { Chat, ChatConversationSummary, ChatPageData, PendingChatDeletion } from "@kiji-kinetics/control-api/portal/chat";
 import { ThreadTitle } from "./thread-title";
 import { ChatOriginLine } from "./origin-chips";
+import { chatText } from "./chat-messages";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import "./organizer.css";
+
+type MetadataAction = "pin" | "unpin" | "archive" | "restore";
+
+const ORGANIZER_MESSAGES = defineMessages({
+  en: {
+    saveLayoutFailed: "Could not save project layout.",
+    searchReferencesFailed: "Could not search workspace references.",
+    directoryChanged: "The directory changed. Refresh and try again.",
+    archived: (title: string) => `Archived “${title}”`,
+    undo: "Undo",
+    updateFailed: "Could not update this chat.",
+    done: {
+      archive: "archived",
+      restore: "restored",
+      pin: "pinned",
+      unpin: "unpinned",
+    } satisfies Record<MetadataAction, string>,
+    changed: (title: string, done: string) => `${title}: ${done}.`,
+    sharedNeedsShared:
+      "Shared chats belong to a shared project. Choose another shared project.",
+    ownerInBoth: "Moving shared chats requires owner access in both projects.",
+    sharedOnly: "Shared chats can move to another shared project.",
+    orderChanged: "The order changed in another window. Try the move again.",
+    to: (project: string) => `to ${project}`,
+    moved: (title: string, to: string) => `${title} moved ${to}.`,
+    moving: (title: string) => `Moving ${title}.`,
+    moveCancelled: "Move cancelled.",
+    movingByKeyboard: (title: string) =>
+      `Moving ${title}. Use arrows to choose a project, Enter to drop, Escape to cancel.`,
+    pin: "Pin",
+    unpin: "Unpin",
+    rename: "Rename",
+    moveToProject: "Move to project",
+    startedFrom: (title: string) => `Started from ${title}: `,
+    sharedChat: "Shared chat",
+    opening: "Opening",
+    actionsFor: (title: string) => `Actions for ${title}`,
+    archiveNamed: (title: string) => `Archive ${title}`,
+    archiveChat: "Archive chat",
+    restoreNamed: (title: string) => `Restore ${title}`,
+    deleteNamed: (title: string) => `Permanently delete ${title}`,
+    unavailableProject: "Unavailable project",
+    default: "Default",
+    expand: (project: string) => `Expand ${project}`,
+    collapse: (project: string) => `Collapse ${project}`,
+    editNamed: (project: string) => `Edit ${project}`,
+    deleteProjectNamed: (project: string) => `Delete ${project}`,
+    deleteProject: "Delete project",
+    noChatsYet: "No chats yet",
+    removeReference: (label: string) => `Remove ${label}`,
+    added: "Added",
+    createProject: "Create project",
+    renameChat: "Rename chat",
+    projectName: "Project name",
+    briefHint:
+      "Working defaults for chats in this project. Workspace permissions still apply.",
+    workspaceReferences: "Workspace references",
+    searchReferences: "Search saved runs and workspace records",
+    referenceCount: (count: number) =>
+      `Sources are read when needed. ${count} of 12 references added.`,
+    searching: "Searching…",
+    noMatches: "No matching references. Try another search.",
+    addedReferences: "Added references",
+    chatName: "Chat name",
+    deleteProjectQuestion: (name: string): React.ReactNode => (
+      <>
+        Delete <strong>“{name}”</strong>?
+      </>
+    ),
+    deleteProjectDetail:
+      "Private chats return to the default project. Shared chats must be moved or permanently deleted first.",
+    cannotUndo: "This cannot be undone.",
+    deleteChatQuestion: (title: string): React.ReactNode => (
+      <>
+        Delete <strong>“{title}”</strong> permanently?
+      </>
+    ),
+    deleteChatDetail:
+      "Its chat history, private session data, and chats forked from it will be removed. Linked workspace records and Case evidence are kept separately.",
+    deleting: "Deleting…",
+    deletePermanently: "Delete permanently",
+    chatDirectory: "Chat directory",
+    archivedTab: "Archived",
+    dragHelp:
+      "Press Space to pick up, arrows to choose a project, Enter to drop, Escape to cancel.",
+    chatThreads: "Chat threads",
+    archivedChats: "Archived chats",
+    pinnedChats: "Pinned chats",
+    loadMore: "Load more chats",
+    noArchived: "No archived chats.",
+    deletionFailed: "Deletion did not finish.",
+    deletionInProgress: "Deletion is in progress.",
+    retryDeletion: "Retry deletion",
+    deleted: (title: string) => `Deleted “${title}”.`,
+    deletionRetry: "Deletion did not finish. Retry deletion.",
+    loadMoreFailed: "Could not load more chats.",
+    working: "Working",
+    replyReady: "Reply ready · Unread",
+    unread: "Unread",
+  },
+  ja: {
+    saveLayoutFailed: "プロジェクトの配置を保存できませんでした。",
+    searchReferencesFailed: "ワークスペースの参考資料を検索できませんでした。",
+    directoryChanged: "一覧が変わりました。更新して、もう一度お試しください。",
+    archived: (title) => `「${title}」をアーカイブしました`,
+    undo: "元に戻す",
+    updateFailed: "このチャットを更新できませんでした。",
+    done: {
+      archive: "アーカイブしました",
+      restore: "復元しました",
+      pin: "ピン留めしました",
+      unpin: "ピン留めを外しました",
+    },
+    changed: (title, done) => `${title}: ${done}。`,
+    sharedNeedsShared:
+      "共有チャットは共有プロジェクトに入ります。別の共有プロジェクトを選んでください。",
+    ownerInBoth:
+      "共有チャットを移動するには、両方のプロジェクトでオーナーの権限が必要です。",
+    sharedOnly: "共有チャットを移動できるのは、別の共有プロジェクトだけです。",
+    orderChanged:
+      "並び順が別のウィンドウで変わりました。もう一度移動してください。",
+    to: (project) => `${project}へ`,
+    moved: (title, to) => `${title}を${to}移動しました。`,
+    moving: (title) => `${title}を移動しています。`,
+    moveCancelled: "移動をキャンセルしました。",
+    movingByKeyboard: (title) =>
+      `${title}を移動しています。矢印キーでプロジェクトを選び、Enter キーで置き、Escape キーでキャンセルします。`,
+    pin: "ピン留め",
+    unpin: "ピン留めを外す",
+    rename: "名前を変更",
+    moveToProject: "プロジェクトに移動",
+    startedFrom: (title) => `${title}から開始: `,
+    sharedChat: "共有チャット",
+    opening: "開いています",
+    actionsFor: (title) => `${title}の操作`,
+    archiveNamed: (title) => `${title}をアーカイブ`,
+    archiveChat: "チャットをアーカイブ",
+    restoreNamed: (title) => `${title}を復元`,
+    deleteNamed: (title) => `${title}を完全に削除`,
+    unavailableProject: "利用できないプロジェクト",
+    default: "既定",
+    expand: (project) => `${project}を開く`,
+    collapse: (project) => `${project}を閉じる`,
+    editNamed: (project) => `${project}を編集`,
+    deleteProjectNamed: (project) => `${project}を削除`,
+    deleteProject: "プロジェクトを削除",
+    noChatsYet: "チャットはまだありません",
+    removeReference: (label) => `${label}を外す`,
+    added: "追加済み",
+    createProject: "プロジェクトを作成",
+    renameChat: "チャットの名前を変更",
+    projectName: "プロジェクト名",
+    briefHint:
+      "このプロジェクトのチャットで使う作業の前提です。ワークスペースの権限は引き続き適用されます。",
+    workspaceReferences: "ワークスペースの参考資料",
+    searchReferences: "保存した実行とワークスペースの記録を検索",
+    referenceCount: (count) =>
+      `参照元は必要なときに読み込みます。参考資料を12件中${count}件追加しました。`,
+    searching: "検索しています…",
+    noMatches: "一致する参考資料がありません。別の言葉で検索してください。",
+    addedReferences: "追加した参考資料",
+    chatName: "チャット名",
+    deleteProjectQuestion: (name) => (
+      <>
+        <strong>「{name}」</strong>を削除しますか？
+      </>
+    ),
+    deleteProjectDetail:
+      "非公開のチャットは既定のプロジェクトに戻ります。共有チャットは、先に移動するか完全に削除してください。",
+    cannotUndo: "この操作は元に戻せません。",
+    deleteChatQuestion: (title) => (
+      <>
+        <strong>「{title}」</strong>を完全に削除しますか？
+      </>
+    ),
+    deleteChatDetail:
+      "チャット履歴、非公開のセッションデータ、このチャットから分岐したチャットを削除します。リンクしたワークスペースの記録とケースの証拠は別に保管されます。",
+    deleting: "削除しています…",
+    deletePermanently: "完全に削除",
+    chatDirectory: "チャット一覧",
+    archivedTab: "アーカイブ済み",
+    dragHelp:
+      "Space キーで持ち上げ、矢印キーでプロジェクトを選び、Enter キーで置き、Escape キーでキャンセルします。",
+    chatThreads: "チャットのスレッド",
+    archivedChats: "アーカイブ済みのチャット",
+    pinnedChats: "ピン留めしたチャット",
+    loadMore: "さらにチャットを読み込む",
+    noArchived: "アーカイブ済みのチャットはありません。",
+    deletionFailed: "削除が完了しませんでした。",
+    deletionInProgress: "削除しています。",
+    retryDeletion: "削除を再試行",
+    deleted: (title) => `「${title}」を削除しました。`,
+    deletionRetry: "削除が完了しませんでした。削除を再試行してください。",
+    loadMoreFailed: "チャットをさらに読み込めませんでした。",
+    working: "作業中",
+    replyReady: "返信あり · 未読",
+    unread: "未読",
+  },
+});
+
+/** The organizer text in the Portal's language. */
+function organizerText(): (typeof ORGANIZER_MESSAGES)["en"] {
+  return ORGANIZER_MESSAGES[portalLanguage()];
+}
 
 type Props = Readonly<{
   surface: "sidebar" | "history";
@@ -60,7 +268,9 @@ type Props = Readonly<{
 }>;
 // Shown to a member who cannot open the Organisation's default Project. Its
 // own name stays with the members who can.
-const DEFAULT_PROJECT_LABEL = "Default project";
+function defaultProjectLabel(): string {
+  return chatText().defaultProject;
+}
 
 type DropPosition = Readonly<{
   destination: ChatDestination;
@@ -213,7 +423,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       await this.props.onChanged();
     } catch (error) {
       this.setState({ collapsed: collapsedProjects(this.props.data.projectDirectory) });
-      toast.error(errorMessage(error, "Could not save project layout."));
+      toast.error(errorMessage(error, organizerText().saveLayoutFailed));
     } finally { this.setState({ busy: null }); }
   }
   private openProjectDeletion(project: Project): void {
@@ -309,7 +519,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       )
         this.setState({
           editor: { ...this.state.editor, loading: false },
-          error: errorMessage(error, "Could not search workspace references."),
+          error: errorMessage(error, organizerText().searchReferencesFailed),
         });
     }
   }
@@ -405,10 +615,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     } catch (error) {
       this.setState({
         busy: null,
-        error: errorMessage(
-          error,
-          "The directory changed. Refresh and try again.",
-        ),
+        error: errorMessage(error, organizerText().directoryChanged),
       });
       await this.props.onChanged();
     }
@@ -454,13 +661,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
       if (action === "restore")
         toast.dismiss(`archive-${conversation.id}-${conversation.revision}`);
       if (action === "archive") {
-        toast.success(`Archived “${conversation.title}”`, {
+        toast.success(organizerText().archived(conversation.title), {
           id: `archive-${conversation.id}-${result.revision}`,
           duration: Infinity,
           closeButton: true,
-          classNames: { closeButton: "chat-archive-toast-close" },
           action: {
-            label: "Undo",
+            label: organizerText().undo,
             onClick: this.undoArchive.bind(this, result),
           },
         });
@@ -471,11 +677,14 @@ export class ChatOrganizer extends React.Component<Props, State> {
         requestAnimationFrame(this.focusAfterRemoval.bind(this, nextId));
       this.setState({
         busy: null,
-        announcement: `${conversation.title}: ${action === "archive" ? "archived" : action === "restore" ? "restored" : action === "pin" ? "pinned" : "unpinned"}.`,
+        announcement: organizerText().changed(
+          conversation.title,
+          organizerText().done[action],
+        ),
       });
     } catch (error) {
       this.setState({ busy: null });
-      toast.error(errorMessage(error, "Could not update this chat."));
+      toast.error(errorMessage(error, organizerText().updateFailed));
       await this.props.onChanged();
     }
   }
@@ -508,7 +717,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       return;
     }
     if (conversation.sharing.visibility === "shared" && !this.props.data.projectDirectory.projects.some(projectHasId.bind(null, destination.projectId))) {
-      toast.error("Shared chats belong to a shared project. Choose another shared project.");
+      toast.error(organizerText().sharedNeedsShared);
       this.setState({ drag: { kind: "idle" } });
       return;
     }
@@ -516,7 +725,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       const project = this.props.data.projectDirectory.projects.find(projectHasId.bind(null, destination.projectId));
       if (project?.access.kind === "shared") {
         if (conversation.sharing.visibility === "shared" && (conversation.sharing.role !== "owner" || project.access.role !== "owner")) {
-          toast.error("Moving shared chats requires owner access in both projects.");
+          toast.error(organizerText().ownerInBoth);
           this.setState({ drag: { kind: "idle" } });
           return;
         }
@@ -524,7 +733,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
         return;
       }
       if (conversation.sharing.visibility === "shared") {
-        toast.error("Shared chats can move to another shared project.");
+        toast.error(organizerText().sharedOnly);
         this.setState({ drag: { kind: "idle" } });
         return;
       }
@@ -543,15 +752,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
       await this.props.onChanged();
       this.setState({
         busy: null,
-        announcement: `${conversation.title} moved ${target.label}.`,
+        announcement: organizerText().moved(conversation.title, target.label),
       });
     } catch (error) {
       this.setState({ busy: null });
       toast.error(
-        errorMessage(
-          error,
-          "The order changed in another window. Try the move again.",
-        ),
+        errorMessage(error, organizerText().orderChanged),
       );
       await this.props.onChanged();
     }
@@ -576,7 +782,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     void this.move(conversation, {
       destination: this.groupDestination(project),
       insertion: { kind: "end" },
-      label: `to ${project?.name ?? DEFAULT_PROJECT_LABEL}`,
+      label: organizerText().to(project?.name ?? defaultProjectLabel()),
     });
   }
   private startPointer(
@@ -623,7 +829,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
           input: { kind: "pointer", pointerId: event.pointerId },
           target: null,
         },
-        announcement: `Moving ${drag.conversation.title}.`,
+        announcement: organizerText().moving(drag.conversation.title),
       });
     } else if (
       drag.kind !== "dragging" ||
@@ -727,7 +933,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
   }
   private cancelDrag(): void {
     this.stopPointerFrames();
-    this.setState({ drag: { kind: "idle" }, announcement: "Move cancelled." });
+    this.setState({
+      drag: { kind: "idle" },
+      announcement: organizerText().moveCancelled,
+    });
   }
   private lostPointerCapture(
     event: React.PointerEvent<HTMLAnchorElement>,
@@ -758,7 +967,9 @@ export class ChatOrganizer extends React.Component<Props, State> {
       const target: DropPosition = {
         destination: placementDestination(conversation),
         insertion: { kind: "end" },
-        label: `to ${this.groupLabel(conversation.placement.projectId)}`,
+        label: organizerText().to(
+          this.groupLabel(conversation.placement.projectId),
+        ),
       };
       this.setState({
         drag: {
@@ -767,7 +978,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
           input: { kind: "keyboard" },
           target,
         },
-        announcement: `Moving ${conversation.title}. Use arrows to choose a project, Enter to drop, Escape to cancel.`,
+        announcement: organizerText().movingByKeyboard(conversation.title),
       });
       return;
     }
@@ -824,7 +1035,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       positions.push({
         destination: this.groupDestination(project),
         insertion: { kind: "end" },
-        label: `to ${project?.name ?? DEFAULT_PROJECT_LABEL}`,
+        label: organizerText().to(project?.name ?? defaultProjectLabel()),
       });
     return positions;
   }
@@ -832,7 +1043,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     return (
       this.props.data.projectDirectory.projects.find(
         projectHasId.bind(null, projectId),
-      )?.name ?? DEFAULT_PROJECT_LABEL
+      )?.name ?? defaultProjectLabel()
     );
   }
   private insertionLine(
@@ -856,13 +1067,14 @@ export class ChatOrganizer extends React.Component<Props, State> {
   ): React.ReactNode {
     const active = conversation.lifecycle === "active";
     const busy = this.state.busy === conversation.id;
+    const text = organizerText();
     const sections = [
       {
         id: "actions",
         items: [
           {
             id: "pin",
-            label: conversation.pinnedAt === null ? "Pin" : "Unpin",
+            label: conversation.pinnedAt === null ? text.pin : text.unpin,
             icon:
               conversation.pinnedAt === null ? (
                 <Pin size={16} />
@@ -877,7 +1089,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
           },
           {
             id: "rename",
-            label: "Rename",
+            label: text.rename,
             icon: <Pencil size={16} />,
             disabled: conversation.sharing.visibility === "shared" && conversation.sharing.role === "viewer",
             onSelect: this.rename.bind(this, conversation),
@@ -886,7 +1098,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
       },
       {
         id: "projects",
-        label: "Move to project",
+        label: text.moveToProject,
         items: [
           ...this.props.data.projectDirectory.projects.map(
             projectMenuItem.bind(null, this.menuMove.bind(this), conversation),
@@ -896,7 +1108,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
             : [
                 {
                   id: "default-project",
-                  label: DEFAULT_PROJECT_LABEL,
+                  label: defaultProjectLabel(),
                   disabled: conversation.sharing.visibility === "shared",
                   onSelect: this.menuMove.bind(this, conversation, null),
                 },
@@ -906,7 +1118,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     ];
     const project = this.props.data.projectDirectory.projects.find(projectHasId.bind(null, conversation.placement.projectId));
     if (conversation.sharing.visibility === "private" && project?.access.kind === "shared" && project.access.role !== "viewer") {
-      sections[0]?.items.push({ id: "share", label: "Share with project", icon: <Users size={16} />, disabled: false,
+      sections[0]?.items.push({ id: "share", label: chatText().shareWithProject, icon: <Users size={16} />, disabled: false,
         onSelect: this.shareInProject.bind(this, conversation, project) });
     }
     return (
@@ -960,19 +1172,19 @@ export class ChatOrganizer extends React.Component<Props, State> {
           >
             {nestedUnder === null ? null : (
               <span className="visually-hidden">
-                Started from {nestedUnder.title}:{" "}
+                {text.startedFrom(nestedUnder.title)}
               </span>
             )}
             <span className="chat-organizer-name">
               <ThreadTitle title={conversation.title} />
               <ChatOriginLine origin={conversation.origin} />
             </span>
-            {conversation.sharing.visibility === "shared" ? <Users size={13} aria-label="Shared chat" className="chat-shared-marker" /> : null}
+            {conversation.sharing.visibility === "shared" ? <Users size={13} aria-label={text.sharedChat} className="chat-shared-marker" /> : null}
             {this.props.openingId === conversation.id ? (
               <span
                 className="chat-thread-indicator"
                 role="img"
-                aria-label="Opening"
+                aria-label={text.opening}
               >
                 <LoaderCircle
                   size={14}
@@ -992,11 +1204,11 @@ export class ChatOrganizer extends React.Component<Props, State> {
               <>
                 <ActionMenu
                   className="project-menu"
-                  label={`Actions for ${conversation.title}`}
+                  label={text.actionsFor(conversation.title)}
                   trigger={
                     <button
                       type="button"
-                      aria-label={`Actions for ${conversation.title}`}
+                      aria-label={text.actionsFor(conversation.title)}
                       disabled={busy}
                     >
                       <MoreHorizontal size={16} aria-hidden="true" />
@@ -1006,8 +1218,8 @@ export class ChatOrganizer extends React.Component<Props, State> {
                 />
                 <button
                   type="button"
-                  aria-label={`Archive ${conversation.title}`}
-                  title="Archive chat"
+                  aria-label={text.archiveNamed(conversation.title)}
+                  title={text.archiveChat}
                   disabled={busy}
                   onClick={this.metadata.bind(this, "archive", conversation)}
                 >
@@ -1018,8 +1230,8 @@ export class ChatOrganizer extends React.Component<Props, State> {
               <>
                 <button
                   type="button"
-                  aria-label={`Restore ${conversation.title}`}
-                  title="Restore chat"
+                  aria-label={text.restoreNamed(conversation.title)}
+                  title={chatText().restoreChat}
                   disabled={busy}
                   onClick={this.metadata.bind(this, "restore", conversation)}
                 >
@@ -1027,8 +1239,8 @@ export class ChatOrganizer extends React.Component<Props, State> {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Permanently delete ${conversation.title}`}
-                  title="Permanently delete chat"
+                  aria-label={text.deleteNamed(conversation.title)}
+                  title={chatText().permanentlyDeleteChat}
                   disabled={busy || (conversation.sharing.visibility === "shared" && conversation.sharing.role !== "owner")}
                   onClick={this.confirmDelete.bind(this, conversation)}
                 >
@@ -1059,8 +1271,8 @@ export class ChatOrganizer extends React.Component<Props, State> {
         projectHasId.bind(null, projectId),
       )?.name ??
       (projectId === this.props.data.projectDirectory.defaultProjectId
-        ? DEFAULT_PROJECT_LABEL
-        : "Unavailable project")
+        ? defaultProjectLabel()
+        : organizerText().unavailableProject)
     );
   }
   private defaultProjectIsOpen(): boolean {
@@ -1090,6 +1302,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
     const rows = this.rowsFor(chats);
     const collapsed = project !== null && this.state.collapsed.has(id);
     // A Project whose only chat is pinned is not empty.
+    const text = organizerText();
     const showEmptyState =
       !collapsed &&
       chats.length === 0 &&
@@ -1098,10 +1311,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
       <section
         className="project-group"
         key={id}
-        aria-label={project?.name ?? DEFAULT_PROJECT_LABEL}
+        aria-label={project?.name ?? defaultProjectLabel()}
         data-project={id}
         data-default-project={isDefault ? "true" : undefined}
-        data-chat-group-label={project?.name ?? DEFAULT_PROJECT_LABEL}
+        data-chat-group-label={project?.name ?? defaultProjectLabel()}
       >
         {project === null ? null : (
           <div className="project-heading">
@@ -1112,11 +1325,17 @@ export class ChatOrganizer extends React.Component<Props, State> {
             >
               <Folder size={15} aria-hidden="true" />
               <span title={project.name}>{project.name}</span>
-              {isDefault ? <small className="project-default">Default</small> : null}
+              {isDefault ? (
+                <small className="project-default">{text.default}</small>
+              ) : null}
             </button>
             <button
               type="button"
-              aria-label={`${collapsed ? "Expand" : "Collapse"} ${project.name}`}
+              aria-label={
+                collapsed
+                  ? text.expand(project.name)
+                  : text.collapse(project.name)
+              }
               aria-expanded={!collapsed}
               onClick={this.toggleProject.bind(this, project.id)}
             >
@@ -1131,14 +1350,14 @@ export class ChatOrganizer extends React.Component<Props, State> {
               type="button"
               className="project-edit"
               disabled={project.access.kind === "shared" && project.access.role === "viewer"}
-              aria-label={`Edit ${project.name}`}
-              title="Edit project"
+              aria-label={text.editNamed(project.name)}
+              title={chatText().editProject}
               onClick={this.openEditor.bind(this, project)}
             >
               <Pencil size={14} />
             </button>
             {!isDefault && (project.access.kind === "personal" || project.access.role === "owner") ? (
-              <button type="button" className="project-edit" aria-label={`Delete ${project.name}`} title="Delete project"
+              <button type="button" className="project-edit" aria-label={text.deleteProjectNamed(project.name)} title={text.deleteProject}
                 onClick={this.openProjectDeletion.bind(this, project)}><Trash2 size={14} /></button>
             ) : null}
           </div>
@@ -1146,7 +1365,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
         {collapsed ? null : this.renderGroupRows(rows)}
         {this.insertionLine(destination, { kind: "end" })}
         {showEmptyState ? (
-          <div className="project-empty">No chats yet</div>
+          <div className="project-empty">{text.noChatsYet}</div>
         ) : null}
       </section>
     );
@@ -1158,7 +1377,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
         <button
           type="button"
           onClick={this.removeReference.bind(this, reference)}
-          aria-label={`Remove ${reference.label}`}
+          aria-label={organizerText().removeReference(reference.label)}
         >
           <X size={14} aria-hidden="true" />
         </button>
@@ -1185,7 +1404,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
         {added ? (
           <>
             <Check size={14} aria-hidden="true" />
-            <span className="sr-only">Added</span>
+            <span className="sr-only">{organizerText().added}</span>
           </>
         ) : (
           <Plus size={14} aria-hidden="true" />
@@ -1195,14 +1414,18 @@ export class ChatOrganizer extends React.Component<Props, State> {
   }
   private renderEditor(): React.ReactNode {
     const editor = this.state.editor;
+    const chat = chatText();
+    const text = organizerText();
     const title =
       editor.kind === "project"
         ? editor.project === null
-          ? "Create project"
-          : "Edit project"
+          ? text.createProject
+          : chat.editProject
         : editor.kind === "rename"
-          ? "Rename chat"
-          : editor.kind === "delete_project" ? "Delete project" : "Permanently delete chat";
+          ? text.renameChat
+          : editor.kind === "delete_project"
+            ? text.deleteProject
+            : chat.permanentlyDeleteChat;
     return (
       <dialog
         ref={this.dialog}
@@ -1219,7 +1442,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
           {editor.kind === "project" ? (
             <>
               <label>
-                Project name
+                {text.projectName}
                 <input
                   required
                   maxLength={120}
@@ -1228,7 +1451,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
                 />
               </label>
               <label>
-                Brief
+                {chat.brief}
                 <textarea
                   rows={5}
                   aria-describedby={`project-brief-hint-${this.props.surface}`}
@@ -1238,26 +1461,24 @@ export class ChatOrganizer extends React.Component<Props, State> {
                 />
               </label>
               <p className="project-hint" id={`project-brief-hint-${this.props.surface}`}>
-                Working defaults for chats in this project. Workspace
-                permissions still apply.
+                {text.briefHint}
               </p>
               <label>
-                Workspace references
+                {text.workspaceReferences}
                 <input
                   type="search"
                   aria-describedby={`project-reference-hint-${this.props.surface}`}
-                  placeholder="Search saved runs and workspace records"
+                  placeholder={text.searchReferences}
                   value={editor.query}
                   onChange={this.searchReferences.bind(this)}
                 />
               </label>
               <p className="project-hint" id={`project-reference-hint-${this.props.surface}`}>
-                Sources are read when needed. {editor.references.length} of 12
-                references added.
+                {text.referenceCount(editor.references.length)}
               </p>
               {editor.loading ? (
                 <p className="project-hint" role="status">
-                  Searching…
+                  {text.searching}
                 </p>
               ) : null}
               {!editor.loading &&
@@ -1265,7 +1486,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
               editor.results.length === 0 &&
               this.state.error === null ? (
                 <p className="project-hint" role="status">
-                  No matching references. Try another search.
+                  {text.noMatches}
                 </p>
               ) : null}
               <div
@@ -1276,14 +1497,14 @@ export class ChatOrganizer extends React.Component<Props, State> {
               </div>
               <ul
                 className="project-references"
-                aria-label="Added references"
+                aria-label={text.addedReferences}
               >
                 {editor.references.map(this.renderReference.bind(this))}
               </ul>
             </>
           ) : editor.kind === "rename" ? (
             <label>
-              Chat name
+              {text.chatName}
               <input
                 required
                 maxLength={120}
@@ -1292,19 +1513,16 @@ export class ChatOrganizer extends React.Component<Props, State> {
               />
             </label>
           ) : editor.kind === "delete_project" ? (
-            <div className="chat-delete-description"><p>Delete <strong>“{editor.project.name}”</strong>?</p>
-              <p>Private chats return to the default project. Shared chats must be moved or permanently deleted first.</p><p>This cannot be undone.</p></div>
+            <div className="chat-delete-description">
+              <p>{text.deleteProjectQuestion(editor.project.name)}</p>
+              <p>{text.deleteProjectDetail}</p>
+              <p>{text.cannotUndo}</p>
+            </div>
           ) : editor.kind === "delete" ? (
             <div className="chat-delete-description">
-              <p>
-                Delete <strong>“{editor.conversation.title}”</strong>{" "}
-                permanently?
-              </p>
-              <p>
-                Its chat history, private session data, and chats forked from it will be removed.
-                Linked workspace records and Case evidence are kept separately.
-              </p>
-              <p>This cannot be undone.</p>
+              <p>{text.deleteChatQuestion(editor.conversation.title)}</p>
+              <p>{text.deleteChatDetail}</p>
+              <p>{text.cannotUndo}</p>
             </div>
           ) : null}
           {this.state.error === null ? null : (
@@ -1317,7 +1535,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
               disabled={this.state.busy !== null}
               onClick={this.closeEditor.bind(this)}
             >
-              Cancel
+              {chat.cancel}
             </button>
             <button
               className={editor.kind === "delete" || editor.kind === "delete_project" ? "danger" : "primary-button"}
@@ -1326,11 +1544,11 @@ export class ChatOrganizer extends React.Component<Props, State> {
             >
               {this.state.busy !== null
                 ? editor.kind === "delete" || editor.kind === "delete_project"
-                  ? "Deleting…"
-                  : "Saving…"
+                  ? text.deleting
+                  : chat.saving
                 : editor.kind === "delete" || editor.kind === "delete_project"
-                  ? "Delete permanently"
-                  : "Save"}
+                  ? text.deletePermanently
+                  : chat.save}
             </button>
           </div>
         </form>
@@ -1339,13 +1557,15 @@ export class ChatOrganizer extends React.Component<Props, State> {
   }
   render(): React.ReactNode {
     const pinned = this.props.data.pinnedConversations;
+    const chat = chatText();
+    const text = organizerText();
     return (
       <>
         <div className="chat-directory-bar">
           <div
             className="chat-directory-tabs"
             role="tablist"
-            aria-label="Chat directory"
+            aria-label={text.chatDirectory}
           >
             <button
               type="button"
@@ -1356,7 +1576,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
               onClick={this.chooseTab.bind(this, "chats")}
               onKeyDown={this.tabKey.bind(this, "chats")}
             >
-              Chats
+              {chat.chats}
             </button>
             <button
               type="button"
@@ -1367,26 +1587,25 @@ export class ChatOrganizer extends React.Component<Props, State> {
               onClick={this.chooseTab.bind(this, "archived")}
               onKeyDown={this.tabKey.bind(this, "archived")}
             >
-              Archived
+              {text.archivedTab}
             </button>
           </div>
           {this.state.tab === "chats" ? (
             <div className="chat-directory-tools">
               <button
                 type="button"
-                aria-label="Project"
-                title="Create project"
+                aria-label={chat.project}
+                title={text.createProject}
                 onClick={this.openEditor.bind(this, null)}
               >
                 <FolderPlus size={16} aria-hidden="true" />
-                <span>Project</span>
+                <span>{chat.project}</span>
               </button>
             </div>
           ) : null}
         </div>
         <p id={`chat-drag-help-${this.props.surface}`} className="sr-only">
-          Press Space to pick up, arrows to choose a project, Enter to drop,
-          Escape to cancel.
+          {text.dragHelp}
         </p>
         <p className="sr-only" role="status">
           {this.state.announcement}
@@ -1396,13 +1615,16 @@ export class ChatOrganizer extends React.Component<Props, State> {
           tabIndex={-1}
           className="chat-thread-list chat-organizer-list"
           aria-label={
-            this.state.tab === "chats" ? "Chat threads" : "Archived chats"
+            this.state.tab === "chats" ? text.chatThreads : text.archivedChats
           }
         >
           {this.state.tab === "chats" ? (
             <>
               {pinned.length === 0 ? null : (
-                <section className="chat-pinned-rows" aria-label="Pinned chats">
+                <section
+                  className="chat-pinned-rows"
+                  aria-label={text.pinnedChats}
+                >
                   {pinned.map(renderPinnedRow.bind(null, this))}
                 </section>
               )}
@@ -1419,7 +1641,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
             disabled={this.state.busy !== null}
             onClick={this.loadMore.bind(this)}
           >
-            {this.state.busy === "pagination" ? "Loading…" : "Load more chats"}
+            {this.state.busy === "pagination" ? chat.loading : text.loadMore}
           </button>
         )}
         <ConversationSharingDialog organisationId={this.props.organisationId} intent={this.state.sharingIntent} close={this.closeSharing.bind(this)} onChanged={this.props.onChanged} />
@@ -1434,7 +1656,9 @@ export class ChatOrganizer extends React.Component<Props, State> {
     );
     const deletions = this.props.data.pendingDeletions;
     if (conversations.length === 0 && deletions.length === 0)
-      return <p className="chat-history-empty">No archived chats.</p>;
+      return (
+        <p className="chat-history-empty">{organizerText().noArchived}</p>
+      );
     return (
       <>
         {conversations.map(renderOrganizerRow.bind(null, this))}
@@ -1450,15 +1674,15 @@ export class ChatOrganizer extends React.Component<Props, State> {
         <strong>{deletion.title}</strong>
         <p>
           {deletion.kind === "failed"
-            ? "Deletion did not finish."
-            : "Deletion is in progress."}
+            ? organizerText().deletionFailed
+            : organizerText().deletionInProgress}
         </p>
         <button
           type="button"
           disabled={this.state.busy !== null}
           onClick={this.retryDeletion.bind(this, deletion)}
         >
-          Retry deletion
+          {organizerText().retryDeletion}
         </button>
       </div>
     );
@@ -1473,10 +1697,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
         deletion.operationId,
       );
       await this.props.onChanged();
-      toast.success(`Deleted “${deletion.title}”.`);
+      toast.success(organizerText().deleted(deletion.title));
     } catch (error) {
       toast.error(
-        errorMessage(error, "Deletion did not finish. Retry deletion."),
+        errorMessage(error, organizerText().deletionRetry),
       );
       await this.props.onChanged();
     } finally {
@@ -1538,7 +1762,7 @@ export class ChatOrganizer extends React.Component<Props, State> {
         });
     } catch (error) {
       this.setState({ busy: null });
-      toast.error(errorMessage(error, "Could not load more chats."));
+      toast.error(errorMessage(error, organizerText().loadMoreFailed));
     }
   }
   renderChatRow(
@@ -1740,11 +1964,16 @@ function ChatThreadIndicator({
     selected?.id === summary.id && selected.revision >= summary.revision
       ? selected
       : null;
+  const text = useMessages(ORGANIZER_MESSAGES);
   const activity =
     current === null ? summary.activity : chatThreadActivity(current.work.kind);
   if (activity === "working") {
     return (
-      <span className="chat-thread-indicator" role="img" aria-label="Working">
+      <span
+        className="chat-thread-indicator"
+        role="img"
+        aria-label={text.working}
+      >
         <LoaderCircle
           size={14}
           className="chat-thread-spinner"
@@ -1761,7 +1990,7 @@ function ChatThreadIndicator({
     <span
       className="chat-thread-indicator"
       role="img"
-      aria-label={activity === "idle" ? "Reply ready · Unread" : "Unread"}
+      aria-label={activity === "idle" ? text.replyReady : text.unread}
     >
       <span className="chat-unread-dot" />
     </span>

@@ -1,4 +1,5 @@
 import { icon } from "./icons";
+import { floorPlanText } from "./floor-plan-messages";
 
 type ResizeGesture =
   | Readonly<{ kind: "idle" }>
@@ -68,17 +69,18 @@ export class SpatialPane {
     this.root.dataset.trigger = options.trigger;
     this.views.className = "spatial-view-controls";
     this.views.setAttribute("role", "group");
-    this.views.setAttribute("aria-label", "Spatial views");
+    const text = floorPlanText();
+    this.views.setAttribute("aria-label", text.spatialViews);
     this.toggle.type = "button";
-    this.toggle.textContent = "Floor plan";
+    this.toggle.textContent = text.floorPlan;
     this.toggle.addEventListener("click", this.togglePlan.bind(this));
     this.threeD.type = "button";
-    this.threeD.textContent = "3D view";
+    this.threeD.textContent = text.threeD;
     this.threeD.addEventListener("click", this.close.bind(this));
     this.views.append(this.toggle, this.threeD);
     this.stage.className = "spatial-view-stage";
     this.panel.className = "spatial-floor-plan";
-    this.panel.setAttribute("aria-label", "Floor plan");
+    this.panel.setAttribute("aria-label", text.floorPlan);
     if (options.trigger === "external") this.panel.id = options.panelId;
     this.panel.addEventListener("keydown", this.panelKeyDown.bind(this));
     this.viewport.className = "spatial-scene-viewport";
@@ -87,7 +89,7 @@ export class SpatialPane {
     this.separator.tabIndex = 0;
     this.separator.setAttribute("role", "separator");
     this.separator.setAttribute("aria-orientation", "vertical");
-    this.separator.setAttribute("aria-label", "Resize floor plan");
+    this.separator.setAttribute("aria-label", text.resize);
     this.separator.addEventListener("pointerdown", this.startResize.bind(this));
     this.separator.addEventListener(
       "pointermove",
@@ -123,23 +125,24 @@ export class SpatialPane {
   }
 
   private buildMinimap(): void {
+    const text = floorPlanText();
     this.minimap.className = "spatial-minimap";
-    this.minimap.setAttribute("aria-label", "Floor plan overview");
+    this.minimap.setAttribute("aria-label", text.overview);
     const header = document.createElement("div");
     header.className = "spatial-minimap-header";
     const expand = document.createElement("button");
     expand.type = "button";
     expand.className = "spatial-minimap-expand";
-    expand.title = "Open floor plan";
+    expand.title = text.open;
     const title = document.createElement("span");
-    title.textContent = "Floor plan";
+    title.textContent = text.floorPlan;
     expand.append(title, icon("expand"));
     expand.addEventListener("click", this.requestOpen.bind(this));
     const hide = document.createElement("button");
     hide.type = "button";
     hide.className = "spatial-minimap-hide";
-    hide.title = "Hide overview";
-    hide.setAttribute("aria-label", "Hide floor plan overview");
+    hide.title = text.hideOverview;
+    hide.setAttribute("aria-label", text.hideOverviewLabel);
     hide.append(icon("minus"));
     hide.addEventListener("click", this.hideMinimap.bind(this));
     header.append(expand, hide);

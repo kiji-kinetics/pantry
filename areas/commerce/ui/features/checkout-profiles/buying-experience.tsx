@@ -1,7 +1,8 @@
 import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 import React from "react";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
-import { REFUND_GOVERNANCE_DESCRIPTION } from "./model";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES } from "./checkout-messages";
 import { paymentMethodsText } from "./payment-routes";
 
 type Fact = readonly [label: string, value: string];
@@ -16,81 +17,81 @@ export function BuyingExperience(props: {
   readonly isDraft: boolean;
   readonly unsaved: boolean;
 }): React.ReactNode {
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.experience;
   const config = props.configuration;
-  const currency = config.currencyPolicy.currency || "Not set";
+  const currency = config.currencyPolicy.currency || all.notSet;
   return (
-    <section className="checkout-experience" aria-label="How customers buy">
+    <section className="checkout-experience" aria-label={text.label}>
       {props.isDraft || props.unsaved ? (
-        <p className="checkout-experience-intro">
-          Customers keep using the active checkout until you publish and
-          activate a saved version.
-        </p>
+        <p className="checkout-experience-intro">{text.intro}</p>
       ) : null}
       <div className="checkout-facts">
         <FactGroup
-          title="Shop"
+          title={text.shop}
           facts={[
             [
-              "Name",
-              config.presentationPolicy.merchantDisplayName ||
-                "Storefront name needed",
+              text.name,
+              config.presentationPolicy.merchantDisplayName || text.nameNeeded,
             ],
-            ["Currency", currency],
-            ["Order limit", `${config.cartPolicy.maximumTotalQuantity} items`],
+            [all.currency, currency],
+            [
+              text.orderLimit,
+              text.items(config.cartPolicy.maximumTotalQuantity),
+            ],
           ]}
         />
         <FactGroup
-          title="Customer details"
+          title={text.customerDetails}
           facts={[
             [
-              "Account",
+              text.account,
               config.buyerPolicy.kind === "guest"
-                ? "Guest checkout"
-                : "Guest or account",
+                ? all.guestCheckout
+                : text.guestOrAccount,
             ],
-            ["Email", "Required"],
+            [text.email, all.required],
             [
-              "Phone",
+              text.phone,
               config.buyerPolicy.requiredContact === "email_and_phone_required"
-                ? "Required"
-                : "Optional",
+                ? all.required
+                : all.optional,
             ],
           ]}
         />
         <FactGroup
-          title="Receiving the order"
+          title={text.receiving}
           facts={[
-            ["Choices", fulfillmentTitle(config.fulfillmentPolicy)],
+            [text.choices, text.fulfillment[config.fulfillmentPolicy.kind]],
             [
-              "Fulfillment rules",
+              text.fulfillmentRules,
               fulfillmentConfigured(config.fulfillmentPolicy)
-                ? "Configured"
-                : "Setup needed",
+                ? text.configured
+                : text.setupNeeded,
             ],
           ]}
         />
         <FactGroup
-          title="Payment"
+          title={text.payment}
           facts={[
-            ["Pay in", currency],
-            ["Methods", paymentMethodsText(config, props.paymentBindings)],
+            [text.payIn, currency],
+            [text.methods, paymentMethodsText(config, props.paymentBindings)],
             [
-              "Tax",
+              text.tax,
               config.taxPolicy.kind === "merchant_inclusive"
-                ? "Included in prices"
-                : "Quoted at checkout",
+                ? text.taxIncluded
+                : text.taxQuoted,
             ],
           ]}
         />
         <FactGroup
-          title="After the purchase"
+          title={text.afterPurchase}
           wide
           facts={[
-            ["Refunds", REFUND_GOVERNANCE_DESCRIPTION],
+            [text.refunds, all.refundGovernance],
             [
-              "Customer support",
-              config.presentationPolicy.supportContact ||
-                "Add a support contact",
+              text.support,
+              config.presentationPolicy.supportContact || text.addSupport,
             ],
           ]}
         />
@@ -121,18 +122,6 @@ function renderFact([label, value]: Fact): React.ReactNode {
   );
 }
 
-function fulfillmentTitle(
-  policy: CheckoutProfileConfiguration["fulfillmentPolicy"],
-): string {
-  switch (policy.kind) {
-    case "pickup_only":
-      return "Collect in store";
-    case "shipping_only":
-      return "Ship to an address";
-    case "buyer_choice":
-      return "Pickup or shipping";
-  }
-}
 function fulfillmentConfigured(
   policy: CheckoutProfileConfiguration["fulfillmentPolicy"],
 ): boolean {

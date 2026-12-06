@@ -36,6 +36,38 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
    pnpm --filter @kiji-kinetics/platform run deploy
    ```
 
+## Portal-only fast deploy
+
+When a release changes only the Portal UI or the `pantry` Worker, and does not
+change Cloudflare Containers, side Workers or `crates/shop-gateway`, skip
+Docker container builds with `deploy:portal`:
+
+```bash
+pnpm portal:deploy
+```
+
+Or run a dry run first:
+
+```bash
+pnpm --filter @kiji-kinetics/platform run deploy:portal -- --dry-run
+```
+
+`deploy:portal` runs these steps and keeps every production release guard:
+
+- Builds `@kiji-kinetics/async-control`, media contracts and `@kiji-kinetics/portal`.
+- Reuses a complete local `services/shop-gateway/dist` set, or downloads the
+  live `shop-gateway` binaries from `https://pantry.kiji.sh` and verifies each
+  SHA-256 digest against the live `install.sh`.
+- Verifies `apps/portal/dist/shop-gateway` and `apps/portal/dist/bakery-physics`
+  (even during `--dry-run`).
+- Runs `d1:schema:remote:check` against production D1 databases.
+- Deploys the `pantry` Worker and Portal `ASSETS` with
+  `--containers-rollout=none`, so Cloudflare keeps all existing Container
+  applications unchanged without invoking Docker.
+
+If a release changes any container Dockerfile or service, any side Worker, or
+`crates/shop-gateway`, run the full `pnpm --filter @kiji-kinetics/platform run deploy`.
+
 ## The commerce engine and the payment frame
 
 The Worker `pantry-commerce` has its own deploy, which builds the payment frame

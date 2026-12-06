@@ -308,6 +308,7 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.commerceProductionPlanEdit:
     case CAPABILITY_KEYS.commerceOrderQueueAdvance:
     case CAPABILITY_KEYS.commerceSoldOutMark:
+    case CAPABILITY_KEYS.commerceOrderAheadManage:
     case CAPABILITY_KEYS.commerceRecipeSave:
     case CAPABILITY_KEYS.commerceSupplyCostSave:
     case CAPABILITY_KEYS.commerceSupplierCreate:
@@ -324,6 +325,14 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.bakePropose:
     case CAPABILITY_KEYS.bakeRunPause:
     case CAPABILITY_KEYS.kitchenScheduleRun:
+    case CAPABILITY_KEYS.shopHoursRead:
+    case CAPABILITY_KEYS.shopHoursPropose:
+    case CAPABILITY_KEYS.rosterRead:
+    case CAPABILITY_KEYS.rosterSave:
+    case CAPABILITY_KEYS.kitchenScenarioRead:
+    case CAPABILITY_KEYS.kitchenProductWorkflowEdit:
+    case CAPABILITY_KEYS.kitchenScenarioRun:
+    case CAPABILITY_KEYS.kitchenScenarioEdit:
     case CAPABILITY_KEYS.marketingEmailDraftEdit:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.messageAttachmentInspect:

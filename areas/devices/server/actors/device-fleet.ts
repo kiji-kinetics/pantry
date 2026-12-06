@@ -10,7 +10,6 @@ import {
   type CobotTaskMessage,
   type CounterPrinterJob,
   type CounterReceiptPrinter,
-  type DeviceAlertSetting,
   type DeviceConnection,
   type DeviceSampleReport,
   type GatewayMessage,
@@ -22,7 +21,10 @@ import {
 import {
   deliverDeviceAlerts,
   isWithinShopHours,
+  NO_ALERT_TIMES,
   offlineDelayMs,
+  readDeviceAlertTimes,
+  type DeviceAlertTimes,
   syncDeviceFaultAlert,
   syncGatewayAlerts,
 } from "../alerts";
@@ -34,7 +36,6 @@ import {
   listGatewayDevices,
   listGateways,
   pruneDeviceEvents,
-  readDeviceAlertSetting,
   readGateway,
   recordDeviceEvent,
   recordGatewayHeard,
@@ -101,6 +102,7 @@ import type {
   DeviceCommandKind,
   DeviceFleetRpc,
   DeviceSample,
+  DeviceSourceSample,
   GatewayPresence,
   StartTerminalCollectionInput,
   StartTerminalCollectionResult,
@@ -131,6 +133,23 @@ const GATEWAY_INVALID_CODE = 1008;
 const SUMMARY_INTERVAL_MS = 5 * 60_000;
 const SAMPLE_RETENTION_MS = 7 * 24 * 60 * 60_000;
 const SAMPLE_BUCKET_MS = 60_000;
+
+type SampleRow = Readonly<{
+  source_key: string;
+  name: string;
+  bucket: number;
+  value: number;
+  unit: string;
+}>;
+
+function sampleFromRow(row: SampleRow): DeviceSample {
+  return {
+    name: row.name,
+    value: row.value,
+    unit: row.unit,
+    at: row.bucket * SAMPLE_BUCKET_MS,
+  };
+}
 const DELIVERY_RETRY_MS = 60_000;
 const OUTSIDE_HOURS_CHECK_MS = 5 * 60_000;
 const DAILY_MS = 24 * 60 * 60_000;
@@ -668,8 +687,8 @@ export class DeviceFleetActor
     limit: number,
   ): readonly DeviceSample[] {
     return this.#sql
-      .exec<{ name: string; bucket: number; value: number; unit: string }>(
-        `SELECT name, bucket, value, unit FROM device_sample
+      .exec<SampleRow>(
+        `SELECT source_key, name, bucket, value, unit FROM device_sample
           WHERE gateway_id = ? AND source_key = ?
           ORDER BY bucket DESC, name LIMIT ?`,
         gatewayId,
@@ -677,12 +696,26 @@ export class DeviceFleetActor
         limit,
       )
       .toArray()
-      .map((row) => ({
-        name: row.name,
-        value: row.value,
-        unit: row.unit,
-        at: row.bucket * SAMPLE_BUCKET_MS,
-      }));
+      .map(sampleFromRow);
+  }
+
+  /** The samples of every device of one gateway since a time, oldest first. */
+  samplesSince(
+    gatewayId: string,
+    since: number,
+    limit: number,
+  ): readonly DeviceSourceSample[] {
+    return this.#sql
+      .exec<SampleRow>(
+        `SELECT source_key, name, bucket, value, unit FROM device_sample
+          WHERE gateway_id = ? AND bucket >= ?
+          ORDER BY bucket, source_key, name LIMIT ?`,
+        gatewayId,
+        Math.floor(since / SAMPLE_BUCKET_MS),
+        limit,
+      )
+      .toArray()
+      .map((row) => ({ ...sampleFromRow(row), sourceKey: row.source_key }));
   }
 
   async eraseUnregisteredState() {
@@ -1255,19 +1288,20 @@ export class DeviceFleetActor
     undelivered = false,
   ): Promise<void> {
     const scope = known ?? (await this.#scope());
-    let setting: DeviceAlertSetting | null = null;
+    let times = NO_ALERT_TIMES;
     if (scope !== null)
       try {
-        setting = await readDeviceAlertSetting(
+        times = await readDeviceAlertTimes(
           scope.database,
           scope.organisationId,
+          now,
         );
       } catch {
         // The default delay still leads to a later check.
       }
     let due: number | null = undelivered ? now + DELIVERY_RETRY_MS : null;
     for (const presence of this.presence()) {
-      const next = nextCheck(presence, now, setting);
+      const next = nextCheck(presence, now, times);
       if (next !== null && (due === null || next < due)) due = next;
     }
     // The daily upkeep runs also for a silent gateway, so images reach their end.
@@ -1329,7 +1363,7 @@ export class DeviceFleetActor
 function nextCheck(
   presence: GatewayPresence,
   now: number,
-  setting: DeviceAlertSetting | null,
+  times: DeviceAlertTimes,
 ): number | null {
   const connection: DeviceConnection = gatewayConnection(presence, now);
   switch (connection.state) {
@@ -1338,10 +1372,10 @@ function nextCheck(
     case "quiet":
       return connection.lastHeardAt + DEVICE_CONNECTION_OFFLINE_MS + 1;
     case "offline": {
-      const delayEnds = connection.lastHeardAt + offlineDelayMs(setting);
+      const delayEnds = connection.lastHeardAt + offlineDelayMs(times);
       if (delayEnds > now) return delayEnds;
       // Past the delay, the alert waits for shop hours. Inside them it opened.
-      return isWithinShopHours(setting, now)
+      return isWithinShopHours(times, now)
         ? null
         : now + OUTSIDE_HOURS_CHECK_MS;
     }

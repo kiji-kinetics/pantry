@@ -672,7 +672,7 @@ See the [equipment reference specification](../../../docs/equipment/wpm-zd-17od/
 ## Rebuild & Verification
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender --background --python-exit-code 1 --python scripts/bakery-mujoco/build_zd_17od_visuals.py
+${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender} --background --python-exit-code 1 --python scripts/bakery-mujoco/build_zd_17od_visuals.py
 scripts/bakery-mujoco/.venv/bin/python scripts/bakery-mujoco/build_zd_17od_physics.py
 ```
 """

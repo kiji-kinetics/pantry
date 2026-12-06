@@ -17,6 +17,7 @@ import type {
   ProvisionCommerceDemoV1,
   PublishMenuCommand,
   MarkSoldOutCommand,
+  RecordSellOutAskCommand,
   ReceiveCommerceInventoryV3,
   CommerceAggregateObservationV1,
   CommerceBuyerMenuV1,
@@ -29,6 +30,7 @@ import type {
   CommerceMutationReceiptV1,
   CommerceMutationResultV1,
 } from "@kiji-kinetics/commerce-client";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import type { CommerceDatabase } from "../database.ts";
 import type { CommerceLists } from "../entity-plane/commerce-lists.ts";
 import type { EntityPlanePresetBundle } from "../entity-plane/presets.ts";
@@ -113,6 +115,7 @@ export type FoodServiceMutationCommand =
   | ConfigureStockPolicyCommand
   | PublishMenuCommand
   | MarkSoldOutCommand
+  | RecordSellOutAskCommand
   | ManagePreparationTicketCommand
   | CompleteProductionBatchCommand;
 
@@ -143,6 +146,7 @@ export type FoodServiceCommands = Readonly<{
   configureStockPolicy: RawCommand;
   publishMenu: RawCommand;
   markSoldOut: RawCommand;
+  recordSellOutAsk: RawCommand;
   managePreparationTicket: RawCommand;
   completeProductionBatch: RawCommand;
 }>;
@@ -160,6 +164,8 @@ export type FoodServiceMenus = Readonly<{
       salesChannelId: string;
       locationId: string;
       now: string;
+      /** The pickup time that the buyer chose; the menu must serve then. */
+      servedAt?: string;
     }>,
   ) => CheckoutSelectionResult;
   buyerMenus: (
@@ -171,6 +177,8 @@ export type FoodServiceMenus = Readonly<{
       salesChannelId: string;
       locationId: string;
       now: string;
+      /** Keep a menu that serves later: the shop takes orders ahead. */
+      keepLater: boolean;
     }>,
   ) => readonly CommerceBuyerMenuV1[];
   /** Staff marked this variant sold out at this location, for today. */
@@ -187,6 +195,15 @@ export type FoodServiceMenus = Readonly<{
     locationId: string,
     now: string,
   ) => ReadonlySet<string>;
+  /**
+   * The shop's opening hours from today on (Plan 102), or undefined when the
+   * shop never set them.
+   */
+  shopHours: (
+    database: CommerceDatabase,
+    merchantId: string,
+    now: string,
+  ) => ShopHours | undefined;
 }>;
 
 /** Food service and production of a café or pâtisserie. */

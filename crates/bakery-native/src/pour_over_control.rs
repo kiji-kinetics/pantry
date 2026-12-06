@@ -2,7 +2,7 @@
 //! the Blue Bottle schedule. It sees what a robot cell could sense: arm and
 //! tool poses, contacts, the scale reading and the declared drip detector.
 //! It never reads the water model's kettle, stream or bed quantities.
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, ensure};
 use nalgebra::{UnitQuaternion, Vector3};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -178,7 +178,7 @@ impl Layout {
 
 /// The kettle as the closed fingers hold it, in the tool frame. It is
 /// measured once, after the lift, and used to aim the spout.
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Grip {
     pub offset: [f64; 3],
@@ -385,16 +385,20 @@ pub enum Phase {
     Lift {
         step: usize,
     },
+    // Each phase after the lift holds the grip measured at the end of the lift.
     Transfer {
         step: usize,
         to: Pose,
+        grip: Grip,
     },
     Tare {
         step: usize,
+        grip: Grip,
     },
     Pour {
         index: usize,
         stage: Stage,
+        grip: Grip,
     },
     /// Returning to the upright hover above the bed, then holding it until
     /// the next pour's pretilt.
@@ -402,13 +406,20 @@ pub enum Phase {
         index: usize,
         from: Pose,
         step: usize,
+        grip: Grip,
     },
     Return {
         leg: Leg,
         from: Pose,
         step: usize,
+        grip: Grip,
     },
-    Drain,
+    /// The kettle is back on its stand. The drainage clock starts at `since`:
+    /// the zero of the recipe clock, or the step that entered the phase when
+    /// no pour was detected.
+    Drain {
+        since: usize,
+    },
 }
 
 impl Phase {
@@ -433,7 +444,38 @@ impl Phase {
                     Leg::Settle => "settle",
                 }
             ),
-            Self::Drain => "drainage".into(),
+            Self::Drain { .. } => "drainage".into(),
+        }
+    }
+
+    /// The kettle is off its stand: from the lift to the end of the lower leg.
+    pub fn carrying(&self) -> bool {
+        !matches!(
+            self,
+            Self::Approach { .. }
+                | Self::Insert { .. }
+                | Self::Grasp { .. }
+                | Self::Return {
+                    leg: Leg::Release | Leg::Retreat | Leg::Settle,
+                    ..
+                }
+                | Self::Drain { .. }
+        )
+    }
+
+    /// The grip measured after the lift, in each phase that follows it.
+    fn grip(&self) -> Option<&Grip> {
+        match self {
+            Self::Transfer { grip, .. }
+            | Self::Tare { grip, .. }
+            | Self::Pour { grip, .. }
+            | Self::Rest { grip, .. }
+            | Self::Return { grip, .. } => Some(grip),
+            Self::Approach { .. }
+            | Self::Insert { .. }
+            | Self::Grasp { .. }
+            | Self::Lift { .. }
+            | Self::Drain { .. } => None,
         }
     }
 }
@@ -479,8 +521,6 @@ pub struct Controller {
     pub target: Pose,
     pub angles: [f64; 6],
     pub fingers: f64,
-    pub carrying: bool,
-    pub grip: Option<Grip>,
     pub scale: Scale,
     /// The recipe clock's zero: the step at which the scale first rose.
     pub clock_zero: Option<usize>,
@@ -503,8 +543,6 @@ impl Controller {
             target: tool,
             angles,
             fingers: FINGER_OPEN_M,
-            carrying: false,
-            grip: None,
             scale: Scale::new(load_kg),
             clock_zero: None,
             pours: Vec::new(),
@@ -571,31 +609,22 @@ impl Controller {
 
     /// The tool pose that places the outlet at `outlet` with the kettle
     /// tilted `tilt` about the tool's X axis, spout down.
-    fn pose_for_outlet(&self, layout: &Layout, outlet: Point, tilt: f64) -> Result<Pose> {
-        let Some(grip) = &self.grip else {
-            bail!("A pour requires a measured grip");
-        };
+    fn pose_for_outlet(layout: &Layout, grip: &Grip, outlet: Point, tilt: f64) -> Pose {
         let tool = UnitQuaternion::from_axis_angle(&Vector3::x_axis(), -tilt);
         let kettle = tool * grip.orientation();
         let kettle_origin = outlet - kettle * layout.outlet;
-        Ok(Pose::new(
-            kettle_origin - tool * Point::from(grip.offset),
-            tool,
-        ))
+        Pose::new(kettle_origin - tool * Point::from(grip.offset), tool)
     }
 
     /// Where the outlet must be so the predicted stream lands on the spiral.
     fn aim(
-        &self,
         layout: &Layout,
+        grip: &Grip,
         laps: u32,
         seconds: f64,
         tilt: f64,
         flow_g_s: f64,
-    ) -> Result<Point> {
-        let Some(grip) = &self.grip else {
-            bail!("A pour requires a measured grip");
-        };
+    ) -> Point {
         let tool = UnitQuaternion::from_axis_angle(&Vector3::x_axis(), -tilt);
         let axis = tool * grip.orientation() * layout.outlet_axis;
         let flow = (flow_g_s / 1000.).max(0.);
@@ -606,11 +635,11 @@ impl Controller {
         let flight =
             (velocity.z + (velocity.z * velocity.z + 2. * GRAVITY * drop).sqrt()) / GRAVITY;
         let landing = Self::spiral(layout, laps, seconds, flight);
-        Ok(Point::new(
+        Point::new(
             landing.x - velocity.x * flight,
             landing.y - velocity.y * flight,
             layout.bed.z + HOVER_M,
-        ))
+        )
     }
 
     /// The outlet's spiral offset `seconds` into a pour of `laps` each way,
@@ -634,42 +663,40 @@ impl Controller {
     fn pour_pose(
         &self,
         layout: &Layout,
+        grip: &Grip,
         index: usize,
         step: usize,
         tilt: f64,
         dt: f64,
-    ) -> Result<Pose> {
+    ) -> Pose {
         let (seconds, flow) = match self.pours.get(index) {
             Some(record) if record.index == index => {
                 ((step - record.detected) as f64 * dt, self.flow_g_s.max(0.))
             }
             _ => (0., 0.),
         };
-        let outlet = self.aim(layout, POURS[index].2, seconds, tilt, flow)?;
-        self.pose_for_outlet(layout, outlet, tilt)
+        let outlet = Self::aim(layout, grip, POURS[index].2, seconds, tilt, flow);
+        Self::pose_for_outlet(layout, grip, outlet, tilt)
     }
 
-    fn hover(&self, layout: &Layout) -> Result<Pose> {
-        self.pose_for_outlet(layout, layout.bed + Point::new(0., 0., HOVER_M), 0.)
+    fn hover(layout: &Layout, grip: &Grip) -> Pose {
+        Self::pose_for_outlet(layout, grip, layout.bed + Point::new(0., 0., HOVER_M), 0.)
     }
 
     /// The tool pose that sets the kettle back where it was taken, just
     /// above its stand, using the measured grip.
-    fn placed(&self, layout: &Layout, clearance: f64) -> Result<Pose> {
-        let Some(grip) = &self.grip else {
-            bail!("A return requires a measured grip");
-        };
+    fn placed(layout: &Layout, grip: &Grip, clearance: f64) -> Pose {
         let tool = layout.kettle.orientation() * grip.orientation().inverse();
         let origin = layout.kettle.point() + Point::new(0., 0., clearance);
-        Ok(Pose::new(origin - tool * Point::from(grip.offset), tool))
+        Pose::new(origin - tool * Point::from(grip.offset), tool)
     }
 
     /// The tool pose this step should hold, before the solver step.
-    pub fn target_for(&self, layout: &Layout, step: usize, dt: f64) -> Result<Pose> {
+    pub fn target_for(&self, layout: &Layout, step: usize, dt: f64) -> Pose {
         let fraction = |from: usize, seconds: f64| {
             ((step - from) as f64 / steps(seconds, dt) as f64).clamp(0., 1.)
         };
-        Ok(match &self.phase {
+        match &self.phase {
             Phase::Approach { from, step: start } => {
                 from.blend(&layout.pre_grasp(), fraction(*start, APPROACH_S))
             }
@@ -680,13 +707,16 @@ impl Controller {
             Phase::Lift { step: start } => layout
                 .grasp()
                 .blend(&layout.lifted(), fraction(*start, LIFT_S)),
-            Phase::Transfer { step: start, to } => {
-                layout.lifted().blend(to, fraction(*start, TRANSFER_S))
-            }
-            Phase::Tare { .. } => self.hover(layout)?,
+            Phase::Transfer {
+                step: start, to, ..
+            } => layout.lifted().blend(to, fraction(*start, TRANSFER_S)),
+            Phase::Tare { grip, .. } => Self::hover(layout, grip),
             Phase::Rest {
-                from, step: start, ..
-            } => from.blend(&self.hover(layout)?, fraction(*start, REST_S)),
+                from,
+                step: start,
+                grip,
+                ..
+            } => from.blend(&Self::hover(layout, grip), fraction(*start, REST_S)),
             Phase::Pour {
                 index,
                 stage:
@@ -695,14 +725,15 @@ impl Controller {
                         to,
                         step: start,
                     },
+                grip,
             } => {
                 let span = to.abs() / radians(PRETILT_RATE_DEG_S);
                 from.blend(
-                    &self.pour_pose(layout, *index, step, *to, dt)?,
+                    &self.pour_pose(layout, grip, *index, step, *to, dt),
                     fraction(*start, span.max(REST_S)),
                 )
             }
-            Phase::Pour { index, stage } => {
+            Phase::Pour { index, stage, grip } => {
                 let tilt = match stage {
                     Stage::Pretilt { to, .. } => *to,
                     Stage::Upright { from, step: start } => {
@@ -715,12 +746,13 @@ impl Controller {
                     | Stage::Settle { tilt, .. }
                     | Stage::TopUp { tilt } => *tilt,
                 };
-                self.pour_pose(layout, *index, step, tilt, dt)?
+                self.pour_pose(layout, grip, *index, step, tilt, dt)
             }
             Phase::Return {
                 leg,
                 from,
                 step: start,
+                grip,
             } => {
                 let (to, seconds) = match leg {
                     Leg::Raise => (
@@ -730,8 +762,8 @@ impl Controller {
                         ),
                         RAISE_S,
                     ),
-                    Leg::Carry => (self.placed(layout, LIFT_M)?, CARRY_S),
-                    Leg::Lower => (self.placed(layout, PLACE_CLEARANCE_M)?, LOWER_S),
+                    Leg::Carry => (Self::placed(layout, grip, LIFT_M), CARRY_S),
+                    Leg::Lower => (Self::placed(layout, grip, PLACE_CLEARANCE_M), LOWER_S),
                     Leg::Release => (*from, RELEASE_S),
                     Leg::Retreat => (
                         Pose::new(
@@ -744,8 +776,8 @@ impl Controller {
                 };
                 from.blend(&to, fraction(*start, seconds))
             }
-            Phase::Drain => self.target,
-        })
+            Phase::Drain { .. } => self.target,
+        }
     }
 
     /// The finger command for this step.
@@ -768,23 +800,9 @@ impl Controller {
                 leg: Leg::Retreat | Leg::Settle,
                 ..
             }
-            | Phase::Drain => FINGER_OPEN_M,
+            | Phase::Drain { .. } => FINGER_OPEN_M,
             _ => FINGER_CLOSED_M,
         }
-    }
-
-    pub fn carrying_for(&self) -> bool {
-        !matches!(
-            self.phase,
-            Phase::Approach { .. }
-                | Phase::Insert { .. }
-                | Phase::Grasp { .. }
-                | Phase::Return {
-                    leg: Leg::Release | Leg::Retreat | Leg::Settle,
-                    ..
-                }
-                | Phase::Drain
-        )
     }
 
     /// The scale instrument at every solver step.
@@ -811,22 +829,19 @@ impl Controller {
             self.scale.tick();
             self.flow_g_s = self.scale.flow_g_s(dt);
         }
-        // Grip supervision while the kettle is held off its stand.
-        if self.carrying && !matches!(self.phase, Phase::Lift { .. }) {
-            let held = match &self.grip {
-                Some(grip) => {
-                    let (linear, angular) = grip.drift(&sensed.tool, &sensed.kettle);
-                    sensed.pads_hold_handle && linear < GRIP_DRIFT_M && angular < GRIP_DRIFT_RAD
-                }
-                None => sensed.pads_hold_handle,
-            };
+        // Grip supervision while the kettle is held off its stand, after the lift.
+        if self.phase.carrying()
+            && let Some(grip) = self.phase.grip()
+        {
+            let (linear, angular) = grip.drift(&sensed.tool, &sensed.kettle);
+            let held = sensed.pads_hold_handle && linear < GRIP_DRIFT_M && angular < GRIP_DRIFT_RAD;
             self.lost_steps = if held { 0 } else { self.lost_steps + 1 };
             if self.lost_steps as f64 * dt >= LOST_GRIP_S {
                 return Ok(Decision::Failed(Failure::LostGrasp));
             }
         }
         if let Some(zero) = self.clock_zero
-            && !matches!(self.phase, Phase::Drain | Phase::Return { .. })
+            && !matches!(self.phase, Phase::Drain { .. } | Phase::Return { .. })
             && (step - zero) as f64 * dt > DRAINAGE_TIMEOUT_S
         {
             return Ok(Decision::Failed(Failure::DrainageTimeout));
@@ -850,14 +865,16 @@ impl Controller {
                 if sensed.kettle_on_stand || !sensed.pads_hold_handle {
                     return Ok(Decision::Failed(Failure::LostGrasp));
                 }
-                self.grip = Some(Grip::measure(&sensed.tool, &sensed.kettle));
-                let to = self.hover(layout)?;
-                Some(Phase::Transfer { step, to })
+                let grip = Grip::measure(&sensed.tool, &sensed.kettle);
+                let to = Self::hover(layout, &grip);
+                Some(Phase::Transfer { step, to, grip })
             }
-            Phase::Transfer { step: start, .. } if elapsed(start) >= TRANSFER_S => {
-                Some(Phase::Tare { step })
-            }
-            Phase::Tare { step: start } if tick && elapsed(start) >= 1. && self.scale.stable() => {
+            Phase::Transfer {
+                step: start, grip, ..
+            } if elapsed(start) >= TRANSFER_S => Some(Phase::Tare { step, grip }),
+            Phase::Tare { step: start, grip }
+                if tick && elapsed(start) >= 1. && self.scale.stable() =>
+            {
                 self.scale.tare_kg = Some(self.scale.filtered_kg);
                 self.scale.reading_g = 0.;
                 self.scale.history.clear();
@@ -868,9 +885,10 @@ impl Controller {
                         to: radians(FIRST_PRETILT_DEG),
                         step,
                     },
+                    grip,
                 })
             }
-            Phase::Rest { index, .. } => {
+            Phase::Rest { index, grip, .. } => {
                 let zero = self.clock_zero.unwrap_or(step);
                 let to = (self.onset.unwrap_or(radians(FIRST_PRETILT_DEG)) - radians(1.)).max(0.);
                 let span = (to / radians(PRETILT_RATE_DEG_S)).max(REST_S);
@@ -882,14 +900,20 @@ impl Controller {
                             to,
                             step,
                         },
+                        grip,
                     })
                 } else {
                     None
                 }
             }
-            Phase::Pour { index, stage } if tick => self.pour(layout, sensed, dt, index, stage)?,
+            Phase::Pour { index, stage, grip } if tick => {
+                self.pour(sensed, dt, index, stage, grip)?
+            }
             Phase::Return {
-                leg, step: start, ..
+                leg,
+                step: start,
+                grip,
+                ..
             } => {
                 let seconds = match leg {
                     Leg::Raise => RAISE_S,
@@ -908,11 +932,13 @@ impl Controller {
                             leg: Leg::Carry,
                             from,
                             step,
+                            grip,
                         }),
                         Leg::Carry => Some(Phase::Return {
                             leg: Leg::Lower,
                             from,
                             step,
+                            grip,
                         }),
                         // The kettle is set down 1 mm above its stand and drops
                         // onto it as the fingers open; the settle leg checks it.
@@ -920,16 +946,19 @@ impl Controller {
                             leg: Leg::Release,
                             from,
                             step,
+                            grip,
                         }),
                         Leg::Release => Some(Phase::Return {
                             leg: Leg::Retreat,
                             from,
                             step,
+                            grip,
                         }),
                         Leg::Retreat => Some(Phase::Return {
                             leg: Leg::Settle,
                             from,
                             step,
+                            grip,
                         }),
                         Leg::Settle => {
                             if !sensed.kettle_on_stand
@@ -938,14 +967,15 @@ impl Controller {
                             {
                                 return Ok(Decision::Failed(Failure::PlacementFailed));
                             }
-                            Some(Phase::Drain)
+                            Some(Phase::Drain {
+                                since: self.clock_zero.unwrap_or(step),
+                            })
                         }
                     }
                 }
             }
-            Phase::Drain if tick => {
-                let zero = self.clock_zero.unwrap_or(step);
-                let seconds = elapsed(zero);
+            Phase::Drain { since } if tick => {
+                let seconds = elapsed(since);
                 if sensed.drained && sensed.kettle_on_stand && sensed.arm_speed < 0.01 {
                     if seconds < BREW_WINDOW_S.0 || seconds > BREW_WINDOW_S.1 {
                         self.deviation(Deviation::BrewTime { seconds });
@@ -965,7 +995,6 @@ impl Controller {
         };
         let changed = next.label() != self.phase.label();
         self.phase = next;
-        self.carrying = self.carrying_for();
         Ok(if changed {
             Decision::Phase(self.phase.label())
         } else {
@@ -976,11 +1005,11 @@ impl Controller {
     /// One controller tick of a pour.
     fn pour(
         &mut self,
-        _layout: &Layout,
         sensed: &Sensed,
         dt: f64,
         index: usize,
         stage: Stage,
+        grip: Grip,
     ) -> Result<Option<Phase>> {
         let step = sensed.step;
         let tick_s = dt * CONTROL_STRIDE as f64;
@@ -988,7 +1017,7 @@ impl Controller {
         let reading = self.scale.reading_g;
         let flow = self.flow_g_s;
         let max_tilt = radians(MAX_TILT_DEG);
-        let pour = |stage| Some(Phase::Pour { index, stage });
+        let pour = |stage| Some(Phase::Pour { index, stage, grip });
         Ok(match stage {
             Stage::Pretilt {
                 to, step: start, ..
@@ -1029,7 +1058,7 @@ impl Controller {
                     pour(Stage::Regulate { tilt })
                 } else if tilt >= max_tilt {
                     self.deviation(Deviation::KettleExhausted { pour: index });
-                    self.end_pour(index, step, reading)
+                    self.end_pour(index, step, reading, grip)
                 } else {
                     let rate = if self.clock_zero.is_none() {
                         FIRST_APPROACH_DEG_S
@@ -1100,7 +1129,7 @@ impl Controller {
                         tilt: self.onset.unwrap_or(tilt).max(tilt),
                     })
                 } else {
-                    self.end_pour(index, step, reading)
+                    self.end_pour(index, step, reading, grip)
                 }
             }
             Stage::TopUp { tilt } => {
@@ -1124,19 +1153,21 @@ impl Controller {
                         index: index + 1,
                         from: self.target,
                         step,
+                        grip,
                     })
                 } else {
                     Some(Phase::Return {
                         leg: Leg::Raise,
                         from: self.target,
                         step,
+                        grip,
                     })
                 }
             }
         })
     }
 
-    fn end_pour(&mut self, index: usize, step: usize, reading: f64) -> Option<Phase> {
+    fn end_pour(&mut self, index: usize, step: usize, reading: f64, grip: Grip) -> Option<Phase> {
         let target = POURS[index].1;
         if (reading - target).abs() > MASS_TOLERANCE_G {
             self.deviation(Deviation::PourMass {
@@ -1165,6 +1196,7 @@ impl Controller {
         Some(Phase::Pour {
             index,
             stage: Stage::Upright { from, step },
+            grip,
         })
     }
 

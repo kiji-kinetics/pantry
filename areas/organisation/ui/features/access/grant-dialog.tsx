@@ -39,6 +39,15 @@ import {
   connectIntegrationHref,
   providerDependencyLabel,
 } from "./presentation";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import {
+  ACCESS_MESSAGES,
+  accessMessages,
+  type AccessMessages,
+} from "./access-messages";
+
+type Words = AccessMessages["grant"];
 
 export type GrantDraft = StrictUnion<
   | Readonly<{
@@ -142,6 +151,7 @@ export function GrantAccessDialog(
   > &
     Readonly<{ open: boolean; close: () => void }>,
 ): React.ReactNode {
+  const words = useMessages(ACCESS_MESSAGES).grant;
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(syncDialog.bind(null, dialog, props.open), [props.open]);
   const fileFlow = props.initialFileProvider !== null;
@@ -155,15 +165,10 @@ export function GrantAccessDialog(
       <div className="access35-grant-dialog">
         <DialogHeading
           id="access35-grant-dialog-title"
-          title={fileFlow ? "Choose files for Kiji Pantry" : "Grant access"}
+          title={fileFlow ? words.chooseFilesTitle : words.grantAccess}
           close={props.close}
         />
-        {fileFlow ? (
-          <p>
-            Choose files or folders, then where Pantry can use them. Access is
-            read-only.
-          </p>
-        ) : null}
+        {fileFlow ? <p>{words.filesIntro}</p> : null}
         <GrantForm
           {...props}
           active={props.open}
@@ -177,6 +182,9 @@ export function GrantAccessDialog(
 }
 
 export function GrantForm(props: GrantFormProps): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.grant;
+  const common = useMessages(COMMON_MESSAGES);
   const [subjectRef, setSubjectRef] = React.useState(props.initialSubjectRef);
   const [capabilityId, setCapabilityId] = React.useState(
     initialCapabilityId(props.initialCustomConnector, props.initialFileProvider),
@@ -286,7 +294,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
         {fileFlow ? (
           <>
             <div>
-              <span>Files or folders</span>
+              <span>{words.filesOrFolders}</span>
               <FileResourcePicker
                 accounts={props.fileAccounts}
                 selection={fileSelection}
@@ -295,7 +303,9 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               />
             </div>
             <div>
-              <label htmlFor="access35-grant-subject">Available in</label>
+              <label htmlFor="access35-grant-subject">
+                {words.availableIn}
+              </label>
               <Select.Root
                 required
                 items={props.subjects.map(optionItem)}
@@ -303,21 +313,19 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 onValueChange={(value) => setSubjectRef(value ?? "")}
               >
                 <Select.Trigger id="access35-grant-subject">
-                  <Select.Value placeholder="Choose where Pantry can use these files" />
+                  <Select.Value placeholder={words.chooseWhere} />
                 </Select.Trigger>
                 <Select.Popup>{props.subjects.map(renderOption)}</Select.Popup>
               </Select.Root>
             </div>
             <p className="access35-grant-note">
-              Pantry can read the selected files in{" "}
-              {subject?.label ?? "the conversation or workflow you choose"}.
-              Remove the access at any time.
+              {words.filesNote(subject?.label ?? null)}
             </p>
           </>
         ) : (
           <>
             <div>
-              <label htmlFor="access35-grant-subject">Who</label>
+              <label htmlFor="access35-grant-subject">{words.who}</label>
               <Select.Root
                 required
                 items={props.subjects.map(optionItem)}
@@ -325,17 +333,21 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 onValueChange={(value) => setSubjectRef(value ?? "")}
               >
                 <Select.Trigger id="access35-grant-subject">
-                  <Select.Value placeholder="Select a person, channel, or agent" />
+                  <Select.Value placeholder={words.selectWho} />
                 </Select.Trigger>
                 <Select.Popup>{props.subjects.map(renderOption)}</Select.Popup>
               </Select.Root>
             </div>
             <div>
-              <label htmlFor="access35-grant-capability">What they can do</label>
+              <label htmlFor="access35-grant-capability">
+                {words.whatTheyCanDo}
+              </label>
               <Select.Root
                 required
                 items={[
-                  ...(props.levels === null ? [] : LEVELS.map(levelItem)),
+                  ...(props.levels === null
+                    ? []
+                    : LEVELS.map(levelItem.bind(null, words))),
                   ...props.capabilities.map(capabilityItem),
                 ]}
                 value={capabilityId === "" ? null : capabilityId}
@@ -353,15 +365,16 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 )}
               >
                 <Select.Trigger id="access35-grant-capability">
-                  <Select.Value placeholder="Select a level or an action" />
+                  <Select.Value placeholder={words.selectLevelOrAction} />
                 </Select.Trigger>
                 <Select.Popup>
                   {props.levels === null ? null : (
                     <Select.Group>
-                      <Select.GroupLabel>Levels</Select.GroupLabel>
+                      <Select.GroupLabel>{words.levels}</Select.GroupLabel>
                       {LEVELS.map(
                         renderLevelOption.bind(
                           null,
+                          words,
                           props.capabilities,
                           props.fixedIntegration,
                         ),
@@ -377,13 +390,18 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 <p className="access35-inline-alert">
                   <CircleAlert aria-hidden="true" size={18} />
                   {capability.definition.target === "custom_connector_operation"
-                    ? "Allows real changes through the selected API operation. Every write requires approval."
-                    : `Allows real changes at ${providerDependencyLabel(capability.definition.providerDependency)}. Capability policy can require an approval for each use.`}
+                    ? words.apiChanges
+                    : words.realChanges(
+                        providerDependencyLabel(
+                          capability.definition.providerDependency,
+                        ),
+                      )}
                 </p>
               ) : null}
             </div>
             {level !== null && levelPlan !== null ? (
               renderLevelFields(
+                words,
                 level,
                 levelPlan,
                 subject,
@@ -408,8 +426,12 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               <p className="access35-inline-alert" role="status">
                 <CircleAlert aria-hidden="true" size={18} />
                 {capability === null
-                  ? "No connected account is available for this capability."
-                  : `No ${providerDependencyLabel(capability.definition.providerDependency)} account is connected yet.`}
+                  ? words.noAccountForCapability
+                  : words.noProviderAccount(
+                      providerDependencyLabel(
+                        capability.definition.providerDependency,
+                      ),
+                    )}
                 {props.integrationsPath === null || capability === null ? null : (
                   <Link
                     to={connectIntegrationHref(
@@ -417,7 +439,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                       capability.definition.providerDependency,
                     )}
                   >
-                    Connect it in Integrations
+                    {messages.connectInIntegrations}
                   </Link>
                 )}
               </p>
@@ -426,7 +448,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 {props.fixedIntegration === null ? (
                   <div>
                     <label htmlFor="access35-grant-account">
-                      Connected account
+                      {words.connectedAccount}
                     </label>
                     <Select.Root
                       required
@@ -441,15 +463,16 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                       )}
                     >
                       <Select.Trigger id="access35-grant-account">
-                        <Select.Value placeholder="Select an account" />
+                        <Select.Value placeholder={words.selectAccount} />
                       </Select.Trigger>
                       <Select.Popup>{accounts.map(renderOption)}</Select.Popup>
                     </Select.Root>
                   </div>
                 ) : null}
                 {renderResourceField(
-                  "Resource",
-                  "Select a resource",
+                  words,
+                  words.resource,
+                  words.selectResource,
                   resources,
                   onlyResource,
                   resourceRef,
@@ -458,7 +481,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               </>
             ) : needsFile ? (
               <div>
-                <span>File or folder</span>
+                <span>{words.fileOrFolder}</span>
                 <FileResourcePicker
                   accounts={props.fileAccounts}
                   selection={fileSelection}
@@ -468,27 +491,36 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
               </div>
             ) : needsEntityType ? (
               <div>
-                <label htmlFor="access35-grant-resource">Commerce scope</label>
+                <label htmlFor="access35-grant-resource">
+                  {words.commerceScope}
+                </label>
                 <Select.Root
                   required
-                  items={[...COMMERCE_SCOPE_ITEMS, ...resources.map(optionItem)]}
+                  items={[
+                    ...commerceScopeItems(words),
+                    ...resources.map(optionItem),
+                  ]}
                   value={resourceRef === "" ? null : resourceRef}
                   onValueChange={(value) => setResourceRef(value ?? "")}
                 >
                   <Select.Trigger id="access35-grant-resource">
-                    <Select.Value placeholder="Select a commerce scope" />
+                    <Select.Value placeholder={words.selectCommerceScope} />
                   </Select.Trigger>
                   <Select.Popup>
                     <Select.Item value="custom_entity_type">
-                      Custom record type
+                      {words.customRecordType}
                     </Select.Item>
                     <Select.Group>
-                      <Select.GroupLabel>Record types</Select.GroupLabel>
-                      {SYSTEM_KINDS.map(renderEntityTypeOption)}
+                      <Select.GroupLabel>{words.recordTypes}</Select.GroupLabel>
+                      {SYSTEM_KINDS.map(
+                        renderEntityTypeOption.bind(null, words),
+                      )}
                     </Select.Group>
                     {resources.length === 0 ? null : (
                       <Select.Group>
-                        <Select.GroupLabel>Existing exact scopes</Select.GroupLabel>
+                        <Select.GroupLabel>
+                          {words.existingScopes}
+                        </Select.GroupLabel>
                         {resources.map(renderOption)}
                       </Select.Group>
                     )}
@@ -496,7 +528,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                 </Select.Root>
                 {resourceRef === "custom_entity_type" && (
                   <label>
-                    Custom record type ID
+                    {words.customRecordTypeId}
                     <input
                       value={customEntityType}
                       onChange={changeCustomEntityType.bind(
@@ -508,20 +540,18 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                     />
                   </label>
                 )}
-                <p>
-                  Read access covers records of this type in the current
-                  connected shop.
-                </p>
+                <p>{words.readCovers}</p>
               </div>
             ) : needsResource ? (
               <>
                 {renderResourceField(
+                  words,
                   needsPublishedCommerceTarget
-                    ? "Published commerce list entry"
-                    : "Existing exact scope",
+                    ? words.publishedEntry
+                    : words.existingScope,
                   needsPublishedCommerceTarget
-                    ? "Select a published list entry"
-                    : "Select an existing scope",
+                    ? words.selectPublishedEntry
+                    : words.selectExistingScope,
                   resources,
                   onlyResource,
                   resourceRef,
@@ -531,8 +561,8 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
                   <p className="access35-inline-alert" role="status">
                     <CircleAlert aria-hidden="true" size={18} />
                     {needsPublishedCommerceTarget
-                      ? "No published commerce list entry is available for this capability."
-                      : "No current scope is available for this capability."}
+                      ? words.noPublishedEntry
+                      : words.noCurrentScope}
                   </p>
                 ) : null}
               </>
@@ -558,7 +588,7 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
       <div className="access35-dialog-actions">
         {props.cancel === null ? null : (
           <button type="button" className="secondary" onClick={props.cancel}>
-            Cancel
+            {common.cancel}
           </button>
         )}
         <button
@@ -577,11 +607,11 @@ export function GrantForm(props: GrantFormProps): React.ReactNode {
         >
           {props.busy
             ? fileFlow
-              ? "Adding files…"
-              : "Granting access…"
+              ? words.addingFiles
+              : words.granting
             : fileFlow
-              ? "Add files to Pantry"
-              : "Grant access"}
+              ? words.addFiles
+              : words.grantAccess}
         </button>
       </div>
     </form>
@@ -717,17 +747,15 @@ function holdsCapability(
   );
 }
 
-function levelLabel(level: GrantLevel): string {
-  return level === "view"
-    ? "Can view: every read action"
-    : "Can prepare changes: every read and prepare action";
-}
-
-function levelItem(level: GrantLevel): Readonly<{ value: string; label: string }> {
-  return { value: `${LEVEL_PREFIX}${level}`, label: levelLabel(level) };
+function levelItem(
+  words: Words,
+  level: GrantLevel,
+): Readonly<{ value: string; label: string }> {
+  return { value: `${LEVEL_PREFIX}${level}`, label: words.level[level] };
 }
 
 function renderLevelOption(
+  words: Words,
   capabilities: readonly AccessControlCapabilityView[],
   fixedIntegration: AccessControlOption | null,
   level: GrantLevel,
@@ -740,13 +768,14 @@ function renderLevelOption(
         !capabilities.some(inLevel.bind(null, level, fixedIntegration))
       }
     >
-      {levelLabel(level)}
+      {words.level[level]}
     </Select.Item>
   );
 }
 
 /** What one press of a level gives, and the resource that it shares. */
 function renderLevelFields(
+  words: Words,
   level: GrantLevel,
   plan: LevelPlan,
   subject: AccessControlOption | null,
@@ -762,8 +791,9 @@ function renderLevelFields(
     <>
       {needsChoice
         ? renderResourceField(
-            "Resource",
-            "Select a resource",
+            words,
+            words.resource,
+            words.selectResource,
             plan.shared,
             null,
             resourceRef,
@@ -772,12 +802,12 @@ function renderLevelFields(
         : null}
       <p className="access35-grant-note">
         {actions.length > 0
-          ? `Gives ${actions.length === 1 ? "1 action" : `${actions.length} actions`}: ${actions.join(", ")}. Actions that change data stay one at a time.`
+          ? words.gives(actions)
           : plan.unresolved === 0
-            ? `${subject?.label ?? "This person"} already has every ${level === "view" ? "read" : "read and prepare"} action of this system.`
+            ? words.alreadyHas(subject?.label ?? null, level)
             : needsChoice
-              ? "Choose the resource that these actions use."
-              : "No resource of this account is ready for these actions yet."}
+              ? words.chooseResource
+              : words.noResourceReady}
       </p>
     </>
   );
@@ -805,6 +835,7 @@ function submitLevel(
  * not as a choice of one.
  */
 function renderResourceField(
+  words: Words,
   label: string,
   placeholder: string,
   resources: readonly AccessControlOption[],
@@ -815,7 +846,7 @@ function renderResourceField(
   if (onlyResource !== null)
     return (
       <p className="access35-grant-note">
-        On {onlyResource.label} · {onlyResource.detail}
+        {words.onResource(onlyResource.label, onlyResource.detail)}
       </p>
     );
   return (
@@ -888,6 +919,7 @@ function submitGrant(
 ): void {
   event.preventDefault();
   setFormProblem("");
+  const words = accessMessages().grant;
   const subject = findOption(props.subjects, subjectRef);
   const capability = findCapability(props.capabilities, capabilityId);
   const integration =
@@ -910,9 +942,7 @@ function submitGrant(
           selection: customSelection,
         });
       } else {
-        setFormProblem(
-          "Choose an approved operation on a connected account before granting access.",
-        );
+        setFormProblem(words.chooseOperation);
       }
       return;
     case "platform":
@@ -948,9 +978,7 @@ function submitGrant(
           selection: fileSelection,
         });
       } else {
-        setFormProblem(
-          "Choose a current file or folder before granting access.",
-        );
+        setFormProblem(words.chooseFile);
       }
       return;
     case "commerce_read":
@@ -968,9 +996,7 @@ function submitGrant(
           resourceRef !== "custom_entity_type" &&
           !resourceRef.startsWith("entity_type:")
         ) {
-          setFormProblem(
-            "Choose a commerce scope before granting read access.",
-          );
+          setFormProblem(words.chooseCommerceScope);
           return;
         }
         const entityTypeId = parseEntityTypeId(
@@ -988,7 +1014,7 @@ function submitGrant(
           entityTypeId,
         });
       } catch {
-        setFormProblem("Choose a record type before granting read access.");
+        setFormProblem(words.chooseRecordType);
       }
       return;
     case "commerce_command":
@@ -1013,26 +1039,29 @@ function submitGrant(
   }
 }
 
-const COMMERCE_SCOPE_ITEMS: ReadonlyArray<{ value: string; label: string }> = [
-  { value: "custom_entity_type", label: "Custom record type" },
-  ...SYSTEM_KINDS.map(entityTypeItem),
-];
+function commerceScopeItems(
+  words: Words,
+): ReadonlyArray<{ value: string; label: string }> {
+  return [
+    { value: "custom_entity_type", label: words.customRecordType },
+    ...SYSTEM_KINDS.map(entityTypeItem.bind(null, words)),
+  ];
+}
 
 function entityTypeItem(
+  words: Words,
   kind: SystemCommerceEntityKind,
 ): Readonly<{ value: string; label: string }> {
-  return {
-    value: `entity_type:${kind}`,
-    label: `All ${kind.replaceAll("_", " ")} records`,
-  };
+  return { value: `entity_type:${kind}`, label: words.allRecords(kind) };
 }
 
 function renderEntityTypeOption(
+  words: Words,
   kind: SystemCommerceEntityKind,
 ): React.ReactNode {
   return (
     <Select.Item key={kind} value={`entity_type:${kind}`}>
-      All {kind.replaceAll("_", " ")} records
+      {words.allRecords(kind)}
     </Select.Item>
   );
 }
@@ -1166,7 +1195,9 @@ function capabilityOptionLabel(
   const unavailable = capability.availability !== "available";
   return `${capability.definition.label}${
     unavailable && capability.definition.providerDependency.kind !== "none"
-      ? ` · needs ${providerDependencyLabel(capability.definition.providerDependency)}`
+      ? accessMessages().grant.needs(
+          providerDependencyLabel(capability.definition.providerDependency),
+        )
       : ""
   }`;
 }

@@ -1,6 +1,6 @@
 import type { WorkcellVisualBundle } from "./physics-model";
-import { loadVisual } from "./physics-asset-loader";
-import { disposePhysicsObject } from "./physics-model";
+import { loadVisual } from "../../scene/asset-loader";
+import { disposeObject } from "../../scene/dispose";
 import workcellVisualsUrl from "../../../../../../assets/bakery-mujoco/fr10-workcell/workcell-visuals.glb?url";
 import ur5eToolingUrl from "../../../../../../assets/bakery-robots/universal-robots-ur5e/tooling/tooling.glb?url";
 
@@ -27,6 +27,6 @@ export async function loadWorkcellVisuals(
 export function disposeWorkcellVisualBundle(
   bundle: WorkcellVisualBundle,
 ): void {
-  bundle.fixtures.traverse(disposePhysicsObject);
-  bundle.ur5eTooling?.traverse(disposePhysicsObject);
+  bundle.fixtures.traverse(disposeObject);
+  bundle.ur5eTooling?.traverse(disposeObject);
 }

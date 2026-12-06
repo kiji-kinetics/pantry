@@ -15,7 +15,7 @@ async function verifyLiveApplianceMoveBrowser(page) {
   const initialLayoutSetup = await page.evaluate(setupInitialCustomFloorPlan);
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await page.getByLabel("Financier trays").fill("1");
-  await page.getByLabel("Milk tea batches").fill("1");
+  await page.getByLabel("Milk tea (batches)").fill("1");
   const routingDefault = await selectValue(
     page.getByLabel("Station walk routing"),
   );

@@ -129,6 +129,18 @@ button:not(:where(.pantry-select-trigger)) {
 }
 
 /*
+ * A checkbox or a radio keeps its own width. Each Portal field has the height
+ * of a touch target, and a label as a grid or a column stretched the box to
+ * that height and to its own width: a 44px square. A width that is not
+ * `auto` stops the stretch. :where() zeroes the specificity, so a page that
+ * gives its box a size still wins.
+ */
+:where(input[type="checkbox"], input[type="radio"]) {
+  flex: none;
+  inline-size: fit-content;
+}
+
+/*
  * The button floor. Appearance used to be opt-in per ancestor, so any button
  * whose container had no rule fell back to OS chrome — a grey rectangle beside
  * a black pill doing the same job. This gives every button the quiet pill by
@@ -1034,6 +1046,7 @@ h2 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 10px;
   padding-inline: 4px;
   border-radius: 8px;
   color: var(--ink);
@@ -1043,10 +1056,11 @@ h2 {
   text-decoration: none;
 }
 
+/* The mark stands about as tall as the 15 px name beside it. */
 .portal-brand-mark {
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
   object-fit: contain;
 }
 

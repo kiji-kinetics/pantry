@@ -5,10 +5,15 @@ import type {
   OrderQueueEntry,
   SoldOutItem,
 } from "@kiji-kinetics/control-api";
-import { Button, ButtonLink, ProductThumb, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
+import { Button, ButtonLink, ProductThumb, Select, useLatestRead, useMutation } from "@kiji-kinetics/ui/index";
 import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CAFE_MESSAGES } from "../cafe-messages";
 import { KitchenScreen } from "./kitchen-screen";
-import { clockTime, orderTime } from "./order-times";
+import { LATE_AFTER, useLateAfter } from "./late-after";
+import { OrderTicket, ticketLabel } from "./order-ticket";
+import { clockTime, orderTime, type OrderTime } from "./order-times";
+import { ORDER_QUEUE_MESSAGES } from "./order-queue-messages";
 import { readSoldOutItems, writeSoldOut } from "./requests";
 import {
   moveRefusal,
@@ -18,9 +23,9 @@ import {
 import "./order-queue.css";
 
 /**
- * The staff order queue (Plan 40B phase 3): the shop's open pickups, as one
- * list for a tablet at the counter. With `?view=kitchen` the same orders show
- * as tickets on the whole screen (Plan 97).
+ * The staff order queue (Plan 40B phase 3, Plan 97): the shop's open pickups
+ * as tickets, the oldest first. With `?view=kitchen` the same tickets take the
+ * whole screen of a tablet, for the persons who make the orders.
  */
 export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): React.ReactNode {
   const { organisationId } = props;
@@ -35,51 +40,87 @@ export function OrderQueueRoute(props: Readonly<{ organisationId: string }>): Re
       close={() => void navigate(list.to, { state: list.state, replace: true })}
     />;
   }
-  const kitchen = pageLink(location, `${pathname}?view=kitchen`);
   return <div className="order-queue">
-    <ButtonLink to={kitchen.to} state={kitchen.state}>Kitchen screen</ButtonLink>
-    <OpenOrders queue={queue} />
+    <OpenOrders queue={queue} fullScreen={pageLink(location, `${pathname}?view=kitchen`)} />
     <SoldOutToday organisationId={organisationId} reads={queue.soldOut} />
   </div>;
 }
 
 /**
- * Each order shows its code and what to make, and has one main action.
+ * The orders to make and the ready orders as tickets, so that the person who
+ * hands an order over sees its items. A late ticket has the same mark as on
+ * the full screen, from the same choice.
  */
-function OpenOrders(props: Readonly<{ queue: OrderQueue }>): React.ReactNode {
+function OpenOrders(props: Readonly<{
+  queue: OrderQueue;
+  fullScreen: ReturnType<typeof pageLink>;
+}>): React.ReactNode {
   const { read, advance, now, lostSince } = props.queue;
-  if (read.kind === "loading") return <p className="order-queue-note">Reading the open orders…</p>;
-  if (read.kind === "failed")
-    return <p className="order-queue-note" role="alert">The open orders could not be read. This page tries again.</p>;
-  const preparing = read.value.filter((entry) => entry.stage === "preparing");
-  const ready = read.value.filter((entry) => entry.stage === "ready");
-  const row = (entry: OrderQueueEntry): React.ReactNode => {
-    const state = advance.state(entry.fulfillmentId);
-    return <OrderRow
-      key={entry.fulfillmentId}
-      entry={entry}
-      now={now}
-      busy={state.kind === "running"}
-      refusal={state.kind === "failed" ? moveRefusal(state.error) : null}
-      advance={(target, action) => advance.run(target.fulfillmentId, action).then(ignore)}
-    />;
-  };
+  const late = useLateAfter();
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
+  const entries = read.kind === "ready" ? read.value : [];
+  const preparing = entries.filter((entry) => entry.stage === "preparing");
+  const ready = entries.filter((entry) => entry.stage === "ready");
+  const move = (entry: OrderQueueEntry, action: OrderQueueAction): void =>
+    void advance.run(entry.fulfillmentId, action);
+  const lateItems = LATE_AFTER.map((value) => ({ value, label: messages.kitchen.minutes(value) }));
   return <>
     {lostSince === null
       ? null
-      : <p className="order-queue-refusal" role="alert">No connection since {clockTime(lostSince)}. New orders do not show here.</p>}
-    <section aria-label="To prepare">
-      <h2>To prepare <span>{preparing.length}</span></h2>
-      {preparing.length === 0
-        ? <p className="order-queue-note">No order waits.</p>
-        : <ul>{preparing.map(row)}</ul>}
+      : <p className="order-queue-refusal" role="alert">{messages.noConnectionSince(clockTime(lostSince))}</p>}
+    <section aria-label={messages.toPrepare}>
+      <div className="order-queue-bar">
+        <h2>{messages.toPrepare} {read.kind === "ready" ? <span>{preparing.length}</span> : null}</h2>
+        <span className="order-queue-late">
+          {messages.lateAfter}
+          <Select.Root
+            items={lateItems}
+            value={late.choice}
+            onValueChange={(value) => {
+              const choice = LATE_AFTER.find((item) => item === value);
+              if (choice !== undefined) late.choose(choice);
+            }}
+          >
+            <Select.Trigger variant="ghost" size="sm" aria-label={messages.kitchen.lateAfter}><Select.Value /></Select.Trigger>
+            <Select.Popup>
+              {lateItems.map((item) => <Select.Item key={item.value} value={item.value}>{item.label}</Select.Item>)}
+            </Select.Popup>
+          </Select.Root>
+        </span>
+        <ButtonLink to={props.fullScreen.to} state={props.fullScreen.state}>{messages.fullScreen}</ButtonLink>
+      </div>
+      {read.kind === "loading"
+        ? <p className="order-queue-note">{messages.readingOrders}</p>
+        : read.kind === "failed"
+          ? <p className="order-queue-note" role="alert">{messages.ordersUnreadPage}</p>
+          : preparing.length === 0
+            ? <p className="order-queue-note">{messages.noOrderWaits}</p>
+            : <ul className="order-queue-tickets" aria-label={messages.kitchen.toMakeList}>
+                {preparing.map((entry) => <PageTicket
+                  key={entry.fulfillmentId}
+                  entry={entry}
+                  time={orderTime(entry, now, late.ms)}
+                  state={advance.state(entry.fulfillmentId)}
+                  move={move}
+                />)}
+              </ul>}
     </section>
-    <section aria-label="Ready to collect">
-      <h2>Ready to collect <span>{ready.length}</span></h2>
+    {read.kind !== "ready" ? null : <section aria-label={messages.readyToCollect}>
+      <div className="order-queue-bar">
+        <h2>{messages.readyToCollect} <span>{ready.length}</span></h2>
+      </div>
       {ready.length === 0
-        ? <p className="order-queue-note">No order is ready.</p>
-        : <ul>{ready.map(row)}</ul>}
-    </section>
+        ? <p className="order-queue-note">{messages.noOrderReady}</p>
+        : <ul className="order-queue-tickets" data-stage="ready">
+            {ready.map((entry) => <PageTicket
+              key={entry.fulfillmentId}
+              entry={entry}
+              time={orderTime(entry, now, late.ms)}
+              state={advance.state(entry.fulfillmentId)}
+              move={move}
+            />)}
+          </ul>}
+    </section>}
   </>;
 }
 
@@ -92,6 +133,7 @@ function SoldOutToday(props: Readonly<{
   reads: OrderQueue["soldOut"];
 }>): React.ReactNode {
   const { organisationId } = props;
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
   const readItems = React.useCallback(
     (signal: AbortSignal) => readSoldOutItems(organisationId, signal),
     [organisationId],
@@ -106,9 +148,9 @@ function SoldOutToday(props: Readonly<{
   const failed = items?.find((item) => change.state(item.variantId).kind === "failed");
 
   if (items === null || items.length === 0) return null;
-  return <section aria-label="Sold out today" className="order-queue-sold-out">
-    <h2>Sold out today</h2>
-    <p className="order-queue-note">A mark ends at midnight.</p>
+  return <section aria-label={messages.soldOutToday} className="order-queue-sold-out">
+    <h2>{messages.soldOutToday}</h2>
+    <p className="order-queue-note">{messages.markEndsAtMidnight}</p>
     <ul>
       {items.map((item) => <li key={item.variantId} className="order-queue-sold-out-row" data-sold-out={item.soldOutUntil === null ? undefined : "true"}>
         <span className="order-queue-sold-out-name">
@@ -116,56 +158,51 @@ function SoldOutToday(props: Readonly<{
           {item.title}
         </span>
         <Button disabled={change.state(item.variantId).kind === "running"} onClick={() => void change.run(item.variantId, item)}>
-          {item.soldOutUntil === null ? "Mark sold out" : "Put back on sale"}
+          {item.soldOutUntil === null ? messages.markSoldOut : messages.backOnSale}
         </Button>
       </li>)}
     </ul>
-    {failed === undefined ? null : <p className="order-queue-refusal" role="alert">{failed.title} did not change. Try again.</p>}
+    {failed === undefined ? null : <p className="order-queue-refusal" role="alert">{messages.didNotChange(failed.title)}</p>}
   </section>;
 }
 
-function OrderRow(props: Readonly<{
+/**
+ * One order: where it came from, if it is started, and its moves. An order to
+ * make has Ready, and a ready order has Hand over.
+ */
+function PageTicket(props: Readonly<{
   entry: OrderQueueEntry;
-  now: number;
-  busy: boolean;
-  refusal: string | null;
-  advance: (entry: OrderQueueEntry, action: OrderQueueAction) => Promise<void>;
+  time: OrderTime;
+  state: ReturnType<OrderQueue["advance"]["state"]>;
+  move: (entry: OrderQueueEntry, action: OrderQueueAction) => void;
 }>): React.ReactNode {
-  const { entry } = props;
+  const { entry, state } = props;
+  const messages = useMessages(ORDER_QUEUE_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
+  const busy = state.kind === "running";
   const started = entry.preparation === "preparing" || entry.preparation === "completed";
-  const canStart = entry.stage === "preparing" && !started && entry.preparation !== "not_needed";
-  return <li className="order-queue-row" data-code={entry.code}>
-    <div className="order-queue-code">
-      <strong>{entry.code}</strong>
-      <span>{orderTime(entry, props.now, NEVER_LATE).label}</span>
-      <span>{entry.channel === "online" ? "QR order" : "Counter"}</span>
-    </div>
-    <ul className="order-queue-lines">
-      {entry.lines.map((line, index) => <li key={index}>
-        {line.image === null ? null : <ProductThumb title={line.title} imageUrl={line.image.url} />}
-        <b>{line.quantity} ×</b> {line.title}
-        {line.modifiers.length > 0 ? <small>{line.modifiers.join(", ")}</small> : null}
-      </li>)}
-    </ul>
+  const making = entry.stage === "preparing";
+  const canStart = making && !started && entry.preparation !== "not_needed";
+  return <OrderTicket
+    entry={entry}
+    time={props.time}
+    label={ticketLabel(messages.kitchen, props.time, false, entry.pickupChosen)}
+    thumb="cell"
+    meta={<>
+      {entry.channel === "online" ? messages.qrOrder : messages.counter}
+      {making && started ? <span className="order-queue-started">{messages.started}</span> : null}
+    </>}
+  >
+    {state.kind === "failed" ? <p className="order-queue-refusal" role="alert">{moveRefusal(state.error)}</p> : null}
     <div className="order-queue-actions">
-      {entry.stage === "ready"
-        ? <Button variant="primary" disabled={props.busy} onClick={() => void props.advance(entry, "hand_over")}>
-            {props.busy ? "Saving…" : "Hand over"}
+      {canStart ? <Button disabled={busy} onClick={() => props.move(entry, "start")}>{messages.start}</Button> : null}
+      {making
+        ? <Button variant="primary" disabled={busy} aria-label={messages.kitchen.readyCode(entry.code)} onClick={() => props.move(entry, "ready")}>
+            {busy ? cafe.saving : cafe.ready}
           </Button>
-        : <>
-            {canStart
-              ? <Button disabled={props.busy} onClick={() => void props.advance(entry, "start")}>Start</Button>
-              : started ? <span className="order-queue-started">Started</span> : null}
-            <Button variant="primary" disabled={props.busy} onClick={() => void props.advance(entry, "ready")}>
-              {props.busy ? "Saving…" : "Ready"}
-            </Button>
-          </>}
+        : <Button disabled={busy} aria-label={messages.kitchen.handOverCode(entry.code)} onClick={() => props.move(entry, "hand_over")}>
+            {busy ? cafe.saving : cafe.handOver}
+          </Button>}
     </div>
-    {props.refusal === null ? null : <p className="order-queue-refusal" role="alert">{props.refusal}</p>}
-  </li>;
+  </OrderTicket>;
 }
-
-/** The list marks no order as late: the kitchen screen does. */
-const NEVER_LATE = Number.POSITIVE_INFINITY;
-
-function ignore(): void {}

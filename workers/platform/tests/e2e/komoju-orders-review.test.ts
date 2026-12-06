@@ -17,14 +17,13 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { placeCafeOrder } from "./cafe-order-support";
 import {
   actionNonce,
-  approve,
   latePaidVoucher,
   openCapture,
   openKomojuShop,
   payKonbini,
   paymentOf,
 } from "./komoju-shop-support";
-import { MERCHANT, postControl } from "./pi-sdk-effect-support";
+import { approveAsOwner, MERCHANT, postControl } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID } from "./slack-journey-support";
 
 const BASE = `https://localhost/v1/control/organisations/${ORGANISATION_ID}/commerce`;
@@ -102,7 +101,7 @@ it(
     });
 
     // 5. The owner approves with a fresh sign-in, and the capture is resolved.
-    await approve(shop.owner, nonce, "review-resolve");
+    await approveAsOwner(shop.owner, nonce, "review-resolve");
     const executed = await postControl(
       shop.owner,
       `/${nonce}/execute`,
@@ -250,7 +249,7 @@ async function recordAndApprove(
   );
   expect(proposed.status, await proposed.clone().text()).toBe(200);
   const nonce = actionNonce(await proposed.json());
-  await approve(owner, nonce, `provider-refund-${name}`);
+  await approveAsOwner(owner, nonce, `provider-refund-${name}`);
   const executed = await postControl(
     owner,
     `/${nonce}/execute`,

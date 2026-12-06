@@ -118,7 +118,7 @@ export const chatIdentityViews = {
       this.state.page.kind === "ready" &&
       this.state.page.data.model.kind === "ready"
         ? this.state.page.data.model.agent
-        : "AI assistant";
+        : this.text.page.aiAssistant;
     const conversation =
       this.state.page.kind === "ready"
         ? this.state.page.data.conversation
@@ -135,8 +135,8 @@ export const chatIdentityViews = {
               className="dashboard-sidebar-toggle"
               aria-label={
                 this.state.threadsExpanded
-                  ? "Collapse threads"
-                  : "Expand threads"
+                  ? this.text.page.collapseThreads
+                  : this.text.page.expandThreads
               }
               aria-expanded={this.state.threadsExpanded}
               aria-controls="chat-threads-content"

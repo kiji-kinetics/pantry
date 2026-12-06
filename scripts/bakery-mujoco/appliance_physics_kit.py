@@ -10,10 +10,17 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
+
+from blender_paths import (
+    BLENDER_BIN,
+    DEFAULT_BLENDER_BIN,
+    blender_bin,
+    blender_command_hint,
+    run_blender,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
-BLENDER_BIN = Path("/Applications/Blender.app/Contents/MacOS/Blender")
 
 # Standardized semi-transparent RGBA palette for collision geoms (group 3) and sites (group 4).
 COL_BASE_RGBA = "0.20 0.75 0.35 0.45"
@@ -36,9 +43,83 @@ def z_rot_quat(angle_rad: float) -> tuple[float, float, float, float]:
     return (math.cos(angle_rad / 2.0), 0.0, 0.0, math.sin(angle_rad / 2.0))
 
 
-def write_xml(path: Path, element: ET.Element) -> None:
+def write_xml(
+    path: Path,
+    element: ET.Element,
+    *,
+    comment: str | None = None,
+    xml_declaration: bool = False,
+) -> None:
+    if comment is not None:
+        element.insert(0, ET.Comment(comment))
     ET.indent(element, space="  ")
-    path.write_text(ET.tostring(element, encoding="unicode") + "\n")
+    if xml_declaration:
+        ET.ElementTree(element).write(path, encoding="utf-8", xml_declaration=True)
+    else:
+        path.write_text(ET.tostring(element, encoding="unicode") + "\n")
+
+
+def compute_geom_volume(
+    geom_type: str,
+    size: Sequence[float],
+    fromto: Sequence[float] | None = None,
+) -> float:
+    """Return analytic volume (m^3) of a MuJoCo primitive geom for density-based mass/inertia."""
+    if geom_type == "box":
+        if len(size) < 3:
+            raise ValueError(f"box geom requires 3 half-sizes, got {size}")
+        return 8.0 * float(size[0]) * float(size[1]) * float(size[2])
+    if geom_type == "cylinder":
+        if fromto is not None and len(fromto) == 6:
+            r = float(size[0])
+            hl = 0.5 * math.dist(fromto[:3], fromto[3:])
+            return math.pi * r * r * (2.0 * hl)
+        if len(size) < 2:
+            raise ValueError(f"cylinder geom requires (radius, half_length), got {size}")
+        r, hl = float(size[0]), float(size[1])
+        return math.pi * r * r * (2.0 * hl)
+    if geom_type == "capsule":
+        if fromto is not None and len(fromto) == 6:
+            r = float(size[0])
+            hl = 0.5 * math.dist(fromto[:3], fromto[3:])
+            return math.pi * r * r * (2.0 * hl) + (4.0 / 3.0) * math.pi * r * r * r
+        if len(size) < 2:
+            raise ValueError(f"capsule geom requires (radius, half_length), got {size}")
+        r, hl = float(size[0]), float(size[1])
+        return math.pi * r * r * (2.0 * hl) + (4.0 / 3.0) * math.pi * r * r * r
+    if geom_type == "sphere":
+        if len(size) < 1:
+            raise ValueError(f"sphere geom requires radius, got {size}")
+        r = float(size[0])
+        return (4.0 / 3.0) * math.pi * r * r * r
+    if geom_type == "ellipsoid":
+        if len(size) < 3:
+            raise ValueError(f"ellipsoid geom requires 3 radii, got {size}")
+        return (4.0 / 3.0) * math.pi * float(size[0]) * float(size[1]) * float(size[2])
+    raise ValueError(f"Unsupported geom type for analytic volume: {geom_type}")
+
+
+def compute_uniform_density(
+    target_mass_kg: float,
+    geoms: Sequence[Mapping[str, object]],
+) -> float:
+    """Compute uniform density (kg/m^3) so MuJoCo derives body mass and inertia from collision geoms."""
+    if target_mass_kg <= 0.0:
+        raise ValueError(f"target_mass_kg must be positive, got {target_mass_kg}")
+    total_volume = 0.0
+    for geom in geoms:
+        gtype = str(geom.get("type", "sphere"))
+        if gtype in {"plane", "mesh", "hfield", "sdf"}:
+            continue
+        size = geom.get("size")
+        if not isinstance(size, Sequence):
+            continue
+        raw_fromto = geom.get("fromto")
+        fromto = [float(v) for v in raw_fromto] if isinstance(raw_fromto, Sequence) and not isinstance(raw_fromto, str) else None
+        total_volume += compute_geom_volume(gtype, [float(v) for v in size], fromto=fromto)
+    if total_volume <= 0.0:
+        raise ValueError("Cannot derive uniform density without positive-volume primitive geoms")
+    return float(target_mass_kg) / total_volume
 
 
 def add_standard_defaults(
@@ -83,6 +164,8 @@ def prepare_blender_assembly(
     clear_all_animations: bool = True,
     default_roughness: float = 0.30,
     clean_stale_meshes: bool = True,
+    remove_objects: Sequence[str] = (),
+    pre_export_hook: Callable[[list, dict], None] | None = None,
 ):
     """Open a .blend asset, reparent meshes to named articulated bodies, and export visual OBJ+XML."""
     import bpy
@@ -90,13 +173,17 @@ def prepare_blender_assembly(
     script_dir = str(Path(__file__).resolve().parent)
     if script_dir not in sys.path:
         sys.path.insert(0, script_dir)
-    from build_oven_visuals import export_visual_meshes
+    from blender_mesh_export import export_visual_meshes
 
     bpy.ops.wm.open_mainfile(filepath=str(source_blend))
     bpy.context.scene.frame_set(1)
     if clear_all_animations:
         for obj in list(bpy.data.objects):
             obj.animation_data_clear()
+    for remove_name in remove_objects:
+        obj = bpy.data.objects.get(remove_name)
+        if obj is not None:
+            bpy.data.objects.remove(obj, do_unlink=True)
     bpy.context.view_layer.update()
 
     parts = [bpy.data.objects[name] for name in names]
@@ -169,6 +256,8 @@ def prepare_blender_assembly(
                 else 0.0
             )
 
+    if pre_export_hook is not None:
+        pre_export_hook(parts, poses)
     mesh_dir = assets_dir / "meshes"
     if clean_stale_meshes and mesh_dir.is_dir():
         for stale_obj in mesh_dir.glob("*.obj"):

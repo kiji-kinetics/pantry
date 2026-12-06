@@ -2,7 +2,7 @@ import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import type { ProductionWorkcell } from "./production-workcells.ts";
 import { assertNever } from "@kiji-kinetics/std";
-import { along, station, stationLabel, type Point } from "./schedule-layout.ts";
+import { stationLabel } from "./schedule-layout.ts";
 import type {
   BakeryTask,
   Batch,
@@ -290,52 +290,6 @@ export function doorAt(
     );
   }
   return open;
-}
-
-export function workerAt(
-  run: Run,
-  resource: HumanResource,
-  time: number,
-  reduced: boolean,
-): Point {
-  let point: Point = resource.start;
-  for (const task of run.intervals) {
-    if (
-      task.kind === "wait" ||
-      !task.attended ||
-      task.executor !== resource.id ||
-      task.start > time
-    ) {
-      continue;
-    }
-    if (task.end <= time) {
-      point = station(task.station, run.layout).handoff;
-      continue;
-    }
-    if (reduced) {
-      return task.kind === "transfer" && time < task.pickup
-        ? station(task.from, run.layout).handoff
-        : station(task.station, run.layout).handoff;
-    }
-    if (task.kind === "transfer") {
-      return time < task.pickup
-        ? along(
-            task.emptyRoute,
-            (time - task.start) / Math.max(1, task.pickupStart - task.start),
-          )
-        : along(
-            task.route,
-            (time - task.pickup) / Math.max(1, task.loadedEnd - task.pickup),
-          );
-    }
-    return time < task.arrival
-      ? along(
-          task.emptyRoute,
-          (time - task.start) / (task.arrival - task.start),
-        )
-      : station(task.station, run.layout).handoff;
-  }
-  return point;
 }
 
 export function metrics(run: Run): {

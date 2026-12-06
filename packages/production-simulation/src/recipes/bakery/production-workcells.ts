@@ -30,7 +30,9 @@ import {
 import {
   reserveWorkcell,
   settleWorkcell,
-  type ActiveAttempt,
+  type CompletedAttempt,
+  type HeldAttempt,
+  type WaitingAttempt,
 } from "./workcell-attempt.ts";
 import {
   compileWorkcellInput,
@@ -135,13 +137,25 @@ type OperationIdentity = Readonly<{
   earliestStartSeconds: number;
   material: ProductionMaterialBinding;
 }>;
-// A bound operation owns the continuation state its completed result produced.
+// A bound operation waits for its evidence. A completed one owns the
+// continuation state that its result produced. A held one needs recovery. A
+// loading-only attempt never becomes a production workcell.
+type WorkcellState =
+  | Readonly<{ state: "bound"; attempt: WaitingAttempt; handoff: null }>
+  | Readonly<{
+      state: "completed";
+      attempt: CompletedAttempt;
+      handoff: NativeContinuation | null;
+    }>
+  | Readonly<{ state: "held"; attempt: HeldAttempt; handoff: null }>;
 export type ProductionWorkcell = OperationIdentity &
-  Readonly<{
-    start: ProductionStart;
-    attempt: ActiveAttempt;
-    handoff: NativeContinuation | null;
-  }>;
+  Readonly<{ start: ProductionStart }> &
+  WorkcellState;
+// An operation whose result the run has: it runs as a native task.
+export type SettledProductionWorkcell = Exclude<
+  ProductionWorkcell,
+  Readonly<{ state: "bound" }>
+>;
 // A planned successor has no request until its predecessor's state is accepted.
 export type PlannedProductionWorkcell = OperationIdentity &
   Readonly<{
@@ -318,6 +332,7 @@ export async function compileProductionWorkcells(
           assignment.input.bindings,
         ),
         start: RESET,
+        state: "bound",
         attempt: reserved.attempt,
         handoff: null,
       }),
@@ -357,7 +372,14 @@ export async function compileProductionWorkcells(
     if (input.kind === "invalid") return rejected(input.message);
     const reserved = reserveWorkcell({ kind: "empty" }, input.input);
     if (reserved.kind === "rejected") return reserved;
-    bound.push(Object.freeze({ ...operation, attempt: reserved.attempt }));
+    bound.push(
+      Object.freeze({
+        ...operation,
+        state: "bound" as const,
+        attempt: reserved.attempt,
+        handoff: null,
+      }),
+    );
   }
   const fingerprint = await productionRunFingerprint(
     settings,
@@ -474,6 +496,7 @@ export async function compileRehearsalWorkcells(
         earliestStartSeconds: tray.earliestStartSeconds,
         material,
         start: RESET,
+        state: "bound",
         attempt: reserved.attempt,
         handoff: null,
       }),
@@ -550,6 +573,22 @@ export async function compileRehearsalWorkcells(
 }
 
 // The skills that may follow a prepared first skill, in order.
+/**
+ * The seconds of the predecessor recording before this operation starts: 0
+ * for a reset or a restaged start.
+ */
+export function continuationPrefix(operation: ProductionWorkcell): number {
+  switch (operation.start.kind) {
+    case "reset":
+    case "restaged":
+      return 0;
+    case "continuation":
+      return physicsDuration(operation.start.handoff.predecessor);
+    case "continued":
+      return operation.start.prefixSeconds;
+  }
+}
+
 export function successorSkills(
   input: WorkcellInput,
 ): readonly ContinuationSkill["kind"][] {
@@ -703,26 +742,39 @@ export function acceptProductionRecording(
     );
   const settled = settleWorkcell(operation.attempt, recording);
   if (settled.kind === "rejected") return settled;
+  // A loading-only result is input that a production run cannot hold.
   if (settled.attempt.kind === "awaiting-return")
     return rejected(
       "Accept the complete loading and unloading cycle for this operation.",
     );
-  if (
-    handoff !== null &&
-    (settled.attempt.kind !== "completed" ||
-      JSON.stringify(handoff.predecessor) !== JSON.stringify(recording))
-  )
+  const state = settledState(settled.attempt, handoff, recording);
+  if (state === null)
     return rejected(
       "Continuation state must come from this operation's completed result.",
     );
   const operations: ProductionWorkcell[] = [];
   for (const current of plan.operations)
     operations.push(
-      current === operation
-        ? Object.freeze({ ...current, attempt: settled.attempt, handoff })
-        : current,
+      current === operation ? Object.freeze({ ...current, ...state }) : current,
     );
   return { kind: "ready", plan: planWith(plan, operations, plan.planned) };
+}
+
+// The state of a settled operation. A handoff comes only from the operation's
+// own completed result.
+function settledState(
+  attempt: CompletedAttempt | HeldAttempt,
+  handoff: NativeContinuation | null,
+  recording: PhysicsReplay,
+): WorkcellState | null {
+  if (attempt.kind === "recovery-required")
+    return handoff === null ? { state: "held", attempt, handoff } : null;
+  if (
+    handoff !== null &&
+    JSON.stringify(handoff.predecessor) !== JSON.stringify(recording)
+  )
+    return null;
+  return { state: "completed", attempt, handoff };
 }
 
 // Binding follows acceptance: the successor's request derives from the exact
@@ -815,30 +867,13 @@ async function bindSuccessor(
     );
     const reserved = reserveWorkcell({ kind: "empty" }, input);
     if (reserved.kind === "rejected") return reserved;
-    const bound = Object.freeze<ProductionWorkcell>({
-      id: planned.id,
-      batchId: planned.batchId,
-      tray: planned.tray,
-      step: planned.step,
-      workerId: planned.workerId,
-      dependsOn: planned.dependsOn,
-      earliestStartSeconds: planned.earliestStartSeconds,
-      material: planned.material,
-      start: Object.freeze(start),
-      attempt: reserved.attempt,
-      handoff: null,
-    });
-    const operations = [...plan.operations, bound].sort(compareOperation);
-    const remaining = plan.planned.filter(isOtherOperation.bind(null, planned));
-    return {
-      kind: "ready",
-      plan: planWith(
-        plan,
-        operations,
-        remaining,
-        await runFingerprint(plan, operations, remaining),
-      ),
-    };
+    return await bindPlanned(
+      plan,
+      planned,
+      start,
+      planned.material,
+      reserved.attempt,
+    );
   } catch (error) {
     return rejected(
       error instanceof Error
@@ -846,6 +881,41 @@ async function bindSuccessor(
         : "Unable to prepare continuation.",
     );
   }
+}
+
+// A planned successor becomes a bound operation that waits for its evidence.
+async function bindPlanned(
+  plan: ProductionWorkcells,
+  planned: PlannedProductionWorkcell,
+  start: ProductionStart,
+  material: ProductionMaterialBinding,
+  attempt: WaitingAttempt,
+): Promise<ProductionWorkcellsResult> {
+  const bound = Object.freeze<ProductionWorkcell>({
+    id: planned.id,
+    batchId: planned.batchId,
+    tray: planned.tray,
+    step: planned.step,
+    workerId: planned.workerId,
+    dependsOn: planned.dependsOn,
+    earliestStartSeconds: planned.earliestStartSeconds,
+    material,
+    start: Object.freeze(start),
+    state: "bound",
+    attempt,
+    handoff: null,
+  });
+  const operations = [...plan.operations, bound].sort(compareOperation);
+  const remaining = plan.planned.filter(isOtherOperation.bind(null, planned));
+  return {
+    kind: "ready",
+    plan: planWith(
+      plan,
+      operations,
+      remaining,
+      await runFingerprint(plan, operations, remaining),
+    ),
+  };
 }
 
 function retainsPredecessor(
@@ -925,7 +995,12 @@ export async function replaceProductionRequest(
   for (const current of plan.operations)
     operations.push(
       current === operation
-        ? Object.freeze({ ...current, attempt: reserved.attempt })
+        ? Object.freeze({
+            ...current,
+            state: "bound" as const,
+            attempt: reserved.attempt,
+            handoff: null,
+          })
         : current,
     );
   return {
@@ -1285,6 +1360,7 @@ export async function parseProductionWorkcells(
           assignment.input.bindings,
         ),
         start: RESET,
+        state: "bound",
         attempt: reserved.attempt,
         handoff: null,
       });
@@ -1675,6 +1751,7 @@ export async function resetProductionWorkcells(
   const operations = plan.operations.map((operation) =>
     Object.freeze<ProductionWorkcell>({
       ...operation,
+      state: "bound",
       attempt: pendingAttempt(operation.attempt.input),
       handoff: null,
     }),
@@ -2150,7 +2227,7 @@ function expandRecording(
   if (parsed.kind === "rejected") throw new Error(parsed.message);
   return parsed.recording;
 }
-function pendingAttempt(input: WorkcellInput): ActiveAttempt {
+function pendingAttempt(input: WorkcellInput): WaitingAttempt {
   const reserved = reserveWorkcell({ kind: "empty" }, input);
   if (reserved.kind === "rejected") throw new Error(reserved.message);
   return reserved.attempt;
@@ -2184,38 +2261,21 @@ async function bindHumanSuccessor(
     const prepared = await humanCellTransferInput(predecessor.attempt);
     const reserved = reserveWorkcell({ kind: "empty" }, prepared.input);
     if (reserved.kind === "rejected") return reserved;
-    const bound = Object.freeze<ProductionWorkcell>({
-      id: planned.id,
-      batchId: planned.batchId,
-      tray: planned.tray,
-      step: planned.step,
-      workerId: planned.workerId,
-      dependsOn: planned.dependsOn,
-      earliestStartSeconds: planned.earliestStartSeconds,
-      material: productionMaterialBinding(
-        planned.batchId,
-        planned.tray,
-        prepared.input.bindings,
-      ),
-      start: {
+    return await bindPlanned(
+      plan,
+      planned,
+      {
         kind: "restaged",
         predecessorId: predecessor.id,
         digest: prepared.digest,
       },
-      attempt: reserved.attempt,
-      handoff: null,
-    });
-    const operations = [...plan.operations, bound].sort(compareOperation);
-    const remaining = plan.planned.filter(isOtherOperation.bind(null, planned));
-    return {
-      kind: "ready",
-      plan: planWith(
-        plan,
-        operations,
-        remaining,
-        await runFingerprint(plan, operations, remaining),
+      productionMaterialBinding(
+        planned.batchId,
+        planned.tray,
+        prepared.input.bindings,
       ),
-    };
+      reserved.attempt,
+    );
   } catch (error) {
     return rejected(
       error instanceof Error

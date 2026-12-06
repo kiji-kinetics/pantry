@@ -12,18 +12,12 @@ import {
 } from "../admission/order-queue";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeMerchantRead,
   resolveMerchantControlContext,
 } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@kiji-kinetics/control/worker/http";
-import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+import { organisationMutation } from "@kiji-kinetics/control/worker/organisation-mutation";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /** The staff order queue on the page (Plan 40B phase 3). */
@@ -128,70 +122,43 @@ async function advanceOrder(
   route: Variant<OrderQueueControlRoute, "orderQueueAdvance">,
 ): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "operator",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok || !isOrderQueueAction(body.value.action))
-    return controlError("order_queue_request_invalid", 422);
-  const action = body.value.action;
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/order-queue/${route.fulfillmentIdRaw}/advance`,
-    operation: `order_queue.${action}`,
+  return organisationMutation(request, env, {
+    organisationIdRaw: route.organisationIdRaw,
+    role: "operator",
+    open: resolveMerchantControlContext,
+    invalid: "order_queue_request_invalid",
+    parse: ({ action }) => (isOrderQueueAction(action) ? action : null),
+    operation: (action) => `order_queue.${action}`,
+    change: async (context, action, idempotencyKey) => {
+      const moved = await advanceOrderQueueEntry(
+        context,
+        route.fulfillmentIdRaw,
+        action,
+        idempotencyKey,
+      );
+      if (moved.ok) return { body: { ok: true, action } };
+      switch (moved.code) {
+        case "commerce_unavailable":
+          return { response: controlError(moved.code, 503) };
+        case "order_queue_refused":
+          return {
+            response: controlJson(
+              {
+                ok: false,
+                error: moved.code,
+                step: moved.step,
+                detail: moved.detail,
+                field: moved.field,
+              },
+              409,
+            ),
+          };
+        default:
+          return { response: controlError(moved.code, 409) };
+      }
+    },
+    // The pickup board and the other pages show the move now; Commerce's
+    // event follows.
+    after: (organisationId) => signalShopScreens(env, organisationId, "orders"),
   });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const moved = await advanceOrderQueueEntry(
-    context,
-    route.fulfillmentIdRaw,
-    action,
-    boundary.idempotencyKey,
-  );
-  if (!moved.ok) {
-    switch (moved.code) {
-      case "commerce_unavailable":
-        return controlError(moved.code, 503);
-      case "order_queue_refused":
-        return controlJson(
-          {
-            ok: false,
-            error: moved.code,
-            step: moved.step,
-            detail: moved.detail,
-            field: moved.field,
-          },
-          409,
-        );
-      default:
-        return controlError(moved.code, 409);
-    }
-  }
-  const responseBody = { ok: true, action };
-  const receipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now: Date.now(),
-  });
-  if (!receipt.ok) return controlError(receipt.error.code, 409);
-  // The pickup board and the other pages show the move now; Commerce's event
-  // follows.
-  await signalShopScreens(env, authorized.organisationId, "orders");
-  return controlJson(responseBody);
 }

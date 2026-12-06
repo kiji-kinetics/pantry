@@ -1,9 +1,26 @@
-import type {
-  CostUnit,
-  CostsSheetSaved,
+import {
+  parseKitchenScenarioListResponse,
+  type CostUnit,
+  type CostsSheetSaved,
+  type KitchenScenarioListResponse,
+  type SimulationCostProjection,
 } from "@kiji-kinetics/kitchen-control-api";
-import type { ControlMutationIntent } from "@kiji-kinetics/control/portal/control-client";
+import {
+  controlRead,
+  type ControlMutationIntent,
+} from "@kiji-kinetics/control/portal/control-client";
+import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { isRecord } from "@kiji-kinetics/std";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
+
+/*
+ * The calls and the notices of Costs & margins. A notice is in the Portal's
+ * language when the person acts.
+ */
+function text(): CostsText {
+  return COSTS_MESSAGES[portalLanguage()];
+}
 
 export type CostsMutation = (
   path: string,
@@ -16,9 +33,7 @@ export function costsPath(organisationId: string): string {
 }
 
 export function costsError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Costs and margins are unavailable. Try again.";
+  return error instanceof Error ? error.message : text().saved.unavailable;
 }
 
 /** The notice of a sheet save that saved some records before a refusal. */
@@ -26,14 +41,20 @@ export function partlySavedNotice(
   saved: CostsSheetSaved,
   reason: string,
 ): string {
+  const words = text().saved;
   const parts: string[] = [];
   const prices = saved.offerIds.length;
   const packs = saved.inventoryItemIds.length;
-  if (prices > 0) parts.push(`${prices} ${prices === 1 ? "price" : "prices"}`);
-  if (packs > 0) {
-    parts.push(`${packs} supplier ${packs === 1 ? "pack" : "packs"}`);
-  }
-  return `Saved ${parts.join(" and ")}. The other changes did not save: ${reason} Save again to send them.`;
+  if (prices > 0) parts.push(words.prices(prices));
+  if (packs > 0) parts.push(words.packs(packs));
+  return words.partly(parts, reason);
+}
+
+/** A product type as a name: "baked_goods" reads "Baked goods". */
+export function sectionName(section: string, words: CostsText): string {
+  if (section.length === 0) return words.general;
+  const spaced = section.replace(/_/gu, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 export function formatCostQuantity(amount: number, unit: CostUnit): string {
@@ -41,14 +62,7 @@ export function formatCostQuantity(amount: number, unit: CostUnit): string {
     Math.abs(amount) >= 100
       ? Math.round(amount * 10) / 10
       : Math.round(amount * 100) / 100;
-  const label: Record<CostUnit, string> = {
-    each: "ea",
-    gram: "g",
-    kilogram: "kg",
-    milliliter: "ml",
-    liter: "L",
-  };
-  return `${rounded.toLocaleString()} ${label[unit]}`;
+  return `${rounded.toLocaleString(portalLocale())} ${text().unitShort[unit]}`;
 }
 
 export function compatibleUnitsForBase(baseUnit: CostUnit): readonly CostUnit[] {
@@ -88,30 +102,27 @@ export async function runCostsGoogleSheetsAction(
     kind: "prepared",
     idempotencyKey: crypto.randomUUID(),
   });
+  const notice = text().sheets.notice;
   switch (request.kind) {
     case "google_sheets_create":
-      return "Created and linked a Google Sheet with live formulas.";
+      return notice.created;
     case "google_sheets_link":
-      return request.pushNow
-        ? "Linked the Google Sheet and pushed the saved model."
-        : "Linked the Google Sheet.";
+      return request.pushNow ? notice.linkedPushed : notice.linked;
     case "google_sheets_push":
-      return "Pushed Costs & margins to the Google Sheet.";
+      return notice.pushed;
     case "google_sheets_pull": {
       const count =
         isRecord(result) && typeof result.changedCount === "number"
           ? result.changedCount
           : 0;
-      return count > 0
-        ? `Pulled ${count} ${count === 1 ? "change" : "changes"} from the Google Sheet into the draft. Check them, then click Save changes.`
-        : "The Google Sheet matches the saved model.";
+      return count > 0 ? notice.pulled(count) : notice.matches;
     }
     case "google_sheets_settings":
       return "unlink" in request
-        ? "Unlinked the Google Sheet. The file stays in Google Drive."
+        ? notice.unlinked
         : request.autoPushOnSave
-          ? "Save changes now pushes to the Google Sheet."
-          : "Save changes no longer pushes to the Google Sheet.";
+          ? notice.autoOn
+          : notice.autoOff;
   }
 }
 
@@ -120,8 +131,9 @@ export function savedNotice(savedSummary: string, result: unknown): {
   notice: string;
   isError: boolean;
 } {
+  const words = text().saved;
   if (isRecord(result) && result.googleSheetPushed === true) {
-    return { notice: `${savedSummary} Pushed to the Google Sheet.`, isError: false };
+    return { notice: words.pushed(savedSummary), isError: false };
   }
   if (
     isRecord(result) &&
@@ -129,9 +141,40 @@ export function savedNotice(savedSummary: string, result: unknown): {
     result.googleSheetSyncError.length > 0
   ) {
     return {
-      notice: `${savedSummary} The Google Sheet push failed: ${result.googleSheetSyncError}`,
+      notice: words.pushFailed(savedSummary, result.googleSheetSyncError),
       isError: true,
     };
   }
   return { notice: savedSummary, isError: false };
+}
+
+/** Plan 107 Phase 2: list saved Kitchen scenarios for the Simulated Costs overlay. */
+export async function readSimulatedScenarios(
+  organisationId: string,
+  signal?: AbortSignal,
+): Promise<KitchenScenarioListResponse | null> {
+  const raw = await controlRead(
+    controlPath(organisationId, "kitchen/scenarios"),
+    signal,
+  );
+  return parseKitchenScenarioListResponse(raw);
+}
+
+/** Plan 107 Phase 2: fetch the Simulated Costs & margins projection of one scenario. */
+export async function readScenarioCostsProjection(
+  organisationId: string,
+  scenarioId: string,
+  signal?: AbortSignal,
+): Promise<SimulationCostProjection | null> {
+  const raw = await controlRead(
+    controlPath(
+      organisationId,
+      `kitchen/scenarios/${encodeURIComponent(scenarioId)}/costs-projection`,
+    ),
+    signal,
+  );
+  if (isRecord(raw) && raw.ok === true && isRecord(raw.projection)) {
+    return raw.projection as SimulationCostProjection;
+  }
+  return null;
 }

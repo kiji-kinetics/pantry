@@ -4,7 +4,9 @@ import type {
   AccessControlOption,
   AccessRouteTransport,
 } from "@kiji-kinetics/control-api/portal/access-models";
-import { navigationGroupTitle } from "@kiji-kinetics/ui/route";
+import { workspaceAreaLabel } from "@kiji-kinetics/ui/page-names";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { accessMessages, type AccessMessages } from "./access-messages";
 import { CaseSelect } from "./case-select";
 import "./case-screen-observations.css";
 
@@ -67,25 +69,23 @@ export class CaseScreenObservations extends React.Component<Props, State> {
         this.setState({
           kind: "failed",
           caseRef,
-          message:
-            "The pages on screen are unavailable. Refresh and try again.",
+          message: accessMessages().onScreen.unavailable,
         });
     }
   }
 
   render(): React.ReactNode {
     const state = this.state;
+    // The page around it re-renders on a change of language.
+    const messages = accessMessages().onScreen;
     return (
       <section
         className="portal-band access35-related-cases"
         id="on-screen"
         aria-labelledby="on-screen-title"
       >
-        <h2 id="on-screen-title">On screen</h2>
-        <p>
-          The pages that the agent of a Case got from a screen. Page values are
-          not shown.
-        </p>
+        <h2 id="on-screen-title">{messages.title}</h2>
+        <p>{messages.intro}</p>
         <div className="access35-related-controls">
           <CaseSelect
             id="on-screen-selection"
@@ -95,32 +95,36 @@ export class CaseScreenObservations extends React.Component<Props, State> {
             disabled={state.kind === "loading"}
           />
         </div>
-        {renderState(state)}
+        {renderState(messages, state)}
       </section>
     );
   }
 }
 
-function renderState(state: State): React.ReactNode {
+function renderState(
+  messages: AccessMessages["onScreen"],
+  state: State,
+): React.ReactNode {
   switch (state.kind) {
     case "idle":
       return null;
     case "loading":
-      return <p role="status">Loading the pages on screen…</p>;
+      return <p role="status">{messages.loading}</p>;
     case "failed":
       return <p role="alert">{state.message}</p>;
     case "ready":
       return state.observations.length === 0 ? (
-        <p>No message of this Case carried a page that you may see.</p>
+        <p>{messages.none}</p>
       ) : (
-        <ul className="access-on-screen-list" aria-label="Pages on screen">
-          {state.observations.map(renderObservation)}
+        <ul className="access-on-screen-list" aria-label={messages.list}>
+          {state.observations.map(renderObservation.bind(null, messages))}
         </ul>
       );
   }
 }
 
 function renderObservation(
+  messages: AccessMessages["onScreen"],
   observation: CaseScreenObservationView,
   index: number,
 ): React.ReactNode {
@@ -132,18 +136,19 @@ function renderObservation(
     <li key={`${observation.sentAt}:${index}`}>
       <span className="access-on-screen-page">{page}</span>
       <span className="access-on-screen-meta">
-        {navigationGroupTitle(observation.area)} · on screen ·{" "}
+        {workspaceAreaLabel(observation.area, portalLanguage())} ·{" "}
+        {messages.onScreen} ·{" "}
         <time dateTime={new Date(observation.capturedAt).toISOString()}>
-          {new Date(observation.capturedAt).toLocaleString()}
+          {new Date(observation.capturedAt).toLocaleString(portalLocale())}
         </time>
       </span>
       <span className="access-on-screen-sources">
         {observation.sources.length === 0
-          ? "No records named"
+          ? messages.noRecords
           : observation.sources
               .map(
                 (source) =>
-                  `${source.kind} ${source.id}${source.revision === null ? " (unsaved)" : ` · revision ${source.revision}`}`,
+                  `${source.kind} ${source.id}${source.revision === null ? messages.unsaved : messages.revision(source.revision)}`,
               )
               .join("; ")}
       </span>

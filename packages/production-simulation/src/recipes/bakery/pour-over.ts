@@ -3,9 +3,9 @@ import * as d from "../../document-values.ts";
 import { authoredId } from "../../identity.ts";
 import type {
   GrinderModel,
-  NativeCell,
   PourOverStation,
-} from "../../native/cell-adapter.ts";
+} from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { NativeCell } from "../../native/cell-adapter.ts";
 import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,
@@ -17,11 +17,24 @@ import {
   ZERO_DURATION,
   ZERO_TIME,
   durationFromSeconds,
-  modelTimestep,
   timeFromSeconds,
 } from "../../time.ts";
 import type { ApplianceTaskRow } from "./appliance-execution.ts";
-import { claim, count, input as lotInput, mass, pool } from "./tea-process.ts";
+import {
+  singleStationWorkflow,
+  stationCellDefinition,
+} from "./station-recipe.ts";
+import {
+  capacityResource as resource,
+  claim,
+  count,
+  input as lotInput,
+  mass,
+  massProduct as product,
+  materialStorage,
+  openingStock as stock,
+  pool,
+} from "./scenario-builder.ts";
 
 /**
  * The Blue Bottle combination: the Japanese guide's 27 g blend dose with the
@@ -162,68 +175,30 @@ export async function compilePourOver(
       stock("ground-coffee", COFFEE_MG, "coffee-bed"),
     ],
     carriers: [],
-    cells: [
-      {
-        id: cell.cellId,
-        modelHash: cell.modelHash,
-        controllerSourceHash: cell.controllerSourceHash,
-        timestepMicroseconds: d.value(modelTimestep(0.002)),
-        carrierSlots: 0,
-        holdModel: null,
-      },
-    ],
+    cells: [stationCellDefinition(cell)],
     workflows: [
-      {
-        id: workflow,
+      singleStationWorkflow({
+        workflow,
         revision: digest,
-        demand: "order",
-        tasks: [
-          {
-            key: authoredId("task-key", "brew-pour-over"),
-            priority: 0,
-            releaseAfter: ZERO_DURATION,
-            prerequisites: [],
-            claims: [
-              "pour-over-arm",
-              "pour-over-station",
-              "gooseneck-kettle",
-            ].map(claim),
-            executor: {
-              kind: "native",
-              operation: {
-                cell: cell.cellId,
-                skill: authoredId("skill", "pour-over-brew"),
-                parameters: cell.modelHash,
-              },
-            },
-            inputs: [
-              pool("hot-water", waterMg),
-              pool("ground-coffee", COFFEE_MG),
-            ],
-            outputs: [
-              measuredLot(
-                "beverage",
-                "brewed-coffee",
-                "receiving-vessel",
-                waterMg,
-                "brewed-coffee",
-              ),
-              measuredLot(
-                "spent-bed",
-                "spent-coffee-bed",
-                "dripper",
-                total,
-                null,
-              ),
-              measuredLot("kettle-water", "hot-water", "kettle", waterMg, null),
-              measuredExit("spill", "spilled-water", waterMg),
-              measuredExit("evaporation", "evaporated-water", waterMg),
-            ],
-            releases: [],
-            carriers: [],
-          },
+        taskKey: "brew-pour-over",
+        claims: ["pour-over-arm", "pour-over-station", "gooseneck-kettle"],
+        cell,
+        skill: "pour-over-brew",
+        inputs: [pool("hot-water", waterMg), pool("ground-coffee", COFFEE_MG)],
+        outputs: [
+          measuredLot(
+            "beverage",
+            "brewed-coffee",
+            "receiving-vessel",
+            waterMg,
+            "brewed-coffee",
+          ),
+          measuredLot("spent-bed", "spent-coffee-bed", "dripper", total, null),
+          measuredLot("kettle-water", "hot-water", "kettle", waterMg, null),
+          measuredExit("spill", "spilled-water", waterMg),
+          measuredExit("evaporation", "evaporated-water", waterMg),
         ],
-      },
+      }),
     ],
     arrivals: [
       {
@@ -270,9 +245,6 @@ function measuredExit(
     destination: authoredId("destination", name),
   };
 }
-function product(name: string): CompiledScenario["products"][number] {
-  return { id: authoredId("product", name), unit: "milligram" };
-}
 function destination(
   id: string,
   name: string,
@@ -284,40 +256,12 @@ function destination(
     role,
   };
 }
-function resource(name: string): CompiledScenario["resources"][number] {
-  return {
-    kind: "capacity",
-    id: authoredId("resource", name),
-    capacity: 1,
-    configuration: null,
-  };
-}
 function storage(
   id: string,
   name: string,
   amount: number,
 ): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", id),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-function stock(
-  name: string,
-  amount: number,
-  at: string,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", at),
-  };
+  return materialStorage(id, amount, name);
 }
 
 type PourOverShiftInput = Readonly<{

@@ -4546,11 +4546,9 @@ CREATE UNIQUE INDEX device_alert_one_open
   WHERE closed_at IS NULL;
 CREATE INDEX device_alert_undelivered
   ON device_alert (organisation_id, notice_delivered_at, update_delivered_at);
+-- The shop hours of an offline alert are the rows of shop_hours (Plan 102).
 CREATE TABLE device_alert_setting (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
-  time_zone TEXT NOT NULL,
-  opens_at_minute INTEGER NOT NULL CHECK (opens_at_minute BETWEEN 0 AND 1439),
-  closes_at_minute INTEGER NOT NULL CHECK (closes_at_minute BETWEEN 0 AND 1439),
   offline_delay_minutes INTEGER NOT NULL CHECK (offline_delay_minutes BETWEEN 1 AND 120),
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0)
 );
@@ -4713,19 +4711,153 @@ CREATE INDEX idx_bakery_lot_invoice_cost_item
 -- of the bake and the Devices location of the kitchen, and a fall of the
 -- counter stock below it opens a bake proposal. A level that names neither is
 -- a hand level: a person bakes the product, and a fall opens no proposal.
+-- Plan 107 phase 1B (D2): single Kitchen owner of
+-- (organisation_id, location_id, inventory_item_id) -> workflow_id.
+-- Replaces bake_stock_level.workflow_id; Commerce product/variant/recipe/price
+-- relations are resolved live rather than copied here.
+CREATE TABLE kitchen_product_workflow (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  location_id TEXT NOT NULL CHECK (length(location_id) BETWEEN 1 AND 128),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  workflow_id TEXT NOT NULL CHECK (length(workflow_id) BETWEEN 1 AND 128),
+  output_destination_id TEXT CHECK (
+    output_destination_id IS NULL OR length(output_destination_id) BETWEEN 1 AND 128
+  ),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  set_by TEXT NOT NULL,
+  set_at INTEGER NOT NULL CHECK (set_at >= 0),
+  PRIMARY KEY (organisation_id, location_id, inventory_item_id)
+);
+
+CREATE INDEX idx_kitchen_product_workflow_org_workflow
+  ON kitchen_product_workflow (organisation_id, workflow_id);
+
+-- Plan 107 phase 2: tenant-authored kitchen floor layouts. JSON documents live
+-- content-addressed in R2 under bakery-layouts/<orgId>/<digest>.
+CREATE TABLE kitchen_floor_layout (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  location_id TEXT NOT NULL CHECK (length(location_id) BETWEEN 1 AND 128),
+  layout_id TEXT NOT NULL CHECK (length(layout_id) BETWEEN 1 AND 128),
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+  current_revision INTEGER NOT NULL CHECK (current_revision > 0),
+  current_digest TEXT NOT NULL CHECK (length(current_digest) = 64),
+  updated_by TEXT NOT NULL,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  PRIMARY KEY (organisation_id, layout_id)
+);
+
+CREATE INDEX idx_kitchen_floor_layout_org_location
+  ON kitchen_floor_layout (organisation_id, location_id);
+
+-- Plan 107 phase 2: named customer-authored scenarios and immutable revisions.
+-- Anonymized JSON bodies live in R2 under bakery-scenarios/<orgId>/<digest>
+-- (zero buyer PII and zero raw order_id).
+CREATE TABLE kitchen_scenario (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  location_id TEXT NOT NULL CHECK (length(location_id) BETWEEN 1 AND 128),
+  scenario_id TEXT NOT NULL CHECK (length(scenario_id) BETWEEN 1 AND 128),
+  title TEXT NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+  layout_id TEXT NOT NULL CHECK (length(layout_id) BETWEEN 1 AND 128),
+  demand_kind TEXT NOT NULL CHECK (demand_kind IN ('manual', 'historical_day', 'weekday_curve', 'production_plan')),
+  current_revision INTEGER NOT NULL CHECK (current_revision > 0),
+  current_digest TEXT NOT NULL CHECK (length(current_digest) = 64),
+  scenario_digest TEXT NOT NULL CHECK (length(scenario_digest) = 64),
+  applied_by TEXT NOT NULL,
+  applied_at INTEGER NOT NULL CHECK (applied_at >= 0),
+  PRIMARY KEY (organisation_id, scenario_id)
+);
+
+CREATE INDEX idx_kitchen_scenario_org_location
+  ON kitchen_scenario (organisation_id, location_id);
+
+CREATE TABLE kitchen_scenario_revision (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  scenario_id TEXT NOT NULL CHECK (length(scenario_id) BETWEEN 1 AND 128),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  digest TEXT NOT NULL CHECK (length(digest) = 64),
+  base_digest TEXT CHECK (base_digest IS NULL OR length(base_digest) = 64),
+  scenario_digest TEXT NOT NULL CHECK (length(scenario_digest) = 64),
+  applied_by TEXT NOT NULL,
+  applied_at INTEGER NOT NULL CHECK (applied_at >= 0),
+  PRIMARY KEY (organisation_id, scenario_id, revision),
+  FOREIGN KEY (organisation_id, scenario_id)
+    REFERENCES kitchen_scenario (organisation_id, scenario_id)
+);
+
+CREATE INDEX idx_kitchen_scenario_revision_org_digest
+  ON kitchen_scenario_revision (organisation_id, digest);
+
 CREATE TABLE bake_stock_level (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
   product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
   level_pieces INTEGER NOT NULL CHECK (level_pieces BETWEEN 1 AND 10000),
   pieces_per_group INTEGER NOT NULL CHECK (pieces_per_group BETWEEN 1 AND 1000),
-  workflow_id TEXT CHECK (workflow_id IS NULL OR length(workflow_id) BETWEEN 1 AND 128),
   kitchen_location TEXT CHECK (kitchen_location IS NULL OR length(kitchen_location) BETWEEN 1 AND 64),
   revision INTEGER NOT NULL CHECK (revision > 0),
   set_by TEXT NOT NULL,
   set_at INTEGER NOT NULL CHECK (set_at >= 0),
-  PRIMARY KEY (organisation_id, inventory_item_id),
-  CHECK ((workflow_id IS NULL) = (kitchen_location IS NULL))
+  -- Plan 106 D8: when the level of a sale day must be decided, in minutes
+  -- from 00:00 of that day; a negative value is on the day before (-480 is
+  -- 16:00 the day before). Null: no deadline.
+  decide_by_minute INTEGER CHECK (decide_by_minute IS NULL OR decide_by_minute BETWEEN -1440 AND 1439),
+  -- Plan 106 D12: the most pieces that the shop can make in one day. At the
+  -- limit the bake plan suggests a price, not a larger level. Null: no limit.
+  limit_pieces INTEGER CHECK (limit_pieces IS NULL OR limit_pieces BETWEEN 1 AND 10000),
+  PRIMARY KEY (organisation_id, inventory_item_id)
+);
+
+-- Plan 106 phase 2: the level of one weekday (0 is Sunday) of a product with a
+-- level. Without a row the one level of bake_stock_level holds. From
+-- effective_from (a local date in time_zone) the row's level holds; before
+-- it, previous_pieces, or the one level when previous_pieces is null.
+CREATE TABLE bake_stock_level_day (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  level_pieces INTEGER NOT NULL CHECK (level_pieces BETWEEN 1 AND 10000),
+  previous_pieces INTEGER CHECK (previous_pieces IS NULL OR previous_pieces BETWEEN 1 AND 10000),
+  effective_from TEXT NOT NULL CHECK (effective_from GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  time_zone TEXT NOT NULL CHECK (length(time_zone) BETWEEN 1 AND 64),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  set_by TEXT NOT NULL,
+  set_at INTEGER NOT NULL CHECK (set_at >= 0),
+  PRIMARY KEY (organisation_id, inventory_item_id, weekday)
+);
+
+-- Plan 106 phase 2: one accepted step of the bake plan, the receipt that the
+-- paid-off line (D7) reads. A level step changes the level of one weekday; a
+-- price step (D12) records the price proposal that a person opened.
+CREATE TABLE bake_plan_step (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  step_id TEXT NOT NULL CHECK (length(step_id) BETWEEN 1 AND 64),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  product_name TEXT NOT NULL CHECK (length(product_name) BETWEEN 1 AND 120),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  kind TEXT NOT NULL CHECK (kind IN ('level', 'price')),
+  from_value INTEGER NOT NULL CHECK (from_value >= 0),
+  to_value INTEGER NOT NULL CHECK (to_value >= 0),
+  margin_minor INTEGER CHECK (margin_minor IS NULL OR margin_minor >= 0),
+  first_date TEXT NOT NULL CHECK (first_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  reason TEXT NOT NULL CHECK (length(reason) BETWEEN 1 AND 500),
+  accepted_by TEXT NOT NULL,
+  accepted_at INTEGER NOT NULL CHECK (accepted_at >= 0),
+  PRIMARY KEY (organisation_id, step_id)
+);
+
+CREATE INDEX idx_bake_plan_step_item
+  ON bake_plan_step (organisation_id, inventory_item_id, weekday, accepted_at);
+
+-- Plan 106 phase 2: a suggestion that a person dismissed. It comes back only
+-- after 4 more weeks of data, that is 28 days after dismissed_date.
+CREATE TABLE bake_plan_dismissal (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  inventory_item_id TEXT NOT NULL CHECK (length(inventory_item_id) BETWEEN 1 AND 255),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  dismissed_date TEXT NOT NULL CHECK (dismissed_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  dismissed_by TEXT NOT NULL,
+  dismissed_at INTEGER NOT NULL CHECK (dismissed_at >= 0),
+  PRIMARY KEY (organisation_id, inventory_item_id, weekday)
 );
 
 -- Plan 24, hand bakes: one bake that a person made and recorded. The row holds
@@ -4860,3 +4992,79 @@ CREATE TABLE bake_run (
 );
 CREATE UNIQUE INDEX bake_run_one_per_proposal
   ON bake_run (organisation_id, proposal_id);
+-- Plan 105: the shop's Google Business Profile. One row for an Organisation:
+-- the sign-in that is in progress, the Vault handle of the tokens, the chosen
+-- location and the profile as Pantry last read it.
+CREATE TABLE google_profile_link (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  state_hash TEXT,
+  pkce_verifier TEXT,
+  state_expires_at INTEGER,
+  started_by_user_id TEXT,
+  return_path TEXT,
+  credential_ref TEXT,
+  account_name TEXT,
+  location_name TEXT,
+  link_state TEXT NOT NULL DEFAULT 'not_connected' CHECK (link_state IN ('not_connected', 'waiting_for_google', 'reconnect', 'choose_location', 'connected')),
+  profile_json TEXT CHECK (profile_json IS NULL OR json_valid(profile_json)),
+  profile_read_at INTEGER,
+  connected_by_user_id TEXT,
+  updated_at INTEGER NOT NULL,
+  CHECK ((state_hash IS NULL) = (pkce_verifier IS NULL) AND (state_hash IS NULL) = (state_expires_at IS NULL)),
+  CHECK (link_state = 'not_connected' OR credential_ref IS NOT NULL)
+);
+-- Plan 102: the opening hours of the shop. One Organisation is one shop.
+-- week_json holds seven days, Monday first; each day has closed,
+-- opensAtMinute and closesAtMinute, in the time zone of the shop. The device
+-- alerts, the Hours page and the QR order page read these hours.
+CREATE TABLE shop_hours (
+  organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
+  time_zone TEXT NOT NULL CHECK (length(time_zone) BETWEEN 1 AND 64),
+  week_json TEXT NOT NULL CHECK (json_valid(week_json) AND json_array_length(week_json) = 7),
+  updated_by_user_id TEXT,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0)
+);
+-- Plan 102: the hours of one date, such as a holiday. They replace the hours
+-- of the weekday on that date.
+CREATE TABLE shop_special_day (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  date TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  closed INTEGER NOT NULL CHECK (closed IN (0, 1)),
+  opens_at_minute INTEGER NOT NULL CHECK (opens_at_minute BETWEEN 0 AND 1439),
+  closes_at_minute INTEGER NOT NULL CHECK (closes_at_minute BETWEEN 1 AND 1440),
+  reason TEXT NOT NULL CHECK (length(reason) <= 80),
+  PRIMARY KEY (organisation_id, date),
+  CHECK (opens_at_minute < closes_at_minute)
+);
+-- Plan 102 phase 2: a person of the café's staff roster. A person is not a
+-- member: most staff have no Portal account. member_user_id links a member,
+-- for a later "my shifts" view; no page sets it yet. An archived person gets
+-- no new shift. The roster stores no wage (decision D6).
+CREATE TABLE staff_person (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  staff_person_id TEXT NOT NULL CHECK (staff_person_id GLOB 'staff_*' AND length(staff_person_id) = 42),
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 60),
+  role TEXT NOT NULL CHECK (length(role) <= 40),
+  member_user_id TEXT,
+  archived_at INTEGER CHECK (archived_at IS NULL OR archived_at >= 0),
+  created_at INTEGER NOT NULL CHECK (created_at >= 0),
+  updated_by_user_id TEXT,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  PRIMARY KEY (organisation_id, staff_person_id)
+);
+-- Plan 102 phase 2: the shift of one person on one date, in minutes of the
+-- day in the time zone of the shop. A person has at most one shift on a date,
+-- and a shift ends by 24:00, so no shift crosses midnight.
+CREATE TABLE staff_shift (
+  organisation_id TEXT NOT NULL,
+  staff_person_id TEXT NOT NULL,
+  date TEXT NOT NULL CHECK (date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  starts_at_minute INTEGER NOT NULL CHECK (starts_at_minute BETWEEN 0 AND 1439),
+  ends_at_minute INTEGER NOT NULL CHECK (ends_at_minute BETWEEN 1 AND 1440),
+  updated_by_user_id TEXT,
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  PRIMARY KEY (organisation_id, staff_person_id, date),
+  FOREIGN KEY (organisation_id, staff_person_id) REFERENCES staff_person (organisation_id, staff_person_id),
+  CHECK (starts_at_minute < ends_at_minute)
+);
+CREATE INDEX staff_shift_date ON staff_shift (organisation_id, date);

@@ -3,8 +3,24 @@ import type {
   MailboxModelReview,
   MailboxSetupPlan,
 } from "@kiji-kinetics/control-api";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 
 import { mailboxModelConsent, sameModelReview } from "./model";
+
+const CONSENT_TEXT = defineMessages({
+  en: {
+    lead: (name: string, recipients: string) =>
+      `New emails go to ${name} through ${recipients}, under their `,
+    terms: "data terms",
+    tail: ". No one trains a model on them.",
+  },
+  ja: {
+    lead: (name, recipients) =>
+      `新しいメールは ${recipients} を通して ${name} に送られ、その`,
+    terms: "データ利用規約",
+    tail: "が適用されます。メールでモデルを学習させることはありません。",
+  },
+});
 
 /**
  * The checkbox beside Turn on. The person accepts that new emails go to the
@@ -16,8 +32,11 @@ export function MailboxModelConsent(props: {
   readonly accepted: boolean;
   readonly disabled: boolean;
   readonly onChange: (accepted: boolean) => void;
+  /** The caller passes `useLanguage()`: a contract reads no Portal state. */
+  readonly language: Language;
 }): React.ReactNode {
   const { review } = props;
+  const text = CONSENT_TEXT[props.language];
   return (
     <label className="checkbox-label mailbox-model-consent">
       <input
@@ -27,11 +46,11 @@ export function MailboxModelConsent(props: {
         onChange={(event) => props.onChange(event.currentTarget.checked)}
       />
       <span>
-        New emails go to {review.name} through {review.recipients}, under their{" "}
+        {text.lead(review.name, review.recipients)}
         <a href={review.termsUrl} target="_blank" rel="noreferrer">
-          data terms
+          {text.terms}
         </a>
-        . No one trains a model on them.
+        {text.tail}
       </span>
     </label>
   );

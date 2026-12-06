@@ -18,10 +18,12 @@ pies and the combined café shifts.
 | Recipe                            | Compiler in `recipes/bakery/`                                                  | What the run holds                                                                                                |
 | --------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | Financier                         | `financier-production.ts`, `financier-preparation.ts`, `financier-flavours.ts` | Weighing, browning, mixing, eight-cavity moulds, bakes with an inspection, cooling, demoulding, cleaning, packing |
-| Latte, siphon                     | `latte.ts`, `siphon.ts`                                                        | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour        |
+| Latte                             | `latte.ts`                                                                     | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour        |
+| Matcha latte, houjicha latte      | `tea-latte.ts`                                                                 | Sifting, whisking and steaming whole milk on one bar; two arms join at the pour                                   |
 | Black sesame milk                 | `black-sesame.ts`                                                              | Grind, blend, concentrate and the cold carrier                                                                    |
 | Ginger black tea, ginger milk tea | `ginger-black-tea.ts`, `ginger-milk-tea.ts`                                    | Pan staging and an inspection with two arms                                                                       |
 | Savoury pies                      | `pie.ts`                                                                       | Assembly and bake of one pie type                                                                                 |
+| Fruit pastries                    | `fruit-pastry.ts`                                                              | Puff lamination, fruit prep, optional almond cream, MBCO-4ME bake, cooling, optional glaze and packing (apple, pear, nectarine) |
 | Café shift                        | `cafe-shift.ts`                                                                | One to three financier loads and espresso orders, a baker and a barista on one clock                              |
 | Morning and six-hour shifts       | `bakery-shift.ts`, `mise-en-place.ts`, `shift-preset.ts`                       | Four financier flavours, two pies and the drinks                                                                  |
 
@@ -82,13 +84,27 @@ pies and the combined café shifts.
 ### The page
 
 The recipe views of the Simulator page (KIT-01 owns the page) show the graph. The
-views are siphon, latte, black sesame, ginger tea, the three financier stages, the café
-shift and the pastry bench. The engine workspace shows a `compiled` source with no fixed
-animation.
+views are latte, matcha latte, houjicha latte, black sesame, ginger tea, the three
+financier stages, the café shift, the pastry bench and the three fruit pastries
+(apple, pear and nectarine). The engine workspace shows a `compiled` source with no
+fixed animation.
 
 - The view has three surfaces: Factory (the 3D scene), Workflow (the graph) and Split.
   Split moves between 30 % and 68 %, and it hides at 840 px or less. The browser
   storage of each viewer keeps the Split position. It is 48 % when no position is kept.
+- The Details panel has three tabs: Live (the stage at the clock and the readings of
+  the station, with one row for each stage of the run bar), Scenario and Results. At 1,000 px or more it is a column of 340 px at
+  the end of the surfaces, and it starts open. Below that it is a drawer over the scene,
+  and it starts closed. While the panel is closed, one line over the scene names the
+  stage at the clock. Split divides the width that the panel leaves.
+- The run bar has the run control, the clock with the planned end, and one stage rail.
+  A stage is as wide as its share of the run and fills as the clock moves through it.
+  A short stage keeps 88 px, or an equal share of the rail when the stages do not fit,
+  and a stage below 72 px shows its number only. A press goes to the start of the
+  stage. A playhead stands at the clock. The Workflow
+  surface lists the same stages above the graph, one row for each stage.
+- The camera control is at the bottom centre of the scene. An open Details drawer moves it to
+  the centre of the part of the scene that the drawer leaves free.
 - The graph component is `RecipeWorkflowGraph`. A step is 176 × 68 px on a grid of
   248 × 108 px (`packages/bakery-workflow/src/layout.ts`). A chain wraps after five
   ranks. Zoom is 40 % to 150 %.
@@ -406,8 +422,8 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
     `verify-workflow-edit-browser.js`, `verify-workflow-branch-browser.js`,
     `verify-workflow-engine-edit-browser.js`, `verify-recipe-workflow-browser.js` and
     `verify-recipe-split-browser.js`.
-  - Plan 61A: `verify-financier-journey.mjs`, `verify-native-financier-journey.mjs`,
-    `verify-oven-financier-journey.mjs`, `verify-financier-cold-handling.mjs`,
+  - Plan 61A: `verify-financier-journey.mjs`, `verify-oven-financier-journey.mjs`,
+    `verify-financier-cold-handling.mjs`,
     `verify-financier-journey-browser.js` and `verify-oven-financier-browser.js`.
   - Plan 61E: `verify-bakery-shift-journey.mjs`, `verify-morning-shift-journey.mjs`,
     `verify-six-hour-shift-journey.mjs`, `verify-recipe-appliance-wasm.mjs`,

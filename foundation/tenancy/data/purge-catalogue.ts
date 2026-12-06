@@ -270,10 +270,25 @@ export const PURGE_R2_PREFIXES = [
     holds: "The artifacts of the Kitchen runs, under the user who stored them.",
   },
   {
+    root: "bakery-run-published",
+    encoded: true,
+    holds: "The artifacts of the published Kitchen runs, under the run.",
+  },
+  {
     root: "bakery-workflows",
     encoded: true,
     holds:
       "The recipe workflow revisions, the proposal documents and the findings.",
+  },
+  {
+    root: "bakery-layouts",
+    encoded: true,
+    holds: "The tenant-authored Kitchen floor layout documents.",
+  },
+  {
+    root: "bakery-scenarios",
+    encoded: true,
+    holds: "The tenant-authored Kitchen customer scenario revisions.",
   },
 ] as const satisfies readonly PurgeR2Prefix[];
 

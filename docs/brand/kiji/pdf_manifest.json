@@ -1,0 +1,513 @@
+{
+  "brand": {
+    "company": "Kiji",
+    "product": "Kiji Pantry",
+    "short_product": "Pantry",
+    "agent": "Sous Chef",
+    "checkout": "Kiji Checkout",
+    "gantry": "Kiji Gantry",
+    "mitten": "Kiji Mitten",
+    "host": "kiji.sh",
+    "tagline": "The operating system for modern bakeries & cafés.",
+    "mark_svg": "kiji-mark.svg",
+    "wordmark_svg": "",
+    "fonts_dir": "fonts"
+  },
+  "deck": {
+    "title": "Kiji Storyboard",
+    "lang": "en",
+    "pitch_badge_label": "6-SLIDE WEB CUT",
+    "page_label_format": "Page {num} · {label}",
+    "caption_format": "Fig. {num} — {caption}",
+    "page_width_in": 16,
+    "page_height_in": 9
+  },
+  "pages": [
+    {
+      "id": "cover",
+      "layout": "cover",
+      "pitch_cut_6": true,
+      "pitch_label": "Story",
+      "layer": "Kiji Pantry · Bakery Operating System",
+      "kicker": "A GOOD BAKERY WITHIN WALKING DISTANCE OF EVERYONE",
+      "headline": "Kiji Pantry: the operating system for modern bakeries & cafés.",
+      "body": "Sous Chef agents run your shop, inbox and bake plan. Changes that matter wait for your approval. Kiji Pantry helps small bakery and café owners run and automate their store — like Mika and Ken, who run a 25 m² Tokyo shop with two people and still close at 6:00 PM.",
+      "image": "images/slide-01-cover.jpg",
+      "caption": "Fresh morning financiers, savoury pies, gift boxes, and pour-over coffee on one bench.",
+      "pills": [
+        "Kiji Pantry · Kitchen & Café Ops",
+        "Sous Chef · Agents & Approvals",
+        "Kiji Checkout · Register & QR",
+        "Kiji Gantry · Smart Kitchen (Later)"
+      ]
+    },
+    {
+      "id": "invariants",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "What Won't Change",
+      "layer": "Kiji · Our Assumptions",
+      "kicker": "WHAT'S NOT GOING TO CHANGE",
+      "tone": "caramel",
+      "headline": "Five things will stay true, whatever the technology.",
+      "body": "We build our thesis on what will not change, not on a technology trend. Each of these was true a hundred years ago, and each will still be true in a hundred years.",
+      "modules": [
+        {
+          "group": "01",
+          "name": "People will want fresh food",
+          "detail": "Bread and pastry are at their best for a few hours after baking. No amount of logistics changes that."
+        },
+        {
+          "group": "02",
+          "name": "Nearby and affordable",
+          "detail": "A bakery you can walk to is better than a factory loaf, and most people can't pay luxury prices every day."
+        },
+        {
+          "group": "03",
+          "name": "The work will stay hard",
+          "detail": "3:00 AM starts, on your feet, near hot ovens. Fewer people want that life, and in Japan many owners have no successor."
+        },
+        {
+          "group": "04",
+          "name": "Food stays soft, sticky, and variable",
+          "detail": "Dough won't become easy for machines, so whoever learns to handle it has a skill that lasts."
+        },
+        {
+          "group": "05",
+          "name": "A person behind the food",
+          "detail": "Taste, recipes, and a face at the counter are what customers care about, and the parts worth keeping human."
+        }
+      ]
+    },
+    {
+      "id": "what-follows",
+      "layout": "modules",
+      "pitch_cut_6": false,
+      "pitch_label": "What Follows",
+      "layer": "Kiji · Our Thesis",
+      "kicker": "WHAT FOLLOWS FROM THAT",
+      "tone": "caramel",
+      "headline": "If automation fits inside a small shop, the trade-off goes away.",
+      "body": "Today you have to choose. Fresh and local means labour-heavy, expensive, and slowly disappearing. Cheap means a central factory and a truck. The reason is that automation only works at factory scale.",
+      "modules": [
+        {
+          "group": "Today · Fresh & local",
+          "name": "Labour-heavy, expensive, disappearing",
+          "detail": "A walkable bakery depends on a pre-dawn crew that fewer people want to be."
+        },
+        {
+          "group": "Today · Cheap",
+          "name": "A central factory and a truck",
+          "detail": "The affordable loaf is baked far away and delivered."
+        },
+        {
+          "group": "The reason",
+          "name": "Automation only works at factory scale",
+          "detail": "Today's machines and software pay off only on big production lines."
+        },
+        {
+          "group": "Kiji",
+          "name": "Automation that fits inside a small shop",
+          "detail": "Then fresh, local, and affordable stop being a trade-off. Robotics is the method, not the goal.",
+          "variant": "key"
+        }
+      ]
+    },
+    {
+      "id": "vision-mission",
+      "layout": "modules",
+      "pitch_cut_6": true,
+      "pitch_label": "Vision & Mission",
+      "layer": "Kiji · Vision & Mission",
+      "kicker": "100-YEAR VISION",
+      "tone": "custard",
+      "headline": "Keep neighbourhood food craft alive as workforces shrink.",
+      "body": "Every street should have a great bakery or café run on humane hours. We give one chef and a 25 m² kitchen a central brain — agentic operations and smart-kitchen sensors — without 4:00 AM shifts or admin burden.",
+      "modules": [
+        {
+          "group": "Mission · Now",
+          "name": "One central brain for a 25 m² kitchen",
+          "detail": "Take the night shift, the admin burden, and manual monitoring off the baker. Leave the recipes and the guests.",
+          "variant": "key"
+        },
+        {
+          "group": "Now · Agentic orchestration",
+          "name": "No 4:00 AM shifts",
+          "detail": "Tracked afternoon prep and 48h/72h cold holds replace pre-dawn starts (Kiji Pantry)"
+        },
+        {
+          "group": "Now · Agentic orchestration",
+          "name": "No admin burden",
+          "detail": "Orders, FIFO margins, suppliers, menus, and inbox run by Sous Chef agents with owner approval (Kiji Pantry)"
+        },
+        {
+          "group": "Next · Smart-kitchen telemetry",
+          "name": "Live sensor brain",
+          "detail": "Oven cameras (Artisan Eyes), chiller probes, and appliance telemetry first; compact cobots come later (Kiji Gantry)",
+          "variant": "later"
+        },
+        {
+          "group": "Keep with the baker",
+          "name": "The recipes",
+          "detail": "Taste and craft stay human"
+        },
+        {
+          "group": "Keep with the baker",
+          "name": "The guests",
+          "detail": "A warm face at the counter"
+        }
+      ]
+    },
+    {
+      "id": "four-pain-points",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Bench Reality",
+      "layer": "Kiji Pantry · Small Bakeries & Cafés",
+      "kicker": "SMALL BAKERIES & CAFÉS · 2–3 PEOPLE",
+      "tone": "caramel",
+      "headline": "Bench bottlenecks and split attention cap every small bakery and café.",
+      "body": "Small bakery and café owners with 2–3 people cannot hire their way out. Owner-makers like Mika and shift leads like Ken hit the same daily ceiling: stale over-bakes vs. 14:00 sell-outs, gift-pack tedium, founder lock-in, pre-dawn prep, and a separate app for every job.",
+      "image": "images/slide-02-four-pain-points.jpg",
+      "caption": "Pre-dawn alarms, crowded prep benches, uneven bakes, and piled sinks.",
+      "facts": [
+        {
+          "label": "01 · Waste vs. Stock",
+          "value": "03:00 AM over-bakes turn stale; cautious small bakes empty shelves by 14:00"
+        },
+        {
+          "label": "02 · Gift & Lock-in",
+          "value": "Hours lost to gift boxes; crust feel stays trapped in the founder's hands"
+        },
+        {
+          "label": "03 · Clock & Dish",
+          "value": "90-second bake anxiety, 04:00 AM alarms, and midday sink mountains"
+        },
+        {
+          "label": "04 · Tool Sprawl",
+          "value": "Register, menus, stock, supplier mail, and chat each live in a separate app"
+        }
+      ]
+    },
+    {
+      "id": "one-system",
+      "layout": "modules",
+      "pitch_cut_6": true,
+      "pitch_label": "One System",
+      "layer": "Kiji Pantry · Kitchen & Café Operations",
+      "kicker": "KIJI PANTRY · ONE SYSTEM",
+      "tone": "custard",
+      "headline": "One system, run by agents, replaces the shop's separate tools.",
+      "body": "Kiji Pantry makes it easier for small bakery and café owners to run and automate their store. It puts kitchen automation and café operations management in one place. Sous Chef agents work across every module, and supplier orders, refunds, and price changes wait for the owner's approval.",
+      "modules": [
+        {
+          "group": "Pantry",
+          "name": "Today",
+          "detail": "Daily brief: what to bake, which orders to fill, and which changes wait for approval"
+        },
+        {
+          "group": "Pantry",
+          "name": "Orders & Register",
+          "detail": "Kiji Checkout for counter, table QR, and online orders. Cards through Square, KOMOJU, or GMO"
+        },
+        {
+          "group": "Pantry",
+          "name": "Menus",
+          "detail": "Design menu boards for TV and tablet, with a QR code for order-ahead"
+        },
+        {
+          "group": "Pantry",
+          "name": "Products & Kitchen",
+          "detail": "Recipes, portions, costs, and margins. The kitchen sees what to make and how much"
+        },
+        {
+          "group": "Pantry",
+          "name": "Stock",
+          "detail": "Stock levels and FIFO lots, with an alert when it is time to reorder"
+        },
+        {
+          "group": "Pantry",
+          "name": "Inbox",
+          "detail": "Supplier and customer mail in one place. Agents draft replies for your approval"
+        },
+        {
+          "group": "Agents",
+          "name": "Sous Chef",
+          "detail": "Seams agent infrastructure for bakery and café work. Chat, Slack, shop voice, and APIs for Claude or Codex"
+        },
+        {
+          "group": "Gantry · Later",
+          "name": "Smart kitchen",
+          "detail": "Kitchen sensors and appliance reports first, then cobot automation of workflows",
+          "variant": "later"
+        }
+      ]
+    },
+    {
+      "id": "no-4am",
+      "layout": "split",
+      "pitch_cut_6": true,
+      "pitch_label": "No 4 AM",
+      "layer": "Kiji Pantry · Kitchen",
+      "kicker": "BENCH PAIN POINT 01 · NO 4:00 AM",
+      "tone": "custard",
+      "headline": "Replace the 4:00 AM wake-up with tracked afternoon mise-en-place.",
+      "body": "One baker runs the afternoon prep shift from 13:00 to 16:52 — cooking black sesame concentrate, ginger decoctions, pie shortcrust, and braised fillings into tracked cold holds. At the end of next morning's shift, every lot is 22–26 hours old and safely inside hold.",
+      "image": "images/slide-03-no-4am.jpg",
+      "caption": "Afternoon mise-en-place (13:00–16:52) chilled in tracked 48h and 72h lots.",
+      "facts": [
+        {
+          "label": "Afternoon run",
+          "value": "13:00–16:52 by one baker; morning only lines, fills, lids, and bakes"
+        },
+        {
+          "label": "48h cold holds",
+          "value": "Shortcrust dough (1,320 g), black sesame (1,520 g), ginger tea bases"
+        },
+        {
+          "label": "72h cold holds",
+          "value": "Steak & pepper and beef bourguignon fillings chilled at ≤5 °C"
+        }
+      ]
+    },
+    {
+      "id": "direct-to-pan",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Parallel Prep",
+      "layer": "Kiji Pantry · Kitchen",
+      "kicker": "BENCH PAIN POINT 02 · HOURS OF PREP",
+      "tone": "custard",
+      "headline": "Weigh direct to pan and run hobs, mixer, and chiller in parallel.",
+      "body": "Pantry compiles each recipe onto the shop's exact equipment — one Ohaus Ranger 3000 scale, one Hobart HL200 mixer, and four Vollrath induction units. Ingredients weigh straight into the braising pan so the 90-minute simmer never blocks financier batter or bar drinks.",
+      "image": "images/slide-04-direct-to-pan.jpg",
+      "caption": "Direct-to-pan weighing with four independent induction hobs running in parallel.",
+      "facts": [
+        {
+          "label": "Direct to pan",
+          "value": "780 g filling per 1 L induction pan (3 pies × 260 g) with zero transfer bowls"
+        },
+        {
+          "label": "Parallel lines",
+          "value": "4 Vollrath hobs braise while the HL200 mixes and the oven runs 170 °C"
+        },
+        {
+          "label": "Oven changeover",
+          "value": "Declared Maruzen MBCO-5E switch from 170 °C financiers to 200 °C pies"
+        }
+      ]
+    },
+    {
+      "id": "25g-consistency",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "25g Consistency",
+      "layer": "Kiji Pantry · Kitchen",
+      "kicker": "BENCH PAIN POINT 03 · BATCH DRIFT",
+      "tone": "custard",
+      "headline": "Lock crisp edges and tender crumb with 180 g butter and 25 g fill guards.",
+      "body": "Every financier batch starts from 180 g butter weighed before browning (~22 g water lost, never topped up) and portions at 25 g per cavity in Matsunaga shallow 8-cavity trays. Held-batch checks catch colour or crumb drift before a tray ever hits the counter.",
+      "image": "images/slide-05-25g-consistency.jpg",
+      "caption": "25 g cavity fill checks on the scale with four signature flavour mix-ins.",
+      "facts": [
+        {
+          "label": "Pre-brown check",
+          "value": "180 g unsalted butter weighed raw; exact milligram mass balance"
+        },
+        {
+          "label": "Cavity guard",
+          "value": "25 g per Matsunaga shallow cavity (75–80% depth, 12–15 min first check)"
+        },
+        {
+          "label": "Four flavours",
+          "value": "Hazelnut ¥320 · Coffee ¥250 · Matcha ¥320 · Black sesame ¥300"
+        }
+      ]
+    },
+    {
+      "id": "washing",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Washing",
+      "layer": "Kiji Pantry · Kitchen",
+      "kicker": "BENCH PAIN POINT 04 · WASHING (洗い物)",
+      "tone": "custard",
+      "headline": "End the sink mountain with fewest-bowl ordering and scheduled wash cycles.",
+      "body": "Pantry sequences batches to minimize flavour carry-over and bowl swaps, then schedules Winterhalter UC-L undercounter warewasher turnarounds right between mixes. Pans come out steaming clean before the next batch needs them — never piled at 6:00 PM.",
+      "image": "images/slide-06-washing.jpg",
+      "caption": "Ordered mix-ins beside one clean bowl and a scheduled undercounter warewasher.",
+      "facts": [
+        {
+          "label": "Clean sequence",
+          "value": "Hazelnut → Coffee → Matcha → Black sesame prevents dark carry-over"
+        },
+        {
+          "label": "Wash turnaround",
+          "value": "Winterhalter UC-L cycles scheduled into the resource timeline"
+        },
+        {
+          "label": "Bench result",
+          "value": "Zero midday sink pile-up; spotless stainless before the afternoon prep"
+        }
+      ]
+    },
+    {
+      "id": "sous-chef",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Sous Chef",
+      "layer": "Kiji Pantry · Sous Chef",
+      "kicker": "AGENTS WITH APPROVALS · NO FOUNDER LOCK-IN",
+      "tone": "custard",
+      "headline": "Hands-free Sous Chef runs the clock and keeps craft spec out of one head.",
+      "body": "Sous Chef is the Seams agent infrastructure, applied to bakery and café operations. Through Portal chat, Slack, and local shop voice, it tracks every simmer, oven changeover, and cold hold. Versioned recipes let any trained shift lead hit Mika's exact standard. Every Pantry module has an agent API, so owners can also plug in Claude, Codex, or their own agent.",
+      "image": "images/slide-07-sous-chef.jpg",
+      "caption": "Calm hands-free coordination linking ovens, chillers, recipes, and margin sheets.",
+      "facts": [
+        {
+          "label": "Zero clock math",
+          "value": "Synchronized timeline and hands-free voice call every changeover and hold"
+        },
+        {
+          "label": "End founder lock-in",
+          "value": "Versioned recipes, exact gram guards, and held-batch checks transfer craft"
+        },
+        {
+          "label": "Open agent APIs",
+          "value": "Every module has an API; bring Claude, Codex, or your own agent"
+        },
+        {
+          "label": "Owner approves",
+          "value": "Agents act inside limits; supplier orders, refunds, and price changes wait for the owner"
+        }
+      ]
+    },
+    {
+      "id": "pantry-counter",
+      "layout": "split",
+      "pitch_cut_6": true,
+      "pitch_label": "Live Counter",
+      "layer": "Kiji Checkout · Café POS in Pantry",
+      "kicker": "TOP PAIN POINT · NO WASTE, NO 14:00 SELL-OUTS",
+      "tone": "custard",
+      "headline": "Live stock drives fresh micro-bakes across Register, QR, and gift boxes.",
+      "body": "Kiji Checkout runs café POS checkout inside Kiji Pantry. It links the counter, table QR, and online gift boxes to one live inventory. When a tray runs low, Pantry proposes the next fresh bake, and at zero stock it marks SOLD OUT on every channel.",
+      "image": "images/slide-08-pantry-counter.jpg",
+      "caption": "Live counter stock, table QR ordering, and ribboned gift boxes in sync.",
+      "facts": [
+        {
+          "label": "Bake to stock",
+          "value": "Live counter depletion triggers fresh micro-bake proposals before sell-outs"
+        },
+        {
+          "label": "Zero stale waste",
+          "value": "Weekday and weekend demand models replace 03:00 AM over-bakes"
+        },
+        {
+          "label": "Menus & QR",
+          "value": "TV and tablet menu boards send QR order-ahead into the same pipeline"
+        },
+        {
+          "label": "Payments",
+          "value": "The open-source Seams Wallet SDK links Square, KOMOJU, or GMO; the provider processes each card payment"
+        }
+      ]
+    },
+    {
+      "id": "gantry-later",
+      "layout": "split",
+      "pitch_cut_6": false,
+      "pitch_label": "Kiji Gantry (Later)",
+      "layer": "Kiji Gantry · Smart Kitchen & Robotics · Later",
+      "kicker": "LATER · SENSORS FIRST, COBOTS NEXT",
+      "tone": "caramel",
+      "headline": "Kiji Gantry comes later: smart kitchen sensors first, then cobots.",
+      "body": "Today, Pantry runs kitchen automation and café operations. Kiji Gantry is the robotics and smart kitchen layer that comes later. Standalone robots stall as demos because they cannot see live stock or cold lots, so Gantry builds on what Pantry already knows.",
+      "image": "images/slide-09-gantry-and-mitten.jpg",
+      "caption": "The oven camera and wall tablet report to Pantry first; the overhead cobot comes later.",
+      "facts": [
+        {
+          "label": "Step 1 · Sensors",
+          "value": "Ovens, chillers, and the Artisan Eyes oven camera report bake and hold data"
+        },
+        {
+          "label": "Step 2 · Cobots",
+          "value": "A ceiling cobot and Kiji Mitten take over tray and oven workflows"
+        },
+        {
+          "label": "Simulation first",
+          "value": "Each cobot workflow is verified in MuJoCo before any hardware is bought"
+        },
+        {
+          "label": "Why dough first",
+          "value": "Dough is the hardest material; if Gantry can handle dough, most other fresh food follows"
+        }
+      ]
+    },
+    {
+      "id": "six-pm-close",
+      "layout": "close",
+      "pitch_cut_6": true,
+      "pitch_label": "6:00 PM Close",
+      "layer": "Kiji Pantry · Every Shift Closed Clean",
+      "kicker": "THE DAILY PAYOFF · 18:00",
+      "headline": "Doors flip to CLOSED at 6:00 PM. Tomorrow is already chilled.",
+      "body": "The trays are empty, the warewasher finished its last cycle, daily margins are reconciled, and tomorrow's 48-hour cold holds rest at 5 °C. Mika locks the shop door on time.",
+      "image": "images/slide-10-six-pm-close.jpg",
+      "caption": "Quiet closing at 6:00 PM with a clean kitchen and tomorrow's mise-en-place chilled.",
+      "outcomes": [
+        {
+          "title": "No 4:00 AM",
+          "detail": "Afternoon prep holds 48h–72h chilled"
+        },
+        {
+          "title": "Zero stale waste",
+          "detail": "Live stock drives fresh micro-bakes"
+        },
+        {
+          "title": "Craft every bake",
+          "detail": "25 g guards and held-batch checks"
+        },
+        {
+          "title": "No founder lock-in",
+          "detail": "Versioned craft, clean wash, fast gift packs"
+        }
+      ]
+    },
+    {
+      "id": "flagship-economics",
+      "layout": "economics",
+      "pitch_cut_6": false,
+      "pitch_label": "Business Model",
+      "layer": "Kiji Flagship #1 · Business Model",
+      "kicker": "TWO REVENUE STREAMS · SOFTWARE BUSINESS FIRST",
+      "tone": "caramel",
+      "headline": "Two revenue streams: our Tokyo bakery-café and tiered Kiji Pantry SaaS.",
+      "body": "Our 25 m² Tokyo bakery-café is first the live test kitchen where Kiji Pantry is built and proven, opening in July 2027 as a two-person café (69.8% gross margin across 24 products). Kiji Pantry SaaS starts at ¥3,000/month Core and upgrades to ¥9,800 Sous Chef and ¥29,800 Smart Kitchen across Japan's ~95,000 cafés, pâtisseries, and bakeries.",
+      "image": "images/slide-11-flagship-studio.jpg",
+      "caption": "Compact 25 m² Tokyo flagship: a two-person café counter, gift line, and kitchen.",
+      "metrics": [
+        {
+          "value": "¥3,000 / ¥9,800 / ¥29,800",
+          "label": "Pantry SaaS tiers",
+          "detail": "Core (60%), Sous Chef (30%), Smart Kitchen (10%); ¥7,720 avg/shop/mo"
+        },
+        {
+          "value": "10 → 50 → 150 shops",
+          "label": "3-year SaaS ramp",
+          "detail": "Paying from Jun 2027: ¥0.23M (FY1) → ¥2.78M (FY2) → ¥9.26M (FY3)"
+        },
+        {
+          "value": "¥1.8M → ¥2.7M / mo",
+          "label": "Flagship #1 café sales",
+          "detail": "60→90 customers/day (¥1,200 avg, 69.8% GM); ¥7.2M FY1 (4 mo) → ¥32.4M FY3"
+        },
+        {
+          "value": "¥8.1M → ¥17.9M OP",
+          "label": "Profitable from Jul 2027",
+          "detail": "Cash-flow positive at open (+¥487k/mo); FY2 +¥8.1M & FY3 +¥17.9M op. profit"
+        }
+      ]
+    }
+  ]
+}

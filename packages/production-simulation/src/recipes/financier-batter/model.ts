@@ -1,13 +1,27 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
+} from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const FINANCIER_BATTER_STAGES = recipeStages([
+  ["brown-butter", 14],
+  ["charge-dry-whites", 14],
+  ["mix-paste", 12],
+  ["temper-butter", 11],
+  ["homogenize", 9],
+]);
+
 export type FinancierHobModel =
-  | "maruzen"
-  | "vollrath"
-  | "panasonic-kz-ck1402"
-  | "rinnai-rsb-150pj";
+  "maruzen" | "vollrath" | "panasonic-kz-ck1402" | "rinnai-rsb-150pj";
 export type FinancierMixerTool = "beater" | "whip";
-export type FinancierBatterCheck =
-  | "none"
-  | "burnt-butter"
-  | "guard-interlock";
+export type FinancierBatterCheck = "none" | "burnt-butter" | "guard-interlock";
 
 export type FinancierBatterRecipeConfig = Readonly<{
   hob: FinancierHobModel;
@@ -130,55 +144,33 @@ export function financierBatterTimelineStages(): readonly FinancierBatterTimelin
     {
       id: "brown-butter",
       label: "1 · Scale tare & 152 °C beurre noisette",
-      startS: 0,
-      endS: 14,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "brown-butter", "brown-butter"),
     },
     {
       id: "charge-dry-whites",
       label: "2 · Charge 395 g almond-sugar & 181 g whites",
-      startS: 14,
-      endS: 28,
+      ...stageSpan(
+        FINANCIER_BATTER_STAGES,
+        "charge-dry-whites",
+        "charge-dry-whites",
+      ),
     },
     {
       id: "mix-paste",
       label: "3 · Guard lock, bowl lift & Speed 2 paste mix",
-      startS: 28,
-      endS: 40,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "mix-paste", "mix-paste"),
     },
     {
       id: "temper-butter",
       label: "4 · Stream 150 g warm beurre noisette",
-      startS: 40,
-      endS: 51,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "temper-butter", "temper-butter"),
     },
     {
       id: "homogenize",
       label: "5 · Speed 1 ribbon fold & batter release",
-      startS: 51,
-      endS: 60,
+      ...stageSpan(FINANCIER_BATTER_STAGES, "homogenize", "homogenize"),
     },
   ];
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
 /**
@@ -189,6 +181,9 @@ function lerpVec3(
  */
 export class FinancierBatterSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<FinancierBatterSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
   private orbitAngleRad = 0;
   private spinAngleRad = 0;
@@ -201,19 +196,19 @@ export class FinancierBatterSimulationEngine {
   }
 
   stepBatch(steps: number): readonly FinancierBatterSample[] {
-    const out: FinancierBatterSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): FinancierBatterSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): FinancierBatterSample {
     // Workcell Z-up station coordinates on the 0.902 m stainless prep table (Z = 0 is table top)
-    const scalePanZUp: readonly [number, number, number] = [-0.42, -0.16, 0.125];
+    const scalePanZUp: readonly [number, number, number] = [
+      -0.42, -0.16, 0.125,
+    ];
     const scaleTareBtnZUp: readonly [number, number, number] = [
       -0.33, -0.31, 0.075,
     ];
@@ -227,9 +222,7 @@ export class FinancierBatterSimulationEngine {
       0.26, -0.32, 0.45,
     ];
     const liftLeverZUp: readonly [number, number, number] = [0.51, -0.05, 0.49];
-    const homeParkZUp: readonly [number, number, number] = [
-      -0.22, 0.08, 0.38,
-    ];
+    const homeParkZUp: readonly [number, number, number] = [-0.22, 0.08, 0.38];
 
     const rawButterG = this.recipe.butterG;
     const targetEvapG = Number((rawButterG * (22 / 180)).toFixed(1));
@@ -286,14 +279,15 @@ export class FinancierBatterSimulationEngine {
     let holding: "dry-vessel" | "whites-vessel" | "pan" | "none" = "none";
     let outcome: FinancierBatterOutcome | null = null;
 
+    const at = stageAt(FINANCIER_BATTER_STAGES, t);
     if (t <= 0.0001) {
       this.orbitAngleRad = 0;
       this.spinAngleRad = 0;
       this.peakButterTempC = 64.0;
-    } else if (t < 14.0) {
+    } else if (at.id === "brown-butter") {
       // STAGE 1: Tare Ohaus scale, verify 395 g tant-pour-tant dry blend & brown butter to 152 °C (0..14 s)
       phase = "brown-butter";
-      const u = clamp(t / 14.0, 0, 1);
+      const u = clamp(at.progress, 0, 1);
       coilActive = true;
       powerKw =
         this.recipe.hob === "maruzen"
@@ -350,10 +344,10 @@ export class FinancierBatterSimulationEngine {
           stage = reason;
           outcome = { kind: "failed", reason };
         } else {
-          stage = `Hazelnut Maillard peak reached (${butterTempC.toFixed(1)} °C · ${ (rawButterG - evaporatedG).toFixed(0)} g amber beurre noisette)`;
+          stage = `Hazelnut Maillard peak reached (${butterTempC.toFixed(1)} °C · ${(rawButterG - evaporatedG).toFixed(0)} g amber beurre noisette)`;
         }
       }
-    } else if (t < 28.0) {
+    } else if (at.id === "charge-dry-whites") {
       // STAGE 2: Charge 395 g almond-sugar dry blend & 181 g egg whites into Hobart HL200 bowl (14..28 s)
       phase = "charge-dry-whites";
       tared = true;
@@ -361,9 +355,9 @@ export class FinancierBatterSimulationEngine {
       butterMassG = rawButterG - targetEvapG;
       browningProgress = 1.0;
       foamIntensity = 0.15;
-      butterTempC = lerp(this.recipe.targetButterC, 143.0, (t - 14.0) / 14.0);
+      butterTempC = lerp(this.recipe.targetButterC, 143.0, at.progress);
 
-      const subT = t - 14.0;
+      const subT = at.elapsedS;
       if (subT < 7.0) {
         // 14..21 s: Lift dry vessel off Ohaus scale, pour 395 g into Hobart bowl, return vessel
         dryVesselOnScale = false;
@@ -395,9 +389,14 @@ export class FinancierBatterSimulationEngine {
           dryRemainingG = 0;
           dryVesselOnScale = retU > 0.9;
           holding = retU < 0.85 ? "dry-vessel" : "none";
-          stage = "Dry blend charged (395 g) · returning stainless vessel to scale";
+          stage =
+            "Dry blend charged (395 g) · returning stainless vessel to scale";
         }
-        toolZUp = [dryPosZUp[0] - 0.03, dryPosZUp[1] - 0.02, dryPosZUp[2] + 0.02];
+        toolZUp = [
+          dryPosZUp[0] - 0.03,
+          dryPosZUp[1] - 0.02,
+          dryPosZUp[2] + 0.02,
+        ];
       } else {
         // 21..28 s: Grasp 181 g egg-whites vessel, pour into Hobart bowl, return vessel
         dryVesselOnScale = true;
@@ -411,9 +410,14 @@ export class FinancierBatterSimulationEngine {
         if (wT < 1.8) {
           const u = smoothstep(wT / 1.8);
           const base = lerpVec3(whitesRestZUp, bowlPourZUp, u);
-          whitesPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.07];
+          whitesPosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(u * Math.PI) * 0.07,
+          ];
           whitesTiltRad = lerp(0, 0.45, u);
-          stage = "FR10 transferring 181 g tempered egg whites & vanilla to Hobart HL200";
+          stage =
+            "FR10 transferring 181 g tempered egg whites & vanilla to Hobart HL200";
         } else if (wT < 5.0) {
           const pourU = clamp((wT - 1.8) / 3.2, 0, 1);
           whitesPosZUp = bowlPourZUp;
@@ -437,7 +441,7 @@ export class FinancierBatterSimulationEngine {
           whitesPosZUp[2] + 0.02,
         ];
       }
-    } else if (t < 40.0) {
+    } else if (at.id === "mix-paste") {
       // STAGE 3: Close wire guard, lift bowl carriage & run Speed 1 -> Speed 2 planetary mixing (28..40 s)
       phase = "mix-paste";
       tared = true;
@@ -446,13 +450,13 @@ export class FinancierBatterSimulationEngine {
       evaporatedG = targetEvapG;
       butterMassG = rawButterG - targetEvapG;
       browningProgress = 1.0;
-      butterTempC = lerp(143.0, 136.0, (t - 28.0) / 12.0);
+      butterTempC = lerp(143.0, 136.0, at.progress);
       dryChargedG = dryMixG;
       dryRemainingG = 0;
       whitesChargedG = eggWhitesG;
       whitesRemainingG = 0;
 
-      const mixT = t - 28.0;
+      const mixT = at.elapsedS;
       if (mixT < 2.4) {
         // Close wire safety guard & raise bowl lift
         const u = smoothstep(mixT / 2.4);
@@ -472,7 +476,11 @@ export class FinancierBatterSimulationEngine {
         this.spinAngleRad = -4 * this.orbitAngleRad;
         emulsification = lerp(0.05, 0.52, clamp(runT / 9.6, 0, 1));
         batterTempC = 23.5;
-        toolZUp = lerpVec3(liftLeverZUp, [-0.08, -0.32, 0.28], smoothstep(clamp(runT / 2.5, 0, 1)));
+        toolZUp = lerpVec3(
+          liftLeverZUp,
+          [-0.08, -0.32, 0.28],
+          smoothstep(clamp(runT / 2.5, 0, 1)),
+        );
         fingerOpeningM = 0.03;
 
         if (this.recipe.check === "guard-interlock" && runT > 4.8) {
@@ -489,7 +497,7 @@ export class FinancierBatterSimulationEngine {
           stage = `Hobart HL200 Speed ${speedSetting} (${rpm} RPM planetary / ${rpm * 4} RPM ${this.recipe.tool}) · hydrating almond-egg paste (${Math.round(emulsification * 100)}%)`;
         }
       }
-    } else if (t < 51.0) {
+    } else if (at.id === "temper-butter") {
       // STAGE 4: Grasp induction pan & stream 150 g warm beurre noisette into Hobart HL200 on Speed 1 (40..51 s)
       phase = "temper-butter";
       tared = true;
@@ -509,7 +517,7 @@ export class FinancierBatterSimulationEngine {
       this.orbitAngleRad += omega * this.dt;
       this.spinAngleRad = -4 * this.orbitAngleRad;
 
-      const subT = t - 40.0;
+      const subT = at.elapsedS;
       const panPourZUp: readonly [number, number, number] = [0.19, -0.25, 0.46];
 
       if (subT < 2.2) {
@@ -552,7 +560,7 @@ export class FinancierBatterSimulationEngine {
       toolZUp = [panPosZUp[0] - 0.16, panPosZUp[1] - 0.02, panPosZUp[2] + 0.05];
     } else {
       // STAGE 5: Final Speed 1 ribbon homogenization, lower bowl & complete (51..60 s)
-      const endT = clamp(t - 51.0, 0, 9.0);
+      const endT = clamp(at.elapsedS, 0, at.seconds);
       tared = true;
       displayedG = 0;
       panDeflectionM = 0.0003;
@@ -605,7 +613,7 @@ export class FinancierBatterSimulationEngine {
         );
         const mouldCavitiesYield = Math.floor(totalBatterG / 25);
 
-        if (t >= 60.0 - 1e-6) {
+        if (t >= FINANCIER_BATTER_STAGES.endS - 1e-6) {
           phase = "completed";
           stage = `Financier batter complete · ${totalBatterG} g glossy noisette batter (${mouldCavitiesYield} cavities @ 25 g)`;
           outcome = {

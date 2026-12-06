@@ -113,6 +113,7 @@ import {
   MenuBoardRooms,
   type MenuBoardAgentEdit,
   type MenuBoardAgentPreview,
+  type MenuBoardAgentTranslation,
   type OrganisationMenuBoardPreviewRpc,
 } from "@kiji-kinetics/area-cafe/server/actors/menu-boards";
 import {
@@ -2344,16 +2345,13 @@ export class OrganisationDO
         if (!read.ok) return read;
         boards.push({ ...read.value, screens: summary.screens });
       }
-      const menu = this.#menuDrafts.read();
       return {
         ok: true as const,
         value: {
           boards,
           archivedBoards:
             input.boardId === null ? this.#menuBoards.archivedBoards() : [],
-          menu: menu.ok
-            ? menu.value.draft
-            : { title: "Café menu", sections: [], items: [] },
+          menu: this.#menuDrafts.currentDraft(),
         },
       };
     });
@@ -2363,17 +2361,29 @@ export class OrganisationDO
   async editMenuBoard(
     input: MenuBoardAgentEdit & Readonly<{ organisationId: OrganisationId }>,
   ) {
-    return this.#roomCommand(input.organisationId, (scope) => {
-      const menu = this.#menuDrafts.read();
-      return this.#menuBoards.edit(
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#menuBoards.edit(
         input.organisationId,
         input,
-        menu.ok
-          ? menu.value.draft
-          : { title: "Café menu", sections: [], items: [] },
+        this.#menuDrafts.currentDraft(),
         scope,
-      );
-    });
+      ),
+    );
+  }
+
+  /** Plan 103 D10: an agent's translations of one board's text props. */
+  async translateMenuBoard(
+    input: MenuBoardAgentTranslation &
+      Readonly<{ organisationId: OrganisationId }>,
+  ) {
+    return this.#roomCommand(input.organisationId, (scope) =>
+      this.#menuBoards.translate(
+        input.organisationId,
+        input,
+        this.#menuDrafts.currentDraft(),
+        scope,
+      ),
+    );
   }
 
   /** Plan 40B phase 7: an agent's board edit while its model writes it. */

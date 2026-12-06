@@ -14,6 +14,9 @@ import {
 
 import type { CaseExecutionNode } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { TIMELINE_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/timeline-messages";
 
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import {
@@ -24,6 +27,7 @@ import {
   type ExecutionFold,
 } from "./execution-layout";
 import {
+  EXECUTION_MESSAGES,
   kindLabel,
   nodeStatus,
   nodeTitle,
@@ -31,10 +35,50 @@ import {
   type CaseExecution,
 } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
 
+const MESSAGES = defineMessages({
+  en: {
+    inProgress: "In progress",
+    waitsOrUnknown: "Waits or unknown",
+    otherState: "Other state",
+    stateMarks: "State marks",
+    zoom: "Zoom",
+    zoomOut: "Zoom out",
+    zoomIn: "Zoom in",
+    fit: "Fit to view",
+    graph:
+      "Execution graph. Each box is one record. Columns go from cause to result.",
+    noAssignment: "Not linked to an assignment",
+    showFewer: "Show fewer",
+    moreRecords: (count: number) => `${String(count)} more records`,
+    moreOfKind: (count: number, kind: string) =>
+      `${String(count)} more ${count === 1 ? kind.toLowerCase() : `${kind.toLowerCase()}s`}`,
+  },
+  ja: {
+    inProgress: "進行中",
+    waitsOrUnknown: "待機中または不明",
+    otherState: "その他の状態",
+    stateMarks: "状態の記号",
+    zoom: "ズーム",
+    zoomOut: "縮小",
+    zoomIn: "拡大",
+    fit: "全体を表示",
+    graph:
+      "実行のグラフ。各ボックスが1件の記録です。列は原因から結果の順に並びます。",
+    noAssignment: "割り当てにリンクされていません",
+    showFewer: "折りたたむ",
+    moreRecords: (count) => `ほかに記録${String(count)}件`,
+    moreOfKind: (count, kind) => `ほかに${kind}${String(count)}件`,
+  },
+});
+
+type CanvasMessages = (typeof MESSAGES)["en"];
+
 type StateMark = StatusChipStatus["kind"] | "withheld";
 
-function stateMark(node: CaseExecutionNode): StateMark {
-  return node.access === "withheld" ? "withheld" : nodeStatus(node).kind;
+function stateMark(node: CaseExecutionNode, language: Language): StateMark {
+  return node.access === "withheld"
+    ? "withheld"
+    : nodeStatus(node, language).kind;
 }
 
 /** A state has its own shape, so that colour is not its only sign. */
@@ -57,23 +101,34 @@ function stateMarkIcon(mark: StateMark): LucideIcon {
   }
 }
 
-const LEGEND: readonly Readonly<{ mark: StateMark; label: string }>[] = [
-  { mark: "success", label: "Done" },
-  { mark: "info", label: "In progress" },
-  { mark: "warning", label: "Waits or unknown" },
-  { mark: "danger", label: "Failed" },
-  { mark: "neutral", label: "Other state" },
-  { mark: "withheld", label: "Withheld" },
-];
+/** What each state mark means, in words. */
+function legend(
+  language: Language,
+): readonly Readonly<{ mark: StateMark; label: string }>[] {
+  const messages = MESSAGES[language];
+  const timeline = TIMELINE_MESSAGES[language];
+  return [
+    { mark: "success", label: timeline.done },
+    { mark: "info", label: messages.inProgress },
+    { mark: "warning", label: messages.waitsOrUnknown },
+    { mark: "danger", label: timeline.failed },
+    { mark: "neutral", label: messages.otherState },
+    {
+      mark: "withheld",
+      label: EXECUTION_MESSAGES[language].status.withheld,
+    },
+  ];
+}
 
 /**
  * What each state mark of the canvas means, in words. It sits in the canvas,
  * at the lower left, beside the zoom tools.
  */
 function ExecutionLegend(): React.ReactNode {
+  const language = useLanguage();
   return (
-    <ul className="brain-legend" aria-label="State marks">
-      {LEGEND.map((entry) => {
+    <ul className="brain-legend" aria-label={MESSAGES[language].stateMarks}>
+      {legend(language).map((entry) => {
         const Icon = stateMarkIcon(entry.mark);
         return (
           <li key={entry.mark} data-mark={entry.mark}>
@@ -106,6 +161,8 @@ export function ExecutionCanvas(props: {
   readonly selectedId: string | null;
   readonly onSelect: (node: CaseExecutionNode) => void;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
   const { execution } = props;
   const { caseId } = execution;
   // The stacks that the person opened, for this Case.
@@ -210,11 +267,15 @@ export function ExecutionCanvas(props: {
   return (
     <div className="brain-canvas">
       <ExecutionLegend />
-      <div className="brain-canvas-tools" role="group" aria-label="Zoom">
+      <div
+        className="brain-canvas-tools"
+        role="group"
+        aria-label={messages.zoom}
+      >
         <button
           type="button"
           className="brain-canvas-tool"
-          aria-label="Zoom out"
+          aria-label={messages.zoomOut}
           disabled={zoom <= MIN_ZOOM}
           onClick={() => setZoom((current) => clampZoom(current - 0.1))}
         >
@@ -226,7 +287,7 @@ export function ExecutionCanvas(props: {
         <button
           type="button"
           className="brain-canvas-tool"
-          aria-label="Zoom in"
+          aria-label={messages.zoomIn}
           disabled={zoom >= MAX_ZOOM}
           onClick={() => setZoom((current) => clampZoom(current + 0.1))}
         >
@@ -238,14 +299,14 @@ export function ExecutionCanvas(props: {
           onClick={() => fit(MIN_ZOOM)}
         >
           <Maximize size={14} strokeWidth={1.6} aria-hidden="true" />
-          Fit to view
+          {messages.fit}
         </button>
       </div>
       <div
         className="brain-canvas-scroll"
         ref={scroller}
         role="group"
-        aria-label="Execution graph. Each box is one record. Columns go from cause to result."
+        aria-label={messages.graph}
         tabIndex={0}
         onPointerDown={(event) => {
           // A record takes its own click. The background starts a drag.
@@ -298,7 +359,7 @@ export function ExecutionCanvas(props: {
                 className="brain-canvas-heading"
                 style={{ left: heading.x, width: heading.width }}
               >
-                {stageLabel(heading.stage)}
+                {stageLabel(heading.stage, language)}
               </div>
             ))}
             {layout.lanes.map((lane, index) =>
@@ -309,7 +370,7 @@ export function ExecutionCanvas(props: {
                   style={{ top: lane.top - 18, width: layout.width }}
                 >
                   {lane.assignmentNodeId === null ? (
-                    <span>Not linked to an assignment</span>
+                    <span>{messages.noAssignment}</span>
                   ) : null}
                 </div>
               ),
@@ -375,7 +436,7 @@ export function ExecutionCanvas(props: {
                 aria-expanded={fold.hidden === 0}
                 onClick={() => toggle(fold.key)}
               >
-                {foldLabel(fold)}
+                {foldLabel(fold, messages, language)}
               </button>
             ))}
           </div>
@@ -387,21 +448,26 @@ export function ExecutionCanvas(props: {
 
 const NO_STACKS: ReadonlySet<string> = new Set();
 
-function foldLabel(fold: ExecutionFold): string {
-  if (fold.hidden === 0) return "Show fewer";
-  if (fold.kind === null) return `${String(fold.hidden)} more records`;
-  const kind = kindLabel(fold.kind).toLowerCase();
-  return `${String(fold.hidden)} more ${fold.hidden === 1 ? kind : `${kind}s`}`;
+function foldLabel(
+  fold: ExecutionFold,
+  messages: CanvasMessages,
+  language: Language,
+): string {
+  if (fold.hidden === 0) return messages.showFewer;
+  if (fold.kind === null) return messages.moreRecords(fold.hidden);
+  return messages.moreOfKind(fold.hidden, kindLabel(fold.kind, language));
 }
 
 /**
  * The line under a box's title: its state, and its kind when the title does
  * not say it. A withheld box shows "Withheld" as its title and its kind here.
  */
-function nodeMeta(node: CaseExecutionNode): string {
-  if (node.access === "withheld") return kindLabel(node.kind);
-  const state = nodeStatus(node).label;
-  return titleNamesKind(node) ? state : `${kindLabel(node.kind)} · ${state}`;
+function nodeMeta(node: CaseExecutionNode, language: Language): string {
+  if (node.access === "withheld") return kindLabel(node.kind, language);
+  const state = nodeStatus(node, language).label;
+  return titleNamesKind(node)
+    ? state
+    : `${kindLabel(node.kind, language)} · ${state}`;
 }
 
 function CanvasNode(props: {
@@ -411,8 +477,9 @@ function CanvasNode(props: {
   readonly selected: boolean;
   readonly onSelect: (node: CaseExecutionNode) => void;
 }): React.ReactNode {
+  const language = useLanguage();
   const { node } = props;
-  const mark = stateMark(node);
+  const mark = stateMark(node, language);
   const Icon = stateMarkIcon(mark);
   return (
     <button
@@ -429,7 +496,9 @@ function CanvasNode(props: {
       onClick={props.onSelect.bind(null, node)}
     >
       <span className="brain-canvas-node-title">
-        {node.access === "withheld" ? "Withheld" : nodeTitle(node)}
+        {node.access === "withheld"
+          ? EXECUTION_MESSAGES[language].status.withheld
+          : nodeTitle(node, language)}
       </span>
       <Icon
         className="brain-canvas-node-mark"
@@ -437,7 +506,7 @@ function CanvasNode(props: {
         strokeWidth={1.8}
         aria-hidden="true"
       />
-      <span className="brain-canvas-node-meta">{nodeMeta(node)}</span>
+      <span className="brain-canvas-node-meta">{nodeMeta(node, language)}</span>
     </button>
   );
 }

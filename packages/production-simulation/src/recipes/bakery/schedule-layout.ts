@@ -214,23 +214,3 @@ export function transferTiming(
     duration: loadedEndAfter + (to === "bake" ? settings.loadSeconds : 15),
   };
 }
-
-export function along(points: readonly Point[], fraction: number): Point {
-  let remaining = distance(points) * Math.max(0, Math.min(1, fraction));
-  let previous = points[0];
-  if (previous === undefined)
-    throw new Error("A playback route requires a point");
-  for (const b of points.slice(1)) {
-    const a = previous;
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (length > 0 && remaining <= length) {
-      return [
-        a[0] + ((b[0] - a[0]) * remaining) / length,
-        a[1] + ((b[1] - a[1]) * remaining) / length,
-      ];
-    }
-    remaining -= length;
-    previous = b;
-  }
-  return previous;
-}

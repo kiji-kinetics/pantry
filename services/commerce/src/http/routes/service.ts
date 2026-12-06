@@ -42,12 +42,10 @@ import {
 } from "./customers.ts";
 import { handleEntityPlane } from "./entity-plane.ts";
 import {
-  createWebhookSubscriptionRoute,
   credentialRoute,
   feedConsumerRoute,
   listWebhookSubscriptionsRoute,
-  showWebhookSecretRoute,
-  webhookSubscriptionChangeRoute,
+  webhookSubscriptionRoute,
 } from "./integrations.ts";
 import {
   listMediaRoute,
@@ -58,6 +56,7 @@ import {
 import {
   acknowledgeDeliveryRoute,
   handleShopName,
+  handlePickupAhead,
   handleSiteOrigins,
   provisionDemoRoute,
   closeMerchantRoute,
@@ -105,18 +104,23 @@ import {
   readEventsRoute,
   readFailedPaymentsRoute,
   readFoodServiceSnapshotRoute,
+  readMerchantCatalogRoute,
+  readMerchantRevisionRoute,
   readMigrationInventoryRoute,
   readOrderRecordRoute,
   readOrderTimesRoute,
   readSalesTimelineRoute,
+  readSkuDemandTimelineRoute,
   readPaymentsRoute,
   readPickupQueueRoute,
   readPreparationTicketRoute,
   readProductSalesRoute,
   readSnapshotRoute,
+  readSellOutReportRoute,
   readSoldOutMarksRoute,
   readStockSnapshotRoute,
 } from "./reports.ts";
+import { shopHoursRoute } from "./shop-hours.ts";
 import {
   discountCommandRoute,
   listDiscountsRoute,
@@ -149,6 +153,12 @@ export async function handleServiceRoute(
     route.kind === "read_frame_ancestors"
   ) {
     return handleSiteOrigins(ctx, request, route);
+  }
+  if (
+    route.kind === "read_storefront_pickup_ahead" ||
+    route.kind === "set_storefront_pickup_ahead"
+  ) {
+    return handlePickupAhead(ctx, request, route);
   }
   if (route.kind === "read_counter_sale") {
     const sale = ctx.authority.readCounterSale(
@@ -232,10 +242,16 @@ export async function handleServiceRoute(
       return readOrderTimesRoute(ctx, url, route);
     case "read_sales_timeline":
       return readSalesTimelineRoute(ctx, url, route);
+    case "read_sku_demand_timeline":
+      return readSkuDemandTimelineRoute(ctx, url, route);
     case "read_bank_payouts":
       return readBankPayoutsRoute(ctx, url, route);
     case "read_snapshot":
       return readSnapshotRoute(ctx, route);
+    case "read_merchant_revision":
+      return readMerchantRevisionRoute(ctx, route);
+    case "read_merchant_catalog":
+      return readMerchantCatalogRoute(ctx, route);
     case "read_migration_inventory":
       return readMigrationInventoryRoute(ctx, route);
     case "read_food_service_snapshot":
@@ -246,6 +262,11 @@ export async function handleServiceRoute(
       return readPickupQueueRoute(ctx, route);
     case "read_sold_out_marks":
       return readSoldOutMarksRoute(ctx, route);
+    case "read_sell_out_report":
+      return readSellOutReportRoute(ctx, url, route);
+    case "read_shop_hours":
+    case "set_shop_hours":
+      return shopHoursRoute(ctx, request, route);
     case "read_preparation_ticket":
       return readPreparationTicketRoute(ctx, route);
     case "provision_merchant":
@@ -284,6 +305,7 @@ export async function handleServiceRoute(
     case "configure_stock_policy":
     case "publish_menu":
     case "mark_sold_out":
+    case "record_sell_out_ask":
     case "manage_preparation_ticket":
     case "complete_production_batch":
     case "purchase_shipping_label":
@@ -399,13 +421,11 @@ export async function handleServiceRoute(
     case "run_archive":
       return runArchiveRoute(ctx, route);
     case "create_webhook_subscription":
-      return createWebhookSubscriptionRoute(ctx, request, route);
     case "restart_webhook_subscription":
     case "rotate_webhook_secret":
     case "delete_webhook_subscription":
-      return webhookSubscriptionChangeRoute(ctx, request, route);
     case "show_webhook_secret":
-      return showWebhookSecretRoute(ctx, request, route);
+      return webhookSubscriptionRoute(ctx, request, route);
     case "list_webhook_subscriptions":
       return listWebhookSubscriptionsRoute(ctx, route);
     case "list_notifications":

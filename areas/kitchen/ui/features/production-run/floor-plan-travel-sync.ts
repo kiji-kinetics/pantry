@@ -27,6 +27,32 @@ import {
 } from "./floor-plan-shift-travel";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/*
+ * The notices of a walk route update, which the production workspace shows
+ * (Plan 101). The results of an agent's equipment placement stay in English:
+ * they go to the agent.
+ */
+const MESSAGES = defineMessages({
+  en: {
+    earlierEngine:
+      "This saved execution uses an earlier engine bundle that keeps initial walk durations.",
+    refused: (reason: string) => `Walk route update refused: ${reason}.`,
+    nextTick: "next tick",
+    updated: (prefix: string, workers: number, at: string) =>
+      `${prefix}Updated floor-plan walk routes for ${workers} worker${workers === 1 ? "" : "s"} (effective at ${at}).`,
+  },
+  ja: {
+    earlierEngine:
+      "この保存した実行は以前のエンジンを使うため、最初の歩行時間のままです。",
+    refused: (reason) => `歩行経路の更新は拒否されました: ${reason}。`,
+    nextTick: "次の刻み",
+    updated: (prefix, workers, at) =>
+      `${prefix}作業者${workers}人の間取り図の歩行経路を更新しました (${at} から有効)。`,
+  },
+});
 
 type FloorPlanTravelSyncHooks = Readonly<{
   isMounted: () => boolean;
@@ -47,7 +73,10 @@ type FloorPlanTravelSyncResult = Readonly<{
   notice: string;
 }>;
 
-type EquipmentPlacementControl = Variant<BakeryProductionControl, "move-equipment" | "rotate-equipment">;
+type EquipmentPlacementControl = Variant<
+  BakeryProductionControl,
+  "move-equipment" | "rotate-equipment"
+>;
 
 type EquipmentPlacementOutcome =
   | Readonly<{ kind: "blocked"; notice: string }>
@@ -206,8 +235,7 @@ export class FloorPlanTravelSync {
         if (reply.reason === "unknown_request") {
           return {
             view: latestView ?? currentView,
-            notice:
-              "This saved execution uses an earlier engine bundle that keeps initial walk durations.",
+            notice: MESSAGES[portalLanguage()].earlierEngine,
           };
         }
         throw new Error(`Travel route update failed: ${String(reply.reason)}.`);
@@ -228,7 +256,9 @@ export class FloorPlanTravelSync {
       } else {
         return {
           view: updated,
-          notice: `Walk route update refused: ${String(reply.receipt.reason)}.`,
+          notice: MESSAGES[portalLanguage()].refused(
+            String(reply.receipt.reason),
+          ),
         };
       }
     }
@@ -236,11 +266,11 @@ export class FloorPlanTravelSync {
     const atSec =
       effectiveAtUs !== null
         ? `${(effectiveAtUs / 1_000_000).toFixed(1)} s`
-        : "next tick";
+        : MESSAGES[portalLanguage()].nextTick;
     const prefix = options.label !== undefined ? `${options.label} ` : "";
     return {
       view: latestView,
-      notice: `${prefix}Updated floor-plan walk routes for ${updatedWorkers} worker${updatedWorkers === 1 ? "" : "s"} (effective at ${atSec}).`,
+      notice: MESSAGES[portalLanguage()].updated(prefix, updatedWorkers, atSec),
     };
   }
 
@@ -310,7 +340,9 @@ export class FloorPlanTravelSync {
     }, 180);
   };
 
-  private readonly handleOpeningMutation = (planId: BakeryFloorPlanId): void => {
+  private readonly handleOpeningMutation = (
+    planId: BakeryFloorPlanId,
+  ): void => {
     if (
       planId !== floorPlanWorkspace.getActivePlan() ||
       floorPlanWorkspace.isAnimating()

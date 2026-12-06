@@ -4,8 +4,35 @@ import { Check, ChevronDown, LayoutGrid, Search } from "lucide-react";
 import { Link } from "react-router";
 import { ConsoleSidebarTooltip } from "./console-sidebar";
 import { IdentityTile } from "./identity-tile";
-import { organisationPath, workspacePagePath } from "./route";
+import { workspacePagePath } from "./route";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
 import "./workspace-switcher.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    switchWorkspace: (organisation: string, workspace: string) =>
+      `Switch workspace: ${organisation}, ${workspace}`,
+    organisationsAndWorkspaces: "Organisations and workspaces",
+    findWorkspace: "Find a workspace",
+    findWorkspacePlaceholder: "Find a workspace…",
+    allOrganisations: "All organisations",
+    manageOrganisations: "View and manage organisations",
+    noWorkspacesYet: "No workspaces yet.",
+    noWorkspacesFound: "No workspaces found.",
+  },
+  ja: {
+    switchWorkspace: (organisation, workspace) =>
+      `ワークスペースを切り替え: ${organisation}、${workspace}`,
+    organisationsAndWorkspaces: "組織とワークスペース",
+    findWorkspace: "ワークスペースを探す",
+    findWorkspacePlaceholder: "ワークスペースを探す…",
+    allOrganisations: "すべての組織",
+    manageOrganisations: "組織を表示・管理します",
+    noWorkspacesYet: "まだワークスペースがありません。",
+    noWorkspacesFound: "ワークスペースが見つかりません。",
+  },
+});
 
 /** What a tile shows: the logo, or the gradient of the seed. */
 type ChoiceTile = {
@@ -16,7 +43,6 @@ type ChoiceTile = {
 export type OrganisationChoice = {
   readonly organisationHandle: string;
   readonly name: string;
-  readonly tile: ChoiceTile;
   readonly workspaces: readonly WorkspaceChoice[];
 };
 
@@ -50,6 +76,7 @@ type MenuProps = SwitcherProps & { readonly close: () => void };
 
 export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
   const [open, setOpen] = React.useState(false);
+  const messages = useMessages(MESSAGES);
   const current = props.workspace.choices.find(
     (choice) =>
       choice.organisationHandle === props.workspace.organisationHandle &&
@@ -63,7 +90,10 @@ export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
       >
         <Popover.Trigger
           className="console-switcher-trigger workspace-switcher-trigger"
-          aria-label={`Switch workspace: ${props.organisation.name}, ${props.workspace.name}`}
+          aria-label={messages.switchWorkspace(
+            props.organisation.name,
+            props.workspace.name,
+          )}
         >
           <IdentityTile
             className="console-switcher-avatar"
@@ -88,7 +118,7 @@ export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
         >
           <Popover.Popup
             className="workspace-switcher-popup"
-            aria-label="Organisations and workspaces"
+            aria-label={messages.organisationsAndWorkspaces}
           >
             <WorkspaceSwitcherMenu
               {...props}
@@ -102,12 +132,13 @@ export function WorkspaceSwitcher(props: SwitcherProps): React.ReactNode {
 }
 
 /**
- * One list: the workspaces of the current organisation under its name, then
- * one row for each other organisation. The find field finds a workspace in
+ * One list: each organisation as a non-clickable heading with its workspaces
+ * under it, current organisation first. The find field finds a workspace in
  * any organisation, and each result names its organisation.
  */
 function WorkspaceSwitcherMenu(props: MenuProps): React.ReactNode {
   const [query, setQuery] = React.useState("");
+  const messages = useMessages(MESSAGES);
   const normalisedQuery = query.trim().toLocaleLowerCase();
   return (
     <>
@@ -115,8 +146,8 @@ function WorkspaceSwitcherMenu(props: MenuProps): React.ReactNode {
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
-          aria-label="Find a workspace"
-          placeholder="Find a workspace…"
+          aria-label={messages.findWorkspace}
+          placeholder={messages.findWorkspacePlaceholder}
           value={query}
           onChange={changeQuery.bind(null, setQuery)}
         />
@@ -136,8 +167,8 @@ function WorkspaceSwitcherMenu(props: MenuProps): React.ReactNode {
           <LayoutGrid size={18} />
         </span>
         <span className="workspace-switcher-row-text">
-          <strong>All organisations</strong>
-          <small>View and manage organisations</small>
+          <strong>{messages.allOrganisations}</strong>
+          <small>{messages.manageOrganisations}</small>
         </span>
       </Link>
     </>
@@ -145,34 +176,57 @@ function WorkspaceSwitcherMenu(props: MenuProps): React.ReactNode {
 }
 
 function OrganisationList(props: MenuProps): React.ReactNode {
-  const headingId = React.useId();
   const current = currentOrganisation(props);
   const others = props.organisation.choices.filter(
     isOtherOrganisation.bind(null, current.organisationHandle),
   );
+  const organisations = [current, ...others];
   return (
     <>
-      <div role="group" aria-labelledby={headingId}>
-        <p className="workspace-switcher-heading" id={headingId}>
-          {current.name}
-        </p>
-        {current.workspaces.map(
-          renderWorkspace.bind(null, props.workspace, props.close, null),
-        )}
-      </div>
-      {others.length === 0 ? null : (
-        <>
-          <div className="workspace-switcher-rule" aria-hidden="true" />
-          {others.map(renderOrganisation.bind(null, props.close))}
-        </>
-      )}
+      {organisations.map((organisation, index) => (
+        <React.Fragment key={organisation.organisationHandle}>
+          {index === 0 ? null : (
+            <div className="workspace-switcher-rule" aria-hidden="true" />
+          )}
+          <OrganisationGroup
+            organisation={organisation}
+            current={props.workspace}
+            close={props.close}
+          />
+        </React.Fragment>
+      ))}
     </>
+  );
+}
+
+function OrganisationGroup(props: {
+  readonly organisation: OrganisationChoice;
+  readonly current: WorkspaceShellContext;
+  readonly close: () => void;
+}): React.ReactNode {
+  const headingId = React.useId();
+  const messages = useMessages(MESSAGES);
+  const { organisation } = props;
+  return (
+    <div role="group" aria-labelledby={headingId}>
+      <p className="workspace-switcher-heading" id={headingId}>
+        {organisation.name}
+      </p>
+      {organisation.workspaces.length === 0 ? (
+        <p className="workspace-switcher-empty">{messages.noWorkspacesYet}</p>
+      ) : (
+        organisation.workspaces.map(
+          renderWorkspace.bind(null, props.current, props.close, null),
+        )
+      )}
+    </div>
   );
 }
 
 function FoundWorkspaces(
   props: MenuProps & { readonly query: string },
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const rows = [...props.organisation.choices]
     .sort(
       currentOrganisationFirst.bind(
@@ -183,7 +237,7 @@ function FoundWorkspaces(
     .flatMap(foundRows.bind(null, props.query, props.workspace, props.close));
   return rows.length === 0 ? (
     <p className="workspace-switcher-empty" role="status">
-      No organisations or workspaces found.
+      {messages.noWorkspacesFound}
     </p>
   ) : (
     rows
@@ -192,8 +246,7 @@ function FoundWorkspaces(
 
 /**
  * The rows that one organisation adds to a find. An organisation name that
- * matches brings all its workspaces; an organisation with no workspace is one
- * row that opens the organisation.
+ * matches brings all its workspaces.
  */
 function foundRows(
   query: string,
@@ -204,8 +257,6 @@ function foundRows(
   const organisationMatches = organisation.name
     .toLocaleLowerCase()
     .includes(query);
-  if (organisation.workspaces.length === 0)
-    return organisationMatches ? [renderOrganisation(close, organisation)] : [];
   const workspaces = organisationMatches
     ? organisation.workspaces
     : organisation.workspaces.filter(matchesWorkspace.bind(null, query));
@@ -222,7 +273,6 @@ function currentOrganisation(props: MenuProps): OrganisationChoice {
     ) ?? {
       organisationHandle: props.organisation.organisationHandle,
       name: props.organisation.name,
-      tile: { seed: props.organisation.organisationHandle, logoUrl: null },
       workspaces: props.workspace.choices,
     }
   );
@@ -262,45 +312,6 @@ function currentOrganisationFirst(
     Number(right.organisationHandle === current) -
     Number(left.organisationHandle === current)
   );
-}
-
-/**
- * Another organisation is one row: its name, and its workspaces in the hint.
- * The row opens the organisation, and the Portal opens the workspace that the
- * person used last there.
- */
-function renderOrganisation(
-  close: () => void,
-  organisation: OrganisationChoice,
-): React.ReactNode {
-  const first = organisation.workspaces[0];
-  return (
-    <Link
-      key={organisation.organisationHandle}
-      className="workspace-switcher-row"
-      to={organisationPath(organisation.organisationHandle)}
-      onClick={close}
-    >
-      <IdentityTile
-        className="console-switcher-avatar"
-        seed={organisation.tile.seed}
-        name={organisation.name}
-        logoUrl={organisation.tile.logoUrl}
-      />
-      <span className="workspace-switcher-row-text">
-        <strong>{organisation.name}</strong>
-        <small>
-          {first === undefined
-            ? "Open organisation to create a workspace"
-            : organisation.workspaces.map(workspaceName).join(", ")}
-        </small>
-      </span>
-    </Link>
-  );
-}
-
-function workspaceName(workspace: WorkspaceChoice): string {
-  return workspace.name;
 }
 
 /** A workspace row. In a find, the hint names its organisation. */

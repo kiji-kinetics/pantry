@@ -5,22 +5,22 @@ import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/flo
 import type { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import { sceneLabel } from "../scene-labels";
+import { applianceName } from "../station-names";
+import { stationName } from "../shift-words";
+import { floorPlanText } from "./floor-plan-messages";
 import { loadBakeryStation, stationFootprintModel } from "../bakery-assets";
-import { disposePhysicsObject } from "./physics-model";
-import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { bindOvenVisual, updateOvenVisual } from "../oven-visual";
+import { disposeObject } from "../../scene/dispose";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { bindOvenVisual, updateOvenVisual } from "../../scene/oven-visual";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { planFootprint, type FloorPlanItem } from "./floor-plan-geometry";
 import { createFloorPlanShell, type FloorPlanShell } from "./floor-plan-shell";
-import { enableShadowMeshes } from "./scene-lighting";
+import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import {
   getStoreInteriorDesign,
   subscribeStoreInteriorDesign,
 } from "../store-interior-design";
-import {
-  APPLIANCE_FOOTPRINTS,
-  STORE_DECOR_IDS,
-} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import { STORE_DECOR_IDS } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
 
 // The bakery around the robot cell: assumed stations for orientation. Robot
@@ -39,7 +39,9 @@ export class RehearsalBakery {
 
   constructor(private readonly onChange?: () => void) {
     for (const station of stations) {
-      const label = sceneLabel(`${station.label}\nBakery context`);
+      const label = sceneLabel(
+        floorPlanText().sceneContext(stationName(station.id)),
+      );
       label.position.set(station.position[0], 2.1, station.position[2]);
       this.labels.set(station.id, label);
       this.root.add(label);
@@ -104,7 +106,7 @@ export class RehearsalBakery {
   private async loadStation(station: (typeof stations)[number]): Promise<void> {
     const root = await loadBakeryStation(station);
     if (this.disposed) {
-      root.traverse(disposePhysicsObject);
+      root.traverse(disposeObject);
       return;
     }
     enableShadowMeshes(root);
@@ -130,7 +132,7 @@ export class RehearsalBakery {
       const footprint = stationFootprintModel(object);
       items.push({
         id: `context:${station.id}`,
-        label: station.label,
+        label: stationName(station.id),
         bounds: new THREE.Box3().setFromObject(footprint),
         footprint: planFootprint([footprint]),
         selection: null,
@@ -142,11 +144,10 @@ export class RehearsalBakery {
     if (getStoreInteriorDesign().showFurnishings) {
       for (const decorId of STORE_DECOR_IDS) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
-        const fp = APPLIANCE_FOOTPRINTS[decorId];
         const box = getApplianceBox(decorId, pose.x, pose.z, pose.rotY);
         items.push({
           id: `context:${decorId}`,
-          label: fp.label,
+          label: applianceName(decorId),
           bounds: new THREE.Box3(
             new THREE.Vector3(box.x0, 0, box.z0),
             new THREE.Vector3(box.x1, 0.95, box.z1),
@@ -177,6 +178,6 @@ export class RehearsalBakery {
     for (const label of this.labels.values()) label.element.remove();
     this.customShell?.dispose();
     this.customShell = null;
-    this.root.traverse(disposePhysicsObject);
+    this.root.traverse(disposeObject);
   }
 }

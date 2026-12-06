@@ -1,0 +1,326 @@
+// Plan 102 phase 2: the staff roster of the café. An operator adds two
+// people and their shifts on the Hours & roster page, and the week read names
+// the one time when the shop is open and nobody works. The Portal chat agent
+// reads the same gap. A longer shift removes the gap, a save of the same
+// roster writes nothing, and a save from an old read is refused, so a page
+// cannot overwrite a change made after its read. A viewer reads no roster
+// and saves none. The agent adds a shift with a receipt under the owner's own
+// role, and a viewer's chat message never reaches the agent. An archived
+// person loses each shift from today on, so those hours become gaps. The model
+// answers from a script and only chooses the tool call: product code reads
+// the roster, finds the gaps and writes the shift.
+import { expect, it } from "vitest";
+import {
+  addShopDays,
+  newConversationId,
+  newStaffPersonId,
+  parseStaffRosterView,
+  shopLocalTime,
+  shopWeekStart,
+  type StaffRosterView,
+} from "@kiji-kinetics/control-api";
+
+import { writeArtifact } from "./bake-support";
+import { controlBase, send } from "./device-fleet-support";
+import {
+  installMemoryFixture,
+  joinMember,
+  post,
+  type Member,
+  type MemoryFixture,
+} from "./memory-support";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+  type ScriptedTools,
+} from "./scripted-agent-support";
+
+const TIME_ZONE = "Asia/Tokyo";
+const today = shopLocalTime(TIME_ZONE, Date.now()).date;
+// Next week, so that each date of the journey is to come.
+const weekStart = shopWeekStart(addShopDays(today, 7));
+const thursday = addShopDays(weekStart, 3);
+const friday = addShopDays(weekStart, 4);
+const MEI = newStaffPersonId();
+const SOTA = newStaffPersonId();
+
+const span = (starts: number, ends: number) => ({
+  startsAtMinute: starts * 60,
+  endsAtMinute: ends * 60,
+});
+const closed = { closed: true, opensAtMinute: 600, closesAtMinute: 1080 };
+const open = { closed: false, opensAtMinute: 600, closesAtMinute: 1080 };
+
+const SCRIPTS: ScriptedTools = {
+  READROSTER: {
+    tool: "roster_read",
+    args: { week: friday },
+    ask: ["cafe.roster.read"],
+  },
+  SETSHIFT: {
+    tool: "roster_shift_set",
+    args: { personId: SOTA, date: thursday, starts: "12:00", ends: "18:00" },
+    ask: ["cafe.roster.save"],
+  },
+  VIEWERSET: {
+    tool: "roster_shift_set",
+    args: { personId: SOTA, date: thursday, starts: null, ends: null },
+    ask: ["cafe.roster.save"],
+  },
+};
+
+it(
+  "finds the one gap of a week for the page and the agent, refuses a stale save and a viewer, and lets the agent add a shift",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const { author: owner, viewer } = fixture;
+    const operator = await joinMember(
+      fixture.organisationId,
+      "baker",
+      "operator",
+    );
+    const journey = installScriptedModel(SCRIPTS);
+
+    // 1. The shop is open on Thursday and Friday, from 10:00 to 18:00.
+    const hours = await send(
+      `${controlBase(fixture.organisationId)}/shop-hours`,
+      operator.session,
+      "PUT",
+      {
+        hours: {
+          timeZone: TIME_ZONE,
+          week: [closed, closed, closed, open, open, closed, closed],
+          specialDays: [],
+        },
+        specialDaysFrom: today,
+      },
+    );
+    expect(hours.status, JSON.stringify(hours.body)).toBe(200);
+
+    // 2. The operator adds two people and three shifts. Friday has one hour
+    //    with nobody: Mei leaves at 14:00 and Sota starts at 15:00.
+    const added = await save(fixture, operator, {
+      people: [
+        {
+          personId: MEI,
+          before: null,
+          after: { name: "Mei", role: "Counter", archived: false },
+        },
+        {
+          personId: SOTA,
+          before: null,
+          after: { name: "Sota", role: "Baker", archived: false },
+        },
+      ],
+      shifts: [
+        { personId: MEI, date: thursday, before: null, after: span(10, 18) },
+        { personId: MEI, date: friday, before: null, after: span(10, 14) },
+        { personId: SOTA, date: friday, before: null, after: span(15, 18) },
+      ],
+    });
+    expect(added).toEqual({ status: 200, body: { ok: true, changed: true } });
+    const withGap = await read(fixture, operator);
+    expect(withGap.weekStart).toBe(weekStart);
+    expect(withGap.people.map((person) => person.name)).toEqual([
+      "Mei",
+      "Sota",
+    ]);
+    expect(withGap.gaps).toEqual([
+      { date: friday, startsAtMinute: 14 * 60, endsAtMinute: 15 * 60 },
+    ]);
+
+    // 3. The agent reads the same gap, and the hours of each person.
+    await scriptedChat(fixture, owner, "READROSTER");
+    const agentRead = toolValue(lastScriptedOutput(journey, "READROSTER"));
+    expect(agentRead.weekStart).toBe(weekStart);
+    expect(agentRead.days.find((day) => day.date === friday)).toMatchObject({
+      weekday: "Friday",
+      shopHours: "10:00–18:00",
+      gaps: [{ starts: "14:00", ends: "15:00" }],
+    });
+    expect(
+      agentRead.days.flatMap((day) =>
+        day.gaps.map((gap) => `${day.date} ${gap.starts}`),
+      ),
+    ).toEqual([`${friday} 14:00`]);
+    expect(
+      agentRead.people.map((person) => [person.name, person.hours]),
+    ).toEqual([
+      ["Mei", 12],
+      ["Sota", 3],
+    ]);
+
+    // 4. A longer shift for Sota removes the gap.
+    const longer = {
+      people: [],
+      shifts: [
+        {
+          personId: SOTA,
+          date: friday,
+          before: span(15, 18),
+          after: span(14, 18),
+        },
+      ],
+    };
+    expect(await save(fixture, operator, longer)).toEqual({
+      status: 200,
+      body: { ok: true, changed: true },
+    });
+    const covered = await read(fixture, operator);
+    expect(covered.gaps).toEqual([]);
+
+    // 5. The same save again writes nothing.
+    expect(await save(fixture, operator, longer)).toEqual({
+      status: 200,
+      body: { ok: true, changed: false },
+    });
+    expect(await read(fixture, operator)).toEqual(covered);
+
+    // 6. A save from the read before the longer shift is refused: the page
+    //    never overwrites a change that it did not read.
+    const stale = await save(fixture, operator, {
+      people: [],
+      shifts: [
+        {
+          personId: SOTA,
+          date: friday,
+          before: span(15, 18),
+          after: span(16, 18),
+        },
+      ],
+    });
+    expect(stale).toEqual({
+      status: 409,
+      body: { ok: false, error: "staff_roster_changed" },
+    });
+    expect(await read(fixture, operator)).toEqual(covered);
+
+    // 7. A viewer reads no roster and saves none.
+    const viewerRead = await send(
+      `${controlBase(fixture.organisationId)}/roster?week=${friday}`,
+      viewer.session,
+      "GET",
+    );
+    expect(viewerRead.status).toBe(404);
+    expect(viewerRead.body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
+    const viewerSave = await save(fixture, viewer, longer);
+    expect(viewerSave.body).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
+
+    // 8. The agent adds a shift for Sota on Thursday, with a receipt, and
+    //    the page reads it.
+    await scriptedChat(fixture, owner, "SETSHIFT");
+    const setShift = lastScriptedOutput(journey, "SETSHIFT");
+    expect(setShift).toMatch(/roster_[0-9a-f]{40}/u);
+    expect(setShift).toContain(`works on ${thursday} from 12:00 to 18:00`);
+    const afterAgent = await read(fixture, operator);
+    expect(afterAgent.shifts).toContainEqual({
+      personId: SOTA,
+      date: thursday,
+      ...span(12, 18),
+    });
+    expect(afterAgent.shifts).toHaveLength(4);
+    expect(afterAgent.gaps).toEqual([]);
+
+    // 9. A viewer's chat message does not reach the agent, and no shift
+    //    changes.
+    const viewerChat = await post(viewer, fixture.paths.chat, {
+      kind: "message",
+      conversationId: newConversationId(),
+      requestId: "request_viewer_roster",
+      model: fixture.route.model,
+      text: "VIEWERSET now.",
+      browserContext: { kind: "unavailable" },
+    });
+    expect(await viewerChat.json()).toMatchObject({
+      error: "organisation_role_insufficient",
+    });
+    expect(journey.outputs.VIEWERSET).toBeUndefined();
+    expect(await read(fixture, operator)).toEqual(afterAgent);
+
+    // 10. The operator archives Mei. The save names no shift, as when her
+    //     shifts are in a week that the page did not show; she still loses
+    //     each shift from today on, and the hours that she worked are gaps.
+    const archived = await save(fixture, operator, {
+      people: [
+        {
+          personId: MEI,
+          before: { name: "Mei", role: "Counter", archived: false },
+          after: { name: "Mei", role: "Counter", archived: true },
+        },
+      ],
+      shifts: [],
+    });
+    expect(archived).toEqual({
+      status: 200,
+      body: { ok: true, changed: true },
+    });
+    const withoutMei = await read(fixture, operator);
+    expect(withoutMei.people.map((person) => person.name)).toEqual(["Sota"]);
+    expect(withoutMei.gaps).toEqual([
+      { date: thursday, startsAtMinute: 10 * 60, endsAtMinute: 12 * 60 },
+      { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
+    ]);
+
+    await writeArtifact("plan-102/roster.json", {
+      weekStart,
+      withGap: { shifts: withGap.shifts, gaps: withGap.gaps },
+      agentRead,
+      afterLongerShift: { gaps: covered.gaps },
+      repeatedSave: "changed: false",
+      staleSave: "staff_roster_changed",
+      viewer: { read: viewerRead.status, save: viewerSave.status },
+      agentShift: afterAgent.shifts.filter((shift) => shift.date === thursday),
+      viewerChat: "organisation_role_insufficient",
+      afterArchive: { people: withoutMei.people, gaps: withoutMei.gaps },
+    });
+  },
+);
+
+type AgentRoster = Readonly<{
+  weekStart: string;
+  people: readonly Readonly<{ name: string; hours: number }>[];
+  days: readonly Readonly<{
+    date: string;
+    gaps: readonly Readonly<{ starts: string; ends: string }>[];
+  }>[];
+}>;
+
+/** The tool's value, which the model receives as JSON inside JSON. */
+function toolValue(raw: string): AgentRoster {
+  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
+  return JSON.parse(message.output) as AgentRoster;
+}
+
+async function read(
+  fixture: MemoryFixture,
+  person: Member,
+): Promise<StaffRosterView> {
+  const response = await send(
+    `${controlBase(fixture.organisationId)}/roster?week=${friday}`,
+    person.session,
+    "GET",
+  );
+  expect(response.status, JSON.stringify(response.body)).toBe(200);
+  const view = parseStaffRosterView(response.body);
+  if (view === null) throw new Error("The roster answer is not valid.");
+  return view;
+}
+
+function save(
+  fixture: MemoryFixture,
+  person: Member,
+  body: unknown,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return send(
+    `${controlBase(fixture.organisationId)}/roster`,
+    person.session,
+    "PUT",
+    body,
+  );
+}

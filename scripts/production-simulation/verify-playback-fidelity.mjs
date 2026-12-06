@@ -18,9 +18,9 @@ import {
 import { ROBOTS } from "../../packages/bakery-model/src/bakery-robots.ts";
 import {
   PhysicsModel,
-  disposePhysicsObject,
   samplePhysics,
 } from "../../areas/kitchen/ui/features/workflow-simulator/spatial/physics-model.ts";
+import { disposeObject } from "../../areas/kitchen/ui/features/scene/dispose.ts";
 import { BAKERY_BROWSER_BUNDLE } from "../../packages/production-simulation/src/simulator/browser-physics-asset.ts";
 import {
   OVEN_CELL,
@@ -406,8 +406,8 @@ async function measure(definition, reference, candidate) {
     assert.ok(error.positionM <= 1e-6);
     assert.ok(error.angleRad <= 1e-6);
   }
-  exactModel.root.traverse(disposePhysicsObject);
-  reconstructedModel.root.traverse(disposePhysicsObject);
+  exactModel.root.traverse(disposeObject);
+  reconstructedModel.root.traverse(disposeObject);
   return {
     denseSamples: reference.samples.length,
     recordedSamples: candidate.samples.length,

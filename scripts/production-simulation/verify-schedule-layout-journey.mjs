@@ -34,6 +34,7 @@ import {
 } from "../../packages/bakery-model/src/bakery.ts";
 import { compileFinancier } from "../../packages/production-simulation/src/recipes/bakery/financier.ts";
 import * as schedule from "../../packages/production-simulation/src/recipes/bakery/schedule.ts";
+import { stations } from "../../packages/production-simulation/src/recipes/bakery/schedule-layout.ts";
 import { parsePhysicsReplay } from "../../packages/bakery-model/src/bakery-physics.ts";
 import { compileWorkcellInput } from "../../packages/production-simulation/src/recipes/bakery/workcell-input.ts";
 import {
@@ -51,7 +52,7 @@ const mode =
 // other points and walks around an obstacle. "wide" spreads the stations.
 function handoffs(transform) {
   const result = {};
-  for (const item of schedule.stations)
+  for (const item of stations)
     result[item.id] = transform(item.id, item.handoff);
   return result;
 }

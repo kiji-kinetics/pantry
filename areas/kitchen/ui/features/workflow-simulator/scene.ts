@@ -15,15 +15,18 @@ import {
   setRotationGizmoActive,
 } from "./spatial/rotation-gizmo";
 import type { SceneLabelMode } from "./simulator-state";
-import { CanvasResize } from "./canvas-resize";
+import { SceneHost } from "../scene/scene-host";
+import { disposeTree } from "../scene/dispose";
 import {
   LAYOUT_MOTION_ATTRIBUTE,
   layoutMotionActive,
   layoutMotionResizing,
 } from "@kiji-kinetics/ui/layout-motion";
-import { machineAttention } from "@kiji-kinetics/production-simulation/simulator/demo";
-import { selectionContext, type Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  selectionContext,
+  type Selection,
+} from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
   sceneLabel,
@@ -40,15 +43,10 @@ import { FloorPlan } from "./spatial/floor-plan";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   getApplianceHandoffPoint,
-  getApplianceLocalHandoffPoint,
-  getColdStorageStandPoint,
-  getStorefrontCustomerPoints,
-  getVitrineStandPoint,
-  getWashSinkStandPoint,
-  getWorkerReadyPoint,
   interpolateRoomWalk,
   moveApplianceWithCollisions,
   resolveMultiWorkerPositions,
+  roomGeometry,
   rotateApplianceWithCollisions,
   setApplianceRotationWithCollisions,
 } from "./bakery-appliance-layout";
@@ -84,26 +82,48 @@ import {
   updateOvenVisual,
   updateSteamPlumeGroup,
   type OvenVisual,
-} from "./oven-visual";
+} from "../scene/oven-visual";
 import {
   batchAt,
   clock,
-  describe,
   doorAt,
   machineAt,
-  plan61ASubstepAt,
-  stationLabel,
-  stations,
-  subscribeVitrineRushPreset,
-  type Batch,
   type BatchSnapshot,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
+import { plan61ASubstepAt } from "@kiji-kinetics/production-simulation/recipes/bakery/plan-61a-substeps";
+import { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import {
+  type Batch,
   type Process,
   type Run,
-  type VitrineCustomerOrder,
-  vitrineStockAt,
-  workName,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type VitrineCustomerOrder } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-types";
+import {
+  customerRoomStatesAt,
+  workerRoomStateAt,
+  type CustomerRoomState,
+  type WorkerRoomState,
+} from "@kiji-kinetics/production-simulation/floor/room-occupants";
+import { vitrineStockAt } from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-stock";
+import {
+  batchName,
+  batchSize,
+  customerStatusText,
+  customerWords,
+  describeStep,
+  freeWord,
+  stationAttention,
+  stationLines,
+  stationName,
+  substepAt,
+} from "./shift-words";
+import { applianceName } from "./station-names";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
+import {
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "./vitrine-demand-store";
 export type SceneGesture = StrictUnion<
   | { kind: "idle" }
   | {
@@ -139,6 +159,8 @@ export type SceneFrame = {
   readonly labels?: SceneLabelMode;
   /** Present when the host shell, not the pane, opens the floor plan. */
   readonly floorPlan?: Readonly<{ open: boolean; minimap: boolean }>;
+  /** The Portal's language: a new one writes the labels again. */
+  readonly language: Language;
 };
 
 /** View changes that start inside the scene but belong to the host shell. */
@@ -172,8 +194,26 @@ function paletteColor(index: number): string {
   return colors[index % colors.length] ?? colors[0];
 }
 
+/** The floor fills the width of a viewport of this aspect. */
+const FLOOR_ASPECT = 1.6;
+
+/**
+ * The vertical field of view for a viewport. A panel beside the scene, or a
+ * phone, makes the viewport narrow: the view then keeps its width, so the
+ * whole floor stays in it.
+ */
+function fittedFov(aspect: number): number {
+  if (aspect >= FLOOR_ASPECT) return CAMERA_FOV;
+  const half =
+    Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2)) *
+    (FLOOR_ASPECT / aspect);
+  return THREE.MathUtils.radToDeg(Math.atan(half) * 2);
+}
+
 export class BakeryScene {
   private readonly scene = new THREE.Scene();
+  /** The one owner of the renderer, its frames and its size. */
+  private readonly host: SceneHost;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly camera = new THREE.PerspectiveCamera(
     CAMERA_FOV,
@@ -183,7 +223,6 @@ export class BakeryScene {
   );
   private readonly controls: OrbitControls;
   private readonly lighting: BakeryLightingRig;
-  private readonly observer: ResizeObserver;
   private readonly motionObserver: MutationObserver;
   private readonly themeObserver: MutationObserver;
   private customFloorShell: FloorPlanShell | null = null;
@@ -226,8 +265,6 @@ export class BakeryScene {
   private readonly loadAbort = new AbortController();
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   private life: "active" | "disposed" = "active";
-  private size = { width: 0, height: 0 };
-  private readonly canvasResize: CanvasResize;
   private frame: SceneFrame;
   private pointer: { x: number; y: number } | null = null;
   private hovered: Selection | null = null;
@@ -259,14 +296,44 @@ export class BakeryScene {
     this.frame = frame;
     this.activeGizmoId =
       frame.selection.kind === "station" ? frame.selection.id : null;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    this.renderer.domElement.classList.add("workflow-scene-canvas");
-    this.renderer.domElement.setAttribute(
-      "aria-label",
-      "3D bakery. Equivalent batch, task, worker and station controls follow this view.",
+    this.floorPlan = new FloorPlan(
+      host,
+      this.scene,
+      this.selectFloorResource.bind(this),
+      this.focusBounds.bind(this),
+      this.resetView.bind(this),
+      [],
+      {
+        hover: this.hoverFromPlan.bind(this),
+        gizmoChange: this.gizmoFromPlan.bind(this),
+        details,
+        pane:
+          frame.floorPlan === undefined
+            ? { trigger: "pane" }
+            : {
+                trigger: "external",
+                panelId: floorPlanPanelId,
+                openChange: this.floorPlanChanged.bind(this),
+                minimapChange: this.minimapChanged.bind(this),
+                overviewRoomChange: this.overviewRoomChanged.bind(this),
+              },
+      },
     );
+    this.host = new SceneHost({
+      view: this.floorPlan.viewport,
+      scene: this.scene,
+      camera: this.camera,
+      renderer: { antialias: true, alpha: true },
+      attach: "none",
+      size: { buffer: "settle", hold: layoutMotionActive },
+      resized: this.resized.bind(this),
+      draw: this.draw.bind(this),
+    });
+    this.renderer = this.host.renderer;
+    this.renderer.domElement.classList.add("workflow-scene-canvas");
+    this.renderer.domElement.setAttribute("aria-label", customerWords().canvas);
     this.camera.position.copy(angledCamera);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = this.host.orbit;
     this.controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
     this.controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
     this.controls.touches.ONE = THREE.TOUCH.PAN;
@@ -314,7 +381,7 @@ export class BakeryScene {
             } catch {
               /* ignore synthetic events without active pointer id */
             }
-            this.render();
+            this.host.requestFrame();
             return;
           }
           const draggableId = this.draggableHitAt(event.clientX, event.clientY);
@@ -360,38 +427,12 @@ export class BakeryScene {
     this.controls.minDistance = 6;
     this.controls.maxDistance = 34;
     this.controls.update();
-    this.floorPlan = new FloorPlan(
-      host,
-      this.scene,
-      this.selectFloorResource.bind(this),
-      this.focusBounds.bind(this),
-      this.resetView.bind(this),
-      [],
-      {
-        hover: this.hoverFromPlan.bind(this),
-        gizmoChange: this.gizmoFromPlan.bind(this),
-        details,
-        pane:
-          frame.floorPlan === undefined
-            ? { trigger: "pane" }
-            : {
-                trigger: "external",
-                panelId: floorPlanPanelId,
-                openChange: this.floorPlanChanged.bind(this),
-                minimapChange: this.minimapChanged.bind(this),
-                overviewRoomChange: this.overviewRoomChanged.bind(this),
-              },
-      },
-    );
     this.floorPlan.setGizmoTarget(this.activeGizmoId);
     this.labels.domElement.className = "workflow-scene-labels";
     this.labels.domElement.addEventListener("click", this.pickLabel);
     this.labels.domElement.setAttribute("aria-hidden", "true");
     this.floorPlan.viewport.append(this.labels.domElement);
-    this.render = this.render.bind(this);
-    this.resize = this.resize.bind(this);
     this.layoutMotionChanged = this.layoutMotionChanged.bind(this);
-    this.canvasResize = new CanvasResize(this.renderer, this.render);
     this.pick = this.pick.bind(this);
     this.pointerDown = this.pointerDown.bind(this);
     this.pointerMove = this.pointerMove.bind(this);
@@ -400,7 +441,6 @@ export class BakeryScene {
     this.motionChanged = this.motionChanged.bind(this);
     this.themeChanged = this.themeChanged.bind(this);
     this.cameraSettled = this.cameraSettled.bind(this);
-    this.controls.addEventListener("change", this.render);
     this.controls.addEventListener("end", this.cameraSettled);
     this.lighting = setupBakeryLightingAndPost(
       this.renderer,
@@ -408,7 +448,7 @@ export class BakeryScene {
       this.camera,
     );
     for (const item of stations) {
-      const label = sceneLabel(item.label);
+      const label = sceneLabel(stationName(item.id));
       label.position.set(item.position[0], 2.1, item.position[2]);
       this.scene.add(label);
       this.stationLabels.set(item.id, label);
@@ -442,7 +482,7 @@ export class BakeryScene {
         if (this.life === "disposed") return;
         this.customFloorShell?.syncOpenings();
         this.syncWorkers(this.frame);
-        this.render();
+        this.host.requestFrame();
       },
     );
     for (let i = 0; i < 6; i++) {
@@ -507,7 +547,7 @@ export class BakeryScene {
           this.syncRotationGizmo3D();
           this.updateFloorPlan();
           this.updateLabels();
-          this.render();
+          this.host.requestFrame();
         }
         return;
       }
@@ -531,8 +571,6 @@ export class BakeryScene {
       this.contextLost,
     );
     this.reduced.addEventListener("change", this.motionChanged);
-    this.observer = new ResizeObserver(this.resize);
-    this.observer.observe(this.floorPlan.viewport);
     this.motionObserver = new MutationObserver(this.layoutMotionChanged);
     this.motionObserver.observe(document.documentElement, {
       attributes: true,
@@ -544,7 +582,7 @@ export class BakeryScene {
       attributeFilter: ["data-portal-theme"],
     });
     this.themeChanged();
-    this.resize();
+    this.host.resize();
     this.update(frame);
   }
   async load(): Promise<void> {
@@ -553,7 +591,7 @@ export class BakeryScene {
   private async loadStation(item: (typeof stations)[number]): Promise<void> {
     const root = await loadBakeryStation(item);
     if (this.life === "disposed") {
-      disposeObjects(root);
+      disposeTree(root);
       return;
     }
     for (const node of root.getObjectsByProperty("isObject3D", true)) {
@@ -624,6 +662,11 @@ export class BakeryScene {
   update(frame: SceneFrame): void {
     if (this.life === "disposed") return;
     const turned = this.frame.top !== frame.top;
+    if (this.frame.language !== frame.language)
+      this.renderer.domElement.setAttribute(
+        "aria-label",
+        customerWords().canvas,
+      );
     if (turned) {
       this.camera.position.copy(frame.top ? topCamera : angledCamera);
       this.controls.target.copy(cameraTarget);
@@ -761,7 +804,7 @@ export class BakeryScene {
       label.position.copy(marker.root.position);
       label.position.y += 0.3;
     }
-    const vitrineStock = vitrineStockAt(frame.run, frame.time);
+    const vitrineStock = vitrineStockAt(frame.run, frame.time, vitrineDemand());
     this.syncWorkers(frame, vitrineStock.orders);
     this.customFloorShell?.syncVitrineStock(
       vitrineStock.loosePieces,
@@ -774,16 +817,18 @@ export class BakeryScene {
       this.floorPlan.setMinimap(frame.floorPlan.minimap);
     }
     this.updateFloorPlan();
-    this.render();
+    this.host.requestFrame();
   }
   private syncWorkers(
     frame: SceneFrame,
     orders: readonly VitrineCustomerOrder[] = vitrineStockAt(
       frame.run,
       frame.time,
+      vitrineDemand(),
     ).orders,
   ): void {
     const planId = floorPlanWorkspace.getActivePlan();
+    const room = roomGeometry(planId, SCENE_WORKER_OBSTACLE_IDS);
     const visibleWorkerIndices: number[] = [];
     const workerStates: WorkerRoomState[] = [];
     for (const [i, worker] of this.workers.entries()) {
@@ -799,7 +844,7 @@ export class BakeryScene {
           i,
           frame.time,
           this.reduced.matches,
-          planId,
+          room,
         ),
       );
     }
@@ -807,7 +852,7 @@ export class BakeryScene {
       orders,
       frame.time,
       this.reduced.matches,
-      planId,
+      room,
       this.customers.length,
     );
     this.activeCustomerStates = customerStates;
@@ -933,7 +978,7 @@ export class BakeryScene {
       const hover = hovered?.kind === "station" && hovered.id === item.id;
       const full = mode === "all" || exact;
       const attention =
-        mode === "auto" ? machineAttention(run, item.id, time) : null;
+        mode === "auto" ? stationAttention(run, item.id, time) : null;
       label.visible = full || related || mode === "auto";
       let lines: readonly string[] = [];
       if (full) lines = stationLines(run, item.id, time);
@@ -942,7 +987,7 @@ export class BakeryScene {
       setLabelContent(label, {
         kind: "station",
         badge: String(index + 1),
-        title: item.label,
+        title: stationName(item.id),
         swatches: [],
         status: machineAt(run, item.id, time).state,
         lines,
@@ -975,7 +1020,9 @@ export class BakeryScene {
           kind: "batch",
           badge: null,
           title: "",
-          swatches: [{ color: paletteColor(i), text: workName(run, batch.id) }],
+          swatches: [
+            { color: paletteColor(i), text: batchName(run, batch.id) },
+          ],
           status: null,
           lines: full ? batchLines(run, batch, snapshot, time) : [],
           selected: exact,
@@ -1072,7 +1119,9 @@ export class BakeryScene {
           },
         ],
         status: null,
-        lines: full ? [state.statusText] : [],
+        lines: full
+          ? [customerStatusText(state.status, state.channelLabel)]
+          : [],
         selected: false,
         related: false,
         hovered: false,
@@ -1094,7 +1143,7 @@ export class BakeryScene {
     this.syncRotationGizmo3D();
     this.updateFloorPlan();
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private floorPlanChanged(open: boolean): void {
     this.view?.({ kind: "floorPlan", open });
@@ -1119,7 +1168,7 @@ export class BakeryScene {
         selection?.kind === "station" ? selection.id : null,
       );
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private updateFloorPlan(): void {
     const items: FloorPlanItem<Selection>[] = [];
@@ -1132,7 +1181,7 @@ export class BakeryScene {
       const footprintModel = stationFootprintModel(model);
       items.push({
         id,
-        label: stationLabel(id),
+        label: stationName(id),
         bounds: new THREE.Box3().setFromObject(footprintModel),
         footprint: planFootprint([footprintModel]),
         selection: { kind: "station", id },
@@ -1145,7 +1194,6 @@ export class BakeryScene {
     if (getStoreInteriorDesign().showFurnishings) {
       for (const [decorIndex, decorId] of STORE_DECOR_IDS.entries()) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
-        const fp = APPLIANCE_FOOTPRINTS[decorId];
         const box = getApplianceBox(decorId, pose.x, pose.z, pose.rotY);
         const bounds = new THREE.Box3(
           new THREE.Vector3(box.x0, 0, box.z0),
@@ -1153,7 +1201,7 @@ export class BakeryScene {
         );
         items.push({
           id: decorId,
-          label: fp.label,
+          label: applianceName(decorId),
           bounds,
           footprint: [
             [
@@ -1186,7 +1234,7 @@ export class BakeryScene {
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
     this.controls.update();
-    this.render();
+    this.host.requestFrame();
     this.cameraSettled();
   }
   /** Tells the shell whether the camera still sits at its home view. */
@@ -1207,7 +1255,7 @@ export class BakeryScene {
     if (this.life === "disposed") return;
     const dark = document.documentElement.dataset.portalTheme === "dark";
     this.lighting.setDarkTheme(dark);
-    this.render();
+    this.host.requestFrame();
   }
   private selectedStation(id: StationId): boolean {
     if (this.stationDeselected) return false;
@@ -1242,13 +1290,19 @@ export class BakeryScene {
     }
     return false;
   }
+  /** Moves the camera to a station; the view direction stays as it is. */
+  focusStation(id: StationId): void {
+    const model = this.stationModels.get(id);
+    if (model !== undefined)
+      this.focusBounds(new THREE.Box3().setFromObject(model));
+  }
   resetView(): void {
     this.camera.zoom = 1;
     this.camera.position.copy(angledCamera);
     this.controls.target.copy(cameraTarget);
     this.camera.updateProjectionMatrix();
     this.controls.update();
-    this.render();
+    this.host.requestFrame();
     this.cameraSettled();
   }
   private pointerDown(event: PointerEvent): void {
@@ -1395,7 +1449,7 @@ export class BakeryScene {
         new THREE.Vector3(box2d.x1, 0.95, box2d.z1),
       );
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     let targetId = this.activeGizmoId;
@@ -1464,7 +1518,7 @@ export class BakeryScene {
         );
       }
       this.pointer = null;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const drag = this.gesture.kind === "move" ? this.gesture : null;
@@ -1475,7 +1529,7 @@ export class BakeryScene {
       this.renderer.domElement.style.cursor = "";
       if (drag.moved) {
         this.pointer = null;
-        this.render();
+        this.host.requestFrame();
         return;
       }
     }
@@ -1522,7 +1576,7 @@ export class BakeryScene {
     this.syncRotationGizmo3D();
     this.updateFloorPlan();
     this.updateLabels();
-    this.render();
+    this.host.requestFrame();
   }
   private floorPointAt(x: number, y: number): THREE.Vector3 | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1605,7 +1659,7 @@ export class BakeryScene {
         );
       }
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const drag = this.gesture.kind === "move" ? this.gesture : null;
@@ -1648,7 +1702,7 @@ export class BakeryScene {
         );
       }
       this.dragOutline.visible = true;
-      this.render();
+      this.host.requestFrame();
       return;
     }
     // Hover previews follow a resting pointer, not a pan or rotate drag.
@@ -1686,7 +1740,7 @@ export class BakeryScene {
     );
     if (gizmoHover) {
       this.renderer.domElement.style.cursor = "grab";
-      this.render();
+      this.host.requestFrame();
       return;
     }
     const selection = this.hitAt(point.x, point.y);
@@ -1701,39 +1755,29 @@ export class BakeryScene {
         ? "pointer"
         : "";
     this.setHovered(selection, "scene");
-    this.render();
+    this.host.requestFrame();
   }
   private layoutMotionChanged(): void {
-    this.resize();
+    // The views are hidden while the layout moves (the host holds the size);
+    // once it settles, allocate the final buffer and finish the GPU work now,
+    // not during the fade-in.
+    if (this.host.resize() && layoutMotionResizing()) {
+      this.host.flushResize();
+      this.host.drawNow();
+      this.renderer.getContext().finish();
+    }
     // The views fade in on this phase: place the labels against the settled
     // layout first, so they do not shift as the fade begins.
     if (document.documentElement.getAttribute(LAYOUT_MOTION_ATTRIBUTE) === "in")
-      this.render();
+      this.host.drawNow();
   }
-  private resize(): void {
-    if (this.life === "disposed") return;
-    // The views are hidden while the layout moves; resize once it settles.
-    if (layoutMotionActive()) return;
-    const width = Math.max(1, this.floorPlan.viewport.clientWidth),
-      height = Math.max(1, this.floorPlan.viewport.clientHeight);
-    // Animated layouts resize the viewport every frame, often by under a
-    // pixel. Resizing the renderer clears its drawing buffer, so only whole-
-    // pixel changes pay for a resize and redraw.
-    if (width === this.size.width && height === this.size.height) return;
-    this.size = { width, height };
-    const aspect = width / height;
+  /** The camera fits the floor at each new size of the view. */
+  private resized(width: number, height: number): void {
     this.labels.setSize(width, height);
-    this.canvasResize.resize(width, height);
-    // Hidden and settled: allocate the final buffer before the fade-in.
-    if (layoutMotionResizing()) this.canvasResize.flush();
-    this.camera.aspect = aspect;
+    this.camera.fov = fittedFov(width / height);
     this.camera.updateProjectionMatrix();
-    this.render();
-    // Hidden and settled: finish the GPU work now, not during the fade-in.
-    if (layoutMotionResizing()) this.renderer.getContext().finish();
   }
-  private render(): void {
-    if (this.life !== "active") return;
+  private draw(): void {
     const labels = [
       ...this.stationLabels.values(),
       ...this.batchLabels,
@@ -1795,12 +1839,9 @@ export class BakeryScene {
     this.unsubscribeOpenings();
     this.loadAbort.abort();
     this.floorPlan.dispose();
-    this.observer.disconnect();
     this.motionObserver.disconnect();
-    this.canvasResize.dispose();
     this.themeObserver.disconnect();
     this.controls.removeEventListener("end", this.cameraSettled);
-    this.controls.dispose();
     this.reduced.removeEventListener("change", this.motionChanged);
     this.renderer.domElement.removeEventListener("dblclick", this.doubleClick);
     this.renderer.domElement.removeEventListener(
@@ -1825,11 +1866,9 @@ export class BakeryScene {
     cancelAnimationFrame(this.hoverFrame);
     this.customFloorShell?.dispose();
     this.customFloorShell = null;
-    disposeObjects(this.scene);
     this.lighting.dispose();
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
+    // The host frees the scene content, the renderer and its context.
+    this.host.dispose();
     this.labels.domElement.remove();
   }
 }
@@ -2008,743 +2047,6 @@ const SCENE_WORKER_OBSTACLE_IDS: readonly ApplianceId[] = [
   "decor-planter",
 ];
 
-type WorkerRoomState = Readonly<{
-  x: number;
-  z: number;
-  priority: number;
-  walking: boolean;
-  working: boolean;
-  carrying: boolean;
-  facingTarget: readonly [number, number];
-}>;
-
-type CustomerRoomState = WorkerRoomState &
-  Readonly<{
-    orderId: string;
-    channelLabel: string;
-    statusText: string;
-  }>;
-
-function customerRoomStatesAt(
-  orders: readonly VitrineCustomerOrder[],
-  time: number,
-  reduced: boolean,
-  planId: BakeryFloorPlanId,
-  maxVisitors: number,
-): readonly CustomerRoomState[] {
-  const pts = getStorefrontCustomerPoints(planId);
-  const results: CustomerRoomState[] = [];
-
-  for (const ord of orders) {
-    if (results.length >= maxVisitors) break;
-    const enterStart = Math.max(0, ord.orderedAt - 90);
-    const serviceEnd =
-      ord.fulfilledAt !== null
-        ? ord.fulfilledAt > ord.orderedAt
-          ? ord.fulfilledAt + 60
-          : Math.max(ord.orderedAt + 210, ord.brewEnd + 60)
-        : Infinity;
-    const leaveEnd = serviceEnd + 90;
-    const maxWaitEnd = ord.orderedAt + 900;
-    if (
-      time < enterStart ||
-      (Number.isFinite(leaveEnd) ? time > leaveEnd : time > maxWaitEnd)
-    ) {
-      continue;
-    }
-
-    if (time < ord.orderedAt) {
-      const u = reduced
-        ? 1
-        : THREE.MathUtils.clamp(
-            (time - enterStart) / Math.max(1, ord.orderedAt - enterStart),
-            0,
-            1,
-          );
-      const pt = interpolateRoomWalk(
-        planId,
-        pts.doorThreshold,
-        pts.vitrineStand.point,
-        u,
-        SCENE_WORKER_OBSTACLE_IDS,
-      );
-      const ahead = interpolateRoomWalk(
-        planId,
-        pts.doorThreshold,
-        pts.vitrineStand.point,
-        Math.min(1, u + 0.08),
-        SCENE_WORKER_OBSTACLE_IDS,
-      );
-      results.push({
-        x: pt[0],
-        z: pt[1],
-        priority: 1,
-        walking: !reduced && u > 0 && u < 1,
-        working: false,
-        carrying: false,
-        facingTarget:
-          Math.hypot(ahead[0] - pt[0], ahead[1] - pt[1]) > 1e-3
-            ? ahead
-            : pts.vitrineStand.facingTarget,
-        orderId: ord.id,
-        channelLabel: ord.channelLabel,
-        statusText: `Arriving · ${ord.channelLabel}`,
-      });
-      continue;
-    }
-
-    const waitedForRefill =
-      ord.status === "waiting-refill" ||
-      (ord.fulfilledAt !== null && ord.fulfilledAt > ord.orderedAt);
-    if (waitedForRefill) {
-      if (ord.fulfilledAt === null || time < ord.fulfilledAt) {
-        if (time < ord.orderedAt + 45) {
-          results.push({
-            x: pts.vitrineStand.point[0],
-            z: pts.vitrineStand.point[1],
-            priority: 1,
-            walking: false,
-            working: !reduced,
-            carrying: false,
-            facingTarget: pts.vitrineStand.facingTarget,
-            orderId: ord.id,
-            channelLabel: ord.channelLabel,
-            statusText: "Placing order at vitrine",
-          });
-          continue;
-        }
-        if (time < ord.orderedAt + 90) {
-          const u = reduced ? 1 : (time - (ord.orderedAt + 45)) / 45;
-          const pt = interpolateRoomWalk(
-            planId,
-            pts.vitrineStand.point,
-            pts.benchStand.point,
-            u,
-            SCENE_WORKER_OBSTACLE_IDS,
-          );
-          results.push({
-            x: pt[0],
-            z: pt[1],
-            priority: 1,
-            walking: !reduced,
-            working: false,
-            carrying: false,
-            facingTarget: pts.benchStand.point,
-            orderId: ord.id,
-            channelLabel: ord.channelLabel,
-            statusText: "Walking to café bench",
-          });
-          continue;
-        }
-        results.push({
-          x: pts.benchStand.point[0],
-          z: pts.benchStand.point[1],
-          priority: 1,
-          walking: false,
-          working: false,
-          carrying: false,
-          facingTarget: pts.benchStand.facingTarget,
-          orderId: ord.id,
-          channelLabel: ord.channelLabel,
-          statusText: "Waiting at café bench for fresh batch",
-        });
-        continue;
-      }
-      if (time < ord.fulfilledAt + 30) {
-        const u = reduced ? 1 : (time - ord.fulfilledAt) / 30;
-        const pt = interpolateRoomWalk(
-          planId,
-          pts.benchStand.point,
-          pts.vitrineStand.point,
-          u,
-          SCENE_WORKER_OBSTACLE_IDS,
-        );
-        results.push({
-          x: pt[0],
-          z: pt[1],
-          priority: 1,
-          walking: !reduced,
-          working: false,
-          carrying: false,
-          facingTarget: pts.vitrineStand.point,
-          orderId: ord.id,
-          channelLabel: ord.channelLabel,
-          statusText: "Returning to vitrine for pickup",
-        });
-        continue;
-      }
-      if (time < serviceEnd) {
-        results.push({
-          x: pts.vitrineStand.point[0],
-          z: pts.vitrineStand.point[1],
-          priority: 1,
-          walking: false,
-          working: !reduced,
-          carrying: true,
-          facingTarget: pts.vitrineStand.facingTarget,
-          orderId: ord.id,
-          channelLabel: ord.channelLabel,
-          statusText: "Receiving ballotin box",
-        });
-        continue;
-      }
-    } else if (time < serviceEnd) {
-      if (
-        ord.channel === "qr-order" &&
-        time >= ord.orderedAt + 45 &&
-        time < serviceEnd - 45
-      ) {
-        const toBenchEnd = ord.orderedAt + 80;
-        if (time < toBenchEnd) {
-          const u = reduced ? 1 : (time - (ord.orderedAt + 45)) / 35;
-          const pt = interpolateRoomWalk(
-            planId,
-            pts.vitrineStand.point,
-            pts.benchStand.point,
-            u,
-            SCENE_WORKER_OBSTACLE_IDS,
-          );
-          results.push({
-            x: pt[0],
-            z: pt[1],
-            priority: 1,
-            walking: !reduced,
-            working: false,
-            carrying: false,
-            facingTarget: pts.benchStand.point,
-            orderId: ord.id,
-            channelLabel: ord.channelLabel,
-            statusText: "Seated at café bench",
-          });
-          continue;
-        }
-        results.push({
-          x: pts.benchStand.point[0],
-          z: pts.benchStand.point[1],
-          priority: 1,
-          walking: false,
-          working: false,
-          carrying: time >= ord.brewEnd,
-          facingTarget: pts.benchStand.facingTarget,
-          orderId: ord.id,
-          channelLabel: ord.channelLabel,
-          statusText:
-            time < ord.brewEnd
-              ? `Brewing ${ord.beverageLabel}`
-              : `Enjoying ${ord.beverageLabel}`,
-        });
-        continue;
-      }
-      results.push({
-        x: pts.vitrineStand.point[0],
-        z: pts.vitrineStand.point[1],
-        priority: 1,
-        walking: false,
-        working: !reduced && time < ord.orderedAt + 90,
-        carrying: time >= ord.orderedAt + 90,
-        facingTarget: pts.vitrineStand.facingTarget,
-        orderId: ord.id,
-        channelLabel: ord.channelLabel,
-        statusText:
-          time < ord.brewEnd
-            ? `Brewing ${ord.beverageLabel}`
-            : "Receiving ballotin box",
-      });
-      continue;
-    }
-
-    const leaveU = reduced
-      ? 1
-      : THREE.MathUtils.clamp(
-          (time - serviceEnd) / Math.max(1, leaveEnd - serviceEnd),
-          0,
-          1,
-        );
-    const pt = interpolateRoomWalk(
-      planId,
-      pts.vitrineStand.point,
-      pts.doorThreshold,
-      leaveU,
-      SCENE_WORKER_OBSTACLE_IDS,
-    );
-    const ahead = interpolateRoomWalk(
-      planId,
-      pts.vitrineStand.point,
-      pts.doorThreshold,
-      Math.min(1, leaveU + 0.08),
-      SCENE_WORKER_OBSTACLE_IDS,
-    );
-    results.push({
-      x: pt[0],
-      z: pt[1],
-      priority: 1,
-      walking: !reduced && leaveU < 1,
-      working: false,
-      carrying: true,
-      facingTarget:
-        leaveU < 0.92 && Math.hypot(ahead[0] - pt[0], ahead[1] - pt[1]) > 1e-3
-          ? ahead
-          : pts.doorFacing,
-      orderId: ord.id,
-      channelLabel: ord.channelLabel,
-      statusText: "Departing with ballotin",
-    });
-  }
-
-  return results;
-}
-
-function isStationOccupiedByPeerAt(
-  run: Run,
-  stationId: StationId,
-  selfId: Run["resources"][number]["id"],
-  time: number,
-): boolean {
-  for (const task of run.intervals) {
-    if (
-      task.kind === "wait" ||
-      !task.attended ||
-      task.executor === selfId ||
-      task.start > time ||
-      task.end <= time
-    ) {
-      continue;
-    }
-    if (task.station === stationId) return true;
-    if (task.kind === "transfer" && task.from === stationId) return true;
-  }
-  return false;
-}
-
-function workerRoomStateAt(
-  run: Run,
-  resource: Run["resources"][number],
-  workerIndex: number,
-  time: number,
-  reduced: boolean,
-  planId: BakeryFloorPlanId,
-): WorkerRoomState {
-  const readyPt = getWorkerReadyPoint(planId, workerIndex);
-  let lastStationId: StationId | null = null;
-  let lastEnd = 0;
-
-  for (const task of run.intervals) {
-    if (
-      task.kind === "wait" ||
-      !task.attended ||
-      task.executor !== resource.id ||
-      task.start > time
-    ) {
-      continue;
-    }
-    if (task.end <= time) {
-      lastStationId = task.station;
-      lastEnd = task.end;
-      continue;
-    }
-
-    const prevPt =
-      lastStationId !== null
-        ? getApplianceHandoffPoint(planId, lastStationId)
-        : readyPt;
-
-    if (task.kind === "transfer") {
-      const fromPt = getApplianceHandoffPoint(planId, task.from);
-      const toPt = getApplianceHandoffPoint(planId, task.station);
-      if (reduced) {
-        const stId = time < task.pickup ? task.from : task.station;
-        const pt = getApplianceHandoffPoint(planId, stId);
-        const stPose = floorPlanWorkspace.getPose(planId, stId);
-        return {
-          x: pt[0],
-          z: pt[1],
-          priority: 2,
-          walking: false,
-          working: false,
-          carrying: false,
-          facingTarget: [stPose.x, stPose.z],
-        };
-      }
-      if (time < task.pickupStart) {
-        const u = THREE.MathUtils.clamp(
-          (time - task.start) / Math.max(1, task.pickupStart - task.start),
-          0,
-          1,
-        );
-        const pt = interpolateRoomWalk(
-          planId,
-          prevPt,
-          fromPt,
-          u,
-          SCENE_WORKER_OBSTACLE_IDS,
-        );
-        const ahead = interpolateRoomWalk(
-          planId,
-          prevPt,
-          fromPt,
-          Math.min(1, u + 0.08),
-          SCENE_WORKER_OBSTACLE_IDS,
-        );
-        return {
-          x: pt[0],
-          z: pt[1],
-          priority: 1,
-          walking: true,
-          working: false,
-          carrying: false,
-          facingTarget:
-            Math.hypot(ahead[0] - pt[0], ahead[1] - pt[1]) > 1e-3
-              ? ahead
-              : fromPt,
-        };
-      }
-      if (time < task.pickup) {
-        const stPose = floorPlanWorkspace.getPose(planId, task.from);
-        return {
-          x: fromPt[0],
-          z: fromPt[1],
-          priority: 2,
-          walking: false,
-          working: true,
-          carrying: true,
-          facingTarget: [stPose.x, stPose.z],
-        };
-      }
-      if (time < task.loadedEnd) {
-        const u = THREE.MathUtils.clamp(
-          (time - task.pickup) / Math.max(1, task.loadedEnd - task.pickup),
-          0,
-          1,
-        );
-        const pt = interpolateRoomWalk(
-          planId,
-          fromPt,
-          toPt,
-          u,
-          SCENE_WORKER_OBSTACLE_IDS,
-        );
-        const ahead = interpolateRoomWalk(
-          planId,
-          fromPt,
-          toPt,
-          Math.min(1, u + 0.08),
-          SCENE_WORKER_OBSTACLE_IDS,
-        );
-        return {
-          x: pt[0],
-          z: pt[1],
-          priority: 1,
-          walking: true,
-          working: false,
-          carrying: true,
-          facingTarget:
-            Math.hypot(ahead[0] - pt[0], ahead[1] - pt[1]) > 1e-3
-              ? ahead
-              : toPt,
-        };
-      }
-      const stPose = floorPlanWorkspace.getPose(planId, task.station);
-      return {
-        x: toPt[0],
-        z: toPt[1],
-        priority: 2,
-        walking: false,
-        working: true,
-        carrying: true,
-        facingTarget: [stPose.x, stPose.z],
-      };
-    }
-
-    const targetPt =
-      task.kind === "process" && task.operation === "stage"
-        ? getApplianceLocalHandoffPoint(planId, "stage", -0.38).point
-        : task.kind === "process" && task.operation === "portion"
-          ? getApplianceLocalHandoffPoint(planId, "portion", -0.34).point
-          : getApplianceHandoffPoint(planId, task.station);
-    const stPose = floorPlanWorkspace.getPose(planId, task.station);
-    if (reduced || task.start === 0 || time >= task.arrival) {
-      if (reduced || task.kind !== "process") {
-        return {
-          x: targetPt[0],
-          z: targetPt[1],
-          priority: 2,
-          walking: false,
-          working: !reduced,
-          carrying: false,
-          facingTarget: [stPose.x, stPose.z],
-        };
-      }
-      const sub = plan61ASubstepAt(task, time);
-      if (task.operation === "stage") {
-        const scaleStand = getApplianceLocalHandoffPoint(
-          planId,
-          "stage",
-          -0.38,
-        );
-        if (sub.id === "pull-cold-ingredients") {
-          const coldStand = getColdStorageStandPoint(planId);
-          if (sub.progress < 0.35) {
-            const walkU = sub.progress / 0.35;
-            const pt = interpolateRoomWalk(
-              planId,
-              scaleStand.point,
-              coldStand.point,
-              walkU,
-              SCENE_WORKER_OBSTACLE_IDS,
-            );
-            return {
-              x: pt[0],
-              z: pt[1],
-              priority: 2,
-              walking: true,
-              working: false,
-              carrying: false,
-              facingTarget: coldStand.point,
-            };
-          }
-          if (sub.progress < 0.65) {
-            return {
-              x: coldStand.point[0],
-              z: coldStand.point[1],
-              priority: 2,
-              walking: false,
-              working: true,
-              carrying: true,
-              facingTarget: coldStand.facingTarget,
-            };
-          }
-          const walkU = (sub.progress - 0.65) / 0.35;
-          const pt = interpolateRoomWalk(
-            planId,
-            coldStand.point,
-            scaleStand.point,
-            walkU,
-            SCENE_WORKER_OBSTACLE_IDS,
-          );
-          return {
-            x: pt[0],
-            z: pt[1],
-            priority: 2,
-            walking: true,
-            working: false,
-            carrying: true,
-            facingTarget: scaleStand.point,
-          };
-        }
-        const subStand =
-          sub.id === "weigh-ingredients"
-            ? scaleStand
-            : sub.id === "cook-brown-butter"
-              ? getApplianceLocalHandoffPoint(planId, "stage", -0.04)
-              : getApplianceLocalHandoffPoint(planId, "stage", 0.34);
-        return {
-          x: subStand.point[0],
-          z: subStand.point[1],
-          priority: 2,
-          walking: false,
-          working: true,
-          carrying: false,
-          facingTarget: subStand.facingTarget,
-        };
-      }
-      if (task.operation === "portion") {
-        const subStand =
-          sub.id === "butter-moulds"
-            ? getApplianceLocalHandoffPoint(planId, "portion", -0.34)
-            : getApplianceLocalHandoffPoint(planId, "portion", 0.04);
-        return {
-          x: subStand.point[0],
-          z: subStand.point[1],
-          priority: 2,
-          walking: false,
-          working: true,
-          carrying: false,
-          facingTarget: subStand.facingTarget,
-        };
-      }
-      if (task.operation === "demould") {
-        const coolPt = getApplianceHandoffPoint(planId, "cool");
-        const sinkStand = getWashSinkStandPoint(planId);
-        if (sub.id === "wash-moulds") {
-          if (sub.progress < 0.28) {
-            const walkU = sub.progress / 0.28;
-            const pt = interpolateRoomWalk(
-              planId,
-              coolPt,
-              sinkStand.point,
-              walkU,
-              SCENE_WORKER_OBSTACLE_IDS,
-            );
-            return {
-              x: pt[0],
-              z: pt[1],
-              priority: 2,
-              walking: true,
-              working: false,
-              carrying: true,
-              facingTarget: sinkStand.point,
-            };
-          }
-          return {
-            x: sinkStand.point[0],
-            z: sinkStand.point[1],
-            priority: 2,
-            walking: false,
-            working: true,
-            carrying: false,
-            facingTarget: sinkStand.facingTarget,
-          };
-        }
-        if (sub.id === "return-clean-moulds") {
-          const pt = interpolateRoomWalk(
-            planId,
-            sinkStand.point,
-            coolPt,
-            sub.progress,
-            SCENE_WORKER_OBSTACLE_IDS,
-          );
-          return {
-            x: pt[0],
-            z: pt[1],
-            priority: 2,
-            walking: true,
-            working: false,
-            carrying: true,
-            facingTarget: coolPt,
-          };
-        }
-      }
-      if (task.operation === "pack" && sub.id === "refill-vitrine") {
-        const packPt = getApplianceHandoffPoint(planId, "pack");
-        const vitrineStand = getVitrineStandPoint(planId);
-        if (sub.progress < 0.35) {
-          const walkU = sub.progress / 0.35;
-          const pt = interpolateRoomWalk(
-            planId,
-            packPt,
-            vitrineStand.point,
-            walkU,
-            SCENE_WORKER_OBSTACLE_IDS,
-          );
-          return {
-            x: pt[0],
-            z: pt[1],
-            priority: 2,
-            walking: true,
-            working: false,
-            carrying: true,
-            facingTarget: vitrineStand.point,
-          };
-        }
-        return {
-          x: vitrineStand.point[0],
-          z: vitrineStand.point[1],
-          priority: 2,
-          walking: false,
-          working: true,
-          carrying: false,
-          facingTarget: vitrineStand.facingTarget,
-        };
-      }
-      return {
-        x: targetPt[0],
-        z: targetPt[1],
-        priority: 2,
-        walking: false,
-        working: true,
-        carrying: false,
-        facingTarget: [stPose.x, stPose.z],
-      };
-    }
-
-    const u = THREE.MathUtils.clamp(
-      (time - task.start) / Math.max(1, task.arrival - task.start),
-      0,
-      1,
-    );
-    const pt = interpolateRoomWalk(
-      planId,
-      prevPt,
-      targetPt,
-      u,
-      SCENE_WORKER_OBSTACLE_IDS,
-    );
-    const ahead = interpolateRoomWalk(
-      planId,
-      prevPt,
-      targetPt,
-      Math.min(1, u + 0.08),
-      SCENE_WORKER_OBSTACLE_IDS,
-    );
-    return {
-      x: pt[0],
-      z: pt[1],
-      priority: 1,
-      walking: true,
-      working: false,
-      carrying: false,
-      facingTarget:
-        Math.hypot(ahead[0] - pt[0], ahead[1] - pt[1]) > 1e-3
-          ? ahead
-          : targetPt,
-    };
-  }
-
-  if (lastStationId === null) {
-    const stagePose = floorPlanWorkspace.getPose(planId, "stage");
-    return {
-      x: readyPt[0],
-      z: readyPt[1],
-      priority: 0,
-      walking: false,
-      working: false,
-      carrying: false,
-      facingTarget: [stagePose.x, stagePose.z],
-    };
-  }
-
-  const lastPt = getApplianceHandoffPoint(planId, lastStationId);
-  const lastPose = floorPlanWorkspace.getPose(planId, lastStationId);
-  const peerNeedsStation = isStationOccupiedByPeerAt(
-    run,
-    lastStationId,
-    resource.id,
-    time,
-  );
-  if (peerNeedsStation || time - lastEnd > 4) {
-    const idleElapsed = peerNeedsStation ? time - lastEnd : time - lastEnd - 4;
-    const retreatU = reduced
-      ? 1
-      : THREE.MathUtils.clamp(idleElapsed / 2.2, 0, 1);
-    const pt = interpolateRoomWalk(
-      planId,
-      lastPt,
-      readyPt,
-      retreatU,
-      SCENE_WORKER_OBSTACLE_IDS,
-    );
-    return {
-      x: pt[0],
-      z: pt[1],
-      priority: 0,
-      walking: !reduced && retreatU > 0 && retreatU < 1,
-      working: false,
-      carrying: false,
-      facingTarget: retreatU < 1 ? readyPt : [lastPose.x, lastPose.z],
-    };
-  }
-
-  return {
-    x: lastPt[0],
-    z: lastPt[1],
-    priority: 0,
-    walking: false,
-    working: false,
-    carrying: false,
-    facingTarget: [lastPose.x, lastPose.z],
-  };
-}
-
 function updateHumanWorkerPoseInScene(
   worker: ArticulatedHumanWorker,
   state: WorkerRoomState,
@@ -2880,38 +2182,6 @@ function atStation(
     pose.z + 0.1 * Math.cos(pose.rotY),
   ];
 }
-function disposeObjects(root: THREE.Object3D): void {
-  const geometries = new Set<THREE.BufferGeometry>(),
-    materials = new Set<THREE.Material>(),
-    textures = new Set<THREE.Texture>();
-  for (const node of root.getObjectsByProperty("isObject3D", true)) {
-    if (node instanceof THREE.SkinnedMesh) node.skeleton.dispose();
-    if (!(node instanceof THREE.Mesh || node instanceof THREE.LineSegments))
-      continue;
-    geometries.add(node.geometry);
-    for (const material of Array.isArray(node.material)
-      ? node.material
-      : [node.material]) {
-      materials.add(material);
-      for (const value of Object.values(material))
-        if (value instanceof THREE.Texture) textures.add(value);
-    }
-  }
-  for (const item of [...geometries, ...materials, ...textures]) item.dispose();
-}
-
-/** A station label's detail: what it holds, and a queue only when one waits. */
-function stationLines(run: Run, id: StationId, time: number): string[] {
-  const status = machineAt(run, id, time);
-  const lines: string[] = [];
-  if (status.occupants.length > 0)
-    lines.push(`Batch ${status.occupants.join(", ")}`);
-  if (status.queue.length > 0) lines.push(`${status.queue.length} waiting`);
-  if (lines.length === 0)
-    lines.push(status.state === "fault" ? "Fault" : "Free");
-  return lines;
-}
-
 /** An open batch label: its step, its size and when it finishes. */
 function batchLines(
   run: Run,
@@ -2919,10 +2189,10 @@ function batchLines(
   snapshot: BatchSnapshot,
   time: number,
 ): string[] {
-  const lines = [describe(snapshot)];
+  const lines = [describeStep(snapshot)];
   if (snapshot.kind === "process")
-    lines.push(plan61ASubstepAt(snapshot, time).shortLabel);
-  lines.push(`${batch.quantity} pieces · due ${clock(batch.deadline)}`);
+    lines.push(substepAt(snapshot, time).shortLabel);
+  lines.push(batchSize(batch.quantity, clock(batch.deadline)));
   return lines;
 }
 
@@ -2936,6 +2206,6 @@ function workerLines(run: Run, resource: string, time: number): string[] {
       time >= (iv.start === 0 ? 0 : iv.arrival) &&
       time < iv.end,
   );
-  if (task === undefined) return ["Free"];
-  return [describe(task), plan61ASubstepAt(task, time).shortLabel];
+  if (task === undefined) return [freeWord()];
+  return [describeStep(task), substepAt(task, time).shortLabel];
 }

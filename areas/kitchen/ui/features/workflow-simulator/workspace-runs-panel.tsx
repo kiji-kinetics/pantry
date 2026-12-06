@@ -1,4 +1,4 @@
-import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import React from "react";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type {
@@ -7,7 +7,7 @@ import type {
   WorkspaceRunSaveStatus,
   AgentRunSaveProposal,
 } from "./simulator-state";
-import type { RunSnapshotSummary } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotSummary } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import {
   prepareProductionWorkspaceRun,
   prepareRehearsalRunWorkspace,
@@ -18,11 +18,14 @@ import {
   type PreparedWorkspaceRun,
 } from "./workspace-runs-api";
 import type { ProductionWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import type { RunSnapshotKind } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotKind } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import { readProductionScenario } from "./production-scenario-api";
 import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { Button } from "@kiji-kinetics/ui/index";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 
 export type PersistentSaveSource = Readonly<{
   identity: string;
@@ -76,12 +79,157 @@ type State = Readonly<{
   activity: Activity;
 }>;
 
+const KIND_NAMES: Readonly<Record<RunSnapshotKind, string>> = {
+  rehearsal: "リハーサル",
+  production: "製造",
+  "persistent-production": "常設オーブンの製造",
+  appliance: "機器",
+  linea: "Linea",
+  eagle: "Eagle One",
+};
+
+const RUNS_TEXT = defineMessages({
+  en: {
+    productionName: "Bakery production",
+    rehearsalName: "Multi-tray rehearsal",
+    runChanged: "The run changed. Review a new copy before saving.",
+    openedWhileLoading:
+      "A run was opened while loading. Your current run is kept. Open the saved copy again to review it.",
+    reviewCancelled: "Save review cancelled.",
+    differs:
+      "This run differs from the missing copy. Restore the original run and name before retrying its save.",
+    reviewFrozen: "Review the frozen copy below before saving it.",
+    changedAfterReview:
+      "The run changed after review. Review the new copy before saving.",
+    resolveEarlier: "Resolve the earlier save before submitting another copy.",
+    uncertain: (name: string) =>
+      `The save outcome for “${name}” is uncertain. Check that run before another save.`,
+    agentCopyGone:
+      "The original agent-prepared copy is unavailable. Reopen this workspace before trying another save.",
+    receiptUncertain:
+      "The saved copy is present, but its agent receipt is still uncertain. Check it again before another save.",
+    noRuns: (kind: RunSnapshotKind) => `No saved ${kind} runs on this page.`,
+    noRunsNext: (kind: RunSnapshotKind) =>
+      `No saved ${kind} runs on this page. Continue to the next page.`,
+    page: (page: number, count: number) =>
+      `Page ${page} · ${count} saved ${count === 1 ? "run" : "runs"}.`,
+    readyForReview:
+      "Saved run ready for review. Confirm Use saved run to restore its setup and recorded results.",
+    unreachable:
+      "Unable to access saved runs. Check your connection and retry.",
+    open: (name: string) => `Open ${name}`,
+    section: "Workspace saved runs",
+    productionRuns: "Workspace production runs",
+    intro:
+      "Named copies are shared with this workspace. Saving keeps the setup and connected evidence; it never starts equipment.",
+    runName: "Run name (required)",
+    reviewSave: "Review save",
+    prepareRun: "Prepare a run to save a shared copy.",
+    adminOnly:
+      "A workspace admin can save shared copies. You can open existing copies.",
+    reviewShared: "Review shared run save",
+    chatPrepared:
+      "Chat prepared this copy for review. Confirming saves these frozen bytes and leaves your current run unchanged.",
+    saveAs: (name: string, kind: RunSnapshotKind) =>
+      `Save “${name}” as a shared ${kind} copy?`,
+    artifacts: (count: number) =>
+      `This save also retains ${count} verified artifacts. Publication completes after every referenced file is stored.`,
+    confirmSave: "Confirm save",
+    checkSaved: "Check the saved run",
+    closeToOpen: "Close this run to open another saved copy.",
+    refresh: "Refresh saved runs",
+    savedPage: (page: number) => `Saved runs · Page ${page}`,
+    pages: "Saved run pages",
+    previous: "Previous saved runs",
+    next: "Next saved runs",
+    saving: (name: string) => `Saving “${name}”…`,
+    verified: (name: string) => `Saved and verified “${name}”.`,
+    readbackFailed: (name: string, message: string) =>
+      `Saved “${name}”, but readback could not be verified. Check that exact copy before any new save. ${message}`,
+    readbackConfirmed: (name: string) =>
+      `Saved copy “${name}” was verified by exact readback.`,
+    notFound:
+      "The saved run was not found. Review and retry only the same run and name. You can check it again before you retry.",
+    checking: "Checking the exact saved run…",
+    working: "Working on workspace saved runs…",
+  },
+  ja: {
+    productionName: "ベーカリーの製造",
+    rehearsalName: "複数天板のリハーサル",
+    runChanged:
+      "実行が変わりました。保存の前に新しいコピーを確認してください。",
+    openedWhileLoading:
+      "読み込み中に実行が開かれました。現在の実行はそのままです。確認するには、保存したコピーをもう一度開いてください。",
+    reviewCancelled: "保存の確認を取り消しました。",
+    differs:
+      "この実行は見つからないコピーと違います。保存を再試行する前に、元の実行と名前に戻してください。",
+    reviewFrozen: "保存の前に、下の固定したコピーを確認してください。",
+    changedAfterReview:
+      "確認のあとで実行が変わりました。保存の前に新しいコピーを確認してください。",
+    resolveEarlier: "別のコピーを送る前に、前の保存を解決してください。",
+    uncertain: (name) =>
+      `「${name}」の保存の結果が不明です。次の保存の前にその実行を確認してください。`,
+    agentCopyGone:
+      "エージェントが用意した元のコピーがありません。次の保存の前にこのワークスペースを開き直してください。",
+    receiptUncertain:
+      "保存したコピーはありますが、エージェントの受領がまだ不明です。次の保存の前にもう一度確認してください。",
+    noRuns: (kind) =>
+      `このページに保存した${KIND_NAMES[kind]}の実行はありません。`,
+    noRunsNext: (kind) =>
+      `このページに保存した${KIND_NAMES[kind]}の実行はありません。次のページに進んでください。`,
+    page: (page, count) => `${page}ページ · 保存した実行${count}件。`,
+    readyForReview:
+      "保存した実行を確認できます。設定と記録した結果を戻すには「保存した製造の実行を使う」で確定します。",
+    unreachable:
+      "保存した実行にアクセスできません。接続を確認して再試行してください。",
+    open: (name) => `${name}を開く`,
+    section: "ワークスペースの保存した実行",
+    productionRuns: "ワークスペースの製造の実行",
+    intro:
+      "名前を付けたコピーはこのワークスペースで共有されます。保存は設定とつながった結果を残します。設備は動かしません。",
+    runName: "実行の名前 (必須)",
+    reviewSave: "保存を確認",
+    prepareRun: "共有のコピーを保存するには、実行を準備します。",
+    adminOnly:
+      "共有のコピーを保存できるのはワークスペースの管理者です。既存のコピーは開けます。",
+    reviewShared: "共有する実行の保存を確認",
+    chatPrepared:
+      "チャットがこのコピーを確認用に用意しました。確定すると、この固定したデータを保存します。現在の実行は変わりません。",
+    saveAs: (name, kind) =>
+      `「${name}」を共有の${KIND_NAMES[kind]}のコピーとして保存しますか?`,
+    artifacts: (count) =>
+      `この保存では、確認済みの成果物${count}件も残します。参照するすべてのファイルを保存すると公開が終わります。`,
+    confirmSave: "保存を確定",
+    checkSaved: "保存した実行を確認",
+    closeToOpen: "別の保存したコピーを開くには、この実行を閉じます。",
+    refresh: "保存した実行を更新",
+    savedPage: (page) => `保存した実行 · ${page}ページ`,
+    pages: "保存した実行のページ",
+    previous: "前の保存した実行",
+    next: "次の保存した実行",
+    saving: (name) => `「${name}」を保存中…`,
+    verified: (name) => `「${name}」を保存して確認しました。`,
+    readbackFailed: (name, message) =>
+      `「${name}」を保存しましたが、読み戻しで確認できませんでした。次の保存の前にそのコピーを確認してください。${message}`,
+    readbackConfirmed: (name) =>
+      `保存したコピー「${name}」を読み戻しで確認しました。`,
+    notFound:
+      "保存した実行が見つかりません。同じ実行と名前だけで確認して再試行してください。再試行の前にもう一度確認できます。",
+    checking: "保存した実行を確認中…",
+    working: "ワークスペースの保存した実行を処理中…",
+  },
+});
+
+function runsText(): (typeof RUNS_TEXT)["en"] {
+  return RUNS_TEXT[portalLanguage()];
+}
+
 export class WorkspaceRunsPanel extends React.Component<Props, State> {
   state: State = {
     name:
       this.props.kind !== "rehearsal-run"
-        ? "Bakery production"
-        : "Multi-tray rehearsal",
+        ? runsText().productionName
+        : runsText().rehearsalName,
     prepared: null,
     page: null,
     activity: { kind: "idle", message: "" },
@@ -135,7 +283,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           prepared: null,
           activity: {
             kind: "idle",
-            message: "The run changed. Review a new copy before saving.",
+            message: runsText().runChanged,
           },
         },
         this.focusName.bind(this),
@@ -148,8 +296,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
       this.setState({
         activity: {
           kind: "failed",
-          message:
-            "A run was opened while loading. Your current run is kept. Open the saved copy again to review it.",
+          message: runsText().openedWhileLoading,
         },
       });
     }
@@ -219,7 +366,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
     this.setState(
       {
         prepared: null,
-        activity: { kind: "idle", message: "Save review cancelled." },
+        activity: { kind: "idle", message: runsText().reviewCancelled },
       },
       this.focusName.bind(this),
     );
@@ -263,8 +410,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           {
             activity: {
               kind: "failed",
-              message:
-                "This run differs from the missing copy. Restore the original run and name before retrying its save.",
+              message: runsText().differs,
             },
           },
           this.focusError.bind(this),
@@ -276,7 +422,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           prepared,
           activity: {
             kind: "idle",
-            message: "Review the frozen copy below before saving it.",
+            message: runsText().reviewFrozen,
           },
         },
         this.focusReview.bind(this),
@@ -313,8 +459,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           prepared: null,
           activity: {
             kind: "failed",
-            message:
-              "The run changed after review. Review the new copy before saving.",
+            message: runsText().changedAfterReview,
           },
         });
         return;
@@ -329,7 +474,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           prepared: null,
           activity: {
             kind: "idle",
-            message: "Resolve the earlier save before submitting another copy.",
+            message: runsText().resolveEarlier,
           },
         });
         return;
@@ -345,8 +490,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
             prepared: null,
             activity: {
               kind: "failed",
-              message:
-                "This run differs from the missing copy. Restore the original run and name before retrying its save.",
+              message: runsText().differs,
             },
           },
           this.focusError.bind(this),
@@ -401,7 +545,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           outcome: {
             kind: "outcome-unknown",
             id: prepared.id,
-            message: `The save outcome for “${prepared.snapshot.name}” is uncertain. Check that run before another save.`,
+            message: runsText().uncertain(prepared.snapshot.name),
           },
         });
       }
@@ -446,9 +590,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           proposal.prepared.id !== id ||
           proposal.prepared.snapshot.name !== name
         )
-          throw new Error(
-            "The original agent-prepared copy is unavailable. Reopen this workspace before trying another save.",
-          );
+          throw new Error(runsText().agentCopyGone);
         const replayed = await savePreparedAgentWorkspaceRun(
           props.connection.organisationId,
           props.connection.mutate,
@@ -457,9 +599,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           this.readback.bind(this),
         );
         if (replayed.kind !== "verified" || replayed.snapshot.id !== id)
-          throw new Error(
-            "The saved copy is present, but its agent receipt is still uncertain. Check it again before another save.",
-          );
+          throw new Error(runsText().receiptUncertain);
       }
       props.saveChanged({
         kind:
@@ -508,14 +648,15 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
         controlRead,
       );
       if (!this.current(generation)) return;
+      const text = runsText();
       let message: string;
       if (page.snapshots.length === 0) {
         message =
           page.nextCursor === null
-            ? `No saved ${snapshotKind(this.props)} runs on this page.`
-            : `No saved ${snapshotKind(this.props)} runs on this page. Continue to the next page.`;
+            ? text.noRuns(snapshotKind(this.props))
+            : text.noRunsNext(snapshotKind(this.props));
       } else {
-        message = `Page ${cursors.length} · ${page.snapshots.length} saved ${page.snapshots.length === 1 ? "run" : "runs"}.`;
+        message = text.page(cursors.length, page.snapshots.length);
       }
       this.setState(
         {
@@ -546,8 +687,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
       this.setState({
         activity: {
           kind: "idle",
-          message:
-            "Saved run ready for review. Confirm Use saved run to restore its setup and recorded results.",
+          message: runsText().readyForReview,
         },
       });
     } catch (error) {
@@ -565,9 +705,7 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           activity: {
             kind: "failed",
             message:
-              error instanceof Error
-                ? error.message
-                : "Unable to access saved runs. Check your connection and retry.",
+              error instanceof Error ? error.message : runsText().unreachable,
           },
         },
         this.focusError.bind(this),
@@ -581,11 +719,11 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
           disabled={this.busy() || this.props.open === null}
           onClick={this.open.bind(this, saved.id)}
         >
-          Open {saved.name}
+          {runsText().open(saved.name)}
         </Button>
         <small>
           {" · "}
-          {new Date(saved.savedAt).toLocaleString([], {
+          {new Date(saved.savedAt).toLocaleString(portalLocale(), {
             dateStyle: "medium",
             timeStyle: "short",
           })}
@@ -601,24 +739,22 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
     const activity = this.state.activity;
     const saveStatus = this.visibleSaveStatus();
     const recoveryId = saveRecoveryId(saveStatus);
+    const text = runsText();
     return (
       <section
         className="workcell-save-run"
-        aria-label="Workspace saved runs"
+        aria-label={text.section}
         aria-busy={busy}
       >
         <h4>
           {this.props.kind !== "rehearsal-run"
-            ? "Workspace production runs"
-            : "Workspace saved runs"}
+            ? text.productionRuns
+            : text.section}
         </h4>
-        <p>
-          Named copies are shared with this workspace. Saving keeps the setup
-          and connected evidence; it never starts equipment.
-        </p>
+        <p>{text.intro}</p>
         {this.props.connection.canManage && this.props.source !== null ? (
           <form onSubmit={this.prepare.bind(this)}>
-            <label htmlFor="workcell-snapshot-name">Run name (required)</label>
+            <label htmlFor="workcell-snapshot-name">{text.runName}</label>
             <input
               ref={this.nameInput}
               id="workcell-snapshot-name"
@@ -635,85 +771,69 @@ export class WorkspaceRunsPanel extends React.Component<Props, State> {
               type="submit"
               disabled={busy || saveReviewBlocked}
             >
-              Review save
+              {text.reviewSave}
             </Button>
           </form>
         ) : (
           <p>
-            {this.props.connection.canManage
-              ? "Prepare a run to save a shared copy."
-              : "A workspace admin can save shared copies. You can open existing copies."}
+            {this.props.connection.canManage ? text.prepareRun : text.adminOnly}
           </p>
         )}
         {prepared !== null && (
           <div className="workcell-save-review">
             <h5 ref={this.reviewHeading} tabIndex={-1}>
-              Review shared run save
+              {text.reviewShared}
             </h5>
-            {this.props.proposal !== null && (
-              <p>
-                Chat prepared this copy for review. Confirming saves these
-                frozen bytes and leaves your current run unchanged.
-              </p>
-            )}
-            <p>
-              Save “{prepared.snapshot.name}” as a shared{" "}
-              {prepared.snapshot.kind} copy?
-            </p>
+            {this.props.proposal !== null && <p>{text.chatPrepared}</p>}
+            <p>{text.saveAs(prepared.snapshot.name, prepared.snapshot.kind)}</p>
             {prepared.kind === "artifacts" && (
-              <p>
-                This save also retains {prepared.files.length} verified
-                artifacts. Publication completes after every referenced file is
-                stored.
-              </p>
+              <p>{text.artifacts(prepared.files.length)}</p>
             )}
             <Button
               variant="primary"
               disabled={busy || saveReviewBlocked}
               onClick={this.save.bind(this)}
             >
-              Confirm save
+              {text.confirmSave}
             </Button>
             <Button
               variant="link"
               disabled={busy || agentSaveRecoveryPending(saveStatus)}
               onClick={this.cancelReview.bind(this)}
             >
-              Cancel
+              {COMMON_MESSAGES[portalLanguage()].cancel}
             </Button>
           </div>
         )}
         {recoveryId !== null && (
           <Button disabled={busy} onClick={this.checkSavedRun.bind(this)}>
-            Check the saved run
+            {text.checkSaved}
           </Button>
         )}
-        {this.props.open === null && (
-          <p>Close this run to open another saved copy.</p>
-        )}
+        {this.props.open === null && <p>{text.closeToOpen}</p>}
         <Button onClick={this.refresh.bind(this)} disabled={busy}>
-          Refresh saved runs
+          {text.refresh}
         </Button>
         {this.state.page !== null && (
           <>
             <h5 ref={this.pageHeading} tabIndex={-1}>
-              Saved runs · Page {this.state.page.cursors.length}
+              {text.savedPage(this.state.page.cursors.length)}
             </h5>
             <ul>
               {this.state.page.snapshots.map(this.renderSavedRun.bind(this))}
             </ul>
-            <nav aria-label="Saved run pages">
+            <nav aria-label={text.pages}>
               <Button
                 disabled={busy || this.state.page.cursors.length <= 1}
                 onClick={this.previous.bind(this)}
               >
-                Previous saved runs
+                {text.previous}
               </Button>
               <Button
                 disabled={busy || this.state.page.nextCursor === null}
                 onClick={this.next.bind(this)}
               >
-                Next saved runs
+                {text.next}
               </Button>
             </nav>
           </>
@@ -765,21 +885,22 @@ function agentSaveRecoveryPending(status: WorkspaceRunSaveStatus): boolean {
 }
 
 function saveStatusMessage(status: WorkspaceRunSaveStatus): string {
+  const text = runsText();
   switch (status.kind) {
     case "idle":
       return "";
     case "saving":
-      return `Saving “${status.name}”…`;
+      return text.saving(status.name);
     case "verified":
-      return `Saved and verified “${status.snapshot.name}”.`;
+      return text.verified(status.snapshot.name);
     case "saved-readback-failed":
-      return `Saved “${status.snapshot.name}”, but readback could not be verified. Check that exact copy before any new save. ${status.message}`;
+      return text.readbackFailed(status.snapshot.name, status.message);
     case "outcome-unknown":
       return status.message;
     case "readback-confirmed":
-      return `Saved copy “${status.name}” was verified by exact readback.`;
+      return text.readbackConfirmed(status.name);
     case "not-found":
-      return "The saved run was not found. Review and retry only the same run and name. You can check it again before you retry.";
+      return text.notFound;
     default:
       return assertNever(status);
   }
@@ -789,12 +910,12 @@ function panelStatusMessage(
   status: WorkspaceRunSaveStatus,
   activity: Activity,
 ): string {
-  if (activity.kind === "checking") return "Checking the exact saved run…";
+  if (activity.kind === "checking") return runsText().checking;
   const saveMessage = saveStatusMessage(status);
   if (saveMessage !== "") return saveMessage;
   if (activity.kind === "idle") return activity.message;
   if (activity.kind === "failed") return "";
-  return "Working on workspace saved runs…";
+  return runsText().working;
 }
 
 async function prepareSource(

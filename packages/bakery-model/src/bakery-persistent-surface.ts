@@ -46,6 +46,14 @@ export type BakeryProductionReview = Readonly<{
   control: BakeryProductionControl;
   expiresAt: number;
 }>;
+/**
+ * A confirmed control that the page could not apply, or a proposal that
+ * expired before a person confirmed it. The agent reads it from the surface.
+ */
+export type BakeryControlRefusal = Readonly<{
+  digest: string;
+  message: string;
+}>;
 export type BakeryPersistentSurface = Readonly<{
   kind: "persistent";
   target: BakeryProductionTarget;
@@ -63,7 +71,10 @@ export type BakeryPersistentSurface = Readonly<{
   resources: readonly string[];
   arrivals: readonly string[];
   pendingControl: BakeryProductionReview | null;
+  controlRefusal: BakeryControlRefusal | null;
 }>;
+
+const MAX_REFUSAL_LENGTH = 400;
 
 function time(raw: unknown): raw is number {
   return (
@@ -185,22 +196,37 @@ function parseBakeryProductionReview(
     ? null
     : { digest: raw.digest, target, control, expiresAt: raw.expiresAt };
 }
+function parseControlRefusal(raw: unknown): BakeryControlRefusal | null {
+  return isRecord(raw) &&
+    hasExactKeys(raw, ["digest", "message"]) &&
+    isSha256Hex(raw.digest) &&
+    typeof raw.message === "string" &&
+    raw.message.length > 0 &&
+    raw.message.length <= MAX_REFUSAL_LENGTH
+    ? { digest: raw.digest, message: raw.message }
+    : null;
+}
+const PERSISTENT_KEYS = [
+  "kind",
+  "target",
+  "status",
+  "time",
+  "horizon",
+  "events",
+  "resources",
+  "arrivals",
+  "pendingControl",
+] as const;
 export function parseBakeryPersistentSurface(
   raw: unknown,
 ): BakeryPersistentSurface | null {
+  // A capture of a page before step 7 of Refactor 18 has no refusal field.
   if (
     !isRecord(raw) ||
-    !hasExactKeys(raw, [
-      "kind",
-      "target",
-      "status",
-      "time",
-      "horizon",
-      "events",
-      "resources",
-      "arrivals",
-      "pendingControl",
-    ]) ||
+    !(
+      hasExactKeys(raw, PERSISTENT_KEYS) ||
+      hasExactKeys(raw, [...PERSISTENT_KEYS, "controlRefusal"])
+    ) ||
     raw.kind !== "persistent" ||
     !time(raw.time) ||
     !time(raw.horizon) ||
@@ -218,9 +244,14 @@ export function parseBakeryPersistentSurface(
     raw.pendingControl === null
       ? null
       : parseBakeryProductionReview(raw.pendingControl);
+  const controlRefusal =
+    raw.controlRefusal === undefined || raw.controlRefusal === null
+      ? null
+      : parseControlRefusal(raw.controlRefusal);
   if (
     target === null ||
-    (raw.pendingControl !== null && pendingControl === null)
+    (raw.pendingControl !== null && pendingControl === null) ||
+    (raw.controlRefusal != null && controlRefusal === null)
   )
     return null;
   switch (raw.status) {
@@ -241,6 +272,7 @@ export function parseBakeryPersistentSurface(
         resources: raw.resources,
         arrivals: raw.arrivals,
         pendingControl,
+        controlRefusal,
       };
     default:
       return null;

@@ -32,6 +32,7 @@ export const CAPABILITY_KEYS = {
   commerceProductionPlanEdit: "commerce.production_plan.edit",
   commerceOrderQueueAdvance: "commerce.order_queue.advance",
   commerceSoldOutMark: "commerce.sold_out.mark",
+  commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
@@ -73,6 +74,14 @@ export const CAPABILITY_KEYS = {
   bakePropose: "kitchen.bake.propose",
   bakeRunPause: "kitchen.bake_run.pause",
   kitchenScheduleRun: "kitchen.schedule.run",
+  shopHoursRead: "organisation.shop_hours.read",
+  shopHoursPropose: "organisation.shop_hours.propose",
+  rosterRead: "cafe.roster.read",
+  rosterSave: "cafe.roster.save",
+  kitchenScenarioRead: "kitchen.scenario.read",
+  kitchenProductWorkflowEdit: "kitchen.product_workflow.edit",
+  kitchenScenarioRun: "kitchen.scenario.run",
+  kitchenScenarioEdit: "kitchen.scenario.edit",
 } as const;
 
 export const WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE = "active_cases";
@@ -364,6 +373,16 @@ const CAPABILITY_SEEDS = {
     providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
+  [CAPABILITY_KEYS.commerceOrderAheadManage]: {
+    label: "Change the order-ahead settings",
+    description:
+      "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.",
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
   [CAPABILITY_KEYS.commerceRecipeSave]: {
     label: "Create and edit recipes",
     description:
@@ -420,6 +439,46 @@ const CAPABILITY_SEEDS = {
       "Run a Kitchen recipe or workflow schedule on the server using stored physics operation summaries, without an open browser page. Native tasks with no stored summary use declared durations and are marked not verified.",
     category: "commerce",
     risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRead]: {
+    label: "Read Kitchen scenarios and layouts",
+    description:
+      "Read Kitchen product-workflow bindings, custom floor layouts and saved customer scenarios for this Organisation.",
+    category: "commerce",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenProductWorkflowEdit]: {
+    label: "Set Kitchen product-workflow bindings",
+    description:
+      "Bind or unbind a shop inventory item at a location to an applied Kitchen recipe workflow. Restricted to owners and administrators.",
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRun]: {
+    label: "Run analytics-informed Kitchen scenarios",
+    description:
+      "Compile and run Tier-1 Kitchen scenarios and multi-variant sweeps from Kiji Pantry sales, stock, waste and Plan 106 sell-out analytics without mutating live stock or orders.",
+    category: "commerce",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioEdit]: {
+    label: "Save Kitchen scenarios and floor layouts",
+    description:
+      "Save tenant floor layouts and customer scenario revisions in Kitchen. Shared with every member after passing the shared-draft exit check.",
+    category: "commerce",
+    risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
     policyModes: "enabled_disabled",
@@ -488,6 +547,46 @@ const CAPABILITY_SEEDS = {
     label: "Set up payment and the spending limit",
     description:
       "Start payment setup, open the payment page and change the monthly spending limit, as the owner does on the Settings › Billing page. Only the owner does this, on the page. An agent has no tool for it.",
+    category: "agent_operations",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.shopHoursRead]: {
+    label: "Read the shop hours",
+    description:
+      "Read when the shop is open, as on the Hours & roster page: the week, the special days such as holidays, and if the shop is open now.",
+    category: "agent_operations",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.shopHoursPropose]: {
+    label: "Propose a change of the shop hours",
+    description:
+      "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.",
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.rosterRead]: {
+    label: "Read the staff roster",
+    description:
+      "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.",
+    category: "agent_operations",
+    risk: "read",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.rosterSave]: {
+    label: "Change a shift",
+    description:
+      "Add, change or remove the shift of one person on one date, as on the Hours & roster page. Only for an operator, an admin or the owner who asked. It does not add, rename or archive a person.",
     category: "agent_operations",
     risk: "external_effect",
     target: "platform",

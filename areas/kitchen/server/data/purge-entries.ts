@@ -27,10 +27,52 @@ export const KITCHEN_PURGE_ENTRIES = [
     statement: "DELETE FROM bake_hand_record",
   },
   {
+    order: 236,
+    table: "bake_plan_step",
+    action: "erase",
+    statement: "DELETE FROM bake_plan_step",
+  },
+  {
+    order: 237,
+    table: "bake_plan_dismissal",
+    action: "erase",
+    statement: "DELETE FROM bake_plan_dismissal",
+  },
+  {
+    order: 238,
+    table: "bake_stock_level_day",
+    action: "erase",
+    statement: "DELETE FROM bake_stock_level_day",
+  },
+  {
     order: 240,
     table: "bake_stock_level",
     action: "erase",
     statement: "DELETE FROM bake_stock_level",
+  },
+  {
+    order: 245,
+    table: "kitchen_product_workflow",
+    action: "erase",
+    statement: "DELETE FROM kitchen_product_workflow",
+  },
+  {
+    order: 246,
+    table: "kitchen_scenario_revision",
+    action: "erase",
+    statement: "DELETE FROM kitchen_scenario_revision",
+  },
+  {
+    order: 247,
+    table: "kitchen_scenario",
+    action: "erase",
+    statement: "DELETE FROM kitchen_scenario",
+  },
+  {
+    order: 248,
+    table: "kitchen_floor_layout",
+    action: "erase",
+    statement: "DELETE FROM kitchen_floor_layout",
   },
   {
     order: 250,

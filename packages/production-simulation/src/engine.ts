@@ -10,6 +10,7 @@ import {
   settleBatches,
 } from "./engine-batches.ts";
 import type { AdmittedScenario } from "./admission.ts";
+import { cellAttempt, cellOperates } from "./cell-phase.ts";
 import {
   BoundaryRequired,
   bindCarriers,
@@ -29,6 +30,7 @@ import {
   freeze,
   held,
   isWorkflowTask,
+  stepCell,
   taskDefinition,
   thaw,
   type Draft,
@@ -47,8 +49,8 @@ import {
   finishWorker,
 } from "./engine-workers.ts";
 import {
-  attemptId,
   changeoverTaskId,
+  firstAttemptId,
   instanceLotId,
   taskId,
   workflowInstanceId,
@@ -88,6 +90,7 @@ import type {
 import type {
   Blocker,
   CarrierState,
+  CellAttempt,
   CellState,
   ExecutionIdentity,
   LotState,
@@ -179,11 +182,8 @@ export function startRun(
           held: ZERO_DURATION,
         },
       },
-      pending: null,
       // No hold is taken yet: an idle cell advances with the factory clock.
-      hold: { kind: "evolving" },
-      attempt: null,
-      prepared: [],
+      phase: { kind: "idle", prepared: [] },
     });
   }
   for (const cell of checkpoints.keys())
@@ -358,7 +358,7 @@ export function advanceRun(run: RunState, until: LogicalTime): RunState {
 function evolvingCell(draft: Draft): CellState | null {
   let lagging: CellState | null = null;
   for (const cell of draft.cells.values()) {
-    if (cell.hold.kind === "settled") continue;
+    if (cell.phase.kind === "held") continue;
     if (
       lagging === null ||
       cell.committed.boundary < lagging.committed.boundary ||
@@ -378,17 +378,12 @@ function evolvingCell(draft: Draft): CellState | null {
  * is dispatched or running can. A resting cell reports only that its hold
  * qualifies, and a hold entry commands no cell.
  */
-function eventSource(cell: CellState): boolean {
-  const lifecycle = cell.attempt?.lifecycle.kind;
-  return (
-    cell.hold.kind !== "settled" &&
-    (lifecycle === "dispatched" || lifecycle === "running")
-  );
-}
+const eventSource = cellOperates;
 
 /** Whether the cell's next physics is a rest under its held servo targets. */
 function rests(cell: CellState): boolean {
-  return cell.attempt === null || cell.hold.kind === "unresolved";
+  const kind = cell.phase.kind;
+  return kind === "idle" || kind === "held" || kind === "faulted";
 }
 
 /**
@@ -415,7 +410,7 @@ function earliestUnknownEvent(
 
 function hasAttempt(draft: Draft): boolean {
   for (const cell of draft.cells.values())
-    if (cell.hold.kind === "evolving" && cell.attempt !== null) return true;
+    if (cellOperates(cell) || cell.phase.kind === "ended") return true;
   return false;
 }
 
@@ -451,7 +446,7 @@ export function completionFits(
 function dispatchOf(
   draft: Draft,
   cell: CellState,
-  attempt: NonNullable<CellState["attempt"]>,
+  attempt: CellAttempt,
 ): OperationDispatch {
   const task = workflowTaskOf(draft, attempt.task);
   const executor = definitionOf(draft, task).executor;
@@ -499,10 +494,13 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
   }
   const cap = draft.definition.scenario.limits.eventCap;
   const cell = evolvingCell(draft);
-  if (cell !== null && cell.attempt?.lifecycle.kind === "dispatched") {
+  if (cell !== null && cell.phase.kind === "dispatched") {
     draft.status = {
       kind: "awaiting-execution",
-      need: { kind: "start", dispatch: dispatchOf(draft, cell, cell.attempt) },
+      need: {
+        kind: "start",
+        dispatch: dispatchOf(draft, cell, cell.phase.attempt),
+      },
     };
     return null;
   }
@@ -565,10 +563,11 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
   if (target > draft.horizon) target = draft.horizon;
   if (target > until) target = until;
   const steps = stepsBetween(coverage, target);
+  const attempt = rests(cell) ? null : cellAttempt(cell);
   draft.status = {
     kind: "awaiting-execution",
     need:
-      cell.attempt === null || cell.hold.kind === "unresolved"
+      attempt === null
         ? {
             kind: "rest",
             cellId: cell.id,
@@ -582,7 +581,7 @@ function decide(draft: Draft, until: LogicalTime): LogicalTime | null {
               runId: draft.identity.runId,
               executionId: draft.identity.executionId,
               cellId: cell.id,
-              attemptId: cell.attempt.id,
+              attemptId: attempt.id,
             },
             steps,
           },
@@ -785,7 +784,7 @@ function settleTerminal(
   if (terminal.outcome === "completed") {
     for (const carrierStep of nativeMoves(definition))
       place(draft, time, task, definition, carrierStep);
-    draft.cells.set(cell.id, { ...cell, attempt: null });
+    stepCell(draft, cell, { kind: "settled", at: time });
     emit(draft, time, {
       kind: "cell-committed",
       cell: cell.id,
@@ -804,10 +803,7 @@ function settleTerminal(
   }
   failCarriers(draft, time, task, definition, terminal.disposition);
   holdTaskResources(draft, time, task.id);
-  draft.cells.set(cell.id, {
-    ...cell,
-    hold: { kind: "unresolved", since: time },
-  });
+  stepCell(draft, cell, { kind: "settled", at: time });
   draft.tasks.set(task.id, {
     id: task.id,
     subject: task.subject,
@@ -866,13 +862,13 @@ function applyControl(
       return;
     case "hold-entry": {
       const cell = held(draft.cells, scheduled.cell, "cell");
-      if (cell.hold.kind !== "settled" || cell.hold.enteredAt !== time)
+      if (cell.phase.kind !== "held" || cell.phase.hold.enteredAt !== time)
         throw new Error("A hold entry lacks its qualified state");
       emit(draft, time, {
         kind: "cell-hold",
         cell: cell.id,
         state: "entered",
-        model: cell.hold.model,
+        model: cell.phase.hold.model,
       });
       return;
     }
@@ -1342,19 +1338,18 @@ function dispatchNative(
 ): AttemptId {
   wake(draft, operation.cell, time);
   const cell = held(draft.cells, operation.cell, "cell");
-  if (cell.attempt !== null || cell.committed.boundary !== time)
+  if (cell.phase.kind !== "idle" || cell.committed.boundary !== time)
     throw new Error(`Cell ${cell.id} cannot take ${task.id} now`);
-  // A retry would take the next number; this increment issues the first.
-  const attempt = attemptId(task.id, 1);
-  draft.cells.set(cell.id, {
-    ...cell,
+  // A task starts once. A recovery takes the attempt after the failed one.
+  const attempt = firstAttemptId(task.id);
+  stepCell(draft, cell, {
+    kind: "dispatched",
     attempt: {
       id: attempt,
       task: task.id,
       dispatchedAt: time,
       startingCheckpoint: cell.committed.checkpoint.digest,
       origin: { kind: "original" },
-      lifecycle: { kind: "dispatched" },
       steps: ZERO_STEPS,
       segments: [],
     },

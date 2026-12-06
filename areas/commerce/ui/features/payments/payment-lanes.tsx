@@ -12,6 +12,8 @@ import {
   type TimeLanesStatus,
   type TimeLanesStep,
 } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { PAYMENT_MESSAGES, type PaymentText } from "./payment-messages";
 
 // A period of payments: each card payment that the provider answered, paid or
 // declined. A declined payment shows each later try by the same buyer, and a
@@ -48,13 +50,16 @@ type PaymentLanesProps = Readonly<{
 // "recovered"; a payment with no decline before it is "paid".
 type Outcome = "open" | "recovered" | "paid";
 
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "open", name: "Not recovered", emphasis: true },
-  { key: "recovered", name: "Recovered", emphasis: false },
-  { key: "paid", name: "Paid", emphasis: false },
-];
+function sections(text: PaymentText["lanes"]): readonly TimeLanesSection[] {
+  return [
+    { key: "open", name: text.sections.open, emphasis: true },
+    { key: "recovered", name: text.sections.recovered, emphasis: false },
+    { key: "paid", name: text.sections.paid, emphasis: false },
+  ];
+}
 
 export function PaymentLanes(props: PaymentLanesProps): React.ReactNode {
+  const text = useMessages(PAYMENT_MESSAGES).lanes;
   const { period } = props.control;
   const [range, setRange] = usePeriodRange(period);
   const now = props.now;
@@ -85,36 +90,28 @@ export function PaymentLanes(props: PaymentLanesProps): React.ReactNode {
       onFit={() => setRange(null)}
       summary={
         <>
-          <span>
-            <b>{orders.length}</b>{" "}
-            {orders.length === 1 ? "payment" : "payments"}
-          </span>
+          <span>{text.payments(orders.length)}</span>
           {props.taken === undefined ? null : (
-            <span>
-              <b>{props.taken}</b> paid
-            </span>
+            <span>{text.taken(props.taken)}</span>
           )}
-          <span>
-            <b>{count("open")}</b> not recovered
-          </span>
+          <span>{text.notRecovered(count("open"))}</span>
         </>
       }
       notes={props.notes}
       empty={
         props.steps.length === 0
           ? {
-              title: `No payments ${periodWords(period)}`,
-              detail:
-                "A card payment shows here when the provider answers it, with each later try by the same buyer.",
+              title: text.empty(periodWords(period)),
+              detail: text.emptyDetail,
             }
           : null
       }
     >
       <TimeLanes
-        label="Payments and how declined ones recover"
-        sections={SECTIONS}
+        label={text.label}
+        sections={sections(text)}
         items={props.steps.map((step) =>
-          stepItem(step, outcome.get(rootOf(step.stepId)) ?? "open"),
+          stepItem(step, outcome.get(rootOf(step.stepId)) ?? "open", text),
         )}
         bounds={[period.from, period.to]}
         now={now}
@@ -123,19 +120,23 @@ export function PaymentLanes(props: PaymentLanesProps): React.ReactNode {
         legend={
           <TimeLanesKey
             owners={[
-              { tone: "red", letter: "¥", name: "Card declined" },
-              { tone: "green", letter: "¥", name: "Card paid" },
+              { tone: "red", letter: "¥", name: text.cardDeclined },
+              { tone: "green", letter: "¥", name: text.cardPaid },
             ]}
-            link="Follows"
+            link={text.follows}
           />
         }
-        linkWords={{ parent: "Follows", child: "Then" }}
+        linkWords={{ parent: text.follows, child: text.then }}
       />
     </TimeLanesFrame>
   );
 }
 
-function stepItem(step: PaymentStep, section: Outcome): TimeLanesItem {
+function stepItem(
+  step: PaymentStep,
+  section: Outcome,
+  text: PaymentText["lanes"],
+): TimeLanesItem {
   const paid = step.state === "paid";
   const tone = paid ? "green" : "red";
   const steps: TimeLanesStep[] = [
@@ -144,13 +145,13 @@ function stepItem(step: PaymentStep, section: Outcome): TimeLanesItem {
           at: step.at,
           text:
             step.orderCode === null
-              ? `Paid ${step.amount}`
-              : `Paid ${step.amount} · order ${step.orderCode}`,
+              ? text.paid(step.amount)
+              : text.paidOrder(step.amount, step.orderCode),
           tone: "done",
         }
       : {
           at: step.at,
-          text: `Declined ${step.amount}${step.reason === null ? "" : `: ${step.reason}`}`,
+          text: text.declined(step.amount, step.reason),
           tone: "failed",
         },
   ];
@@ -162,9 +163,9 @@ function stepItem(step: PaymentStep, section: Outcome): TimeLanesItem {
     title:
       step.follows === null
         ? `${step.bought} · ${step.amount}`
-        : `${step.bought} · retry`,
+        : text.retry(step.bought),
     untitled: false,
-    suffix: paid ? "Paid" : "Declined",
+    suffix: paid ? text.paidSuffix : text.declinedSuffix,
     suffixTone: tone,
     tone,
     avatar: { tone, letter: "¥" },
@@ -172,7 +173,7 @@ function stepItem(step: PaymentStep, section: Outcome): TimeLanesItem {
     parent: step.follows,
     muted: section !== "open",
     card: {
-      meta: `${step.bought} · ${step.channel === "online" ? "Online" : "At the counter"}`,
+      meta: `${step.bought} · ${step.channel === "online" ? text.online : text.counter}`,
       steps,
       note: null,
       action: null,

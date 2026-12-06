@@ -6,12 +6,23 @@ import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapsho
 import { commerceClient, commerceWorkspace } from "./commerce-support";
 import { controlRequest } from "./organisation-fixture";
 import failed from "../fixtures/bakery-persistent-failure.json";
-import { bakeryRunSnapshotPrefix } from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
+import {
+  bakeryRunPreparedKey,
+  bakeryRunPublishedArtifactPrefix,
+  bakeryRunSnapshotPrefix,
+  bakeryRunStagedArtifactPrefix,
+} from "@kiji-kinetics/area-kitchen/server/bakery/saved-runs";
 
 it(
   "publishes a failed native factory only after complete private staging, then fences artifact access and survives lost replies",
   artifactJourney,
 );
+
+/** The rest of each key under a prefix: where the objects of a save are. */
+async function keysUnder(prefix: string): Promise<string[]> {
+  const page = await env.ARCHIVE.list({ prefix });
+  return page.objects.map((object) => object.key.slice(prefix.length)).sort();
+}
 
 async function artifactJourney(): Promise<void> {
   const owner = await commerceClient("artifact-owner");
@@ -112,10 +123,95 @@ async function artifactJourney(): Promise<void> {
     )
     .bind(organisation, owner.identity.userId)
     .run();
+  // Refactor 18, step 19: a second save that the owner abandons after it
+  // stages every artifact. Nothing publishes it.
+  const abandonedSnapshot = parseRunSnapshot({
+    name: "Abandoned cell at 30 seconds",
+    document: { kind: "saved", document: failed.document, artifacts: [] },
+  });
+  if (abandonedSnapshot === null) throw new Error("Invalid abandoned save");
+  const abandonedId = await sha256Hex(abandonedSnapshot.content);
+  const abandonedStage = `${path}/prepared/${abandonedId}`;
+  const abandonedBody = {
+    expectedId: abandonedId,
+    name: abandonedSnapshot.name,
+    document: JSON.parse(abandonedSnapshot.file),
+  };
+  expect(
+    (await controlRequest(owner, abandonedStage, abandonedBody)).status,
+  ).toBe(200);
+  for (const artifact of failed.artifacts)
+    expect(
+      (
+        await controlRequest(
+          owner,
+          `${abandonedStage}/artifacts/${artifact.digest}`,
+          { content: artifact.content },
+        )
+      ).status,
+    ).toBe(200);
+  const ownerId = owner.identity.userId;
+  const stagingBefore = await keysUnder(
+    bakeryRunStagedArtifactPrefix(organisation, ownerId, id),
+  );
   const published = await controlRequest(owner, path, body);
   expect(published.status, await published.clone().text()).toBe(201);
   // Exact retry finds the immutable publication after its response is lost.
   expect((await controlRequest(owner, path, body)).status).toBe(200);
+  // Publication copied the artifacts to the run and removed the staging. The
+  // abandoned save keeps its staging until the bucket's lifecycle rule.
+  const digests = failed.artifacts.map((artifact) => artifact.digest).sort();
+  const objects = {
+    published: {
+      id,
+      stagingBeforePublication: stagingBefore,
+      preparedAfterPublication:
+        (await env.ARCHIVE.head(
+          bakeryRunPreparedKey(organisation, ownerId, id),
+        )) !== null,
+      stagingAfterPublication: await keysUnder(
+        bakeryRunStagedArtifactPrefix(organisation, ownerId, id),
+      ),
+      copies: await keysUnder(
+        bakeryRunPublishedArtifactPrefix(organisation, id),
+      ),
+    },
+    abandoned: {
+      id: abandonedId,
+      prepared:
+        (await env.ARCHIVE.head(
+          bakeryRunPreparedKey(organisation, ownerId, abandonedId),
+        )) !== null,
+      staging: await keysUnder(
+        bakeryRunStagedArtifactPrefix(organisation, ownerId, abandonedId),
+      ),
+      copies: await keysUnder(
+        bakeryRunPublishedArtifactPrefix(organisation, abandonedId),
+      ),
+      published:
+        (await env.ARCHIVE.head(
+          bakeryRunSnapshotPrefix(organisation) + abandonedId,
+        )) !== null,
+    },
+  };
+  expect(objects).toEqual({
+    published: {
+      id,
+      stagingBeforePublication: digests,
+      preparedAfterPublication: false,
+      stagingAfterPublication: [],
+      copies: digests,
+    },
+    abandoned: {
+      id: abandonedId,
+      prepared: true,
+      staging: digests,
+      copies: [],
+      published: false,
+    },
+  });
+  // The staging of a published run is gone, so the save no longer takes artifacts.
+  expect((await controlRequest(owner, stage, null)).status).toBe(404);
   const saved = await controlRequest(reviewer, `${path}/${id}`, null);
   expect(await saved.text()).toBe(snapshot.content);
   for (const artifact of failed.artifacts) {
@@ -191,4 +287,49 @@ async function artifactJourney(): Promise<void> {
   if (!isRecord(catalogue) || !Array.isArray(catalogue.snapshots))
     throw new Error("Missing catalogue");
   expect(catalogue.snapshots.length).toBe(1);
+  // A run published before step 19 has no copies: its artifacts stay in the
+  // staging of the person who saved it, and the owner still reads them there.
+  const copyPrefix = bakeryRunPublishedArtifactPrefix(organisation, id);
+  const stagingPrefix = bakeryRunStagedArtifactPrefix(
+    organisation,
+    ownerId,
+    id,
+  );
+  for (const artifact of failed.artifacts) {
+    const copy = await env.ARCHIVE.get(copyPrefix + artifact.digest);
+    if (copy === null) throw new Error("A published copy is missing");
+    await env.ARCHIVE.put(
+      stagingPrefix + artifact.digest,
+      await copy.arrayBuffer(),
+      {
+        customMetadata: { sha256: artifact.digest },
+      },
+    );
+    await env.ARCHIVE.delete(copyPrefix + artifact.digest);
+  }
+  const legacyReads = [];
+  for (const artifact of failed.artifacts) {
+    const response = await controlRequest(
+      owner,
+      `${path}/${id}/artifacts/${artifact.digest}`,
+      null,
+    );
+    legacyReads.push(response.status);
+  }
+  expect(legacyReads.every((status) => status === 200)).toBe(true);
+  const written = await env.JOURNEY_ARTIFACTS.fetch(
+    "http://artifacts/refactor-18/saved-run-objects.json",
+    {
+      method: "PUT",
+      body: JSON.stringify({
+        status: "passed",
+        artifacts: failed.artifacts.length,
+        ...objects,
+        runPublishedBeforeStep19: { reads: legacyReads },
+        lifecycleRule:
+          "bakery-run-prepared/ and bakery-run-artifacts/ expire after 7 days (D4; a release step, not applied here)",
+      }),
+    },
+  );
+  expect(written.status, await written.clone().text()).toBe(200);
 }

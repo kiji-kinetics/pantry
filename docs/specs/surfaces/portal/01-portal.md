@@ -54,23 +54,24 @@ gives each page its segment, navigation label, title, description, surface area 
 and optional detail record. It has 33 page values. `WORKSPACE_NAVIGATION` in the same file
 puts 29 of them in the twelve entries of the sidebar, in four groups:
 
-| Group     | Entry     | Pages, with the segment                                                                                                                                                                                                                |
-| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Today     | Today     | Today (none)                                                                                                                                                                                                                           |
-| Pantry    | Orders    | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
-| Pantry    | Register  | Register `register`                                                                                                                                                                                                                    |
-| Pantry    | Bakes     | Bakes `bakes`                                                                                                                                                                                                                          |
-| Pantry    | Menus     | Menus `menus`                                                                                                                                                                                                                          |
-| Pantry    | Products  | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
-| Pantry    | Stock     | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
-| Gantry    | Simulator | Simulator `workflow-simulator`                                                                                                                                                                                                         |
-| Gantry    | Devices   | Devices `devices`                                                                                                                                                                                                                      |
-| Workspace | Inbox     | Inbox `inbox`                                                                                                                                                                                                                          |
-| Workspace | Agents    | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
-| Workspace | Settings  | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
+| Group     | Entry          | Pages, with the segment                                                                                                                                                                                                                |
+| --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Today     | Today          | Today (none)                                                                                                                                                                                                                           |
+| Pantry    | Orders         | Orders `orders`, Order queue `order-queue`, Payments `payments`, Payouts `payouts`                                                                                                                                                     |
+| Pantry    | Register       | Register `register`                                                                                                                                                                                                                    |
+| Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                                                            |
+| Pantry    | Bakes          | Bakes `bakes`                                                                                                                                                                                                                          |
+| Pantry    | Menus          | Menus `menus`                                                                                                                                                                                                                          |
+| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                                                                        |
+| Pantry    | Stock          | Ingredients & supplies `inventory`, Purchasing `suppliers`, Production requests `production-requests`                                                                                                                                  |
+| Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                                                                         |
+| Gantry    | Devices        | Devices `devices`                                                                                                                                                                                                                      |
+| Workspace | Inbox          | Inbox `inbox`                                                                                                                                                                                                                          |
+| Workspace | Agents         | Agents `agents`, Knowledge `knowledge`                                                                                                                                                                                                 |
+| Workspace | Settings       | Integrations `integrations`, Checkout `checkout`, Counters & payments `terminals`, Vault `vault`, API keys `api-keys`, Webhooks `webhooks`, Jev `jev`, Billing `billing`, Access and data flow `access`, Workspace settings `settings` |
 
 "Pantry" holds its entries in three sets, one for each job, with a gap between two
-sets: Orders, Register and Bakes (what people order and what the shop still makes), Menus
+sets: Orders, Register, Hours & roster and Bakes (what people order, when the shop is open and who works, and what the shop still makes), Menus
 (the design of the menu), and Products and Stock (products, recipes, margins, supplies and
 the requests that fill the stock). A production request asks for a batch of a product
 for stock, so it is a tab of Stock beside Purchasing.
@@ -100,11 +101,10 @@ type check refuses a page without one. Page code loads on demand.
   switcher, and the search button ("Search", `⌘ K`). The brand and the workspace switcher
   open the Organisation list ("All organisations").
 - **Workspace menu.** The switcher opens one list, a little wider than the sidebar: a
-  find field, the workspaces of the current Organisation under its name, one row for each
-  other Organisation, and "All organisations". The row of another Organisation names its
-  workspaces and opens the Organisation, which opens the workspace that the person used
-  last there. The find field finds a workspace in any Organisation, and each result
-  names its Organisation.
+  find field, each Organisation as a plain heading with its clickable workspaces under it
+  (the current Organisation first), and "All organisations". Organisation names are not
+  links. The find field finds a workspace in any Organisation, and each result names its
+  Organisation.
 - **Entries.** The sidebar shows twelve entries in four groups. The headings "Pantry"
   and "Gantry" name the two groups of the shop: the pages of the shop day, then the
   Simulator and the Devices. Today stands above them with no heading. A thin line
@@ -173,10 +173,10 @@ type check refuses a page without one. Page code loads on demand.
 ### Page search
 
 The search button in the sidebar head, `⌘K` and `Ctrl+K` open one modal dialog
-(`surfaces/portal/ui/workspace-search.tsx`). It searches the 29 pages of the navigation
+(`surfaces/portal/ui/workspace-search.tsx`). It searches the 30 pages of the navigation
 by label, title, segment, description and entry. Each entry with several pages shows one
-time, as a heading over its pages; the entries with one page (Today, Register, Menus,
-Simulator, Devices and Inbox) share the heading "Pages".
+time, as a heading over its pages; the entries with one page (Today, Register, Hours & roster,
+Menus, Simulator, Devices and Inbox) share the heading "Pages".
 An exact label comes first, then a label that starts with the query; the heading of the
 best match leads. It searches no records and no provider data.
 Arrow keys, Home and End move the active option, and Enter opens it. Escape or the Esc
@@ -412,7 +412,7 @@ shop's own systems access. It is for owners and admins; another person sees one 
   (`slate-coral`, shown as Slate, `espresso` or `paper`). The default is `system` and
   `slate-coral`.
 - Preferences belong to the person and follow the person to another browser. The areas
-  are `appearance`, `chat` and `kitchen` (the Kitchen scene).
+  are `appearance`, `chat`, `kitchen` (the Kitchen scene) and `language`.
 - Kitchen pages can have their own light or dark mode. The palette stays the account
   palette.
 - A script in `apps/portal/index.html` sets the theme before the first paint, from the
@@ -420,6 +420,35 @@ shop's own systems access. It is for owners and admins; another person sees one 
   Portal shows the Organisation list or a workspace.
 - If a save fails, the choice stays for the session, and the Portal says that it did
   not sync. After a revision conflict, the Portal applies the edit again one time.
+
+### Languages
+
+- The Portal speaks English and Japanese ([Plan 101](../../../plan-101-portal-languages.md)).
+  A person chooses in the account menu: English and 日本語, each name in its own script
+  and with its own `lang`. The preference area `language` keeps the choice
+  (`set_language`); the default is English.
+- `UserPreferencesProvider` gives the language to `LanguageScope`, which sets
+  `<html lang>` and the language of the formatters. The device keeps the last language
+  (`pantry:portal-language`), so the frame of the account load and the startup script of
+  `apps/portal/index.html` use it before the account's choice loads.
+- Each page of the Portal has its text in both languages: the shell, the page bodies,
+  their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
+  Data (product names, people, server errors, agent answers) stays as it is. Text that
+  the server words stays English (Plan 101, "Known limits").
+- A function or a prop that words text for a person takes the language as a required
+  parameter: a contract file takes it from its caller, and an agent-only caller
+  passes `"en"`.
+- The page search finds a page by its name in either language.
+- Dates, numbers and yen use `Intl` with `ja-JP` for Japanese. Japanese uses Inter for
+  Latin letters and figures and a Japanese system font for the rest
+  (`packages/frontend-theme.css`).
+- The shop pages use the same module (`@kiji-kinetics/std/language`); a buyer's choice
+  stays in the browser.
+- `language-journey.js` (`pnpm frontend:journeys --languages`) proves the choice, the
+  reload, a phone, 320 px and the way back to English, with screenshots in
+  `output/portal-japanese/`. `language-sweep.js` (`--language-sweep`) lists the English
+  that each demo page still shows in Japanese (`output/portal-japanese/sweep.json`): a
+  measure for a person, not a check.
 
 ### Page states and feedback
 
@@ -468,6 +497,11 @@ guidance.
 - A status always has a label or an icon. Colour alone never carries the meaning.
 - Text uses sentence case, with no exclamation marks and no raw `snake_case` code.
 
+Each field and each button has a minimum height of 44 px, the size of a touch target
+(`styles-shell.css`). A checkbox or a radio keeps its own width in every label layout
+(`styles-base.css`): without that rule, a label as a grid or a column stretched the box to a
+44 px square. A page that wants a larger box sets its size.
+
 The shell changes between the rail and the drawer at 1160 px. `styles.css` has
 `max-width` breakpoints at 360, 420, 520, 560, 680, 720, 760, 900, 1100 and 1160 px. The
 most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 1040 px.
@@ -476,9 +510,13 @@ most used are 560 and 680 px. Today is at most 984 px wide, and Integrations 104
 
 `/demo` opens the real Portal on an example shop, for a presentation. It needs no
 sign-in. The tab answers each request itself: no request to `/v1` and no live socket
-leaves it, and nothing is saved. A sale, a bake or a hand-over changes the shop of the
-tab until the page loads again. The clock starts at 14:20 of the day, and each page says
-"Example data". The chat answers from the shop, and no model runs. `/demo/exit` ends it.
+leaves it. Only the preferences are saved, in the tab's storage, so a theme or a
+language stays after a reload. The example shop starts in the demo person's language;
+a language change loads the tab again, so that each record has one language. A sale, a bake or a hand-over changes the shop of the
+tab until the page loads again. The clock starts at 14:20 of the day. No label marks the
+demo. The chat answers from the shop, and no model runs. A link to a page
+below `/portal/demo-patisserie` starts the demo too, and no organisation gets that
+handle. `/demo/exit` ends it.
 The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
 the rules.
 
@@ -562,31 +600,34 @@ no value writes nothing. An unknown area answers `404`.
   `packages/control-api/src/portal/home.ts` parses the view `pantry.home.v1`.
   The Portal adds no Actor SQLite table.
 
-| Browser key                                         | Store            | Holds                                  |
-| --------------------------------------------------- | ---------------- | -------------------------------------- |
-| `pantry:sidebar-expanded`                           | `localStorage`   | The rail choice                        |
-| `pantry:portal-appearance`, `pantry:portal-palette` | `localStorage`   | The first-paint copy of the appearance |
-| `pantry:preferences:<userId>:<area>`                | `localStorage`   | The last accepted preference document  |
-| `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                 |
-| `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                     |
-| `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint        |
-| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded      |
+| Browser key                                         | Store            | Holds                                      |
+| --------------------------------------------------- | ---------------- | ------------------------------------------ |
+| `pantry:sidebar-expanded`                           | `localStorage`   | The rail choice                            |
+| `pantry:portal-appearance`, `pantry:portal-palette` | `localStorage`   | The first-paint copy of the appearance     |
+| `pantry:preferences:<userId>:<area>`                | `localStorage`   | The last accepted preference document      |
+| `pantry:portal-language`                            | `localStorage`   | The device's last language, if not English |
+| `pantry:demo:preferences:<area>`                    | `localStorage`   | The preferences of the demo person         |
+| `pantry:organisation-id:<handle>`                   | `localStorage`   | The id for early reads                     |
+| `pantry.portal.last-used-workspace:<handle>`        | `localStorage`   | The last workspace                         |
+| `pantry:mutation:<intent>`                          | `sessionStorage` | A write key and its fingerprint            |
+| `pantry:stale-release-reload`                       | `sessionStorage` | The release that already reloaded          |
 
 ### Main files
 
-| File                                                                                         | Owns                                                                        |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page      |
-| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                 |
-| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer |
-| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page      |
-| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                    |
-| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                     |
-| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu               |
-| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                               |
-| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                          |
-| `foundation/ui/preferences/`                                                                 | The preference owner and the appearance control                             |
-| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                     |
+| File                                                                                         | Owns                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `foundation/ui/route.ts`, `surfaces/portal/ui/pages.tsx`                                     | The page list, the address parser and the render function of each page         |
+| `surfaces/portal/ui/portal.tsx`                                                              | The router and the `ControlPortalApp` state                                    |
+| `surfaces/portal/ui/shell.tsx`, `foundation/ui/console-sidebar.tsx`                          | `PortalFrame`, `WorkspaceLayout`, the sidebar foot, the rail and the drawer    |
+| `surfaces/portal/ui/workspace-navigation.tsx`, `foundation/ui/page-tabs.tsx`                 | The sidebar links of the entries, the page tabs and the head of a page         |
+| `surfaces/portal/ui/workspace-search.tsx`                                                    | The page search: its button, its shortcut and its dialog                       |
+| `foundation/ui/workspace-switcher.tsx`                                                       | The Organisation and workspace switcher                                        |
+| `surfaces/portal/ui/account-menu.tsx`                                                        | The account menu: the avatar with the usage ring and its menu                  |
+| `surfaces/portal/ui/portal-shell.tsx`                                                        | Sign-in, loading, failure and not-found views                                  |
+| `surfaces/portal/ui/pages/home.tsx`, `areas/organisation/server/control/routes/workspace.ts` | The Today page and its server view                                             |
+| `foundation/ui/preferences/`                                                                 | The preference owner, the appearance control and the language choice           |
+| `packages/std/src/language.ts`, `foundation/ui/language.tsx`, `foundation/ui/page-names.ts`  | The languages, the message format, `LanguageScope` and the Japanese page names |
+| `surfaces/portal/ui/styles.css`, `packages/frontend-theme.css`                               | The Portal styles and the shared tokens                                        |
 
 In `scripts/layers.json`, `portal.tsx`, `shell.tsx`, `portal-shell.tsx` and the chat are
 `surfaces/portal`. `console-sidebar.tsx`, `console-tools.tsx`, `route.ts`,
@@ -694,7 +735,8 @@ drawer. It shares the theme tokens.
   `portal-chat-approval-wait.test.ts`, `portal-chat-finalization.test.ts`,
   `portal-order-cancel.test.ts` and `portal-supplier-payout-read.test.ts`.
 - Browser journeys in `scripts/` (`pnpm frontend:journeys --portal` runs the first
-  five on the Portal alone): `frontend-foundation/demo-journey.js`,
+  six on the Portal alone): `frontend-foundation/demo-journey.js`,
+  `frontend-foundation/language-journey.js`,
   `frontend-foundation/portal-journey.js`,
   `frontend-foundation/portal-navigation-journey.js`,
   `frontend-foundation/portal-pages-journey.js`, `frontend-foundation/portal-ui-journey.js`,

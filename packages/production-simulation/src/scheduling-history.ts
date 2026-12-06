@@ -13,7 +13,12 @@ import { ZERO_TIME } from "./time.ts";
 export type TaskWait = Readonly<{ task: TaskId; blockers: readonly Blocker[] }>;
 export type WaitInterval = TaskWait & Readonly<{ start: number; end: number }>;
 
-/** Each capacity unit belongs to exactly one category at each logical instant. */
+/**
+ * Each capacity unit belongs to exactly one category at each logical instant.
+ * `reserved` is always 0: no claim reserves capacity before its task runs.
+ * The key stays because the Portal reads this view from older execution
+ * bundles too.
+ */
 export type CapacityCategories = Readonly<{
   running: number;
   reserved: number;
@@ -153,9 +158,6 @@ function baseCategories(ledger: Ledger): MutableCategories {
     switch (claim.kind) {
       case "occupied":
         units.running += claim.units;
-        break;
-      case "reserved":
-        units.reserved += claim.units;
         break;
       case "held":
         units.unavailable += claim.units;

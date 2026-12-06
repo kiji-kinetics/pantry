@@ -5,6 +5,9 @@ import {
   useSimulatorHistory,
   type SimulatorHistoryActionFeedback,
 } from "../floor-plan-workspace";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { HISTORY_WORDS } from "../simulator-history-store";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
 
 function formatHistoryTimestamp(timestamp: number): string {
   const date = new Date(timestamp);
@@ -16,6 +19,8 @@ function formatHistoryTimestamp(timestamp: number): string {
 
 export function SimulatorHistoryControls(): React.ReactNode {
   const history = useSimulatorHistory();
+  const messages = useMessages(HISTORY_WORDS);
+  const words = useMessages(SIMULATOR_WORDS);
   const hasHistory = history.canUndo || history.canRedo;
   const canOpenPopover = hasHistory || history.hasCustomLayout;
   const [open, setOpen] = React.useState(false);
@@ -155,34 +160,32 @@ export function SimulatorHistoryControls(): React.ReactNode {
   );
 
   const undoTitle =
-    history.undoLabel !== null ? `Undo: ${history.undoLabel}` : "Undo";
-  const redoTitle =
-    history.redoLabel !== null ? `Redo: ${history.redoLabel}` : "Redo";
-  const undoTooltip =
     history.undoLabel !== null
-      ? `Undo: ${history.undoLabel} (⌘Z)`
-      : "Undo (⌘Z)";
-  const redoTooltip =
+      ? messages.undoEntry(history.undoLabel)
+      : words.undo;
+  const redoTitle =
     history.redoLabel !== null
-      ? `Redo: ${history.redoLabel} (⇧⌘Z)`
-      : "Redo (⇧⌘Z)";
+      ? messages.redoEntry(history.redoLabel)
+      : words.redo;
+  const undoTooltip = messages.undoTooltip(history.undoLabel);
+  const redoTooltip = messages.redoTooltip(history.redoLabel);
 
   let summaryText: string;
   if (hoverIndex === null || hoverIndex === history.cursor) {
     if (!hasHistory && history.hasCustomLayout) {
-      summaryText = "Custom layout";
+      summaryText = messages.customLayout;
     } else {
       summaryText =
         history.redoCount > 0
-          ? `${history.undoCount} undo · ${history.redoCount} redo`
-          : `${history.undoCount} ${history.undoCount === 1 ? "step" : "steps"}`;
+          ? messages.undoRedo(history.undoCount, history.redoCount)
+          : messages.steps(history.undoCount);
     }
   } else if (hoverIndex < history.cursor) {
     const steps = history.cursor - hoverIndex;
-    summaryText = `Undo ${steps} ${steps === 1 ? "step" : "steps"}`;
+    summaryText = messages.undoSteps(steps);
   } else {
     const steps = hoverIndex - history.cursor;
-    summaryText = `Redo ${steps} ${steps === 1 ? "step" : "steps"}`;
+    summaryText = messages.redoSteps(steps);
   }
 
   const orderedEntries = React.useMemo(
@@ -195,7 +198,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
       ref={groupRef}
       className="workflow-history-controls"
       role="group"
-      aria-label="History"
+      aria-label={messages.history}
       data-has-history={hasHistory ? "true" : undefined}
       data-popover-open={open ? "true" : undefined}
       data-feedback-active={!open && feedback !== null ? "true" : undefined}
@@ -204,7 +207,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
       <button
         type="button"
         className="workflow-history-button"
-        aria-label="Undo"
+        aria-label={words.undo}
         title={undoTitle}
         data-tooltip={undoTooltip}
         data-count={history.undoCount > 0 ? history.undoCount : undefined}
@@ -221,7 +224,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
       <button
         type="button"
         className="workflow-history-button"
-        aria-label="Redo"
+        aria-label={words.redo}
         title={redoTitle}
         data-tooltip={redoTooltip}
         data-count={history.redoCount > 0 ? history.redoCount : undefined}
@@ -239,9 +242,9 @@ export function SimulatorHistoryControls(): React.ReactNode {
         ref={triggerRef}
         type="button"
         className="workflow-history-trigger"
-        aria-label="Edit history"
-        title="Edit history"
-        data-tooltip="Edit history"
+        aria-label={messages.editHistory}
+        title={messages.editHistory}
+        data-tooltip={messages.editHistory}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-state={open ? "open" : "closed"}
@@ -259,7 +262,9 @@ export function SimulatorHistoryControls(): React.ReactNode {
         >
           {feedback.kind === "clear" || feedback.kind === "reset"
             ? feedback.label
-            : `${feedback.kind === "undo" ? "Undone:" : "Redone:"} ${feedback.label}`}
+            : feedback.kind === "undo"
+              ? messages.undone(feedback.label)
+              : messages.redone(feedback.label)}
         </span>
       )}
       {open &&
@@ -270,7 +275,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
             ref={popoverRef}
             className="workflow-history-popover"
             role="dialog"
-            aria-label="Edit history"
+            aria-label={messages.editHistory}
             style={{
               top: `${anchorPos.top}px`,
               left: `${anchorPos.left}px`,
@@ -279,7 +284,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
           >
             <div className="workflow-history-popover-header">
               <span className="workflow-history-popover-title">
-                Edit history
+                {messages.editHistory}
               </span>
               <span
                 className="workflow-history-popover-summary"
@@ -320,19 +325,19 @@ export function SimulatorHistoryControls(): React.ReactNode {
 
                 let metaLabel: string;
                 if (isTarget && hoverIndex < history.cursor) {
-                  metaLabel = "Jump here";
+                  metaLabel = messages.jumpHere;
                 } else if (willUndo) {
-                  metaLabel = "Undo";
+                  metaLabel = words.undo;
                 } else if (willRedo) {
-                  metaLabel = "Redo";
+                  metaLabel = words.redo;
                 } else if (entry.isCurrent) {
-                  metaLabel = "Current";
+                  metaLabel = messages.current;
                 } else if (entry.role === "redo") {
-                  metaLabel = "Redo";
+                  metaLabel = words.redo;
                 } else if (entry.timestamp !== null) {
                   metaLabel = formatHistoryTimestamp(entry.timestamp);
                 } else {
-                  metaLabel = "Start";
+                  metaLabel = messages.start;
                 }
 
                 return (
@@ -355,10 +360,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
                       history.jumpTo(entry.index);
                     }}
                   >
-                    <span
-                      className="workflow-history-dot"
-                      aria-hidden="true"
-                    />
+                    <span className="workflow-history-dot" aria-hidden="true" />
                     <span className="workflow-history-label">
                       {entry.label}
                     </span>
@@ -371,7 +373,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
               <button
                 type="button"
                 className="workflow-history-reset"
-                title="Restore default appliance positions and clear edit history"
+                title={messages.resetTitle}
                 onMouseEnter={() => setHoverIndex(null)}
                 onFocus={() => setHoverIndex(null)}
                 onClick={() => {
@@ -381,12 +383,12 @@ export function SimulatorHistoryControls(): React.ReactNode {
                 }}
               >
                 <RotateCcw size={13} aria-hidden="true" />
-                <span>Reset to initial layout</span>
+                <span>{messages.resetLayout}</span>
               </button>
               <button
                 type="button"
                 className="workflow-history-clear"
-                title="Clear Undo and Redo history (keeps current layout)"
+                title={messages.clearTitle}
                 disabled={!hasHistory}
                 onMouseEnter={() => setHoverIndex(null)}
                 onFocus={() => setHoverIndex(null)}
@@ -397,7 +399,7 @@ export function SimulatorHistoryControls(): React.ReactNode {
                 }}
               >
                 <Trash2 size={13} aria-hidden="true" />
-                <span>Clear history</span>
+                <span>{messages.clear}</span>
               </button>
             </div>
           </div>,

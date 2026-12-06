@@ -2,6 +2,8 @@ import React from "react";
 import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
 
 import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   ChartCard,
   ChartLegend,
@@ -14,6 +16,7 @@ import {
   formatMoneyMinorCompact,
 } from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
+import { TODAY_MESSAGES } from "./today-messages";
 
 /**
  * The sales of the Today page, from the sales timeline: what the shop sold
@@ -206,7 +209,7 @@ function paceOf(
 }
 
 function formatHour(at: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(portalLocale(), {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date(at));
@@ -219,13 +222,13 @@ function signedPercent(share: number): string {
 
 export function TodaySales(): React.ReactNode {
   const { dayStart, today, before } = useSalesRead();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.sales;
   if (today.kind === "loading" || before.kind === "loading")
-    return <ChartCard title="Sales today" line="Loading…" wide />;
+    return <ChartCard title={text.title} line={messages.loading} wide />;
   if (today.kind === "failed")
-    return (
-      <ChartCard title="Sales today" line="The sales could not be read." wide />
-    );
-  const weekday = new Intl.DateTimeFormat(undefined, {
+    return <ChartCard title={text.title} line={text.failed} wide />;
+  const weekday = new Intl.DateTimeFormat(portalLocale(), {
     weekday: "long",
   }).format(new Date(dayStart));
   const weekBefore = dayAfter(dayStart, -7);
@@ -267,13 +270,7 @@ export function TodaySales(): React.ReactNode {
     now,
   );
   if (pace === null || currency === null)
-    return (
-      <ChartCard
-        title="Sales today"
-        line={`No sale yet today, and none last ${weekday}.`}
-        wide
-      />
-    );
+    return <ChartCard title={text.title} line={text.noSale(weekday)} wide />;
   const orders = todayBuckets.reduce(
     (count, bucket) => count + bucket.orders,
     0,
@@ -281,39 +278,35 @@ export function TodaySales(): React.ReactNode {
   const money = (value: number): string => formatMoneyMinor(value, currency);
   return (
     <ChartCard
-      title="Sales today"
+      title={text.title}
       line={
         <>
-          {money(pace.total)} so far from{" "}
-          {orders === 1 ? "1 order" : `${orders} orders`}
-          {pace.against === null ? null : (
-            <>
-              ,{" "}
-              <span data-tone={pace.against < 0 ? "bad" : "ok"}>
-                {signedPercent(pace.against)}
-              </span>{" "}
-              on last {weekday}
-            </>
-          )}
-          .
+          {text.soFar(money(pace.total), orders)}
+          {pace.against === null
+            ? null
+            : text.against(
+                <span data-tone={pace.against < 0 ? "bad" : "ok"}>
+                  {signedPercent(pace.against)}
+                </span>,
+                weekday,
+              )}
+          {text.end}
           {pace.projected === null
             ? null
-            : ` At this pace the day ends near ${formatMoneyMinorCompact(pace.projected, currency)}.`}
-          {today.value.truncated
-            ? " The day has more orders than this chart counts."
-            : null}
+            : text.projected(formatMoneyMinorCompact(pace.projected, currency))}
+          {today.value.truncated ? text.truncated : null}
         </>
       }
       legend={
         <ChartLegend
           items={[
-            { mark: "line", label: "Today" },
+            { mark: "line", label: text.today },
             ...(pace.before.length === 0
               ? []
-              : [{ mark: "dots" as const, label: `Last ${weekday}` }]),
+              : [{ mark: "dots" as const, label: text.lastWeekday(weekday) }]),
             ...(pace.projection.length === 0
               ? []
-              : [{ mark: "dash" as const, label: "At this pace" }]),
+              : [{ mark: "dash" as const, label: text.atThisPace }]),
           ]}
         />
       }
@@ -329,8 +322,8 @@ export function TodaySales(): React.ReactNode {
         projection={pace.projection}
         formatValue={(value) => formatMoneyMinorCompact(value, currency)}
         formatTime={formatHour}
-        mark={`Now ${money(pace.total)}`}
-        label={`Sales today against last ${weekday}`}
+        mark={text.now(money(pace.total))}
+        label={text.chartLabel(weekday)}
       />
     </ChartCard>
   );
@@ -341,23 +334,25 @@ const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 
 function weekdayName(weekday: number, width: "short" | "long"): string {
   // The fifth of January 2025 is a Sunday.
-  return new Intl.DateTimeFormat(undefined, { weekday: width }).format(
+  return new Intl.DateTimeFormat(portalLocale(), { weekday: width }).format(
     new Date(2025, 0, 5 + weekday),
   );
 }
 
 function hourName(hour: number): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(
+  return new Intl.DateTimeFormat(portalLocale(), { hour: "numeric" }).format(
     new Date(2025, 0, 5, hour),
   );
 }
 
 export function TodayBusyHours(): React.ReactNode {
   const { dayStart, before } = useSalesRead();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.busyHours;
   if (before.kind === "loading")
-    return <ChartCard title="Busy hours" line="Loading…" />;
+    return <ChartCard title={text.title} line={messages.loading} />;
   if (before.kind === "failed")
-    return <ChartCard title="Busy hours" line="The sales could not be read." />;
+    return <ChartCard title={text.title} line={messages.sales.failed} />;
   // The orders of each weekday and local hour, added over the weeks.
   const orders = new Map<number, number>();
   let firstHour = 24;
@@ -371,12 +366,7 @@ export function TodayBusyHours(): React.ReactNode {
     lastHour = Math.max(lastHour, hour);
   }
   if (lastHour < 0)
-    return (
-      <ChartCard
-        title="Busy hours"
-        line={`The shop took no order in the ${WEEKS} weeks before today.`}
-      />
-    );
+    return <ChartCard title={text.title} line={text.noOrders(WEEKS)} />;
   const hours: number[] = [];
   for (let hour = firstHour; hour <= lastHour; hour += 1) hours.push(hour);
   const most = Math.max(...orders.values());
@@ -390,16 +380,16 @@ export function TodayBusyHours(): React.ReactNode {
   const perWeek = Math.round((most / WEEKS) * 10) / 10;
   return (
     <ChartCard
-      title="Busy hours"
+      title={text.title}
       line={
         <>
-          The busiest hour is {weekdayName(busiest.weekday, "long")} at{" "}
-          {hourName(busiest.hour)}:{" "}
-          {perWeek === 1 ? "1 order" : `${perWeek} orders`} on average, from the
-          last {WEEKS} weeks. The frame is now.
-          {before.value.truncated
-            ? " The weeks have more orders than this chart counts."
-            : null}
+          {text.busiest(
+            weekdayName(busiest.weekday, "long"),
+            hourName(busiest.hour),
+            perWeek,
+            WEEKS,
+          )}
+          {before.value.truncated ? text.truncated : null}
         </>
       }
     >
@@ -418,7 +408,7 @@ export function TodayBusyHours(): React.ReactNode {
             ? { row: WEEKDAYS.indexOf(today), column: hours.indexOf(nowHour) }
             : null
         }
-        label="Orders for each hour of each weekday"
+        label={text.chartLabel}
       />
     </ChartCard>
   );

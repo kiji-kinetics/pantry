@@ -2,14 +2,17 @@
    with a gray in oklch turns toward red. */
 :root {
   --pantry-chart-track: color-mix(in oklab, var(--ink) 9%, var(--paper));
-  /* The green of a meter that is full or ahead: a matcha green, lighter than
-     the green of text, so that a full ring does not weigh more than its
-     picture. */
-  --pantry-chart-ok: oklch(0.7 0.13 138);
-}
-
-[data-portal-theme="dark"] {
-  --pantry-chart-ok: oklch(0.78 0.13 138);
+  /* The green of a meter that is full or ahead, and the amber of a mark that
+     waits for a person: the pastel state colours of the theme
+     (packages/frontend-themes/pastels.css). */
+  --pantry-chart-ok: var(--pantry-state-ok);
+  --pantry-chart-warn: var(--pantry-state-warn);
+  /* The light step of the accent: a second part beside a filled one. */
+  --pantry-chart-accent-soft: color-mix(
+    in oklab,
+    var(--pantry-chart-accent) 45%,
+    var(--paper)
+  );
 }
 
 /* ----- the card ----- */
@@ -56,16 +59,16 @@
 }
 
 .pantry-chart-card [data-tone="ok"] {
-  color: var(--ok-text);
+  color: var(--pantry-state-ok-text);
   font-weight: 500;
 }
 
 .pantry-chart-card [data-tone="accent"] {
-  color: var(--warn-text);
+  color: var(--pantry-state-warn-text);
 }
 
 .pantry-chart-card [data-tone="bad"] {
-  color: var(--danger-text);
+  color: var(--pantry-state-bad-text);
 }
 
 .pantry-chart-legend {
@@ -92,7 +95,7 @@
 .pantry-chart-legend [data-mark="line"] {
   height: 3px;
   border-radius: 2px;
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent-line);
 }
 
 .pantry-chart-legend [data-mark="dots"] {
@@ -100,8 +103,27 @@
 }
 
 .pantry-chart-legend [data-mark="dash"] {
-  border-top: 2px dashed var(--pantry-accent);
+  border-top: 2px dashed var(--pantry-chart-accent-line);
   opacity: 0.7;
+}
+
+.pantry-chart-legend [data-mark="fill"],
+.pantry-chart-legend [data-mark="faint"] {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--pantry-chart-accent);
+}
+
+.pantry-chart-legend [data-mark="faint"] {
+  box-sizing: border-box;
+  border: 1px dashed var(--pantry-chart-accent-line);
+  background: var(--pantry-chart-accent-soft);
+}
+
+.pantry-chart-legend [data-mark="tick"] {
+  height: 2px;
+  background: var(--ink);
 }
 
 /* ----- text inside a chart ----- */
@@ -169,15 +191,15 @@
 }
 
 .pantry-level-bar[data-tone="accent"] > span {
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-level-bar[data-tone="bad"] > span {
-  background: var(--danger-text);
+  background: var(--pantry-state-bad);
 }
 
 .pantry-level-bar[data-tone="bad"][data-empty="true"] {
-  background: color-mix(in oklab, var(--danger-text) 28%, var(--paper));
+  background: color-mix(in oklab, var(--pantry-state-bad) 40%, var(--paper));
 }
 
 .pantry-level-bar > i {
@@ -209,7 +231,7 @@
 }
 
 .pantry-share-bar [data-shade="0"] {
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-share-bar [data-shade="1"] {
@@ -251,6 +273,93 @@
   font-weight: 500;
 }
 
+/* ----- the color of a state (packages/frontend-themes/pastels.css) ----- */
+.pantry-share-bar [data-tone],
+.pantry-state-strip [data-tone] {
+  background: var(--pantry-state-color);
+}
+
+.pantry-share-bar [data-tone="ok"],
+.pantry-state-strip [data-tone="ok"] {
+  --pantry-state-color: var(--pantry-state-ok);
+}
+
+.pantry-share-bar [data-tone="busy"],
+.pantry-state-strip [data-tone="busy"] {
+  --pantry-state-color: var(--pantry-state-busy);
+}
+
+.pantry-share-bar [data-tone="warn"],
+.pantry-state-strip [data-tone="warn"] {
+  --pantry-state-color: var(--pantry-state-warn);
+}
+
+.pantry-share-bar [data-tone="bad"],
+.pantry-state-strip [data-tone="bad"] {
+  --pantry-state-color: var(--pantry-state-bad);
+}
+
+.pantry-share-bar [data-tone="muted"],
+.pantry-state-strip [data-tone="muted"],
+.pantry-sparkline[data-tone="muted"] {
+  --pantry-state-color: color-mix(in oklab, var(--ink) 22%, var(--paper));
+}
+
+.pantry-sparkline[data-tone="ok"] {
+  --pantry-state-color: var(--pantry-state-ok-line);
+}
+
+.pantry-sparkline[data-tone="busy"] {
+  --pantry-state-color: var(--pantry-state-busy-line);
+}
+
+.pantry-sparkline[data-tone="warn"] {
+  --pantry-state-color: var(--pantry-state-warn-line);
+}
+
+.pantry-sparkline[data-tone="bad"] {
+  --pantry-state-color: var(--pantry-state-bad-line);
+}
+
+/* ----- state strip ----- */
+.pantry-state-strip {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  min-width: 0;
+}
+
+.pantry-state-strip > span {
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 2px;
+}
+
+/* ----- sparkline ----- */
+.pantry-sparkline {
+  display: block;
+  flex: none;
+}
+
+/* A line needs more ink than a segment of a bar. */
+.pantry-sparkline[data-tone="muted"] {
+  --pantry-state-color: var(--ink-3);
+}
+
+.pantry-sparkline path {
+  fill: none;
+  stroke: var(--pantry-state-color);
+}
+
+.pantry-sparkline circle {
+  fill: var(--pantry-state-color);
+}
+
+.pantry-chart-mark[data-tone="bad"] {
+  fill: var(--pantry-state-bad-line);
+  font-size: 11px;
+}
+
 /* ----- day bars ----- */
 .pantry-day-bars {
   display: grid;
@@ -283,7 +392,7 @@
 .pantry-day-bars-bar {
   width: 100%;
   border-radius: 5px 5px 2px 2px;
-  background: var(--pantry-accent);
+  background: var(--pantry-chart-accent);
 }
 
 .pantry-day-bars-bar[data-empty="true"] {
@@ -296,13 +405,31 @@
   font-weight: 500;
 }
 
+/* ----- demand bars ----- */
+.pantry-demand-sold {
+  fill: var(--pantry-chart-accent);
+}
+
+/* The pieces lost after a sell-out: demand that the shop did not meet. */
+.pantry-demand-lost {
+  fill: var(--pantry-chart-accent-soft);
+  stroke: var(--pantry-chart-accent-line);
+  stroke-dasharray: 3 2;
+}
+
+.pantry-demand-level {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
 /* ----- mix chart ----- */
 .pantry-mix-tile[data-shade="0"] {
-  fill: var(--pantry-accent);
+  fill: var(--pantry-chart-accent);
 }
 
 .pantry-mix-tile[data-shade="1"] {
-  fill: color-mix(in oklab, var(--pantry-accent) 45%, var(--paper));
+  fill: var(--pantry-chart-accent-soft);
 }
 
 .pantry-mix-tile[data-shade="2"] {
@@ -321,10 +448,13 @@
   opacity: 0.8;
 }
 
-/* The accent is a mid tone in each theme, so its text is always dark. */
+/* The text on the accent is dark, except on a dark accent such as the
+   black of Paper: there it is cream. */
 .pantry-mix-label[data-shade="0"],
 .pantry-mix-value[data-shade="0"] {
-  fill: oklch(0.22 0.03 60);
+  fill: oklch(
+    from var(--pantry-chart-accent) clamp(0.22, (0.6 - l) * 100, 0.97) 0.02 60
+  );
 }
 
 @media (max-width: 720px) {

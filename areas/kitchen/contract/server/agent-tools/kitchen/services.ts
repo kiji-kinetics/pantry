@@ -19,9 +19,12 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { PageViewCommand } from "@kiji-kinetics/control-api";
 import type {
+  AnalyticsScenarioRunRequest,
   BakeStockLevelInput,
   HandBakeDraft,
   RecipeItem,
+  SellOutWindowDays,
+  SetKitchenProductWorkflowInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import type {
   AgentRunSaveVerification,
@@ -329,6 +332,15 @@ export type BakeProposeRequest = Readonly<{
 }>;
 
 type BakeReadTool = () => Promise<unknown>;
+/** Plan 106: the sell-outs of the last days of the café, with lost pieces and waste. */
+export type SellOutReadRequest = Readonly<{
+  days: SellOutWindowDays;
+  timeZone: string;
+}>;
+type SellOutReadTool = (request: SellOutReadRequest) => Promise<unknown>;
+/** Plan 106 phase 2: the bake plan of tomorrow in the shop's time zone. */
+export type BakePlanReadRequest = Readonly<{ timeZone: string }>;
+type BakePlanReadTool = (request: BakePlanReadRequest) => Promise<unknown>;
 type BakeProposeTool = (request: BakeProposeRequest) => Promise<unknown>;
 type BakeStockLevelProposeTool = (
   request: BakeStockLevelInput,
@@ -377,6 +389,76 @@ type KitchenScheduleRunTool = (
 /** A headless schedule run request refused in words the agent can act on. */
 export class KitchenScheduleRequestError extends ToolRequestError {}
 
+/** Plan 107 phase 1B: product-workflow read/write and analytics replay requests. */
+export type KitchenProductWorkflowsReadRequest = Readonly<{
+  locationId: string | null;
+}>;
+
+export type KitchenProductWorkflowsSetRequest =
+  | Readonly<{
+      action: "set";
+      binding: SetKitchenProductWorkflowInput;
+    }>
+  | Readonly<{
+      action: "delete";
+      locationId: string;
+      inventoryItemId: string;
+      expectedRevision: number;
+    }>;
+
+export type KitchenScenarioFromAnalyticsRequest = AnalyticsScenarioRunRequest;
+
+export type KitchenFloorLayoutReadRequest = Readonly<{
+  locationId: string | null;
+  layoutId: string | null;
+}>;
+
+export type KitchenFloorLayoutSetRequest = Readonly<{
+  document: Readonly<Record<string, unknown>>;
+  expectedRevision: number | null;
+}>;
+
+export type KitchenScenarioSaveRequest = Readonly<{
+  document: Readonly<Record<string, unknown>>;
+  expectedRevision: number | null;
+}>;
+
+export type KitchenScenarioSweepToolRequest = Readonly<{
+  scenarioId: string;
+  variants: readonly Readonly<Record<string, unknown>>[];
+}>;
+
+type KitchenProductWorkflowsReadTool = (
+  request: KitchenProductWorkflowsReadRequest,
+) => Promise<unknown>;
+
+type KitchenProductWorkflowsSetTool = (
+  request: KitchenProductWorkflowsSetRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenScenarioFromAnalyticsTool = (
+  request: KitchenScenarioFromAnalyticsRequest,
+) => Promise<unknown>;
+
+type KitchenFloorLayoutReadTool = (
+  request: KitchenFloorLayoutReadRequest,
+) => Promise<unknown>;
+
+type KitchenFloorLayoutSetTool = (
+  request: KitchenFloorLayoutSetRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenScenarioSaveTool = (
+  request: KitchenScenarioSaveRequest,
+) => Promise<PreparedEffect>;
+
+type KitchenScenarioSweepTool = (
+  request: KitchenScenarioSweepToolRequest,
+) => Promise<unknown>;
+
+/** A Kitchen scenario or product-workflow request refused in words the agent can act on. */
+export class KitchenScenarioRequestError extends ToolRequestError {}
+
 /** What a turn gives to the Kitchen tools. */
 export type KitchenToolServices = {
   readonly readSavedBakeryRun: (
@@ -403,12 +485,21 @@ export type KitchenToolServices = {
   readonly readWorkflowCanvas: WorkflowCanvasReadTool;
   readonly moveWorkflowCanvasObject: WorkflowCanvasMoveTool;
   readonly readBakes: BakeReadTool;
+  readonly readSellOuts: SellOutReadTool;
+  readonly readBakePlan: BakePlanReadTool;
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;
   readonly readBakeRun: BakeRunReadTool;
   readonly pauseBakeRun: BakeRunPauseTool;
   readonly runKitchenSchedule?: KitchenScheduleRunTool;
+  readonly readKitchenProductWorkflows?: KitchenProductWorkflowsReadTool;
+  readonly setKitchenProductWorkflow?: KitchenProductWorkflowsSetTool;
+  readonly runKitchenScenarioFromAnalytics?: KitchenScenarioFromAnalyticsTool;
+  readonly readKitchenFloorLayout?: KitchenFloorLayoutReadTool;
+  readonly setKitchenFloorLayout?: KitchenFloorLayoutSetTool;
+  readonly saveKitchenScenario?: KitchenScenarioSaveTool;
+  readonly sweepKitchenScenario?: KitchenScenarioSweepTool;
 };
 
 export const defineKitchenTool =

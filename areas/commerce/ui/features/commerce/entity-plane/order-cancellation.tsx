@@ -1,9 +1,5 @@
 import { Select } from "@kiji-kinetics/ui/select";
-import {
-  COMMERCE_CANCELLATION_REASONS,
-  COMMERCE_CANCELLATION_REFUNDS,
-  renderCommerceSelectParts,
-} from "./select-items";
+import { commerceSelectItems, renderCommerceSelectParts } from "./select-items";
 import React from "react";
 import { toast } from "sonner";
 import type {
@@ -20,6 +16,8 @@ import {
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
 import { Notice } from "@kiji-kinetics/ui/page-components";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   CommerceOperationsTransport,
   OrderCancellationAction,
@@ -35,6 +33,14 @@ import type {
   OrderCancellationControlState,
 } from "./entity-plane-types";
 import { commerceEntityName } from "./entity-plane-shared";
+import { ORDERS_MESSAGES } from "../../orders/orders-messages";
+
+const CANCELLATION_REASONS = [
+  "customer_requested",
+  "fraud_suspected",
+  "inventory_unavailable",
+] as const;
+const CANCELLATION_REFUNDS = ["full", "none"] as const;
 
 export function OrderCancellationControl(
   props: Readonly<{
@@ -47,6 +53,9 @@ export function OrderCancellationControl(
     actionBusy: boolean;
   }>,
 ): React.ReactNode {
+  const language = useLanguage();
+  const text = useMessages(ORDERS_MESSAGES);
+  const words = text.cancellation;
   const [state, setState] = React.useState<OrderCancellationControlState>({
     kind: "idle",
   });
@@ -71,24 +80,29 @@ export function OrderCancellationControl(
     state.kind === "submitting" ||
     state.kind === "submitted";
   const close = closeOrderCancellation.bind(null, setOpen);
+  const reasons = commerceSelectItems(CANCELLATION_REASONS, words.reasons);
+  const refunds = commerceSelectItems(CANCELLATION_REFUNDS, {
+    full: text.fullRefund,
+    none: words.noRefund,
+  });
   return (
     <section
       className="commerce-dossier-actions"
       aria-labelledby="commerce-order-cancellation-title"
     >
       <h3 id="commerce-order-cancellation-title" className="visually-hidden">
-        Cancel order
+        {words.cancelOrder}
       </h3>
       <button
         type="button"
         className="commerce-danger-action"
         onClick={openOrderCancellation.bind(null, setOpen)}
       >
-        Cancel order
+        {words.cancelOrder}
       </button>
       {state.kind === "submitted" ? (
         <Notice tone="neutral" announcement="polite">
-          Cancellation proposal ready for review.
+          {words.proposalReady}
         </Notice>
       ) : null}
       {/* The dialog's children render unconditionally so the sheet's content is
@@ -113,56 +127,53 @@ export function OrderCancellationControl(
         >
           <DialogHeading
             id="commerce-order-cancellation-dialog-title"
-            title="Cancel order"
+            title={words.cancelOrder}
             close={close}
           />
-          <p>
-            This asks an owner or admin to approve the cancellation. Nothing
-            changes at the connected store until they do.
-          </p>
+          <p>{words.intro}</p>
           <dl className="access35-dialog-review">
             <div>
-              <dt>Order</dt>
+              <dt>{text.order}</dt>
               <dd>{commerceEntityName(props.entity)}</dd>
             </div>
           </dl>
           <label>
-            <span>Reason</span>
+            <span>{text.reason}</span>
             <Select.Root
               name="reason"
-              items={COMMERCE_CANCELLATION_REASONS}
+              items={reasons}
               defaultValue="customer_requested"
               disabled={disabled}
             >
-              {renderCommerceSelectParts(COMMERCE_CANCELLATION_REASONS)}
+              {renderCommerceSelectParts(reasons)}
             </Select.Root>
           </label>
           {commerceEngine ? (
             <dl className="access35-dialog-review">
               <div>
-                <dt>Refund</dt>
-                <dd>Full refund</dd>
+                <dt>{text.refund}</dt>
+                <dd>{text.fullRefund}</dd>
               </div>
               <div>
-                <dt>Inventory</dt>
-                <dd>Restock items</dd>
+                <dt>{words.inventory}</dt>
+                <dd>{text.restockItems}</dd>
               </div>
               <div>
-                <dt>Customer notification</dt>
-                <dd>Managed outside this cancellation</dd>
+                <dt>{words.customerNotification}</dt>
+                <dd>{words.managedOutside}</dd>
               </div>
             </dl>
           ) : (
             <>
               <label>
-                <span>Refund</span>
+                <span>{text.refund}</span>
                 <Select.Root
                   name="refund"
-                  items={COMMERCE_CANCELLATION_REFUNDS}
+                  items={refunds}
                   defaultValue="full"
                   disabled={disabled}
                 >
-                  {renderCommerceSelectParts(COMMERCE_CANCELLATION_REFUNDS)}
+                  {renderCommerceSelectParts(refunds)}
                 </Select.Root>
               </label>
               <label className="commerce-dialog-check">
@@ -172,7 +183,7 @@ export function OrderCancellationControl(
                   defaultChecked
                   disabled={disabled}
                 />{" "}
-                Restock items
+                {text.restockItems}
               </label>
               <label className="commerce-dialog-check">
                 <input
@@ -181,10 +192,10 @@ export function OrderCancellationControl(
                   defaultChecked
                   disabled={disabled}
                 />{" "}
-                Notify customer
+                {words.notifyCustomer}
               </label>
               <label>
-                <span>Internal note (optional)</span>
+                <span>{words.internalNote}</span>
                 <textarea name="note" maxLength={500} disabled={disabled} />
               </label>
             </>
@@ -198,8 +209,9 @@ export function OrderCancellationControl(
             <PermissionRequiredPrompt
               organisationId={props.organisationId}
               permission={state.permission.required}
-              action="Review cancellation"
-              grantScope="for this order only"
+              action={words.review}
+              grantScope={words.grantScope}
+              language={language}
               onAllowed={retryOrderCancellation.bind(
                 null,
                 {
@@ -222,16 +234,14 @@ export function OrderCancellationControl(
               autoFocus
               onClick={close}
             >
-              Keep order
+              {words.keepOrder}
             </button>
             <button
               type="submit"
               className="connection-primary-action"
               disabled={disabled}
             >
-              {state.kind === "submitting"
-                ? "Creating proposal…"
-                : "Review cancellation"}
+              {state.kind === "submitting" ? words.creating : words.review}
             </button>
           </div>
         </form>
@@ -320,17 +330,15 @@ async function submitOrderCancellation(
     onActionProposed(action);
     setState({ kind: "submitted" });
     setOpen(false);
-    toast.success("Cancellation sent for approval.");
+    toast.success(ORDERS_MESSAGES[portalLanguage()].cancellation.sent);
   } catch (error) {
     // The dialog stays open so the operator can retry without re-entering the
     // reason they already chose.
     const permission = permissionRequiredOf(error);
+    const words = ORDERS_MESSAGES[portalLanguage()].cancellation;
     setState({
       kind: "failed",
-      message:
-        permission !== null
-          ? "Sending this cancellation for approval needs a permission that was not allowed."
-          : "The cancellation could not be sent for approval. Refresh the order and try again.",
+      message: permission !== null ? words.needsPermission : words.notSent,
       permission:
         permission === null
           ? null

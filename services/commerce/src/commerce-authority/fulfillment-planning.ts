@@ -59,6 +59,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { orderMatchesAccepted, readAcceptedOrder, type AcceptedOrder } from "./order-changes.ts";
 import { orderBalance } from "../payments/position.ts";
 import { orderSubject, type GuardedMove } from "../plugins/machine-guards.ts";
+import { commandHistory } from "./command-history.ts";
 
 type PickupReadyPlanResult =
   | Readonly<{
@@ -109,9 +110,8 @@ export function planPickupReady(
   resources: CommerceResourcesV1,
   foodService: CommerceFoodServiceResourcesV1,
 ): PickupReadyPlanResult {
-  const order = findResource(resources.orders, command.orderId);
-  const fulfillment = findResource(
-    resources.fulfillments,
+  const order = commandHistory(resources).order(command.orderId);
+  const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
   const revisionErrors = [
@@ -166,7 +166,10 @@ export function planPickupReady(
     };
   }
   // An edited order that still owes money waits for its balance payment.
-  if (orderBalance(order, resources.payments).outstanding.amountMinor > 0) {
+  if (
+    orderBalance(order, commandHistory(resources).paymentsOf(order.id))
+      .outstanding.amountMinor > 0
+  ) {
     return {
       kind: "rejected",
       error: {
@@ -246,10 +249,9 @@ export function planPickupCompletion(
   resources: CommerceResourcesV1,
   foodService: CommerceFoodServiceResourcesV1,
 ): PickupCompletionPlanResult {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
-  const fulfillment = findResource(
-    resources.fulfillments,
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
+  const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
   const revisionErrors = [
@@ -307,7 +309,8 @@ export function planPickupCompletion(
       fulfillment,
       command.requestedAt,
     ) ||
-    orderBalance(order, resources.payments).outstanding.amountMinor > 0
+    orderBalance(order, commandHistory(resources).paymentsOf(order.id))
+      .outstanding.amountMinor > 0
   ) {
     return pickupCompletionRejected("pickupCompletion.lifecycle");
   }
@@ -781,7 +784,7 @@ export function resolveShipmentShippingRoute(
   resources: CommerceResourcesV1,
   shipment: CommerceFirstPartyShipmentV1,
 ): ShipmentShippingRouteResult {
-  const order = findResource(resources.orders, shipment.orderId);
+  const order = commandHistory(resources).order(shipment.orderId);
   if (order === undefined || order.origin.kind !== "online") {
     return {
       kind: "rejected",
@@ -818,7 +821,7 @@ export function planShipmentLabelRate(
   command: QuoteShipmentLabelRateCommand,
   resources: CommerceResourcesV1,
 ): ShipmentLabelRatePlanResult {
-  const shipment = findResource(resources.shipments, command.shipmentId);
+  const shipment = commandHistory(resources).shipment(command.shipmentId);
   if (shipment === undefined) {
     return {
       kind: "rejected",
@@ -914,9 +917,8 @@ export function planFulfillmentTrackingAttachment(
   command: AttachFulfillmentTrackingCommand,
   resources: CommerceResourcesV1,
 ): FulfillmentTrackingAttachmentPlanResult {
-  const shipment = findResource(resources.shipments, command.shipmentId);
-  const fulfillment = findResource(
-    resources.fulfillments,
+  const shipment = commandHistory(resources).shipment(command.shipmentId);
+  const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
   const shipmentRefusal = {
@@ -1012,7 +1014,7 @@ export function planShippingTracking(
   command: RecordShippingTrackingCommand,
   resources: CommerceResourcesV1,
 ): ShippingTrackingPlanResult {
-  const shipment = findResource(resources.shipments, command.shipmentId);
+  const shipment = commandHistory(resources).shipment(command.shipmentId);
   if (
     shipment?.kind !== "first_party" ||
     shipment.revision !== command.shipmentRevision
@@ -1077,11 +1079,10 @@ export function planShippingTracking(
   });
   if (nextShipment.kind !== "first_party")
     throw new Error("Shipping tracking parser returned another shipment kind");
-  const fulfillment = findResource(
-    resources.fulfillments,
+  const fulfillment = commandHistory(resources).fulfillment(
     shipment.fulfillmentId,
   );
-  const order = findResource(resources.orders, shipment.orderId);
+  const order = commandHistory(resources).order(shipment.orderId);
   if (fulfillment?.kind !== "shipping" || order === undefined) {
     return {
       kind: "rejected",

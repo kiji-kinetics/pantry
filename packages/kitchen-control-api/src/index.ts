@@ -84,6 +84,11 @@ export {
   type WeekUnits,
 } from "./costs.ts";
 export {
+  calculateProductOptions,
+  type CalculatedProductOption,
+  type CostProductOptions,
+} from "./costs-options.ts";
+export {
   parseInventoryDeliveries,
   parseInventoryQuantityText,
   parseInventoryReceiptContext,
@@ -95,3 +100,34 @@ export * from "./inventory-production.ts";
 export * from "./recipes.ts";
 export * from "./bakes.ts";
 export * from "./bake-runs.ts";
+export * from "./sell-outs.ts";
+export {
+  parseAnalyticsScenarioRunRequest,
+  parseAnalyticsScenarioRunResponse,
+  parseDeleteKitchenProductWorkflowInput,
+  parseKitchenFloorLayoutListResponse,
+  parseKitchenProductWorkflowListResponse,
+  parseKitchenScenarioListResponse,
+  parseKitchenScenarioSweepResponse,
+  parseSetKitchenProductWorkflowInput,
+  type AnalyticsScenarioDemandMode,
+  type AnalyticsScenarioRunRequest,
+  type AnalyticsScenarioRunResponse,
+  type DeleteKitchenProductWorkflowInput,
+  type KitchenFloorLayoutListResponse,
+  type KitchenFloorLayoutSummary,
+  type KitchenProductWorkflow,
+  type KitchenProductWorkflowListResponse,
+  type KitchenScenarioListResponse,
+  type KitchenScenarioSummary,
+  type KitchenScenarioSweepResponse,
+  type KitchenScenarioSweepVariantResult,
+  type SetKitchenProductWorkflowInput,
+} from "./scenarios.ts";
+export {
+  projectSimulationToCosts,
+  type SimulationCostProjection,
+  type SimulationEquipmentDutyInput,
+  type SimulationProductOutcomeInput,
+} from "./simulation-costs.ts";
+export * from "./bake-plan.ts";

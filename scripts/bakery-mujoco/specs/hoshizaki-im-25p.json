@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "name": "hoshizaki-im-25p",
+  "title": "hoshizaki-im-25p \u2014 commercial undercounter closed-cell cube ice maker",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.5, 1.5, 0.05], "type": "plane", "rgba": [0.28, 0.3, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "im25_cabinet",
+      "target_mass_kg": 29.74,
+      "geoms": [
+        {"name": "im25_foot_fl_col", "size": [0.0155, 0.0085], "pos": [-0.1675, -0.139, 0.0085], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_foot_fr_col", "size": [0.0155, 0.0085], "pos": [0.1675, -0.139, 0.0085], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_foot_rl_col", "size": [0.0155, 0.0085], "pos": [-0.1675, 0.113, 0.0085], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_foot_rr_col", "size": [0.0155, 0.0085], "pos": [0.1675, 0.113, 0.0085], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_lower_chassis_col", "size": [0.1975, 0.215, 0.161], "pos": [0.0, 0.005, 0.178], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_bin_floor_col", "size": [0.166, 0.18, 0.012], "pos": [0.0, 0.01, 0.336], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_ice_bed_col", "size": [0.152, 0.152, 0.028], "pos": [0.0, 0.015, 0.374], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_bin_left_wall_col", "size": [0.018, 0.218, 0.205], "pos": [-0.1795, 0.005, 0.543], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_bin_right_wall_col", "size": [0.018, 0.218, 0.205], "pos": [0.1795, 0.005, 0.543], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_bin_rear_wall_col", "size": [0.162, 0.024, 0.205], "pos": [0.0, 0.2, 0.543], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_evap_housing_col", "size": [0.1, 0.12, 0.042], "pos": [-0.045, 0.025, 0.68], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_evap_cell_col", "size": [0.056, 0.091, 0.016], "pos": [-0.045, 0.03, 0.644], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_evap_front_col", "size": [0.026, 0.013, 0.017], "pos": [-0.045, -0.104, 0.656], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "im25_worktop_col", "size": [0.1975, 0.225, 0.011], "pos": [0.0, 0.0, 0.759], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "im25_scoop_hanger_shelf_col", "size": [0.042, 0.03, 0.004], "pos": [-0.045, -0.112, 0.438], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "im25_bin_storage", "size": [0.008], "pos": [0.0, 0.01, 0.408], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "im25_worktop_site", "size": [0.008], "pos": [0.0, 0.0, 0.77], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "im25_scoop_hanger_site", "size": [0.006], "pos": [-0.045, -0.112, 0.534], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "im25_bin_touch_site", "size": [0.145, 0.145, 0.006], "pos": [0.0, 0.015, 0.404], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "im25_door",
+          "pos": [0.0, -0.212, 0.344],
+          "target_mass_kg": 2.42,
+          "joints": [
+            {"name": "im25_door_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.907571], "armature": "0.012", "damping": "1.6", "frictionloss": "2.8", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "im25_door_col", "size": [0.194, 0.018, 0.19], "pos": [0.0, 0.006, 0.1915], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "im25_air_filter",
+          "pos": [-0.0545, -0.218, 0.142],
+          "target_mass_kg": 0.15,
+          "joints": [
+            {"name": "im25_filter_slide", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.13], "armature": "0.002", "damping": "2.2", "frictionloss": "0.4", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "im25_filter_col", "size": [0.095, 0.006, 0.095], "pos": [0.085, 0.005, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "im25_water_plate",
+          "pos": [-0.045, 0.13, 0.614],
+          "target_mass_kg": 0.36,
+          "joints": [
+            {"name": "im25_water_plate_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.48], "armature": "0.004", "damping": "0.7", "frictionloss": "0.5", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "im25_water_plate_col", "size": [0.086, 0.095, 0.007], "pos": [0.0, -0.095, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "im25_bin_switch",
+          "pos": [0.105, 0.01, 0.628],
+          "target_mass_kg": 0.13,
+          "joints": [
+            {"name": "im25_bin_switch_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "0.8", "range": [0.0, 0.55], "armature": "0.001", "damping": "0.15", "frictionloss": "0.08", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "im25_bin_switch_col", "size": [0.0075, 0.036, 0.05], "pos": [0.0, 0.0, -0.052], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "im25_power_switch",
+          "pos": [-0.0855, -0.2185, 0.095],
+          "target_mass_kg": 0.03,
+          "joints": [
+            {"name": "im25_power_switch_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.28], "armature": "0.0005", "damping": "0.05", "frictionloss": "0.05", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "im25_scoop",
+      "pos": [-0.045, -0.112, 0.534],
+      "target_mass_kg": 0.17,
+      "freejoint": "im25_scoop_free",
+      "geoms": [
+        {"name": "im25_scoop_bowl_col", "size": [0.035, 0.024, 0.046], "pos": [0.0, 0.0, -0.046], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "im25_scoop_handle_col", "size": [0.013, 0.048], "pos": [0.0, 0.0, 0.055], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.006], "pos": [0.0, 0.0, 0.055], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.03, 0.0015], "pos": [0.0, 0.0, -0.046], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.8, 0.92, 0.99, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_cabinet_door", "im25_cabinet", "im25_door"],
+    ["exclude_cabinet_air_filter", "im25_cabinet", "im25_air_filter"],
+    ["exclude_cabinet_water_plate", "im25_cabinet", "im25_water_plate"],
+    ["exclude_cabinet_bin_switch", "im25_cabinet", "im25_bin_switch"],
+    ["exclude_cabinet_power_switch", "im25_cabinet", "im25_power_switch"],
+    ["exclude_door_air_filter", "im25_door", "im25_air_filter"],
+    ["exclude_door_water_plate", "im25_door", "im25_water_plate"],
+    ["exclude_door_bin_switch", "im25_door", "im25_bin_switch"],
+    ["exclude_water_plate_bin_switch", "im25_water_plate", "im25_bin_switch"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "im25_door_actuator", "joint": "im25_door_hinge", "ctrlrange": "0 0.907571", "forcerange": "-70 70", "biastype": "affine", "gainprm": "260", "biasprm": "0 -260 -12"},
+    {"kind": "general", "name": "im25_filter_actuator", "joint": "im25_filter_slide", "ctrlrange": "0 0.13", "forcerange": "-25 25", "biastype": "affine", "gainprm": "60", "biasprm": "0 -60 -5"},
+    {"kind": "general", "name": "im25_water_plate_actuator", "joint": "im25_water_plate_hinge", "ctrlrange": "0 0.48", "forcerange": "-35 35", "biastype": "affine", "gainprm": "120", "biasprm": "0 -120 -4.5"},
+    {"kind": "general", "name": "im25_bin_switch_actuator", "joint": "im25_bin_switch_hinge", "ctrlrange": "0 0.55", "forcerange": "-8 8", "biastype": "affine", "gainprm": "15", "biasprm": "0 -15 -1.2"},
+    {"kind": "general", "name": "im25_power_switch_actuator", "joint": "im25_power_switch_hinge", "ctrlrange": "0 0.28", "forcerange": "-5 5", "biastype": "affine", "gainprm": "12", "biasprm": "0 -12 -0.5"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "im25_door_hinge", "name": "im25_door_pos"},
+    {"kind": "jointpos", "joint": "im25_filter_slide", "name": "im25_filter_pos"},
+    {"kind": "jointpos", "joint": "im25_water_plate_hinge", "name": "im25_water_plate_pos"},
+    {"kind": "jointpos", "joint": "im25_bin_switch_hinge", "name": "im25_bin_switch_pos"},
+    {"kind": "jointpos", "joint": "im25_power_switch_hinge", "name": "im25_power_switch_pos"},
+    {"kind": "touch", "site": "im25_bin_touch_site", "name": "im25_bin_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "im25_bin_storage", "name": "im25_scoop_sense"}
+  ]
+}

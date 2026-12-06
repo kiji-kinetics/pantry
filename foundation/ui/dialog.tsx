@@ -11,6 +11,13 @@
  */
 import React from "react";
 import { X } from "lucide-react";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
+
+const MESSAGES = defineMessages({
+  en: { close: (title: string) => `Close ${title.toLowerCase()}` },
+  ja: { close: (title) => `${title}を閉じる` },
+});
 
 const DIALOG_TRIGGERS = new WeakMap<HTMLDialogElement, HTMLElement>();
 /** Stops the exit in progress, so a dialog that opens again stays open. */
@@ -21,13 +28,14 @@ const EXIT_LIMIT_MS = 400;
 export function DialogHeading(
   props: Readonly<{ id: string; title: string; close: () => void }>,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   return (
     <div className="access35-dialog-heading">
       <h2 id={props.id}>{props.title}</h2>
       <button
         type="button"
         className="icon-button"
-        aria-label={`Close ${props.title.toLowerCase()}`}
+        aria-label={messages.close(props.title)}
         onClick={props.close}
       >
         <X aria-hidden="true" size={18} />

@@ -10,6 +10,10 @@ import type {
   TaskId,
 } from "./identity.ts";
 import { err, ok, type Result } from "./result.ts";
+import {
+  storedCellConfiguration,
+  type CellConfiguration,
+} from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { CompiledScenario, TaskDefinition } from "./scenario.ts";
 import type { RunState, RunStatus } from "./state.ts";
 import { TICK_MICROSECONDS, type LogicalTime } from "./time.ts";
@@ -25,53 +29,15 @@ import { TICK_MICROSECONDS, type LogicalTime } from "./time.ts";
  * saved recording, and {@link replayDifference} says where.
  */
 
-/** What a controller's `define` command takes, read back from a definition. */
-export type CellConfiguration = Readonly<Record<string, unknown>> &
-  Readonly<{ fixture: string; cell: string }>;
-
-const ROBOT_FIXTURES: Readonly<Record<string, string>> = {
-  "persistent-rack/1": "rack",
-  "persistent-oven-rack/1": "oven-rack",
-  "persistent-spanner-oven-rack/1": "spanner-oven-rack",
-  "persistent-pan-staging/1": "pan-staging",
-};
-
 /**
- * The configuration that made a saved cell definition. The saved definition
- * names its own build and its own model; a present controller defines the
- * same cell again from this configuration.
+ * What a controller's `define` command takes, read back from a stored
+ * definition: the contract of the bakery model.
  */
 export function cellConfiguration(
   raw: unknown,
 ): Result<CellConfiguration, string> {
-  if (!isRecord(raw) || typeof raw.cellId !== "string")
-    return err("A saved cell has no identity.");
-  const cell = raw.cellId;
-  if (raw.fixture === "persistent-espresso/1")
-    return ok({
-      fixture: "espresso",
-      cell,
-      // A definition from before the second machine names no appliance.
-      appliance: raw.appliance === undefined ? "linea" : raw.appliance,
-      ...(raw.grinder === undefined ? {} : { grinder: raw.grinder }),
-    });
-  if (raw.fixture === "persistent-pour-over/1") {
-    const station = raw.station;
-    if (!isRecord(station)) return err("A pour-over cell has no station.");
-    return ok({
-      fixture: "pour-over",
-      cell,
-      kettleWaterG: station.kettleWaterG,
-      drainage: station.drainage,
-      fault: station.fault,
-      ...(station.grinder === undefined ? {} : { grinder: station.grinder }),
-    });
-  }
-  const fixture =
-    typeof raw.fixture === "string" ? ROBOT_FIXTURES[raw.fixture] : undefined;
-  if (fixture === undefined || typeof raw.robot !== "string")
-    return err("A saved cell has an unknown fixture.");
-  return ok({ fixture, cell, robot: raw.robot });
+  const configuration = storedCellConfiguration(raw);
+  return configuration.ok ? ok(configuration.value) : err(configuration.error);
 }
 
 /**

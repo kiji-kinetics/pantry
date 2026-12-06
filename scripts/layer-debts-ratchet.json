@@ -4,7 +4,7 @@
       "merges": 16
     },
     "foundation-misfit": {
-      "links": 10,
+      "links": 9,
       "names": 33
     },
     "table-read": {
@@ -17,7 +17,7 @@
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 94
+      "imports": 91
     }
   },
   "kinds": {
@@ -42,7 +42,7 @@
         "links foundation/connections": 5,
         "links foundation/control": 1,
         "links foundation/conversation": 1,
-        "links foundation/ui": 3,
+        "links foundation/ui": 2,
         "names foundation/agent": 11,
         "names foundation/authority": 8,
         "names foundation/collaboration": 1,
@@ -166,7 +166,7 @@
         "imports areas/kitchen -> foundation/control": 4,
         "imports areas/organisation -> foundation/control": 3,
         "imports areas/organisation -> foundation/tenancy": 1,
-        "imports areas/organisation -> foundation/ui": 6
+        "imports areas/organisation -> foundation/ui": 3
       }
     }
   }

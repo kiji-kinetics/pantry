@@ -262,8 +262,8 @@ export async function installOperationsChannel(
   });
   if (!stored.ok) throw new Error(stored.error.code);
   await publishGlobalOrganisation(organisationId);
-  await database.batch(
-    [
+  await database.batch([
+    ...[
       "organisation_communication_destination (organisation_id, integration_account_id, workspace_id, channel_id, provider_revision, selected_at)",
       "organisation_slack_channel (organisation_id, integration_account_id, workspace_id, channel_id, provider_revision, connected_at)",
     ].map((table) =>
@@ -277,7 +277,18 @@ export async function installOperationsChannel(
           now - 800,
         ),
     ),
-  );
+    // Onboarding selects the same channel as the cue target, where a
+    // person's Commerce proposal posts its approval card.
+    database
+      .prepare(
+        `INSERT OR IGNORE INTO organisation_onboarding_selection (
+       organisation_id, policy_template_id, policy_template_version, cue_preset_id,
+       cue_preset_version, cue_workspace_id, cue_channel_id,
+       selected_by_user_id, selected_at
+     ) VALUES (?, 'commerce_operator', 1, 'commerce_operator', 1, ?, ?, ?, ?)`,
+      )
+      .bind(organisationId, WORKSPACE_ID, CHANNEL_ID, boundBy, now - 800),
+  ]);
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO slack_installation (
@@ -763,11 +774,13 @@ export async function createRequiredGrant(
     subject: Parameters<typeof createAccessGrant>[0]["subject"];
     target: Parameters<typeof createAccessGrant>[0]["target"];
     now: number;
+    /** The Organisation of the grant; the Slack journeys' own by default. */
+    organisationId?: OrganisationId;
   }>,
 ): Promise<void> {
   const created = await createAccessGrant({
     db: fixtureDatabase(),
-    organisationId: ORGANISATION_ID,
+    organisationId: input.organisationId ?? ORGANISATION_ID,
     grantId: input.grantId,
     subject: input.subject,
     target: input.target,

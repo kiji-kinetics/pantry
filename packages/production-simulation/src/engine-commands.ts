@@ -4,6 +4,7 @@ import type {
   CommandRejection,
   ControlCommand,
 } from "./commands.ts";
+import { unsettledCell } from "./cell-settled.ts";
 import { emit, freeze, thaw } from "./engine-draft.ts";
 import { beginRecovery, recoveryRefusal } from "./engine-recovery.ts";
 import { validWorkerTravelReplacement } from "./engine-workers.ts";
@@ -78,21 +79,11 @@ function refusal(
         return "not_advancing";
       return recoveryRefusal(run, command);
     case "pause":
-      if (status === "paused" || status === "pause-requested")
-        return "already_paused";
+      if (status === "paused") return "already_paused";
       if (status !== "advancing" && status !== "awaiting-execution")
         return "not_advancing";
       // A pause settles only where every cell has real state at one time.
-      // A held or unresolved cell keeps one state however far time has passed.
-      for (const cell of run.cells)
-        if (
-          cell.prepared.length > 0 ||
-          cell.committed.boundary > run.position.time ||
-          (cell.hold.kind !== "settled" &&
-            cell.committed.boundary !== run.position.time)
-        )
-          return "boundary_unsettled";
-      return null;
+      return unsettledCell(run) === null ? null : "boundary_unsettled";
     case "resume":
       return status === "paused" ? null : "not_paused";
     case "extend-horizon":

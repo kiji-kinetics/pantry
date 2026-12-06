@@ -2,6 +2,7 @@ import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
 } from "@kiji-kinetics/commerce-client";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import { readStorefront } from "../../checkout-persistence.ts";
 import {
   listOffers,
@@ -20,6 +21,8 @@ import { buyerCatalogStorefront } from "./carts.ts";
 import { requireIdentity } from "../command-guards.ts";
 import type { BuyerStorefrontContext } from "./types.ts";
 import { BuyerCheckoutBase } from "./base.ts";
+import { pickupAheadIsOn, readPickupTimes } from "../../pickup-ahead.ts";
+import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 
 /**
  * Stage 1 of a buyer checkout: the storefront and its catalog.
@@ -47,6 +50,28 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
     );
     if (salesChannel?.lifecycle.state !== "active") return undefined;
     return { organisationId: merchant.organisationId, storefront };
+  }
+
+  /** The pickup times that the buyer can choose now (Plan 104). */
+  readPickupTimes(
+    merchantId: string,
+    storefrontId: string,
+  ): CommercePickupTimesV1 | undefined {
+    const context = this.readBuyerStorefrontContext(merchantId, storefrontId);
+    if (context === undefined) return undefined;
+    const { storefront } = context;
+    if (
+      storefront.fulfillment.kind !== "pickup" ||
+      !pluginActive(this.options.database, merchantId, "food_service")
+    )
+      return undefined;
+    return readPickupTimes(
+      this.options.database,
+      merchantId,
+      { ...storefront, fulfillment: storefront.fulfillment },
+      this.options.readFoodServiceResources(merchantId).menus,
+      this.options.now(),
+    );
   }
 
   /**
@@ -165,6 +190,11 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
             salesChannelId: context.storefront.salesChannelId,
             locationId: context.storefront.fulfillment.locationId,
             now: this.options.now(),
+            keepLater: pickupAheadIsOn(
+              this.options.database,
+              merchantId,
+              context.storefront.storefrontId,
+            ),
           }) ?? [])
         : [];
     const buyerStorefront = buyerCatalogStorefront(
@@ -175,11 +205,31 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       this.options.checkoutCapabilityHealthProvider,
     );
     if (buyerStorefront === undefined) return undefined;
+    const shopHours =
+      context.storefront.fulfillment.kind === "pickup"
+        ? this.pickupShopHours(merchantId)
+        : undefined;
     return {
       schemaVersion: "commerce.buyer-catalog.v1",
       storefront: buyerStorefront,
       listings,
       menus,
+      ...(shopHours === undefined ? {} : { shopHours }),
     };
+  }
+
+  /**
+   * The opening hours of the shop for a pickup (Plan 102): undefined when the
+   * shop never set them, or its food service plugin is paused. A ship-to
+   * order does not wait for the shop to open.
+   */
+  protected pickupShopHours(merchantId: string): ShopHours | undefined {
+    return pluginActive(this.options.database, merchantId, "food_service")
+      ? this.options.foodService?.menus.shopHours(
+          this.options.database,
+          merchantId,
+          this.options.now(),
+        )
+      : undefined;
   }
 }

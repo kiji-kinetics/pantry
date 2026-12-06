@@ -10,41 +10,109 @@ import {
   type ScenarioChoice,
   type ScenarioPage,
 } from "./scenario-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** What a picker lists, and the words that it uses for it. */
-type PickerKind = Readonly<{
-  entity: SavedEntityKind;
-  id: string;
+type PickerId = "scenario" | "procedure" | "production-scenario";
+
+/** What a picker lists. */
+type PickerKind = Readonly<{ entity: SavedEntityKind; id: PickerId }>;
+
+type PickerWords = Readonly<{
   singular: string;
   plural: string;
   title: string;
   empty: string;
 }>;
 
-const SCENARIO_PICKER: PickerKind = {
-  entity: SAVED_SCENARIOS,
-  id: "scenario",
-  singular: "scenario",
-  plural: "scenarios",
-  title: "Scenarios",
-  empty: "No scenarios found. Try another search or save a scenario.",
-};
+const MESSAGES = defineMessages({
+  en: {
+    kinds: {
+      scenario: {
+        singular: "scenario",
+        plural: "scenarios",
+        title: "Scenarios",
+        empty: "No scenarios found. Try another search or save a scenario.",
+      },
+      procedure: {
+        singular: "procedure",
+        plural: "procedures",
+        title: "Procedures",
+        empty:
+          "No procedures found. Try another search or load a workspace sample.",
+      },
+      "production-scenario": {
+        singular: "production scenario",
+        plural: "production scenarios",
+        title: "Production scenarios",
+        empty:
+          "No production scenarios found. Try another search or save a scenario copy.",
+      },
+    } satisfies Record<PickerId, PickerWords>,
+    failed: (plural: string) =>
+      `Couldn’t load ${plural}. Your current page is kept. Retry the page or search again.`,
+    open: (name: string) => `Open ${name}`,
+    findSaved: (singular: string) => `Find a saved ${singular}`,
+    find: (singular: string) => `Find a ${singular}`,
+    search: "Search",
+    blank: "Leave blank to show all.",
+    loading: "Loading…",
+    results: (query: string) => `Results for “${query}”`,
+    page: (title: string, page: number) => `${title} · Page ${page}`,
+    previous: "Previous page",
+    next: "Next page",
+  },
+  ja: {
+    kinds: {
+      scenario: {
+        singular: "シナリオ",
+        plural: "シナリオ",
+        title: "シナリオ",
+        empty:
+          "シナリオが見つかりません。別の言葉で検索するか、シナリオを保存してください。",
+      },
+      procedure: {
+        singular: "手順",
+        plural: "手順",
+        title: "手順",
+        empty:
+          "手順が見つかりません。別の言葉で検索するか、ワークスペースのサンプルを読み込んでください。",
+      },
+      "production-scenario": {
+        singular: "製造のシナリオ",
+        plural: "製造のシナリオ",
+        title: "製造のシナリオ",
+        empty:
+          "製造のシナリオが見つかりません。別の言葉で検索するか、シナリオのコピーを保存してください。",
+      },
+    },
+    failed: (plural) =>
+      `${plural}を読み込めませんでした。今のページはそのままです。ページを再読み込みするか、もう一度検索してください。`,
+    open: (name) => `${name}を開く`,
+    findSaved: (singular) => `保存した${singular}を探す`,
+    find: (singular) => `${singular}を探す`,
+    search: "検索",
+    blank: "空欄のままにすると、すべて表示します。",
+    loading: "読み込み中…",
+    results: (query) => `「${query}」の結果`,
+    page: (title, page) => `${title} · ${page}ページ`,
+    previous: "前のページ",
+    next: "次のページ",
+  },
+});
+
+function pickerWords(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
+
+const SCENARIO_PICKER: PickerKind = { entity: SAVED_SCENARIOS, id: "scenario" };
 export const PROCEDURE_PICKER: PickerKind = {
   entity: SAVED_PROCEDURES,
   id: "procedure",
-  singular: "procedure",
-  plural: "procedures",
-  title: "Procedures",
-  empty: "No procedures found. Try another search or load a workspace sample.",
 };
 export const PRODUCTION_SCENARIO_PICKER: PickerKind = {
   entity: SAVED_PRODUCTION_SCENARIOS,
   id: "production-scenario",
-  singular: "production scenario",
-  plural: "production scenarios",
-  title: "Production scenarios",
-  empty:
-    "No production scenarios found. Try another search or save a scenario copy.",
 };
 
 type Cursors = readonly [null, ...CommerceCursor[]];
@@ -137,7 +205,9 @@ export class ScenarioPicker extends React.Component<Props, State> {
           {
             activity: {
               kind: "failed",
-              message: `Couldn’t load ${this.kind().plural}. Your current page is kept. Retry the page or search again.`,
+              message: pickerWords().failed(
+                pickerWords().kinds[this.kind().id].plural,
+              ),
             },
           },
           this.focusError.bind(this),
@@ -150,7 +220,7 @@ export class ScenarioPicker extends React.Component<Props, State> {
         <button
           type="button"
           className="workflow-scenario-choice"
-          aria-label={`Open ${choice.name}`}
+          aria-label={pickerWords().open(choice.name)}
           disabled={this.props.busy}
           onClick={this.props.onLoad.bind(null, choice.reference.entityId)}
         >
@@ -168,17 +238,19 @@ export class ScenarioPicker extends React.Component<Props, State> {
     const { catalog, activity } = this.state;
     const busy = this.props.busy || activity.kind === "loading";
     const kind = this.kind();
+    const messages = pickerWords();
+    const words = messages.kinds[kind.id];
     const search = `workflow-${kind.id}-search`;
     return (
       <section
         className="workflow-scenario-picker"
-        aria-label={`Find a saved ${kind.singular}`}
+        aria-label={messages.findSaved(words.singular)}
       >
         <form
           className="workflow-scenario-search"
           onSubmit={this.search.bind(this)}
         >
-          <label htmlFor={search}>Find a {kind.singular}</label>
+          <label htmlFor={search}>{messages.find(words.singular)}</label>
           <input
             id={search}
             type="search"
@@ -189,26 +261,26 @@ export class ScenarioPicker extends React.Component<Props, State> {
             aria-describedby={`${search}-help`}
           />
           <button type="submit" disabled={busy}>
-            Search
+            {messages.search}
           </button>
-          <p id={`${search}-help`}>Leave blank to show all.</p>
+          <p id={`${search}-help`}>{messages.blank}</p>
         </form>
         <p role="status" ref={this.error} tabIndex={-1}>
           {activity.kind === "loading"
-            ? "Loading…"
+            ? messages.loading
             : activity.kind === "failed"
               ? activity.message
               : catalog?.query
-                ? `Results for “${catalog.query}”`
+                ? messages.results(catalog.query)
                 : ""}
         </p>
         {catalog !== null ? (
           <>
             <h3 ref={this.heading} tabIndex={-1}>
-              {kind.title} · Page {catalog.cursors.length}
+              {messages.page(words.title, catalog.cursors.length)}
             </h3>
             {catalog.choices.length === 0 ? (
-              <p>{kind.empty}</p>
+              <p>{words.empty}</p>
             ) : (
               <ul className="workflow-scenario-list">
                 {catalog.choices.map(this.renderChoice.bind(this))}
@@ -219,14 +291,14 @@ export class ScenarioPicker extends React.Component<Props, State> {
               disabled={busy || catalog.cursors.length <= 1}
               onClick={this.previous.bind(this)}
             >
-              Previous page
+              {messages.previous}
             </button>
             <button
               type="button"
               disabled={busy || catalog.nextCursor === null}
               onClick={this.next.bind(this)}
             >
-              Next page
+              {messages.next}
             </button>
           </>
         ) : null}

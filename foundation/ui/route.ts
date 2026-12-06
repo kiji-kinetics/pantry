@@ -2,7 +2,6 @@ import type { FileContextProvider } from "@kiji-kinetics/contracts";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_PAGE_LABELS,
-  surfaceAreaTitle,
   type PortalPage,
 } from "@kiji-kinetics/control-api";
 
@@ -11,14 +10,6 @@ export type WorkspaceDetailPage = PortalPage;
 /** The surface area of a page: where a chat or an agent action took place. */
 export type WorkspaceNavigationGroupName =
   "commerce" | "cafe" | "kitchen" | "Workspace" | "Agents" | "Settings";
-
-/** The name that people see for a navigation group or a surface area. */
-export function navigationGroupTitle(
-  group: WorkspaceNavigationGroupName,
-): string {
-  // The group names are the surface areas: one title map serves both.
-  return surfaceAreaTitle(group);
-}
 
 export type AccessSubview = "access" | "capabilities" | "data_flow";
 
@@ -44,12 +35,31 @@ export type WorkspacePageDescriptor = {
   readonly resource: WorkspacePageResource;
 };
 
+/** The id of each sidebar entry; `page-names.ts` names each one. */
+export type NavigationEntryId =
+  | "today"
+  | "orders"
+  | "register"
+  | "hours"
+  | "bakes"
+  | "menus"
+  | "products"
+  | "stock"
+  | "simulator"
+  | "devices"
+  | "inbox"
+  | "agents"
+  | "settings";
+
+/** The id of each group of sidebar entries. */
+export type NavigationSectionId = "today" | "pantry" | "gantry" | "workspace";
+
 /**
  * One entry of the sidebar. An entry with several pages shows them as tabs
  * under the page title; the sidebar link opens the first page.
  */
 export type WorkspaceNavigationEntry = {
-  readonly id: string;
+  readonly id: NavigationEntryId;
   readonly label: string;
   /** The page whose icon stands for the entry. */
   readonly icon: WorkspaceDetailPage;
@@ -64,7 +74,7 @@ export type WorkspaceNavigationEntry = {
  * more than one set gives each set two entries or more.
  */
 type WorkspaceNavigationSection = {
-  readonly id: string;
+  readonly id: NavigationSectionId;
   readonly label: string;
   readonly headed: boolean;
   readonly sets: readonly (readonly WorkspaceNavigationEntry[])[];
@@ -156,6 +166,17 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     title: "Register",
     description:
       "Ring up counter orders from the published menu and take cash or terminal payments.",
+    titleOnly: true,
+    group: "cafe",
+    resource: { kind: "none" },
+  },
+  "shop-hours": {
+    page: "shop-hours",
+    segment: "shop-hours",
+    navigationLabel: PORTAL_PAGE_LABELS["shop-hours"],
+    title: "Hours & roster",
+    description:
+      "Set when the shop is open, with the holidays and other special days, and who works at which hours.",
     titleOnly: true,
     group: "cafe",
     resource: { kind: "none" },
@@ -489,6 +510,12 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           icon: "register",
           pages: ["register"],
         },
+        {
+          id: "hours",
+          label: "Hours & roster",
+          icon: "shop-hours",
+          pages: ["shop-hours"],
+        },
         { id: "bakes", label: "Bakes", icon: "bakes", pages: ["bakes"] },
       ],
       [
@@ -612,31 +639,6 @@ export function workspacePageDescriptor(
   page: WorkspaceDetailPage,
 ): WorkspacePageDescriptor {
   return WORKSPACE_PAGE_DESCRIPTORS[page];
-}
-
-export function workspacePageHeader(
-  descriptor: WorkspacePageDescriptor,
-  resourceId: string | null,
-): { readonly title: string; readonly description: string | null } {
-  if (resourceId === null || descriptor.resource.kind === "none") {
-    return {
-      title: descriptor.title,
-      description:
-        descriptor.titleOnly === true ? null : descriptor.description,
-    };
-  }
-  return {
-    title: descriptor.resource.title,
-    description: descriptor.resource.description,
-  };
-}
-
-export function workspacePageDocumentTitle(
-  descriptor: WorkspacePageDescriptor,
-  workspaceName: string,
-  resourceId: string | null,
-): string {
-  return `${workspacePageHeader(descriptor, resourceId).title} · ${workspaceName} · Kiji Pantry`;
 }
 
 export function organisationPath(organisationHandle: string): string {

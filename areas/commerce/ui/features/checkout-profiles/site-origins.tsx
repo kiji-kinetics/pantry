@@ -11,9 +11,8 @@ import {
   saveSiteOrigins,
   siteOriginsErrorMessage,
 } from "./site-origins-requests";
-
-const FORM_RULE =
-  "Give https:// and the host, such as https://shop.example. No path, no final slash and no wildcard.";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES } from "./checkout-messages";
 
 /**
  * The sites that may show each storefront's checkout (Plan 98). An admin sees
@@ -25,14 +24,12 @@ export function SiteOriginsSection(
     storefrontIds: readonly string[];
   }>,
 ): React.ReactNode {
+  const text = useMessages(CHECKOUT_MESSAGES).sites;
   return (
-    <section className="checkout-sites" aria-label="Sites">
+    <section className="checkout-sites" aria-label={text.title}>
       <header>
-        <h2>Sites</h2>
-        <p>
-          Your own sites that may show this checkout. Kiji's own pages always
-          can.
-        </p>
+        <h2>{text.title}</h2>
+        <p>{text.intro}</p>
       </header>
       {props.storefrontIds.map((storefrontId) => (
         <StorefrontSites
@@ -49,6 +46,8 @@ function StorefrontSites(
   props: Readonly<{ organisationId: string; storefrontId: string }>,
 ): React.ReactNode {
   const { organisationId, storefrontId } = props;
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.sites;
   const list = useLatestRead(
     React.useCallback(
       () => readSiteOrigins(organisationId, storefrontId),
@@ -77,13 +76,13 @@ function StorefrontSites(
   const busy = save.state("sites").kind === "running";
 
   if (list.read.kind === "loading")
-    return <p className="checkout-sites-note">Loading sites…</p>;
+    return <p className="checkout-sites-note">{text.loading}</p>;
   if (list.read.kind === "failed")
     return (
       <div className="checkout-sites-note" role="alert">
         <p>{siteOriginsErrorMessage(list.read.error)}</p>
         <Button variant="secondary" onClick={() => void list.retry()}>
-          Try again
+          {all.tryAgain}
         </Button>
       </div>
     );
@@ -102,13 +101,10 @@ function StorefrontSites(
   };
   const add = async (): Promise<void> => {
     const site = draft.trim();
-    if (!isCommerceSiteOrigin(site)) setProblem(FORM_RULE);
-    else if (siteOrigins.includes(site))
-      setProblem("This site is already in the list.");
+    if (!isCommerceSiteOrigin(site)) setProblem(text.formRule);
+    else if (siteOrigins.includes(site)) setProblem(text.duplicate);
     else if (siteOrigins.length >= COMMERCE_SITE_ORIGIN_LIMIT)
-      setProblem(
-        `A storefront can list ${COMMERCE_SITE_ORIGIN_LIMIT} sites. Remove one first.`,
-      );
+      setProblem(text.limit(COMMERCE_SITE_ORIGIN_LIMIT));
     else if (await replace([...siteOrigins, site])) setDraft("");
     field.current?.focus();
   };
@@ -123,16 +119,16 @@ function StorefrontSites(
     <div className="checkout-sites-storefront">
       <h3>{storefrontId}</h3>
       {siteOrigins.length === 0 ? (
-        <p className="checkout-sites-note">No site of your own yet.</p>
+        <p className="checkout-sites-note">{text.none}</p>
       ) : (
-        <ul aria-label={`Sites of ${storefrontId}`}>
+        <ul aria-label={text.listLabel(storefrontId)}>
           {siteOrigins.map((site) => (
             <li key={site}>
               <span>{site}</span>
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Remove ${site}`}
+                aria-label={text.remove(site)}
                 disabled={busy || stale}
                 onClick={() =>
                   void replace(
@@ -153,7 +149,7 @@ function StorefrontSites(
           if (!busy && !stale) void add();
         }}
       >
-        <label htmlFor={`${id}-site`}>Site address</label>
+        <label htmlFor={`${id}-site`}>{text.address}</label>
         <div className="checkout-sites-add">
           <input
             ref={field}
@@ -172,7 +168,7 @@ function StorefrontSites(
             }}
           />
           <Button type="submit" variant="secondary" disabled={busy || stale}>
-            Add site
+            {text.add}
           </Button>
         </div>
         {problem === null ? null : (
@@ -186,7 +182,7 @@ function StorefrontSites(
         )}
         {stale ? (
           <Button variant="secondary" onClick={() => void readAgain()}>
-            Read it again
+            {text.readAgain}
           </Button>
         ) : null}
       </form>

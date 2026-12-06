@@ -1,17 +1,19 @@
-/* Paper: the default Portal theme. Light cream and black, the colors of the shop (shop.kiji.sh, the
-   `--pat-*` tokens of the storefront). Cream canvas and cards, deeper cream
-   fills for surfaces and selected rows, warm black actions, and a cream rule
-   on secondary buttons. The neutrals share one warm hue; only the status
-   colors (success, info, warning, danger) have their own. */
+/* Paper: the default Portal theme. Near white and black, after the colors of
+   the shop (shop.kiji.sh, the `--pat-*` tokens of the storefront). A canvas
+   close to white, light warm fills for surfaces and selected rows, warm black
+   actions, and a warm rule on secondary buttons. The neutrals share one warm
+   hue; only the status colors (success, info, warning, danger) have their own. */
 :root[data-pantry-theme="paper"] {
-  /* Warm grays, with the shop's values at the named steps: 50 is the ground
-     #FBFAF7, 100 the rail #F6F3EE, 150 the band #F0ECE5, 200 the selected
-     fill #ECE7DF, 300 the rule #DCD7CF, 350 #CFC9C0, 450 the edge #8C857B,
+  /* Warm grays. The owner asked on 2 December 2026 for a canvas close to
+     white, so the four lightest steps are lighter and less cream than the
+     shop's: 50 is the ground #FEFEFD, 100 the rail #F9F8F6, 150 the band
+     #F3F2EF and 200 the selected fill #EDEBE7. The shop's values stay at 300
+     the rule #DCD7CF, 350 #CFC9C0, 450 the edge #8C857B,
      600 the muted text #5E5850, 650 #4A453E, and 800 the ink #1E1B18. */
-  --pantry-gray-50: oklch(0.985 0.004 91);
-  --pantry-gray-100: oklch(0.965 0.007 81);
-  --pantry-gray-150: oklch(0.944 0.01 82);
-  --pantry-gray-200: oklch(0.93 0.012 80);
+  --pantry-gray-50: oklch(0.997 0.001 106);
+  --pantry-gray-100: oklch(0.979 0.003 85);
+  --pantry-gray-150: oklch(0.961 0.004 91);
+  --pantry-gray-200: oklch(0.94 0.006 85);
   --pantry-gray-250: oklch(0.905 0.012 80);
   --pantry-gray-300: oklch(0.881 0.012 80);
   --pantry-gray-350: oklch(0.838 0.014 78);

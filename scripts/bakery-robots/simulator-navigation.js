@@ -2,9 +2,11 @@
 // journeys. browser-acceptance.mjs puts these functions in front of every
 // journey, so a journey calls them as it calls its own helpers.
 //
-// Each function uses the control that a person sees and clicks. The Workflow
-// panel opens the rehearsal, the production and the recipe authors from its
-// catalog cards, and Details → Inputs opens the tray and scenario editor.
+// Each function uses the control that a person sees and clicks. The Recipes
+// panel of the floor opens the rehearsal and the production from its catalog
+// cards, and it shows the setup of each recipe in the panel itself. "Back to
+// recipes" of a recipe view returns to the panel that prepared the recipe.
+// Details → Inputs opens the tray and scenario editor.
 //
 // Scenarios, Compare and the recording examples (Robot rehearsal) are items of
 // the "More" menu of the simulator's top bar. "Back to examples" is a
@@ -39,11 +41,13 @@ async function waitForProductionScene(page) {
   });
 }
 
+// A scene is "idle" until the workspace mounts it, then "loading"; it has
+// settled when it is ready or unavailable.
 function productionSceneLoaded() {
-  const scene = document.querySelector(".production-scene");
-  return (
-    scene !== null && scene.getAttribute("data-scene-status") !== "loading"
-  );
+  const status = document
+    .querySelector(".production-scene")
+    ?.getAttribute("data-scene-status");
+  return status === "ready" || status === "unavailable";
 }
 
 // The address of a checkout file on the dev server, from its path in the
@@ -94,10 +98,10 @@ async function openMultiBatchProduction(page) {
   await waitForProductionScene(page);
 }
 
-// Café shift: the bakery shift, café shift and two-cell route authors.
+// Café shift: the bakery shift, café shift and two-cell route authors. The
+// Recipes panel of the floor shows them; the floor stays behind the panel.
 async function openRecipeAuthors(page) {
   await openWorkflowCard(page, /^Café shift/);
-  await waitForProductionScene(page);
 }
 
 // The root of the production's Workflow panel: its catalog and the picker

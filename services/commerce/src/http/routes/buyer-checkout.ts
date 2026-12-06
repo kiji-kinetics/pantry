@@ -296,6 +296,9 @@ export async function refreshBuyerCheckoutRoute(
           checkoutRevision: command.checkoutRevision,
           quoteDigest: command.quoteDigest,
           lines: command.lines,
+          ...(command.pickupAt === undefined
+            ? {}
+            : { pickupAt: command.pickupAt }),
         },
       });
       return refreshed.kind === "rejected"

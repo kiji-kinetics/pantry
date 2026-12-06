@@ -10,10 +10,10 @@ import {
   type ExecutableProductionOperation,
 } from "@kiji-kinetics/production-simulation/simulator/production-execution";
 import type {
-  ProductionPending,
   ProductionReady,
   ProductionSession,
 } from "./production-session.ts";
+import { NO_REVIEW, type RecordingCandidate } from "./production-review.ts";
 import {
   acceptProductionRecording,
   bindProductionSuccessor,
@@ -23,13 +23,34 @@ import {
   type ProductionWorkcellsResult,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import { supportsRackLayout } from "./rack-layout.ts";
-import {
-  simulateProduction,
-  type Run,
-  type ScheduleSpatialLayout,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { simulateProduction } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { type Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import { type ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 import type { WorkcellInput } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
-import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+
+const STEP_NAMES = defineMessages({
+  en: {
+    restage: "Human restage → cell 2 table to rack",
+    retrieval: "Retrieval",
+    racking: "Racking",
+    rackingSlip: "Racking (slip)",
+    loading: "Loading",
+    ovenCycle: "Oven cycle",
+  },
+  ja: {
+    restage: "人による再準備 → セル2の台からラックへ",
+    retrieval: "取り出し",
+    racking: "ラックへの移動",
+    rackingSlip: "ラックへの移動 (すべり)",
+    loading: "積み込み",
+    ovenCycle: "オーブンのサイクル",
+  },
+});
+
+type StepKey = keyof (typeof STEP_NAMES)["en"] | "tableToRack" | "rackCycle";
 
 // A rehearsal on the production scheduler, as the workspace, chat commands
 // and the browser runner all see it: the step it awaits, the tray a layout
@@ -115,7 +136,7 @@ export function selectedTray(session: ProductionSession): string | null {
 // Accepting a result that carries a handoff also binds the step it feeds.
 export async function acceptProductionCandidate(
   plan: ProductionWorkcells,
-  candidate: Variant<ProductionPending, "recording">,
+  candidate: RecordingCandidate,
 ): Promise<ProductionWorkcellsResult> {
   const accepted = acceptProductionRecording(
     plan,
@@ -152,8 +173,7 @@ export function rehearsalSessionPatch(
   return {
     data: applied,
     preview: applied,
-    pending: { kind: "none" },
-    rehearsalReview: null,
+    review: NO_REVIEW,
     readOnly,
     notice,
     presentation: rehearsalPositions(plan, session.presentation),
@@ -182,30 +202,58 @@ function rehearsalPositions(
   return positions;
 }
 
-export function stepName(
+function stepKey(
   operation: ProductionWorkcell | PlannedProductionWorkcell,
-): string {
+): StepKey {
   if (operation.attempt === undefined && operation.skill.kind === "restage")
-    return "Human restage → cell 2 table to rack";
+    return "restage";
   if (operation.attempt === undefined)
     return operation.skill.kind === "unload"
-      ? "Retrieval"
-      : `Racking${operation.skill.rackCase === "slip" ? " (slip)" : ""}`;
+      ? "retrieval"
+      : operation.skill.rackCase === "slip"
+        ? "rackingSlip"
+        : "racking";
   const input = operation.attempt.input;
   switch (input.kind) {
     case "transfer":
       return input.request.bakeryTaskId === "table-to-oven"
-        ? "Loading"
-        : "Table to rack";
+        ? "loading"
+        : "tableToRack";
     case "native-cycle":
-      return "Oven cycle";
+      return "ovenCycle";
     case "oven-cycle":
-      return operation.start.kind === "reset" ? "Oven cycle" : "Retrieval";
+      return operation.start.kind === "reset" ? "ovenCycle" : "retrieval";
     case "rack-cycle":
       return operation.start.kind === "reset"
-        ? "Oven → table → rack"
-        : `Racking${input.rackPlan.rackRequest.case === "slip" ? " (slip)" : ""}`;
+        ? "rackCycle"
+        : input.rackPlan.rackRequest.case === "slip"
+          ? "rackingSlip"
+          : "racking";
   }
+}
+
+function namedStep(
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+  language: Language,
+): string {
+  const key = stepKey(operation);
+  return key === "tableToRack" || key === "rackCycle"
+    ? PRODUCTION_TEXT[language][key]
+    : STEP_NAMES[language][key];
+}
+
+/** The English name of a tray step, which the agent reads. */
+function stepName(
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+): string {
+  return namedStep(operation, "en");
+}
+
+/** The name of a tray step in the Portal's language, for a person. */
+export function stepDisplayName(
+  operation: ProductionWorkcell | PlannedProductionWorkcell,
+): string {
+  return namedStep(operation, portalLanguage());
 }
 
 export function stepLabel(

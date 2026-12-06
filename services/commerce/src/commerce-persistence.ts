@@ -21,7 +21,7 @@ import {
 
 import type { CommerceDatabase } from "./database.ts";
 import { writeCommerceEntityRelationText } from "./entity-plane/relation-text.ts";
-import { refreshCommerceRelationshipRelation } from "./entity-plane/commerce-relationship-relation.ts";
+import { refreshOrderRelationships } from "./entity-plane/commerce-relationship-relation.ts";
 import { refreshCommerceAttributeRelation } from "./entity-plane/commerce-attribute-relation.ts";
 import { parseJson } from "@kiji-kinetics/std";
 
@@ -456,7 +456,7 @@ export function writeOrder(
     resource.occurredAt,
     resource.id,
   );
-  refreshCommerceRelationshipRelation(database, merchantId);
+  refreshOrderRelationships(database, merchantId, resource.id);
 }
 
 export function listOrders(
@@ -569,7 +569,7 @@ export function writeFulfillment(
     resource.occurredAt,
     resource.id,
   );
-  refreshCommerceRelationshipRelation(database, merchantId);
+  refreshOrderRelationships(database, merchantId, resource.orderId);
 }
 
 export function listFulfillments(
@@ -624,7 +624,7 @@ export function writeShipment(
     resource.occurredAt,
     resource.id,
   );
-  refreshCommerceRelationshipRelation(database, merchantId);
+  refreshOrderRelationships(database, merchantId, resource.orderId);
 }
 
 export function listShipments(
@@ -711,19 +711,83 @@ function parseOfferRow(row: OfferRow): CommerceOfferV1 {
   });
 }
 
+/**
+ * The history tables: one row for each order, payment, fulfillment and
+ * shipment, so they grow with every sale.
+ */
+export type CommerceHistoryRecords = Readonly<{
+  orders: CommerceOrderV1;
+  payments: CommercePaymentV1;
+  fulfillments: CommerceFulfillmentV1;
+  shipments: CommerceShipmentV1;
+}>;
+
+export type CommerceHistoryKind = keyof CommerceHistoryRecords;
+
+const HISTORY_TABLES: Readonly<{
+  [Kind in CommerceHistoryKind]: Readonly<{
+    table: SnapshotTable;
+    column: SnapshotColumn;
+    parser: (value: unknown) => CommerceHistoryRecords[Kind];
+  }>;
+}> = {
+  orders: {
+    table: "commerce_order",
+    column: "order_snapshot_json",
+    parser: parseOrder,
+  },
+  payments: {
+    table: "payment",
+    column: "payment_snapshot_json",
+    parser: parsePayment,
+  },
+  fulfillments: {
+    table: "fulfillment",
+    column: "fulfillment_snapshot_json",
+    parser: parseFulfillment,
+  },
+  shipments: {
+    table: "shipment",
+    column: "shipment_snapshot_json",
+    parser: parseShipment,
+  },
+};
+
+/**
+ * The history records of one merchant with one id (`resource_id`), or of
+ * one order (`order_id`; an order is its own order). A command reads these
+ * instead of the whole table.
+ */
+export function readHistoryRecords<Kind extends CommerceHistoryKind>(
+  database: CommerceDatabase,
+  merchantId: string,
+  kind: Kind,
+  key: Readonly<{ column: "resource_id" | "order_id"; value: string }>,
+): readonly CommerceHistoryRecords[Kind][] {
+  const { table, column, parser } = HISTORY_TABLES[kind];
+  return listSnapshots(database, table, column, merchantId, parser, {
+    column: kind === "orders" ? "resource_id" : key.column,
+    value: key.value,
+  });
+}
+
 function listSnapshots<T>(
   database: CommerceDatabase,
   table: SnapshotTable,
   column: SnapshotColumn,
   merchantId: string,
   parser: (value: unknown) => T,
+  only?: Readonly<{ column: "resource_id" | "order_id"; value: string }>,
 ): readonly T[] {
-  const rows = database
-    .prepare(
-      `SELECT ${column} AS snapshotJson
-     FROM ${table} WHERE merchant_id = ? ORDER BY resource_id`,
-    )
-    .all<SnapshotRow>(merchantId);
+  const filter = only === undefined ? "" : ` AND ${only.column} = ?`;
+  const statement = database.prepare(
+    `SELECT ${column} AS snapshotJson
+     FROM ${table} WHERE merchant_id = ?${filter} ORDER BY resource_id`,
+  );
+  const rows =
+    only === undefined
+      ? statement.all<SnapshotRow>(merchantId)
+      : statement.all<SnapshotRow>(merchantId, only.value);
   const resources: T[] = [];
   for (const row of rows) resources.push(parser(parseJson(row.snapshotJson)));
   return resources;

@@ -31,6 +31,7 @@ import {
   keysOfInventory,
   type VaultKeyView,
 } from "./keys";
+import { VAULT_MESSAGES, vaultMessages } from "./vault-messages";
 
 /** The Vault page talks to the Platform only through this, so previews can stand in. */
 export type VaultTransport = Readonly<{
@@ -124,12 +125,22 @@ function parsedResult(raw: unknown): VaultItemResult {
   return result;
 }
 
+/** A Vault answer that the page cannot read; the page words it itself. */
+class UnexpectedVaultResponse extends Error {
+  constructor() {
+    super(VAULT_MESSAGES.en.errors.unexpectedResponse);
+  }
+}
+
 function unexpected(): Error {
-  return new Error("The server returned an unexpected Vault response.");
+  return new UnexpectedVaultResponse();
 }
 
 /** What a person reads when a Vault change fails. */
 export function vaultErrorMessage(error: unknown): string {
+  const messages = vaultMessages();
+  if (error instanceof UnexpectedVaultResponse)
+    return messages.errors.unexpectedResponse;
   const code =
     error instanceof ControlApiError &&
     isRecord(error.details) &&
@@ -138,29 +149,29 @@ export function vaultErrorMessage(error: unknown): string {
       : null;
   switch (code) {
     case "vault_item_revision_conflict":
-      return "Someone changed this item. Close it and open it again to see the latest version.";
+      return messages.errors.revisionConflict;
     case "vault_item_not_found":
-      return "This item was removed.";
+      return messages.itemRemoved;
     case "vault_item_limit_reached":
-      return "The Vault is full. Remove an item you no longer use, then try again.";
+      return messages.errors.limitReached;
     case "vault_item_invalid":
-      return "Check the highlighted details and try again.";
+      return messages.errors.invalid;
     case "vault_item_store_failed":
     case "vault_unavailable":
-      return "Pantry could not save this item. Try again.";
+      return messages.errors.saveFailed;
     case "vault_store_auth_failed":
-      return "1Password refused the service account token. Check the token and its vault access, then try again.";
+      return messages.errors.tokenRefused;
     case "vault_store_vault_unknown":
-      return "The token cannot reach that vault. Choose another vault.";
+      return messages.errors.vaultUnknown;
     case "vault_store_rate_limited":
-      return "1Password limits how often a service account can work. Try again in an hour.";
+      return messages.errors.rateLimited;
     case "vault_store_unavailable":
-      return "1Password did not answer. Try again in a moment.";
+      return messages.errors.storeSilent;
     case "vault_store_not_connected":
-      return "1Password is not connected.";
+      return messages.onePasswordNotConnected;
     default:
       return error instanceof Error
         ? error.message
-        : "Pantry could not save this item. Try again.";
+        : messages.errors.saveFailed;
   }
 }

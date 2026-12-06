@@ -220,7 +220,7 @@ export function addDraftSections(
  * One change of the shared menu draft through its socket, as a person's
  * editor sends it. The change reads the synced draft and returns its update.
  */
-async function changeDraft(
+export async function changeDraft(
   session: IssuedControlSession,
   updateId: string,
   change: (draft: MenuDraftDoc) => ReturnType<MenuDraftDoc["deleteItem"]>,
@@ -330,6 +330,33 @@ function member(
   ];
 }
 
+/**
+ * The arguments of a model's menu_draft_edit call. The tool schema is
+ * strict, so a model sends every field; each field that the call does not
+ * give is null.
+ */
+export function menuDraftEditArgs(
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return {
+    kind: "add_item",
+    itemId: null,
+    sectionId: null,
+    productId: null,
+    title: null,
+    description: null,
+    order: null,
+    groupId: null,
+    optionId: null,
+    price: null,
+    minimum: null,
+    maximum: null,
+    groupIds: null,
+    stock: null,
+    ...fields,
+  };
+}
+
 /** The text that the tool returned, without the model request's wrapper. */
 export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
@@ -383,7 +410,7 @@ export function readHeaders(
 export async function send(
   url: string,
   session: IssuedControlSession,
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   body?: unknown,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
   const headers: Record<string, string> = readHeaders(session);
@@ -461,6 +488,7 @@ export async function publishBoard(
 export async function pairScreen(
   session: IssuedControlSession,
   boardId: string,
+  name = "Counter TV",
 ): Promise<string> {
   const started = await exports.default.fetch(`${ORIGIN}/v1/screens/pairings`, {
     method: "POST",
@@ -470,7 +498,7 @@ export async function pairScreen(
   if (pairing === null) throw new Error("No pairing");
   const paired = await send(`${BASE}/menu-screens`, session, "POST", {
     code: pairing.code,
-    name: "Counter TV",
+    name,
     boardId,
   });
   expect(paired.status, JSON.stringify(paired.body)).toBe(201);

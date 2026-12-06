@@ -31,6 +31,54 @@ import { decideChatPermission } from "./api";
 import { AGENT_NAME } from "@kiji-kinetics/ui/agent-name";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { roleName } from "@kiji-kinetics/ui/role-names";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { CHAT_MESSAGES } from "./chat-messages";
+
+const PERMISSION_MESSAGES = defineMessages({
+  en: {
+    notAnswered: "The request could not be answered. Try again.",
+    listJoin: ", ",
+    askOwner: (labels: string) =>
+      `Ask an owner or admin of this workspace to allow ${labels}. Then select Check again.`,
+    checkAgain: "Check again",
+    title: (agent: string, action: string) =>
+      `${agent} would like to ${lowerFirst(action)}`,
+    expectedOnly: "Only allow this if you expected this request.",
+    requestedFor: (object: React.ReactNode): React.ReactNode => (
+      <>Requested for {object}</>
+    ),
+    listHeading: (agent: string) => `This will allow ${agent} to:`,
+    footnote: (link: React.ReactNode): React.ReactNode => (
+      <>Applies to the whole workspace. Turn it off in {link}.</>
+    ),
+    waiting: (action: string) =>
+      `The agent is waiting for permission to ${lowerFirst(action)}.`,
+    review: "Review",
+  },
+  ja: {
+    notAnswered: "リクエストに回答できませんでした。もう一度お試しください。",
+    listJoin: "、",
+    askOwner: (labels) =>
+      `このワークスペースのオーナーか管理者に、${labels}の許可を依頼してください。その後「もう一度確認」を選んでください。`,
+    checkAgain: "もう一度確認",
+    title: (agent, action) =>
+      `${agent}が次の操作の許可を求めています: ${action}`,
+    expectedOnly: "このリクエストに心当たりがある場合だけ許可してください。",
+    requestedFor: (object) => <>対象: {object}</>,
+    listHeading: (agent) => `${agent}に次の操作を許可します:`,
+    footnote: (link) => (
+      <>
+        ワークスペース全体に適用されます。オフにするには{link}を開いてください。
+      </>
+    ),
+    waiting: (action) =>
+      `エージェントが次の操作の権限を待っています: ${action}`,
+    review: "確認",
+  },
+});
 
 type Props = Readonly<{
   organisationId: string;
@@ -61,6 +109,7 @@ export function ChatPermissionPrompt(props: Props): React.ReactNode {
 /** The request that the run's agent made, allowed in place. */
 function ChatAgentPermissionPrompt(props: Props): React.ReactNode {
   const { organisationId, conversationId, permission, onDecided } = props;
+  const language = useLanguage();
   const [open, setOpen] = React.useState(true);
   const decide = React.useCallback(
     async (decision: ChatPermissionDecision) => {
@@ -102,6 +151,8 @@ function ChatAgentPermissionPrompt(props: Props): React.ReactNode {
           decide(decision === "allow" ? "resume" : "deny")
         }
         chat={chat}
+        language={language}
+        roleName={roleName}
       />
     </>
   );
@@ -110,6 +161,8 @@ function ChatAgentPermissionPrompt(props: Props): React.ReactNode {
 function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
   const { organisationId, conversationId, permission, access, onDecided } =
     props;
+  const language = useLanguage();
+  const text = PERMISSION_MESSAGES[language];
   const capabilities = React.useMemo(
     () => permission.items.filter(isCapabilityItem),
     [permission],
@@ -149,6 +202,7 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
             access,
             organisationId,
             capabilities,
+            language,
           );
           if (enabled !== null) {
             setError(enabled);
@@ -168,22 +222,22 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
         setError(
           caught instanceof Error && caught.message.length > 0
             ? caught.message
-            : "The request could not be answered. Try again.",
+            : text.notAnswered,
         );
         return false;
       } finally {
         setPending(null);
       }
     },
-    [access, conversationId, onDecided, organisationId, permission],
+    [access, conversationId, language, onDecided, organisationId, permission],
   );
 
-  const labels = permission.items.map(itemLabel).join(", ");
+  const labels = permission.items.map(itemLabel).join(text.listJoin);
   const decision: PermissionRequestDecision =
     authority.kind === "explain"
       ? {
           kind: "explain",
-          message: `Ask an owner or admin of this workspace to allow ${labels}. Then select Check again.`,
+          message: text.askOwner(labels),
           pending:
             pending === "allow"
               ? "primary"
@@ -192,11 +246,11 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
                 : null,
           error,
           primary: {
-            label: "Check again",
+            label: text.checkAgain,
             onSelect: () => void decide("resume", false),
           },
           secondary: {
-            label: "Stop response",
+            label: CHAT_MESSAGES[language].composer.stop,
             onSelect: () => void decide("deny", false),
           },
         }
@@ -218,17 +272,13 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
         onClose={() => setOpen(false)}
         requester={{ name: AGENT_NAME, icon: <PantryMark /> }}
         target={workspaceParty(props.workspaceName)}
-        title={`${AGENT_NAME} would like to ${lowerFirst(permission.action)}`}
+        title={text.title(AGENT_NAME, permission.action)}
         subtitle={
-          permission.object === null ? (
-            "Only allow this if you expected this request."
-          ) : (
-            <>
-              Requested for <code>{permission.object}</code>
-            </>
-          )
+          permission.object === null
+            ? text.expectedOnly
+            : text.requestedFor(<code>{permission.object}</code>)
         }
-        listHeading={`This will allow ${AGENT_NAME} to:`}
+        listHeading={text.listHeading(AGENT_NAME)}
         items={capabilities.map((item) => ({
           id: item.capabilityId,
           label: item.label,
@@ -238,12 +288,11 @@ function ChatCapabilityPermissionPrompt(props: Props): React.ReactNode {
         selectedIds={capabilities.map((item) => item.capabilityId)}
         onSelectionChange={ignoreSelection}
         decision={decision}
-        footnote={
-          <>
-            Applies to the whole workspace. Turn it off in{" "}
-            <a href={props.accessPath}>Access and data flow</a>.
-          </>
-        }
+        footnote={text.footnote(
+          <a href={props.accessPath}>
+            {workspacePageText("access", language).navigationLabel}
+          </a>,
+        )}
         signedInAs={
           props.signedInAs === null
             ? null
@@ -269,17 +318,16 @@ function ignoreSelection(): void {
 function WaitingBanner(
   props: Readonly<{ action: string; onReview: (open: boolean) => void }>,
 ): React.ReactNode {
+  const text = PERMISSION_MESSAGES[useLanguage()];
   return (
     <div className="chat-permission-banner" role="status">
-      <span>
-        The agent is waiting for permission to {lowerFirst(props.action)}.
-      </span>
+      <span>{text.waiting(props.action)}</span>
       <button
         type="button"
         className="secondary-button"
         onClick={() => props.onReview(true)}
       >
-        Review
+        {text.review}
       </button>
     </div>
   );

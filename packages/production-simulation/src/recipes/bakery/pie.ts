@@ -1,7 +1,7 @@
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import * as d from "../../document-values.ts";
 import { authoredId, type Sha256Hex } from "../../identity.ts";
-import { normalizeQuantity, type MaterialQuantity } from "../../quantity.ts";
+import type { MaterialQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import {
   DISPATCH_POLICY,
@@ -9,18 +9,31 @@ import {
   SCENARIO_SCHEMA_VERSION,
   type CarrierStep,
   type CompiledScenario,
-  type LotHolder,
   type MaterialInput,
   type MaterialOutput,
   type TaskDefinition,
   type TaskExecutor,
 } from "../../scenario.ts";
-import {
-  durationFromSeconds,
-  timeFromSeconds,
-  ZERO_DURATION,
-} from "../../time.ts";
+import { timeFromSeconds } from "../../time.ts";
 import type { ApplianceTaskRow } from "./appliance-execution.ts";
+import {
+  acquire,
+  attendedExecutor,
+  buildTask,
+  carrierHolder as carrier,
+  count,
+  declaredExecutor,
+  input,
+  lotOutput as lot,
+  mass,
+  move,
+  pool,
+  pushExit,
+  release,
+  seconds,
+  storageHolder as storage,
+  taskKey,
+} from "./scenario-builder.ts";
 
 import { PIE_TYPES, type PieType } from "./pie-products.ts";
 
@@ -137,15 +150,6 @@ type PieRecipeProblem = Readonly<{
     | "insufficient_shortcrust";
 }>;
 
-function mass(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 3, unit: "gram" }));
-}
-function count(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 0, unit: "each" }));
-}
-function seconds(value: number) {
-  return d.value(durationFromSeconds(value));
-}
 function readDuration(raw: unknown): number {
   const value = d.positive(raw);
   d.requireValue(value <= 7_200);
@@ -271,98 +275,22 @@ function read(raw: unknown): Recipe {
   };
 }
 
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-function lotKey(key: string) {
-  return authoredId("lot-key", key);
-}
-function pool(product: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "pool", product: authoredId("product", product), quantity };
-}
-function input(lot: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "lot", lot: lotKey(lot), quantity };
-}
-function carrier(role: string): LotHolder {
-  return { kind: "carrier", carrier: authoredId("carrier-role", role) };
-}
-function storage(id: string): LotHolder {
-  return { kind: "storage", storage: authoredId("storage", id) };
-}
-function lot(
-  key: string,
-  product: string,
-  quantity: MaterialQuantity,
-  holder: LotHolder,
-  disposition: "held" | "released" = "released",
-): MaterialOutput {
-  return {
-    kind: "lot",
-    lot: lotKey(key),
-    product: authoredId("product", product),
-    quantity,
-    holder,
-    disposition,
-    report: null,
-  };
-}
 function exit(
   product: string,
   quantity: MaterialQuantity,
   outputs: MaterialOutput[],
 ): void {
-  if (quantity.amount === 0) return;
-  outputs.push({
-    kind: "exit",
-    product: authoredId("product", product),
-    quantity,
-    destination: authoredId("destination", product),
-  });
-}
-function move(
-  role: string,
-  from: string,
-  to: string,
-  duration: number,
-): CarrierStep {
-  return {
-    kind: "move",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-    to: authoredId("storage", to),
-    timing: {
-      kind: "declared",
-      pickupAfter: ZERO_DURATION,
-      placementAfter: seconds(duration),
-    },
-  };
-}
-function acquire(role: string, from: string): CarrierStep {
-  return {
-    kind: "acquire",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-  };
-}
-function release(role: string): CarrierStep {
-  return { kind: "release", role: authoredId("carrier-role", role) };
+  pushExit(outputs, product, quantity);
 }
 function attended(
   duration: number,
   start: string,
   finish: string,
 ): TaskExecutor {
-  return {
-    kind: "attended",
-    duration: seconds(duration),
-    evidence: "assumed",
-    workers: [authoredId("resource", "baker")],
-    start: authoredId("location", start),
-    finish: authoredId("location", finish),
-  };
+  return attendedExecutor(seconds(duration), "baker", start, finish);
 }
 function passive(duration: number): TaskExecutor {
-  return { kind: "declared", duration: seconds(duration), evidence: "assumed" };
+  return declaredExecutor(seconds(duration));
 }
 function task(
   key: string,
@@ -374,22 +302,16 @@ function task(
   carriers: readonly CarrierStep[] = [],
   releases: readonly string[] = [],
 ): TaskDefinition {
-  return {
-    key: taskKey(key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
+  return buildTask({
+    key,
+    previous,
     executor,
-    claims: resources.map((id) => ({
-      resource: authoredId("resource", id),
-      units: 1,
-      configuration: null,
-    })),
+    resources,
     inputs,
     outputs,
     carriers,
-    releases: releases.map(lotKey),
-  };
+    releases,
+  });
 }
 
 /**

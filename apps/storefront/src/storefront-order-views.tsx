@@ -65,7 +65,7 @@ export const storefrontOrderViews = {
         .merchantDisplayName;
     const selection =
       this.props.config.kind === "cafe"
-        ? cafeSelection(state.context.catalog, this.props.config)
+        ? cafeSelection(state.context.catalog, this.props.config, this.cafeLanguage)
         : { ok: false as const, message: "The café set is unavailable." };
     if (!selection.ok || state.context.basket.kind !== "cafe") {
       return (

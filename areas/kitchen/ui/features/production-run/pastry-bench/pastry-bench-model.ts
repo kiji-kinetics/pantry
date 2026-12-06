@@ -20,26 +20,11 @@ import {
   pastrySheetActions,
   type PastryBenchDeformationTelemetry,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pastry-bench-execution";
-import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { MachineState } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-queries";
 import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { openExecutionWorker, type ExecutionWorker } from "../execution-client";
 import { interpolateApplianceSample } from "../appliance-sample-three";
-
-export type PastryBenchFaultCheck = "none" | "unfloured-bench";
-
-export type PastryBenchRecipeConfig = Readonly<{
-  pieType: PieType;
-  targetThicknessMm: 2.5 | 3.0 | 3.5;
-  crimpForceN: 36 | 42 | 52;
-  faultCheck: PastryBenchFaultCheck;
-}>;
-
-export const DEFAULT_PASTRY_BENCH_RECIPE: PastryBenchRecipeConfig = {
-  pieType: "steak-and-pepper",
-  targetThicknessMm: 3.0,
-  crimpForceN: 42,
-  faultCheck: "none",
-};
+import type { PastryBenchRecipeConfig } from "./pastry-bench-recipe";
 
 type PastryBenchStageId =
   | "press-dough"
@@ -894,32 +879,3 @@ export function samplePastryBenchRunAtTime(
   }
   return last;
 }
-
-// The choices of the pastry bench form and view.
-export const PIE_TYPE_ITEMS = [
-  { value: "steak-and-pepper", label: "Steak & cracked black pepper pie" },
-  { value: "beef-bourguignon", label: "Beef bourguignon pie" },
-];
-
-export const THICKNESS_ITEMS = [
-  { value: "2.5", label: "2.5 mm delicate shortcrust shell" },
-  { value: "3.0", label: "3.0 mm standard patisserie shell" },
-  { value: "3.5", label: "3.5 mm deep-braise reinforced shell" },
-];
-
-export const CRIMP_FORCE_ITEMS = [
-  { value: "36", label: "36 N gentle fluted seal" },
-  { value: "42", label: "42 N standard rim crimp" },
-  { value: "52", label: "52 N high-compression steam lock" },
-];
-
-export const FAULT_CHECK_ITEMS = [
-  {
-    value: "none",
-    label: "Nominal floured marble bench (330 g base + 240 g puff lid)",
-  },
-  {
-    value: "unfloured-bench",
-    label: "Unfloured bench sticking fault + 14 g T55 flour recovery",
-  },
-];

@@ -15,10 +15,42 @@ import type { Provider } from "@kiji-kinetics/area-integrations-contract/ui/inte
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { loadOnePasswordIntegrationPanel } from "./integrations-page";
-import type { CapabilityProfile, ControlRole, IntegrationAccount, IntegrationLifecycle, OrganisationInvitation, OrganisationMember, SetupSelection } from "@kiji-kinetics/control-api/portal/settings";
-import type { PendingProviderAuthorization, SettingsMouseHandler, SettingsMutationFeedback, SetupFeedback, SetupFormDefaults } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { integrationsMessages } from "./integrations-messages";
+import { integrationsRouteMessages } from "./settings-messages";
+import type {
+  CapabilityProfile,
+  ControlRole,
+  IntegrationAccount,
+  IntegrationLifecycle,
+  OrganisationInvitation,
+  OrganisationMember,
+  SetupSelection,
+} from "@kiji-kinetics/control-api/portal/settings";
+import type {
+  PendingProviderAuthorization,
+  SettingsMouseHandler,
+  SettingsMutationFeedback,
+  SetupFeedback,
+  SetupFormDefaults,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
 
-export const OnePasswordIntegrationPanel = React.lazy(loadOnePasswordIntegrationPanel);
+const MESSAGES = defineMessages({
+  en: {
+    /** The button that makes a Shopify store the commerce system. */
+    useStore: (store: string) => `Use ${store}`,
+    revoked: "Revoked",
+  },
+  ja: {
+    useStore: (store) => `${store} を使う`,
+    revoked: "取り消し済み",
+  },
+});
+
+export const OnePasswordIntegrationPanel = React.lazy(
+  loadOnePasswordIntegrationPanel,
+);
 
 /** The element that takes focus when the dialog moves between its two views. */
 export const GMAIL_VIEW_FOCUS_ID = "gmail-mailbox-view";
@@ -88,7 +120,7 @@ export function renderShopifyCommerceChoice(
       onClick={select}
       disabled={mutationBlocked(mutations, mutation)}
     >
-      Use {account.displayName}
+      {MESSAGES[portalLanguage()].useStore(account.displayName)}
     </Button>
   );
 }
@@ -97,56 +129,34 @@ function renderSelectedResource(resource: OnboardingSelectedResource): string {
   return resource.display_label;
 }
 
-export function formatSelectedResource(resource: OnboardingSelectedResource): string {
+export function formatSelectedResource(
+  resource: OnboardingSelectedResource,
+): string {
   return renderSelectedResource(resource);
 }
 
 export function integrationLifecycleStatus(
   lifecycle: IntegrationLifecycle,
 ): StatusChipStatus {
+  const messages = integrationsMessages();
   switch (lifecycle) {
     case "active":
-      return { kind: "success", label: "Connected" };
+      return { kind: "success", label: messages.connected };
     case "degraded":
-      return { kind: "warning", label: "Needs attention" };
+      return { kind: "warning", label: messages.needsAttention };
     case "reauth_required":
-      return { kind: "warning", label: "Reconnect needed" };
+      return { kind: "warning", label: messages.reconnectNeeded };
     case "connecting":
     case "pending_activation":
       return { kind: "info", label: formatLifecycle(lifecycle) };
     case "disabled":
-      return { kind: "neutral", label: "Disabled" };
+      return { kind: "neutral", label: messages.disabled };
     case "revoked":
-      return { kind: "danger", label: "Revoked" };
+      return { kind: "danger", label: MESSAGES[portalLanguage()].revoked };
     default:
       return assertNever(lifecycle, "Unexpected settings state");
   }
 }
-
-export function formatControlRole(role: ControlRole): string {
-  return role.charAt(0).toUpperCase() + role.slice(1);
-}
-
-/**
- * Codes with no entry here never reach the page: they are logged and toasted
- * instead, so the checklist only ever shows sentences it can stand behind.
- */
-export const BLOCKER_COPY: Readonly<Record<string, string>> = {
-  owner_missing: "Assign an active workspace owner.",
-  communication_connection_missing: "Connect Slack.",
-  communication_destination_missing: "Choose a Slack channel.",
-  commerce_system_missing: "Choose Kiji Checkout or Shopify.",
-  credential_unresolved: "Reconnect the affected service.",
-  webhook_unhealthy: "Reconnect the affected service so updates can resume.",
-  policy_snapshot_missing: "Save your Slack update settings.",
-  cue_snapshot_missing: "Save your Slack update settings.",
-  readiness_not_evaluated:
-    "Kiji Pantry has not finished checking this workspace yet.",
-  environment_conflict:
-    "A connected service is a test account while this workspace runs live, or the reverse. Disconnect it, then reconnect with the matching account.",
-  placement_missing:
-    "Kiji Pantry needs to repair this workspace before it can start. Contact support if this persists.",
-};
 
 /**
  * Providers whose connection is repaired by running their authorization
@@ -180,7 +190,9 @@ export function isGmailAccount(account: IntegrationAccount): boolean {
   return account.provider === "gmail";
 }
 
-export function isFullMailboxGmailAccount(account: IntegrationAccount): boolean {
+export function isFullMailboxGmailAccount(
+  account: IntegrationAccount,
+): boolean {
   return (
     isGmailAccount(account) && account.capabilities.includes("mailbox.ingress")
   );
@@ -226,11 +238,15 @@ export function isSlackAccount(account: IntegrationAccount): boolean {
   return account.provider === "slack";
 }
 
-export function isActiveIntegrationAccount(account: IntegrationAccount): boolean {
+export function isActiveIntegrationAccount(
+  account: IntegrationAccount,
+): boolean {
   return account.lifecycle.kind === "active";
 }
 
-export function integrationAccountIsConnected(account: IntegrationAccount): boolean {
+export function integrationAccountIsConnected(
+  account: IntegrationAccount,
+): boolean {
   switch (account.lifecycle.kind) {
     case "connecting":
     case "pending_activation":
@@ -387,7 +403,10 @@ export function awaitingAccountAuthorization(
   );
 }
 
-export function isMemberMutation(mutations: MutationLedger, userId: string): boolean {
+export function isMemberMutation(
+  mutations: MutationLedger,
+  userId: string,
+): boolean {
   return mutationBlocked(mutations, { kind: "member", userId });
 }
 
@@ -466,14 +485,17 @@ export function buildSetupSelection(
       ok: false,
       error: {
         field: "workspace",
-        message: "Select a connected Slack workspace.",
+        message: integrationsRouteMessages().selectSlackWorkspace,
       },
     };
   }
   if (typeof channelId !== "string" || channelId.trim().length === 0) {
     return {
       ok: false,
-      error: { field: "channel", message: "Select a destination channel." },
+      error: {
+        field: "channel",
+        message: integrationsRouteMessages().selectChannel,
+      },
     };
   }
   return {

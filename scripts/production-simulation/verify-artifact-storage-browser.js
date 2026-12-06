@@ -92,7 +92,8 @@ async function runArtifactStorageStage(stage) {
   }
   const state = window.artifactJourney;
   state.worker?.terminate();
-  const opened = await openExecutionWorker(state.fixture.manifest.bundle);
+  // The worker opens the pinned execution bundle.
+  const opened = await openExecutionWorker();
   if (!opened.ok) throw new Error(JSON.stringify(opened.error));
   const worker = opened.value;
   state.worker = worker;

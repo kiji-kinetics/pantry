@@ -11,6 +11,12 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { checkoutProfileReferenceSchema } from "./checkout-profile.ts";
 import {
+  menuEntryTranslationsSchema,
+  menuLanguageSchema,
+  menuLanguagesSchema,
+  menuNameTranslationsSchema,
+} from "./menu-translations.ts";
+import {
   hasUniqueValues,
   marketCurrencySchema,
   marketRateSchema,
@@ -1292,6 +1298,7 @@ const menuSectionSchema = OpenObject({
   revision: SafeInteger,
   name: Type.String(),
   position: SafeInteger,
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type MenuSection = Static<typeof menuSectionSchema>;
 
@@ -1315,6 +1322,10 @@ const menuEntrySchema = OpenObject({
   consumptionPlanRevision: SafeInteger,
   modifierGroupRevisions: Type.Array(modifierGroupRevisionReferenceSchema),
   lifecycle: menuEntryLifecycleSchema,
+  /** Plan 103: the menu's own name and description of the item. */
+  name: Type.Optional(Type.String()),
+  description: Type.Optional(Type.String()),
+  translations: Type.Optional(menuEntryTranslationsSchema),
 });
 export type MenuEntry = Static<typeof menuEntrySchema>;
 
@@ -1341,6 +1352,10 @@ const menuSchema = OpenObject({
   sections: Type.Array(menuSectionSchema),
   entries: Type.Array(menuEntrySchema),
   lifecycle: menuLifecycleSchema,
+  /** Plan 103: absent for a menu that a shop published in one language. */
+  sourceLanguage: Type.Optional(menuLanguageSchema),
+  languages: Type.Optional(menuLanguagesSchema),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type Menu = Static<typeof menuSchema>;
 
@@ -1349,6 +1364,8 @@ const modifierOptionSchema = OpenObject({
   name: Type.String(),
   priceDelta: moneySchema,
   requirementAdjustments: Type.Array(inventoryRequirementAdjustmentSchema),
+  /** Plan 103: the option's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierOption = Static<typeof modifierOptionSchema>;
 
@@ -1373,6 +1390,8 @@ const modifierGroupRevisionSchema = OpenObject({
   maximumSelections: SafeInteger,
   options: Type.Array(modifierOptionSchema),
   lifecycle: modifierGroupRevisionLifecycleSchema,
+  /** Plan 103: the group's name in other languages. */
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 export type ModifierGroupRevision = Static<typeof modifierGroupRevisionSchema>;
 

@@ -51,6 +51,10 @@ import {
 import type { OrderQueueChange } from "@kiji-kinetics/control-api";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
+  recordSellOutAsk,
+  type SellOutAskResult,
+} from "@kiji-kinetics/area-cafe-contract/server/sell-outs";
+import {
   PRODUCT_SALES_SOURCE_TYPES,
   readBoundProductSales,
 } from "../../entity-plane/product-sales-report";
@@ -83,10 +87,8 @@ import {
   assembleCommerceContext,
   selectCommerceContextSourceGrant,
 } from "../../entity-plane/context-read";
-import { assertNever } from "@kiji-kinetics/std";
-import {
-  type ToolEffect,
-} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { type ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   admitCommerceReadObservation,
@@ -676,11 +678,11 @@ export async function advanceOrderQueueForEmbeddedHarness(
   };
 }
 
-export async function markSoldOutForEmbeddedHarness(
-  context: SessionToolContext,
-  request: SoldOutMarkRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
+/**
+ * The staff page work and the sink of a sold-out write: a mark, or an ask
+ * after a sell-out (Plan 106). Both need the right to mark an item sold out.
+ */
+async function soldOutStaffWork(context: SessionToolContext) {
   const { env, execution, lease, assignment } = context;
   const work = await prepareStaffPageWork(
     env,
@@ -698,6 +700,16 @@ export async function markSoldOutForEmbeddedHarness(
     resourceScope: "sold-out:cafe",
     approvalSatisfied: false,
   };
+  return { work, sink };
+}
+
+export async function markSoldOutForEmbeddedHarness(
+  context: SessionToolContext,
+  request: SoldOutMarkRequest,
+  operationId: string,
+): Promise<ToolEffect<StaffPageToolReceipt>> {
+  const { env, execution } = context;
+  const { work, sink } = await soldOutStaffWork(context);
   const soldOut = request.mark.kind === "today";
   return {
     kind: "staff_page",
@@ -771,6 +783,64 @@ function orderQueueAdvanceRefusal(
         : `The shop refused this step (${moved.step}: ${moved.detail}). Tell the person. Do not retry.`;
     default:
       return assertNever(moved);
+  }
+}
+
+/** Plan 106: one customer asked for an item that is sold out now. */
+export async function recordSellOutAskForEmbeddedHarness(
+  context: SessionToolContext,
+  request: Readonly<{ variantId: string }>,
+  operationId: string,
+): Promise<ToolEffect<StaffPageToolReceipt>> {
+  const { execution } = context;
+  const { work, sink } = await soldOutStaffWork(context);
+  // One ask for each call: a repeat of the call names the same ask.
+  const askId = `ask_${(await sha256Hex(operationId)).slice(0, 32)}`;
+  return {
+    kind: "staff_page",
+    work,
+    unavailable: "sell out ask information-flow authority unavailable",
+    effect: {
+      sink,
+      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/sold-out/${request.variantId}/asks`,
+      operation: "sell_out.ask",
+      body: { askId },
+      operationId,
+      result:
+        "The ask is recorded. The Bakes page counts it beside the sell-outs.",
+      run: async (key) =>
+        sellOutAskRefusal(
+          await recordSellOutAsk(
+            work.context,
+            {
+              kind: "asked",
+              askId,
+              variantId: request.variantId,
+              source: "agent",
+            },
+            key,
+          ),
+        ),
+      // An ask changes no screen of the shop.
+      settled: () => Promise.resolve(),
+    },
+  };
+}
+
+function sellOutAskRefusal(recorded: SellOutAskResult): string | null {
+  if (recorded.ok) return null;
+  switch (recorded.code) {
+    case "commerce_unavailable":
+      throw new Error("sell out asks unavailable");
+    case "sell_out_ask_on_sale":
+      return "That item is on sale now, so the ask was not recorded. Nothing changed. Tell the person.";
+    case "sell_out_ask_unknown":
+    case "sell_out_ask_refused":
+      return "The shop refused this ask. Check the variantId with sold_out_read. Nothing changed.";
+    case "sell_out_ask_busy":
+      return "The shop is too busy to take this ask now. Try again in a moment.";
+    default:
+      return assertNever(recorded.code);
   }
 }
 

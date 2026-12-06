@@ -8,8 +8,8 @@ import { PortalFrame } from "@kiji-kinetics/surface-portal/ui/shell";
 import { PageHeader } from "@kiji-kinetics/ui/page-components";
 import {
   workspacePageDescriptor,
-  workspacePageHeader,
 } from "@kiji-kinetics/ui/route";
+import { workspacePageHeader } from "@kiji-kinetics/ui/page-names";
 import {
   controlMutation,
   type ControlMutationIntent,
@@ -32,7 +32,7 @@ if (organisationId === null)
   throw new Error("Open the preview with ?organisation=<id>.");
 const userId = search.get("preferenceUser");
 const descriptor = workspacePageDescriptor("workflow-simulator");
-const header = workspacePageHeader(descriptor, null);
+const header = workspacePageHeader(descriptor, null, "en");
 
 function previewLogout(): Promise<void> {
   return Promise.resolve();

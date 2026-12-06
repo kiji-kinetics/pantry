@@ -88,6 +88,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.commerceSoldOutMark)
         ? ` When the work marks a menu item sold out today, ask for ${CAPABILITY_KEYS.commerceSoldOutMark} and name "product".`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.commerceOrderAheadManage)
+        ? ` When the work changes or pauses the shop's order-ahead settings, ask for ${CAPABILITY_KEYS.commerceOrderAheadManage}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.commerceRecipeSave)
         ? ` When the work adds or edits a recipe, ask for ${CAPABILITY_KEYS.commerceRecipeSave}.`
         : "") +
@@ -118,6 +121,18 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.kitchenScheduleRun)
         ? ` When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page, ask for ${CAPABILITY_KEYS.kitchenScheduleRun}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioRead)
+        ? ` When the work reads Kitchen product-workflow bindings, custom floor layouts or saved scenarios, ask for ${CAPABILITY_KEYS.kitchenScenarioRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenProductWorkflowEdit)
+        ? ` When an owner or administrator binds a product to a Kitchen workflow, ask for ${CAPABILITY_KEYS.kitchenProductWorkflowEdit}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioRun)
+        ? ` When the work runs an analytics-informed Kitchen scenario or what-if sweep, ask for ${CAPABILITY_KEYS.kitchenScenarioRun}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.kitchenScenarioEdit)
+        ? ` When the work saves a Kitchen floor layout or customer scenario revision, ask for ${CAPABILITY_KEYS.kitchenScenarioEdit}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.devicePause)
         ? ` When the work pauses a shop device, ask for ${CAPABILITY_KEYS.devicePause}.`
         : "") +
@@ -129,6 +144,18 @@ export function permissionRequestDefinition(
         : "") +
       (missing.includes(CAPABILITY_KEYS.jevFeaturesManage)
         ? ` When the work turns a Jev switch on or off, ask for ${CAPABILITY_KEYS.jevFeaturesManage}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.shopHoursRead)
+        ? ` When the work reads when the shop is open, ask for ${CAPABILITY_KEYS.shopHoursRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.shopHoursPropose)
+        ? ` When the work changes the shop hours of a date or a weekday, ask for ${CAPABILITY_KEYS.shopHoursPropose}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.rosterRead)
+        ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.rosterSave)
+        ? ` When the work adds, changes or removes a shift, ask for ${CAPABILITY_KEYS.rosterSave}.`
         : "") +
       (missing.includes(CAPABILITY_KEYS.billingAccountRead)
         ? ` When the work reads the plan, the payment state, the Jev use of the month or the spending limit, ask for ${CAPABILITY_KEYS.billingAccountRead}.`

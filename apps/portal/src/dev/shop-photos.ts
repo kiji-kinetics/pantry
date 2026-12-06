@@ -1,15 +1,6 @@
 import type { ProductPhotoIndex } from "@kiji-kinetics/ui/product-photos";
 
-/**
- * The address of one storefront product photo, for a preview page. The files
- * are the shop's own, in `apps/storefront/public/products/patisserie/`.
- */
-export function shopPhoto(name: string): string {
-  return new URL(
-    `../../../storefront/public/products/patisserie/${name}-320.webp`,
-    import.meta.url,
-  ).href;
-}
+import { shopPhoto } from "../demo/shop-photo";
 
 /** The menu products of the preview shop by name, as the Products read gives them. */
 const SHOP_PRODUCTS: readonly (readonly [string, string])[] = [

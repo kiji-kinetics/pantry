@@ -13,6 +13,9 @@ import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import type { MenuBoardClient } from "./board-client";
 import "./prompt-edit.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
 
 /**
  * Prompt to edit (Plan 40B phase 5, slice 9): the person selects elements
@@ -48,6 +51,63 @@ type Ask =
 
 const REPLY_POLL_MS = 1_500;
 
+const MESSAGES = defineMessages({
+  en: {
+    noAnswer: "Sous Chef did not answer. Open the chat for details.",
+    connectAi: "Connect an AI before you ask the agent.",
+    notSent: "The request could not be sent. Try again.",
+    /** The line under the person's words that names the selection for the agent. */
+    about: (names: readonly string[], menu: string) =>
+      `(About the selected ${names.map((name) => name.toLowerCase()).join(", ")} on the menu “${menu}”.)`,
+    permissionNotSaved:
+      "The permission could not be saved. Allow it under Permission requests in the account menu.",
+    ask: "Ask the agent",
+    askToChange: (count: number) =>
+      `Ask Sous Chef to change ${count === 1 ? "this element" : `these ${count} elements`}`,
+    placeholder: "Say that the soup changes every day",
+    sending: "Sending…",
+    askSousChef: "Ask Sous Chef",
+    working: "Sous Chef is working on it…",
+    needsPermission:
+      "Sous Chef needs your permission to put the words of this chat on the shared menu.",
+    allow: "Allow and ask again",
+    changed: (agent: string | null, names: readonly string[]) =>
+      `${agent === null ? "Changed since you asked" : `${agent} changed`}: ${names.join(", ")}.`,
+    undoChanges: (agent: string | null) =>
+      agent === null ? "Undo these changes" : `Undo ${agent}’s change`,
+    undone: "Undone. Your menu has the words again.",
+    bringBack: "Bring the change back",
+    openChat: "Open the chat",
+  },
+  ja: {
+    noAnswer:
+      "Sous Chefから返答がありませんでした。詳しくはチャットを開いてください。",
+    connectAi: "エージェントに頼む前に、AIを接続してください。",
+    notSent: "依頼を送信できませんでした。もう一度お試しください。",
+    about: (names, menu) =>
+      `（メニュー「${menu}」で選択中の${names.join("、")}について）`,
+    permissionNotSaved:
+      "許可を保存できませんでした。アカウントメニューの「権限リクエスト」で許可してください。",
+    ask: "エージェントに頼む",
+    askToChange: (count) =>
+      `${count === 1 ? "この要素" : `選択中の${count}件の要素`}の変更をSous Chefに頼む`,
+    placeholder: "例: スープは日替わりと書いて",
+    sending: "送信中…",
+    askSousChef: "Sous Chefに頼む",
+    working: "Sous Chefが作業中です…",
+    needsPermission:
+      "Sous Chefがこのチャットの文章を共有メニューに載せるには、あなたの許可が必要です。",
+    allow: "許可してもう一度頼む",
+    changed: (agent, names) =>
+      `${agent === null ? "依頼後に変更された要素" : `${agent}が変更した要素`}：${names.join("、")}。`,
+    undoChanges: (agent) =>
+      agent === null ? "これらの変更を元に戻す" : `${agent}の変更を元に戻す`,
+    undone: "元に戻しました。メニューの文章は元どおりです。",
+    bringBack: "変更をやり直す",
+    openChat: "チャットを開く",
+  },
+});
+
 export function PromptEdit(props: Readonly<{
   organisationId: string;
   board: MenuBoardSnapshot;
@@ -55,8 +115,10 @@ export function PromptEdit(props: Readonly<{
   agents: readonly CollaborationAgentActivity[];
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
-  names: Readonly<Record<MenuBoardElement["kind"], string>>;
 }>): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const names = MENU_BOARD_MESSAGES[language].elementNames;
   const [text, setText] = React.useState("");
   const [ask, setAsk] = React.useState<Ask>({ kind: "idle" });
   const conversationId = ask.kind === "asked" ? ask.conversationId : null;
@@ -67,7 +129,7 @@ export function PromptEdit(props: Readonly<{
     if (conversationId === null || !waiting) return;
     let current = true;
     const timer = setInterval(() => {
-      void boardChat().read(props.organisationId, conversationId).then((data) => {
+      void boardChat(language).read(props.organisationId, conversationId).then((data) => {
         const chat = data.conversation;
         if (!current || chat === null || chat.work.kind !== "ready") return;
         const answers = chat.messages.filter((message) => message.kind === "assistant");
@@ -76,7 +138,7 @@ export function PromptEdit(props: Readonly<{
         void heldStep(props.organisationId, conversationId).then((held) => {
           if (!current) return;
           setAsk((state) => state.kind === "asked" && state.conversationId === conversationId
-            ? { ...state, reply: answer?.text ?? "Sous Chef did not answer. Open the chat for details.", held }
+            ? { ...state, reply: answer?.text ?? messages.noAnswer, held }
             : state);
         });
       }).catch(() => undefined);
@@ -85,7 +147,7 @@ export function PromptEdit(props: Readonly<{
       current = false;
       clearInterval(timer);
     };
-  }, [props.organisationId, conversationId, waiting, answersBefore]);
+  }, [props.organisationId, conversationId, waiting, answersBefore, language, messages.noAnswer]);
   // The agent's label on a selected element names it as the author.
   const asked = ask.kind === "asked" ? ask : null;
   const agentOnSelection = asked === null ? undefined : props.agents.find((activity) =>
@@ -101,11 +163,14 @@ export function PromptEdit(props: Readonly<{
   const sendWords = async (words: string, previous: Variant<Ask, "asked"> | null): Promise<void> => {
     setAsk({ kind: "sending" });
     try {
-      const data = await boardChat().read(props.organisationId, previous?.conversationId ?? null);
+      const data = await boardChat(language).read(props.organisationId, previous?.conversationId ?? null);
       const model = data.conversation?.model ?? (data.model.kind === "ready" ? data.model.selected : null);
-      if (model === null) throw new Error("Connect an AI before you ask the agent.");
+      if (model === null) {
+        setAsk({ kind: "failed", message: messages.connectAi });
+        return;
+      }
       const id = previous?.conversationId ?? newConversationId();
-      await boardChat().send(props.organisationId, {
+      await boardChat(language).send(props.organisationId, {
         conversationId: id,
         requestId: crypto.randomUUID(),
         model,
@@ -124,16 +189,16 @@ export function PromptEdit(props: Readonly<{
         undone: false,
       });
     } catch (error) {
-      setAsk({ kind: "failed", message: error instanceof Error ? error.message : "The request could not be sent. Try again." });
+      setAsk({ kind: "failed", message: error instanceof Error ? error.message : messages.notSent });
     }
   };
   const submit = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     const instruction = text.trim();
     if (instruction.length === 0 || props.selection.length === 0) return;
-    const names = props.selection.map((element) => props.names[element.kind].toLowerCase()).join(", ");
+    const selected = props.selection.map((element) => names[element.kind]);
     setText("");
-    await sendWords(`${instruction}\n\n(About the selected ${names} on the menu “${props.board.title}”.)`, null);
+    await sendWords(`${instruction}\n\n${messages.about(selected, props.board.title)}`, null);
   };
   /** The person allows the held step and asks again with the same words. */
   const allow = async (held: string, previous: Variant<Ask, "asked">): Promise<void> => {
@@ -143,42 +208,39 @@ export function PromptEdit(props: Readonly<{
       { decision: "allow" },
     ));
     if (!answer.ok) {
-      setAsk({ kind: "failed", message: "The permission could not be saved. Allow it under Permission requests in the account menu." });
+      setAsk({ kind: "failed", message: messages.permissionNotSaved });
       return;
     }
     await sendWords(previous.words, previous);
   };
   if (!props.editable) return null;
-  return <section className="menu-board-prompt" aria-label="Ask the agent">
+  return <section className="menu-board-prompt" aria-label={messages.ask}>
     <form onSubmit={(event) => void submit(event)}>
       <label>
-        <span>Ask Sous Chef to change {props.selection.length === 1 ? "this element" : `these ${props.selection.length} elements`}</span>
+        <span>{messages.askToChange(props.selection.length)}</span>
         <textarea
           value={text}
           rows={2}
           maxLength={2000}
-          placeholder="Say that the soup changes every day"
+          placeholder={messages.placeholder}
           onChange={(event) => setText(event.target.value)}
         />
       </label>
       <button type="submit" className="secondary" disabled={ask.kind === "sending" || waiting || text.trim().length === 0}>
-        {ask.kind === "sending" ? "Sending…" : "Ask Sous Chef"}
+        {ask.kind === "sending" ? messages.sending : messages.askSousChef}
       </button>
     </form>
     {ask.kind === "failed" ? <p className="description-draft-error" role="alert">{ask.message}</p> : null}
     {asked === null ? null : <div className="menu-board-prompt-result" role="status">
-      <p>{asked.reply === null ? "Sous Chef is working on it…" : asked.reply}</p>
+      <p>{asked.reply === null ? messages.working : asked.reply}</p>
       {asked.held === null ? null : <>
-        <p>Sous Chef needs your permission to put the words of this chat on the shared menu.</p>
+        <p>{messages.needsPermission}</p>
         <button type="button" className="secondary" onClick={() => void allow(asked.held ?? "", asked)}>
-          Allow and ask again
+          {messages.allow}
         </button>
       </>}
       {changed.length > 0 && !asked.undone ? <>
-        <p>
-          {asked.byAgent === null ? "Changed since you asked" : `${asked.byAgent} changed`}:{" "}
-          {changed.map((element) => props.names[element.kind]).join(", ")}.
-        </p>
+        <p>{messages.changed(asked.byAgent, changed.map((element) => names[element.kind]))}</p>
         <button
           type="button"
           className="secondary"
@@ -187,11 +249,11 @@ export function PromptEdit(props: Readonly<{
             setAsk({ ...asked, undone: true });
           }}
         >
-          {asked.byAgent === null ? "Undo these changes" : `Undo ${asked.byAgent}’s change`}
+          {messages.undoChanges(asked.byAgent)}
         </button>
       </> : null}
       {asked.undone ? <>
-        <p>Undone. Your menu has the words again.</p>
+        <p>{messages.undone}</p>
         <button
           type="button"
           className="secondary"
@@ -201,10 +263,10 @@ export function PromptEdit(props: Readonly<{
             setAsk({ ...asked, undone: false });
           }}
         >
-          Bring the change back
+          {messages.bringBack}
         </button>
       </> : null}
-      {chatLink(asked.conversationId)}
+      {chatLink(asked.conversationId, messages.openChat)}
     </div>}
   </section>;
 }
@@ -238,9 +300,9 @@ function signature(element: MenuBoardElement): string {
 }
 
 /** A link to the chat, beside the Portal's own pages. */
-function chatLink(conversationId: ConversationId): React.ReactNode {
+function chatLink(conversationId: ConversationId, label: string): React.ReactNode {
   const path = window.location.pathname;
   if (!path.startsWith("/portal/")) return null;
   const href = `${path.replace(/\/[^/]*$/u, "/chat")}?conversation=${encodeURIComponent(conversationId)}`;
-  return <a href={href}>Open the chat</a>;
+  return <a href={href}>{label}</a>;
 }

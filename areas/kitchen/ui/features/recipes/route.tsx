@@ -12,8 +12,13 @@ import {
   type CalculatedRecipeCost,
 } from "@kiji-kinetics/kitchen-control-api";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import type { Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { costsPath } from "../costs/api";
+import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
   recipesPath,
   quantityText,
@@ -23,6 +28,7 @@ import {
 import { PageSkeleton, RecoverableError } from "@kiji-kinetics/ui/page-components";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
 import { RecipeEditor } from "./editor";
+import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -33,6 +39,7 @@ type Props = Readonly<{
   mutate: RecipeMutation;
   costsHref?: string;
 }>;
+type WorkspaceProps = Props & Readonly<{ language: Language }>;
 type State =
   | { kind: "loading" }
   | { kind: "failed"; message: string }
@@ -49,8 +56,11 @@ type State =
       notice: string;
     };
 
-class RecipesWorkspace extends React.Component<Props, State> {
+class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   state: State = { kind: "loading" };
+  private get text(): RecipesText {
+    return RECIPES_MESSAGES[this.props.language];
+  }
   private mounted = false;
   readonly editorRef = React.createRef<RecipeEditor>();
   hasUnsavedChanges(): boolean {
@@ -189,7 +199,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
         this.state.query,
         selected,
         "closed",
-        "Recipe saved.",
+        this.text.saved,
       ),
     );
   }
@@ -209,15 +219,20 @@ class RecipesWorkspace extends React.Component<Props, State> {
         ? this.state.recipeCosts.get(recipe.recipeId)
         : undefined;
     const currency = this.state.kind === "ready" ? this.state.currency : "JPY";
+    const text = this.text;
+    const units = COST_UNIT_NAMES[this.props.language];
     const facts = [
       recipe.output.kind === "stocked"
-        ? `${quantityText(recipe.output.yieldQuantity)} ${recipe.output.yieldQuantity.unit} per batch`
-        : "Made to order",
-      `${recipe.inputs.length} ${recipe.inputs.length === 1 ? "ingredient" : "ingredients"}`,
+        ? text.perBatch(
+            quantityText(recipe.output.yieldQuantity),
+            units[recipe.output.yieldQuantity.unit],
+          )
+        : text.madeToOrder,
+      text.ingredients(recipe.inputs.length),
       ...(cost !== undefined && cost.missingCostItemIds.length === 0
         ? [
-            `${formatMoneyMinor(cost.totalBatchCostMinor, currency)} a batch`,
-            `${formatMoneyMinor(cost.rawUnitCostMinor, currency)} each`,
+            text.aBatch(formatMoneyMinor(cost.totalBatchCostMinor, currency)),
+            text.each(formatMoneyMinor(cost.rawUnitCostMinor, currency)),
           ]
         : []),
     ];
@@ -245,7 +260,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
           </span>
           {recipe.lifecycle.state === "active" ? null : (
             <span className="recipe-list-state">
-              {LIFECYCLE_LABELS[recipe.lifecycle.state]}
+              {text.lifecycle[recipe.lifecycle.state]}
             </span>
           )}
         </button>
@@ -270,26 +285,35 @@ class RecipesWorkspace extends React.Component<Props, State> {
       <tr key={input.inventoryItemId}>
         <th scope="row">{this.itemName(input.inventoryItemId)}</th>
         <td>
-          {quantityText(input.quantity)} {input.quantity.unit}
+          {this.text.quantity(
+            quantityText(input.quantity),
+            COST_UNIT_NAMES[this.props.language][input.quantity.unit],
+          )}
         </td>
       </tr>
     );
   }
   render(): React.ReactNode {
     const state = this.state;
-    if (state.kind === "loading")
-      return <PageSkeleton label="Loading recipes" />;
+    const text = this.text;
+    const units = COST_UNIT_NAMES[this.props.language];
+    if (state.kind === "loading") return <PageSkeleton label={text.loading} />;
     if (state.kind === "failed")
       return (
         <RecoverableError
           message={state.message}
-          action={<button onClick={this.load.bind(this)}>Try again</button>}
+          action={
+            <button onClick={this.load.bind(this)}>
+              {COMMON_MESSAGES[this.props.language].tryAgain}
+            </button>
+          }
         />
       );
     if (state.editor === "open")
       return (
         <RecipeEditor
           ref={this.editorRef}
+          language={this.props.language}
           organisationId={this.props.organisationId}
           collection={state.collection}
           source={state.selected}
@@ -303,26 +327,31 @@ class RecipesWorkspace extends React.Component<Props, State> {
     );
     const selected = state.selected;
     return (
-      <section className="recipes-page" aria-label="Recipes">
+      <section className="recipes-page" aria-label={text.title}>
         <div className="recipes-toolbar">
           <input
             className="recipes-search"
             type="search"
-            aria-label="Search recipes"
+            aria-label={text.search}
             value={state.query}
             onChange={this.search.bind(this)}
-            placeholder="Search recipes"
+            placeholder={text.search}
           />
           <div className="recipes-toolbar-actions">
             {this.props.costsHref !== undefined && (
-              <Link to={this.props.costsHref}>Costs & margins</Link>
+              <Link to={this.props.costsHref}>
+                {
+                  workspacePageText("costs", this.props.language)
+                    .navigationLabel
+                }
+              </Link>
             )}
             <button type="button" onClick={this.load.bind(this)}>
-              Refresh
+              {text.refresh}
             </button>
             {this.props.canEdit && (
               <button className="primary-button" onClick={this.create.bind(this)}>
-                Create recipe
+                {text.create}
               </button>
             )}
           </div>
@@ -330,9 +359,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
         <p role="status">{state.notice}</p>
         {visible.length === 0 ? (
           <p>
-            {state.collection.recipes.length === 0
-              ? "No recipes yet."
-              : "No recipes match your search."}
+            {state.collection.recipes.length === 0 ? text.none : text.noMatch}
           </p>
         ) : (
           <ul className="recipe-list">{visible.map(this.row.bind(this))}</ul>
@@ -344,7 +371,7 @@ class RecipesWorkspace extends React.Component<Props, State> {
           {...(this.props.canEdit
             ? {
                 footer: (
-                  <button onClick={this.edit.bind(this)}>Edit recipe</button>
+                  <button onClick={this.edit.bind(this)}>{text.edit}</button>
                 ),
               }
             : {})}
@@ -353,28 +380,32 @@ class RecipesWorkspace extends React.Component<Props, State> {
             <div className="side-drawer-body recipe-detail">
               <dl>
                 <div>
-                  <dt>Revision</dt>
+                  <dt>{text.revision}</dt>
                   <dd>
                     {selected.revision}
                     {selected.lifecycle.state === "active"
                       ? ""
-                      : ` · ${LIFECYCLE_LABELS[selected.lifecycle.state]}`}
+                      : ` · ${text.lifecycle[selected.lifecycle.state]}`}
                   </dd>
                 </div>
                 <div>
-                  <dt>Batch</dt>
+                  <dt>{text.batch}</dt>
                   <dd>
                     {selected.output.kind === "stocked"
-                      ? `${quantityText(selected.output.yieldQuantity)} ${selected.output.yieldQuantity.unit} of ${this.itemName(selected.output.inventoryItemId)}`
-                      : "Made to order"}
+                      ? text.batchOf(
+                          quantityText(selected.output.yieldQuantity),
+                          units[selected.output.yieldQuantity.unit],
+                          this.itemName(selected.output.inventoryItemId),
+                        )
+                      : text.madeToOrder}
                   </dd>
                 </div>
               </dl>
               <table>
                 <thead>
                   <tr>
-                    <th scope="col">Ingredient</th>
-                    <th scope="col">Quantity a batch</th>
+                    <th scope="col">{text.ingredient}</th>
+                    <th scope="col">{text.quantityPerBatch}</th>
                   </tr>
                 </thead>
                 <tbody>{selected.inputs.map(this.ingredient.bind(this))}</tbody>
@@ -387,13 +418,6 @@ class RecipesWorkspace extends React.Component<Props, State> {
   }
 }
 
-const LIFECYCLE_LABELS: Readonly<
-  Record<RecipeRevision["lifecycle"]["state"], string>
-> = {
-  draft: "Draft",
-  active: "Active",
-  retired: "Retired",
-};
 function recipeHasId(id: string, recipe: RecipeRevision): boolean {
   return recipe.recipeId === id;
 }
@@ -433,11 +457,15 @@ function readyState(
 export function RecipesPage(props: Props): React.ReactNode {
   const workspace = React.useRef<RecipesWorkspace | null>(null);
   const blocker = useBlocker(hasUnsavedRecipe.bind(null, workspace));
+  const language = useLanguage();
   return (
     <>
-      <RecipesWorkspace ref={workspace} {...props} />
+      <RecipesWorkspace ref={workspace} {...props} language={language} />
       {blocker.state === "blocked" && (
-        <DraftLeaveDialog blocker={blocker} draftName="recipe" />
+        <DraftLeaveDialog
+          blocker={blocker}
+          title={RECIPES_MESSAGES[language].leaveRecipe}
+        />
       )}
     </>
   );

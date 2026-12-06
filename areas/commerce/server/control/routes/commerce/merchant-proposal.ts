@@ -50,7 +50,7 @@ import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worke
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-import { commerceActionMutationDigest } from "../../../action-model";
+import { controlMutationDigest } from "@kiji-kinetics/control/worker/organisation-mutation";
 import { commerceActionRecord } from "../../../actions";
 import { commerceActionLedgerError } from "./support";
 
@@ -81,7 +81,7 @@ export type MerchantProposalAuthority =
 export async function merchantProposalIdentity(
   boundary: UnversionedControlMutationBoundary,
 ): Promise<Readonly<{ caseId: CaseId; proposalId: string }> | null> {
-  const digest = await commerceActionMutationDigest(boundary);
+  const digest = await controlMutationDigest(boundary);
   const caseId = parseCaseId(`case_merchant_action_${digest}`);
   return caseId.ok
     ? { caseId: caseId.value, proposalId: `proposal_merchant_action_${digest}` }

@@ -13,6 +13,7 @@ import type {
   MenuBoardLayout,
   MenuBoardStart,
 } from "@kiji-kinetics/menu-board-crdt";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   ControlSessionId,
@@ -54,6 +55,12 @@ export type MenuBoardCommand =
       userId: UserId;
     }>
   | Readonly<{ kind: "assign_screen"; screenId: string; boardId: string }>
+  // Plan 103 D8: the screen's one or two languages; empty for the source.
+  | Readonly<{
+      kind: "set_screen_languages";
+      screenId: string;
+      languages: readonly MenuLanguage[];
+    }>
   | Readonly<{ kind: "remove_screen"; screenId: string }>
   | Readonly<{ kind: "screen_feed"; screenId: string; secret: string }>
   | Readonly<{ kind: "published_media"; mediaId: string }>
@@ -113,7 +120,11 @@ export type MenuBoardCommentsResult = Result<
 >;
 
 type MenuScreenFeedRead = Readonly<{
-  screen: Readonly<{ screenId: string; name: string }>;
+  screen: Readonly<{
+    screenId: string;
+    name: string;
+    languages: readonly MenuLanguage[];
+  }>;
   release: MenuBoardRelease | null;
 }>;
 
@@ -151,6 +162,10 @@ export type MenuBoardCommandResults = Readonly<{
     Readonly<{ code: "menu_board_missing" | "menu_screen_missing" }>
   >;
   remove_screen: Result<
+    Readonly<{ screenId: string }>,
+    Readonly<{ code: "menu_screen_missing" }>
+  >;
+  set_screen_languages: Result<
     Readonly<{ screenId: string }>,
     Readonly<{ code: "menu_screen_missing" }>
   >;
@@ -193,6 +208,8 @@ export type MenuBoardEditError = Readonly<{
     | MenuBoardCommentError["code"]
     | "menu_board_version_missing"
     | "menu_board_version_invalid"
+    /** Plan 103: the language is not one of the menu's translation languages. */
+    | "menu_board_language_missing"
     | "organisation_placement_conflict"
     | "access_revoked"
     | "room_full"

@@ -90,8 +90,21 @@ export type {
   ManagePreparationTicketCommand,
   PublishMenuCommand,
   MarkSoldOutCommand,
+  RecordSellOutAskCommand,
   CommerceSoldOutMarksV1,
+  CommerceShopHoursV1,
+  SetCommerceShopHoursV1,
+  CommerceShopHoursChangeV1,
 } from "./food-service.ts";
+// The opening hours that a buyer catalog carries, and the clock that reads
+// them (Plan 102): the order page shows them as the engine applies them.
+export {
+  addShopDays,
+  shopMinuteText,
+  shopOpenState,
+  type ShopHours,
+  type ShopMoment,
+} from "@kiji-kinetics/contract-schema/shop-hours";
 export {
   CommerceEntityPlaneClient,
   parseEntityRef,
@@ -206,6 +219,7 @@ export {
   parseShipmentEntityId,
   parsePublishMenuCommand,
   parseMarkSoldOutCommand,
+  parseRecordSellOutAskCommand,
 } from "./food-service.ts";
 export {
   parseAttachFulfillmentTrackingCommand,
@@ -275,6 +289,8 @@ export {
   type CommerceFirstPartyShipmentV1,
   type CommerceResourcesV1,
   type CommerceMerchantSnapshotV1,
+  type CommerceMerchantRevisionV1,
+  type CommerceMerchantCatalogV1,
   type CommerceStockSnapshot,
   type CommerceMenuV1,
   type CommerceModifierGroupRevisionV1,
@@ -440,6 +456,10 @@ export {
   parsePlaceBuyerStoredValueCheckoutCommand,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "./storefront-client.ts";
+export type {
+  CommercePickupAheadPolicyV1,
+  CommercePickupTimesV1,
+} from "./storefront-settings.ts";
 export {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,
   isCommerceInternationalShippingCountry,
@@ -693,6 +713,20 @@ export {
   type CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
 export {
+  type CommerceDemandChannel,
+  type CommerceSkuDemandArrivalV1,
+  type CommerceSkuDemandBucketMinutes,
+  type CommerceSkuDemandBucketV1,
+  type CommerceSkuDemandTimelineV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sku-demand-timeline";
+export {
+  type CommerceOrderCurveV1,
+  type CommerceProductCurveV1,
+  type CommerceSellOutDayV1,
+  type CommerceSellOutPeriodV1,
+  type CommerceSellOutReportV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-sell-outs";
+export {
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,
@@ -711,3 +745,5 @@ export {
   patisserieRecipeId,
   type PatisserieItem,
 } from "./patisserie-menu.ts";
+
+export { buyerMenuLanguages, localizeBuyerMenu } from "./menu-language.ts";

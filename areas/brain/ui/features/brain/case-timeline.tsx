@@ -25,7 +25,74 @@ import {
   type TimeLanesStep,
   type TimeLanesTone,
 } from "@kiji-kinetics/ui/time-lanes";
-import { originLabel } from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
+import {
+  EXECUTION_MESSAGES,
+  originLabel,
+} from "@kiji-kinetics/area-brain-contract/ui/features/brain/execution-model";
+import { TIMELINE_MESSAGES } from "@kiji-kinetics/area-brain-contract/ui/features/brain/timeline-messages";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+
+const MESSAGES = defineMessages({
+  en: {
+    loading: "Loading the Cases",
+    truncated: (period: string) =>
+      `There are more Cases ${period} than one view shows. The newest are shown.`,
+    noCases: (period: string) => `No Cases ${period}`,
+    noCasesDetail:
+      "A Case appears here at the time it was filed, when you may read it.",
+    label: "Cases on a timeline",
+    /** The words around the bold count of the summary. */
+    countBefore: "",
+    countAfter: (count: number): string => (count === 1 ? " Case" : " Cases"),
+    settled: "Settled",
+    agent: "Agent",
+    specialist: "Specialist agent",
+    from: (time: string) => `from ${time}`,
+    untitled: (origin: string) => `${origin} Case`,
+    withheld: (count: number) =>
+      count === 1
+        ? "1 record of this Case is not shown to you."
+        : `${String(count)} records of this Case are not shown to you.`,
+    onSchedule: "Started on a schedule",
+    throughApi: "Started through the API",
+    arrivedFrom: (origin: string) => `Arrived from ${origin}`,
+    holderStarted: (holder: string) => `${holder} started`,
+    used: (context: string) => `Used ${context}`,
+    waited: (time: string) => `Waited ${time} for a person`,
+    memories: (count: number) =>
+      count === 1 ? "1 memory" : `${String(count)} memories`,
+    reads: (count: number) =>
+      count === 1 ? "1 read" : `${String(count)} reads`,
+    receipt: "Receipt recorded",
+  },
+  ja: {
+    loading: "ケースを読み込んでいます",
+    truncated: (period) =>
+      `${period}のケースは、1つの表示に収まる数より多くあります。新しいものを表示しています。`,
+    noCases: (period) => `${period}のケースはありません`,
+    noCasesDetail:
+      "ケースは、登録された時刻の位置に表示されます（読める場合）。",
+    label: "タイムライン上のケース",
+    countBefore: "ケース",
+    countAfter: () => "件",
+    settled: "完了",
+    agent: "エージェント",
+    specialist: "専門エージェント",
+    from: (time) => `${time}から`,
+    untitled: (origin) => `${origin}のケース`,
+    withheld: (count) => `このケースの記録${String(count)}件は表示されません。`,
+    onSchedule: "スケジュールで開始",
+    throughApi: "API から開始",
+    arrivedFrom: (origin) => `${origin}から届きました`,
+    holderStarted: (holder) => `${holder}が開始`,
+    used: (context) => `${context}を使用`,
+    waited: (time) => `スタッフの対応を${time}待ちました`,
+    memories: (count) => `メモリー${String(count)}件`,
+    reads: (count) => `読み取り${String(count)}件`,
+    receipt: "受領を記録",
+  },
+});
 
 export type ActivityTimeline =
   | Readonly<{ kind: "loading" }>
@@ -45,6 +112,9 @@ export function CaseTimeline(props: {
   readonly onReload: () => void;
   readonly onOpenCase: (caseId: string) => void;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const shared = TIMELINE_MESSAGES[language];
   const { timeline, control } = props;
   const { period } = control;
   const now = nowIn(period, props.now);
@@ -56,7 +126,7 @@ export function CaseTimeline(props: {
       now={now}
       status={
         timeline.kind === "loading"
-          ? { kind: "loading", label: "Loading the Cases" }
+          ? { kind: "loading", label: messages.loading }
           : timeline.kind === "failed"
             ? {
                 kind: "failed",
@@ -75,34 +145,37 @@ export function CaseTimeline(props: {
       notes={
         timeline.kind === "ready" && timeline.timeline.truncated ? (
           <TimeLanesNote>
-            There are more Cases {periodWords(period)} than one view shows. The
-            newest are shown.
+            {messages.truncated(periodWords(period))}
           </TimeLanesNote>
         ) : null
       }
       empty={
         timeline.kind === "ready" && timeline.timeline.cases.length === 0
           ? {
-              title: `No Cases ${periodWords(period)}`,
-              detail:
-                "A Case appears here at the time it was filed, when you may read it.",
+              title: messages.noCases(periodWords(period)),
+              detail: messages.noCasesDetail,
             }
           : null
       }
     >
       {timeline.kind === "ready" ? (
         <TimeLanes
-          label="Cases on a timeline"
-          sections={SECTIONS}
+          label={messages.label}
+          sections={sections(language)}
           items={timeline.timeline.cases.map((event) =>
-            caseItem(event, now, bounds, () => props.onOpenCase(event.caseId)),
+            caseItem(event, now, bounds, language, () =>
+              props.onOpenCase(event.caseId),
+            ),
           )}
           bounds={bounds}
           now={now}
           range={range}
           onRange={setRange}
           legend={<OwnerKey />}
-          linkWords={{ parent: "Side Case of", child: "Started" }}
+          linkWords={{
+            parent: shared.sideCaseOf,
+            child: shared.started,
+          }}
         />
       ) : null}
     </TimeLanesFrame>
@@ -116,9 +189,12 @@ export function CaseTimeline(props: {
 function TimelineSummary(props: {
   readonly cases: readonly CaseTimelineCase[];
 }): React.ReactNode {
+  const messages = MESSAGES[useLanguage()];
   return (
     <span>
-      <b>{props.cases.length}</b> {props.cases.length === 1 ? "Case" : "Cases"}
+      {messages.countBefore}
+      <b>{props.cases.length}</b>
+      {messages.countAfter(props.cases.length)}
     </span>
   );
 }
@@ -126,12 +202,16 @@ function TimelineSummary(props: {
 /* ---------- Cases as timeline items ---------- */
 
 type Section = "waiting" | "failed" | "running" | "settled";
-const SECTIONS: readonly TimeLanesSection[] = [
-  { key: "waiting", name: "Waits for a person", emphasis: true },
-  { key: "failed", name: "Failed", emphasis: false },
-  { key: "running", name: "Running", emphasis: false },
-  { key: "settled", name: "Settled", emphasis: false },
-];
+
+function sections(language: Language): readonly TimeLanesSection[] {
+  const timeline = TIMELINE_MESSAGES[language];
+  return [
+    { key: "waiting", name: timeline.waitsForPerson, emphasis: true },
+    { key: "failed", name: timeline.failed, emphasis: false },
+    { key: "running", name: timeline.running, emphasis: false },
+    { key: "settled", name: MESSAGES[language].settled, emphasis: false },
+  ];
+}
 type Holder = AgentRole | "person";
 
 const HOLDER_TONE: Record<Holder, TimeLanesTone> = {
@@ -141,16 +221,17 @@ const HOLDER_TONE: Record<Holder, TimeLanesTone> = {
 };
 
 function OwnerKey(): React.ReactNode {
+  const language = useLanguage();
   return (
     <TimeLanesKey
       owners={(["coordinator", "specialist", "person"] as const).map(
         (holder) => ({
           tone: HOLDER_TONE[holder],
           letter: holder === "person" ? null : holderInitial(holder),
-          name: holderLabel(holder),
+          name: holderLabel(holder, language),
         }),
       )}
-      link="Side Case of"
+      link={TIMELINE_MESSAGES[language].sideCaseOf}
     />
   );
 }
@@ -159,24 +240,27 @@ function caseItem(
   event: CaseTimelineCase,
   now: number | null,
   bounds: readonly [number, number],
+  language: Language,
   open: () => void,
 ): TimeLanesItem {
+  const messages = MESSAGES[language];
   const section = stateOf(event);
   const holder = holderOf(event);
   const role = event.agent?.role ?? "coordinator";
+  const origin = originLabel(event.origin, language);
   const meta = [
-    originLabel(event.origin),
-    event.agent === null ? null : holderLabel(event.agent.role),
-    `from ${timeIn(bounds, event.startedAt)}`,
+    origin,
+    event.agent === null ? null : holderLabel(event.agent.role, language),
+    messages.from(timeIn(bounds, event.startedAt)),
   ].filter((part) => part !== null);
   return {
     id: event.caseId,
     section,
     start: event.startedAt,
     end: endOf(event, now),
-    title: event.title ?? `${originLabel(event.origin)} Case`,
+    title: event.title ?? messages.untitled(origin),
     untitled: event.title === null,
-    suffix: suffixOf(event, now),
+    suffix: suffixOf(event, now, language),
     suffixTone:
       section === "waiting"
         ? "coral"
@@ -197,14 +281,9 @@ function caseItem(
     muted: section === "settled",
     card: {
       meta: meta.join(" · "),
-      steps: stepsOf(event, now),
-      note:
-        event.withheld === 0
-          ? null
-          : event.withheld === 1
-            ? "1 record of this Case is not shown to you."
-            : `${String(event.withheld)} records of this Case are not shown to you.`,
-      action: { label: "Open Case trace", run: open },
+      steps: stepsOf(event, now, language),
+      note: event.withheld === 0 ? null : messages.withheld(event.withheld),
+      action: { label: TIMELINE_MESSAGES[language].openCaseTrace, run: open },
     },
   };
 }
@@ -242,57 +321,67 @@ function holderOf(event: CaseTimelineCase): Holder {
   return event.agent?.role ?? "coordinator";
 }
 
-function suffixOf(event: CaseTimelineCase, now: number | null): string | null {
+function suffixOf(
+  event: CaseTimelineCase,
+  now: number | null,
+  language: Language,
+): string | null {
+  const timeline = TIMELINE_MESSAGES[language];
   switch (stateOf(event)) {
     case "waiting": {
       const open = event.spans.filter(
         (span) => span.holder === "person" && span.to === null,
       );
       const since = open.at(-1)?.from ?? event.outcome?.at ?? event.startedAt;
-      return now === null ? "Waits" : duration(now - since);
+      return now === null ? timeline.waits : duration(now - since);
     }
     case "running":
       return now === null
-        ? "Running"
+        ? timeline.running
         : duration(now - (event.agent?.at ?? event.startedAt));
     case "failed":
-      return "Failed";
+      return timeline.failed;
     default:
       return null;
   }
 }
 
 /** What the Case's records show, in time order. */
-function stepsOf(event: CaseTimelineCase, now: number | null): TimeLanesStep[] {
+function stepsOf(
+  event: CaseTimelineCase,
+  now: number | null,
+  language: Language,
+): TimeLanesStep[] {
+  const messages = MESSAGES[language];
   const steps: TimeLanesStep[] = [
     {
       at: event.source.at,
       text:
         event.source.trigger === "cue"
-          ? "Started on a schedule"
+          ? messages.onSchedule
           : event.source.trigger === "api"
-            ? "Started through the API"
-            : `Arrived from ${originLabel(event.origin)}`,
+            ? messages.throughApi
+            : messages.arrivedFrom(originLabel(event.origin, language)),
       tone: "info",
     },
   ];
   if (event.agent !== null)
     steps.push({
       at: event.agent.at,
-      text: `${holderLabel(event.agent.role)} started`,
+      text: messages.holderStarted(holderLabel(event.agent.role, language)),
       tone: "info",
     });
   if (event.context !== null)
     steps.push({
       at: event.context.at,
-      text: `Used ${contextLabel(event.context)}`,
+      text: messages.used(contextLabel(event.context, language)),
       tone: "info",
     });
   for (const span of event.spans)
     if (span.holder === "person" && span.to !== null)
       steps.push({
         at: span.from,
-        text: `Waited ${duration(span.to - span.from)} for a person`,
+        text: messages.waited(duration(span.to - span.from)),
         tone: "wait",
       });
   if (event.outcome !== null) {
@@ -301,8 +390,10 @@ function stepsOf(event: CaseTimelineCase, now: number | null): TimeLanesStep[] {
       at: waiting || event.outcome.kind === "running" ? null : event.outcome.at,
       text:
         waiting && now !== null
-          ? `Waits for a person · ${duration(now - event.outcome.at)}`
-          : outcomeLabel(event.outcome.kind),
+          ? TIMELINE_MESSAGES[language].waitsForPersonFor(
+              duration(now - event.outcome.at),
+            )
+          : outcomeLabel(event.outcome.kind, language),
       tone: waiting
         ? "wait"
         : event.outcome.kind === "failed" || event.outcome.kind === "rejected"
@@ -319,16 +410,17 @@ function stepsOf(event: CaseTimelineCase, now: number | null): TimeLanesStep[] {
 
 /* ---------- words ---------- */
 
-function holderLabel(holder: Holder): string {
+function holderLabel(holder: Holder, language: Language): string {
+  const messages = MESSAGES[language];
   switch (holder) {
     case "coordinator":
-      return "Agent";
+      return messages.agent;
     case "specialist":
-      return "Specialist agent";
+      return messages.specialist;
     case "person":
-      return "A person";
+      return TIMELINE_MESSAGES[language].aPerson;
     default:
-      return "Agent";
+      return messages.agent;
   }
 }
 
@@ -338,39 +430,38 @@ function holderInitial(holder: Holder): string {
 
 function contextLabel(
   context: NonNullable<CaseTimelineCase["context"]>,
+  language: Language,
 ): string {
+  const messages = MESSAGES[language];
   const parts: string[] = [];
-  if (context.memories > 0)
-    parts.push(
-      context.memories === 1
-        ? "1 memory"
-        : `${String(context.memories)} memories`,
-    );
-  if (context.reads > 0)
-    parts.push(
-      context.reads === 1 ? "1 read" : `${String(context.reads)} reads`,
-    );
+  if (context.memories > 0) parts.push(messages.memories(context.memories));
+  if (context.reads > 0) parts.push(messages.reads(context.reads));
   return parts.join(" · ");
 }
 
-function outcomeLabel(kind: CaseTimelineOutcomeKind): string {
+function outcomeLabel(
+  kind: CaseTimelineOutcomeKind,
+  language: Language,
+): string {
+  const timeline = TIMELINE_MESSAGES[language];
+  const status = EXECUTION_MESSAGES[language].status;
   switch (kind) {
     case "waiting":
-      return "Waits for a person";
+      return timeline.waitsForPerson;
     case "approved":
-      return "Approved";
+      return status.approved;
     case "rejected":
-      return "Rejected";
+      return status.rejected;
     case "receipt":
-      return "Receipt recorded";
+      return MESSAGES[language].receipt;
     case "delivered":
-      return "Delivered";
+      return status.delivered;
     case "failed":
-      return "Failed";
+      return timeline.failed;
     case "running":
-      return "Running";
+      return timeline.running;
     case "done":
-      return "Done";
+      return timeline.done;
     default:
       return "";
   }

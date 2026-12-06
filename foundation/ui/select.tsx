@@ -24,7 +24,8 @@ import "./select.css";
 //
 // The parts keep the Base UI names and props. Trigger adds the caret, and
 // Popup adds the Portal, Positioner, List and scroll arrows, so that no page
-// places them itself. Pass `items` (value and label pairs) to Root, so that
+// places them itself. `<Select.ItemsPopup items={ITEMS} />` is the Popup of a
+// plain list of the same items. Pass `items` (value and label pairs) to Root, so that
 // Value shows the label of the chosen item, not its value. Browser journeys
 // find a trigger by its role and name or by
 // `.pantry-select-trigger[data-name="…"]` (the Root's name), read its value in
@@ -194,6 +195,24 @@ function Item({
   );
 }
 
+/**
+ * The popup of a plain list: one item for each value and label pair, the
+ * same pairs that Root takes as `items`.
+ */
+function ItemsPopup(props: Readonly<{
+  items: readonly Readonly<{ value: string; label: React.ReactNode }>[];
+}>): React.ReactNode {
+  return (
+    <Popup>
+      {props.items.map((item) => (
+        <Item key={item.value} value={item.value}>
+          {item.label}
+        </Item>
+      ))}
+    </Popup>
+  );
+}
+
 function Group({ className, ...props }: BaseSelect.Group.Props): React.ReactNode {
   return (
     <BaseSelect.Group
@@ -232,6 +251,7 @@ export const Select = {
   Trigger,
   Value,
   Popup,
+  ItemsPopup,
   Item,
   Group,
   GroupLabel,

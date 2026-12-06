@@ -19,6 +19,7 @@ import {
   workspacePagePath,
 } from "@kiji-kinetics/ui/route";
 import { logoPath } from "@kiji-kinetics/control/portal/control-paths";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type {
   OrganisationChoice,
   WorkspaceChoice,
@@ -121,13 +122,6 @@ export function toOrganisationChoice(
   return {
     organisationHandle: membership.organisationHandle,
     name: organisation.organisation.name,
-    tile: {
-      seed: membership.organisationId,
-      logoUrl:
-        membership.organisationLogo === null
-          ? null
-          : logoPath(membership.organisationId, null, membership.organisationLogo),
-    },
     workspaces: membership.workspaces.map(
       toWorkspaceChoice.bind(null, membership),
     ),
@@ -661,7 +655,10 @@ export function offerPriceAllowanceInteraction(
   const csrf = readCookie("pantry_csrf");
   return {
     canConfigure,
-    transport: csrf === null ? undefined : offerPriceAllowanceTransport(csrf),
+    transport:
+      csrf === null
+        ? undefined
+        : offerPriceAllowanceTransport(csrf, portalLanguage),
   };
 }
 

@@ -35,11 +35,12 @@ import {
 } from "../../commerce-authority/inventory-planning.ts";
 import type { CommerceDatabase } from "../../database.ts";
 import type { FoodServiceMenus } from "../built-in-ports.ts";
-import { menuScheduleIsOpen } from "./menu-schedule.ts";
+import { menuScheduleIsOpen, menuScheduleNextStart } from "./menu-schedule.ts";
 import {
   variantIsMarkedSoldOut,
   variantsMarkedSoldOut,
 } from "./sold-out-marks.ts";
+import { shopHoursOf } from "./shop-hours.ts";
 import { readInventoryPositionForItemLocation } from "../../inventory-persistence.ts";
 
 /** One menu line of a checkout, planned against the menu and its recipe. */
@@ -56,6 +57,8 @@ function selectMenuLine(
     locationId,
     now,
   } = input;
+  // An order for a chosen time is served then, not now.
+  const servedAt = input.servedAt ?? now;
   if (selection.kind !== "menu") return selectionRejected("checkout.menu");
   const menu = foodService.menus.find(
     (candidate) => candidate.menuId === selection.menuId,
@@ -64,7 +67,8 @@ function selectMenuLine(
     menu === undefined ||
     menu.lifecycle.state !== "published" ||
     menu.salesChannelId !== salesChannelId ||
-    !menuVisibleAtLocation(menu, locationId, now)
+    !menuIsAtLocation(menu, locationId) ||
+    !menuServesAt(menu, servedAt)
   )
     return selectionRejected("checkout.menu");
   const entry = menu.entries.find(
@@ -89,7 +93,15 @@ function selectMenuLine(
   if (variant === undefined) return checkoutPlanRejected("checkout.variant");
   if (!variantIsSellable(resources.products, variant))
     return checkoutPlanRejected("checkout.variant");
-  if (variantIsMarkedSoldOut(database, merchantId, locationId, variant.id, now))
+  if (
+    variantIsMarkedSoldOut(
+      database,
+      merchantId,
+      locationId,
+      variant.id,
+      servedAt,
+    )
+  )
     return checkoutPlanRejected("checkout.soldOut");
   const consumptionPlan = resolveCheckoutConsumptionPlan(
     database,
@@ -190,9 +202,11 @@ export const foodServiceMenus: FoodServiceMenus = {
       input.database,
       input.merchantId,
       input.now,
+      input.keepLater,
     ),
   variantSoldOut: variantIsMarkedSoldOut,
   soldOutVariants: variantsMarkedSoldOut,
+  shopHours: shopHoursOf,
 };
 
 function preparationForPlan(
@@ -434,16 +448,41 @@ function buyerMenus(
   database: CommerceDatabase,
   merchantId: string,
   now: string,
+  keepLater: boolean,
 ): readonly CommerceBuyerMenuV1[] {
   const visible: CommerceBuyerMenuV1[] = [];
-  const soldOut = variantsMarkedSoldOut(database, merchantId, locationId, now);
+  const soldOutNow = variantsMarkedSoldOut(
+    database,
+    merchantId,
+    locationId,
+    now,
+  );
   for (const menu of menus) {
     if (
       menu.lifecycle.state !== "published" ||
       menu.salesChannelId !== salesChannelId ||
-      !menuVisibleAtLocation(menu, locationId, now)
+      !menuIsAtLocation(menu, locationId)
     )
       continue;
+    const serving = menuServesAt(menu, now);
+    // A shop that takes orders ahead keeps the menu of its serving hours.
+    if (!serving && !(keepLater && menu.validity.kind === "schedule"))
+      continue;
+    // A menu that serves later shows the marks of its next serving time: a
+    // "sold out today" mark ends at midnight.
+    const nextStart =
+      serving || menu.validity.kind !== "schedule"
+        ? undefined
+        : menuScheduleNextStart(menu.validity, Date.parse(now));
+    const soldOut =
+      nextStart === undefined
+        ? soldOutNow
+        : variantsMarkedSoldOut(
+            database,
+            merchantId,
+            locationId,
+            new Date(nextStart).toISOString(),
+          );
     const entries: CommerceBuyerMenuEntryV1[] = [];
     for (const entry of menu.entries) {
       if (entry.lifecycle !== "active") continue;
@@ -480,7 +519,13 @@ function buyerMenus(
             modifierOptionId: option.modifierOptionId,
             name: option.name,
             priceDelta: option.priceDelta,
+            ...(option.translations === undefined
+              ? {}
+              : { translations: option.translations }),
           })),
+          ...(group.translations === undefined
+            ? {}
+            : { translations: group.translations }),
         });
       }
       if (!groupsValid) continue;
@@ -524,6 +569,13 @@ function buyerMenus(
         consumptionPlanId: plan.consumptionPlanId,
         consumptionPlanRevision: plan.revision,
         modifierGroups: groups,
+        ...(entry.name === undefined ? {} : { name: entry.name }),
+        ...(entry.description === undefined
+          ? {}
+          : { description: entry.description }),
+        ...(entry.translations === undefined
+          ? {}
+          : { translations: entry.translations }),
       });
     }
     if (entries.length === 0) continue;
@@ -531,29 +583,81 @@ function buyerMenus(
       menuId: menu.menuId,
       revision: menu.revision,
       name: menu.name,
+      serving: serving ? "now" : "later",
       sections: menu.sections.map((section) => ({
         sectionId: section.sectionId,
         name: section.name,
         position: section.position,
+        ...(section.translations === undefined
+          ? {}
+          : { translations: section.translations }),
       })),
       entries,
+      // Plan 103: every language in one catalog, so one cached catalog
+      // serves each buyer; the order page chooses the language.
+      ...(menu.sourceLanguage === undefined
+        ? {}
+        : {
+            sourceLanguage: menu.sourceLanguage,
+            languages: menu.languages ?? [],
+            translations: menu.translations ?? [],
+          }),
     });
   }
   return visible;
 }
 
-function menuVisibleAtLocation(
-  menu: Menu,
-  locationId: string,
-  now: string,
+/**
+ * True when a menu that serves now at the location offers the variant and
+ * can sell it (Plan 106): a customer who asks for it then has no reason to ask.
+ */
+export function variantOnSaleAt(
+  input: Readonly<{
+    database: CommerceDatabase;
+    merchantId: string;
+    foodService: Parameters<FoodServiceMenus["buyerMenus"]>[0]["foodService"];
+    resources: Parameters<FoodServiceMenus["buyerMenus"]>[0]["resources"];
+    locationId: string;
+    variantId: string;
+    now: string;
+  }>,
 ): boolean {
-  if (menu.scope.kind === "location" && menu.scope.locationId !== locationId)
-    return false;
-  if (
-    menu.scope.kind === "location_group" &&
-    !menu.scope.locationIds.includes(locationId)
-  )
-    return false;
+  const channels = new Set(
+    input.foodService.menus
+      .filter(
+        (menu) =>
+          menu.lifecycle.state === "published" &&
+          menuIsAtLocation(menu, input.locationId),
+      )
+      .map((menu) => menu.salesChannelId),
+  );
+  for (const salesChannelId of channels)
+    for (const menu of foodServiceMenus.buyerMenus({
+      ...input,
+      salesChannelId,
+      keepLater: false,
+    }))
+      if (
+        menu.entries.some(
+          (entry) =>
+            entry.variantId === input.variantId &&
+            entry.availability === "available",
+        )
+      )
+        return true;
+  return false;
+}
+
+export function menuIsAtLocation(menu: Menu, locationId: string): boolean {
+  if (menu.scope.kind === "location")
+    return menu.scope.locationId === locationId;
+  return (
+    menu.scope.kind !== "location_group" ||
+    menu.scope.locationIds.includes(locationId)
+  );
+}
+
+function menuServesAt(menu: Menu, now: string): boolean {
   if (menu.validity.kind === "window") {
     const nowMilliseconds = Date.parse(now);
     return (

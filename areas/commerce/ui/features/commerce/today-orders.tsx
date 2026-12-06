@@ -13,11 +13,13 @@ import {
   useLatestRead,
   type WorkListContent,
 } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import {
   commerceEntityAttributeValue,
   findEntityAttribute,
 } from "./entity-plane/entity-attribute-columns";
 import { commerceEntityName } from "./entity-plane/entity-plane-shared";
+import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 
 /**
  * The Pack row of the To do list of Today: the customer orders that are not
@@ -55,11 +57,17 @@ export function TodayOrders(
     everyMs: REFRESH_MS,
     pauseWhenHidden: true,
   });
+  const messages = useMessages(TODAY_MESSAGES);
   return (
     <WorkRows
-      kind="Pack"
-      name="Open orders"
-      content={ordersContent(loaded, props.ordersHref, props.orderHref)}
+      kind={messages.orders.kind}
+      name={messages.orders.name}
+      content={ordersContent(
+        loaded,
+        props.ordersHref,
+        props.orderHref,
+        messages,
+      )}
     />
   );
 }
@@ -68,6 +76,7 @@ function ordersContent(
   loaded: ReturnType<typeof useLatestRead<CommerceGraphQueryResult>>["read"],
   ordersHref: string,
   orderHref: (orderId: string) => string,
+  messages: TodayText,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
@@ -82,19 +91,16 @@ function ordersContent(
     rows: [
       {
         id: "orders",
-        title:
-          orders.length === 1 && !more
-            ? "1 order to pack"
-            : `${more ? "More than " : ""}${orders.length} orders to pack`,
+        title: messages.orders.toPack(orders.length, more),
         note:
           orders.length === 1 && !more
-            ? orderNote(oldest, name)
-            : `The oldest is ${name}${placed === null ? "" : `, from ${placed}`}`,
+            ? orderNote(oldest, name, messages)
+            : messages.orders.oldest(name, placed),
         amount: null,
         quiet: false,
         action: {
           kind: "open",
-          label: "Open",
+          label: messages.open,
           to:
             orders.length === 1 && !more
               ? orderHref(String(oldest.reference.entityId))
@@ -119,11 +125,15 @@ function placedTime(entity: CommerceEntity): number {
 }
 
 /** The name, the total and the time of the one open order. */
-function orderNote(entity: CommerceEntity, name: string): string {
+function orderNote(
+  entity: CommerceEntity,
+  name: string,
+  messages: TodayText,
+): string {
   const facts = [name];
   for (const attributeId of ["total", "placed_at"]) {
     const value = commerceEntityAttributeValue(attributeId, entity);
     if (value !== null) facts.push(value);
   }
-  return facts.join(", ");
+  return messages.list(facts);
 }

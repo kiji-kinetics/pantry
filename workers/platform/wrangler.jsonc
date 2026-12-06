@@ -63,6 +63,11 @@
       "type": "durable-object",
       "storage": "sqlite",
     },
+    // Plan 106 D11: the deadline card of the bake plan, one per Organisation.
+    "BakePlanActor": {
+      "type": "durable-object",
+      "storage": "sqlite",
+    },
     "WorkspaceExecutorContainer": {
       "type": "durable-object",
       "storage": "sqlite",
@@ -178,6 +183,10 @@
           {
             "name": "BAKE_RUN",
             "class_name": "BakeRunActor",
+          },
+          {
+            "name": "BAKE_PLAN",
+            "class_name": "BakePlanActor",
           },
           {
             "name": "WORKSPACE_EXECUTOR",
@@ -430,6 +439,10 @@
           {
             "name": "BAKE_RUN",
             "class_name": "BakeRunActor",
+          },
+          {
+            "name": "BAKE_PLAN",
+            "class_name": "BakePlanActor",
           },
           {
             "name": "WORKSPACE_EXECUTOR",

@@ -10,13 +10,17 @@ export type {
   ProductSalesReport,
 } from "@kiji-kinetics/commerce-client";
 import type { CommerceDatabase } from "../database.ts";
+import { scanNewestFirst } from "./newest-first-scan.ts";
+import { ORDER_PLACED_AT_SQL } from "./order-times.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type ReportedSales = Variant<ProductSalesReport, "reported">;
 type SalesGroup = ReportedSales["groups"][number];
 type UnmatchedLine = ReportedSales["unmatchedLines"][number];
 
-const MAX_ORDERS = 1_000;
+/** The orders that one read looks at, the most recent first. */
+const SCAN_LIMIT = 20_000;
+const ACCEPTANCE_MARGIN_MS = 24 * 60 * 60_000;
 
 export function parseProductSalesWindow(
   start: string | null,
@@ -56,13 +60,36 @@ function readSnapshotReport(
     .get<{ organisationId: string; merchantRevision: number }>(merchantId);
   if (merchant === undefined) return undefined;
   const context = { ...merchant, merchantId, window };
-  const rows = database
-    .prepare(
-      "SELECT order_snapshot_json AS snapshot FROM commerce_order WHERE merchant_id = ? ORDER BY resource_id LIMIT ?",
-    )
-    .all<{ snapshot: string }>(merchantId, MAX_ORDERS + 1);
-  if (rows.length > MAX_ORDERS)
+  // An order counts when its checkout was accepted in the window. It was
+  // placed at most a day before that, so the scan starts a day early.
+  const scan = scanNewestFirst<
+    Readonly<{ orderId: string; snapshot: string; placedAt: string }>
+  >(
+    database,
+    {
+      table: "commerce_order",
+      alias: "o",
+      columns: `o.resource_id AS orderId, o.order_snapshot_json AS snapshot,
+        ${ORDER_PLACED_AT_SQL} AS placedAt`,
+      merchantId,
+    },
+    {
+      start: Date.parse(window.start) - ACCEPTANCE_MARGIN_MS,
+      end: Date.parse(window.end),
+    },
+    (row) => Date.parse(row.placedAt),
+    SCAN_LIMIT,
+  );
+  if (scan.truncated)
     return { ...context, kind: "unavailable", reason: "population_limit" };
+  // The report keeps the order of the order ids, as before the scan.
+  const rows = [...scan.rows].sort((first, second) =>
+    first.orderId < second.orderId
+      ? -1
+      : first.orderId > second.orderId
+        ? 1
+        : 0,
+  );
   const groups = new Map<string, SalesGroup>();
   const unmatchedLines: UnmatchedLine[] = [];
   const ordersWithAdjustments: string[] = [];

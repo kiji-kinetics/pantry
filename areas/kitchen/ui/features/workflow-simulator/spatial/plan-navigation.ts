@@ -1,4 +1,5 @@
 import { icon, type IconName } from "./icons";
+import { floorPlanText } from "./floor-plan-messages";
 import {
   fitView,
   metres,
@@ -71,16 +72,21 @@ export class PlanNavigation {
   readonly element = document.createElement("div");
   private readonly scale = document.createElement("div");
   private readonly stack = document.createElement("div");
-  private readonly zoomInButton = navButton("plus", "Zoom in", "Zoom in (+)");
+  private readonly text = floorPlanText();
+  private readonly zoomInButton = navButton(
+    "plus",
+    this.text.zoomIn,
+    this.text.zoomInTitle,
+  );
   private readonly fitRoomButton = navButton(
     "maximize",
-    "Fit room",
-    "Show the whole room (0)",
+    this.text.fitRoom,
+    this.text.fitRoomTitle,
   );
   private readonly fitSelectionButton = navButton(
     "focus",
-    "Fit selection",
-    "Zoom to the selection (F)",
+    this.text.fitSelection,
+    this.text.fitSelectionTitle,
   );
   /** Null follows the framed equipment, or else the fitted room. */
   private view: PlanView | null = null;
@@ -96,13 +102,17 @@ export class PlanNavigation {
   ) {
     this.element.className = "spatial-plan-nav";
     this.element.setAttribute("role", "group");
-    this.element.setAttribute("aria-label", "Floor plan view");
+    this.element.setAttribute("aria-label", this.text.navigation);
     this.scale.className = "spatial-plan-scale";
     this.zoomInButton.addEventListener(
       "click",
       this.zoomBy.bind(this, zoomStep),
     );
-    const zoomOut = navButton("minus", "Zoom out", "Zoom out (−)");
+    const zoomOut = navButton(
+      "minus",
+      this.text.zoomOut,
+      this.text.zoomOutTitle,
+    );
     zoomOut.addEventListener("click", this.zoomBy.bind(this, 1 / zoomStep));
     const zoom = document.createElement("div");
     zoom.className = "spatial-plan-zoom";
@@ -122,10 +132,7 @@ export class PlanNavigation {
     this.stack.className = "spatial-plan-stack";
     this.stack.append(this.fitRoomButton, this.fitSelectionButton, zoom);
     this.element.append(this.scale, this.stack);
-    map.setAttribute(
-      "aria-description",
-      "Drag to pan. Scroll or pinch to zoom. Plus and minus zoom, arrow keys pan, 0 fits the room and F fits the selection.",
-    );
+    map.setAttribute("aria-description", this.text.mapHelp);
     map.addEventListener("pointerdown", this.pointerDown.bind(this));
     map.addEventListener("pointermove", this.pointerMove.bind(this));
     map.addEventListener("pointerup", this.pointerUp.bind(this));

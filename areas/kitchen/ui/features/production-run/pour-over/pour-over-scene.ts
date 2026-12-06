@@ -3,9 +3,8 @@ import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { isRecord } from "@kiji-kinetics/std";
 import { ROBOTS } from "@kiji-kinetics/bakery-model/bakery-robots";
 import type { PersistentPourOverCell } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
+import { loadRobotVisual } from "../../scene/robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import {
   enableSceneShadows as enableShadows,
   studioLights,
@@ -641,10 +640,29 @@ function buildTaperingStreamGeometry(
  * The accepted state of the station: arm, kettle, vessels, scale, water and
  * stream. It only draws recorded samples; it runs no controller.
  */
-export class PourOverScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
+
+const PLAYBACK: StationPlayback<PourOverSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+  // The end of the run, a step back or a long gap shows the last sample at once.
+  jumps: (shown, samples) => {
+    const last = samples.at(-1)!;
+    return (
+      last.outcome !== null ||
+      last.step <= shown.step ||
+      last.step - shown.step > 1200
+    );
+  },
+};
+
+type PourOverParts = Readonly<{ robot: THREE.Group }>;
+
+export class PourOverScene extends StationScene<
+  PourOverSample,
+  PourOverCameraPreset,
+  PourOverParts
+> {
+  private readonly camera: THREE.PerspectiveCamera;
   /** Only this root converts Z-up physics into Three.js Y-up. */
   private readonly root = new THREE.Group();
   private readonly robot = new THREE.Group();
@@ -777,30 +795,28 @@ export class PourOverScene {
   private pivots: Readonly<{ object: THREE.Object3D; axis: THREE.Vector3 }>[] =
     [];
   private readonly orbit: OrbitControls;
-  private readonly abort = new AbortController();
-  private batchSamples: readonly PourOverSample[] = [];
-  private displayedFrame: PourOverSample | null = null;
-  private transitionStartedAt = 0;
   private streamKey = "";
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
 
   constructor(
     view: HTMLElement,
     private readonly setup: PourOverSetup,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      look: {
-        exposure: 0.88,
-        background: 0xded9d0,
-        environmentIntensity: 0.42,
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 50);
+    super(
+      {
+        view,
+        camera,
+        look: {
+          exposure: 0.88,
+          background: 0xded9d0,
+          environmentIntensity: 0.42,
+        },
+        pointer: "pan",
+        size: { minHeight: 560 },
       },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
+    this.camera = camera;
     this.orbit = this.host.orbit;
 
     const [hemi, keyLight, rimLight] = studioLights({
@@ -816,17 +832,23 @@ export class PourOverScene {
 
     this.scaleDisplayCanvas.width = 256;
     this.scaleDisplayCanvas.height = 64;
-    this.scaleDisplayTexture = new THREE.CanvasTexture(this.scaleDisplayCanvas);
+    this.scaleDisplayTexture = this.texture(
+      new THREE.CanvasTexture(this.scaleDisplayCanvas),
+    );
     this.scaleDisplayTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.kettleBaseCanvas.width = 128;
     this.kettleBaseCanvas.height = 128;
-    this.kettleBaseTexture = new THREE.CanvasTexture(this.kettleBaseCanvas);
+    this.kettleBaseTexture = this.texture(
+      new THREE.CanvasTexture(this.kettleBaseCanvas),
+    );
     this.kettleBaseTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.bedSurfaceCanvas.width = 256;
     this.bedSurfaceCanvas.height = 256;
-    this.bedSurfaceTexture = new THREE.CanvasTexture(this.bedSurfaceCanvas);
+    this.bedSurfaceTexture = this.texture(
+      new THREE.CanvasTexture(this.bedSurfaceCanvas),
+    );
     this.bedSurfaceTexture.colorSpace = THREE.SRGBColorSpace;
     this.resetBedSurfaceCanvas();
     this.bloomCremaDiscMaterial = new THREE.MeshStandardMaterial({
@@ -2096,22 +2118,18 @@ export class PourOverScene {
     enableShadows(kettle);
   }
 
-  async load(): Promise<void> {
-    const visual = await loadRobotVisual("fairino-fr10", this.abort.signal);
-    if (this.lifecycle === "disposed") {
-      visual.traverse(disposePhysicsObject);
-      return;
-    }
+  protected async loadParts(signal: AbortSignal): Promise<PourOverParts> {
+    return { robot: await loadRobotVisual("fairino-fr10", signal) };
+  }
+
+  protected attach(parts: PourOverParts): void {
+    const visual = parts.robot;
     const pivots = fr10Pivots(visual);
     enableShadows(visual);
     // The GLB already uses Y-up, so undo that conversion inside the physics root.
     visual.rotation.x = Math.PI / 2;
     this.robot.add(visual);
     this.pivots = pivots;
-    this.lifecycle = "ready";
-    const latest = this.batchSamples.at(-1) ?? this.displayedFrame;
-    if (latest !== null && latest !== undefined) this.applySample(latest);
-    this.host.requestFrame();
   }
 
   setCameraPreset(preset: PourOverCameraPreset): void {
@@ -2246,34 +2264,7 @@ export class PourOverScene {
     this.bedSurfaceTexture.needsUpdate = true;
   }
 
-  setFrame(sample: PourOverSample): void {
-    this.setSamples([sample]);
-  }
-
-  /** Plays through every recorded 20 ms sample in the batch at 60 FPS. */
-  setSamples(samples: readonly PourOverSample[]): void {
-    const latest = samples.at(-1);
-    if (latest === undefined) return;
-    if (
-      this.displayedFrame === null ||
-      latest.outcome !== null ||
-      latest.step <= this.displayedFrame.step ||
-      latest.step - this.displayedFrame.step > 1200
-    ) {
-      this.batchSamples = [latest];
-      this.displayedFrame = latest;
-      this.transitionStartedAt = performance.now();
-      this.applySample(latest);
-      this.host.requestFrame();
-      return;
-    }
-    this.batchSamples = [this.displayedFrame, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: PourOverSample): void {
-    this.displayedFrame = sample;
+  protected show(sample: PourOverSample): void {
     this.updateScaleDisplay(sample);
     this.updateKettleBaseDisplay(sample.water.kettleC);
     this.updateBedSurface(sample);
@@ -2438,26 +2429,9 @@ export class PourOverScene {
     this.stream.visible = true;
   }
 
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      const alpha = Math.min(
-        1,
-        (now - this.transitionStartedAt) / INTERPOLATION_MS,
-      );
-      const scaled = alpha * (this.batchSamples.length - 1);
-      const index = Math.min(this.batchSamples.length - 2, Math.floor(scaled));
-      const first = this.batchSamples[index];
-      const next = this.batchSamples[index + 1];
-      if (first !== undefined && next !== undefined) {
-        this.applySample(interpolateSample(first, next, scaled - index));
-      }
-      if (alpha >= 1) {
-        const last = this.batchSamples.at(-1);
-        this.batchSamples = last === undefined ? [] : [last];
-      }
-    }
-    const sample = this.displayedFrame;
+  /** Moves the effects that run on time: steam, drops, ripples and bubbles. */
+  protected animate(now: number): void {
+    const sample = this.shown;
     if (sample !== null) {
       // Animate expanding concentric ripples around the stream impact point.
       if (this.landingRipple.visible) {
@@ -2515,15 +2489,5 @@ export class PourOverScene {
         wisp.material.opacity = Math.sin(cycle * Math.PI) * 0.16;
       }
     }
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.abort.abort();
-    this.scaleDisplayTexture.dispose();
-    this.kettleBaseTexture.dispose();
-    this.bedSurfaceTexture.dispose();
-    this.host.dispose();
   }
 }

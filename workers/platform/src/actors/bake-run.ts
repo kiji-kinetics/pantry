@@ -4,6 +4,7 @@ import type { BakeRunRecord } from "@kiji-kinetics/kitchen-control-api";
 
 import type { CobotRunRpc } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { BakePlanActor } from "./bake-plan";
 import {
   parseOrganisationId,
   type OrganisationId,
@@ -186,8 +187,11 @@ export class BakeRunActor
   }
 }
 
+// The namespaces of the Kitchen's bake Actors: the run watcher here and the
+// deadline card of the bake plan (`bake-plan.ts`, Plan 106 D11).
 declare module "@kiji-kinetics/kernel/env" {
   interface Env {
     BAKE_RUN?: DurableObjectNamespace<BakeRunActor>;
+    BAKE_PLAN?: DurableObjectNamespace<BakePlanActor>;
   }
 }

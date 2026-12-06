@@ -97,6 +97,7 @@ import {
   validationStage,
 } from "./checkout-pipeline.ts";
 import { pluginActive } from "../plugins/plugin-state.ts";
+import { chosenPickupVerdict } from "../pickup-ahead.ts";
 import { MERCHANT_TAX_AUTHORITY_REFERENCE } from "../checkout-charge-provider.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
@@ -1349,6 +1350,8 @@ export function planPickupCheckout(
       !pluginActive(database, command.merchantId, "markets"))
   )
     return checkoutPlanRejected("checkout.market");
+  // The buyer's own pickup time; the menu of each line must serve then.
+  const chosen = "pickupAt" in command ? command.pickupAt : undefined;
   let currency: string | undefined;
   let shopCurrency: string | undefined;
   let shopSubtotal = 0;
@@ -1364,6 +1367,7 @@ export function planPickupCheckout(
       allocationLocationId,
       command.requestedAt,
       menus,
+      chosen,
     );
     if (selection.kind === "rejected") return selection;
     const { variant, offer, source, requirements, consumeOn } =
@@ -1546,7 +1550,6 @@ export function planPickupCheckout(
     return checkoutPlanRejected("checkout.policy");
   }
   // A chosen pickup time is at least the lead time and at most 60 days ahead.
-  const chosen = "pickupAt" in command ? command.pickupAt : undefined;
   if (
     chosen !== undefined &&
     (Date.parse(chosen) < Date.parse(earliest) ||
@@ -1554,6 +1557,20 @@ export function planPickupCheckout(
         Date.parse(command.requestedAt) + PICKUP_AHEAD_LIMIT_MS)
   )
     return checkoutPlanRejected("checkout.pickupAt");
+  // A shop that takes orders ahead has its own rule for the time (Plan 104).
+  const verdict =
+    chosen === undefined
+      ? "unruled"
+      : chosenPickupVerdict(
+          database,
+          command.merchantId,
+          { ...storefront, fulfillment: storefront.fulfillment },
+          foodService.menus,
+          chosen,
+          command.requestedAt,
+        );
+  if (verdict === "checkout.pickupAt" || verdict === "checkout.pickupFull")
+    return checkoutPlanRejected(verdict);
   const proposedReadyAt =
     chosen === undefined
       ? earliest
@@ -1761,6 +1778,8 @@ export function resolveCheckoutSelection(
   locationId: string,
   now: string,
   menus: FoodServiceMenus | undefined,
+  /** The pickup time that the buyer chose; a menu must serve then. */
+  servedAt?: string,
 ): CheckoutSelectionResult {
   if (selection.kind === "catalog") {
     const variant = resources.variants.find(
@@ -1770,7 +1789,13 @@ export function resolveCheckoutSelection(
     if (
       menus !== undefined &&
       pluginActive(database, merchantId, "food_service") &&
-      menus.variantSoldOut(database, merchantId, locationId, variant.id, now)
+      menus.variantSoldOut(
+        database,
+        merchantId,
+        locationId,
+        variant.id,
+        servedAt ?? now,
+      )
     )
       return checkoutPlanRejected("checkout.soldOut");
     const offer = resolveCheckoutOffer(resources, salesChannelId, variant.id);
@@ -1829,6 +1854,7 @@ export function resolveCheckoutSelection(
         salesChannelId,
         locationId,
         now,
+        ...(servedAt === undefined ? {} : { servedAt }),
       });
 }
 

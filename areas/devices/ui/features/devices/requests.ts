@@ -2,11 +2,13 @@ import {
   parseDeviceActivity,
   parseDeviceAlertSetting,
   parseDeviceGatewayStart,
+  parseDeviceHistory,
   parseDeviceList,
   parseDeviceSnapshotList,
   type DeviceActivity,
   type DeviceAlertSetting,
   type DeviceGatewayStart,
+  type DeviceHistory,
   type DeviceList,
   type DeviceSnapshotList,
 } from "@kiji-kinetics/control-api";
@@ -108,6 +110,18 @@ export async function startGateway(
   return start === null
     ? { kind: "refused", error: null }
     : { kind: "started", start };
+}
+
+/** The last 24 hours of each gateway and kitchen device, for the charts. */
+export async function readDeviceHistory(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<DeviceHistory> {
+  const history = parseDeviceHistory(
+    await controlRead(controlPath(organisationId, "devices/history"), signal),
+  );
+  if (history === null) throw new Error("The history answer is not valid.");
+  return history;
 }
 
 export async function readDeviceActivity(

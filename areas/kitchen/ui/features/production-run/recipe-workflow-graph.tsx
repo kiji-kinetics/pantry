@@ -87,6 +87,11 @@ import {
   type DraftConnectionView,
 } from "./workflow-draft-client";
 import "./recipe-workflow-graph.css";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { GRAPH_MESSAGES } from "./recipe-graph-messages";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { RECIPE_MESSAGES } from "./recipe-messages";
+import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   buildPlan,
@@ -368,7 +373,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         load: {
           kind: "failed",
           message:
-            error instanceof Error ? error.message : "The recipe is invalid.",
+            error instanceof Error
+              ? error.message
+              : GRAPH_MESSAGES[portalLanguage()].invalid,
         },
       });
     }
@@ -379,7 +386,10 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): Promise<Variant<DraftCompilation, "ready">> {
     const applied = await compileDraft(document, base);
     if (applied.kind !== "ready")
-      throw new Error(applied.problems[0]?.message ?? "The recipe is invalid.");
+      throw new Error(
+        applied.problems[0]?.message ??
+          GRAPH_MESSAGES[portalLanguage()].invalid,
+      );
     return applied;
   }
   /** Without a workspace the draft lives and ends on this page. */
@@ -388,7 +398,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const applied = await this.compiledBase(source.document, original);
     if (!this.active || this.loaded !== key) return;
     const doc = WorkflowDraftDoc.create(original);
-    if (!doc.ok) throw new Error("This recipe is too large to edit.");
+    if (!doc.ok) throw new Error(GRAPH_MESSAGES[portalLanguage()].tooLarge);
     this.releaseDraft();
     this.doc = doc.value;
     this.setReady(
@@ -555,8 +565,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         this.setState({
           apply: {
             kind: "failed",
-            message:
-              "Another person applied a newer revision. Review this draft, and apply it again.",
+            message: GRAPH_MESSAGES[portalLanguage()].newerRevision,
           },
         });
         await this.readRevision();
@@ -573,7 +582,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           apply: {
             kind: "failed",
             message:
-              error instanceof Error ? error.message : "The apply failed.",
+              error instanceof Error
+                ? error.message
+                : GRAPH_MESSAGES[portalLanguage()].applyFailed,
           },
         });
     }
@@ -598,7 +609,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       const snapshot = draftSeed(document);
       const compilation = await compileDraft(document, snapshot);
       if (compilation.kind !== "ready")
-        throw new Error("This proposal no longer compiles.");
+        throw new Error(GRAPH_MESSAGES[portalLanguage()].noLongerCompiles);
       if (this.active)
         this.setState({
           open: { proposal, snapshot, compilation },
@@ -613,7 +624,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           proposalMessage:
             error instanceof Error
               ? error.message
-              : "The proposal cannot be read.",
+              : GRAPH_MESSAGES[portalLanguage()].proposalUnreadable,
         });
     }
   }
@@ -653,7 +664,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         this.setState({
           deciding: false,
           proposalMessage:
-            error instanceof Error ? error.message : "The decision failed.",
+            error instanceof Error
+              ? error.message
+              : GRAPH_MESSAGES[portalLanguage()].decisionFailed,
         });
     }
   }
@@ -694,12 +707,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const node = newStepNode(load.value.document, snapshot, {
       workflow,
       kind,
-      label:
-        kind === "work"
-          ? "New step"
-          : kind === "wait"
-            ? "New wait"
-            : "New decision",
+      label: GRAPH_MESSAGES[portalLanguage()].newStep[kind],
       seconds: 10,
     });
     if (node === null) return;
@@ -1036,9 +1044,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     if (scroll === null || step === null || step === undefined) return;
     const paneRight = scroll.getBoundingClientRect().right;
     const covered =
-      step.getBoundingClientRect().right +
-      PORT_ROOM -
-      (paneRight - PANEL_ROOM);
+      step.getBoundingClientRect().right + PORT_ROOM - (paneRight - PANEL_ROOM);
     if (covered > 0) scroll.scrollLeft += covered;
   }
   private clickNode(node: RecipeGraphNode): void {
@@ -1166,7 +1172,10 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       this.setState({
         run: {
           kind: "failed",
-          message: error instanceof Error ? error.message : "The run failed.",
+          message:
+            error instanceof Error
+              ? error.message
+              : GRAPH_MESSAGES[portalLanguage()].runFailed,
         },
       });
     }
@@ -1200,20 +1209,19 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   }
   render(): React.ReactNode {
     const { load } = this.state;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <div
         ref={this.root}
         className="recipe-graph"
         data-graph={load.kind}
         role="group"
-        aria-label="Recipe prerequisites"
+        aria-label={messages.label}
       >
-        <h3>Prerequisites</h3>
-        {load.kind === "waiting" && <p>Reading the recipe…</p>}
+        <h3>{messages.heading}</h3>
+        {load.kind === "waiting" && <p>{messages.reading}</p>}
         {load.kind === "failed" && (
-          <p role="alert">
-            This view cannot show the prerequisites. {load.message}
-          </p>
+          <p role="alert">{messages.cannotShow(load.message)}</p>
         )}
         {load.kind === "ready" &&
           this.state.snapshot !== null &&
@@ -1246,6 +1254,8 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       changedDraft &&
       this.state.apply.kind !== "applying";
     const chatPath = this.context?.chatPath;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
+    const words = SIMULATOR_WORDS[portalLanguage()];
     const panelOpen =
       open !== null || (this.state.selected !== null && !this.state.overview);
     return (
@@ -1263,7 +1273,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           <div
             className="recipe-graph-chrome"
             role="toolbar"
-            aria-label="Draft tools"
+            aria-label={messages.tools}
           >
             <div className="recipe-graph-chrome-top">
               {loaded.shared !== null &&
@@ -1272,12 +1282,12 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                 {loaded.document.workflows.length > 1 &&
                   loaded.source.binding === null && (
                     <label className="recipe-graph-filter">
-                      Workflow
+                      {messages.workflow}
                       <GraphSelect
                         variant="ghost"
                         items={[
-                          { value: OVERVIEW, label: "Overview" },
-                          { value: "", label: "All" },
+                          { value: OVERVIEW, label: messages.overview },
+                          { value: "", label: messages.all },
                           ...loaded.document.workflows.map(workflowChoice),
                         ]}
                         value={
@@ -1290,12 +1300,12 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     </label>
                   )}
                 <label className="recipe-graph-filter recipe-graph-run">
-                  Review answer
+                  {messages.reviewAnswer}
                   <GraphSelect
                     variant="ghost"
                     items={[
-                      { value: "accept", label: "Accept" },
-                      { value: "reject", label: "Reject" },
+                      { value: "accept", label: messages.accept },
+                      { value: "reject", label: messages.reject },
                     ]}
                     value={this.state.review}
                     onValueChange={this.chooseReview.bind(this)}
@@ -1309,10 +1319,10 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                 >
                   <Play size={14} aria-hidden="true" />
                   {run.kind === "running"
-                    ? "Running…"
+                    ? messages.running
                     : open === null
-                      ? "Run draft"
-                      : "Run proposal"}
+                      ? messages.runDraft
+                      : messages.runProposal}
                 </button>
                 {loaded.shared !== null && (
                   <button
@@ -1321,7 +1331,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     disabled={!canApply || open !== null}
                     onClick={this.applyDraft.bind(this)}
                   >
-                    Apply
+                    {messages.apply}
                   </button>
                 )}
               </div>
@@ -1332,7 +1342,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                   <button
                     type="button"
                     className="recipe-graph-tool"
-                    aria-label="Select"
+                    aria-label={messages.select}
                     aria-pressed={this.state.tool === "select"}
                     onClick={this.chooseTool.bind(this, "select")}
                   >
@@ -1341,7 +1351,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                   <button
                     type="button"
                     className="recipe-graph-tool"
-                    aria-label="Pan"
+                    aria-label={messages.pan}
                     aria-pressed={this.state.tool === "pan"}
                     onClick={this.chooseTool.bind(this, "pan")}
                   >
@@ -1356,7 +1366,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     onClick={this.addStep.bind(this, "work")}
                   >
                     <User size={16} aria-hidden="true" />
-                    Add step
+                    {messages.addStep}
                   </button>
                   <button
                     type="button"
@@ -1366,7 +1376,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     onClick={this.addStep.bind(this, "wait")}
                   >
                     <Timer size={16} aria-hidden="true" />
-                    Add wait
+                    {messages.addWait}
                   </button>
                   <button
                     type="button"
@@ -1376,13 +1386,13 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                     onClick={this.addStep.bind(this, "decision")}
                   >
                     <GitBranch size={16} aria-hidden="true" />
-                    Add decision
+                    {messages.addDecision}
                   </button>
                   <span className="recipe-graph-divider" />
                   <button
                     type="button"
-                    aria-label="Undo"
-                    title="Undo"
+                    aria-label={words.undo}
+                    title={words.undo}
                     disabled={!canEdit || this.doc?.canUndo() !== true}
                     onClick={this.undo.bind(this)}
                   >
@@ -1390,8 +1400,8 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                   </button>
                   <button
                     type="button"
-                    aria-label="Redo"
-                    title="Redo"
+                    aria-label={words.redo}
+                    title={words.redo}
                     disabled={!canEdit || this.doc?.canRedo() !== true}
                     onClick={this.redo.bind(this)}
                   >
@@ -1402,18 +1412,18 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                       <span className="recipe-graph-divider" />
                       <button
                         type="button"
-                        aria-label="Zoom out"
+                        aria-label={messages.zoomOut}
                         disabled={this.state.zoom <= ZOOM_MIN}
                         onClick={this.zoomBy.bind(this, -ZOOM_STEP)}
                       >
                         <Minus size={16} aria-hidden="true" />
                       </button>
-                      <output aria-label="Zoom">
+                      <output aria-label={messages.zoom}>
                         {Math.round(this.state.zoom * 100)}%
                       </output>
                       <button
                         type="button"
-                        aria-label="Zoom in"
+                        aria-label={messages.zoomIn}
                         disabled={this.state.zoom >= ZOOM_MAX}
                         onClick={this.zoomBy.bind(this, ZOOM_STEP)}
                       >
@@ -1424,7 +1434,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
                         aria-pressed={this.state.fitted}
                         onClick={this.toggleFit.bind(this, graph)}
                       >
-                        Fit
+                        {messages.fit}
                       </button>
                     </span>
                   )}
@@ -1445,29 +1455,29 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               <p role="alert">{this.state.apply.message}</p>
             )}
             {this.state.proposalMessage !== null && (
-              <p role="status" aria-label="Proposal result">
+              <p role="status" aria-label={messages.proposalResult}>
                 {this.state.proposalMessage}
               </p>
             )}
             {open === null && this.proposalList()}
             {connecting !== null && (
               <p className="recipe-graph-hint" role="status">
-                Select the step that needs this step. Press Escape to stop.
+                {messages.connectHint}
               </p>
             )}
             {problems.length > 0 && (
               <div
                 className="recipe-graph-problems"
                 role="alert"
-                aria-label="Draft problems"
+                aria-label={messages.problems}
               >
-                <strong>This draft cannot run.</strong>
+                <strong>{messages.cannotRun}</strong>
                 <ul>{problems.map(problemItem)}</ul>
               </div>
             )}
             {diff.removed.length > 0 && (
               <p className="recipe-graph-removed">
-                Removed: {diff.removed.map(removedLabel).join(", ")}
+                {messages.removed(diff.removed.map(removedLabel).join(", "))}
               </p>
             )}
             {run.kind === "failed" && <p role="alert">{run.message}</p>}
@@ -1485,25 +1495,26 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   private draftStatus(revision: number): React.ReactNode {
     const { connection, apply } = this.state;
     const people = connection?.participants.length ?? 0;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <p
         className="recipe-graph-float recipe-graph-status"
         role="status"
-        aria-label="Draft status"
+        aria-label={messages.draftStatus}
         data-draft-status={connection?.status ?? "connecting"}
       >
         <span className="recipe-graph-live" aria-hidden="true" />
         <span>
-          <strong>Revision {revision}.</strong>{" "}
-          {connection?.message ?? "Connecting the draft…"}
-          {apply.kind === "applied" && ` Applied revision ${apply.revision}.`}
+          <strong>{messages.revision(revision)}</strong>{" "}
+          {connection?.message ?? messages.connecting}
+          {apply.kind === "applied" && messages.applied(apply.revision)}
         </span>
         {people > 1 && (
           <>
             <span className="recipe-graph-divider" />
             <span className="recipe-graph-people">
-              <Users size={14} aria-hidden="true" /> {people} people
-              <span className="recipe-graph-hidden"> on this draft.</span>
+              <Users size={14} aria-hidden="true" /> {messages.people(people)}
+              <span className="recipe-graph-hidden">{messages.onDraft}</span>
             </span>
           </>
         )}
@@ -1573,25 +1584,27 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const workflowId =
       load.kind === "ready" ? (load.value.shared?.workflowId ?? null) : null;
     if (workflowId === null) return null;
-    const words = `Read the recipe workflow ${workflowId} and the findings of its last run, and propose a change. It went wrong here: ${findings
-      .slice(0, 5)
-      .map(findingText)
-      .join(" ")}`;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
+    const words = messages.askWords(
+      workflowId,
+      findings.slice(0, 5).map(findingText).join(" "),
+    );
     return (
       <button
         type="button"
         onClick={askAgentInChat.bind(null, chatPath, words)}
       >
-        Ask the agent
+        {messages.askAgent}
       </button>
     );
   }
   private proposalList(): React.ReactNode {
     const { proposals } = this.state;
     if (proposals.length === 0) return null;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
-      <section className="recipe-proposal" aria-label="Agent proposals">
-        <h4>The agent proposes a change</h4>
+      <section className="recipe-proposal" aria-label={messages.proposals}>
+        <h4>{messages.proposes}</h4>
         <ul>{proposals.map(this.proposalEntry.bind(this))}</ul>
       </section>
     );
@@ -1601,7 +1614,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       <li key={proposal.draftId}>
         <span>{proposal.reason}</span>
         <button type="button" onClick={this.openProposal.bind(this, proposal)}>
-          Review
+          {GRAPH_MESSAGES[portalLanguage()].review}
         </button>
       </li>
     );
@@ -1615,42 +1628,43 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const { proposal } = open;
     const change = proposalChangeSummary(loaded.base, open.snapshot);
     const canDecide = this.context?.canManage === true && !this.state.deciding;
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <section
         className="recipe-graph-drawer recipe-proposal"
-        aria-label="Agent proposal"
+        aria-label={messages.proposal}
       >
         <header>
           <span className="recipe-graph-agent" aria-hidden="true">
             <Sparkles size={16} />
           </span>
           <div>
-            <h4>The agent proposes a change</h4>
-            <small>Waits for your review</small>
+            <h4>{messages.proposes}</h4>
+            <small>{messages.waits}</small>
           </div>
         </header>
         <p data-proposal="reason">{proposal.reason}</p>
         {proposal.findings.length > 0 && (
           <>
-            <h5>What went wrong</h5>
+            <h5>{messages.wentWrong}</h5>
             <ul data-proposal="findings">
               {proposal.findings.map(findingItem)}
             </ul>
           </>
         )}
-        <h5>What changed</h5>
+        <h5>{messages.whatChanged}</h5>
         <ul data-proposal="changes">
-          {change.added.map(changeItem.bind(null, "Added"))}
-          {change.changed.map(changeItem.bind(null, "Changed"))}
-          {change.removed.map(changeItem.bind(null, "Removed"))}
-          {change.arrows > 0 && <li>Wires changed: {change.arrows}</li>}
+          {change.added.map(changeItem.bind(null, messages.change.added))}
+          {change.changed.map(changeItem.bind(null, messages.change.changed))}
+          {change.removed.map(changeItem.bind(null, messages.change.removed))}
+          {change.arrows > 0 && <li>{messages.wiresChanged(change.arrows)}</li>}
         </ul>
         <p data-proposal="simulated">
           {run.kind === "done"
             ? simulatedText(run.comparison)
             : run.kind === "running"
-              ? "The comparison runs now."
-              : "Not simulated yet. Select Run proposal to compare it with the applied recipe."}
+              ? messages.comparisonRuns
+              : messages.notSimulated}
         </p>
         <div className="recipe-proposal-actions">
           <button
@@ -1659,17 +1673,17 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
             disabled={!canDecide}
             onClick={this.decide.bind(this, "approve")}
           >
-            Approve
+            {messages.approve}
           </button>
           <button
             type="button"
             disabled={!canDecide}
             onClick={this.decide.bind(this, "decline")}
           >
-            Decline
+            {messages.decline}
           </button>
           <button type="button" onClick={this.closeProposal.bind(this)}>
-            Close
+            {COMMON_MESSAGES[portalLanguage()].close}
           </button>
         </div>
       </section>
@@ -1684,17 +1698,21 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const difference = draft.endSeconds - applied.endSeconds;
     const logistics = draft.logistics;
     const shown = this.state.open === null ? "draft" : "proposal";
+    const messages = GRAPH_MESSAGES[portalLanguage()];
+    const runName =
+      this.state.open === null ? messages.draft : messages.proposalColumn;
+    const status = RECIPE_MESSAGES[portalLanguage()].status;
     return (
       <section
         className="recipe-graph-comparison"
-        aria-label="Draft comparison"
+        aria-label={messages.comparison}
       >
         <header>
-          <h4>Simulated comparison</h4>
+          <h4>{messages.simulatedComparison}</h4>
           {this.state.open === null && (
             <button
               type="button"
-              aria-label="Close comparison"
+              aria-label={messages.closeComparison}
               onClick={this.closeComparison.bind(this)}
             >
               ×
@@ -1705,33 +1723,31 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           <thead>
             <tr>
               <th scope="col" />
-              <th scope="col">Applied</th>
-              <th scope="col">
-                {this.state.open === null ? "Draft" : "Proposal"}
-              </th>
+              <th scope="col">{messages.appliedColumn}</th>
+              <th scope="col">{runName}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Run</th>
-              <td data-result="applied-status">{applied.status}</td>
-              <td data-result="draft-status">{draft.status}</td>
+              <th scope="row">{messages.run}</th>
+              <td data-result="applied-status">{status(applied.status)}</td>
+              <td data-result="draft-status">{status(draft.status)}</td>
             </tr>
             <tr>
-              <th scope="row">End</th>
+              <th scope="row">{messages.end}</th>
               <td data-result="applied-end">
                 {applied.endSeconds.toFixed(1)} s
               </td>
               <td data-result="draft-end">{draft.endSeconds.toFixed(1)} s</td>
             </tr>
             <tr>
-              <th scope="row">Steps done</th>
+              <th scope="row">{messages.stepsDone}</th>
               <td data-result="applied-tasks">{applied.completedTasks}</td>
               <td data-result="draft-tasks">{draft.completedTasks}</td>
             </tr>
             {applied.orders + draft.orders > 0 && (
               <tr>
-                <th scope="row">Late orders</th>
+                <th scope="row">{messages.lateOrders}</th>
                 <td data-result="applied-late">{applied.lateOrders}</td>
                 <td data-result="draft-late">{draft.lateOrders}</td>
               </tr>
@@ -1740,17 +1756,20 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         </table>
         <p>
           {difference === 0
-            ? `The ${shown} ends at the same time.`
-            : `The ${shown} ends ${Math.abs(difference).toFixed(1)} s ${difference > 0 ? "later" : "sooner"}.`}{" "}
-          Each review {this.state.review === "accept" ? "accepts" : "rejects"}{" "}
-          in this comparison.
+            ? messages.endsSame(shown)
+            : messages.endsBy(
+                shown,
+                Math.abs(difference).toFixed(1),
+                difference > 0,
+              )}{" "}
+          {messages.eachReview(this.state.review === "accept")}
         </p>
         {this.askAgentButton(comparison)}
         {logistics.kind === "available" &&
           taskTimeline(
             logistics.tasks,
             draft.endSeconds * 1_000_000,
-            this.state.open === null ? "Draft" : "Proposal",
+            runName,
             graph,
             diff,
           )}
@@ -1810,7 +1829,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         ref={this.scroll}
         className="recipe-graph-scroll"
         tabIndex={0}
-        aria-label="Workflow overview"
+        aria-label={GRAPH_MESSAGES[portalLanguage()].workflowOverview}
         onPointerDown={this.panStart.bind(this)}
       >
         <div className="recipe-graph-content" style={{ width, height }}>
@@ -1826,6 +1845,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     edges: readonly Readonly<{ from: string; to: string }>[],
     node: RecipeOverviewNode,
   ): React.ReactNode {
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <div
         key={node.id}
@@ -1835,7 +1855,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         <span className="recipe-graph-label" aria-hidden="true">
           <span>
             {portIcon("workflow", 11)}
-            Workflow
+            {messages.workflow}
           </span>
         </span>
         {edges.some(edgeEndsAt.bind(null, node.id)) && port("in", "workflow")}
@@ -1851,9 +1871,11 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           {kindIcon("workflow")}
           <strong>{node.label}</strong>
           <span className="recipe-graph-line">
-            {node.steps === 1 ? "1 step" : `${node.steps} steps`}
+            {messages.steps(node.steps)}
             {node.changed > 0 && (
-              <em className="recipe-graph-badge">{node.changed} changed</em>
+              <em className="recipe-graph-badge">
+                {messages.changedCount(node.changed)}
+              </em>
             )}
           </span>
         </button>
@@ -1896,7 +1918,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         ref={this.scroll}
         className="recipe-graph-scroll"
         tabIndex={0}
-        aria-label="Step graph"
+        aria-label={GRAPH_MESSAGES[portalLanguage()].stepGraph}
         onPointerDown={this.panStart.bind(this)}
       >
         <div
@@ -1941,11 +1963,12 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): React.ReactNode {
     const stages = this.props.stages.filter(stageMatches.bind(null, node));
     const shown = nodeState(stages);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     const needs: string[] = [];
     for (const edge of graph.edges)
       if (edge.to === node.id)
         needs.push(nodes.get(edge.from)?.label ?? edge.from);
-    const needsText = needs.join(", ") || "nothing";
+    const needsText = needs.join(", ") || messages.nothing;
     const change = diff.added.has(node.id)
       ? "Added"
       : diff.changed.has(node.id)
@@ -1960,6 +1983,13 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           : approved.changed.has(node.id)
             ? "Changed"
             : null;
+    const badge = change ?? approvedChange;
+    const badgeText =
+      badge === null
+        ? ""
+        : badge === "Added"
+          ? messages.change.added
+          : messages.change.changed;
     const selected = this.state.selected === node.id;
     const skipped = this.skippedInComparison(node);
     const incoming = graph.edges.find(edgeEndsAt.bind(null, node.id));
@@ -1993,8 +2023,16 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
             problems.some(problemIsAt.bind(null, node.id)) ? "true" : undefined
           }
           aria-pressed={selected}
-          aria-label={`${node.label}. ${roleLabel(node.role)}${doer === "" ? "" : ` by ${doer}`}${seconds === null ? "" : `, ${secondsText(seconds)}`}. ${shown.stateLabel}. ${change ?? approvedChange ?? ""}. Needs ${needsText}.`}
-          title={`${node.label}. Needs ${needsText}`}
+          aria-label={messages.nodeAria({
+            label: node.label,
+            role: roleLabel(node.role),
+            doer,
+            seconds: seconds === null ? null : secondsText(seconds),
+            state: shown.stateLabel,
+            change: badgeText,
+            needs: needsText,
+          })}
+          title={messages.nodeTitle(node.label, needsText)}
           onClick={this.clickNode.bind(this, node)}
           onPointerDown={this.dragStart.bind(this, node)}
         >
@@ -2015,16 +2053,16 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               )}
             </span>
             {skipped ? (
-              <em className="recipe-graph-badge">Skipped</em>
+              <em className="recipe-graph-badge">{messages.skipped}</em>
             ) : (
-              (change ?? approvedChange) !== null && (
-                <em className="recipe-graph-badge">
-                  {change ?? approvedChange}
-                </em>
+              badge !== null && (
+                <em className="recipe-graph-badge">{badgeText}</em>
               )
             )}
           </span>
-          <small className="recipe-graph-needs">Needs {needsText}</small>
+          <small className="recipe-graph-needs">
+            {messages.needs(needsText)}
+          </small>
           {stateMark(shown.state)}
         </button>
         {graph.edges.some(edgeStartsAt.bind(null, node.id)) &&
@@ -2032,8 +2070,8 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         <button
           type="button"
           className="recipe-graph-connect"
-          aria-label={`Connect ${node.label} to a step that needs it`}
-          title="Connect to a step that needs this one"
+          aria-label={messages.connect(node.label)}
+          title={messages.connectTitle}
           data-active={this.state.connecting === node.id}
           onClick={this.startConnect.bind(this, node.id)}
         >
@@ -2084,8 +2122,9 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
       shown === undefined
         ? null
         : nodeState(this.props.stages.filter(stageMatches.bind(null, shown)));
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
-      <aside className="recipe-graph-drawer" aria-label="Step details">
+      <aside className="recipe-graph-drawer" aria-label={messages.stepDetails}>
         <header>
           {shown !== undefined && kindIcon(shown.role)}
           <div>
@@ -2102,15 +2141,15 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           <button
             type="button"
             className="recipe-graph-close"
-            aria-label="Close step details"
+            aria-label={messages.closeStep}
             onClick={this.closeDrawer}
           >
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        {canEdit ? null : <p>You can read this draft. You cannot change it.</p>}
+        {canEdit ? null : <p>{messages.readOnly}</p>}
         <label>
-          Name
+          {messages.name}
           <input
             key={`label-${id}-${node.label}`}
             defaultValue={node.label}
@@ -2121,11 +2160,11 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         </label>
         {seconds === null ? (
           <p className="recipe-graph-fact">
-            <span>Duration</span> Measured by the engine
+            <span>{messages.duration}</span> {messages.measured}
           </p>
         ) : (
           <label>
-            Seconds
+            {messages.seconds}
             <input
               key={`seconds-${id}-${seconds}`}
               type="number"
@@ -2139,7 +2178,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         )}
         {workers !== null && (
           <fieldset disabled={!canEdit}>
-            <legend>Who can do it</legend>
+            <legend>{messages.whoCanDo}</legend>
             {allWorkers.map(this.workerOption.bind(this, workers))}
           </fieldset>
         )}
@@ -2149,8 +2188,8 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         {this.placeFields(loaded, snapshot, node, canEdit)}
         {this.orderFields(id, node, canEdit)}
         <fieldset disabled={!canEdit}>
-          <legend>This step needs</legend>
-          {peers.length === 0 && <p>No other step in this workflow.</p>}
+          <legend>{messages.stepNeeds}</legend>
+          {peers.length === 0 && <p>{messages.noOtherStep}</p>}
           {peers.map(this.prerequisiteOption.bind(this, snapshot, node))}
         </fieldset>
         <div className="recipe-graph-drawer-actions">
@@ -2160,7 +2199,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               disabled={!stage.reached}
               onClick={this.props.seek.bind(null, stage.startS)}
             >
-              Go to this step
+              {messages.goToStep}
             </button>
           )}
           <button
@@ -2169,7 +2208,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
             disabled={!canEdit}
             onClick={this.removeSelected.bind(this)}
           >
-            Remove step
+            {messages.removeStep}
           </button>
         </div>
       </aside>
@@ -2184,11 +2223,12 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): React.ReactNode {
     const program = stepProgram(loaded.document, node.body);
     const skill = stepSkill(snapshot, node.body);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <>
         {program !== null && (
           <label>
-            Program
+            {messages.program}
             <GraphSelect
               items={program.programs.map(graphChoice)}
               value={program.program}
@@ -2199,7 +2239,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         )}
         {skill !== null && (
           <label>
-            Skill
+            {messages.skill}
             <GraphSelect
               items={skill.skills.map(graphChoice)}
               value={skill.skill}
@@ -2220,10 +2260,11 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const places = stepPlaces(node.body);
     if (places === null) return null;
     const known = knownPlaces(loaded.document, snapshot);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <>
         <label>
-          Starts at
+          {messages.startsAt}
           <GraphSelect
             items={known.map(graphChoice)}
             value={places.start}
@@ -2232,7 +2273,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           />
         </label>
         <label>
-          Finishes at
+          {messages.finishesAt}
           <GraphSelect
             items={known.map(graphChoice)}
             value={places.finish}
@@ -2249,10 +2290,11 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     canEdit: boolean,
   ): React.ReactNode {
     const ordering = stepOrdering(node.body);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <div className="recipe-graph-pair">
         <label>
-          Priority
+          {messages.priority}
           <input
             key={`priority-${id}-${ordering.priority}`}
             type="number"
@@ -2263,7 +2305,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
           />
         </label>
         <label>
-          Earliest start, seconds
+          {messages.earliest}
           <input
             key={`earliest-${id}-${ordering.earliestSeconds}`}
             type="number"
@@ -2284,17 +2326,18 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
   ): React.ReactNode {
     const rule = decisionRuleOf(node.body);
     const lots = measuredLots(snapshot, node.workflow);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     return (
       <>
         <label>
-          Who decides
+          {messages.whoDecides}
           <GraphSelect
             items={[
-              { value: "person", label: "A person, and the run waits" },
-              { value: "scripted", label: "A script, for a what-if run" },
+              { value: "person", label: messages.person },
+              { value: "scripted", label: messages.scripted },
               {
                 value: "measurement",
-                label: "A measured value",
+                label: messages.measurement,
                 disabled: lots.length === 0,
               },
             ]}
@@ -2305,7 +2348,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         </label>
         {rule.kind === "scripted" && (
           <label>
-            Outcome of each arrival
+            {messages.outcome}
             <input
               key={`script-${rule.outcomes.join()}`}
               defaultValue={rule.outcomes.join(", ")}
@@ -2320,7 +2363,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
             onBlur={this.commitRange.bind(this)}
           >
             <label>
-              Measured lot
+              {messages.lot}
               <GraphSelect
                 name="lot"
                 items={lots.map(graphChoice)}
@@ -2329,7 +2372,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               />
             </label>
             <label>
-              Accept from
+              {messages.acceptFrom}
               <input
                 type="number"
                 step="any"
@@ -2338,7 +2381,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
               />
             </label>
             <label>
-              Accept to
+              {messages.acceptTo}
               <input
                 type="number"
                 step="any"
@@ -2374,6 +2417,7 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
     const from = snapshot.nodes.find(nodeMatches.bind(null, peer.id));
     if (from === undefined) return null;
     const connected = hasEdge(snapshot, node.workflow, peer.key, node.key);
+    const messages = GRAPH_MESSAGES[portalLanguage()];
     const edge = snapshot.edges.find(
       (item) =>
         item.workflow === node.workflow &&
@@ -2392,13 +2436,13 @@ export class RecipeWorkflowGraph extends React.Component<Props, State> {
         </label>
         {connected && stepExecutorKind(from.body) === "inspection" && (
           <label className="recipe-graph-branch">
-            Runs
+            {messages.runs}
             <GraphSelect
-              aria-label={`When ${node.label} runs after ${peer.label}`}
+              aria-label={messages.when(node.label, peer.label)}
               items={[
-                { value: "always", label: "Always" },
-                { value: "accept", label: "If accepted" },
-                { value: "reject", label: "If rejected" },
+                { value: "always", label: messages.always },
+                { value: "accept", label: messages.ifAccepted },
+                { value: "reject", label: messages.ifRejected },
               ]}
               value={edge?.branch ?? "always"}
               onValueChange={this.setBranch.bind(this, from)}

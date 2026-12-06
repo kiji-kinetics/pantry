@@ -421,7 +421,15 @@ impl StationEngine {
                 .unwrap(),
             mass: self.model.body_subtreemass()[kettle],
         });
-        servo::command(&self.model, &mut self.live, &self.arm, angles, payload);
+        servo::command(
+            &self.model,
+            &mut self.live,
+            &self.arm,
+            &servo::GAINS,
+            angles,
+            None,
+            payload,
+        );
         for (_, actuator) in self.fingers {
             self.live.ctrl_mut()[actuator] = fingers;
         }

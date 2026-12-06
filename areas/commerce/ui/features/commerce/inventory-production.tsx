@@ -13,7 +13,10 @@ import {
   type InventoryProductionRequest,
 } from "@kiji-kinetics/kitchen-control-api";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
-import { StatusChip, type StatusChipStatus } from "@kiji-kinetics/ui/page-components";
+import {
+  StatusChip,
+  type StatusChipStatus,
+} from "@kiji-kinetics/ui/page-components";
 import type { Quantity } from "@kiji-kinetics/commerce-contracts";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -23,7 +26,11 @@ import {
   readProductionRequest,
   readProductionRequests,
 } from "./requests";
-import { cancelDialog, DialogHeading, syncDialog } from "@kiji-kinetics/ui/dialog";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 import {
   readProductionSubmission,
   storeProductionSubmission,
@@ -48,6 +55,10 @@ import {
   neededByTimestamp,
 } from "./needed-by";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "./commerce-messages";
+import { STOCK_MESSAGES, type StockText } from "./stock-messages";
 
 type Props = Readonly<{
   userId: string;
@@ -108,8 +119,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         this.setState({
           kind: "uncertain",
           submission,
-          message:
-            "A production request is awaiting confirmation. Check its result before creating another request.",
+          message: productionText().awaiting,
         });
         return;
       }
@@ -226,8 +236,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         kind: "editing",
         context: this.state.context,
         draft: this.state.draft,
-        message:
-          "You have unsaved changes. Keep editing or discard them below.",
+        message: productionText().unsaved,
         discard: true,
       });
       return;
@@ -321,7 +330,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         recipeMatches.bind(null, draft.recipe),
       );
       if (recipe === undefined) {
-        throw new Error("Link a recipe that produces this stock item.");
+        throw new Error(productionText().linkRecipeFirst);
       }
       const quantity = parseInventoryQuantityText(
         draft.quantity,
@@ -329,7 +338,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
       );
       const neededBy = neededByTimestamp(draft.neededBy);
       if (context.demand.kind !== "ready") {
-        throw new Error("Set up production requests before submitting.");
+        throw new Error(productionText().setUpFirst);
       }
       const submission: ProductionSubmission<InventoryProductionCreation> = {
         idempotencyKey: `production:${crypto.randomUUID()}`,
@@ -373,7 +382,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
     this.setState({
       kind: "submitting",
       submission,
-      message: "Checking the production request…",
+      message: productionText().checking,
     });
     try {
       const response = await this.props.mutate(
@@ -383,7 +392,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
       );
       const requestId = productionReceipt(response);
       if (requestId !== `production_request_${submission.idempotencyKey}`) {
-        throw new Error("The production receipt does not match this request.");
+        throw new Error(productionText().receiptMismatch);
       }
       clearProductionSubmission(this.scope());
       this.dirty = false;
@@ -436,7 +445,11 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         state.kind === "refreshing" ||
         state.kind === "saving") &&
       state.context.recipes.length === 0;
-    const title = linking ? "Link a recipe" : "Request production";
+    const language = portalLanguage();
+    const text = STOCK_MESSAGES[language];
+    const words = text.production;
+    const commerce = COMMERCE_MESSAGES[language];
+    const title = linking ? text.linkRecipe : text.requestProduction;
     return (
       <dialog
         ref={this.dialog}
@@ -451,7 +464,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
         />
         {state.kind === "loading" && (
           <div className="stock-dialog-body" role="status">
-            Loading recipes and ingredient availability…
+            {words.loading}
           </div>
         )}
         {state.kind === "failed" && (
@@ -467,10 +480,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
               <p role={state.kind === "uncertain" ? "alert" : "status"}>
                 {state.message}
               </p>
-              <p>
-                The submitted request is saved in this tab. Checking it reuses
-                the same request and quantity.
-              </p>
+              <p>{words.savedInTab}</p>
             </div>
             <footer className="stock-dialog-actions">
               <button
@@ -478,7 +488,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                 disabled={state.kind === "submitting"}
                 onClick={this.close.bind(this)}
               >
-                Close
+                {COMMON_MESSAGES[language].close}
               </button>
               <button
                 type="button"
@@ -487,19 +497,18 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                 onClick={this.retrySubmission.bind(this)}
               >
                 {state.kind === "submitting"
-                  ? "Checking…"
-                  : "Check request result"}
+                  ? words.checkingShort
+                  : words.checkResult}
               </button>
             </footer>
           </>
         )}
         {state.kind === "requested" && (
           <StockDialogDone close={this.close.bind(this)}>
-            <p role="status">
-              Production requested. Stock will increase when a confirmed batch
-              is recorded.
-            </p>
-            <Link to={this.props.requestsHref}>Open Kitchen requests</Link>
+            <p role="status">{words.requested}</p>
+            <Link to={this.props.requestsHref}>
+              {words.openKitchenRequests}
+            </Link>
           </StockDialogDone>
         )}
         {(state.kind === "editing" ||
@@ -512,16 +521,17 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
           >
             <div className="stock-dialog-body">
               <StockDialogContext
-                label="Production item"
+                label={words.productionItem}
                 name={state.context.itemName}
-                detail="Finished product"
+                detail={words.finishedProduct}
               >
                 {recipe !== undefined && (
                   <dl>
                     <div>
-                      <dt>Recipe yield</dt>
+                      <dt>{words.recipeYield}</dt>
                       <dd>
                         {formatProductionQuantity(
+                          commerce.quantity,
                           recipe.yield.amount / 10 ** recipe.yield.scale,
                           recipe.yield.unit,
                         )}
@@ -533,11 +543,11 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
               {state.context.demand.kind === "inactive" && (
                 <div className="stock-dialog-notice stock-dialog-setup">
                   <div>
-                    <strong>Enable production requests</strong>
+                    <strong>{words.enableRequests}</strong>
                     <p>
                       {this.props.canManage
-                        ? "Set up once for this workspace."
-                        : "An administrator can enable requests for this workspace."}
+                        ? words.setUpOnce
+                        : words.adminCanEnable}
                     </p>
                   </div>
                   {this.props.canManage && (
@@ -546,35 +556,30 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                       onClick={this.setup.bind(this)}
                       disabled={state.kind !== "editing"}
                     >
-                      Set up requests
+                      {words.setUpRequests}
                     </button>
                   )}
                 </div>
               )}
               {state.context.demand.kind === "unavailable" && (
                 <p className="stock-dialog-notice" role="alert">
-                  Production requests could not be loaded. Refresh before
-                  submitting.
+                  {words.notLoadedRefresh}
                 </p>
               )}
               {state.context.recipes.length === 0 ? (
                 <div className="stock-dialog-link-recipe">
-                  <p>
-                    Choose a stocked recipe to create a linked recipe for this
-                    item. Its recorded ingredients and batch yield are retained.
-                  </p>
+                  <p>{words.chooseStocked}</p>
                   {state.context.linkableRecipes.length === 0 ? (
-                    <p>
-                      No compatible stocked recipes are available. Create a
-                      recipe in Kitchen → Recipes.
-                    </p>
+                    <p>{words.noCompatible}</p>
                   ) : (
                     <>
                       <label>
-                        Recipe to link
+                        {words.recipeToLink}
                         <Select.Root
                           name="recipe"
-                          items={state.context.linkableRecipes.map(recipeItem)}
+                          items={state.context.linkableRecipes.map(
+                            recipeItem.bind(null, words),
+                          )}
                           disabled={state.kind !== "editing"}
                           value={state.draft.recipe}
                           onValueChange={this.editRecipe.bind(this)}
@@ -583,7 +588,9 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                             <Select.Value />
                           </Select.Trigger>
                           <Select.Popup>
-                            {state.context.linkableRecipes.map(recipeOption)}
+                            {state.context.linkableRecipes.map(
+                              recipeOption.bind(null, words),
+                            )}
                           </Select.Popup>
                         </Select.Root>
                       </label>
@@ -597,10 +604,12 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                     disabled={state.kind !== "editing"}
                   >
                     <label className="stock-dialog-full-width">
-                      Recipe *
+                      {words.recipe}
                       <Select.Root
                         name="recipe"
-                        items={state.context.recipes.map(recipeItem)}
+                        items={state.context.recipes.map(
+                          recipeItem.bind(null, words),
+                        )}
                         value={state.draft.recipe}
                         onValueChange={this.editRecipe.bind(this)}
                         required
@@ -609,12 +618,19 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                           <Select.Value />
                         </Select.Trigger>
                         <Select.Popup>
-                          {state.context.recipes.map(recipeOption)}
+                          {state.context.recipes.map(
+                            recipeOption.bind(null, words),
+                          )}
                         </Select.Popup>
                       </Select.Root>
                     </label>
                     <label>
-                      Quantity to produce ({recipe?.yield.unit}) *
+                      {commerce.withUnit(
+                        words.quantityToProduce,
+                        recipe === undefined
+                          ? ""
+                          : commerce.unitName(recipe.yield.unit),
+                      )}
                       <input
                         name="quantity"
                         type="number"
@@ -628,7 +644,7 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                       />
                     </label>
                     <label>
-                      Needed by *
+                      {words.neededBy}
                       <input
                         name="neededBy"
                         type="date"
@@ -641,18 +657,20 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                   </fieldset>
                   {recipe !== undefined && (
                     <table className="stock-dialog-ingredients">
-                      <caption>Ingredients for this request</caption>
+                      <caption>{words.ingredientsCaption}</caption>
                       <thead>
                         <tr>
-                          <th scope="col">Ingredient</th>
-                          <th scope="col">Needed</th>
-                          <th scope="col">Available</th>
+                          <th scope="col">{words.ingredient}</th>
+                          <th scope="col">{words.needed}</th>
+                          <th scope="col">{text.columns.available}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {recipe.inputs.map(
                           ingredientReview.bind(
                             null,
+                            words,
+                            commerce.quantity,
                             recipe,
                             state.draft.quantity,
                           ),
@@ -660,18 +678,14 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                       </tbody>
                     </table>
                   )}
-                  <p className="stock-footnote">
-                    * Required. This creates demand for Kitchen. Stock
-                    increases after a confirmed batch; shortages must be
-                    resolved before baking.
-                  </p>
+                  <p className="stock-footnote">{words.footnote}</p>
                 </>
               )}
               {state.message !== null && (
                 <div className="stock-dialog-notice">
                   <p role="alert">{state.message}</p>
                   <button type="button" onClick={this.load.bind(this)}>
-                    Refresh and review
+                    {words.refreshAndReview}
                   </button>
                 </div>
               )}
@@ -692,7 +706,8 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                   }
                   onClick={this.linkRecipe.bind(this)}
                 >
-                  Link recipe{state.kind === "saving" ? "…" : ""}
+                  {words.linkRecipe}
+                  {state.kind === "saving" ? "…" : ""}
                 </button>
               ) : (
                 <button
@@ -703,7 +718,8 @@ export class InventoryProductionDialog extends React.Component<Props, State> {
                     state.context.demand.kind !== "ready"
                   }
                 >
-                  Create request{state.kind === "saving" ? "…" : ""}
+                  {words.createRequest}
+                  {state.kind === "saving" ? "…" : ""}
                 </button>
               )}
             </footer>
@@ -791,11 +807,11 @@ export class InventoryProductionRequestsPage extends React.Component<
         cursor,
       );
       if (!isRecord(raw) || raw.ok !== true) {
-        throw new Error("Production requests are unavailable.");
+        throw new Error(requestsText().unavailable);
       }
       const page = parseProductionDemand(raw.demand);
       if (page.kind === "unavailable") {
-        throw new Error("Production requests are unavailable.");
+        throw new Error(requestsText().unavailable);
       }
       let demand: InventoryProductionContext["demand"] = page;
       if (cursor !== null) {
@@ -805,7 +821,7 @@ export class InventoryProductionRequestsPage extends React.Component<
           previous.demand.merchantRevision !== page.merchantRevision
         ) {
           throw new ControlApiError(
-            "Requests changed while loading.",
+            requestsText().changedWhileLoading,
             "production_cursor_stale",
           );
         }
@@ -898,7 +914,7 @@ export class InventoryProductionRequestsPage extends React.Component<
       );
       const raw = await readAllProductionRequests(this.props.organisationId);
       if (!isRecord(raw) || raw.ok !== true) {
-        throw new Error("Production requests are unavailable.");
+        throw new Error(requestsText().unavailable);
       }
       const updated = parseProductionDemand(raw.demand);
       if (this.active) {
@@ -952,9 +968,7 @@ export class InventoryProductionRequestsPage extends React.Component<
         target.status !== request.status ||
         target.status === "scheduled"
       ) {
-        throw new Error(
-          "This request changed. Refresh requests before continuing.",
-        );
+        throw new Error(requestsText().requestChanged);
       }
       const submission: ProductionSubmission<InventoryProductionTransition> = {
         idempotencyKey: `production:${crypto.randomUUID()}`,
@@ -1021,7 +1035,7 @@ export class InventoryProductionRequestsPage extends React.Component<
         { kind: "prepared", idempotencyKey: submission.idempotencyKey },
       );
       if (productionReceipt(response) !== id) {
-        throw new Error("The production receipt does not match this request.");
+        throw new Error(productionText().receiptMismatch);
       }
       clearProductionSubmission(this.scope(id));
     } catch (error) {
@@ -1060,7 +1074,7 @@ export class InventoryProductionRequestsPage extends React.Component<
   ): Promise<Variant<InventoryProductionContext["demand"], "ready">> {
     const raw = await readProductionRequest(this.props.organisationId, id);
     if (!isRecord(raw) || raw.ok !== true) {
-      throw new Error("The updated request could not be loaded.");
+      throw new Error(requestsText().notReloaded);
     }
     const updated = parseProductionDemand(raw.demand);
     if (
@@ -1068,7 +1082,7 @@ export class InventoryProductionRequestsPage extends React.Component<
       updated.requests.length !== 1 ||
       updated.requests[0]?.id !== id
     ) {
-      throw new Error("The updated request could not be loaded.");
+      throw new Error(requestsText().notReloaded);
     }
     return updated;
   }
@@ -1088,7 +1102,7 @@ export class InventoryProductionRequestsPage extends React.Component<
       const updated = await this.readRequest(id);
       const target = updated.requests[0];
       if (target === undefined || demand.kind !== "ready") {
-        throw new Error("The updated request could not be loaded.");
+        throw new Error(requestsText().notReloaded);
       }
       if (this.active) {
         this.setState({
@@ -1115,13 +1129,17 @@ export class InventoryProductionRequestsPage extends React.Component<
           demand,
           continuation: "restart_required",
           work: { kind: "settled", requestId: id },
-          message: `The update was accepted. ${productionError(error)}`,
+          message: requestsText().acceptedThen(productionError(error)),
         });
       }
     }
   }
   /** One row: the product, the quantity and the date, then its state and actions. */
-  renderRequest(request: InventoryProductionRequest): React.ReactNode {
+  renderRequest(
+    text: StockText["requests"],
+    quantity: QuantityText,
+    request: InventoryProductionRequest,
+  ): React.ReactNode {
     return (
       <li key={request.id} className="stock-production-request">
         <RequestPhoto itemId={request.itemId} name={request.name} />
@@ -1130,22 +1148,23 @@ export class InventoryProductionRequestsPage extends React.Component<
           <p>
             {[
               formatProductionQuantity(
+                quantity,
                 request.quantity.amount / 10 ** request.quantity.scale,
                 request.quantity.unit,
               ),
-              `Needed ${formatNeededBy(request.neededBy)}`,
-              ...request.batches.map(completedBatch),
+              text.needed(formatNeededBy(request.neededBy)),
+              ...request.batches.map(completedBatch.bind(null, quantity)),
             ].join(" · ")}
           </p>
         </div>
         <div className="stock-production-request-actions">
-          <StatusChip status={productionRequestStatus(request.status)} />
+          <StatusChip status={productionRequestStatus(text, request.status)} />
           <Link
             className="stock-production-request-link"
-            aria-label={`Stock of ${request.name}`}
+            aria-label={text.stockOf(request.name)}
             to={`${this.props.productsHref}?inventoryItem=${encodeURIComponent(request.itemId)}`}
           >
-            Stock
+            {text.stock}
           </Link>
           {this.props.canOperate && request.status !== "scheduled" && (
             <button
@@ -1159,8 +1178,8 @@ export class InventoryProductionRequestsPage extends React.Component<
               onClick={this.advance.bind(this, request)}
             >
               {request.status === "requested"
-                ? "Accept request"
-                : "Mark scheduled"}
+                ? text.accept
+                : text.markScheduled}
             </button>
           )}
         </div>
@@ -1169,14 +1188,18 @@ export class InventoryProductionRequestsPage extends React.Component<
   }
   render(): React.ReactNode {
     const state = this.state;
+    const language = portalLanguage();
+    const text = STOCK_MESSAGES[language].requests;
     if (state.kind === "loading") {
-      return <p role="status">Loading production requests…</p>;
+      return <p role="status">{text.loading}</p>;
     }
     if (state.kind === "failed") {
       return (
         <div>
           <p role="alert">{state.message}</p>
-          <button onClick={this.load.bind(this, null)}>Try again</button>
+          <button onClick={this.load.bind(this, null)}>
+            {COMMON_MESSAGES[language].tryAgain}
+          </button>
         </div>
       );
     }
@@ -1189,9 +1212,9 @@ export class InventoryProductionRequestsPage extends React.Component<
             planLocations(requests).length > 0 && (
               <nav
                 className="production-plan-locations"
-                aria-label="Production plans"
+                aria-label={text.plans}
               >
-                {planLocations(requests).map(planLocationLink)}
+                {planLocations(requests).map(planLocationLink.bind(null, text))}
               </nav>
             )
           ) : (
@@ -1200,7 +1223,7 @@ export class InventoryProductionRequestsPage extends React.Component<
               locationId={locationId}
               locationName={
                 requests.find((request) => request.locationId === locationId)
-                  ?.locationName ?? "this location"
+                  ?.locationName ?? text.thisLocation
               }
               requests={requests.filter(waitsAtLocation.bind(null, locationId))}
               settledRequestIds={requests
@@ -1214,43 +1237,44 @@ export class InventoryProductionRequestsPage extends React.Component<
           ))}
         {state.demand.kind === "inactive" && (
           <div>
-            <p>Production requests have not been set up.</p>
+            <p>{text.notSetUp}</p>
             {this.props.canManage && (
               <button
                 disabled={state.work.kind !== "idle"}
                 onClick={this.setup.bind(this)}
               >
-                Set up production requests
+                {text.setUp}
               </button>
             )}
           </div>
         )}
         {state.demand.kind === "unavailable" && (
-          <p role="alert">Production requests could not be loaded.</p>
+          <p role="alert">{text.notLoaded}</p>
         )}
         {state.demand.kind === "ready" &&
           state.demand.invalidRequests.length > 0 && (
             <div role="alert">
-              <p>Some stored requests need correction:</p>
+              <p>{text.needCorrection}</p>
               <ul>{state.demand.invalidRequests.map(invalidRequestNotice)}</ul>
             </div>
           )}
         {state.demand.kind === "ready" &&
           (requests.length === 0 ? (
-            <EmptyState
-              title="No production requests"
-              description="A request to make a product shows here."
-            />
+            <EmptyState title={text.empty} description={text.emptyDetail} />
           ) : (
             <ul className="stock-production-requests">
-              {requests.map(this.renderRequest.bind(this))}
+              {requests.map(
+                this.renderRequest.bind(
+                  this,
+                  text,
+                  COMMERCE_MESSAGES[language].quantity,
+                ),
+              )}
             </ul>
           ))}
         {state.continuation === "restart_required" && (
           <div>
-            <p role="status">
-              Requests changed. Refresh requests to continue loading.
-            </p>
+            <p role="status">{text.changed}</p>
             <button
               type="button"
               disabled={
@@ -1258,7 +1282,7 @@ export class InventoryProductionRequestsPage extends React.Component<
               }
               onClick={this.load.bind(this, null)}
             >
-              Refresh requests
+              {text.refresh}
             </button>
           </div>
         )}
@@ -1266,9 +1290,7 @@ export class InventoryProductionRequestsPage extends React.Component<
           <div>
             <p role="alert">{state.work.message}</p>
             <button type="button" onClick={this.retryLoad.bind(this)}>
-              {state.work.cursor === null
-                ? "Retry refresh"
-                : "Retry loading more"}
+              {state.work.cursor === null ? text.retryRefresh : text.retryMore}
             </button>
           </div>
         )}
@@ -1281,19 +1303,17 @@ export class InventoryProductionRequestsPage extends React.Component<
               disabled={state.work.kind === "loading"}
               onClick={this.loadMore.bind(this)}
             >
-              {state.work.kind === "loading"
-                ? "Loading requests…"
-                : "Load more requests"}
+              {state.work.kind === "loading" ? text.loadingMore : text.loadMore}
             </button>
           )}
         {state.work.kind === "loading" && state.work.cursor === null && (
-          <p role="status">Refreshing requests…</p>
+          <p role="status">{text.refreshing}</p>
         )}
         {(state.work.kind === "pending" || state.work.kind === "settled") && (
           <button type="button" onClick={this.retryAction.bind(this)}>
             {state.work.kind === "pending"
-              ? "Check update result"
-              : "Reload accepted request"}
+              ? text.checkUpdate
+              : text.reloadAccepted}
           </button>
         )}
         {state.message !== null && <p role="alert">{state.message}</p>}
@@ -1302,57 +1322,78 @@ export class InventoryProductionRequestsPage extends React.Component<
   }
 }
 
+type QuantityText = (typeof COMMERCE_MESSAGES)["en"]["quantity"];
+
+function productionText(): StockText["production"] {
+  return STOCK_MESSAGES[portalLanguage()].production;
+}
+
+function requestsText(): StockText["requests"] {
+  return STOCK_MESSAGES[portalLanguage()].requests;
+}
+
 function productionRequestStatus(
+  text: StockText["requests"],
   status: InventoryProductionRequest["status"],
 ): StatusChipStatus {
   switch (status) {
     case "requested":
-      return { kind: "warning", label: "Needs acceptance" };
+      return { kind: "warning", label: text.status.requested };
     case "accepted":
-      return { kind: "info", label: "Accepted" };
+      return { kind: "info", label: text.status.accepted };
     case "scheduled":
-      return { kind: "success", label: "Scheduled" };
+      return { kind: "success", label: text.status.scheduled };
     default:
       return assertNever(status, "Unknown production request status");
   }
 }
 
 function productionError(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Production could not be updated.";
+  return error instanceof Error ? error.message : productionText().failed;
 }
 
 function recipeMatches(id: string, recipe: InventoryProductionRecipe): boolean {
   return recipe.id === id;
 }
 
-function recipeItem(recipe: InventoryProductionRecipe) {
+function recipeItem(
+  words: StockText["production"],
+  recipe: InventoryProductionRecipe,
+) {
   return {
     value: recipe.id,
-    label: `${recipe.name} · revision ${recipe.revision}`,
+    label: words.recipeRevision(recipe.name, recipe.revision),
   };
 }
 
-function recipeOption(recipe: InventoryProductionRecipe) {
+function recipeOption(
+  words: StockText["production"],
+  recipe: InventoryProductionRecipe,
+) {
   return (
     <Select.Item key={recipe.id} value={recipe.id}>
-      {recipe.name} · revision {recipe.revision}
+      {words.recipeRevision(recipe.name, recipe.revision)}
     </Select.Item>
   );
 }
 
 /** A confirmed batch and what it made, as the request row shows it. */
 function completedBatch(
+  quantity: QuantityText,
   batch: InventoryProductionRequest["batches"][number],
 ): string {
-  return `${formatProductionQuantity(
-    batch.actualYield.amount / 10 ** batch.actualYield.scale,
-    batch.actualYield.unit,
-  )} made`;
+  return productionText().made(
+    formatProductionQuantity(
+      quantity,
+      batch.actualYield.amount / 10 ** batch.actualYield.scale,
+      batch.actualYield.unit,
+    ),
+  );
 }
 
 function ingredientReview(
+  words: StockText["production"],
+  quantity: QuantityText,
   recipe: InventoryProductionRecipe,
   requested: string,
   input: InventoryProductionRecipe["inputs"][number],
@@ -1379,18 +1420,21 @@ function ingredientReview(
       <th scope="row">{input.name}</th>
       <td>
         {Number.isFinite(required)
-          ? formatProductionQuantity(required, input.quantity.unit)
+          ? formatProductionQuantity(quantity, required, input.quantity.unit)
           : "—"}
       </td>
       <td>
         <span className="stock-dialog-availability" data-shortage={shortage}>
           {input.available === null
-            ? "Unknown"
+            ? words.unknown
             : formatProductionQuantity(
+                quantity,
                 input.available.amount / 10 ** input.available.scale,
                 input.available.unit,
               )}
-          {shortage && <small>{compatible ? "Short" : "Check stock"}</small>}
+          {shortage && (
+            <small>{compatible ? words.short : words.checkStock}</small>
+          )}
         </span>
       </td>
     </tr>
@@ -1398,17 +1442,14 @@ function ingredientReview(
 }
 
 function formatProductionQuantity(
+  quantity: QuantityText,
   amount: number,
   unit: Quantity["unit"],
 ): string {
-  const labels = {
-    each: "each",
-    gram: "g",
-    kilogram: "kg",
-    milliliter: "ml",
-    liter: "L",
-  };
-  return `${amount.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${labels[unit]}`;
+  return quantity(
+    amount.toLocaleString("en-US", { maximumFractionDigits: 6 }),
+    unit,
+  );
 }
 
 function selectedLocation(): string | null {
@@ -1428,10 +1469,13 @@ function planLocations(
   return [...locations].sort(([, a], [, b]) => a.localeCompare(b));
 }
 
-function planLocationLink([id, name]: [string, string]): React.ReactNode {
+function planLocationLink(
+  text: StockText["requests"],
+  [id, name]: [string, string],
+): React.ReactNode {
   return (
     <Link key={id} to={`?location=${encodeURIComponent(id)}`}>
-      Plan for {name}
+      {text.planFor(name)}
     </Link>
   );
 }

@@ -14,6 +14,8 @@ import {
   isValidCostFormulaString,
 } from "./costs-formulas.ts";
 import { costForecastPlanSchema } from "./costs-forecast.ts";
+import { costProductOptionsSchema } from "./costs-options.ts";
+import { channelFeeOfGrossMinor, includedTaxOfGrossMinor } from "./costs-price.ts";
 export * from "./costs-formulas.ts";
 
 const text = Type.String({ minLength: 1 });
@@ -316,6 +318,8 @@ const costsOverviewSchema = Type.Object({
   lots: Type.Optional(Type.Array(supplyLotCostSchema)),
   actuals: Type.Optional(costsActualsSnapshotSchema),
   googleSheet: Type.Optional(costsGoogleSheetStatusSchema),
+  /** Plan 108 phase 3: the options of each product that a café menu sells. */
+  options: Type.Optional(Type.Array(costProductOptionsSchema)),
 });
 
 export type CostsOverview = Static<typeof costsOverviewSchema>;
@@ -2189,16 +2193,15 @@ export function calculateBakeryCostsAndMargins(
       }
     }
 
-    const includedTaxMinor =
-      assumptions.includedTaxBps > 0
-        ? Math.round(
-            (grossPriceMinor * assumptions.includedTaxBps) /
-              (10_000 + assumptions.includedTaxBps),
-          )
-        : 0;
+    const includedTaxMinor = includedTaxOfGrossMinor(
+      grossPriceMinor,
+      assumptions.includedTaxBps,
+    );
     const netExTaxPriceMinor = grossPriceMinor - includedTaxMinor;
-    const channelFeeMinor =
-      (grossPriceMinor * assumptions.channelFeeBps) / 10_000;
+    const channelFeeMinor = channelFeeOfGrossMinor(
+      grossPriceMinor,
+      assumptions.channelFeeBps,
+    );
 
     const allInUnitCostMinor =
       effectiveCogsUnitMinor +

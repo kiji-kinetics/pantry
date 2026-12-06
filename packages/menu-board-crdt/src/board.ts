@@ -1,4 +1,8 @@
 import { isRecord } from "@kiji-kinetics/std";
+import {
+  parseMenuTranslationsJson,
+  type MenuTranslations,
+} from "@kiji-kinetics/menu-draft-crdt/translations";
 
 /**
  * A menu board (Plan 40B): a layout of frames, and elements that sit in those
@@ -182,7 +186,16 @@ export const MENU_BOARD_MIN_SIDE = 16;
 /** The largest coordinate on the canvas, in board units. */
 export const MENU_BOARD_MAX_COORDINATE = 4000;
 
-type ElementBase = Readonly<{ id: string; placement: MenuBoardPlacement }>;
+/**
+ * `translations`: the element's text props in other menu languages (Plan
+ * 103), each with the digest of the source text that it translates. Absent
+ * on an element with none.
+ */
+type ElementBase = Readonly<{
+  id: string;
+  placement: MenuBoardPlacement;
+  translations?: MenuTranslations<string>;
+}>;
 
 /** The props of each element kind. Each prop is one key in the document. */
 export type MenuBoardElementProps =
@@ -916,9 +929,17 @@ export function parseMenuBoardElement(value: unknown): MenuBoardElement | null {
   const optional = MENU_BOARD_OPTIONAL_PROPS[value.kind].filter((key) =>
     Object.hasOwn(value, key),
   );
+  const translations = Object.hasOwn(value, "translations")
+    ? parseMenuTranslationsJson(value.translations, text)
+    : undefined;
   if (
+    translations === null ||
     Object.keys(value).length !==
-    3 + text.length + ids.length + optional.length
+      3 +
+        text.length +
+        ids.length +
+        optional.length +
+        (translations === undefined ? 0 : 1)
   )
     return null;
   for (const key of text) if (!isMenuBoardText(value[key])) return null;

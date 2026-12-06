@@ -8,6 +8,63 @@ import type {
   TaskView,
 } from "@kiji-kinetics/production-simulation";
 import { seconds, type TaskSelection } from "./oven-logistics";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
+/** The words of the factory overview. Store, task and resource ids stay. */
+const MESSAGES = defineMessages({
+  en: {
+    title: "Factory overview",
+    committed: (at: string) =>
+      `Committed at ${at} seconds. Positions show tray custody and reserved arrivals. Each cell has its own physical world.`,
+    route: "Transfer route",
+    routeNote:
+      "Arrows show planned transfers, including tray return. Task buttons show current waits and work.",
+    shared: "Shared resources and equipment",
+    sharedFloor: "Shared floor",
+    slots: (occupied: number, reserved: number, capacity: number) =>
+      `${occupied} occupied + ${reserved} reserved / ${capacity} slots`,
+    present: (occupants: string) => `Present: ${occupants}`,
+    empty: "Empty",
+    waiting: "Waiting for a slot or tray:",
+    reserved: "Reserved arrival:",
+    physical: "Physical transfer",
+    declared: "Declared handling",
+    noTransfer: "No active transfer",
+    noInterval: "No accepted capacity interval",
+    lastInterval: (from: string, to: string, units: string) =>
+      `Last interval ${from}–${to} s: ${units}`,
+    enabled: "Admission enabled",
+    withheld: "Admission withheld",
+    capacity: (capacity: number) => `${capacity} capacity`,
+    noAllocation: "No current allocation",
+  },
+  ja: {
+    title: "厨房の概要",
+    committed: (at) =>
+      `${at}秒で確定。各位置に天板の所在と予約済みの到着を表示します。各セルにはそれぞれの物理空間があります。`,
+    route: "移送の経路",
+    routeNote:
+      "矢印は天板の返却を含む予定の移送です。作業のボタンは現在の待ちと作業を表します。",
+    shared: "共有の設備",
+    sharedFloor: "共有の床",
+    slots: (occupied, reserved, capacity) =>
+      `使用中${occupied} + 予約${reserved} / ${capacity}枠`,
+    present: (occupants) => `あるもの: ${occupants}`,
+    empty: "空",
+    waiting: "枠または天板を待っている作業:",
+    reserved: "予約済みの到着:",
+    physical: "物理的な移送",
+    declared: "申告した取り扱い",
+    noTransfer: "進行中の移送はありません",
+    noInterval: "確定した容量の区間はありません",
+    lastInterval: (from, to, units) => `最後の区間 ${from}–${to} s: ${units}`,
+    enabled: "受け付け可",
+    withheld: "受け付け停止中",
+    capacity: (capacity) => `容量${capacity}`,
+    noAllocation: "現在の割り当てはありません",
+  },
+});
 
 type Props = TaskSelection &
   Readonly<{
@@ -23,23 +80,18 @@ export function FactoryOverview(props: Props): React.ReactNode {
     view.logistics.kind !== "available"
   )
     return null;
+  const messages = MESSAGES[portalLanguage()];
   return (
-    <section aria-label="Factory overview" data-time={view.time}>
-      <h3>Factory overview</h3>
-      <p>
-        Committed at {seconds(view.time)} seconds. Positions show tray custody
-        and reserved arrivals. Each cell has its own physical world.
-      </p>
+    <section aria-label={messages.title} data-time={view.time}>
+      <h3>{messages.title}</h3>
+      <p>{messages.committed(seconds(view.time))}</p>
       <div className="factory-positions">
         {view.logistics.carrierStores.map(positionCard.bind(null, props))}
       </div>
-      <h4>Transfer route</h4>
-      <p>
-        Arrows show planned transfers, including tray return. Task buttons show
-        current waits and work.
-      </p>
+      <h4>{messages.route}</h4>
+      <p>{messages.routeNote}</p>
       <ol className="factory-transfers">{transferRoute(props)}</ol>
-      <h4>Shared resources and equipment</h4>
+      <h4>{messages.shared}</h4>
       <div className="factory-positions">
         {view.logistics.resources.map(resourceCard.bind(null, props))}
       </div>
@@ -68,6 +120,7 @@ function positionCard(props: Props, store: CarrierStoreView): React.ReactNode {
     for (const queue of props.view.logistics.queues)
       if (queue.kind === "storage" && queue.id === store.id)
         for (const task of queue.tasks) waiting.push(taskButton(props, task));
+  const messages = MESSAGES[portalLanguage()];
   return (
     <article
       key={store.id}
@@ -77,16 +130,19 @@ function positionCard(props: Props, store: CarrierStoreView): React.ReactNode {
       }
     >
       <h4>{store.id}</h4>
-      <p>{cell ?? "Shared floor"}</p>
+      <p>{cell ?? messages.sharedFloor}</p>
       <p>
-        {store.occupants.length} occupied + {store.reservations.length} reserved
-        / {store.capacity} slots
+        {messages.slots(
+          store.occupants.length,
+          store.reservations.length,
+          store.capacity,
+        )}
       </p>
-      <p>Present: {store.occupants.join(", ") || "Empty"}</p>
+      <p>{messages.present(store.occupants.join(", ") || messages.empty)}</p>
       {store.reservations.map(reservationCard.bind(null, props))}
       {waiting.length > 0 && (
         <div>
-          <p>Waiting for a slot or tray:</p>
+          <p>{messages.waiting}</p>
           {waiting}
         </div>
       )}
@@ -100,13 +156,14 @@ function reservationCard(
 ): React.ReactNode {
   return (
     <p key={reservation.task}>
-      Reserved arrival: {reservation.carrier}{" "}
+      {MESSAGES[portalLanguage()].reserved} {reservation.carrier}{" "}
       {taskButton(selection, reservation.task)}
     </p>
   );
 }
 
 function transferRoute(props: Props): React.ReactNode[] {
+  const messages = MESSAGES[portalLanguage()];
   const route: React.ReactNode[] = [];
   for (const workflow of props.scenario.workflows)
     for (const definition of workflow.tasks)
@@ -136,10 +193,10 @@ function transferRoute(props: Props): React.ReactNode[] {
             <p>
               {definition.key} ·{" "}
               {definition.executor.kind === "native"
-                ? "Physical transfer"
-                : "Declared handling"}
+                ? messages.physical
+                : messages.declared}
             </p>
-            {tasks.length > 0 ? <ul>{tasks}</ul> : <p>No active transfer</p>}
+            {tasks.length > 0 ? <ul>{tasks}</ul> : <p>{messages.noTransfer}</p>}
           </li>,
         );
       }
@@ -153,7 +210,6 @@ function activeTask(task: TaskView): boolean {
         if (blocker.kind === "prerequisite" || blocker.kind === "release")
           return false;
       return true;
-    case "reserved":
     case "executing":
     case "recovery-required":
     case "recovering":
@@ -178,22 +234,30 @@ function resourceCard(props: Props, resource: ResourceView): React.ReactNode {
         {allocation.units})
       </li>,
     );
-  let classification = "No accepted capacity interval";
+  const messages = MESSAGES[portalLanguage()];
+  let classification = messages.noInterval;
   if (props.view.schedulingHistory.kind === "available")
     for (const entry of props.view.schedulingHistory.resources) {
       if (entry.resource !== resource.id) continue;
       const last = entry.intervals.at(-1);
       if (last !== undefined)
-        classification = `Last interval ${seconds(last.start)}–${seconds(last.end)} s: ${Object.entries(last.units).filter(positiveCategory).map(categoryLabel).join(", ")}`;
+        classification = messages.lastInterval(
+          seconds(last.start),
+          seconds(last.end),
+          Object.entries(last.units)
+            .filter(positiveCategory)
+            .map(categoryLabel)
+            .join(", "),
+        );
     }
   return (
     <article key={resource.id} data-factory-resource={resource.id}>
       <h4>{resource.id}</h4>
       <p>
-        {resource.available ? "Admission enabled" : "Admission withheld"} ·{" "}
-        {resource.capacity} capacity
+        {resource.available ? messages.enabled : messages.withheld} ·{" "}
+        {messages.capacity(resource.capacity)}
       </p>
-      {tasks.length > 0 ? <ul>{tasks}</ul> : <p>No current allocation</p>}
+      {tasks.length > 0 ? <ul>{tasks}</ul> : <p>{messages.noAllocation}</p>}
       <p>{classification}</p>
     </article>
   );

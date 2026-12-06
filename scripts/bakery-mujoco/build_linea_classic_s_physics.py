@@ -233,7 +233,7 @@ def guided_cup(world: ET.Element, actuators: ET.Element, prefix: str, label: str
 def export_blender_meshes_and_xml() -> None:
     """Run inside Blender to export body-local UV OBJ meshes and author appliance.xml, model.xml, and scene.xml."""
     import bpy
-    from build_oven_visuals import export_visual_meshes
+    from blender_mesh_export import export_visual_meshes
 
     source = DIRECTORY / f"{NAME}.blend"
     bpy.ops.wm.open_mainfile(filepath=str(source))

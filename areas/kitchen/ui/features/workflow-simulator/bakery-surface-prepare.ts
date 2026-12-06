@@ -1,3 +1,5 @@
+import { productionBusy } from "./production-activity";
+import { resultPending } from "./production-review";
 import {
   prepareProductionFile,
   exportProductionFile,
@@ -52,7 +54,7 @@ import {
   type SettingsField,
 } from "@kiji-kinetics/bakery-model/bakery";
 import { parseProcedureAssumptions } from "@kiji-kinetics/bakery-model/bakery-procedure";
-import { simulate } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import { previewRun } from "./floor-shift";
 import {
   activeRun,
   canReviewRehearsal,
@@ -158,7 +160,7 @@ export async function prepareBakerySurfaceCommand(
         command.action.kind === "import"
           ? {
               kind: "import" as const,
-              pending: await prepareProductionFile(
+              review: await prepareProductionFile(
                 source,
                 normalRun(state).settings,
                 file.text,
@@ -237,7 +239,7 @@ export async function prepareBakerySurfaceCommand(
       !canOpenWorkspaceRun(state) ||
       state.workspace.kind !== "production" ||
       state.workspace.production.data.kind !== "ready" ||
-      state.workspace.production.pending.kind !== "none" ||
+      resultPending(state.workspace.production) ||
       command.runKind !==
         (state.workspace.production.procedure === "rehearsal"
           ? "rehearsal"
@@ -413,7 +415,7 @@ export async function prepareBakerySurfaceCommand(
   if (command.kind === "set_view" && state.workspace.kind === "production") {
     const data = state.workspace.production.data;
     const navigation =
-      data.kind === "ready" && !state.workspace.production.reading
+      data.kind === "ready" && !productionBusy(state.workspace.production)
         ? prepareProductionNavigation(data, command.view)
         : null;
     if (navigation === null)
@@ -449,7 +451,7 @@ export async function prepareBakerySurfaceCommand(
       return {
         kind: "tray_layout",
         command,
-        baseLayout: scheduled.layout,
+        baseReview: scheduled.review,
         operationId: tray.id,
         proposal: await prepareRackLayout(draft),
       };
@@ -703,7 +705,7 @@ export async function prepareBakerySurfaceCommand(
         "stale_draft",
         "The Kitchen draft changed after this edit was prepared.",
       );
-    const preview = previewSurfaceEdits(state, command.edits);
+    const preview = await previewSurfaceEdits(state, command.edits);
     if (preview.kind === "invalid")
       return rejectedCommand(command.kind, "invalid_edit", preview.message);
     const proposalContent = {
@@ -739,7 +741,7 @@ export async function prepareBakerySurfaceCommand(
         "proposal_missing",
         "This reviewed Kitchen edit is no longer pending.",
       );
-    const preview = previewSurfaceEdits(state, proposal.edits);
+    const preview = await previewSurfaceEdits(state, proposal.edits);
     if (preview.kind === "invalid")
       return rejectedCommand(command.kind, "invalid_edit", preview.message);
     if (JSON.stringify(preview.value) !== JSON.stringify(proposal.preview))
@@ -817,8 +819,7 @@ async function prepareScenarioSave(
       procedure === null ||
       session.identity.kind !== "new" ||
       session.preview === null ||
-      session.savingDefinition ||
-      session.openingDefinition ||
+      productionBusy(session) ||
       !sameSettings(procedure.settings, session.preview.plan.settings)
     )
       return rejectedCommand(
@@ -1452,12 +1453,14 @@ async function prepareShiftRun(
       "invalid_edit",
       `${surfaceEditSummary(fixed)} cannot change: the recipe fixes that input.`,
     );
-  const result = runShiftInputs(
+  const result = await runShiftInputs(
     state,
     new Map(command.edits.map(shiftRunValue)),
   );
   if (result.kind === "invalid")
     return rejectedCommand(command.kind, "invalid_edit", result.message);
+  if (result.kind === "refused")
+    return rejectedCommand(command.kind, "unsupported_command", result.message);
   return {
     kind: "shift_run",
     command,
@@ -1484,15 +1487,16 @@ function shiftRunValue(
   return [edit.field, edit.value];
 }
 
-function previewSurfaceEdits(
+async function previewSurfaceEdits(
   state: SimulatorState,
   edits: readonly BakerySurfaceEditOperation[],
-):
+): Promise<
   | Readonly<{
       kind: "valid";
       value: BakerySurfaceEditProposalV1["preview"];
     }>
-  | Readonly<{ kind: "invalid"; message: string }> {
+  | Readonly<{ kind: "invalid"; message: string }>
+> {
   const raw = {
     ...normalSettings(state),
     ...Object.fromEntries(state.scenario.assumptionDraft),
@@ -1511,13 +1515,13 @@ function previewSurfaceEdits(
     if (result.kind === "invalid") return result;
     settings = result.settings;
   }
+  const after = await previewRun(settings, state.run.variant, state.run.layout);
+  if (!after.ok) return { kind: "invalid", message: after.error };
   return {
     kind: "valid",
     value: {
       before: runPreview(activeRun(state)),
-      after: runPreview(
-        simulate(settings, state.run.variant, state.run.layout),
-      ),
+      after: runPreview(after.value),
     },
   };
 }

@@ -473,8 +473,8 @@ def export_pan() -> None:
     """Optional helper to rebuild assets/bakery-mujoco/induction-pan when --export-pan is passed."""
     import bpy
 
-    from build_mixer_visuals import lathe
-    from build_oven_visuals import (
+    from blender_builder_kit import lathe
+    from blender_builder_kit import (
         convert_curves,
         empty,
         export_visual_meshes,

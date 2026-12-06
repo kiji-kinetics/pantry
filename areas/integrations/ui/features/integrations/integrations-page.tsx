@@ -55,6 +55,41 @@ import {
   announceConnectionAttention,
   connectionAttentionMessage,
 } from "./setup";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  INTEGRATIONS_MESSAGES,
+  integrationsMessages,
+  nameBeforeParticle,
+} from "./integrations-messages";
+import { INTEGRATIONS_ROUTE_MESSAGES } from "./settings-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    loadingApp: (app: string) => `Loading ${app}`,
+    /** The state of an account whose sign-in still runs. */
+    connectingState: "Connecting",
+    disconnectedState: "Disconnected",
+    viewDetails: "View details",
+    review: "Review",
+    chooseFiles: "Choose files",
+  },
+  ja: {
+    loadingApp: (app) => `${nameBeforeParticle(app)}を読み込んでいます`,
+    connectingState: "接続中",
+    disconnectedState: "接続解除",
+    viewDetails: "詳細を表示",
+    review: "確認",
+    chooseFiles: "ファイルを選ぶ",
+  },
+});
+
+type PageMessages = (typeof MESSAGES)["en"];
+
+function pageMessages(): PageMessages {
+  return MESSAGES[portalLanguage()];
+}
 
 export type IntegrationEntry = {
   readonly id: string;
@@ -74,6 +109,7 @@ export type IntegrationEntry = {
 export function IntegrationsPage(
   props: IntegrationsPageProps,
 ): React.ReactNode {
+  const routeMessages = useMessages(INTEGRATIONS_ROUTE_MESSAGES);
   const navigate = useNavigate();
   const location = useLocation();
   const closeConnection = closeIntegrationConnection.bind(
@@ -209,7 +245,7 @@ export function IntegrationsPage(
         aria-labelledby="connections-title"
       >
         <h2 id="connections-title" className="visually-hidden">
-          Connected systems
+          {routeMessages.connectedSystems}
         </h2>
         <CustomConnectorsWorkspace
           organisationId={props.organisationId}
@@ -433,6 +469,8 @@ function IntegrationDetail(props: {
   readonly detailContent: SelectedIntegrationDetailContent | undefined;
   readonly retryDetail: (() => void) | undefined;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
   return (
     <div
       className="integration-detail"
@@ -443,6 +481,8 @@ function IntegrationDetail(props: {
         props.entry,
         props.detailContent,
         props.retryDetail,
+        messages.loadingApp(props.entry.label),
+        shared.tryAgain,
       )}
     </div>
   );
@@ -452,13 +492,14 @@ function renderSelectedIntegrationDetail(
   entry: IntegrationEntry,
   content: SelectedIntegrationDetailContent | undefined,
   retry: (() => void) | undefined,
+  loadingLabel: string,
+  tryAgain: string,
 ): React.ReactNode {
   if (content === undefined) return entry.panel;
   switch (content.kind) {
     case "idle":
-      return <PageSkeleton label={`Loading ${entry.label}`} />;
     case "loading":
-      return <PageSkeleton label={`Loading ${entry.label}`} />;
+      return <PageSkeleton label={loadingLabel} />;
     case "ready":
       return content.integrationId === entry.id ? entry.panel : null;
     case "failed":
@@ -467,7 +508,7 @@ function renderSelectedIntegrationDetail(
           message={content.problem}
           action={
             retry === undefined ? null : (
-              <Button onClick={retry}>Try again</Button>
+              <Button onClick={retry}>{tryAgain}</Button>
             )
           }
         />
@@ -656,14 +697,15 @@ function onePasswordConnectedApp(
   if (onePassword.state.kind !== "ready") return [];
   const { store } = onePassword.state;
   if (store.kind !== "onepassword") return [];
+  const shared = integrationsMessages();
   return [
     {
       integrationAccountId: "onepassword",
       providerLabel: "1Password",
       displayName: store.vaultTitle,
       tile: "onepassword",
-      status: { kind: "success", label: "Connected" },
-      actionLabel: canManage ? "Manage" : "View",
+      status: { kind: "success", label: shared.connected },
+      actionLabel: canManage ? shared.manage : shared.view,
       isDefaultForProvider: false,
       searchText: `1Password ${store.vaultTitle} vault`,
       href: integrationDetailPath(basePath, "onepassword", null, query),
@@ -699,21 +741,23 @@ function buildConnectedAppItem(
 function integrationOverviewAccountStatus(
   lifecycle: IntegrationAccountLifecycle,
 ): StatusChipStatus {
+  const shared = integrationsMessages();
+  const messages = pageMessages();
   switch (lifecycle.kind) {
     case "active":
-      return { kind: "success", label: "Connected" };
+      return { kind: "success", label: shared.connected };
     case "connecting":
-      return { kind: "info", label: "Connecting" };
+      return { kind: "info", label: messages.connectingState };
     case "pending_activation":
-      return { kind: "info", label: "Finish setup" };
+      return { kind: "info", label: shared.finishSetup };
     case "reauth_required":
-      return { kind: "warning", label: "Reconnect needed" };
+      return { kind: "warning", label: shared.reconnectNeeded };
     case "degraded":
-      return { kind: "warning", label: "Needs attention" };
+      return { kind: "warning", label: shared.needsAttention };
     case "disabled":
-      return { kind: "neutral", label: "Disabled" };
+      return { kind: "neutral", label: shared.disabled };
     case "revoked":
-      return { kind: "danger", label: "Disconnected" };
+      return { kind: "danger", label: messages.disconnectedState };
     default:
       return assertNever(lifecycle, "Unexpected settings state");
   }
@@ -723,24 +767,26 @@ function integrationOverviewAccountAction(
   account: IntegrationAccount,
   canManage: boolean,
 ): string {
-  if (!canManage) return "View details";
+  const shared = integrationsMessages();
+  const messages = pageMessages();
+  if (!canManage) return messages.viewDetails;
   switch (account.lifecycle.kind) {
     case "connecting":
     case "pending_activation":
-      return "Finish setup";
+      return shared.finishSetup;
     case "reauth_required":
-      return "Reconnect";
+      return shared.reconnect;
     case "degraded":
-      return "Review";
+      return messages.review;
     case "active":
       return (account.provider === "dropbox" ||
         account.provider === "google_drive") &&
         account.selectedResources.length === 0
-        ? "Choose files"
-        : "Manage";
+        ? messages.chooseFiles
+        : shared.manage;
     case "disabled":
     case "revoked":
-      return "Manage";
+      return shared.manage;
     default:
       return assertNever(account.lifecycle, "Unexpected settings state");
   }
@@ -756,15 +802,16 @@ export function typesafeConnectionStatus(
   state: TypeSafeConnectionState,
   canManage: boolean,
 ): IntegrationRailStatus {
-  if (!canManage) return { kind: "idle", label: "Admins only" };
-  if (state.kind === "loading") return { kind: "idle", label: "Loading" };
+  const shared = integrationsMessages();
+  if (!canManage) return { kind: "idle", label: shared.adminsOnly };
+  if (state.kind === "loading") return { kind: "idle", label: shared.loading };
   if (state.kind === "failed")
-    return { kind: "attention", label: "Unavailable" };
+    return { kind: "attention", label: shared.unavailable };
   if (state.configuration.connection.kind === "disconnected")
-    return { kind: "idle", label: "Not connected" };
+    return { kind: "idle", label: shared.notConnected };
   return state.configuration.credentialConfigured
-    ? { kind: "connected", label: "Connected" }
-    : { kind: "attention", label: "Needs attention" };
+    ? { kind: "connected", label: shared.connected }
+    : { kind: "attention", label: shared.needsAttention };
 }
 
 export type IntegrationRailStatus = {
@@ -776,8 +823,9 @@ function integrationStatus(
   accounts: readonly IntegrationAccount[],
   connected: boolean,
 ): IntegrationRailStatus {
+  const shared = integrationsMessages();
   if (accounts.some(connectionNeedsAttention))
-    return { kind: "attention", label: "Needs attention" };
-  if (connected) return { kind: "connected", label: "Connected" };
-  return { kind: "idle", label: "Not connected" };
+    return { kind: "attention", label: shared.needsAttention };
+  if (connected) return { kind: "connected", label: shared.connected };
+  return { kind: "idle", label: shared.notConnected };
 }

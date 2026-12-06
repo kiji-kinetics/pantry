@@ -20,6 +20,13 @@
 // the model packs. A job fetches only the packs of its models: the FANUC
 // comparison fetches the core pack and the FANUC pack, an espresso page only
 // the core pack. The page fetches none of them; the worker does, one time.
+//
+// Refactor 18 step 5A: a worker that stops answering. The last case loads the
+// page again with a fake page clock. The page drops one `job-advance` request
+// on its way to the engine worker, so the worker never answers it, as a
+// worker in an endless loop. The clock moves past the 125-second limit. The
+// job then fails, its worker ends, and the next job runs to its end on a new
+// worker.
 const enginePattern =
   /\/bakery-physics\/bundles\/[0-9a-f]{64}\/(bakery_native\.(wasm|data)|models\.json|models-[a-z0-9-]+\.pack)$/u;
 
@@ -117,8 +124,13 @@ async function timedJob(page, comparison) {
   };
 }
 
-async function choose(page, comparison, index, label) {
-  await comparison.getByRole("combobox").nth(index).click();
+/** Each dropdown of the comparison is in a label that starts with its name. */
+async function choose(page, comparison, field, label) {
+  await comparison
+    .locator("label")
+    .filter({ hasText: new RegExp(`^${field}`, "u") })
+    .getByRole("combobox")
+    .click();
   await page.getByRole("option", { name: label, exact: true }).click();
 }
 
@@ -160,7 +172,7 @@ async function verifyLimits(page, comparison) {
     /Grip slip: \d\.\d mm/u,
     /Within the robot's limits\./u,
   ]);
-  await choose(page, comparison, 0, "Universal Robots UR5e");
+  await choose(page, comparison, "Robot", "Universal Robots UR5e");
   await comparison.getByLabel("Ingredient mass (kg)").fill("2");
   const clamp = expectLimits(
     "UR5e 2 kg",
@@ -171,7 +183,12 @@ async function verifyLimits(page, comparison) {
     ],
   );
   await comparison.getByLabel("Ingredient mass (kg)").fill("1");
-  await choose(page, comparison, 0, "DOBOT CR10 \u2014 provisional dynamics");
+  await choose(
+    page,
+    comparison,
+    "Robot",
+    "DOBOT CR10 \u2014 provisional dynamics",
+  );
   const unrated = expectLimits(
     "CR10",
     await limitsRun(page, comparison, "robot-limits-unrated.png"),
@@ -180,11 +197,11 @@ async function verifyLimits(page, comparison) {
       /Within the robot's limits\./u,
     ],
   );
-  await choose(page, comparison, 2, "Blocked destination");
+  await choose(page, comparison, "Case", "Blocked destination");
   const blocked = expectLimits("blocked", await limitsRun(page, comparison), [
     /^Not measured$/u,
   ]);
-  await choose(page, comparison, 2, "Nominal");
+  await choose(page, comparison, "Case", "Nominal");
   return { within, clamp, unrated, blocked };
 }
 
@@ -214,6 +231,102 @@ async function espressoPage(page, file, log) {
   )
     throw new Error(`${file}: ${JSON.stringify({ jobs, files })}`);
   return { jobs, files };
+}
+
+/**
+ * Counts the engine workers that the page starts and ends. When `hang` is
+ * set, the next `job-advance` request does not reach the worker. This stands
+ * in only for a worker that does not answer; the page decides what follows.
+ */
+function watchEngineWorkers() {
+  const watch = { started: 0, ended: 0, dropped: 0, hang: false };
+  globalThis.engineWorkerWatch = watch;
+  const engines = new WeakSet();
+  const Original = globalThis.Worker;
+  globalThis.Worker = class WatchedWorker extends Original {
+    constructor(url, options) {
+      super(url, options);
+      if (String(url).includes("/bakery-physics/executions/")) {
+        engines.add(this);
+        watch.started += 1;
+      }
+    }
+    postMessage(message, transfer) {
+      if (
+        engines.has(this) &&
+        watch.hang &&
+        message?.request?.kind === "job-advance"
+      ) {
+        watch.hang = false;
+        watch.dropped += 1;
+        return;
+      }
+      super.postMessage(message, transfer);
+    }
+    terminate() {
+      if (engines.has(this)) watch.ended += 1;
+      super.terminate();
+    }
+  };
+}
+
+async function hungWorker(page) {
+  await page.addInitScript(watchEngineWorkers);
+  await page.clock.install();
+  await page.goto(`${globalThis.bakeryBase}/workflow-preview.html`);
+  const comparison = await openComparison(page);
+  const status = comparison.getByRole("status");
+  const run = comparison.getByRole("button", {
+    name: "Run selected robot",
+    exact: true,
+  });
+  const watch = () =>
+    page.evaluate(() => ({ ...globalThis.engineWorkerWatch }));
+
+  await run.click();
+  await status
+    .filter({ hasText: "Run complete." })
+    .waitFor({ timeout: 125000 });
+  const first = await watch();
+
+  await page.evaluate(() => {
+    globalThis.engineWorkerWatch.hang = true;
+  });
+  await run.click();
+  await status
+    .filter({ hasText: /step [\d,]+ of about [\d,]+/u })
+    .waitFor({ timeout: 125000 });
+  await page.waitForFunction(() => globalThis.engineWorkerWatch.dropped === 1);
+  const hung = await status.innerText();
+  // The worker does not answer. Before the limit the job waits on it.
+  await page.clock.runFor(10000);
+  const waiting = await status.innerText();
+  await page.clock.fastForward(126000);
+  await status
+    .filter({ hasText: "exceeded its 125-second limit" })
+    .waitFor({ timeout: 10000 });
+  const expired = { status: await status.innerText(), ...(await watch()) };
+
+  await run.click();
+  await status
+    .filter({ hasText: "Run complete." })
+    .waitFor({ timeout: 125000 });
+  const next = await watch();
+  const row = await comparison.locator("tbody tr").first().innerText();
+  if (
+    first.started !== 1 ||
+    first.ended !== 0 ||
+    waiting !== hung ||
+    expired.ended !== 1 ||
+    next.started !== 2 ||
+    next.ended !== 1 ||
+    !row.includes("completed")
+  )
+    throw new Error(
+      `A hung worker: ${JSON.stringify({ first, hung, waiting, expired, next, row })}`,
+    );
+  await page.screenshot({ path: "engine-jobs-hung-worker.png" });
+  return { first, hung, expired, next };
 }
 
 async function verifyEngineJobsBrowser(page) {
@@ -279,6 +392,7 @@ async function verifyEngineJobsBrowser(page) {
 
   const linea = await espressoPage(page, "linea-rehearsal.html", log);
   const eagle = await espressoPage(page, "eagle-rehearsal.html", log);
+  const hung = await hungWorker(page);
 
   return {
     result: "passed",
@@ -295,5 +409,6 @@ async function verifyEngineJobsBrowser(page) {
     limits,
     linea,
     eagle,
+    hung,
   };
 }

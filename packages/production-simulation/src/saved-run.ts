@@ -6,12 +6,12 @@ import {
 } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { admitScenario } from "./admission.ts";
+import { storedRun } from "./cell-phase.ts";
 import * as d from "./document-values.ts";
 import { parseExecutionBundle } from "./execution-bundle.ts";
 import { readScenario } from "./scenario-document.ts";
 import { readState } from "./state-document.ts";
 import { validateState } from "./state-invariants.ts";
-import type { AcceptedEvent } from "./events.ts";
 import {
   parseId,
   type AttemptId,
@@ -26,8 +26,7 @@ import {
   type ResumeSupport,
 } from "./physics.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { CompiledScenario } from "./scenario.ts";
-import type { ExecutionIdentity, RunState } from "./state.ts";
+import type { RunState, StoredRunState } from "./state.ts";
 
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 
@@ -45,10 +44,7 @@ export const MAX_REFERENCED_BYTES = 512 * 1024 * 1024;
 
 /** What an artifact is for. Only checkpoints can make a run resumable. */
 export type ArtifactRole =
-  | "recording-segment"
-  | "cell-checkpoint"
-  | "pending-checkpoint"
-  | "native-request";
+  "recording-segment" | "cell-checkpoint" | "native-request";
 
 /**
  * A digest is an integrity check, never an access grant: reads go through a
@@ -64,32 +60,19 @@ export type ArtifactEntry = Readonly<{
 
 /**
  * A resumable document holds everything a compatible host needs to continue.
- * An evidence document can be inspected and replayed, and nothing in it can
- * become executable through a missing-field default.
+ * Its state keeps the stored shape: an opened document is the document that
+ * was hashed, and it can be sent again. `runFromStored` gives the run.
  */
 export type RunDocument = Readonly<{
   schemaVersion: typeof RUN_DOCUMENT_SCHEMA_VERSION;
   snapshot: SnapshotId;
   artifacts: readonly ArtifactEntry[];
 }> &
-  (
-    | Readonly<{
-        kind: "resumable";
-        state: RunState;
-        bundle: ExecutionBundle;
-        identity?: never;
-        scenario?: never;
-        events?: never;
-      }>
-    | Readonly<{
-        kind: "evidence";
-        identity: ExecutionIdentity;
-        scenario: CompiledScenario;
-        events: readonly AcceptedEvent[];
-        state?: never;
-        bundle?: never;
-      }>
-  );
+  Readonly<{
+    kind: "resumable";
+    state: StoredRunState;
+    bundle: ExecutionBundle;
+  }>;
 
 export type ArtifactIndexProblem =
   | Readonly<{ code: "too_many_artifacts"; count: number }>
@@ -158,15 +141,6 @@ export function checkArtifactIndex(
         entry.binding.attempt !== (cell.attempt?.id ?? null)
       )
         problems.push({ code: "missing_checkpoint", cell: cell.id, digest });
-      if (
-        cell.pending !== null &&
-        seen.get(cell.pending.checkpoint.digest)?.role !== "pending-checkpoint"
-      )
-        problems.push({
-          code: "missing_checkpoint",
-          cell: cell.id,
-          digest: cell.pending.checkpoint.digest,
-        });
     }
   return problems.length === 0 ? ok(total) : err(problems);
 }
@@ -184,8 +158,17 @@ async function contentIdentity(content: unknown): Promise<SnapshotId> {
  * The document a host publishes to make a run resumable. Saving the same
  * state with the same artifacts and bundle yields the same snapshot.
  */
-export async function resumableDocument(
+export function resumableDocument(
   state: RunState,
+  bundle: ExecutionBundle,
+  artifacts: readonly ArtifactEntry[],
+): Promise<ResumableDocument> {
+  return storedDocument(storedRun(state), bundle, artifacts);
+}
+
+/** The document of a run state that is already in the stored shape. */
+export async function storedDocument(
+  state: StoredRunState,
   bundle: ExecutionBundle,
   artifacts: readonly ArtifactEntry[],
 ): Promise<ResumableDocument> {
@@ -281,8 +264,9 @@ export async function openSaved(
       return err({ code: "definition_differs" });
     const bundle = parseExecutionBundle(r.bundle);
     d.requireValue(bundle !== null);
-    const state = readState(r.state, admitted.value);
-    validateState(state);
+    const run = readState(r.state, admitted.value);
+    validateState(run);
+    const state = storedRun(run);
     // Every resumable run pins its engine, including declared-only recipes.
     d.requireValue(state.identity.bundle === bundle.id);
     document = {
@@ -324,7 +308,6 @@ function readArtifact(raw: unknown): ArtifactEntry {
       r.role,
       "recording-segment",
       "cell-checkpoint",
-      "pending-checkpoint",
       "native-request",
     ),
     digest: d.digest(r.digest),

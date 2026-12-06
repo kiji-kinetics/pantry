@@ -1,8 +1,10 @@
 import React from "react";
 
 import type { CommerceActionDetails } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-import { PAYMENT_METHOD_LABELS } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { paymentMethodName } from "../payment-accounts/method-names";
+import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 
 /**
  * The payment account of each method before and after the change, as the
@@ -14,6 +16,7 @@ export function CheckoutRoutesDetails(input: {
     "change_checkout_payment_routes"
   >;
 }): React.JSX.Element {
+  const text = useMessages(GOVERNED_ACTION_MESSAGES).routes;
   const { details } = input;
   const methods = [
     ...new Set([
@@ -26,17 +29,19 @@ export function CheckoutRoutesDetails(input: {
     method: (typeof methods)[number],
   ): string =>
     routes.find((route) => route.method === method)?.paymentProviderBindingId ??
-    "Off";
+    text.off;
   return (
     <>
       <p className="action-summary">
-        Payment methods of <bdi>{details.profileName}</bdi> on{" "}
-        <bdi>{details.storefrontId}</bdi>
+        {text.heading(
+          <bdi>{details.profileName}</bdi>,
+          <bdi>{details.storefrontId}</bdi>,
+        )}
       </p>
       <dl className="action-change-facts">
         {methods.map((method) => (
           <div key={method}>
-            <dt>{PAYMENT_METHOD_LABELS[method]}</dt>
+            <dt>{paymentMethodName(method)}</dt>
             <dd>
               <bdi>{account(details.before, method)}</bdi> →{" "}
               <strong>

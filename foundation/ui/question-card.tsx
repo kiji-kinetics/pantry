@@ -2,6 +2,39 @@ import React from "react";
 import { Check, Command, CornerDownLeft, LoaderCircle } from "lucide-react";
 import "./agent-components.css";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "./language";
+import { portalLanguage } from "./language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    questions: "Questions",
+    yourAnswer: "Your answer",
+    somethingElse: "Something else…",
+    writeAnswer: "Write your answer…",
+    notSent: "Your response could not be sent. Try again.",
+    position: (current: number, total: number) =>
+      `Question ${current} of ${total}`,
+    skip: "Skip",
+    next: "Next",
+    send: "Send answer",
+    skipped: "Skipped this question.",
+  },
+  ja: {
+    questions: "質問",
+    yourAnswer: "回答",
+    somethingElse: "その他…",
+    writeAnswer: "回答を入力…",
+    notSent: "回答を送信できませんでした。もう一度お試しください。",
+    position: (current, total) => `質問 ${current}/${total}`,
+    skip: "スキップ",
+    next: "次へ",
+    send: "回答を送信",
+    skipped: "この質問をスキップしました。",
+  },
+});
+
+type QuestionMessages = (typeof MESSAGES)["en"];
 
 type QuestionOption = {
   readonly id: string;
@@ -63,9 +96,11 @@ type State =
 
 export function QuestionCard(props: QuestionCardProps): React.ReactNode {
   const errorId = React.useId();
+  const messages = useMessages(MESSAGES);
   return (
     <QuestionForm
       errorId={errorId}
+      messages={messages}
       key={props.question.id}
       question={props.question}
       onSubmit={props.onSubmit}
@@ -76,7 +111,10 @@ export function QuestionCard(props: QuestionCardProps): React.ReactNode {
 }
 
 class QuestionForm extends React.Component<
-  QuestionCardProps & { readonly errorId: string },
+  QuestionCardProps & {
+    readonly errorId: string;
+    readonly messages: QuestionMessages;
+  },
   State
 > {
   state: State = {
@@ -194,7 +232,7 @@ class QuestionForm extends React.Component<
           {
             kind: "editing",
             selection,
-            error: "Your response could not be sent. Try again.",
+            error: this.props.messages.notSent,
           },
           this.focusError,
         );
@@ -235,7 +273,7 @@ class QuestionForm extends React.Component<
     );
   }
   render(): React.ReactNode {
-    const { question, position, availability } = this.props;
+    const { question, position, availability, messages } = this.props;
     const state = this.state;
     const selection = currentSelection(state);
     const closed = availability?.kind === "closed" || state.kind === "answered";
@@ -255,7 +293,7 @@ class QuestionForm extends React.Component<
           <span className="question-icon-tile">
             <QuestionIcon />
           </span>
-          Questions
+          {messages.questions}
         </h3>
         <p className="question-title">{question.title}</p>
         {question.description && (
@@ -292,7 +330,9 @@ class QuestionForm extends React.Component<
                   : undefined
               }
             >
-              <legend className="agent-ui-sr-only">Your answer</legend>
+              <legend className="agent-ui-sr-only">
+                {messages.yourAnswer}
+              </legend>
               {question.options.map(this.renderOption.bind(this, selection))}
               {question.allowCustom && (
                 <div className="question-custom">
@@ -308,7 +348,7 @@ class QuestionForm extends React.Component<
                         {optionLetter(question.options.length)}
                       </span>
                       <span className="question-option-copy">
-                        Something else…
+                        {messages.somethingElse}
                       </span>
                     </label>
                   ) : null}
@@ -320,14 +360,16 @@ class QuestionForm extends React.Component<
                   >
                     <div className="question-expander-content">
                       <label className="question-text">
-                        <span className="agent-ui-sr-only">Your answer</span>
+                        <span className="agent-ui-sr-only">
+                          {messages.yourAnswer}
+                        </span>
                         <textarea
                           ref={this.customAnswer}
                           value={custom ? selection.text : ""}
                           onChange={this.write.bind(this)}
                           rows={2}
                           maxLength={4000}
-                          placeholder="Write your answer…"
+                          placeholder={messages.writeAnswer}
                         />
                       </label>
                     </div>
@@ -348,7 +390,10 @@ class QuestionForm extends React.Component<
             )}
             <div className="question-footer">
               <span
-                aria-label={`Question ${position?.current ?? 1} of ${position?.total ?? 1}`}
+                aria-label={messages.position(
+                  position?.current ?? 1,
+                  position?.total ?? 1,
+                )}
               >
                 {position?.current ?? 1}/{position?.total ?? 1}
               </span>
@@ -367,7 +412,7 @@ class QuestionForm extends React.Component<
                       aria-hidden="true"
                     />
                   )}
-                  Skip
+                  {messages.skip}
                 </button>
                 <button
                   type="submit"
@@ -384,8 +429,8 @@ class QuestionForm extends React.Component<
                     />
                   )}{" "}
                   {position !== undefined && position.current < position.total
-                    ? "Next"
-                    : "Send answer"}
+                    ? messages.next
+                    : messages.send}
                   <span className="question-shortcut" aria-hidden="true">
                     <kbd>
                       <Command size={12} />
@@ -445,7 +490,7 @@ export function questionAnswerText(answer: QuestionAnswer): string {
     case "text":
       return answer.text;
     case "skipped":
-      return "Skipped this question.";
+      return MESSAGES[portalLanguage()].skipped;
     default:
       return assertNever(answer, "Unknown question state");
   }

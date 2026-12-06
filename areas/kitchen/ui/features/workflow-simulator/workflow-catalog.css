@@ -1,19 +1,65 @@
-/* The Workflow catalog: a filter for each kind of workflow with its count, on
-   one row, then a framed list of rows under the name of each shown kind. */
+/* The Workflow catalog: a search field and a filter for each kind of workflow
+   with its count, which stay in view, then the rows under the name of each
+   shown kind. */
 .workflow-catalog {
   display: grid;
   gap: 10px;
 }
+/* The search and the filters stay at the top while the list moves. */
+.workflow-catalog-tools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  padding-block: 0 8px;
+  background: var(--paper);
+}
+.workflow-catalog-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+}
+.workflow-catalog-search:focus-within {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: -1px;
+}
+.workflow-catalog-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.workflow-catalog-search input::placeholder {
+  color: var(--ink-2);
+}
+.workflow-catalog-empty {
+  margin: 0;
+  padding: 20px 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
 .workflow-catalog-group {
   display: grid;
-  gap: 6px;
+  gap: 2px;
 }
 .workflow-catalog-group + .workflow-catalog-group {
   margin-top: 6px;
 }
 .workflow-catalog-group h4 {
   margin: 0;
-  padding-inline: 2px;
+  padding-inline: 8px;
   color: var(--ink-2);
   font-size: 12px;
   font-weight: 600;
@@ -21,13 +67,13 @@
 .workflow-catalog-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
 }
 /* The button holds the visually hidden count name, so it is its anchor. */
 .workflow-catalog-filters button:not(:where(.pantry-select-trigger)) {
   position: relative;
   min-height: 0;
-  padding: 6px 10px;
+  padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: 8px;
   background: transparent;
@@ -50,25 +96,18 @@
 .workflow-catalog-rows {
   margin: 0;
   padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--paper);
   list-style: none;
-}
-.workflow-catalog-rows > li + li {
-  border-top: 1px solid var(--border);
 }
 .workflow-catalog-row:where(button) {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-height: 0;
-  padding: 9px 12px;
+  padding: 8px;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   box-shadow: none;
   background: transparent;
   color: var(--ink);
@@ -76,6 +115,10 @@
   text-align: start;
 }
 .workflow-catalog-row:hover {
+  background: var(--surface);
+}
+/* The workflow on screen. */
+.workflow-catalog-row[aria-current="true"] {
   background: var(--surface);
 }
 .workflow-catalog-row:focus-visible {
@@ -89,9 +132,9 @@
   grid-row: 1;
   display: grid;
   place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: 8px;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--ink-2);
 }
@@ -103,25 +146,17 @@
 .workflow-catalog-name {
   grid-column: 2;
   grid-row: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
-.workflow-catalog-row > :is(.workflow-catalog-tag, .workflow-catalog-kit) {
+.workflow-catalog-row > :is(.workflow-catalog-tag, .workflow-catalog-showing) {
   grid-column: 3;
   grid-row: 1;
 }
-/* The arrow keeps its column when a row has no tag and no equipment. */
-.workflow-catalog-row > svg {
-  grid-column: 4;
-  grid-row: 1;
-  color: var(--ink-3, var(--ink-2));
-}
-.workflow-catalog-name {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
 .workflow-catalog-name strong {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 550;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -130,12 +165,13 @@
 .workflow-catalog-name span {
   overflow: hidden;
   color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.workflow-catalog-tag {
+.workflow-catalog-tag,
+.workflow-catalog-showing {
   padding: 1px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -144,13 +180,10 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.workflow-catalog-kit {
-  max-inline-size: 112px;
-  overflow: hidden;
-  color: var(--ink-2);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.workflow-catalog-showing {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
 }
 /* A row with a photo of its product shows the photo edge to edge. */
 .workflow-catalog-picture[data-photo] {
@@ -162,4 +195,37 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+}
+
+/* ---- The head of a workflow's page: the picture, the name and one line ---- */
+.workflow-catalog-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  margin-block: 4px 14px;
+}
+.workflow-catalog-head .workflow-catalog-picture {
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 14px;
+}
+.workflow-catalog-head .workflow-catalog-picture svg {
+  inline-size: 26px;
+  block-size: 26px;
+}
+.workflow-catalog-head h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.workflow-catalog-head p {
+  margin: 3px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.4;
 }

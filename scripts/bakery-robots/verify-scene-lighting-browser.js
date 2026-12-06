@@ -59,7 +59,7 @@ async function verifySceneLightingBrowser(page) {
 
   const bakeryStats = await page.evaluate(function inspectBakeryScene() {
     const s = window.__bakeryScene;
-    s.render();
+    s.host.drawNow();
     const gl = s.renderer.getContext();
     const glError = gl.getError();
     const sun = s.scene.getObjectByName("key-sun-light");
@@ -295,7 +295,7 @@ async function verifySceneLightingBrowser(page) {
       s.camera.position.set(wPos.x + 2.35, 1.85, wPos.z + 2.55);
       s.controls.target.set(wPos.x - 0.15, 0.88, wPos.z + 0.15);
       s.controls.update();
-      s.render();
+      s.host.drawNow();
 
       return {
         glError,
@@ -326,7 +326,7 @@ async function verifySceneLightingBrowser(page) {
     s.camera.position.set(cPos.x + 1.45, 1.58, cPos.z + 2.55);
     s.controls.target.set(cPos.x + 0.05, 0.78, cPos.z - 0.05);
     s.controls.update();
-    s.render();
+    s.host.drawNow();
   });
   await page.locator(".workflow-scene").screenshot({
     path: "bakery-rigged-visitor-and-storefront.png",
@@ -338,7 +338,7 @@ async function verifySceneLightingBrowser(page) {
     s.camera.position.fromArray(saved.savedPos);
     s.controls.target.fromArray(saved.savedTarget);
     s.controls.update();
-    s.render();
+    s.host.drawNow();
   }, livingRigStats);
 
   if (
@@ -374,7 +374,7 @@ async function verifySceneLightingBrowser(page) {
   await page.getByRole("menuitemradio", { name: /Kinshicho/ }).click();
   const roomPlaneY = await page.evaluate(function readRoomPlaneY() {
     const s = window.__bakeryScene;
-    s.render();
+    s.host.drawNow();
     return s.scene.getObjectByName("exterior-shadow-plane")?.position.y ?? null;
   });
   if (Math.abs(roomPlaneY - -0.092) > 1e-4) {

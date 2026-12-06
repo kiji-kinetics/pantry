@@ -143,7 +143,7 @@
   min-block-size: 44px;
   align-items: center;
   align-self: flex-start;
-  gap: 8px;
+  gap: 12px;
   flex: 1;
   padding: 4px 10px;
   color: var(--ink);
@@ -822,13 +822,74 @@
   font-family: inherit;
 }
 
-[data-sonner-toast][data-styled="true"] button:not(:where(.pantry-select-trigger)).preference-toast-close {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+/* The parts of a Portal toast. Each rule starts with the toaster, so that it
+   also wins over Sonner's rules for its dark theme. */
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled="true"]
+  [data-description] {
+  color: var(--ink-2);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="success"] [data-icon] {
+  color: var(--ok-text);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] {
+  color: var(--danger-text);
+}
+
+/* The action of a toast is a small primary button of the Portal. */
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled="true"]
+  button:not(:where(.pantry-select-trigger))[data-button] {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--pantry-radius-pill);
+  color: var(--pantry-on-primary);
+  background: var(--pantry-primary);
+  box-shadow: var(--pantry-primary-ring);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled="true"]
+  button:not(:where(.pantry-select-trigger))[data-button]:hover {
+  background: var(--pantry-primary-hover);
+}
+
+/* The close button stands in the row, after the action. Sonner puts it on
+   the corner of the card, where it covers the edge. */
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled="true"]
+  button:not(:where(.pantry-select-trigger))[data-close-button] {
+  position: static;
+  order: 1;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
   padding: 0;
-  background: var(--paper);
+  border: 0;
+  border-radius: var(--pantry-radius-pill);
+  color: var(--ink-3);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+[data-sonner-toaster]
+  [data-sonner-toast][data-styled="true"]
+  button:not(:where(.pantry-select-trigger))[data-close-button]:hover {
   color: var(--ink);
+  background: var(--surface);
+}
+
+:is([data-button], [data-close-button]):focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
 }
 
 /* ---------- Plan 21 shared page components ---------- */

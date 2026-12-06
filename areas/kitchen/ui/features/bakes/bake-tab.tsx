@@ -9,6 +9,10 @@ import type {
 } from "@kiji-kinetics/kitchen-control-api";
 
 import { Button, EmptyState } from "@kiji-kinetics/ui/index";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import {
   bakedToday,
   bakeRowView,
@@ -20,7 +24,7 @@ import {
   type BakeRowView,
   type HandBakeWrite,
 } from "./hand-bake-rows";
-import { UNKNOWN_END, useHandBakes, type HandBakes } from "./use-hand-bakes";
+import { useHandBakes, type HandBakes } from "./use-hand-bakes";
 import "./bake-tab.css";
 
 /**
@@ -50,6 +54,7 @@ export function BakeTab(
   }>,
 ): React.ReactNode {
   const { board } = props;
+  const text = useMessages(BAKES_MESSAGES);
   const hand = useHandBakes(
     props.organisationId,
     board.handRecords,
@@ -131,16 +136,16 @@ export function BakeTab(
   if (rows.length === 0)
     return (
       <EmptyState
-        title="No stock levels"
+        title={text.levels.none}
         description={
           board.access.mayEditLevels
-            ? "Set a level for each fresh product. Then this page shows how many to bake."
-            : "An admin sets the level of each fresh product. Then this page shows how many to bake."
+            ? text.levels.setThenBake
+            : text.levels.adminSetsThenBake
         }
         actions={
           board.access.mayEditLevels ? (
             <Button variant="primary" onClick={props.openLevels}>
-              Set stock levels
+              {text.levels.set}
             </Button>
           ) : undefined
         }
@@ -151,17 +156,11 @@ export function BakeTab(
       <p className="bake-day">{dayText(now)}</p>
       {props.stale ? (
         <p className="bake-note" role="status">
-          Pantry does not answer. These numbers are from{" "}
-          {timeText(board.readAt)}.
+          {text.tab.stale(timeText(board.readAt))}
         </p>
       ) : null}
-      {mayBake ? null : (
-        <p className="bake-note">
-          Your role reads the bakes. An operator, an admin or the owner records
-          them.
-        </p>
-      )}
-      <ul className="bake-rows" aria-label="Bakes of today">
+      {mayBake ? null : <p className="bake-note">{text.tab.readOnly}</p>}
+      <ul className="bake-rows" aria-label={text.tab.rows}>
         {rows.map(({ level, view }) => (
           <BakeRow
             key={level.inventoryItemId}
@@ -169,7 +168,12 @@ export function BakeTab(
             view={view}
             hand={hand}
             mayBake={mayBake}
-            problem={problemOf(view, pressed.get(level.inventoryItemId), hand)}
+            problem={problemOf(
+              view,
+              pressed.get(level.inventoryItemId),
+              hand,
+              text,
+            )}
             bake={(pieces) => bake(level, pieces)}
             chooseTray={() => chooseTray(level.inventoryItemId, true)}
             openProposal={props.openProposal}
@@ -183,7 +187,7 @@ export function BakeTab(
           {...todayFocus}
         >
           <h3 id="bake-today-title" tabIndex={-1}>
-            Baked today
+            {text.tab.bakedToday}
           </h3>
           <ul>
             {today.map((record) => (
@@ -229,10 +233,11 @@ function problemOf(
   view: BakeRowView,
   pressed: Pressed | undefined,
   hand: HandBakes,
+  text: BakesText,
 ): string | null {
   if (view.kind === "saving") return null;
   if (view.kind === "unknown")
-    return hand.problem(view.write.recordId)?.text ?? UNKNOWN_END;
+    return hand.problem(view.write.recordId)?.text ?? text.unknownEnd;
   const ofPress =
     pressed === undefined ? null : refusalOf(pressed.recordId, hand);
   switch (view.kind) {
@@ -270,6 +275,7 @@ type RowProps = Readonly<{
 
 function BakeRow(props: RowProps): React.ReactNode {
   const { level, view, problem } = props;
+  const text = useMessages(BAKES_MESSAGES);
   const focus = useKeptFocus<HTMLLIElement>(view.kind, "button");
   const photo = usePagePhotos().byInventoryItem.get(level.inventoryItemId);
   return (
@@ -286,7 +292,7 @@ function BakeRow(props: RowProps): React.ReactNode {
         )}
         {view.kind === "unknown" ? null : (
           <span className="bake-row-detail" aria-live="polite">
-            {detailText(props)}
+            {detailText(props, text)}
           </span>
         )}
       </div>
@@ -330,34 +336,31 @@ function useKeptFocus<Element extends HTMLElement>(
   };
 }
 
-function detailText({ level, view, hand }: RowProps): string {
+function detailText({ level, view, hand }: RowProps, text: BakesText): string {
+  const words = text.tab;
   const counter =
-    level.counterPieces === null
-      ? null
-      : `${level.counterPieces} on the counter`;
+    level.counterPieces === null ? null : words.onCounter(level.counterPieces);
   switch (view.kind) {
     case "proposal":
       return view.proposal.state === "open"
-        ? `A bake of ${view.proposal.quantityPieces} is proposed. Decide it first.`
-        : `A bake of ${view.proposal.quantityPieces} is approved. It ends first.`;
+        ? words.proposed(view.proposal.quantityPieces)
+        : words.approved(view.proposal.quantityPieces);
     case "unknown":
       return "";
     case "saving":
-      return "Saving…";
+      return words.saving;
     case "baked":
-      return bakedText(view.record, hand, "Baked");
-    case "todo": {
-      const minutes = level.recipe?.bakeMinutes ?? null;
-      const bakes =
-        minutes === null
-          ? ""
-          : `, bakes ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-      return `${traysText(view.pieces, level.piecesPerGroup)}${bakes}. ${counter ?? ""}.`;
-    }
+      return bakedText(view.record, hand, words.baked, text);
+    case "todo":
+      return words.todo(
+        words.trays(view.pieces / level.piecesPerGroup, level.piecesPerGroup),
+        level.recipe?.bakeMinutes ?? null,
+        counter,
+      );
     case "enough":
-      return `${counter ?? ""}, level ${level.levelPieces}. Enough.`;
+      return words.enough(counter, level.levelPieces);
     case "uncounted":
-      return "The counter stock is not counted. Count it on the Stock page first.";
+      return words.uncounted;
   }
 }
 
@@ -366,21 +369,19 @@ function bakedText(
   record: BakeHandRecordView,
   hand: HandBakes,
   saved: string,
+  text: BakesText,
 ): string {
-  if (hand.running(record.recordId)) return "Saving…";
+  if (hand.running(record.recordId)) return text.tab.saving;
   const count = hand.counts.get(record.recordId)?.pieces ?? record.goodPieces;
   const wasted = wastedPieces(record, count);
-  const words = count === record.goodPieces ? saved : "Not saved yet";
-  return `${words}${wasted === 0 ? "" : `, ${wasted} to waste`}`;
-}
-
-function traysText(pieces: number, tray: number): string {
-  const trays = pieces / tray;
-  return trays === 1 ? `1 tray of ${tray}` : `${trays} trays of ${tray}`;
+  const words = count === record.goodPieces ? saved : text.tab.notSaved;
+  return text.tab.withWaste(words, wasted);
 }
 
 function RowControls(props: RowProps): React.ReactNode {
   const { level, view, hand, mayBake } = props;
+  const text = useMessages(BAKES_MESSAGES).tab;
+  const common = useMessages(COMMON_MESSAGES);
   const name = level.productName;
   switch (view.kind) {
     case "uncounted":
@@ -392,7 +393,7 @@ function RowControls(props: RowProps): React.ReactNode {
             className="bake-button"
             onClick={() => props.openProposal(view.proposal.proposalId)}
           >
-            Open proposal
+            {text.openProposal}
           </Button>
         </div>
       );
@@ -401,10 +402,10 @@ function RowControls(props: RowProps): React.ReactNode {
         <div className="bake-row-controls">
           <Button
             className="bake-button"
-            aria-label={`Try again: ${name}`}
+            aria-label={text.tryAgainFor(name)}
             onClick={() => void hand.send(view.write)}
           >
-            Try again
+            {common.tryAgain}
           </Button>
         </div>
       ) : null;
@@ -416,11 +417,11 @@ function RowControls(props: RowProps): React.ReactNode {
             <Button
               variant="primary"
               className="bake-button bake-baked"
-              aria-label={`Baked ${view.pieces} ${name}`}
+              aria-label={text.bakedPieces(view.pieces, name)}
               disabled
               focusableWhenDisabled
             >
-              Baked
+              {text.baked}
             </Button>
           ) : null}
         </div>
@@ -433,10 +434,10 @@ function RowControls(props: RowProps): React.ReactNode {
             <Button
               variant="primary"
               className="bake-button bake-baked"
-              aria-label={`Baked ${view.pieces} ${name}`}
+              aria-label={text.bakedPieces(view.pieces, name)}
               onClick={() => props.bake(view.pieces)}
             >
-              Baked
+              {text.baked}
             </Button>
           ) : null}
         </div>
@@ -446,10 +447,10 @@ function RowControls(props: RowProps): React.ReactNode {
         <div className="bake-row-controls">
           <Button
             className="bake-button"
-            aria-label={`Bake one tray of ${name}`}
+            aria-label={text.bakeTrayOf(name)}
             onClick={props.chooseTray}
           >
-            Bake one tray
+            {text.bakeTray}
           </Button>
         </div>
       ) : null;
@@ -478,6 +479,7 @@ function BakedControls(
   }>,
 ): React.ReactNode {
   const { record, name, hand, mayBake, keep } = props;
+  const text = useMessages(BAKES_MESSAGES).tab;
   const shownAt = React.useRef(Date.now());
   const busy = hand.running(record.recordId);
   const count = hand.counts.get(record.recordId)?.pieces ?? record.goodPieces;
@@ -488,7 +490,7 @@ function BakedControls(
   const output = (
     <output className="bake-number bake-count" aria-live="polite">
       {count}
-      <span className="visually-hidden"> good pieces of {name}</span>
+      <span className="visually-hidden">{text.goodPieces(name)}</span>
     </output>
   );
   if (!mayBake) return <div className="bake-row-controls">{output}</div>;
@@ -496,7 +498,7 @@ function BakedControls(
     <div className="bake-row-controls">
       <Button
         className="bake-step"
-        aria-label={`One less ${name}`}
+        aria-label={text.oneLess(name)}
         onClick={() => step(-1)}
       >
         <Minus size="1em" strokeWidth={1.75} aria-hidden="true" />
@@ -504,14 +506,14 @@ function BakedControls(
       {output}
       <Button
         className="bake-step"
-        aria-label={`One more ${name}`}
+        aria-label={text.oneMore(name)}
         onClick={() => step(1)}
       >
         <Plus size="1em" strokeWidth={1.75} aria-hidden="true" />
       </Button>
       <Button
         className="bake-button bake-undo"
-        aria-label={`Undo ${name}`}
+        aria-label={text.undoFor(name)}
         disabled={busy}
         focusableWhenDisabled
         onClick={() => {
@@ -521,7 +523,7 @@ function BakedControls(
           hand.undo(record);
         }}
       >
-        Undo
+        {text.undo}
       </Button>
     </div>
   );
@@ -537,8 +539,13 @@ function TodayRecord(
   }>,
 ): React.ReactNode {
   const { record, hand, mayBake } = props;
+  const text = useMessages(BAKES_MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   const busy = hand.running(record.recordId);
-  const name = `${record.productName}, baked at ${timeText(record.recordedAt)}`;
+  const name = text.tab.bakedAt(
+    record.productName,
+    timeText(record.recordedAt),
+  );
   const sent = hand.unknown.get(record.recordId);
   const write =
     sent !== undefined && !isResolved(sent, record)
@@ -549,7 +556,7 @@ function TodayRecord(
   const problem =
     write === null
       ? refusalOf(record.recordId, hand)
-      : (hand.problem(record.recordId)?.text ?? UNKNOWN_END);
+      : (hand.problem(record.recordId)?.text ?? text.unknownEnd);
   return (
     <li className="bake-today-row">
       <div className="bake-row-main">
@@ -560,7 +567,7 @@ function TodayRecord(
           </span>
         )}
         <span className="bake-today-detail" aria-live="polite">
-          {bakedText(record, hand, timeText(record.recordedAt))}
+          {bakedText(record, hand, timeText(record.recordedAt), text)}
         </span>
       </div>
       {write === null ? (
@@ -569,12 +576,12 @@ function TodayRecord(
         <div className="bake-row-controls">
           <Button
             className="bake-button"
-            aria-label={`Try again: ${name}`}
+            aria-label={text.tab.tryAgainFor(name)}
             disabled={busy}
             focusableWhenDisabled
             onClick={() => void hand.send(write)}
           >
-            Try again
+            {common.tryAgain}
           </Button>
         </div>
       ) : null}
@@ -583,7 +590,7 @@ function TodayRecord(
 }
 
 function dayText(at: number): string {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat(portalLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -591,7 +598,7 @@ function dayText(at: number): string {
 }
 
 function timeText(at: number): string {
-  return new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(
+  return new Intl.DateTimeFormat(portalLocale(), { timeStyle: "short" }).format(
     new Date(at),
   );
 }

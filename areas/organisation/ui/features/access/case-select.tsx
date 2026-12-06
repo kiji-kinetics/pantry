@@ -1,8 +1,8 @@
 import React from "react";
 import type { AccessControlOption } from "@kiji-kinetics/control-api/portal/access-models";
 import { Select } from "@kiji-kinetics/ui/select";
-
-const NO_CASE = { value: "", label: "Select a current Case" } as const;
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { ACCESS_MESSAGES } from "./access-messages";
 
 /**
  * The Case choice of Related Cases and On screen: the Cases that the reader
@@ -17,11 +17,13 @@ export function CaseSelect(props: {
   readonly disabled: boolean;
   readonly triggerRef?: React.Ref<HTMLButtonElement>;
 }): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const noCase = { value: "", label: messages.selectCurrentCase };
   return (
     <label htmlFor={props.id}>
-      Case
+      {messages.case}
       <Select.Root
-        items={[NO_CASE, ...props.cases.map(caseItem)]}
+        items={[noCase, ...props.cases.map(caseItem)]}
         value={props.value}
         onValueChange={props.onChange}
         disabled={props.disabled}
@@ -30,7 +32,7 @@ export function CaseSelect(props: {
           <Select.Value />
         </Select.Trigger>
         <Select.Popup>
-          <Select.Item value={NO_CASE.value}>{NO_CASE.label}</Select.Item>
+          <Select.Item value={noCase.value}>{noCase.label}</Select.Item>
           {props.cases.map(renderCaseOption)}
         </Select.Popup>
       </Select.Root>

@@ -9,11 +9,21 @@ import {
 } from "../../actors/menu-draft";
 import { MenuDraftRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import {
+  type MenuBoardAgentTranslation,
   type MenuBoardEdit,
   type MenuBoardEditResult,
 } from "../../actors/menu-boards";
+import type { MenuBoardTranslationWrite } from "@kiji-kinetics/menu-board-crdt";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import {
+  menuBoardTexts,
+  withoutBoardTranslations,
+} from "./menu-draft-agent-read";
 import { MenuBoardRequestError } from "@kiji-kinetics/area-cafe-contract/server/request-errors";
 import { readCafeImages } from "@kiji-kinetics/area-cafe-contract/server/media";
+import type { MenuStockItem } from "@kiji-kinetics/area-cafe-contract/server/menu-options";
+import { readMenuStockItems } from "../../menu-option-import";
 import { readPublishedCafeMenu } from "../../control/routes/menu-screens";
 import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -45,16 +55,11 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 export async function readMenuDraftForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<MenuDraftRead> {
-  const { env, storage, execution, lease } = context;
+  const { storage, execution, lease } = context;
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;
   await requireLiveMenuDraftAuthority(execution, storage, lease);
-  const organisation = await requireActiveOrganisationActorAtPlacement({
-    env,
-    organisationId,
-    placement: execution.scope.placement,
-    now: Date.now(),
-  });
+  const organisation = await organisationActor(context);
   await requireSessionExecution(execution, lease);
   const result = await organisation.readMenuDraft({ organisationId });
   if (!result.ok) {
@@ -62,6 +67,22 @@ export async function readMenuDraftForEmbeddedHarness(
   }
   await requireLiveMenuDraftAuthority(execution, storage, lease);
   return result.value;
+}
+
+/**
+ * Plan 108 phase 3: the shop's active stock items, which an option's stock
+ * effect names, for menu_draft_read. It has the read check of the menu.
+ */
+export async function readMenuStockItemsForEmbeddedHarness(
+  context: SessionToolContext,
+): Promise<readonly MenuStockItem[]> {
+  const { storage, execution, lease } = context;
+  await requireSessionExecution(execution, lease);
+  await requireLiveMenuDraftAuthority(execution, storage, lease);
+  const items = await readMenuStockItems(context.env, execution.scope);
+  await requireSessionExecution(execution, lease);
+  if (items === "unavailable") throw new Error("Stock items unavailable");
+  return items;
 }
 
 /**
@@ -75,73 +96,116 @@ export async function editMenuDraftForEmbeddedHarness(
   operationId: string,
   boundary: CatalogExecutionContext,
 ): Promise<ToolEffect<MenuDraftRead | StoredAccessEnded>> {
-  const { env, storage, execution, lease, assignment } = context;
+  const { execution, lease, assignment, storage } = context;
   const deadlineAt = collaborationEditDeadline(
     storage,
     lease,
     boundary,
     Date.now(),
   );
-  const organisationId = execution.scope.organisationId;
+  return sharedMenuEffect(
+    context,
+    { draft: "Menu draft", resourceScope: "menu-draft:cafe-menu" },
+    async (organisation, member) => {
+      const result = await organisation.editMenuDraft({
+        agent: await resolveCollaborationAgent(execution.scope, assignment),
+        execution: sessionTurnExecution(lease),
+        organisationId: execution.scope.organisationId,
+        edit,
+        operationId: turnOperationId(lease, operationId),
+        userId: member.userId,
+        deadlineAt,
+      });
+      if (result.ok) return result.value;
+      if (result.error.code === "stored_access_ended")
+        return storedAccessEnded("menu draft");
+      if (result.error.code === "record_conflict")
+        throw new MenuDraftRequestError(
+          "That section, item, option group or option is not in the menu now. Read the menu again before you choose a new edit.",
+        );
+      if (result.error.code === "invalid_document_shape")
+        throw new MenuDraftRequestError(
+          "That change breaks a rule of the menu. An option group has a minimum from 0 to its maximum and a maximum from 1 to 12, an item has at most 4 different option groups, and a price change is a whole number from 0 to 1000000. Read the menu again and correct the edit.",
+        );
+      if (result.error.code === "collection_limit")
+        throw new MenuDraftRequestError(
+          "The menu is full: it has at most 20 sections, 200 items, 20 option groups and 12 options in a group. Remove one first.",
+        );
+      throw new Error(`Menu draft edit failed: ${result.error.code}`);
+    },
+  );
+}
+
+type OrganisationActor = Awaited<ReturnType<typeof organisationActor>>;
+
+function organisationActor(context: SessionToolContext) {
+  return requireActiveOrganisationActorAtPlacement({
+    env: context.env,
+    organisationId: context.execution.scope.organisationId,
+    placement: context.execution.scope.placement,
+    now: Date.now(),
+  });
+}
+
+/** One operation of one turn: the same call of a later turn is another one. */
+function turnOperationId(lease: HarnessTurnLease, operationId: string): string {
+  return JSON.stringify([
+    lease.session.sessionId,
+    lease.turn.turnId,
+    operationId,
+  ]);
+}
+
+/**
+ * An agent's change of a shared menu document: the menu draft or a board.
+ * It passes the check of a person who can edit, and the exit check for
+ * content that goes into a shared draft. It has no commerce effect: a person
+ * publishes, and a price is an approved action. `change` runs after the
+ * turn's lease and the Session's execution pass again.
+ */
+async function sharedMenuEffect<Value>(
+  context: SessionToolContext,
+  target: Readonly<{
+    draft: "Menu draft" | "Menu board";
+    resourceScope: string;
+  }>,
+  change: (
+    organisation: OrganisationActor,
+    member: Awaited<ReturnType<typeof collaborationMember>>,
+  ) => Promise<Value>,
+): Promise<ToolEffect<Value>> {
+  const { storage, execution, lease } = context;
   await requireLiveMenuDraftAuthority(execution, storage, lease);
   const member = await collaborationMember(
     execution.scope.database,
-    organisationId,
+    execution.scope.organisationId,
     lease,
     "edit",
   );
   return {
     kind: "shared_draft",
     member,
-    unavailable: "Menu draft information-flow authority unavailable",
+    unavailable: `${target.draft} information-flow authority unavailable`,
     draft: {
       shared: "every_member",
       edit: {
-        draft: "Menu draft",
+        draft: target.draft,
         capabilityId: CAPABILITY_KEYS.commerceMenuDraftEdit,
         integrationAccountId: "platform",
-        resourceScope: "menu-draft:cafe-menu",
+        resourceScope: target.resourceScope,
       },
     },
     run: async () => {
       const active = preflightHarnessTurnLease(storage, lease, Date.now());
-      if (!active.ok) {
+      if (!active.ok)
         throw new Error(
-          `Menu draft edit authority expired: ${active.error.code}`,
+          `${target.draft} edit authority expired: ${active.error.code}`,
         );
-      }
-      const organisation = await requireActiveOrganisationActorAtPlacement({
-        env,
-        organisationId,
-        placement: execution.scope.placement,
-        now: Date.now(),
-      });
+      const organisation = await organisationActor(context);
       await requireSessionExecution(execution, lease);
-      const result = await organisation.editMenuDraft({
-        agent: await resolveCollaborationAgent(execution.scope, assignment),
-        execution: sessionTurnExecution(lease),
-        organisationId,
-        edit,
-        operationId: JSON.stringify([
-          lease.session.sessionId,
-          lease.turn.turnId,
-          operationId,
-        ]),
-        userId: member.userId,
-        deadlineAt,
-      });
-      if (!result.ok) {
-        if (result.error.code === "stored_access_ended")
-          return storedAccessEnded("menu draft");
-        if (result.error.code === "record_conflict") {
-          throw new MenuDraftRequestError(
-            "That section or item is not in the menu now. Read the menu again before you choose a new edit.",
-          );
-        }
-        throw new Error(`Menu draft edit failed: ${result.error.code}`);
-      }
+      const value = await change(organisation, member);
       await requireSessionExecution(execution, lease);
-      return result.value;
+      return value;
     },
   };
 }
@@ -159,12 +223,7 @@ export async function readMenuBoardsForEmbeddedHarness(
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;
   await requireLiveMenuDraftAuthority(execution, storage, lease);
-  const organisation = await requireActiveOrganisationActorAtPlacement({
-    env,
-    organisationId,
-    placement: execution.scope.placement,
-    now: Date.now(),
-  });
+  const organisation = await organisationActor(context);
   await requireSessionExecution(execution, lease);
   const [result, published, images] = await Promise.all([
     organisation.readMenuBoards({ organisationId, boardId: request.boardId }),
@@ -184,6 +243,7 @@ export async function readMenuBoardsForEmbeddedHarness(
   const live = new Map(
     (facts?.entries ?? []).map((entry) => [entry.menuEntryId, entry]),
   );
+  const languages = result.value.menu.languages ?? [];
   return {
     boards: result.value.boards.map((board) => ({
       boardId: board.boardId,
@@ -191,8 +251,10 @@ export async function readMenuBoardsForEmbeddedHarness(
       title: board.board.title,
       layout: board.board.layout,
       style: board.board.style,
-      elements: board.board.elements,
-      unplaced: board.board.unplaced,
+      // Plan 103 D10: `texts` gives each translation once, with its state.
+      elements: board.board.elements.map(withoutBoardTranslations),
+      unplaced: board.board.unplaced.map(withoutBoardTranslations),
+      texts: menuBoardTexts(board.board, languages),
       // Plan 40B phase 5, slice 8: where each element of a free canvas
       // shows, with the elements of each stack placed.
       canvasRects: MENU_BOARD_LAYOUTS[board.board.layout].canvas
@@ -277,26 +339,12 @@ export async function editMenuBoardForEmbeddedHarness(
   operationId: string,
   boundary: CatalogExecutionContext,
 ): Promise<ToolEffect<MenuBoardEditResult | StoredAccessEnded>> {
-  const { env, storage, execution, lease, assignment } = context;
-  const deadlineAt = collaborationEditDeadline(
-    storage,
-    lease,
-    boundary,
-    Date.now(),
-  );
-  const organisationId = execution.scope.organisationId;
-  await requireLiveMenuDraftAuthority(execution, storage, lease);
-  const member = await collaborationMember(
-    execution.scope.database,
-    organisationId,
-    lease,
-    "edit",
-  );
+  const { env, execution } = context;
   // An image comes from the shop's library: the person sees the same list
   // in the board editor's Images panel.
   if (request.edit.kind === "add_image") {
     const mediaId = request.edit.mediaId;
-    const images = await readCafeImages(env, organisationId);
+    const images = await readCafeImages(env, execution.scope.organisationId);
     if (images === null)
       throw new Error("The shop's images could not be read. Try again later.");
     if (!images.some((image) => image.mediaId === mediaId))
@@ -304,98 +352,147 @@ export async function editMenuBoardForEmbeddedHarness(
         "That image is not in the shop's library. Call menu_board_read and use a mediaId from its images.",
       );
   }
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable: "Menu board information-flow authority unavailable",
-    draft: {
-      shared: "every_member",
-      edit: {
-        draft: "Menu board",
-        capabilityId: CAPABILITY_KEYS.commerceMenuDraftEdit,
-        integrationAccountId: "platform",
-        resourceScope: `menu-board:${request.boardId}`,
-      },
-    },
-    run: async () => {
-      const active = preflightHarnessTurnLease(storage, lease, Date.now());
-      if (!active.ok) {
-        throw new Error(
-          `Menu board edit authority expired: ${active.error.code}`,
-        );
-      }
-      const organisation = await requireActiveOrganisationActorAtPlacement({
-        env,
-        organisationId,
-        placement: execution.scope.placement,
-        now: Date.now(),
+  return menuBoardDraftEffect(
+    context,
+    request.boardId,
+    operationId,
+    boundary,
+    (organisation, change) =>
+      organisation.editMenuBoard({ ...change, edit: request.edit }),
+  );
+}
+
+/**
+ * Plan 103 D10: an agent's translations of one board's text props, as one
+ * change with the same checks as a board edit. It returns each text of the
+ * board with its translations and their states.
+ */
+export async function translateMenuBoardForEmbeddedHarness(
+  context: SessionToolContext,
+  request: Readonly<{
+    boardId: string;
+    translations: readonly MenuBoardTranslationWrite[];
+  }>,
+  operationId: string,
+  boundary: CatalogExecutionContext,
+): Promise<ToolEffect<unknown>> {
+  return menuBoardDraftEffect(
+    context,
+    request.boardId,
+    operationId,
+    boundary,
+    async (organisation, change) => {
+      const result = await organisation.translateMenuBoard({
+        ...change,
+        translations: request.translations,
       });
-      await requireSessionExecution(execution, lease);
-      const result = await organisation.editMenuBoard({
+      return result.ok
+        ? {
+            ok: true as const,
+            value: {
+              boardId: result.value.boardId,
+              documentRevision: result.value.documentRevision,
+              texts: menuBoardTexts(result.value.board, result.value.languages),
+            },
+          }
+        : result;
+    },
+  );
+}
+
+/** What the Organisation Actor needs to admit an agent's board change. */
+type MenuBoardAgentChange = Omit<MenuBoardAgentTranslation, "translations"> &
+  Readonly<{ organisationId: OrganisationId }>;
+
+/** An agent's change of one board's draft (Plan 40B phase 4). */
+function menuBoardDraftEffect<Value>(
+  context: SessionToolContext,
+  boardId: string,
+  operationId: string,
+  boundary: CatalogExecutionContext,
+  apply: (
+    organisation: OrganisationActor,
+    change: MenuBoardAgentChange,
+  ) => Promise<Result<Value, Readonly<{ code: string; current?: string }>>>,
+): Promise<ToolEffect<Value | StoredAccessEnded>> {
+  const { storage, execution, lease, assignment } = context;
+  const deadlineAt = collaborationEditDeadline(
+    storage,
+    lease,
+    boundary,
+    Date.now(),
+  );
+  return sharedMenuEffect(
+    context,
+    { draft: "Menu board", resourceScope: `menu-board:${boardId}` },
+    async (organisation, member) => {
+      const result = await apply(organisation, {
         agent: await resolveCanvasCollaborationAgent(
           execution.scope,
           assignment,
         ),
         execution: sessionTurnExecution(lease),
-        organisationId,
-        boardId: request.boardId,
-        edit: request.edit,
-        operationId: JSON.stringify([
-          lease.session.sessionId,
-          lease.turn.turnId,
-          operationId,
-        ]),
+        organisationId: execution.scope.organisationId,
+        boardId,
+        operationId: turnOperationId(lease, operationId),
         userId: member.userId,
         deadlineAt,
       });
-      if (!result.ok) {
-        switch (result.error.code) {
-          case "menu_board_missing":
-            throw new MenuBoardRequestError(
-              "That board does not exist. Call menu_board_read with boardId null to list the boards.",
-            );
-          case "menu_board_element_missing":
-            throw new MenuBoardRequestError(
-              "That element is not on the board now. Read the board again before you choose a new edit.",
-            );
-          case "menu_board_text_changed":
-            throw new MenuBoardRequestError(
-              `Someone changed that text since your read. It is now ${JSON.stringify(result.error.current ?? "")}. Read the board again and check with the person before you change it.`,
-            );
-          case "menu_board_edit_invalid":
-            throw new MenuBoardRequestError(
-              "The board cannot take that edit: check the element kind, the prop, the frame of the layout, the item and the text length (280 characters).",
-            );
-          case "menu_board_comment_missing":
-            throw new MenuBoardRequestError(
-              "That comment is not on the board now. Call menu_board_read for the board's comment threads.",
-            );
-          case "menu_board_comment_limit":
-            throw new MenuBoardRequestError(
-              "This board has 300 comments. Ask a person to delete old ones before you add another.",
-            );
-          case "menu_board_comment_invalid":
-            throw new MenuBoardRequestError(
-              "A comment needs 1 to 1000 characters of text.",
-            );
-          case "menu_board_version_missing":
-            throw new MenuBoardRequestError(
-              "That version is not in the board's history. Call menu_board_read for the board's versions.",
-            );
-          case "menu_board_version_invalid":
-            throw new MenuBoardRequestError(
-              "A version name needs 1 to 80 characters.",
-            );
-          case "stored_access_ended":
-            return storedAccessEnded("menu board");
-          default:
-            throw new Error(`Menu board edit failed: ${result.error.code}`);
-        }
-      }
-      await requireSessionExecution(execution, lease);
-      return result.value;
+      return result.ok ? result.value : menuBoardRefusal(result.error);
     },
-  };
+  );
+}
+
+/** What the agent reads when the board refuses its change. */
+function menuBoardRefusal(
+  error: Readonly<{ code: string; current?: string }>,
+): StoredAccessEnded {
+  switch (error.code) {
+    case "menu_board_missing":
+      throw new MenuBoardRequestError(
+        "That board does not exist. Call menu_board_read with boardId null to list the boards.",
+      );
+    case "menu_board_element_missing":
+      throw new MenuBoardRequestError(
+        "That element is not on the board now. Read the board again before you choose a new edit.",
+      );
+    case "menu_board_text_changed":
+      throw new MenuBoardRequestError(
+        `Someone changed that text since your read. It is now ${JSON.stringify(error.current ?? "")}. Read the board again and check with the person before you change it.`,
+      );
+    case "menu_board_edit_invalid":
+      throw new MenuBoardRequestError(
+        "The board cannot take that edit: check the element kind, the prop, the frame of the layout, the item and the text length (280 characters).",
+      );
+    case "menu_board_language_missing":
+      throw new MenuBoardRequestError(
+        "That language is not one of the menu's translation languages. menu_draft_read lists them; a person adds a language in Menu items.",
+      );
+    case "menu_board_comment_missing":
+      throw new MenuBoardRequestError(
+        "That comment is not on the board now. Call menu_board_read for the board's comment threads.",
+      );
+    case "menu_board_comment_limit":
+      throw new MenuBoardRequestError(
+        "This board has 300 comments. Ask a person to delete old ones before you add another.",
+      );
+    case "menu_board_comment_invalid":
+      throw new MenuBoardRequestError(
+        "A comment needs 1 to 1000 characters of text.",
+      );
+    case "menu_board_version_missing":
+      throw new MenuBoardRequestError(
+        "That version is not in the board's history. Call menu_board_read for the board's versions.",
+      );
+    case "menu_board_version_invalid":
+      throw new MenuBoardRequestError(
+        "A version name needs 1 to 80 characters.",
+      );
+    case "stored_access_ended":
+      return storedAccessEnded("menu board");
+    default:
+      throw new Error(`Menu board edit failed: ${error.code}`);
+  }
 }
 
 /**
@@ -411,47 +508,12 @@ export async function createMenuBoardForEmbeddedHarness(
   _operationId: string,
   _boundary: CatalogExecutionContext,
 ): Promise<ToolEffect<unknown>> {
-  const { env, storage, execution, lease } = context;
-  const organisationId = execution.scope.organisationId;
-  await requireLiveMenuDraftAuthority(execution, storage, lease);
-  const member = await collaborationMember(
-    execution.scope.database,
-    organisationId,
-    lease,
-    "edit",
-  );
-  return {
-    kind: "shared_draft",
-    member,
-    unavailable: "Menu board information-flow authority unavailable",
-    draft: {
-      shared: "every_member",
-      edit: {
-        draft: "Menu board",
-        capabilityId: CAPABILITY_KEYS.commerceMenuDraftEdit,
-        integrationAccountId: "platform",
-        resourceScope: "menu-board:new",
-      },
-    },
-    run: async () => {
-      const active = preflightHarnessTurnLease(storage, lease, Date.now());
-      if (!active.ok) {
-        throw new Error(
-          `Menu board edit authority expired: ${active.error.code}`,
-        );
-      }
-      const organisation =
-        await requireActiveOrganisationActorAtPlacement<MenuBoardOrganisationActor>(
-          {
-            env,
-            organisationId,
-            placement: execution.scope.placement,
-            now: Date.now(),
-          },
-        );
-      await requireSessionExecution(execution, lease);
+  return sharedMenuEffect(
+    context,
+    { draft: "Menu board", resourceScope: "menu-board:new" },
+    async (organisation, member) => {
       const created = await organisation.menuBoardCommand({
-        organisationId,
+        organisationId: context.execution.scope.organisationId,
         command: {
           kind: "create_board",
           title: request.title,
@@ -460,17 +522,14 @@ export async function createMenuBoardForEmbeddedHarness(
           userId: member.userId,
         },
       });
-      if (!created.ok) {
-        if (created.error.code === "menu_board_limit")
-          throw new MenuBoardRequestError(
-            "This shop has 12 boards. Ask a person to remove one before you make another.",
-          );
-        throw new Error(`Menu board create failed: ${created.error.code}`);
-      }
-      await requireSessionExecution(execution, lease);
-      return { board: created.value };
+      if (created.ok) return { board: created.value };
+      if (created.error.code === "menu_board_limit")
+        throw new MenuBoardRequestError(
+          "This shop has 12 boards. Ask a person to remove one before you make another.",
+        );
+      throw new Error(`Menu board create failed: ${created.error.code}`);
     },
-  };
+  );
 }
 
 /**

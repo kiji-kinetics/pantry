@@ -167,6 +167,10 @@ async function demoJourney(page) {
     (await shows("Needs approval")) && (await shows("Returned")),
     "Purchasing shows no supplier payout.",
   );
+  expect(
+    await shows("Evidence conflicts"),
+    "Purchasing shows no payout record that contradicts the bank.",
+  );
 
   // The chat answers from the same shop. Today has no text field of its own.
   await open("Today");
@@ -188,7 +192,12 @@ async function demoJourney(page) {
   const filled = {
     "products/product_patisserie_financier_maple": "Change confirmed",
     devices: "Fault",
+    "agents?view=activity": "Waits for a person",
+    "agents?view=activity&case=case_refund_2038": "Governed effect",
+    "agents?view=schedules": /\d runs/u,
     knowledge: "Waiting for review",
+    "knowledge?view=evals&eval=eval_delivery_change":
+      "Proposed memory: passed all 2 scenarios.",
     checkout: "https://demo-patisserie.example",
     vault: "Hinata Dairy orders",
     webhooks: "Failing",
@@ -199,6 +208,7 @@ async function demoJourney(page) {
     "",
     "orders",
     "order-queue",
+    "shop-hours",
     "payments",
     "payouts",
     "register",
@@ -215,7 +225,11 @@ async function demoJourney(page) {
     "devices",
     "inbox",
     "agents",
+    "agents?view=activity",
+    "agents?view=activity&case=case_refund_2038",
+    "agents?view=schedules",
     "knowledge",
+    "knowledge?view=evals&eval=eval_delivery_change",
     "integrations",
     "checkout",
     "terminals",
@@ -230,25 +244,122 @@ async function demoJourney(page) {
     await tab.goto(`${origin}${home}${name === "" ? "" : `/${name}`}`);
     await tab.waitForTimeout(name === "workflow-simulator" ? 6_000 : 2_500);
     await tab.screenshot({
-      path: `${artifacts}/${(name || "today").replaceAll("/", "-")}.png`,
+      path: `${artifacts}/${(name || "today").replaceAll(/[/?&=]/gu, "-")}.png`,
     });
     const found = await tab.evaluate(() => ({
       alerts: [...document.querySelectorAll('[role="alert"]')]
         .map((element) => element.textContent.trim())
         .filter((text) => text.length > 0),
-      label: document.querySelector('a[href="/demo/exit"]') !== null,
     }));
     if (name in filled)
       expect(
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "bakes") {
+      // Plan 106: the bake plan of tomorrow, with a deadline, a step to
+      // accept and the result of an accepted step.
+      await tab.getByRole("button", { name: "Plan", exact: true }).click();
+      await tab.waitForTimeout(1_000);
+      expect(
+        (await shows(/Decide by \d{2}:\d{2}/u)) &&
+          (await shows("Pear pastry")) &&
+          (await tab.getByRole("button", { name: "Accept" }).count()) > 0,
+        "Bakes › Plan shows no deadline, product or Accept.",
+      );
+      await tab.screenshot({ path: `${artifacts}/bakes-plan.png` });
+    }
+    if (name === "menus") {
+      // The board draws each product from the facts of the shop. The build
+      // must give each photo an http address, or the facts fail their check.
+      const board = await tab
+        .locator(".menu-board-item:not([data-filler])")
+        .evaluateAll((items) =>
+          items.map((item) => ({
+            photo: (item.querySelector("img")?.naturalWidth ?? 0) > 0,
+            price: /[¥￥]\s?[\d,]+/u.test(item.textContent),
+          })),
+        );
+      expect(
+        board.length > 0 && board.every((item) => item.photo && item.price),
+        "menus: the board shows a product with no photo or no price.",
+      );
+      // The Images tab lists the photo of each product, and an image that a
+      // person adds shows on the board.
+      const loads = (selector) =>
+        tab
+          .waitForFunction(
+            (images) => {
+              const found = [...document.querySelectorAll(images)];
+              return (
+                found.length > 0 &&
+                found.every((image) => image.naturalWidth > 0)
+              );
+            },
+            selector,
+            { timeout: 10_000 },
+          )
+          .then(
+            () => true,
+            () => false,
+          );
+      await tab.getByRole("tab", { name: "Images", exact: true }).click();
+      if (await loads(".menu-board-image-tile img")) {
+        await tab
+          .locator(".menu-board-image-tile")
+          .first()
+          .getByRole("button", { name: /^Add /u })
+          .click();
+        expect(
+          await loads(".menu-board-image"),
+          "menus: an image of the library does not show on the board.",
+        );
+      } else
+        problems.push(
+          "menus: the Images tab shows no image, or an image that does not load.",
+        );
+    }
     const missed = await misses();
     expect(missed.length === 0, `${name}: no answer for ${missed.join(", ")}`);
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
-    expect(found.label, `${name}: the page does not say "Example data".`);
     pages.push(name || "today");
   }
+  // A recipe of the Simulator shows its workflow as a graph. The demo keeps
+  // the applied revision and its draft room, so the graph is not a list.
+  await tab.goto(`${origin}${home}/workflow-simulator`);
+  await tab
+    .getByRole("button", { name: "Recipes", exact: true })
+    .click({ timeout: 120_000 });
+  // The menu opens on the active production page, one level below the list.
+  await tab
+    .getByRole("button", { name: "← Back", exact: true })
+    .first()
+    .click();
+  await tab.getByRole("button", { name: /^Caffe latte/u }).click();
+  await tab
+    .getByRole("button", { name: "Prepare caffe latte", exact: true })
+    .click();
+  // The floor has a button with the name "Workflow" too, and it stays on
+  // the page until the recipe view shows. The Back button is the recipe view.
+  await tab
+    .getByRole("button", { name: "Back to recipes", exact: true })
+    .waitFor({ timeout: 240_000 });
+  await tab.getByRole("button", { name: "Workflow", exact: true }).click();
+  const graph = await tab
+    .locator('.recipe-graph[data-graph="ready"] [data-graph-node]')
+    .first()
+    .waitFor({ timeout: 60_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(graph, "simulator: the recipe Workflow shows no graph.");
+  await tab.screenshot({ path: `${artifacts}/simulator-recipe-workflow.png` });
+  const unanswered = await misses();
+  expect(
+    unanswered.length === 0,
+    `simulator recipe: no answer for ${unanswered.join(", ")}`,
+  );
   // The Simulator stays mounted after it closes. It must give the sidebar
   // back to the next page.
   await tab.goto(`${origin}${home}/workflow-simulator`);
@@ -266,15 +377,37 @@ async function demoJourney(page) {
   );
   expect(sent.length === 0, `Requests left the tab: ${sent.join(", ")}`);
 
-  // The exit ends the demo: the same address asks the real server again.
-  await tab.goto(`${origin}/demo/exit`);
+  // A page outside the demo ends it: "All organisations" loads the real
+  // Organisations page, and its session read goes to the server.
+  await tab.goto(`${origin}${home}`);
+  await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  await tab
+    .getByRole("button", { name: /^Switch workspace: Demo Pâtisserie/u })
+    .click();
+  await tab.getByRole("link", { name: /^All organisations/u }).click();
+  await tab.waitForURL(`${origin}/portal`);
   await tab.waitForTimeout(1_500);
-  expect(sent.length > 0, "After the exit the Portal asks no server.");
   expect(
-    (await tab.locator('a[href="/demo/exit"]').count()) === 0,
-    "The exit leaves the demo on.",
+    sent.some((path) => path.startsWith("/v1/control/session")),
+    "After the demo the Organisations page asks no server.",
   );
   await context.close();
+
+  // A shared link to a page of the demo opens the demo in a new tab, with no
+  // visit to /demo first.
+  const linkContext = await page.context().browser().newContext();
+  const linkTab = await linkContext.newPage();
+  await linkTab.goto(`${origin}${home}/payments`);
+  const linkOpens = await linkTab
+    .getByText("Waiting for the buyer")
+    .first()
+    .waitFor({ timeout: 15_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(linkOpens, "A shared link to a demo page does not open the demo.");
+  await linkContext.close();
   return {
     status: problems.length === 0 ? "passed" : "failed",
     problems,

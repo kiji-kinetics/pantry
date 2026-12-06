@@ -5,8 +5,15 @@ import {
   type MenuDraftUpdate,
   type MenuItem,
   type MenuItemPlacement,
+  type MenuOptionChange,
+  type MenuOptionGroupChange,
+  type MenuOptionGroupInput,
+  type MenuOptionInput,
+  type MenuOptionStockChange,
   type MenuPresenceSelection,
   type MenuSection,
+  type MenuTextTarget,
+  type MenuTranslationWrite,
 } from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
@@ -15,12 +22,29 @@ import {
   type MenuRoomMetadata,
 } from "@kiji-kinetics/menu-draft-crdt/protocol";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   DocumentClient,
   webSocketUrl,
   type DocumentParticipant,
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
+import { CAFE_MESSAGES } from "../cafe-messages";
+
+/** Why the shared menu draft stopped (Plan 101); the board says the rest. */
+const MESSAGES = defineMessages({
+  en: {
+    notApplied:
+      "That menu change could not be applied. Refresh the current menu and try again.",
+    unavailable: "The menu room is temporarily unavailable.",
+  },
+  ja: {
+    notApplied:
+      "そのメニューの変更を適用できませんでした。現在のメニューを再読み込みして、もう一度お試しください。",
+    unavailable: "メニューのルームは一時的に利用できません。",
+  },
+});
 
 export type MenuDraftView = Readonly<{
   draft: MenuDraftSnapshot;
@@ -119,6 +143,55 @@ export class MenuDraftClient {
     this.#client.edit(this.#client.replica.deleteItem(itemId));
   }
 
+  /** Plan 108: the option groups of the menu and the groups of each item. */
+  addOptionGroup(group: MenuOptionGroupInput): void {
+    this.#client.edit(this.#client.replica.addOptionGroup(group));
+  }
+
+  editOptionGroup(groupId: string, change: MenuOptionGroupChange): void {
+    this.#client.edit(this.#client.replica.editOptionGroup(groupId, change));
+  }
+
+  deleteOptionGroup(groupId: string): void {
+    this.#client.edit(this.#client.replica.deleteOptionGroup(groupId));
+  }
+
+  addOption(groupId: string, option: MenuOptionInput): void {
+    this.#client.edit(this.#client.replica.addOption(groupId, option));
+  }
+
+  editOption(groupId: string, optionId: string, change: MenuOptionChange): void {
+    this.#client.edit(this.#client.replica.editOption(groupId, optionId, change));
+  }
+
+  deleteOption(groupId: string, optionId: string): void {
+    this.#client.edit(this.#client.replica.deleteOption(groupId, optionId));
+  }
+
+  setItemOptionGroups(itemId: string, groupIds: readonly string[]): void {
+    this.#client.edit(this.#client.replica.setItemOptionGroups(itemId, groupIds));
+  }
+
+  /** Plan 108 phase 3: the whole stock effect of an option; [] means none. */
+  setOptionStock(groupId: string, optionId: string, stock: readonly MenuOptionStockChange[]): void {
+    this.#client.edit(this.#client.replica.setOptionStock(groupId, optionId, stock));
+  }
+
+  /** Plan 103: the source language and the translation languages. */
+  setLanguages(sourceLanguage: MenuLanguage, languages: readonly MenuLanguage[]): void {
+    this.#client.edit(this.#client.replica.setLanguages(sourceLanguage, languages));
+  }
+
+  /** A person's translation; an empty text deletes it. */
+  translate(write: MenuTranslationWrite): void {
+    this.#client.edit(this.#client.replica.translate([write], "person"));
+  }
+
+  /** A person checked a translation, such as one that Sous Chef wrote. */
+  confirmTranslation(target: MenuTextTarget, language: MenuLanguage): void {
+    this.#client.edit(this.#client.replica.confirmTranslation(target, language));
+  }
+
   #emit(
     state: DocumentState<
       MenuDraftDoc,
@@ -137,7 +210,7 @@ export class MenuDraftClient {
       this.#notify({
         ...base,
         kind: "failed",
-        message: `${failureMessage(state.code)} Code: ${state.code}.`,
+        message: `${failureMessage(state.code)} ${CAFE_MESSAGES[portalLanguage()].failureCode(state.code)}`,
       });
       return;
     }
@@ -146,17 +219,20 @@ export class MenuDraftClient {
 }
 
 function failureMessage(code: MenuDraftFailureCode): string {
+  const language = portalLanguage();
+  const messages = MESSAGES[language];
+  const shared = CAFE_MESSAGES[language].sharedMenu;
   switch (code) {
     case "access_revoked":
-      return "Menu editing access ended.";
+      return shared.accessEnded;
     case "collection_limit":
     case "text_too_long":
     case "record_conflict":
-      return "That menu change could not be applied. Refresh the current menu and try again.";
+      return messages.notApplied;
     case "room_full":
-      return "This menu already has 20 connected sessions.";
+      return shared.roomFull;
     case "storage_unavailable":
-      return "The menu room is temporarily unavailable.";
+      return messages.unavailable;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
@@ -165,7 +241,7 @@ function failureMessage(code: MenuDraftFailureCode): string {
     case "state_too_large":
     case "state_vector_too_large":
     case "invalid_message":
-      return "The shared menu could not be synchronized. Reload the page.";
+      return shared.notSynced;
     default:
       return assertNever(code, "Unexpected menu client branch");
   }

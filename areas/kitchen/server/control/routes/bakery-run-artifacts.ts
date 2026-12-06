@@ -1,29 +1,24 @@
 import {
   MAX_ARTIFACT_BYTES,
   MAX_DOCUMENT_BYTES,
-  openSaved,
-  type ResumableDocument,
 } from "@kiji-kinetics/production-simulation";
-import {
-  parseRunSnapshot,
-  type RunSnapshot,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
-import {
-  hasExactKeys,
-  isRecord,
-  parseJsonOrNull,
-  sha256Hex,
-} from "@kiji-kinetics/std";
+import { hasExactKeys } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { bakeryRunSnapshotPrefix } from "../../bakery/saved-runs";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readBoundedJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
+import {
+  prepareSavedRun,
+  readPreparedRun,
+  readPublishedArtifact,
+  readStagedArtifact,
+  stageRunArtifact,
+} from "../../bakery/saved-run";
+import { recheckRequest, savedRunRefusal } from "./bakery-run-replies";
 
 export type BakeryRunArtifactRoute = Readonly<{
   kind: "bakeryRunArtifacts";
@@ -78,151 +73,11 @@ export function matchBakeryRunArtifactRoute(
   };
 }
 
-type PreparedRun = Readonly<{
-  snapshot: RunSnapshot;
-  document: ResumableDocument;
-}>;
-
-// A warm worker can serve hundreds of chunks from one immutable document.
-// Keep one small parsed document. Every request still checks current authority,
-// the referring object, its ETag, and the requested artifact's own digest.
-let lastParsedRun: Readonly<{
-  key: string;
-  etag: string;
-  id: string;
-  prepared: PreparedRun;
-}> | null = null;
-const MAX_CACHED_DOCUMENT_BYTES = 4 * 1024 * 1024;
-
-/** Persistence boundary only. Embedded older snapshots remain readable. */
-async function preparedArtifactRun(raw: unknown): Promise<PreparedRun | null> {
-  const snapshot = parseRunSnapshot(raw);
-  if (snapshot === null || snapshot.kind !== "persistent-production")
-    return null;
-  const file = parseJsonOrNull(snapshot.file);
-  if (
-    !isRecord(file) ||
-    !isRecord(file.document) ||
-    !Array.isArray(file.artifacts) ||
-    file.artifacts.length !== 0
-  )
-    return null;
-  // A saved run is its inputs. The engine of a later Portal runs them again,
-  // so the server needs no file of the build that made the save.
-  const document = await openSaved(file.document);
-  return document.ok ? { snapshot, document: document.value } : null;
-}
-
-function preparedKey(
-  organisationId: OrganisationId,
-  userId: string,
-  id: string,
-): string {
-  return `bakery-run-prepared/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}`;
-}
-function artifactKey(
-  organisationId: OrganisationId,
-  userId: string,
-  id: string,
-  digest: string,
-): string {
-  return `bakery-run-artifacts/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}/${digest}`;
-}
-
-async function readPrepared(
-  env: Env,
-  organisationId: OrganisationId,
-  userId: string,
-  id: string,
-): Promise<PreparedRun | null> {
-  const key = preparedKey(organisationId, userId, id);
-  const object = await env.ARCHIVE.get(key);
-  if (object === null) return null;
-  return parseStoredRun(object, key, id);
-}
-
-async function parseStoredRun(
-  object: R2ObjectBody,
-  key: string,
-  id: string,
-): Promise<PreparedRun | null> {
-  if (object.size > MAX_DOCUMENT_BYTES + 1024) {
-    await object.body.cancel();
-    return null;
-  }
-  const cached = lastParsedRun;
-  if (
-    cached !== null &&
-    cached.key === key &&
-    cached.etag === object.etag &&
-    cached.id === id
-  ) {
-    await object.body.cancel();
-    return cached.prepared;
-  }
-  const content = await object.text();
-  if ((await sha256Hex(content)) !== id) return null;
-  const prepared = await preparedArtifactRun(parseJsonOrNull(content));
-  if (prepared !== null && object.size <= MAX_CACHED_DOCUMENT_BYTES)
-    lastParsedRun = { key, etag: object.etag, id, prepared };
-  return prepared;
-}
-
 /**
- * The artifacts of a prepared run that are not stored with their exact size
- * and digest. One listing of the run's artifact folder answers for all of
- * them, so a run of up to 512 artifacts asks R2 once, not once per artifact.
+ * A person prepares a run and stages its artifacts before a save publishes
+ * it; anyone who can read the Organisation reads the artifacts of a
+ * published run.
  */
-async function missingArtifacts(
-  env: Env,
-  organisationId: OrganisationId,
-  userId: string,
-  id: string,
-  prepared: PreparedRun,
-): Promise<string[]> {
-  const prefix = artifactKey(organisationId, userId, id, "");
-  const stored = new Map<string, R2Object>();
-  let cursor: string | undefined;
-  do {
-    const page = await env.ARCHIVE.list({
-      prefix,
-      include: ["customMetadata"],
-      ...(cursor === undefined ? {} : { cursor }),
-    });
-    for (const object of page.objects)
-      stored.set(object.key.slice(prefix.length), object);
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor !== undefined);
-  const missing = [];
-  for (const entry of prepared.document.artifacts) {
-    const object = stored.get(entry.digest);
-    if (
-      object === undefined ||
-      object.size !== entry.byteLength ||
-      object.customMetadata?.sha256 !== entry.digest
-    )
-      missing.push(entry.digest);
-  }
-  return missing;
-}
-
-/** Publication checks the exact candidate and the same authenticated principal. */
-export async function artifactPublicationReady(
-  env: Env,
-  organisationId: OrganisationId,
-  userId: string,
-  id: string,
-  snapshot: RunSnapshot,
-): Promise<boolean> {
-  const prepared = await readPrepared(env, organisationId, userId, id);
-  return (
-    prepared !== null &&
-    prepared.snapshot.content === snapshot.content &&
-    (await missingArtifacts(env, organisationId, userId, id, prepared))
-      .length === 0
-  );
-}
-
 export async function handleBakeryRunArtifactRoute(
   request: Request,
   env: Env,
@@ -243,210 +98,87 @@ export async function handleBakeryRunArtifactRoute(
     mutation,
   );
   if (!access.ok) return access.response;
-  const organisationId = access.organisationId;
-  const userId = access.authenticated.session.userId;
-  try {
-    if (route.action === "prepare" && mutation) {
-      const body = await readBoundedJsonRecord(
-        request,
-        MAX_DOCUMENT_BYTES + 1024,
-      );
-      if (
-        body === null ||
-        !hasExactKeys(body, ["expectedId", "name", "document"]) ||
-        body.expectedId !== route.id
-      )
-        return controlError("bakery_run_invalid", 422);
-      const prepared = await preparedArtifactRun({
-        name: body.name,
-        document: body.document,
-      });
-      if (
-        prepared === null ||
-        (await sha256Hex(prepared.snapshot.content)) !== route.id
-      )
-        return controlError("bakery_run_payload_mismatch", 409);
-      const current = await authorizeOrganisationRequest(
-        request,
-        env,
-        route.organisationIdRaw,
-        "admin",
-        true,
-      );
-      if (!current.ok) return current.response;
-      await env.ARCHIVE.put(
-        preparedKey(organisationId, userId, route.id),
-        prepared.snapshot.content,
-        {
-          onlyIf: { etagDoesNotMatch: "*" },
-          httpMetadata: { contentType: "application/json" },
-        },
-      );
-      return preparedReply(
-        request,
-        env,
-        route,
-        organisationId,
-        userId,
-        prepared,
-      );
-    }
-    if (route.action === "published") {
-      const key = bakeryRunSnapshotPrefix(organisationId) + route.id;
-      const object = await env.ARCHIVE.get(key);
-      if (object === null) return controlError("bakery_run_not_found", 404);
-      const owner = object.customMetadata?.savedBy;
-      if (owner === undefined) {
-        await object.body.cancel();
-        return controlError("bakery_run_invalid", 422);
-      }
-      const saved = await parseStoredRun(object, key, route.id);
-      if (saved === null) return controlError("bakery_run_invalid", 422);
-      return readArtifact(
-        request,
-        env,
-        route,
-        organisationId,
-        owner,
-        saved,
-        "viewer",
-      );
-    }
-    const prepared = await readPrepared(env, organisationId, userId, route.id);
-    if (prepared === null)
-      return controlError("bakery_run_preparation_not_found", 404);
-    if (route.action === "prepare")
-      return preparedReply(
-        request,
-        env,
-        route,
-        organisationId,
-        userId,
-        prepared,
-      );
-    if (!mutation)
-      return readArtifact(
-        request,
-        env,
-        route,
-        organisationId,
-        userId,
-        prepared,
-        "admin",
-      );
-    const entry = artifactEntry(prepared, route.digest);
-    if (entry === null)
-      return controlError("bakery_run_artifact_not_found", 404);
-    const body = await readBoundedJsonRecord(
-      request,
-      MAX_ARTIFACT_BYTES * 2 + 1024,
-    );
-    if (
-      body === null ||
-      !hasExactKeys(body, ["content"]) ||
-      typeof body.content !== "string"
-    )
-      return controlError("bakery_run_artifact_invalid", 422);
-    const bytes = new TextEncoder().encode(body.content);
-    if (
-      bytes.byteLength !== entry.byteLength ||
-      (await sha256Hex(bytes)) !== entry.digest
-    )
-      return controlError("bakery_run_artifact_mismatch", 409);
-    const current = await authorizeOrganisationRequest(
+  const person = {
+    archive: env.ARCHIVE,
+    organisationId: access.organisationId,
+    userId: access.authenticated.session.userId,
+    id: route.id,
+    recheck: recheckRequest(
       request,
       env,
       route.organisationIdRaw,
-      "admin",
-      true,
-    );
-    if (!current.ok) return current.response;
-    const key = artifactKey(organisationId, userId, route.id, route.digest);
-    await env.ARCHIVE.put(key, bytes, {
-      onlyIf: { etagDoesNotMatch: "*" },
-      httpMetadata: { contentType: "application/json" },
-      customMetadata: { sha256: entry.digest },
-    });
-    const stored = await env.ARCHIVE.head(key);
-    if (
-      stored?.size !== entry.byteLength ||
-      stored.customMetadata?.sha256 !== entry.digest
-    )
-      return controlError("bakery_run_artifact_mismatch", 409);
-    return controlJson({
-      ok: true,
-      digest: entry.digest,
-      byteLength: entry.byteLength,
-    });
+      role,
+      mutation,
+    ),
+  };
+  try {
+    switch (route.action) {
+      case "prepare": {
+        let prepared;
+        if (mutation) {
+          const body = await readBoundedJsonRecord(
+            request,
+            MAX_DOCUMENT_BYTES + 1024,
+          );
+          if (
+            body === null ||
+            !hasExactKeys(body, ["expectedId", "name", "document"]) ||
+            body.expectedId !== route.id
+          )
+            return controlError("bakery_run_invalid", 422);
+          prepared = await prepareSavedRun({
+            ...person,
+            name: body.name,
+            document: body.document,
+          });
+        } else prepared = await readPreparedRun(person);
+        if (!prepared.ok) return savedRunRefusal(prepared.error);
+        return controlJson({
+          ok: true,
+          id: route.id,
+          missing: prepared.value.missing,
+        });
+      }
+      case "published": {
+        const artifact = await readPublishedArtifact({
+          ...person,
+          digest: route.digest,
+        });
+        return artifact.ok
+          ? controlJson(artifact.value)
+          : savedRunRefusal(artifact.error);
+      }
+      case "staged": {
+        if (!mutation) {
+          const artifact = await readStagedArtifact({
+            ...person,
+            digest: route.digest,
+          });
+          return artifact.ok
+            ? controlJson(artifact.value)
+            : savedRunRefusal(artifact.error);
+        }
+        const body = await readBoundedJsonRecord(
+          request,
+          MAX_ARTIFACT_BYTES * 2 + 1024,
+        );
+        if (
+          body === null ||
+          !hasExactKeys(body, ["content"]) ||
+          typeof body.content !== "string"
+        )
+          return controlError("bakery_run_artifact_invalid", 422);
+        const staged = await stageRunArtifact({
+          ...person,
+          digest: route.digest,
+          content: body.content,
+        });
+        return staged.ok
+          ? controlJson({ ok: true, ...staged.value })
+          : savedRunRefusal(staged.error);
+      }
+    }
   } catch {
     return controlError("bakery_runs_unavailable", 503);
   }
-}
-
-function artifactEntry(prepared: PreparedRun, digest: string) {
-  for (const entry of prepared.document.artifacts)
-    if (entry.digest === digest) return entry;
-  return null;
-}
-async function readArtifact(
-  request: Request,
-  env: Env,
-  route: Extract<BakeryRunArtifactRoute, { action: "published" | "staged" }>,
-  organisationId: OrganisationId,
-  owner: string,
-  prepared: PreparedRun,
-  role: "admin" | "viewer",
-): Promise<Response> {
-  const entry = artifactEntry(prepared, route.digest);
-  if (entry === null) return controlError("bakery_run_artifact_not_found", 404);
-  const object = await env.ARCHIVE.get(
-    artifactKey(organisationId, owner, route.id, route.digest),
-  );
-  if (object === null)
-    return controlError("bakery_run_artifact_not_found", 404);
-  if (
-    object.size !== entry.byteLength ||
-    object.customMetadata?.sha256 !== entry.digest
-  ) {
-    await object.body.cancel();
-    return controlError("bakery_run_artifact_mismatch", 409);
-  }
-  const content = await object.text();
-  if ((await sha256Hex(content)) !== entry.digest)
-    return controlError("bakery_run_artifact_mismatch", 409);
-  const current = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    role,
-    false,
-  );
-  if (!current.ok) return current.response;
-  return controlJson({ digest: entry.digest, content });
-}
-
-async function preparedReply(
-  request: Request,
-  env: Env,
-  route: BakeryRunArtifactRoute,
-  organisationId: OrganisationId,
-  userId: string,
-  prepared: PreparedRun,
-): Promise<Response> {
-  const missing = await missingArtifacts(
-    env,
-    organisationId,
-    userId,
-    route.id,
-    prepared,
-  );
-  const current = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "admin",
-    request.method === "POST",
-  );
-  if (!current.ok) return current.response;
-  return controlJson({ ok: true, id: route.id, missing });
 }

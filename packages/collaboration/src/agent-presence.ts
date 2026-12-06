@@ -14,6 +14,37 @@ export const COLLABORATION_AGENT_COLOR_KEYS = [
 export type CollaborationAgentColorKey =
   (typeof COLLABORATION_AGENT_COLOR_KEYS)[number];
 
+/**
+ * One agent colour is a pastel set: the fill of a tag, the line around what
+ * the agent edits, and the dark ink of the same hue for text on the fill.
+ * Each value is a CSS `var()` of a theme variable, so a theme can change it.
+ */
+export type CollaborationAgentColor = Readonly<{
+  fill: string;
+  line: string;
+  ink: string;
+}>;
+
+function agentColor(key: CollaborationAgentColorKey): CollaborationAgentColor {
+  return {
+    fill: `var(--pantry-agent-${key}-fill)`,
+    line: `var(--pantry-agent-${key}-line)`,
+    ink: `var(--pantry-agent-${key}-ink)`,
+  };
+}
+
+/**
+ * The colours of each key: lavender, mint and butter by default. The values
+ * are in packages/frontend-themes/pastels.css.
+ */
+export const COLLABORATION_AGENT_COLORS: Readonly<
+  Record<CollaborationAgentColorKey, CollaborationAgentColor>
+> = {
+  violet: agentColor("violet"),
+  teal: agentColor("teal"),
+  gold: agentColor("gold"),
+};
+
 export type CollaborationAgent = Readonly<{
   sessionId: string;
   displayName: string;

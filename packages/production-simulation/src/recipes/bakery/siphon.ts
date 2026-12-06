@@ -10,8 +10,17 @@ import {
   type MaterialOutput,
   type TaskDefinition,
 } from "../../scenario.ts";
-import { ZERO_DURATION, ZERO_TIME, timeFromSeconds } from "../../time.ts";
-import { claim, mass, pool, seconds } from "./tea-process.ts";
+import { ZERO_TIME, timeFromSeconds } from "../../time.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  declaredExecutor,
+  mass,
+  materialStorage as pantry,
+  openingStock as opening,
+  pool,
+  seconds,
+} from "./scenario-builder.ts";
 
 type SiphonRecipe = Readonly<{
   revision: number;
@@ -169,56 +178,14 @@ export async function compileSiphon(
 
 function task(step: Step): TaskDefinition {
   const duration = seconds(step.duration);
-  return {
-    key: authoredId("task-key", step.key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: step.after.map(taskKey),
-    claims: [claim("siphon-vessel")],
+  return buildTask({
+    key: step.key,
+    previous: step.after,
+    resources: ["siphon-vessel"],
     executor: step.arm
-      ? {
-          kind: "attended",
-          duration,
-          evidence: "assumed",
-          workers: [COBOT],
-          start: STATION,
-          finish: STATION,
-        }
-      : { kind: "declared", duration, evidence: "assumed" },
-    inputs: step.inputs ?? [],
-    outputs: step.outputs ?? [],
-    releases: [],
-    carriers: [],
-  };
-}
-
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-
-function pantry(
-  name: string,
-  amount: number,
-): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", name),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-
-function opening(
-  name: string,
-  amount: number,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", name),
-  };
+      ? attendedExecutor(duration, "siphon-cobot", "siphon-station")
+      : declaredExecutor(duration),
+    inputs: step.inputs,
+    outputs: step.outputs,
+  });
 }

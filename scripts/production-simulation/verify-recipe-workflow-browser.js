@@ -11,13 +11,6 @@
 async function verifyRecipeWorkflowBrowser(page) {
   const recipes = [
     {
-      id: "siphon",
-      card: /^Siphon coffee/,
-      form: "Siphon coffee recipe",
-      prepare: "Prepare siphon coffee",
-      firstStage: "preheat-seal",
-    },
-    {
       id: "latte",
       card: /^Caffe latte/,
       form: "Caffe latte recipe",
@@ -76,7 +69,10 @@ async function verifyRecipeWorkflowBrowser(page) {
     await page.getByRole("button", { name: "Recipes", exact: true }).click();
     const form = page.getByRole("form", { name: recipe.form, exact: true });
     // The menu opens on the active production page, one level below the catalog.
-    await page.getByRole("button", { name: "← Back", exact: true }).first().click();
+    await page
+      .getByRole("button", { name: "← Back", exact: true })
+      .first()
+      .click();
     await page.getByRole("button", { name: recipe.card }).click();
     await form.waitFor({ timeout: 30000 });
     if (before !== undefined) await before(form);
@@ -103,14 +99,17 @@ async function verifyRecipeWorkflowBrowser(page) {
           state: item.dataset.state,
           disabled: item.querySelector("button").disabled,
           label: item.querySelector("strong").textContent,
-          window: item.querySelector(".recipe-workflow-meta > span").textContent,
+          window: item.querySelector(".recipe-workflow-meta > span")
+            .textContent,
         })),
       );
   }
 
   async function clock(workspace) {
     return Number(
-      await workspace.getByLabel("Simulation seconds", { exact: true }).textContent(),
+      await workspace
+        .getByLabel("Simulation seconds", { exact: true })
+        .textContent(),
     );
   }
 
@@ -130,7 +129,10 @@ async function verifyRecipeWorkflowBrowser(page) {
       fail(recipe, "wrong first card", prepared);
     if (prepared.some((card) => card.state !== "not-started"))
       fail(recipe, "a card started before the run", prepared);
-    if (!prepared.slice(1).every((card) => card.disabled) && recipe.id !== "cafe-shift")
+    if (
+      !prepared.slice(1).every((card) => card.disabled) &&
+      recipe.id !== "cafe-shift"
+    )
       fail(recipe, "a stage that has not run accepts a seek", prepared);
 
     // Record each card change from inside the page, so no change is missed.
@@ -141,7 +143,8 @@ async function verifyRecipeWorkflowBrowser(page) {
           '.recipe-workflow li[data-state="current"]',
         );
         const seconds = Number(
-          document.querySelector('[aria-label="Simulation seconds"]')?.textContent,
+          document.querySelector('[aria-label="Simulation seconds"]')
+            ?.textContent,
         );
         const log = window.__recipeWorkflowLog;
         const id = current?.dataset.stage ?? null;
@@ -149,7 +152,9 @@ async function verifyRecipeWorkflowBrowser(page) {
       };
       window.__recipeWorkflowTimer = window.setInterval(sample, 16);
     });
-    await workspace.getByRole("button", { name: "Start production", exact: true }).click();
+    await workspace
+      .getByRole("button", { name: "Start production", exact: true })
+      .click();
 
     // Seek back to the second card while the third card runs.
     await workspace
@@ -157,10 +162,15 @@ async function verifyRecipeWorkflowBrowser(page) {
       .and(workspace.locator(`.recipe-workflow li:nth-child(3)`))
       .waitFor({ timeout: 120000 });
     const stationPhase = () =>
-      workspace.locator(".factory-main-canvas section").first().evaluate((node) => {
-        const phase = Object.keys(node.dataset).find((key) => key.endsWith("Phase"));
-        return phase === undefined ? null : node.dataset[phase];
-      });
+      workspace
+        .locator(".factory-main-canvas section")
+        .first()
+        .evaluate((node) => {
+          const phase = Object.keys(node.dataset).find((key) =>
+            key.endsWith("Phase"),
+          );
+          return phase === undefined ? null : node.dataset[phase];
+        });
     const phaseBefore = await stationPhase();
     await page.evaluate(() => {
       window.clearInterval(window.__recipeWorkflowTimer);
@@ -170,7 +180,9 @@ async function verifyRecipeWorkflowBrowser(page) {
       .locator(`.recipe-workflow li[data-stage="${prepared[1].id}"] button`)
       .click();
     await workspace
-      .locator(`.recipe-workflow li[data-stage="${prepared[1].id}"][data-state="current"]`)
+      .locator(
+        `.recipe-workflow li[data-stage="${prepared[1].id}"][data-state="current"]`,
+      )
       .waitFor({ timeout: 5000 });
     const sought = await cards(workspace);
     if (
@@ -180,9 +192,15 @@ async function verifyRecipeWorkflowBrowser(page) {
       fail(recipe, "wrong cards after the seek", sought);
     const afterSeek = await clock(workspace);
     if (afterSeek >= atSeek)
-      fail(recipe, "the card did not move the clock back", { atSeek, afterSeek });
-    const status = await workspace.getByLabel("Execution status", { exact: true }).textContent();
-    if (status === "running") fail(recipe, "a seek did not pause the run", { status });
+      fail(recipe, "the card did not move the clock back", {
+        atSeek,
+        afterSeek,
+      });
+    const status = await workspace
+      .getByLabel("Execution status", { exact: true })
+      .textContent();
+    if (status === "running")
+      fail(recipe, "a seek did not pause the run", { status });
     const phaseAfter = await stationPhase();
     await page.waitForTimeout(250);
     if ((await clock(workspace)) !== afterSeek)
@@ -201,14 +219,19 @@ async function verifyRecipeWorkflowBrowser(page) {
 
     // Run to the outcome from the Workflow view.
     await workspace
-      .getByRole("button", { name: /^(Resume production run|Start production)$/ })
+      .getByRole("button", {
+        name: /^(Resume production run|Start production)$/,
+      })
       .click();
     await workspace
       .getByRole("button", { name: "Run again", exact: true })
       .waitFor({ timeout: 300000 });
     const finished = await cards(workspace);
-    const outcome = await workspace.getByLabel("Execution status", { exact: true }).textContent();
-    if (outcome !== "completed") fail(recipe, "the default run did not complete", outcome);
+    const outcome = await workspace
+      .getByLabel("Execution status", { exact: true })
+      .textContent();
+    if (outcome !== "completed")
+      fail(recipe, "the default run did not complete", outcome);
     if (finished.some((card) => card.state !== "done"))
       fail(recipe, "a card is not done after the run", finished);
     const clipped = await workspace
@@ -225,12 +248,17 @@ async function verifyRecipeWorkflowBrowser(page) {
       const scroll = root.querySelector(".recipe-graph-scroll");
       const bars = (selectors) =>
         selectors
-          .map((selector) => root.querySelector(selector)?.getBoundingClientRect())
+          .map((selector) =>
+            root.querySelector(selector)?.getBoundingClientRect(),
+          )
           .filter((rect) => rect !== undefined && rect.height > 0);
       const hidden = (selectors) => {
         const over = bars(selectors);
         return [...root.querySelectorAll(".recipe-graph-node")]
-          .map((node) => ({ name: node.textContent, rect: node.getBoundingClientRect() }))
+          .map((node) => ({
+            name: node.textContent,
+            rect: node.getBoundingClientRect(),
+          }))
           .filter(({ rect }) =>
             over.some(
               (bar) =>
@@ -242,7 +270,8 @@ async function verifyRecipeWorkflowBrowser(page) {
           )
           .map(({ name }) => name);
       };
-      const settle = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      const settle = () =>
+        new Promise((resolve) => requestAnimationFrame(() => resolve()));
       scroll.scrollTo(0, 0);
       await settle();
       const top = hidden([
@@ -276,7 +305,9 @@ async function verifyRecipeWorkflowBrowser(page) {
     });
   });
   await surface(faulted, "Workflow");
-  await faulted.getByRole("button", { name: "Start production", exact: true }).click();
+  await faulted
+    .getByRole("button", { name: "Start production", exact: true })
+    .click();
   await faulted
     .getByRole("button", { name: "Run again", exact: true })
     .waitFor({ timeout: 120000 });
@@ -301,7 +332,8 @@ async function verifyRecipeWorkflowBrowser(page) {
         .filter((button) => button.scrollWidth > button.clientWidth)
         .map((button) => button.textContent),
     );
-  if (overflow.length > 0) fail(pack, "a card overflows at phone width", overflow);
+  if (overflow.length > 0)
+    fail(pack, "a card overflows at phone width", overflow);
   await page.screenshot({ path: "recipe-workflow-pack-phone.png" });
 
   return { result: "passed", report };

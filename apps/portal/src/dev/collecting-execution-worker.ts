@@ -3,6 +3,7 @@ import {
   type ExecutionWorker,
 } from "@kiji-kinetics/area-kitchen/ui/features/production-run/execution-client";
 import { isRecord } from "@kiji-kinetics/std";
+import type { ExecutionRequest } from "@kiji-kinetics/area-kitchen/ui/features/production-run/execution-protocol";
 
 export type { ExecutionWorker };
 
@@ -19,7 +20,7 @@ class CollectingWorker implements ExecutionWorker {
   terminate(): void {
     this.worker.terminate();
   }
-  async request(request: Readonly<Record<string, unknown>>): Promise<unknown> {
+  async request(request: ExecutionRequest): Promise<unknown> {
     const reply = await this.worker.request(request);
     if (!isRecord(reply) || reply.kind !== "saved") return reply;
     if (!isRecord(reply.document) || !Array.isArray(reply.document.artifacts))

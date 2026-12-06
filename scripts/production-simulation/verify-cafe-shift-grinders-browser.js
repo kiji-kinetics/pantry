@@ -119,13 +119,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
   for (let i = 0; i < grindersToRun.length; i++) {
     const spec = grindersToRun[i];
     if (i > 0) {
-      const scenarioBtn = page.getByRole("button", {
-        name: "Scenario",
-        exact: true,
-      });
-      if ((await scenarioBtn.getAttribute("aria-expanded")) !== "true") {
-        await scenarioBtn.click();
-      }
+      await showDetails(page, "Scenario");
       const scenarioForm = page.getByRole("form", {
         name: "Cafe shift scenario controls",
         exact: true,
@@ -149,11 +143,10 @@ async function verifyCafeShiftGrindersBrowser(page) {
       )
       .waitFor({ timeout: 15000 });
 
-    // Scrub to 1.0 s (during Shot 1 grind window) to verify live grinder RPM telemetry.
+    // Go to the first stage on the stage rail (the Shot 1 grind window) to
+    // verify live grinder RPM telemetry.
     await page
-      .getByRole("button", { name: "Timeline", exact: true })
-      .click();
-    await page
+      .getByRole("group", { name: "Stages of the run", exact: true })
       .getByRole("button", {
         name: /1 · Beurre Noisette, HL200 Mix & Espresso Order 1/,
       })
@@ -161,12 +154,14 @@ async function verifyCafeShiftGrindersBrowser(page) {
     await page.getByRole("button", { name: "Start production", exact: true }).click();
     await page.waitForTimeout(250);
     await page.getByRole("button", { name: "Pause production", exact: true }).click();
-    // Close timeline so the 3D view is unobstructed.
-    await page
-      .getByRole("button", { name: "Timeline", exact: true })
-      .click();
 
-    const statusText = (await station.textContent()) ?? "";
+    // The telemetry of the station is in the Live tab of the Details panel.
+    await showDetails(page, "Live");
+    const statusText =
+      (await page
+        .getByRole("complementary", { name: "Factory details", exact: true })
+        .locator(".factory-details-readings")
+        .textContent()) ?? "";
     if (!statusText.includes(spec.label)) {
       throw new Error(
         `Expected grinder label ${spec.label} in station telemetry, got: ${statusText}`,
@@ -201,7 +196,7 @@ async function verifyCafeShiftGrindersBrowser(page) {
   }
 
   // Open Results panel and verify all 4 grinders appear in Completed shift comparison.
-  await page.getByRole("button", { name: "Results", exact: true }).click();
+  await showDetails(page, "Results");
   const comparison = page.getByRole("region", {
     name: "Completed shift comparison",
     exact: true,
@@ -397,4 +392,15 @@ async function portalControlRequest(route) {
     status: 200,
     json: { ok: true, snapshots: [], nextCursor: null },
   });
+}
+
+// The Details panel of a recipe workspace has the tabs Live, Scenario and
+// Results. The Details button of the header opens a closed panel.
+async function showDetails(page, tab) {
+  const button = page
+    .getByRole("group", { name: "Details", exact: true })
+    .getByRole("button", { name: tab, exact: true });
+  if (!(await button.isVisible()))
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+  await button.click();
 }

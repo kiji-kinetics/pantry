@@ -64,6 +64,12 @@
           1 + Math.floor(Math.random() * 3),
         );
         document.documentElement.style.colorScheme = theme;
+        // The last language of this device, until the account's choice
+        // loads (`rememberDeviceLanguage` in @kiji-kinetics/ui).
+        try {
+          if (localStorage.getItem("pantry:portal-language") === "ja")
+            document.documentElement.lang = "ja";
+        } catch {}
       }
     </script>
     <link rel="icon" href="/brand/favicon.ico" sizes="48x48" />

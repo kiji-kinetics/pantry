@@ -55,6 +55,13 @@ import {
   retryWorkspaceSettingsRoute,
 } from "./route-loading";
 import { isGmailAccount } from "./settings-support";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import {
+  INTEGRATIONS_ROUTE_MESSAGES,
+  SETTINGS_MESSAGES,
+  integrationsRouteMessages,
+} from "./settings-messages";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import type {
   IntegrationDetailRouteData,
   IntegrationsPageActions,
@@ -275,19 +282,9 @@ export function IntegrationsRoute(
   const route = useIntegrationsRouteState(props, requestedIntegration);
   return (
     <>
-      <ConnectConsentDialog
-        provider={
-          route.connectConsent === null
-            ? null
-            : route.connectConsent.mutation.provider
-        }
+      <RouteConnectConsentDialog
+        route={route}
         signedInAs={props.signedInAs ?? null}
-        close={route.setConnectConsent.bind(null, null)}
-        confirm={confirmProviderConnection.bind(
-          null,
-          route.mutationContext,
-          route.connectConsent,
-        )}
       />
       <IntegrationsRouteView
         props={props}
@@ -336,6 +333,7 @@ export function MailboxSettingsRoute(
     query: "",
   };
   const route = useIntegrationsRouteState(props, requested);
+  const messages = useMessages(INTEGRATIONS_ROUTE_MESSAGES);
   const back = (
     <a className="mailbox-back" href={props.back.href}>
       <span aria-hidden="true">←</span> {props.back.label}
@@ -344,13 +342,13 @@ export function MailboxSettingsRoute(
   let body: React.ReactNode;
   switch (route.content.kind) {
     case "loading":
-      body = <PageSkeleton label="Loading mailbox settings" />;
+      body = <PageSkeleton label={messages.loadingMailboxSettings} />;
       break;
     case "failed":
       body = (
-        <RecoverableError
-          message={route.content.problem}
-          action={<Button onClick={route.retry}>Try again</Button>}
+        <SettingsRouteError
+          problem={route.content.problem}
+          retry={route.retry}
         />
       );
       break;
@@ -358,7 +356,7 @@ export function MailboxSettingsRoute(
     case "empty":
       body = (
         <EmptyState
-          title="Mailbox settings are unavailable"
+          title={messages.mailboxSettingsUnavailable}
           detail={route.content.reason}
         />
       );
@@ -371,21 +369,14 @@ export function MailboxSettingsRoute(
   }
   return (
     <>
-      <ConnectConsentDialog
-        provider={
-          route.connectConsent === null
-            ? null
-            : route.connectConsent.mutation.provider
-        }
+      <RouteConnectConsentDialog
+        route={route}
         signedInAs={props.signedInAs ?? null}
-        close={route.setConnectConsent.bind(null, null)}
-        confirm={confirmProviderConnection.bind(
-          null,
-          route.mutationContext,
-          route.connectConsent,
-        )}
       />
-      <section className="mailbox-settings-page" aria-label="Mailbox settings">
+      <section
+        className="mailbox-settings-page"
+        aria-label={messages.mailboxSettings}
+      >
         {route.content.kind === "ready" && route.detailContent.kind === "ready"
           ? null
           : back}
@@ -397,20 +388,43 @@ export function MailboxSettingsRoute(
 
 type IntegrationsRouteState = ReturnType<typeof useIntegrationsRouteState>;
 
+/** The consent sheet before a provider sign-in, on each route that starts one. */
+function RouteConnectConsentDialog(props: {
+  readonly route: IntegrationsRouteState;
+  readonly signedInAs: string | null;
+}): React.ReactNode {
+  const route = props.route;
+  return (
+    <ConnectConsentDialog
+      provider={
+        route.connectConsent === null
+          ? null
+          : route.connectConsent.mutation.provider
+      }
+      signedInAs={props.signedInAs}
+      close={route.setConnectConsent.bind(null, null)}
+      confirm={confirmProviderConnection.bind(
+        null,
+        route.mutationContext,
+        route.connectConsent,
+      )}
+      language={useLanguage()}
+    />
+  );
+}
+
 function mailboxSettingsBody(
   props: MailboxSettingsRouteProps,
   route: IntegrationsRouteState,
   content: Variant<SettingsRouteContent<IntegrationsRouteData>, "ready">,
 ): React.ReactNode {
   const detail = route.detailContent;
+  const messages = integrationsRouteMessages();
   if (detail.kind === "idle" || detail.kind === "loading")
-    return <PageSkeleton label="Loading mailbox settings" />;
+    return <PageSkeleton label={messages.loadingMailboxSettings} />;
   if (detail.kind === "failed")
     return (
-      <RecoverableError
-        message={detail.problem}
-        action={<Button onClick={route.retryDetail}>Try again</Button>}
-      />
+      <SettingsRouteError problem={detail.problem} retry={route.retryDetail} />
     );
   const data = content.data;
   const panel: GmailIntegrationPanelProps = {
@@ -438,8 +452,8 @@ function mailboxSettingsBody(
   if (entry === null)
     return (
       <EmptyState
-        title="This mailbox is not connected"
-        detail="Kiji Pantry has no Gmail connection for this mailbox now. Connect it again on the Integrations page."
+        title={messages.mailboxNotConnected}
+        detail={messages.mailboxNotConnectedDetail}
       />
     );
   return (
@@ -629,7 +643,7 @@ async function loadIntegrationDetail(
 function integrationDetailProblem(error: unknown): string {
   return error instanceof ControlApiError
     ? error.message
-    : "This integration's details could not be loaded. Try again.";
+    : integrationsRouteMessages().detailNotLoaded;
 }
 
 function readyIntegrationDetailData(
@@ -678,9 +692,10 @@ export function IntegrationsRouteView(props: {
   readonly retry: () => void;
   readonly retryDetail: () => void;
 }): React.ReactNode {
+  const messages = useMessages(INTEGRATIONS_ROUTE_MESSAGES);
   switch (props.content.kind) {
     case "loading":
-      return <SettingsRouteLoading title="Connected systems" />;
+      return <PageSkeleton label={messages.loadingConnectedSystems} />;
     case "ready": {
       const detailData = readyIntegrationDetailData(props.detailContent);
       const routeIsCurrent = props.content.freshness.kind === "current";
@@ -688,14 +703,16 @@ export function IntegrationsRouteView(props: {
         <>
           {props.content.updating ? (
             <Notice tone="neutral" announcement="polite">
-              Refreshing connected systems…
+              {messages.refreshingConnectedSystems}
             </Notice>
           ) : null}
           {props.content.freshness.kind === "delayed" ? (
             <RecoverableError
               message={props.content.freshness.explanation}
               action={
-                <Button onClick={props.retry}>Refresh connected systems</Button>
+                <Button onClick={props.retry}>
+                  {messages.refreshConnectedSystems}
+                </Button>
               }
             />
           ) : null}
@@ -778,14 +795,14 @@ export function IntegrationsRouteView(props: {
     case "unauthorized":
       return (
         <EmptyState
-          title="Connected systems are unavailable"
+          title={messages.connectedSystemsUnavailable}
           detail={props.content.reason}
         />
       );
     case "empty":
       return (
         <EmptyState
-          title="No connected systems"
+          title={messages.noConnectedSystems}
           detail={props.content.reason}
         />
       );
@@ -865,15 +882,16 @@ export function WorkspaceSettingsRouteView(props: {
   readonly actions: WorkspaceSettingsPageActions;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(SETTINGS_MESSAGES);
   switch (props.content.kind) {
     case "loading":
-      return <SettingsRouteLoading title="Workspace settings" />;
+      return <PageSkeleton label={messages.loadingWorkspaceSettings} />;
     case "ready":
       return (
         <>
           {props.content.updating ? (
             <Notice tone="neutral" announcement="polite">
-              Refreshing workspace settings…
+              {messages.refreshingWorkspaceSettings}
             </Notice>
           ) : null}
           <WorkspaceSettingsPage
@@ -903,14 +921,14 @@ export function WorkspaceSettingsRouteView(props: {
     case "unauthorized":
       return (
         <EmptyState
-          title="Workspace settings are unavailable"
+          title={messages.workspaceSettingsUnavailable}
           detail={props.content.reason}
         />
       );
     case "empty":
       return (
         <EmptyState
-          title="No workspace members"
+          title={messages.noWorkspaceMembers}
           detail={props.content.reason}
         />
       );
@@ -919,20 +937,15 @@ export function WorkspaceSettingsRouteView(props: {
   }
 }
 
-function SettingsRouteLoading(props: {
-  readonly title: string;
-}): React.ReactNode {
-  return <PageSkeleton label={`Loading ${props.title.toLowerCase()}`} />;
-}
-
 function SettingsRouteError(props: {
   readonly problem: string;
   readonly retry: () => void;
 }): React.ReactNode {
+  const messages = useMessages(COMMON_MESSAGES);
   return (
     <RecoverableError
       message={props.problem}
-      action={<Button onClick={props.retry}>Try again</Button>}
+      action={<Button onClick={props.retry}>{messages.tryAgain}</Button>}
     />
   );
 }

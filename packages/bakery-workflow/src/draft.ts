@@ -103,10 +103,16 @@ export type DraftCompilation =
     }>
   | Readonly<{ kind: "refused"; problems: readonly DraftProblem[] }>;
 
+type DraftOverrides = Readonly<{
+  world?: BakeryWorkflowDocument["world"];
+  demand?: BakeryWorkflowDocument["demand"];
+}>;
+
 /** A draft may hold anything. This decides if it can run or become a revision. */
 export async function compileDraft(
   base: BakeryWorkflowDocument,
   snapshot: DraftSnapshot,
+  overrides?: DraftOverrides,
 ): Promise<DraftCompilation> {
   // The engine's reader refuses these before admission can name the step.
   const unassigned: DraftProblem[] = [];
@@ -144,7 +150,16 @@ export async function compileDraft(
     });
   }
   const parsed = parseWorkflowDocument(
-    JSON.parse(JSON.stringify({ ...base, workflows })),
+    JSON.parse(
+      JSON.stringify({
+        ...base,
+        ...(overrides?.world !== undefined ? { world: overrides.world } : {}),
+        ...(overrides?.demand !== undefined
+          ? { demand: overrides.demand }
+          : {}),
+        workflows,
+      }),
+    ),
   );
   if (!parsed.ok)
     return {
@@ -300,6 +315,14 @@ type NewStep = Readonly<{
   kind: "work" | "wait" | "decision";
   label: string;
   seconds: number;
+  claims?: readonly Readonly<{
+    resource: string;
+    units: number;
+    configuration?: string | null;
+  }>[];
+  inputs?: readonly Readonly<Record<string, unknown>>[];
+  outputs?: readonly Readonly<Record<string, unknown>>[];
+  carriers?: readonly Readonly<Record<string, unknown>>[];
 }>;
 
 /** A task key that the workflow does not hold yet, from a person's label. */
@@ -339,11 +362,15 @@ export function newStepNode(
   const common = {
     priority: 0,
     releaseAfter: 0,
-    claims: [],
-    inputs: [],
-    outputs: [],
+    claims: (step.claims ?? []).map((claim) => ({
+      resource: claim.resource,
+      units: claim.units,
+      configuration: claim.configuration ?? null,
+    })),
+    inputs: [...(step.inputs ?? [])],
+    outputs: [...(step.outputs ?? [])],
     releases: [],
-    carriers: [],
+    carriers: [...(step.carriers ?? [])],
   };
   let executor: Readonly<Record<string, unknown>>;
   if (step.kind === "decision") executor = { kind: "inspection" };

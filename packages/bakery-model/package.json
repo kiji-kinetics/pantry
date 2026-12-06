@@ -8,6 +8,7 @@
     "./bakery-procedure": "./src/bakery-procedure.ts",
     "./bakery-scenario": "./src/bakery-scenario.ts",
     "./bakery-production-scenario": "./src/bakery-production-scenario.ts",
+    "./bakery-cell-definition": "./src/bakery-cell-definition.ts",
     "./bakery-physics": "./src/bakery-physics.ts",
     "./bakery-run-snapshot": "./src/bakery-run-snapshot.ts",
     "./bakery-agent-scenario-save": "./src/bakery-agent-scenario-save.ts",
@@ -20,7 +21,9 @@
     "./bakery-canvas-source": "./src/bakery-canvas-source.ts",
     "./bakery-robots": "./src/bakery-robots.ts",
     "./bakery-load-assessment": "./src/bakery-load-assessment.ts",
-    "./bakery-margins": "./src/bakery-margins.ts"
+    "./bakery-margins": "./src/bakery-margins.ts",
+    "./bakery-floor-layout": "./src/bakery-floor-layout.ts",
+    "./bakery-customer-scenario": "./src/bakery-customer-scenario.ts"
   },
   "scripts": {
     "check:types": "tsrs --noEmit"
@@ -30,6 +33,7 @@
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
+    "@kiji-kinetics/kitchen-control-api": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*",
     "@kiji-kinetics/workflow-canvas-crdt": "workspace:*",

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from inspect_induction import bounds
 from inspect_mesh_quality import inspect_loaded
 from build_linea_classic_s_visuals import studio
-from build_oven_visuals import look_at
+from blender_builder_kit import look_at
 
 ROOT = Path(__file__).resolve().parents[2]
 NAME = "victoria-arduino-eagle-one-2g"

@@ -2,6 +2,9 @@ import React from "react";
 import { Plus, X } from "lucide-react";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
 import { sharedChatMayCarry } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   surfaceOnScreenView,
   useSurfaceOnScreenView,
@@ -15,6 +18,34 @@ import {
   useScreenSuggestion,
 } from "./screen-relevance";
 import "./screen-chip.css";
+
+const SCREEN_CHIP_MESSAGES = defineMessages({
+  en: {
+    notSent: (name: string) =>
+      `${name} is not sent: other people read this shared chat.`,
+    looksRelated: "Looks related to your message",
+    question: (name: string) =>
+      `Your message looks related to ${name}, which is not attached.`,
+    sendWithPage: "Send with this page",
+    sendWithout: "Send without",
+    newChatFromPage: "New chat from this page",
+    attached: (name: string) => `${name} goes with your message. Remove it.`,
+    attach: (name: string) => `Send ${name} with your message.`,
+  },
+  ja: {
+    notSent: (name) =>
+      `${name}は送信しません。この共有チャットはほかの人も読みます。`,
+    looksRelated: "メッセージに関係がありそうです",
+    question: (name) =>
+      `メッセージは${name}に関係がありそうですが、${name}は添付されていません。`,
+    sendWithPage: "このページと一緒に送信",
+    sendWithout: "ページなしで送信",
+    newChatFromPage: "このページで新しいチャット",
+    attached: (name) =>
+      `${name}をメッセージと一緒に送ります。外すには押してください。`,
+    attach: (name) => `${name}をメッセージと一緒に送ります。`,
+  },
+});
 
 /**
  * The composer chip for the page on screen (Plan 87). A message carries the
@@ -169,6 +200,8 @@ export function ScreenChip({
   readonly onNewChat: (draft: string) => void;
 }): React.ReactNode {
   const screen = useSurfaceOnScreenView();
+  const language = useLanguage();
+  const text = SCREEN_CHIP_MESSAGES[language];
   React.useSyncExternalStore(subscribe, readChoice);
   useScreenSuggestion();
   const current = chipChat(chat);
@@ -189,14 +222,13 @@ export function ScreenChip({
     eligible: screen !== null && current.started && !attached && !blocked,
   });
   if (screen === null) return null;
+  const title = workspacePageText(screen.page, language).title;
   const name =
-    screen.record === null
-      ? screen.title
-      : `${screen.title} › ${screen.record.label}`;
+    screen.record === null ? title : `${title} › ${screen.record.label}`;
   if (blocked)
     return (
       <span className="chat-screen-chip" data-attached="blocked">
-        {name} is not sent: other people read this shared chat.
+        {text.notSent(name)}
       </span>
     );
   const suggestion = attached
@@ -209,8 +241,8 @@ export function ScreenChip({
       className="chat-screen-chip"
       data-attached={attached}
       aria-pressed={attached}
-      aria-label={chipLabel(name, attached)}
-      title={chipLabel(name, attached)}
+      aria-label={attached ? text.attached(name) : text.attach(name)}
+      title={attached ? text.attached(name) : text.attach(name)}
       onClick={choose.bind(null, current, screen, !attached)}
     >
       {attached ? null : <Plus size={13} aria-hidden="true" />}
@@ -223,44 +255,36 @@ export function ScreenChip({
     return (
       <span className="chat-screen-suggestion">
         {chip}
-        <span className="chat-screen-tag">Looks related to your message</span>
+        <span className="chat-screen-tag">{text.looksRelated}</span>
       </span>
     );
   return (
     <span className="chat-screen-suggestion">
       {chip}
       <span className="chat-screen-question" role="alert">
-        <span>
-          Your message looks related to {name}, which is not attached.
-        </span>
+        <span>{text.question(name)}</span>
         <span className="chat-screen-question-actions">
           <button
             type="button"
             onClick={sendWithPage.bind(null, current, screen)}
           >
-            Send with this page
+            {text.sendWithPage}
           </button>
           <button type="button" onClick={submitComposer}>
-            Send without
+            {text.sendWithout}
           </button>
           {suggestion.view.offerNewChat ? (
             <button
               type="button"
               onClick={newChatFromPage.bind(null, onNewChat, draft)}
             >
-              New chat from this page
+              {text.newChatFromPage}
             </button>
           ) : null}
         </span>
       </span>
     </span>
   );
-}
-
-function chipLabel(name: string, attached: boolean): string {
-  return attached
-    ? `${name} goes with your message. Remove it.`
-    : `Send ${name} with your message.`;
 }
 
 function sendWithPage(

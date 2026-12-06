@@ -126,7 +126,7 @@ createRoot(root).render(
     <section className="portal-band commerce-action-status">
       <div className="action-status-heading">
         <div>
-          <h2>{commerceActionTitle("commerce.order.refund")}</h2>
+          <h2>{commerceActionTitle("commerce.order.refund", "en")}</h2>
         </div>
         <span className="action-state action-state-proposed">
           Waiting for approval
@@ -160,7 +160,7 @@ createRoot(root).render(
       >
         <div className="action-status-heading">
           <div>
-            <h2>{commerceActionTitle(verb)}</h2>
+            <h2>{commerceActionTitle(verb, "en")}</h2>
           </div>
           <span className="action-state action-state-proposed">
             Waiting for approval

@@ -106,9 +106,10 @@ function sourceHash(files) {
 const { PRODUCTION_EXECUTION_MANIFEST: pinned } = await import(
   pathToFileURL(join(root, EXECUTION_PIN)).href
 );
-const { BAKERY_BROWSER_BUNDLE: runtimePin } = await import(
-  pathToFileURL(join(root, RUNTIME_PIN)).href
-);
+const {
+  BAKERY_APPLIANCE_BUILDS: retainedBuilds,
+  BAKERY_BROWSER_BUNDLE: runtimePin,
+} = await import(pathToFileURL(join(root, RUNTIME_PIN)).href);
 
 // 1. The pinned execution bundle drives the pinned runtime bundle.
 if (pinned.runtime.id !== runtimePin.id)
@@ -279,6 +280,16 @@ for (const id of runtimeIds) {
   if (!inR2.has(folder))
     storageErrors.push(
       `${folder} is not in repo-binaries.json. Upload it with \`node scripts/repo-binaries.mjs upload ${folder}\`.`,
+    );
+}
+for (const id of new Set([
+  runtimePin.id,
+  ...retainedBuilds.map((build) => build.bundle.id),
+])) {
+  const folder = `${PHYSICS}/bundles/${id}`;
+  if (!inR2.has(folder))
+    storageErrors.push(
+      `${RUNTIME_PIN} pins runtime bundle ${id.slice(0, 12)}, which is missing from repo-binaries.json.`,
     );
 }
 for (const id of executions) {

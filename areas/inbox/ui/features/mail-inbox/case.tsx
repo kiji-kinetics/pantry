@@ -16,9 +16,32 @@ import {
   type ToolbarItem,
   type ToolbarMenuEntry,
 } from "@kiji-kinetics/ui/overflow-toolbar";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import "@kiji-kinetics/ui/action-menu.css";
 import { MailConversation, type MailDraftDecision } from "./conversation";
 import { conversationSender } from "./thread";
+import { INBOX_TEXT } from "./inbox-messages";
+
+const CASE_TEXT = defineMessages({
+  en: {
+    openJev: "Open JEV",
+    askJev: "Ask about this mail or the Inbox rules.",
+    refreshConversation: "Refresh conversation",
+    previous: "Previous conversation",
+    next: "Next conversation",
+    close: "Close conversation",
+  },
+  ja: {
+    openJev: "JEV を開く",
+    askJev: "このメールや受信トレイのルールについて質問します。",
+    refreshConversation: "会話を更新",
+    previous: "前の会話",
+    next: "次の会話",
+    close: "会話を閉じる",
+  },
+});
 
 /** The conversation that the pane shows. */
 export type MailThread =
@@ -72,6 +95,7 @@ type Props = Readonly<{
  * else that was checked is behind one disclosure.
  */
 export function MailCase(props: Props): React.ReactNode {
+  const words = INBOX_TEXT[useLanguage()];
   const conversation = React.useRef<MailConversation>(null);
   const thread = props.thread;
   const sender =
@@ -82,7 +106,7 @@ export function MailCase(props: Props): React.ReactNode {
     <section
       className="mail-case"
       data-navigation={props.navigation.kind}
-      aria-label="Conversation"
+      aria-label={words.conversation}
     >
       <div className="mail-case-bar">
         <div className="mail-case-heading">
@@ -95,17 +119,18 @@ export function MailCase(props: Props): React.ReactNode {
             {props.title}
           </h2>
           <span className="mail-case-channel">
-            Email{sender === null ? "" : ` · ${sender}`}
+            {words.email}
+            {sender === null ? "" : ` · ${sender}`}
           </span>
         </div>
         <OverflowToolbar
           className="mail-case-tools"
-          overflowLabel="More conversation tools"
+          overflowLabel={words.moreConversationTools}
           items={[
             ...navigationItems(props.navigation),
             {
               key: "options",
-              label: "Conversation options",
+              label: words.conversationOptions,
               node: renderCaseMenu.bind(
                 null,
                 thread.threadId,
@@ -120,7 +145,7 @@ export function MailCase(props: Props): React.ReactNode {
       <div className="mail-case-body">
         {thread.kind === "loading" ? (
           <p className="mail-case-state" role="status">
-            Loading conversation…
+            {words.loadingConversation}
           </p>
         ) : null}
         {thread.kind === "failed" ? (
@@ -192,6 +217,9 @@ function CaseMenu(
 ): React.ReactNode {
   const trigger = React.useRef<HTMLButtonElement>(null);
   const jevChosen = React.useRef(false);
+  const language = useLanguage();
+  const text = CASE_TEXT[language];
+  const words = INBOX_TEXT[language];
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
@@ -199,7 +227,7 @@ function CaseMenu(
           ref={trigger}
           type="button"
           className="mail-icon-button"
-          aria-label="Conversation options"
+          aria-label={words.conversationOptions}
         >
           <MoreHorizontal size={18} aria-hidden="true" />
         </button>
@@ -207,7 +235,7 @@ function CaseMenu(
       <Menu.Portal>
         <Menu.Content
           className="action-menu mail-case-menu"
-          aria-label="Conversation options"
+          aria-label={words.conversationOptions}
           align="end"
           sideOffset={6}
           collisionPadding={12}
@@ -228,8 +256,8 @@ function CaseMenu(
               <Sparkles size={16} />
             </span>
             <span className="action-menu-copy">
-              <span>Open JEV</span>
-              <small>Ask about this mail or the Inbox rules.</small>
+              <span>{text.openJev}</span>
+              <small>{text.askJev}</small>
             </span>
           </Menu.Item>
           <Menu.Item
@@ -239,13 +267,13 @@ function CaseMenu(
             <span className="action-menu-icon" aria-hidden="true">
               <ExternalLink size={16} />
             </span>
-            Open in Gmail
+            {words.openInGmail}
           </Menu.Item>
           <Menu.Item className="action-menu-item" onSelect={props.onRefresh}>
             <span className="action-menu-icon" aria-hidden="true">
               <RefreshCw size={16} />
             </span>
-            Refresh conversation
+            {text.refreshConversation}
           </Menu.Item>
         </Menu.Content>
       </Menu.Portal>
@@ -302,15 +330,16 @@ function openChosenJev(
 export function navigationItems(
   navigation: MailCaseNavigation,
 ): readonly ToolbarItem[] {
+  const text = caseText();
   return [
     {
       key: "previous",
-      label: "Previous conversation",
+      label: text.previous,
       node: (
         <button
           type="button"
           className="mail-icon-button"
-          aria-label="Previous conversation"
+          aria-label={text.previous}
           onClick={navigation.onPrevious ?? undefined}
           disabled={navigation.onPrevious === null}
         >
@@ -319,7 +348,7 @@ export function navigationItems(
       ),
       menuEntry: {
         key: "previous",
-        label: "Previous conversation",
+        label: text.previous,
         icon: <ChevronUp size={16} />,
         onSelect: navigation.onPrevious ?? noop,
         disabled: navigation.onPrevious === null,
@@ -327,12 +356,12 @@ export function navigationItems(
     },
     {
       key: "next",
-      label: "Next conversation",
+      label: text.next,
       node: (
         <button
           type="button"
           className="mail-icon-button"
-          aria-label="Next conversation"
+          aria-label={text.next}
           onClick={navigation.onNext ?? undefined}
           disabled={navigation.onNext === null}
         >
@@ -341,7 +370,7 @@ export function navigationItems(
       ),
       menuEntry: {
         key: "next",
-        label: "Next conversation",
+        label: text.next,
         icon: <ChevronDown size={16} />,
         onSelect: navigation.onNext ?? noop,
         disabled: navigation.onNext === null,
@@ -351,14 +380,15 @@ export function navigationItems(
 }
 
 export function closeItem(navigation: MailCaseNavigation): ToolbarItem {
+  const text = caseText();
   return {
     key: "close",
-    label: "Close conversation",
+    label: text.close,
     node: (
       <button
         type="button"
         className="mail-icon-button"
-        aria-label="Close conversation"
+        aria-label={text.close}
         onClick={navigation.onClose}
       >
         <X size={18} aria-hidden="true" />
@@ -366,7 +396,7 @@ export function closeItem(navigation: MailCaseNavigation): ToolbarItem {
     ),
     menuEntry: {
       key: "close",
-      label: "Close conversation",
+      label: text.close,
       icon: <X size={16} />,
       onSelect: navigation.onClose,
     },
@@ -374,6 +404,11 @@ export function closeItem(navigation: MailCaseNavigation): ToolbarItem {
 }
 
 function noop(): void {}
+
+/** The pane's own words, for the tool helpers outside a component. */
+function caseText(): (typeof CASE_TEXT)["en"] {
+  return CASE_TEXT[portalLanguage()];
+}
 
 function openInGmail(threadId: string): void {
   window.open(

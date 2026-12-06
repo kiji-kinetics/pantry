@@ -21,7 +21,7 @@ import {
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
 import { costsOverview } from "./kitchen-preview-data";
-import { shopPhoto } from "./shop-photos";
+import { shopPhoto } from "../demo/shop-photo";
 
 /*
  * Today with example data, for the Today preview and the frame preview.

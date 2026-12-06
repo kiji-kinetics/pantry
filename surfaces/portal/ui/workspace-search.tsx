@@ -8,33 +8,49 @@ import {
   type WorkspaceNavigationEntry,
 } from "@kiji-kinetics/ui/route";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
+import {
+  workspaceEntryLabel,
+  workspacePageText,
+} from "@kiji-kinetics/ui/page-names";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { LANGUAGES, type Language } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { SHELL_MESSAGES } from "./shell-messages";
 import "./workspace-search.css";
 
 /**
  * The workspace search: one modal dialog that finds a page of the navigation.
  * The search button, ⌘K and Ctrl+K open it. Each sidebar entry with several
- * pages shows one time, as a heading over its pages.
+ * pages shows one time, as a heading over its pages. A page shows in the
+ * Portal's language, and its name in each language finds it.
  */
 
 type WorkspaceCommand = {
   readonly page: WorkspaceDetailPage;
   readonly label: string;
+  /** The sidebar entry, or "pages" for the entries that are one page. */
   readonly group: string;
+  readonly groupTitle: string;
   readonly searchText: string;
 };
 
 type WorkspaceCommandGroup = {
+  readonly id: string;
   readonly title: string;
   readonly commands: readonly WorkspaceCommand[];
 };
 
-/** The heading over the entries that are one page, such as Today. */
-const ONE_PAGE_ENTRIES = "Pages";
-
 // The entries that are one page come first, so they share one heading.
-const WORKSPACE_COMMANDS = [...WORKSPACE_NAVIGATION_ENTRIES]
-  .sort(onePageEntriesFirst)
-  .flatMap(buildWorkspaceCommands);
+const WORKSPACE_ENTRIES = [...WORKSPACE_NAVIGATION_ENTRIES].sort(
+  onePageEntriesFirst,
+);
+
+const WORKSPACE_COMMANDS: Readonly<
+  Record<Language, readonly WorkspaceCommand[]>
+> = {
+  en: WORKSPACE_ENTRIES.flatMap(buildWorkspaceCommands.bind(null, "en")),
+  ja: WORKSPACE_ENTRIES.flatMap(buildWorkspaceCommands.bind(null, "ja")),
+};
 
 export type WorkspaceSearch = {
   readonly open: boolean;
@@ -138,12 +154,13 @@ export function WorkspaceSearchButton(
 ): React.ReactNode {
   const { variant, ...button } = props;
   const sidebar = variant === "sidebar";
+  const messages = useMessages(SHELL_MESSAGES);
   return (
     <button
       className={sidebar ? "console-sidebar-search" : "portal-command-trigger"}
       type="button"
       aria-haspopup="dialog"
-      aria-label="Search workspace"
+      aria-label={messages.searchWorkspace}
       aria-keyshortcuts="Meta+K Control+K"
       data-workspace-search=""
       {...button}
@@ -154,7 +171,7 @@ export function WorkspaceSearchButton(
           sidebar ? "console-sidebar-search-label" : "portal-command-label"
         }
       >
-        {sidebar ? "Search" : "Search workspace"}
+        {sidebar ? messages.search : messages.searchWorkspace}
       </span>
       <kbd>⌘ K</kbd>
     </button>
@@ -187,9 +204,12 @@ export function WorkspaceSearchDialog(props: {
   const input = React.useRef<HTMLInputElement>(null);
   const [query, setQuery] = React.useState("");
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const groups = React.useMemo(filterWorkspaceCommands.bind(null, query), [
-    query,
-  ]);
+  const language = useLanguage();
+  const messages = SHELL_MESSAGES[language];
+  const groups = React.useMemo(
+    filterWorkspaceCommands.bind(null, WORKSPACE_COMMANDS[language], query),
+    [language, query],
+  );
   const commands = React.useMemo(() => groups.flatMap(groupCommands), [groups]);
   const target: PaletteTarget = {
     navigate: props.openPage,
@@ -205,7 +225,7 @@ export function WorkspaceSearchDialog(props: {
   return (
     <dialog
       className="workspace-command-dialog"
-      aria-label="Search workspace pages"
+      aria-label={messages.searchWorkspacePages}
       onCancel={handleCommandDialogCancel.bind(null, props.close)}
       onClick={closeCommandDialogFromBackdrop.bind(null, props.close)}
       ref={dialog}
@@ -215,8 +235,8 @@ export function WorkspaceSearchDialog(props: {
         <input
           type="search"
           value={query}
-          placeholder="Search pages…"
-          aria-label="Search workspace pages"
+          placeholder={messages.searchPages}
+          aria-label={messages.searchWorkspacePages}
           role="combobox"
           aria-expanded="true"
           aria-controls="workspace-command-results"
@@ -240,7 +260,7 @@ export function WorkspaceSearchDialog(props: {
           type="button"
           className="workspace-command-close"
           onClick={props.close}
-          aria-label="Close search"
+          aria-label={messages.closeSearch}
         >
           Esc
         </button>
@@ -249,11 +269,11 @@ export function WorkspaceSearchDialog(props: {
         className="workspace-command-results"
         id="workspace-command-results"
         role="listbox"
-        aria-label="Workspace page results"
+        aria-label={messages.pageResults}
       >
         {commands.length === 0 ? (
           <p className="workspace-command-empty" role="status">
-            No matching pages. Try another page name.
+            {messages.noMatchingPages}
           </p>
         ) : (
           groups.map(
@@ -270,13 +290,13 @@ export function WorkspaceSearchDialog(props: {
       <footer className="workspace-command-footer">
         <span>
           <kbd>↑</kbd>
-          <kbd>↓</kbd> Navigate
+          <kbd>↓</kbd> {messages.navigate}
         </span>
         <span>
-          <kbd>↵</kbd> Open
+          <kbd>↵</kbd> {messages.open}
         </span>
         <span>
-          <kbd>Esc</kbd> Close
+          <kbd>Esc</kbd> {COMMON_MESSAGES[language].close}
         </span>
       </footer>
     </dialog>
@@ -296,13 +316,13 @@ function renderWorkspaceCommandGroup(
   target: PaletteTarget,
   group: WorkspaceCommandGroup,
 ): React.ReactNode {
-  const headingId = `workspace-command-group-${group.title.toLocaleLowerCase().replaceAll(" ", "-")}`;
+  const headingId = `workspace-command-group-${group.id}`;
   return (
     <div
       className="workspace-command-group"
       role="group"
       aria-labelledby={headingId}
-      key={group.title}
+      key={group.id}
     >
       <div
         className="workspace-command-group-title"
@@ -363,29 +383,42 @@ function onePageEntriesFirst(
 }
 
 function buildWorkspaceCommands(
+  language: Language,
   entry: WorkspaceNavigationEntry,
 ): readonly WorkspaceCommand[] {
+  const onePage = entry.pages.length === 1;
   return entry.pages.map(
-    buildWorkspaceCommand.bind(
-      null,
-      entry.pages.length === 1 ? ONE_PAGE_ENTRIES : entry.label,
-      entry.label,
-    ),
+    buildWorkspaceCommand.bind(null, language, {
+      id: onePage ? "pages" : entry.id,
+      title: onePage
+        ? SHELL_MESSAGES[language].onePageEntries
+        : workspaceEntryLabel(entry, language),
+      entry,
+    }),
   );
 }
 
 function buildWorkspaceCommand(
-  group: string,
-  entry: string,
+  language: Language,
+  group: Readonly<{
+    id: string;
+    title: string;
+    entry: WorkspaceNavigationEntry;
+  }>,
   page: WorkspaceDetailPage,
 ): WorkspaceCommand {
-  const descriptor = workspacePageDescriptor(page);
+  const segment = workspacePageDescriptor(page).segment;
+  // A person can type a page's name in either language.
+  const names = LANGUAGES.map((each) => {
+    const text = workspacePageText(page, each);
+    return `${text.navigationLabel} ${text.title} ${text.description} ${workspaceEntryLabel(group.entry, each)}`;
+  });
   return {
     page,
-    label: descriptor.navigationLabel,
-    group,
-    searchText:
-      `${descriptor.navigationLabel} ${descriptor.title} ${descriptor.segment} ${descriptor.description} ${entry}`.toLocaleLowerCase(),
+    label: workspacePageText(page, language).navigationLabel,
+    group: group.id,
+    groupTitle: group.title,
+    searchText: `${segment} ${names.join(" ")}`.toLocaleLowerCase(),
   };
 }
 
@@ -394,29 +427,31 @@ function buildWorkspaceCommand(
  * comes first, so an exact label still leads the list.
  */
 function filterWorkspaceCommands(
+  commands: readonly WorkspaceCommand[],
   query: string,
 ): readonly WorkspaceCommandGroup[] {
   const search = query.trim().toLocaleLowerCase();
   const matches =
     search.length === 0
-      ? WORKSPACE_COMMANDS
-      : WORKSPACE_COMMANDS.filter(commandMatchesSearch.bind(null, search)).sort(
-          compareWorkspaceCommandMatches.bind(null, search),
-        );
-  const groups = new Map<string, WorkspaceCommand[]>();
+      ? commands
+      : commands
+          .filter(commandMatchesSearch.bind(null, search))
+          .sort(compareWorkspaceCommandMatches.bind(null, search));
+  const groups = new Map<
+    string,
+    { id: string; title: string; commands: WorkspaceCommand[] }
+  >();
   for (const command of matches) {
     const group = groups.get(command.group);
-    if (group === undefined) groups.set(command.group, [command]);
-    else group.push(command);
+    if (group === undefined)
+      groups.set(command.group, {
+        id: command.group,
+        title: command.groupTitle,
+        commands: [command],
+      });
+    else group.commands.push(command);
   }
-  return Array.from(groups, toCommandGroup);
-}
-
-function toCommandGroup([title, commands]: [
-  string,
-  readonly WorkspaceCommand[],
-]): WorkspaceCommandGroup {
-  return { title, commands };
+  return Array.from(groups.values());
 }
 
 function compareWorkspaceCommandMatches(

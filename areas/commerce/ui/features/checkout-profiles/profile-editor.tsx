@@ -3,7 +3,6 @@ import React from "react";
 
 import type { CheckoutProfileSummary } from "@kiji-kinetics/commerce-control-api/portal/checkout-profiles";
 import {
-  REFUND_GOVERNANCE_DESCRIPTION,
   type BusyAction,
   type CheckoutProfilesAction,
   type ProfileDraft,
@@ -13,35 +12,21 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 import { PaymentRoutesEditor } from "./payment-routes";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
 
 type ProfileEditorAction = Variant<CheckoutProfilesAction, "replaceDraft">;
 
 type ProfileEditorDispatch = React.Dispatch<ProfileEditorAction>;
 
-const BUYER_KINDS = [
-  { value: "guest", label: "Guest checkout" },
-  { value: "guest_or_account", label: "Guest or customer account" },
-];
-const REQUIRED_CONTACTS = [
-  {
-    value: "email_required_phone_optional",
-    label: "Email required, phone optional",
-  },
-  { value: "email_and_phone_required", label: "Email and phone required" },
-];
-const FULFILLMENT_KINDS = [
-  { value: "pickup_only", label: "Pickup only" },
-  { value: "shipping_only", label: "Shipping only" },
-  { value: "buyer_choice", label: "Buyer chooses pickup or shipping" },
-];
-const TAX_KINDS = [
-  { value: "merchant_inclusive", label: "Merchant-inclusive tax" },
-  { value: "provider_quoted", label: "Provider-quoted tax" },
-];
+type Choice = Readonly<{ value: string; label: string }>;
 
-function renderChoice(
-  choice: Readonly<{ value: string; label: string }>,
-): React.ReactNode {
+/** Each choice of a record of labels, in the order of the record. */
+function choices(labels: Readonly<Record<string, string>>): readonly Choice[] {
+  return Object.entries(labels).map(([value, label]) => ({ value, label }));
+}
+
+function renderChoice(choice: Choice): React.ReactNode {
   return (
     <Select.Item key={choice.value} value={choice.value}>
       {choice.label}
@@ -63,6 +48,15 @@ export function ProfileEditor(props: {
   const editorDraft = props.draft;
   const readiness = props.readiness;
   const busy = props.busy;
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.editor;
+  const buyerKinds = choices({
+    guest: all.guestCheckout,
+    ...text.buyerKinds,
+  });
+  const requiredContacts = choices(text.contacts);
+  const fulfillmentKinds = choices(text.fulfillmentKinds);
+  const taxKinds = choices(text.taxKinds);
 
   return (
     <form className="checkout-profile-editor" onSubmit={props.onSave}>
@@ -73,10 +67,10 @@ export function ProfileEditor(props: {
           busy !== null
         }
       >
-        <legend>1. Where customers shop</legend>
+        <legend>{text.whereCustomersShop}</legend>
         <div className="checkout-profile-fields checkout-profile-fields-two">
           <label>
-            <span>Profile name</span>
+            <span>{all.profileName}</span>
             <input
               value={editorDraft.name}
               onChange={handleDraftNameChange.bind(
@@ -88,7 +82,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Currency</span>
+            <span>{all.currency}</span>
             <input
               value={editorDraft.configuration.currencyPolicy.currency}
               onChange={handleCurrencyChange.bind(
@@ -101,12 +95,10 @@ export function ProfileEditor(props: {
               aria-describedby="checkout-currency-help"
               required
             />
-            <small id="checkout-currency-help">
-              Three-letter settlement currency, such as JPY or SGD.
-            </small>
+            <small id="checkout-currency-help">{text.currencyHelp}</small>
           </label>
           <label>
-            <span>Merchant display name</span>
+            <span>{text.merchantDisplayName}</span>
             <input
               value={
                 editorDraft.configuration.presentationPolicy.merchantDisplayName
@@ -121,7 +113,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Checkout locale</span>
+            <span>{text.locale}</span>
             <input
               value={editorDraft.configuration.presentationPolicy.locale}
               onChange={handlePresentationChange.bind(
@@ -134,7 +126,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Terms policy</span>
+            <span>{text.termsPolicy}</span>
             <input
               value={editorDraft.configuration.presentationPolicy.termsPolicyId}
               onChange={handlePresentationChange.bind(
@@ -147,7 +139,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Privacy policy</span>
+            <span>{text.privacyPolicy}</span>
             <input
               value={
                 editorDraft.configuration.presentationPolicy.privacyPolicyId
@@ -162,7 +154,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Support contact</span>
+            <span>{text.supportContact}</span>
             <input
               value={
                 editorDraft.configuration.presentationPolicy.supportContact
@@ -186,10 +178,10 @@ export function ProfileEditor(props: {
           busy !== null
         }
       >
-        <legend>2. Who can order and what they can buy</legend>
+        <legend>{text.whoCanOrder}</legend>
         <div className="checkout-profile-fields checkout-profile-fields-three">
           <label>
-            <span>Minimum distinct products</span>
+            <span>{text.minimumLines}</span>
             <input
               type="number"
               min="1"
@@ -204,7 +196,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Maximum distinct products</span>
+            <span>{text.maximumLines}</span>
             <input
               type="number"
               min="1"
@@ -219,7 +211,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Maximum items per order</span>
+            <span>{text.maximumQuantity}</span>
             <input
               type="number"
               min="1"
@@ -234,9 +226,9 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Buyer access</span>
+            <span>{text.buyerAccess}</span>
             <Select.Root
-              items={BUYER_KINDS}
+              items={buyerKinds}
               value={editorDraft.configuration.buyerPolicy.kind}
               onValueChange={handleBuyerKindChange.bind(
                 null,
@@ -247,13 +239,13 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{BUYER_KINDS.map(renderChoice)}</Select.Popup>
+              <Select.Popup>{buyerKinds.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
-            <span>Required contact</span>
+            <span>{text.requiredContact}</span>
             <Select.Root
-              items={REQUIRED_CONTACTS}
+              items={requiredContacts}
               value={editorDraft.configuration.buyerPolicy.requiredContact}
               onValueChange={handleBuyerContactChange.bind(
                 null,
@@ -264,11 +256,11 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{REQUIRED_CONTACTS.map(renderChoice)}</Select.Popup>
+              <Select.Popup>{requiredContacts.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
-            <span>Sales channel</span>
+            <span>{text.salesChannel}</span>
             <input
               value={editorDraft.configuration.pricingPolicy.salesChannelId}
               onChange={handleSalesChannelChange.bind(
@@ -289,12 +281,12 @@ export function ProfileEditor(props: {
           busy !== null
         }
       >
-        <legend>3. How customers receive their order</legend>
+        <legend>{text.howCustomersReceive}</legend>
         <div className="checkout-profile-fields checkout-profile-fields-two">
           <label>
-            <span>Fulfillment choices</span>
+            <span>{text.fulfillmentChoices}</span>
             <Select.Root
-              items={FULFILLMENT_KINDS}
+              items={fulfillmentKinds}
               value={editorDraft.configuration.fulfillmentPolicy.kind}
               onValueChange={handleFulfillmentKindChange.bind(
                 null,
@@ -305,14 +297,14 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{FULFILLMENT_KINDS.map(renderChoice)}</Select.Popup>
+              <Select.Popup>{fulfillmentKinds.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
-          {renderFulfillmentFields(editorDraft, props.dispatch)}
+          {renderFulfillmentFields(text, editorDraft, props.dispatch)}
           <label>
-            <span>Tax calculation</span>
+            <span>{text.taxCalculation}</span>
             <Select.Root
-              items={TAX_KINDS}
+              items={taxKinds}
               value={editorDraft.configuration.taxPolicy.kind}
               onValueChange={handleTaxKindChange.bind(
                 null,
@@ -323,10 +315,10 @@ export function ProfileEditor(props: {
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{TAX_KINDS.map(renderChoice)}</Select.Popup>
+              <Select.Popup>{taxKinds.map(renderChoice)}</Select.Popup>
             </Select.Root>
           </label>
-          {renderTaxFields(editorDraft, props.dispatch)}
+          {renderTaxFields(text, editorDraft, props.dispatch)}
         </div>
       </fieldset>
 
@@ -337,13 +329,10 @@ export function ProfileEditor(props: {
           busy !== null
         }
       >
-        <legend>4. Payment and after-purchase care</legend>
+        <legend>{text.paymentAndCare}</legend>
         <div className="checkout-payment-routes-field">
-          <span>Payment methods</span>
-          <small>
-            Turn on each method that customers can use, and choose the payment
-            account that takes it.
-          </small>
+          <span>{all.paymentMethods}</span>
+          <small>{text.paymentHelp}</small>
           <PaymentRoutesEditor
             configuration={editorDraft.configuration}
             bindings={props.paymentBindings}
@@ -356,7 +345,7 @@ export function ProfileEditor(props: {
         </div>
         <div className="checkout-profile-fields checkout-profile-fields-two">
           <label>
-            <span>Cancellation policy</span>
+            <span>{text.cancellationPolicy}</span>
             <input
               value={
                 editorDraft.configuration.afterSalePolicy.cancellationPolicyId
@@ -371,7 +360,7 @@ export function ProfileEditor(props: {
             />
           </label>
           <label>
-            <span>Refund policy</span>
+            <span>{text.refundPolicy}</span>
             <input
               value={editorDraft.configuration.afterSalePolicy.refundPolicyId}
               onChange={handleAfterSaleChange.bind(
@@ -383,7 +372,7 @@ export function ProfileEditor(props: {
               required
             />
           </label>
-          <small>{REFUND_GOVERNANCE_DESCRIPTION}</small>
+          <small>{all.refundGovernance}</small>
         </div>
       </fieldset>
 
@@ -393,9 +382,9 @@ export function ProfileEditor(props: {
             type="submit"
             disabled={busy !== null || readiness.blockers.length > 0}
           >
-            Save checkout settings
+            {text.save}
           </button>
-          <span>Saving preserves every earlier revision.</span>
+          <span>{text.saveNote}</span>
         </div>
       ) : null}
     </form>
@@ -660,6 +649,7 @@ function handleAfterSaleChange(
 }
 
 function renderFulfillmentFields(
+  text: CheckoutText["editor"],
   draft: ProfileDraft,
   write: ProfileEditorDispatch,
 ): React.ReactNode {
@@ -668,7 +658,7 @@ function renderFulfillmentFields(
     <>
       {policy.kind === "shipping_only" ? null : (
         <label>
-          <span>Pickup policy</span>
+          <span>{text.pickupPolicy}</span>
           <input
             value={policy.pickupPolicyId}
             onChange={handleFulfillmentReferenceChange.bind(
@@ -683,7 +673,7 @@ function renderFulfillmentFields(
       )}
       {policy.kind === "pickup_only" ? null : (
         <label>
-          <span>Shipping policy</span>
+          <span>{text.shippingPolicy}</span>
           <input
             value={policy.shippingPolicyId}
             onChange={handleFulfillmentReferenceChange.bind(
@@ -701,13 +691,14 @@ function renderFulfillmentFields(
 }
 
 function renderTaxFields(
+  text: CheckoutText["editor"],
   draft: ProfileDraft,
   write: ProfileEditorDispatch,
 ): React.ReactNode {
   const policy = draft.configuration.taxPolicy;
   return policy.kind === "merchant_inclusive" ? (
     <label>
-      <span>Jurisdiction policy</span>
+      <span>{text.jurisdictionPolicy}</span>
       <input
         value={policy.jurisdictionPolicyId}
         onChange={handleTaxReferenceChange.bind(
@@ -722,7 +713,7 @@ function renderTaxFields(
   ) : (
     <>
       <label>
-        <span>Tax capability</span>
+        <span>{text.taxCapability}</span>
         <input
           value={policy.taxCapabilityId}
           onChange={handleTaxReferenceChange.bind(
@@ -735,7 +726,7 @@ function renderTaxFields(
         />
       </label>
       <label>
-        <span>Tax registration policy</span>
+        <span>{text.taxRegistrationPolicy}</span>
         <input
           value={policy.registrationPolicyId}
           onChange={handleTaxReferenceChange.bind(

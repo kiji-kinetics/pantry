@@ -23,9 +23,8 @@ import {
   commerceAppInstallationToken,
   type CommerceCredential,
 } from "@kiji-kinetics/commerce-client";
+import { PANTRY_COMMERCE_APP_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import type { Env } from "@kiji-kinetics/kernel/env";
-
-const PANTRY_COMMERCE_APP_ID = "pantry";
 
 /**
  * Whom a Platform client acts for: the operator (provisioning and payment

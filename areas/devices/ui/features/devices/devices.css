@@ -47,7 +47,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.devices-segment button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
+.devices-segment
+  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
   color: var(--ink);
   background: var(--paper);
   box-shadow: var(--pantry-shadow-card);
@@ -102,7 +103,9 @@
 
 .devices-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) 96px;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.9fr) 150px
+    minmax(96px, 0.8fr);
   gap: 16px;
   align-items: center;
   width: 100%;
@@ -145,15 +148,18 @@
 }
 
 .devices-state[data-tone="ok"] {
-  color: var(--pantry-success-text);
+  --devices-dot: var(--pantry-state-ok-line);
+  color: var(--pantry-state-ok-text);
 }
 
 .devices-state[data-tone="warn"] {
-  color: var(--pantry-warning-text);
+  --devices-dot: var(--pantry-state-warn-line);
+  color: var(--pantry-state-warn-text);
 }
 
 .devices-state[data-tone="bad"] {
-  color: var(--pantry-danger-text);
+  --devices-dot: var(--pantry-state-bad-line);
+  color: var(--pantry-state-bad-text);
 }
 
 .devices-state[data-tone="muted"] {
@@ -165,13 +171,14 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: currentColor;
+  /* The dot is one step softer than its word. */
+  background: var(--devices-dot, currentColor);
 }
 
 .devices-state[data-tone="warn"] .devices-dot,
 .devices-state[data-tone="muted"] .devices-dot {
   background: transparent;
-  box-shadow: 0 0 0 2px currentColor inset;
+  box-shadow: 0 0 0 2px var(--devices-dot, currentColor) inset;
 }
 
 .devices-reason {
@@ -183,6 +190,23 @@
 .devices-heard {
   color: var(--pantry-ink-subtle);
   font-size: 13px;
+}
+
+/* The last hour of one measure, then its latest value. */
+.devices-reading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The bar of the states stands between the count and the filters. */
+.devices > .pantry-share-bar {
+  margin-top: -4px;
 }
 
 .devices-manage,
@@ -241,6 +265,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
+
+  .devices-row > :empty {
+    display: none;
+  }
 }
 
 .devices-head {
@@ -271,10 +299,14 @@
   min-width: 0;
   color: var(--ink-2);
   font-size: 13px;
+  /* The row is a button, which keeps its text on one line: a long task wraps. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .devices-state[data-tone="busy"] {
-  color: var(--pantry-info-text);
+  --devices-dot: var(--pantry-state-busy-line);
+  color: var(--pantry-state-busy-text);
 }
 
 .devices-answer p {

@@ -7,6 +7,99 @@ import {
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
 import { type ConfigurationDraftView, parseConfigurationDraft } from "@kiji-kinetics/control-api/portal/configuration-drafts";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { chatText } from "./chat-messages";
+
+/** The text of a setup change card and of the answers to its actions. */
+export const CONFIGURATION_MESSAGES = defineMessages({
+  en: {
+    changeToConfirm: "Change to confirm",
+    setupChange: "Setup change",
+    staffConfirm:
+      "The person who asked for this must confirm it, as an operator, an admin or the owner.",
+    adminConfirm:
+      "The person who asked for this change must confirm it, as an owner or an admin.",
+    discard: "Discard",
+    waitingForYou: "Waiting for you",
+    waitingForRequester: "Waiting for the person who asked",
+    saving: "Saving",
+    notFinished: "Not finished",
+    saved: "Saved",
+    notChanged: "Not changed",
+    discarded: "Discarded",
+    timedOut: "Timed out",
+    refusal: {
+      expired: "This change timed out. Ask the agent to set it up again.",
+      priceMoved:
+        "The price changed after this card was written. Ask the agent to set it up again.",
+      stale:
+        "The setup changed after this card was written. Ask the agent to set it up again.",
+      stockUnknown:
+        "Pantry does not know yet if the stock changed. Try again: the bake counts one time.",
+      stockRefused:
+        "Commerce refused the stock change. Nothing changed. Look at the product on the Bakes page.",
+      proposalActive:
+        "This product has a bake proposal. Decide it on the Bakes page first. Nothing changed.",
+      handUnsettled:
+        "Pantry does not know yet if another bake of this product was saved. Finish that one on the Bakes page first.",
+      handRecent:
+        "A bake of this product was recorded less than a minute ago, so this one was not recorded. If it is another bake, ask the agent again.",
+      levelMissing:
+        "The stock level of this product changed after this card was written. Ask the agent again.",
+      roleInsufficient:
+        "Only an operator, an admin or the owner records a bake. Nothing changed.",
+      requesterOnly: "Only the person who asked can confirm this change.",
+      shopHoursNotSet:
+        "The shop has no saved hours yet. Set the week on the Hours & roster page first.",
+      failed: "Pantry could not make this change. Nothing changed. Try again.",
+    },
+  },
+  ja: {
+    changeToConfirm: "確認が必要な変更",
+    setupChange: "設定の変更",
+    staffConfirm:
+      "依頼した本人が、オペレーター、管理者、またはオーナーとして確認する必要があります。",
+    adminConfirm:
+      "この変更を依頼した本人が、オーナーまたは管理者として確認する必要があります。",
+    discard: "破棄",
+    waitingForYou: "あなたの対応待ち",
+    waitingForRequester: "依頼した人の対応待ち",
+    saving: "保存中",
+    notFinished: "未完了",
+    saved: "保存済み",
+    notChanged: "変更なし",
+    discarded: "破棄済み",
+    timedOut: "期限切れ",
+    refusal: {
+      expired:
+        "この変更は期限が切れました。エージェントにもう一度設定を頼んでください。",
+      priceMoved:
+        "このカードを作った後に価格が変わりました。エージェントにもう一度設定を頼んでください。",
+      stale:
+        "このカードを作った後に設定が変わりました。エージェントにもう一度設定を頼んでください。",
+      stockUnknown:
+        "在庫が変わったかどうか、Pantry ではまだ分かりません。もう一度お試しください。焼成は1回だけ数えます。",
+      stockRefused:
+        "販売システムが在庫の変更を拒否しました。何も変わっていません。焼成ページで商品を確認してください。",
+      proposalActive:
+        "この商品には焼成の提案があります。先に焼成ページで判断してください。何も変わっていません。",
+      handUnsettled:
+        "この商品の別の焼成が保存されたかどうか、Pantry ではまだ分かりません。先に焼成ページでその焼成を完了してください。",
+      handRecent:
+        "この商品の焼成が1分以内に記録されたため、今回の焼成は記録しませんでした。別の焼成であれば、エージェントにもう一度頼んでください。",
+      levelMissing:
+        "このカードを作った後に、この商品の在庫数が変わりました。エージェントにもう一度頼んでください。",
+      roleInsufficient:
+        "焼成を記録できるのは、オペレーター、管理者、オーナーだけです。何も変わっていません。",
+      requesterOnly: "この変更を確認できるのは、依頼した本人だけです。",
+      shopHoursNotSet:
+        "お店の営業時間がまだ保存されていません。先に「営業時間とシフト」ページで1週間の時間を設定してください。",
+      failed:
+        "Pantry はこの変更を行えませんでした。何も変わっていません。もう一度お試しください。",
+    },
+  },
+});
 
 export type ConfigurationDraftActions = Readonly<{
   confirm: (draft: ConfigurationDraftView) => Promise<ConfigurationDraftView>;
@@ -34,7 +127,7 @@ async function configurationDraftMutation(
   path: string,
 ): Promise<ConfigurationDraftView> {
   const csrf = readCookie("pantry_csrf");
-  if (csrf === null) throw new Error("Sign in again to act on this change.");
+  if (csrf === null) throw new Error(chatText().signInAgain.actOnChange);
   let raw: unknown;
   try {
     raw = await controlWrite(path, "POST", {});
@@ -52,31 +145,34 @@ async function configurationDraftMutation(
 }
 
 function configurationRefusalText(code: unknown): string {
+  const text = CONFIGURATION_MESSAGES[portalLanguage()].refusal;
   switch (code) {
     case "operator_draft_expired":
-      return "This change timed out. Ask the agent to set it up again.";
+      return text.expired;
     case "offer_price_allowance_price_moved":
-      return "The price changed after this card was written. Ask the agent to set it up again.";
+      return text.priceMoved;
     case "offer_price_allowance_stale":
     case "agent_operation_conflict":
-      return "The setup changed after this card was written. Ask the agent to set it up again.";
+      return text.stale;
     case "bake_stock_unavailable":
-      return "Pantry does not know yet if the stock changed. Try again: the bake counts one time.";
+      return text.stockUnknown;
     case "bake_stock_refused":
-      return "Commerce refused the stock change. Nothing changed. Look at the product on the Bakes page.";
+      return text.stockRefused;
     case "bake_proposal_active":
-      return "This product has a bake proposal. Decide it on the Bakes page first. Nothing changed.";
+      return text.proposalActive;
     case "bake_hand_record_unsettled":
-      return "Pantry does not know yet if another bake of this product was saved. Finish that one on the Bakes page first.";
+      return text.handUnsettled;
     case "bake_hand_record_recent":
-      return "A bake of this product was recorded less than a minute ago, so this one was not recorded. If it is another bake, ask the agent again.";
+      return text.handRecent;
     case "bake_level_missing":
-      return "The stock level of this product changed after this card was written. Ask the agent again.";
+      return text.levelMissing;
     case "bake_role_insufficient":
-      return "Only an operator, an admin or the owner records a bake. Nothing changed.";
+      return text.roleInsufficient;
     case "configuration_draft_waits_on_requester":
-      return "Only the person who asked can confirm this change.";
+      return text.requesterOnly;
+    case "shop_hours_not_set":
+      return text.shopHoursNotSet;
     default:
-      return "Pantry could not make this change. Nothing changed. Try again.";
+      return text.failed;
   }
 }

@@ -1,17 +1,21 @@
-import { floorPlanWorkspace } from "./floor-plan-workspace";
-import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
-import { downloadBakeryFile } from "./file-download";
-import { type BakeryExportFile } from "./production-files";
-import { MAX_EXPERIMENT_BYTES } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-experiment";
-import type { BakeryWorkspaceViewAction } from "@kiji-kinetics/bakery-model/bakery-surface";
-import { controlRead } from "@kiji-kinetics/control/portal/control-client";
-import { readProductionScenario } from "./production-scenario-api";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { productionBusy } from "./production-activity";
 import {
-  BrowserProductionRun,
-  type ProductionStepResult,
-} from "./browser-production-run";
-import { pendingSimulation } from "./scheduled-rehearsal";
+  applySimulatorPageAction,
+  recipeViewOpen,
+  type SimulatorPageAction,
+} from "./page-view";
+import {
+  SurfaceExecutor,
+  simulationRejected,
+  type SurfaceExecutorHost,
+} from "./surface-executor";
+import { reviewBlocks } from "./production-review";
+import { floorPlanWorkspace } from "./floor-plan-workspace";
+import { applyPageHistory } from "./page-history";
+import { UserPreferencesContext } from "@kiji-kinetics/ui/preferences/context";
+import type { BakeryWorkspaceViewAction } from "@kiji-kinetics/bakery-model/bakery-surface";
+import { assertNever } from "@kiji-kinetics/std";
+import { BrowserProductionRun } from "./browser-production-run";
 import type { ProductionWorkcells } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
 import {
   applyWorkcellPreparation,
@@ -26,6 +30,7 @@ import { applyPlaybackAction, withLiveTime } from "./playback-actions";
 import type { BakeryPlaybackAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { CompiledProcedure } from "@kiji-kinetics/bakery-model/bakery-procedure";
 import {
+  sampleSettings,
   type Settings,
   type SettingsField,
   type Operation,
@@ -36,18 +41,24 @@ import {
   type DemoPreset,
 } from "@kiji-kinetics/production-simulation/simulator/demo";
 import { shiftFloorPlanLayout } from "./shift-layout";
-import { runShiftInputs, SHIFT_RUN_NOTICE } from "./shift-run";
-import { readScenario } from "./scenario-api.ts";
+import { shiftRunRequest } from "./shift-run";
+import {
+  FloorJobs,
+  floorInputs,
+  procedureShift,
+  rerunShift,
+  sampleShift,
+  shiftInputs,
+  shiftSettings,
+  type FloorRunError,
+} from "./floor-shift";
+import { useFirstShift, type FirstShift } from "./first-shift";
+import { ok, type Result } from "@kiji-kinetics/production-simulation";
+import { simulatorNotices } from "./simulator-notices";
 import React from "react";
 import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
-import type {
-  BakerySurfaceCommandResultV1,
-  RejectedBakerySurfaceCommandResultV1,
-  BakerySurfaceCommandV1,
-  BakerySurfaceEffectV1,
-  ExecutableBakerySurfaceEffectV1,
-} from "@kiji-kinetics/bakery-model/bakery-surface";
-import { EngineJobs, type JobProgress } from "../production-run/engine-jobs";
+import { EngineJobs } from "../production-run/engine-jobs";
+import { runJobActive, type RunJob } from "../production-run/run-job";
 import {
   recordingReplayView,
   workflowReplay,
@@ -55,31 +66,18 @@ import {
 } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import {
   VITRINE_RUSH_PRESETS,
-  getActiveVitrineRushPreset,
   recommendedCapacityForRushPreset,
-  shouldApplyVitrineCapacity,
-  subscribeVitrineRushPreset,
+  rushScaledSettings,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/vitrine-demand";
+import {
   type Interval,
   type ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import {
   buildLiveScheduleSpatialLayout,
   getLiveStationWalkLegs,
-  moveApplianceWithCollisions,
-  rotateApplianceWithCollisions,
-  setApplianceRotationWithCollisions,
 } from "./bakery-appliance-layout";
-import { BAKERY_FLOOR_PLAN_ORDER } from "@kiji-kinetics/production-simulation/floor/bakery-room";
-import { findFloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
-import {
-  REHEARSAL_APPLIANCE_IDS,
-  isApplianceId,
-} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
-import {
-  applyStoreInteriorPreset,
-  subscribeStoreInteriorDesign,
-  updateStoreInteriorDesign,
-} from "./store-interior-design";
+import { subscribeStoreInteriorDesign } from "./store-interior-design";
 
 import type { SceneFrame, SceneViewChange } from "./scene";
 import type { SceneLabelMode } from "./simulator-state";
@@ -100,7 +98,7 @@ import {
   undoRedoTarget,
 } from "./simulator-chrome";
 import type { PlaybackUpdate } from "@kiji-kinetics/production-simulation/simulator/playback-state";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import { SceneController } from "./scene-controller";
 import {
   activeRun,
@@ -116,14 +114,12 @@ import {
   applySimulatorWorkspaceAction,
   defaultViewPreferences,
   initialSimulatorState,
-  jobState,
   normalRun,
   overviewShown,
-  procedureShift,
-  rerunShift,
   simulatorShellView,
   type SimulatorConnection,
   type SimulatorDock as Dock,
+  type SimulatorExperimentAction,
   type SimulatorState as State,
 } from "./simulator-state";
 import {
@@ -137,17 +133,7 @@ import { savePreparedProductionScenario } from "./production-scenario-api";
 import { WorkflowSimulatorShell } from "./simulator-shell";
 import { measuredSettingFields } from "@kiji-kinetics/production-simulation/simulator/measured-shift";
 import type { WorkflowSimulatorActionGroups } from "./simulator-actions";
-import {
-  bakerySurfaceCommandSucceeded,
-  captureBakerySurface,
-  commitBakerySurfaceCommand,
-  prepareBakerySurfaceCommand,
-  provideShiftFloorPlan,
-  validatePreparedBakerySurfaceRead,
-  type BakerySurfaceCommandTransition,
-  type BakerySurfaceCommandOrigin,
-  type PreparedBakerySurfaceCommand,
-} from "./bakery-surface";
+import { captureBakerySurface, provideShiftFloorPlan } from "./bakery-surface";
 import {
   recordingAcceptanceReference,
   resolveRecordingAcceptanceReference,
@@ -157,63 +143,39 @@ import {
   notifySurfaceListeners,
   type MountedBakerySurface,
 } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
-import { bakerySurfaceEffectIsPending } from "../bakery-surface-effect-bridge";
-import { simulationResult } from "./simulation-result";
+import { AgentScenarioSave } from "./agent-scenario-save";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import "./styles.css";
+import "./floor-frame.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import {
+  getActiveVitrineRushPreset,
+  shouldApplyVitrineCapacity,
+  subscribeVitrineRushPreset,
+  vitrineDemand,
+} from "./vitrine-demand-store";
 
 type Props = {
   readonly connection: SimulatorConnection;
 };
 
-type SurfaceCommit = {
-  transition: BakerySurfaceCommandTransition | null;
-};
+type ViewProps = Props &
+  Readonly<{ language: Language; first: Variant<FirstShift, "ready"> }>;
 
-type SurfaceSimulation = Readonly<{
-  resolve(result: BakerySurfaceCommandResultV1): void;
-  command: Variant<BakerySurfaceCommandV1, "simulate_workcell">;
-  effect: BakerySurfaceEffectV1;
-}>;
-
-type SurfaceInvocation =
-  | Readonly<{
-      kind: "local";
-      command: Variant<
-        BakerySurfaceCommandV1,
-        "apply_reviewed_edit" | "prepare_run_open"
-      >;
-    }>
-  | Readonly<{ kind: "agent_effect"; effect: ExecutableBakerySurfaceEffectV1 }>;
-
-function commitPreparedSurfaceCommand(
-  prepared: Exclude<
-    PreparedBakerySurfaceCommand,
-    { kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection" }
-  >,
-  origin: BakerySurfaceCommandOrigin,
-  commit: SurfaceCommit,
-  cancelledEffects: ReadonlyMap<string, number>,
-  time: number,
-  state: State,
-): State | null {
-  if (origin.kind === "agent_effect" && cancelledEffects.has(origin.effectId)) {
-    commit.transition = {
-      kind: "rejected",
-      command: prepared.command.kind,
-      code: "stale_surface",
-      message: "The command was cancelled before it could be applied.",
-    };
-    return state;
-  }
-  const transition = commitBakerySurfaceCommand(
-    prepared.kind === "playback" ? withLiveTime(state, time) : state,
-    prepared,
-    origin,
+/**
+ * The Simulator is a tree of classes that read the Portal's language as they
+ * render. A new language renders the tree again; its scene labels follow.
+ */
+export default function WorkflowSimulatorRoute(props: Props): React.ReactNode {
+  const language = useLanguage();
+  const first = useFirstShift(
+    buildLiveScheduleSpatialLayout(floorPlanWorkspace.getActivePlan()),
   );
-  commit.transition = transition;
-  return transition.kind === "applied" ? transition.state : state;
+  if (first.kind === "running") return null;
+  if (first.kind === "failed") return <p role="alert">{first.message}</p>;
+  return <WorkflowSimulator {...props} language={language} first={first} />;
 }
 
 function commitPlaybackAction(
@@ -237,10 +199,13 @@ function rehearsedRecording(
     : state;
 }
 
-export default class WorkflowSimulatorRoute extends React.Component<
-  Props,
-  State
-> {
+/** Asks the browser to confirm a reload or a close while a run holds the page. */
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  event.returnValue = "";
+}
+
+class WorkflowSimulator extends React.Component<ViewProps, State> {
   static contextType = UserPreferencesContext;
   declare context: React.ContextType<typeof UserPreferencesContext>;
   private unsubscribePreferences: (() => void) | null = null;
@@ -250,6 +215,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
   private unsubscribeVitrineRush: (() => void) | null = null;
   private unsubscribeInterior: (() => void) | null = null;
   private unsubscribeHistory: (() => void) | null = null;
+  private detachPageHistory: (() => void) | null = null;
   private deferSpatialRecalc = false;
   private lastWalkLegKey = "";
   state: State;
@@ -263,40 +229,36 @@ export default class WorkflowSimulatorRoute extends React.Component<
   private readonly browserProduction = new BrowserProductionRun(
     this.browserPhysics,
   );
-  private browserRunGeneration = 0;
-  private surfaceSimulation: SurfaceSimulation | null = null;
-  private readonly cancelledSurfaceEffects = new Map<string, number>();
+  private unsubscribeRunJob: (() => void) | null = null;
   private scenarioSaveInFlight: string | null = null;
   private readonly playback: SimulatorPlayback;
   private unsubscribeTime: (() => void) | null = null;
   private readonly actions: WorkflowSimulatorActionGroups;
   private mounted = false;
+  private readonly floorJobs = new FloorJobs();
   private generation = 0;
   private unregisterSurface: (() => void) | null = null;
   private releaseFloorPlan: (() => void) | null = null;
-  private ovenVisible = false;
   private readonly surface: MountedBakerySurface;
-  private attachedFile: Readonly<{
-    digest: string;
-    file: BakeryExportFile;
-  }> | null = null;
-  private attachmentGeneration = 0;
-  constructor(props: Props) {
+  private readonly executor: SurfaceExecutor;
+  constructor(props: ViewProps) {
     super(props);
     this.state = initialSimulatorState(
       readDock(),
+      props.first.shift,
       defaultViewPreferences,
-      buildLiveScheduleSpatialLayout(floorPlanWorkspace.getActivePlan()),
+      props.first.layout,
     );
+    this.executor = new SurfaceExecutor(this.executorHost());
     this.surface = {
       organisationId:
         props.connection.kind === "workspace"
           ? props.connection.organisationId
           : "preview",
       capture: this.captureSurface.bind(this),
-      attachFile: this.attachFile.bind(this),
-      execute: this.executeSurfaceEffect.bind(this),
-      cancel: this.cancelSurfaceEffect.bind(this),
+      attachFile: this.executor.attachFile.bind(this.executor),
+      execute: this.executor.executeEffect.bind(this.executor),
+      cancel: this.executor.cancel.bind(this.executor),
       surfaceSessionId: this.surfaceSessionId.bind(this),
       surfaceEpoch: this.surfaceEpoch.bind(this),
     };
@@ -343,6 +305,10 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.syncViewPreferences();
     void this.context?.load("kitchen");
     this.mounted = true;
+    this.unsubscribeRunJob = this.browserProduction.subscribe(
+      this.runJobChanged.bind(this),
+    );
+    this.floorJobs.reopen();
     this.playback.synced();
     this.unsubscribeTime = this.playback.time.subscribe(
       this.followTime.bind(this),
@@ -368,7 +334,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         const nextWalkLegKey = JSON.stringify(getLiveStationWalkLegs(planId));
         if (nextWalkLegKey !== this.lastWalkLegKey) {
           this.lastWalkLegKey = nextWalkLegKey;
-          this.recalculateLiveSpatialSchedule();
+          void this.recalculateLiveSpatialSchedule();
         } else
           this.setState(
             applySimulatorExperimentAction.bind(null, {
@@ -387,9 +353,16 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.unsubscribeHistory = floorPlanWorkspace.subscribeHistory(() => {
       if (this.mounted && !this.deferSpatialRecalc) notifySurfaceListeners();
     });
+    this.detachPageHistory = floorPlanWorkspace.attachPageHistory(
+      applyPageHistory.bind(null, {
+        stopFrame: this.stopFrame.bind(this),
+        update: (update) => this.setState(update),
+        applied: this.applied.bind(this),
+        floorJob: this.floorJob.bind(this),
+      }),
+    );
     this.syncCustomerRushBatchScaling();
-    if (this.props.connection.kind === "workspace")
-      this.unregisterSurface = registerBakerySurface(this.surface);
+    this.registerSurface();
     this.releaseFloorPlan = provideShiftFloorPlan(shiftFloorPlanLayout);
     document.addEventListener("visibilitychange", this.visibility);
     document.addEventListener("keydown", this.shortcut);
@@ -405,7 +378,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
       );
     }
   }
-  componentDidUpdate(_previous: Props, previousState: State): void {
+  componentDidUpdate(_previous: ViewProps, previousState: State): void {
     this.playback.synced();
     if (this.state.replay.kind === "workflow") {
       this.sceneController.update(this.sceneFrame());
@@ -414,6 +387,19 @@ export default class WorkflowSimulatorRoute extends React.Component<
       previousState.workspace.surfaceEpoch !== this.state.workspace.surfaceEpoch
     )
       notifySurfaceListeners();
+    // A recipe view has no agent surface: the surface leaves with it.
+    if (recipeViewOpen(previousState) !== recipeViewOpen(this.state))
+      this.registerSurface();
+  }
+  private registerSurface(): void {
+    this.unregisterSurface?.();
+    this.unregisterSurface = null;
+    if (
+      this.mounted &&
+      !recipeViewOpen(this.state) &&
+      this.props.connection.kind === "workspace"
+    )
+      this.unregisterSurface = registerBakerySurface(this.surface);
   }
   componentWillUnmount(): void {
     this.unsubscribeTime?.();
@@ -430,10 +416,16 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.unsubscribeInterior = null;
     this.unsubscribeHistory?.();
     this.unsubscribeHistory = null;
+    this.detachPageHistory?.();
+    this.detachPageHistory = null;
     this.mounted = false;
-    this.attachedFile = null;
-    this.attachmentGeneration++;
+    this.floorJobs.close();
+    this.executor.close();
     this.stopBrowserPhysics();
+    this.unsubscribeRunJob?.();
+    this.unsubscribeRunJob = null;
+    window.removeEventListener("beforeunload", warnBeforeUnload);
+    this.browserPhysics.dispose();
     this.generation++;
     this.stopFrame();
     this.sceneController.dispose();
@@ -445,59 +437,93 @@ export default class WorkflowSimulatorRoute extends React.Component<
     document.removeEventListener("keydown", this.shortcut);
     window.removeEventListener("beforeunload", this.beforeUnload);
   }
-  private recalculateLiveSpatialSchedule(): void {
-    if (!this.mounted || this.deferSpatialRecalc) return;
+  /**
+   * Runs the shift again on the open floor plan. Settles when the state has
+   * the new run, with the engine's failure text or null.
+   */
+  private recalculateLiveSpatialSchedule(): Promise<string | null> {
+    if (!this.mounted || this.deferSpatialRecalc) return Promise.resolve(null);
     const activePlan = floorPlanWorkspace.getActivePlan();
     this.lastWalkLegKey = JSON.stringify(getLiveStationWalkLegs(activePlan));
     const layout = buildLiveScheduleSpatialLayout(activePlan);
-    const shift = rerunShift(this.state.run.shift, layout);
+    let failure: string | null = null;
+    return this.floorJobs
+      .run(
+        () => rerunShift(this.state.run.shift, layout),
+        (shift) =>
+          this.applied(
+            applySimulatorExperimentAction.bind(null, {
+              kind: "spatialLayoutRecalculated",
+              shift,
+              layout,
+              notice: simulatorNotices().walkTimes,
+            }),
+          ),
+        (message) => {
+          failure = message;
+          this.floorJobFailed(message);
+        },
+      )
+      .then(() => failure);
+  }
+  /**
+   * Asks the engine for floor runs. The jobs of the page run one after the
+   * other; `start` reads the state that the job before it left.
+   */
+  private floorJob<Value>(
+    start: () => Promise<Result<Value, FloorRunError>>,
+    receive: (value: Value) => void | Promise<void>,
+  ): void {
+    void this.floorJobs.run(start, receive, this.floorJobFailed.bind(this));
+  }
+  private floorJobFailed(message: string): void {
     this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "spatialLayoutRecalculated",
-        shift,
-        layout,
-        notice:
-          "Walk times and shift schedule recalculated from live 3D station positions.",
+      applySimulatorWorkspaceAction.bind(null, {
+        kind: "operationFailed",
+        message,
       }),
     );
   }
+  /** Gives an update to the state; settles when the state has it. */
+  private applied(update: (state: State) => State): Promise<void> {
+    return new Promise((resolve) => {
+      this.setState(update, resolve);
+    });
+  }
   private syncCustomerRushBatchScaling(): void {
     if (!this.mounted || !shouldApplyVitrineCapacity()) return;
-    const rec = recommendedCapacityForRushPreset();
-    const currentShift = this.state.run.shift;
-    const currentSettings =
-      currentShift.kind === "procedure"
-        ? currentShift.normal.source.settings
-        : currentShift.normal.settings;
-    const nextOvenTrays =
-      currentShift.kind === "procedure"
-        ? currentSettings.ovenTrays
-        : Math.max(rec.ovenTrays, currentSettings.traysPerBatch);
-    const nextHorizonMinutes = Math.max(
-      rec.horizonMinutes,
-      currentSettings.outageEnd,
+    this.floorJob(this.rushScaledShift.bind(this), (scaled) =>
+      scaled === null ? undefined : this.applied(scaled),
     );
-    if (
-      currentSettings.batchCount === rec.batchCount &&
-      currentSettings.workerCount === rec.workerCount &&
-      currentSettings.ovenTrays === nextOvenTrays &&
-      currentSettings.horizonMinutes === nextHorizonMinutes
-    ) {
-      return;
-    }
-    const nextSettings: Settings = {
-      ...currentSettings,
-      batchCount: rec.batchCount,
-      workerCount: rec.workerCount,
-      ovenTrays: nextOvenTrays,
-      horizonMinutes: nextHorizonMinutes,
-    };
-    const shift = rerunShift(currentShift, this.state.run.layout, nextSettings);
+  }
+  /** The shift at the capacity of the customer rush; null if it has it. */
+  private async rushScaledShift(): Promise<
+    Result<((state: State) => State) | null, FloorRunError>
+  > {
+    const rec = recommendedCapacityForRushPreset(vitrineDemand());
+    const currentShift = this.state.run.shift;
+    const nextSettings = rushScaledSettings(
+      shiftSettings(currentShift),
+      rec,
+      currentShift.kind === "procedure",
+    );
+    if (nextSettings === null) return ok(null);
+    const nextOvenTrays = nextSettings.ovenTrays;
+    const layout = this.state.run.layout;
+    const rerun = await rerunShift(currentShift, layout, nextSettings);
+    if (!rerun.ok) return rerun;
+    const shift = rerun.value;
     const presetSpec = VITRINE_RUSH_PRESETS.find(
       (p) => p.id === getActiveVitrineRushPreset(),
     );
-    const notice = `Scaled shift to ${rec.batchCount} batches, ${rec.workerCount} workers, and ${nextOvenTrays} oven trays for ${presetSpec?.shortLabel ?? "customer demand"} (${presetSpec?.orderCount ?? 8} orders).`;
-    this.setState((prev) => {
+    const notice = simulatorNotices().scaledShift(
+      rec.batchCount,
+      rec.workerCount,
+      nextOvenTrays,
+      presetSpec?.shortLabel ?? null,
+      presetSpec?.orderCount ?? 8,
+    );
+    return ok((prev) => {
       let next = prev;
       if (
         prev.scenario.assumptionDraft.has("batchCount") ||
@@ -519,68 +545,26 @@ export default class WorkflowSimulatorRoute extends React.Component<
         {
           kind: "spatialLayoutRecalculated",
           shift,
-          layout: this.state.run.layout,
+          layout,
           notice,
         },
         next,
       );
     });
   }
-  private async attachFile(file: File) {
-    if (!this.mounted || this.state.workspace.kind !== "production")
-      throw new Error(
-        "Open a production or rehearsal workspace before attaching a file.",
-      );
-    if (
-      !file.name.endsWith(".json") ||
-      file.name.length > 160 ||
-      file.size > MAX_EXPERIMENT_BYTES
-    )
-      throw new Error(
-        "Choose a Kitchen JSON file within the recording size limit.",
-      );
-    const generation = ++this.attachmentGeneration;
-    const text = await file.text();
-    const digest = await sha256Hex(text);
-    if (!this.mounted || generation !== this.attachmentGeneration)
-      throw new Error(
-        "The workspace or attachment changed. Attach the file again.",
-      );
-    this.attachedFile = { digest, file: { name: file.name, text } };
-    return {
-      name: file.name,
-      digest,
-      bytes: new TextEncoder().encode(text).length,
-    };
-  }
-  private readAttachment(digest: string): BakeryExportFile {
-    if (this.attachedFile === null || this.attachedFile.digest !== digest)
-      throw new Error(
-        "Attach this exact file in the current workspace before importing it.",
-      );
-    return this.attachedFile.file;
-  }
   private captureSurface() {
-    if (this.ovenVisible)
+    if (recipeViewOpen(this.state))
       return Promise.reject(
-        new Error("The persistent oven workspace has no agent surface yet."),
+        new Error("The recipe view has no agent surface yet."),
       );
     return captureBakerySurface(
       withLiveTime(this.state, this.playback.time.get()),
     );
   }
-  private persistentOvenVisible(visible: boolean): void {
-    if (!this.mounted || visible === this.ovenVisible) return;
-    this.ovenVisible = visible;
-    this.workspace({ kind: "activeRunChanged" });
-    this.unregisterSurface?.();
-    this.unregisterSurface = null;
-    if (!visible && this.props.connection.kind === "workspace")
-      this.unregisterSurface = registerBakerySurface(this.surface);
-  }
+
   private async prepareRunOpen(id: string): Promise<void> {
     if (this.state.workspace.kind !== "production") return;
-    const result = await this.executeSurface({
+    const result = await this.executor.execute({
       kind: "local",
       command: {
         schemaVersion: 1,
@@ -604,786 +588,40 @@ export default class WorkflowSimulatorRoute extends React.Component<
   private surfaceSessionId(): string {
     return this.state.workspace.surfaceSessionId;
   }
-  private cancelSurfaceEffect(effect: BakerySurfaceEffectV1): void {
-    for (const [effectId, deadline] of this.cancelledSurfaceEffects)
-      if (deadline <= Date.now()) this.cancelledSurfaceEffects.delete(effectId);
-    this.cancelledSurfaceEffects.set(effect.effectId, effect.deadlineAt);
-    const pending = this.surfaceSimulation;
-    if (
-      pending !== null &&
-      pending.effect.effectId === effect.effectId &&
-      pending.effect.dispatchId === effect.dispatchId &&
-      pending.effect.commandDigest === effect.commandDigest
-    )
-      this.stopBrowserPhysics();
-  }
-
-  private executeSurfaceEffect(
-    effect: ExecutableBakerySurfaceEffectV1,
-  ): Promise<BakerySurfaceCommandResultV1> {
-    return this.executeSurface({ kind: "agent_effect", effect });
-  }
-  private async executeSurface(
-    invocation: SurfaceInvocation,
-  ): Promise<BakerySurfaceCommandResultV1> {
-    if (this.ovenVisible)
-      return {
-        kind: "rejected",
-        command:
-          invocation.kind === "agent_effect"
-            ? invocation.effect.command.kind
-            : invocation.command.kind,
-        code: "unsupported_command",
-        message: "The persistent oven workspace has no agent controls yet.",
-      };
-    if (invocation.kind === "agent_effect") {
-      if (!(await this.surfaceEffectIsPending(invocation.effect)))
-        return {
-          kind: "rejected",
-          command: invocation.effect.command.kind,
-          code: "stale_surface",
-          message:
-            "Workspace access could not be verified. The command was not applied. Check your connection and workspace access before trying again.",
-        };
-      if (invocation.effect.command.kind === "simulate_workcell")
-        return this.executeSurfaceSimulation(
-          invocation.effect.command,
-          invocation.effect,
-        );
-    }
-    const command =
-      invocation.kind === "agent_effect"
-        ? invocation.effect.command
-        : invocation.command;
-    const preparationState = this.state;
-    const connection = this.props.connection;
-    const prepared = await prepareBakerySurfaceCommand(
-      preparationState,
-      command,
-      sha256Hex,
-      this.props.connection.kind === "workspace"
-        ? {
-            organisationId: this.props.connection.organisationId,
-            read: controlRead,
-            readDefinition: readProductionScenario,
-            readScenario,
-            readAttachment: this.readAttachment.bind(this),
-          }
-        : null,
-    );
-    if (prepared.kind === "rejected") return prepared;
-    if (
-      (prepared.kind === "file" ||
-        prepared.kind === "run_open" ||
-        prepared.kind === "saved_runs" ||
-        prepared.kind === "save_inspection" ||
-        prepared.kind === "scenario_inspection") &&
-      (connection.kind !== "workspace" ||
-        this.props.connection.kind !== "workspace" ||
-        connection.organisationId !== this.props.connection.organisationId)
-    )
-      return {
-        kind: "rejected",
-        command: command.kind,
-        code: "stale_surface",
-        message:
-          "The workspace connection changed. Retry the saved-run request.",
-      };
-    if (
-      invocation.kind === "agent_effect" &&
-      !(await this.surfaceEffectIsPending(invocation.effect))
-    )
-      return {
-        kind: "rejected",
-        command: command.kind,
-        code: "stale_surface",
-        message:
-          "Workspace access could not be verified. The command was not applied. Check your connection and workspace access before trying again.",
-      };
-    if (
-      prepared.kind === "read" ||
-      prepared.kind === "saved_runs" ||
-      prepared.kind === "save_inspection" ||
-      prepared.kind === "scenario_inspection"
-    ) {
-      const rejected = validatePreparedBakerySurfaceRead(this.state, prepared);
-      return (
-        rejected ?? bakerySurfaceCommandSucceeded(preparationState, prepared)
-      );
-    }
-    if (
-      prepared.kind === "workspace_view" &&
-      (prepared.command.action.kind === "setCamera" ||
-        prepared.command.action.kind === "resetCamera")
-    ) {
-      const camera =
-        prepared.command.action.kind === "setCamera"
-          ? prepared.command.action.camera
-          : "perspective";
-      const ready =
-        this.state.workspace.kind === "shift"
-          ? this.state.scene.status === "ready"
-          : this.shell.current?.cameraAvailable(camera) === true;
-      if (!ready)
-        return {
-          kind: "rejected",
-          command: command.kind,
-          code: "unsupported_command",
-          message:
-            "The requested camera is unavailable. Wait for the 3D scene to load; selection focus also requires selected equipment.",
-        };
-    }
-    if (
-      prepared.kind === "workspace_view" &&
-      prepared.command.action.kind === "setDoorPreview"
-    ) {
-      if (this.shell.current?.doorInspectionAvailable !== true)
-        return {
-          kind: "rejected",
-          command: command.kind,
-          code: "unsupported_command",
-          message:
-            "Wait for the recording's verified oven hinge geometry before inspecting its door.",
-        };
-      if (prepared.command.action.degrees !== null) this.stopFrame();
-    }
-    if (
-      command.kind === "set_view" ||
-      command.kind === "compare_shift" ||
-      command.kind === "start_production" ||
-      prepared.kind === "run_open" ||
-      prepared.kind === "shift_run"
-    )
-      this.stopFrame();
-    const origin: BakerySurfaceCommandOrigin =
-      invocation.kind === "agent_effect"
-        ? { kind: "agent_effect", effectId: invocation.effect.effectId }
-        : { kind: "local" };
-    return new Promise(this.startSurfaceCommit.bind(this, prepared, origin));
-  }
-  private executeSurfaceSimulation(
-    command: Variant<BakerySurfaceCommandV1, "simulate_workcell">,
-    effect: BakerySurfaceEffectV1,
-  ): Promise<BakerySurfaceCommandResultV1> {
-    if (command.schemaVersion === 2)
-      return this.executeScheduledSimulation(command, effect);
-    // Browser simulations run steps of a scheduled rehearsal.
-    return Promise.resolve(
-      this.simulationRejected(
-        "unsupported_command",
-        "Prepare a rehearsal, then simulate its awaited step.",
-      ),
-    );
-  }
-  // A scheduled rehearsal runs its awaited step in review mode. The result
-  // waits as a production candidate until accept_candidate or the operator
-  // accepts it.
-  private executeScheduledSimulation(
-    command: Extract<
-      BakerySurfaceCommandV1,
-      { kind: "simulate_workcell"; schemaVersion: 2 }
-    >,
-    effect: BakerySurfaceEffectV1,
-  ): Promise<BakerySurfaceCommandResultV1> {
-    const workspace = this.state.workspace;
-    const session =
-      workspace.kind === "production" ? workspace.production : null;
-    if (
-      command.target.surfaceSessionId !== workspace.surfaceSessionId ||
-      command.target.surfaceEpoch !== workspace.surfaceEpoch ||
-      session === null ||
-      session.data.kind !== "ready" ||
-      session.readOnly.length > 0 ||
-      session.pending.kind !== "none" ||
-      session.rehearsalReview !== null ||
-      session.replacement !== null ||
-      session.reading ||
-      session.data.plan.fingerprint !== command.planFingerprint
-    )
-      return Promise.resolve(
-        this.simulationRejected(
-          "stale_surface",
-          "The run changed before execution.",
-        ),
-      );
-    const plan = session.data.plan;
-    const pending = pendingSimulation(plan, session.data.run);
-    if (pending === null || pending.operation.id !== command.operationId)
-      return Promise.resolve(
-        this.simulationRejected(
-          "stale_surface",
-          "The run awaits a different step.",
-        ),
-      );
-    if (pending.mode !== command.mode)
-      return Promise.resolve(
-        this.simulationRejected(
-          "unsupported_command",
-          `${pending.label} runs in ${pending.mode} mode.`,
-        ),
-      );
-    if (
-      this.surfaceSimulation !== null ||
-      this.browserPhysics.running ||
-      this.browserProduction.running
-    )
-      return Promise.resolve(
-        this.simulationRejected(
-          "unsupported_command",
-          "A browser simulation is already running.",
-        ),
-      );
-    return new Promise(
-      this.startScheduledSimulation.bind(this, command, effect, plan),
-    );
-  }
-  private startScheduledSimulation(
-    command: Extract<
-      BakerySurfaceCommandV1,
-      { kind: "simulate_workcell"; schemaVersion: 2 }
-    >,
-    effect: BakerySurfaceEffectV1,
-    plan: ProductionWorkcells,
-    resolve: (result: BakerySurfaceCommandResultV1) => void,
-  ): void {
-    this.surfaceSimulation = { command, effect, resolve };
-    const generation = ++this.browserRunGeneration;
-    this.browserProduction.start(
-      plan,
-      this.state.run.layout,
-      {
-        commit: this.commitBrowserProductionRun.bind(this, generation),
-        progress: this.browserProgress.bind(this, generation),
-        finished: this.browserRunFinished.bind(this),
-        failed: this.scheduledSimulationFailed.bind(this),
-        reviewed: this.scheduledSimulationReviewed.bind(this, generation),
+  /** The page parts that the agent executor reads and changes. */
+  private executorHost(): SurfaceExecutorHost {
+    return {
+      state: () => this.state,
+      update: (update, done) => this.setState(update, done),
+      settled: (done) => this.setState(null, done),
+      notice: (message) => this.setState({ workcellNotice: message }),
+      mounted: () => this.mounted,
+      connection: () => this.props.connection,
+      recipeViewOpen: () => recipeViewOpen(this.state),
+      playbackTime: () => this.playback.time.get(),
+      cameraAvailable: (camera) =>
+        this.shell.current?.cameraAvailable(camera) === true,
+      doorInspectionAvailable: () =>
+        this.shell.current?.doorInspectionAvailable === true,
+      stopFrame: this.stopFrame.bind(this),
+      stopBrowserPhysics: this.stopBrowserPhysics.bind(this),
+      finishWorkspaceViewAction: this.finishWorkspaceViewAction.bind(this),
+      holdSpatialRecalc: (run) => {
+        this.deferSpatialRecalc = true;
+        try {
+          return run();
+        } finally {
+          this.deferSpatialRecalc = false;
+        }
       },
-      command.operationId,
-    );
-  }
-  private scheduledSimulationFailed(message: string): void {
-    if (this.mounted)
-      this.setState({
-        browserJob: { kind: "failed", message },
-        workcellNotice: message,
-      });
-    this.finishSurfaceSimulation(
-      this.simulationRejected("simulation_failed", message),
-    );
-  }
-  private async scheduledSimulationReviewed(
-    generation: number,
-    step: ProductionStepResult,
-  ): Promise<void> {
-    const pending = this.surfaceSimulation;
-    if (
-      pending === null ||
-      pending.command.schemaVersion !== 2 ||
-      generation !== this.browserRunGeneration ||
-      !(await this.verifySurfaceSimulationAccess())
-    )
-      return;
-    const workspace = this.state.workspace;
-    if (
-      !this.mounted ||
-      workspace.kind !== "production" ||
-      workspace.production.data.kind !== "ready" ||
-      workspace.production.data.plan !== step.plan ||
-      workspace.production.pending.kind !== "none" ||
-      workspace.production.rehearsalReview !== null
-    ) {
-      this.finishSurfaceSimulation(
-        this.simulationRejected(
-          "stale_surface",
-          "The run changed during execution.",
-        ),
-      );
-      return;
-    }
-    this.setState(
-      applyBakeryWorkspaceAction.bind(null, {
-        kind: "productionSessionChanged",
-        patch: {
-          pending: {
-            kind: "recording",
-            operationId: step.operationId,
-            fingerprint: step.plan.fingerprint,
-            recording: step.outcome.recording,
-            handoff: step.handoff,
-          },
-          panel: "files",
-          notice:
-            "Browser result ready. Review it below before accepting it; the run is unchanged.",
-        },
-      }),
-      this.scheduledCandidateShown.bind(this, step),
-    );
-  }
-  private async scheduledCandidateShown(
-    step: ProductionStepResult,
-  ): Promise<void> {
-    const pending = this.surfaceSimulation;
-    if (pending === null || pending.command.schemaVersion !== 2) return;
-    try {
-      const surface = await this.captureSurface();
-      const active = surface.context.active;
-      if (
-        !(
-          (active.kind === "production" && active.readiness === "ready") ||
-          (active.kind === "rehearsal" && active.rehearsalKind === "scheduled")
-        ) ||
-        active.candidate?.kind !== "production" ||
-        active.candidate.operationId !== step.operationId
-      ) {
-        this.finishSurfaceSimulation(
-          this.simulationRejected(
-            "stale_surface",
-            "The browser result was not available for review.",
-          ),
-        );
-        return;
-      }
-      this.setState({
-        browserJob: { kind: "idle" },
-        workcellNotice: `Browser simulation complete in ${(step.outcome.elapsedMs / 1000).toFixed(1)} s. Review the result before accepting it.`,
-      });
-      this.finishSurfaceSimulation({
-        kind: "succeeded",
-        command: "simulate_workcell",
-        surface,
-        output: {
-          kind: "simulation",
-          mode: pending.command.mode,
-          recordingDigest: active.candidate.recordingDigest,
-          bytes: step.outcome.bytes,
-          elapsedMs: step.outcome.elapsedMs,
-          ...simulationResult(step.outcome.recording),
-        },
-      });
-    } catch (error) {
-      this.finishSurfaceSimulation(
-        this.simulationRejected(
-          "simulation_failed",
-          error instanceof Error
-            ? error.message
-            : "The browser result could not be verified.",
-        ),
-      );
-    }
-  }
-  private async surfaceEffectIsPending(
-    effect: BakerySurfaceEffectV1,
-  ): Promise<boolean> {
-    if (
-      !this.mounted ||
-      this.props.connection.kind !== "workspace" ||
-      this.cancelledSurfaceEffects.has(effect.effectId)
-    )
-      return false;
-    const organisationId = this.props.connection.organisationId;
-    const pending = await bakerySurfaceEffectIsPending(organisationId, effect);
-    return (
-      pending &&
-      !this.cancelledSurfaceEffects.has(effect.effectId) &&
-      this.mounted &&
-      this.props.connection.kind === "workspace" &&
-      this.props.connection.organisationId === organisationId
-    );
-  }
-  private async verifySurfaceSimulationAccess(): Promise<boolean> {
-    // Worker output can arrive after workspace access or the effect expires.
-    const pending = this.surfaceSimulation;
-    if (pending === null) return true;
-    const authorized = await this.surfaceEffectIsPending(pending.effect);
-    if (this.surfaceSimulation !== pending) return false;
-    if (authorized) return true;
-    const message =
-      "Workspace access could not be verified. The simulation result was not applied. Check your connection and workspace access before trying again.";
-    if (this.mounted)
-      this.setState({
-        browserJob: { kind: "failed", message },
-        workcellNotice: message,
-      });
-    this.finishSurfaceSimulation(
-      this.simulationRejected("stale_surface", message),
-    );
-    return false;
-  }
-  private simulationRejected(
-    code: RejectedBakerySurfaceCommandResultV1["code"],
-    message: string,
-  ): RejectedBakerySurfaceCommandResultV1 {
-    return { kind: "rejected", command: "simulate_workcell", code, message };
-  }
-  private startSurfaceCommit(
-    prepared: Exclude<
-      PreparedBakerySurfaceCommand,
-      {
-        kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection";
-      }
-    >,
-    origin: BakerySurfaceCommandOrigin,
-    resolve: (result: BakerySurfaceCommandResultV1) => void,
-    reject: (reason?: unknown) => void,
-  ): void {
-    const commit: SurfaceCommit = { transition: null };
-    if (this.ovenVisible) {
-      resolve({
-        kind: "rejected",
-        command: prepared.command.kind,
-        code: "stale_surface",
-        message: "The operator opened a persistent oven run.",
-      });
-      return;
-    }
-    this.setState(
-      commitPreparedSurfaceCommand.bind(
-        null,
-        prepared,
-        origin,
-        commit,
-        this.cancelledSurfaceEffects,
-        this.playback.time.get(),
-      ),
-      this.finishSurfaceCommit.bind(this, prepared, commit, resolve, reject),
-    );
-  }
-  private finishSurfaceCommit(
-    prepared: Exclude<
-      PreparedBakerySurfaceCommand,
-      {
-        kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection";
-      }
-    >,
-    commit: SurfaceCommit,
-    resolve: (result: BakerySurfaceCommandResultV1) => void,
-    reject: (reason?: unknown) => void,
-  ): void {
-    const transition = commit.transition;
-    if (transition === null) throw new Error("bakery_surface_commit_missing");
-    if (transition.kind === "rejected") {
-      resolve(transition);
-      return;
-    }
-    if (
-      prepared.kind === "workspace_view" &&
-      this.state.workspace.kind === "shift"
-    )
-      this.finishWorkspaceViewAction(prepared.command.action);
-    if (prepared.kind === "simulation_stop") this.stopBrowserPhysics();
-    if (prepared.kind === "equipment_rotation") {
-      if (!isApplianceId(prepared.command.applianceId)) {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "target_not_found",
-          message: "That appliance is not in this floor plan.",
-        });
-        return;
-      }
-      this.deferSpatialRecalc = true;
-      let rotation: ReturnType<typeof rotateApplianceWithCollisions>;
-      try {
-        rotation = rotateApplianceWithCollisions(
-          floorPlanWorkspace.getActivePlan(),
-          prepared.command.applianceId,
-          REHEARSAL_APPLIANCE_IDS,
-        );
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      if (rotation.kind === "blocked") {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "invalid_edit",
-          message:
-            "There is not enough room to rotate this appliance. Its position stays unchanged.",
-        });
-        return;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "equipment_angle") {
-      if (!isApplianceId(prepared.command.applianceId)) {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "target_not_found",
-          message: "That appliance is not in this floor plan.",
-        });
-        return;
-      }
-      this.deferSpatialRecalc = true;
-      let rotation: ReturnType<typeof setApplianceRotationWithCollisions>;
-      try {
-        rotation = setApplianceRotationWithCollisions(
-          floorPlanWorkspace.getActivePlan(),
-          prepared.command.applianceId,
-          (prepared.command.yawDegrees * Math.PI) / 180,
-          REHEARSAL_APPLIANCE_IDS,
-          false,
-        );
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      if (rotation.kind === "blocked") {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "invalid_edit",
-          message:
-            "There is not enough room to rotate this appliance to that angle. Its position stays unchanged.",
-        });
-        return;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "equipment_move") {
-      if (!isApplianceId(prepared.command.applianceId)) {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "target_not_found",
-          message: "That appliance is not in this floor plan.",
-        });
-        return;
-      }
-      this.deferSpatialRecalc = true;
-      let move: ReturnType<typeof moveApplianceWithCollisions>;
-      try {
-        move = moveApplianceWithCollisions(
-          floorPlanWorkspace.getActivePlan(),
-          prepared.command.applianceId,
-          prepared.command.xMm / 1000,
-          prepared.command.zMm / 1000,
-          REHEARSAL_APPLIANCE_IDS,
-        );
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      if (move.kind === "blocked") {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "invalid_edit",
-          message:
-            "There is not enough room to place this appliance there. Its position stays unchanged.",
-        });
-        return;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "opening_toggle") {
-      const planId = floorPlanWorkspace.getActivePlan();
-      const opening = findFloorPlanOpening(planId, prepared.command.openingId);
-      if (opening === null) {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "target_not_found",
-          message: "That door or window is not in this floor plan.",
-        });
-        return;
-      }
-      const beforeHistoryVersion = floorPlanWorkspace.getHistoryVersion();
-      this.deferSpatialRecalc = true;
-      try {
-        floorPlanWorkspace.setOpeningTarget(
-          opening,
-          prepared.command.open ? 1 : 0,
-        );
-        const afterProgress = floorPlanWorkspace.progress(opening);
-        if (prepared.command.open ? afterProgress <= 0 : afterProgress >= 1) {
-          if (floorPlanWorkspace.getHistoryVersion() !== beforeHistoryVersion) {
-            floorPlanWorkspace.undo();
-          }
-          resolve({
-            kind: "rejected",
-            command: prepared.command.kind,
-            code: "invalid_edit",
-            message: "An appliance is blocking that opening.",
-          });
-          return;
-        }
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "floor_plan_select") {
-      const targetPlan = BAKERY_FLOOR_PLAN_ORDER.find(
-        (id) => id === prepared.command.floorPlan,
-      );
-      if (targetPlan === undefined) {
-        resolve({
-          kind: "rejected",
-          command: prepared.command.kind,
-          code: "invalid_edit",
-          message: "That floor plan is not available.",
-        });
-        return;
-      }
-      this.deferSpatialRecalc = true;
-      try {
-        floorPlanWorkspace.setActivePlan(targetPlan);
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "interior_configure") {
-      const action = prepared.command.action;
-      switch (action.kind) {
-        case "apply_preset":
-          applyStoreInteriorPreset(action.preset);
-          break;
-        case "set_floor_material":
-          updateStoreInteriorDesign({ floorMaterial: action.floorMaterial });
-          break;
-        case "set_wall_material":
-          updateStoreInteriorDesign({ wallMaterial: action.wallMaterial });
-          break;
-        case "set_fixture_finish":
-          updateStoreInteriorDesign({ fixtureFinish: action.fixtureFinish });
-          break;
-        case "set_lighting_style":
-          updateStoreInteriorDesign({ lightingStyle: action.lightingStyle });
-          break;
-        case "set_wall_height":
-          updateStoreInteriorDesign({ wallHeightMode: action.wallHeightMode });
-          break;
-        case "set_furnishings":
-          updateStoreInteriorDesign({
-            showFurnishings: action.showFurnishings,
-          });
-          break;
-        default:
-          assertNever(action);
-      }
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "floor_plan_reset") {
-      const action = prepared.command.action;
-      this.deferSpatialRecalc = true;
-      try {
-        if (action === "undo") {
-          if (!floorPlanWorkspace.undo()) {
-            resolve({
-              kind: "rejected",
-              command: prepared.command.kind,
-              code: "invalid_edit",
-              message: "There is no floor plan action to undo.",
-            });
-            return;
-          }
-        } else if (action === "redo") {
-          if (!floorPlanWorkspace.redo()) {
-            resolve({
-              kind: "rejected",
-              command: prepared.command.kind,
-              code: "invalid_edit",
-              message: "There is no floor plan action to redo.",
-            });
-            return;
-          }
-        } else if (action === "reset_appliances") {
-          const activePlan = floorPlanWorkspace.getActivePlan();
-          const beforeVersion = floorPlanWorkspace.getPlacementVersion();
-          floorPlanWorkspace.resetPlacements(activePlan);
-          if (floorPlanWorkspace.getPlacementVersion() === beforeVersion) {
-            resolve({
-              kind: "rejected",
-              command: prepared.command.kind,
-              code: "invalid_edit",
-              message:
-                "Appliance placements are already at their room defaults.",
-            });
-            return;
-          }
-        } else if (action === "reset_initial") {
-          const history = floorPlanWorkspace.getHistorySnapshot();
-          if (
-            !history.canUndo &&
-            !history.canRedo &&
-            !history.hasCustomLayout
-          ) {
-            resolve({
-              kind: "rejected",
-              command: prepared.command.kind,
-              code: "invalid_edit",
-              message: "The floor plan is already at its initial layout.",
-            });
-            return;
-          }
-          floorPlanWorkspace.resetToInitialLayout();
-        } else {
-          assertNever(action);
-        }
-      } finally {
-        this.deferSpatialRecalc = false;
-      }
-      this.recalculateLiveSpatialSchedule();
-      this.setState(
-        null,
-        this.reportSurfaceCommit.bind(this, prepared, resolve, reject),
-      );
-      return;
-    }
-    if (prepared.kind === "file" && prepared.prepared.kind === "export") {
-      try {
-        downloadBakeryFile(
-          prepared.prepared.file.name,
-          prepared.prepared.file.text,
-        );
-      } catch (error) {
-        reject(error);
-        return;
-      }
-    }
-    void bakerySurfaceCommandSucceeded(transition.state, prepared).then(
-      resolve,
-      reject,
-    );
-  }
-  private reportSurfaceCommit(
-    prepared: Parameters<typeof bakerySurfaceCommandSucceeded>[1],
-    resolve: (result: BakerySurfaceCommandResultV1) => void,
-    reject: (reason?: unknown) => void,
-  ): void {
-    void bakerySurfaceCommandSucceeded(this.state, prepared).then(
-      resolve,
-      reject,
-    );
+      recalculateLiveSpatialSchedule:
+        this.recalculateLiveSpatialSchedule.bind(this),
+      captureSurface: this.captureSurface.bind(this),
+      browserPhysics: this.browserPhysics,
+      browserProduction: this.browserProduction,
+      commitBrowserProductionRun: this.commitBrowserProductionRun.bind(this),
+      browserRunFinished: this.browserRunFinished.bind(this),
+    };
   }
   private sceneStatus(scene: State["scene"]["status"]): void {
     if (this.mounted) {
@@ -1403,6 +641,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
         open: shown && view.dock === "floorPlan",
         minimap: overviewShown(view),
       },
+      language: this.props.language,
     };
   }
   private sceneView(change: SceneViewChange): void {
@@ -1468,8 +707,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.setState(
       applySimulatorWorkspaceAction.bind(null, {
         kind: "noticeChanged",
-        notice:
-          "This step does not start for the selected batch within this shift. Extend the horizon or inspect its waits.",
+        notice: simulatorNotices().stepOutsideShift,
       }),
     );
   }
@@ -1549,26 +787,10 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.setState(
       applySimulatorReplayAction.bind(null, { kind: "compareOutage" }),
     );
-    floorPlanWorkspace.recordHistory({
-      label: "Compare outage shift",
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...applySimulatorReplayAction(
-            { kind: "chooseVariant", variant: prevVariant },
-            prev,
-          ),
-          view: { ...prev.view, dock: prevDock },
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(
-          applySimulatorReplayAction.bind(null, { kind: "compareOutage" }),
-        );
-      },
+    floorPlanWorkspace.recordPageHistory({
+      label: simulatorNotices().history.compareOutage,
+      undo: { kind: "variant", variant: prevVariant, dock: prevDock },
+      redo: { kind: "compareOutage" },
     });
   }
   private changeCopyName(event: React.ChangeEvent<HTMLInputElement>): void {
@@ -1606,14 +828,19 @@ export default class WorkflowSimulatorRoute extends React.Component<
     procedure: CompiledProcedure,
     notice: string,
   ): void {
-    this.stopFrame();
-    this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "workspaceProcedureLoaded",
-        shift: procedureShift(procedure, this.state.run.layout),
-        copyId: `scenario-${crypto.randomUUID()}`,
-        notice,
-      }),
+    this.floorJob(
+      () => procedureShift(procedure, this.state.run.layout),
+      (shift) => {
+        this.stopFrame();
+        return this.applied(
+          applySimulatorExperimentAction.bind(null, {
+            kind: "workspaceProcedureLoaded",
+            shift,
+            copyId: `scenario-${crypto.randomUUID()}`,
+            notice,
+          }),
+        );
+      },
     );
   }
   private async saveScenario(
@@ -1631,18 +858,14 @@ export default class WorkflowSimulatorRoute extends React.Component<
       return;
     }
     if (this.state.scenario.assumptionDraft.size > 0) {
-      this.failWorkspaceOperation(
-        "Run or discard the assumption draft before saving a scenario copy. The displayed runs still use the applied inputs.",
-      );
+      this.failWorkspaceOperation(simulatorNotices().runOrDiscardDraft);
       return;
     }
     const name = this.state.scenario.copyName.trim();
     const note = this.state.scenario.copyNote.trim();
     const id = this.state.scenario.copyId;
     if (!name || !note) {
-      this.failWorkspaceOperation(
-        "Enter a scenario name and timing note with at least one non-space character.",
-      );
+      this.failWorkspaceOperation(simulatorNotices().nameAndNote);
       const input = event.currentTarget.elements.namedItem(
         !name ? "copyName" : "copyNote",
       );
@@ -1678,7 +901,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and load the saved scenario?")
+      !window.confirm(simulatorNotices().confirmScenario)
     ) {
       return;
     }
@@ -1708,9 +931,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm(
-        "Discard unrun assumptions and load the workspace sample?",
-      )
+      !window.confirm(simulatorNotices().confirmSample)
     ) {
       return;
     }
@@ -1726,7 +947,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     this.workspaceProcedureLoaded(
       result.procedure,
-      "Sample loaded · timings need calibration.",
+      simulatorNotices().sampleLoaded,
     );
   }
   private async loadProcedureId(value: string): Promise<void> {
@@ -1738,7 +959,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and load the saved procedure?")
+      !window.confirm(simulatorNotices().confirmProcedure)
     ) {
       return;
     }
@@ -1758,7 +979,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     this.workspaceProcedureLoaded(
       result.procedure,
-      "Procedure loaded. Both simulations use the pinned entity snapshot.",
+      simulatorNotices().procedureLoaded,
     );
   }
   private useSample(): void {
@@ -1767,27 +988,46 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and use the local sample?")
+      !window.confirm(simulatorNotices().confirmLocalSample)
     ) {
       return;
     }
+    this.floorJob(
+      () => sampleShift(sampleSettings(), this.state.run.layout),
+      (shift) => {
+        this.stopFrame();
+        return this.applied(
+          applySimulatorExperimentAction.bind(null, {
+            kind: "localSampleSelected",
+            shift,
+            copyId: `scenario-${crypto.randomUUID()}`,
+            notice: simulatorNotices().shiftReady,
+          }),
+        );
+      },
+    );
+  }
+  /**
+   * Shows a new shift and records the step. The undo entry keeps the inputs
+   * of the runs, not the runs: an undo or a redo asks the engine again.
+   */
+  private async showShift(
+    label: string,
+    action: Variant<
+      SimulatorExperimentAction,
+      "demoSelected" | "experimentApplied"
+    >,
+  ): Promise<void> {
+    const before = floorInputs(this.state.run);
+    const scenario = this.state.scenario;
+    const after = shiftInputs(action.shift);
     this.stopFrame();
-    const initial = initialSimulatorState(
-      this.state.view.dock,
-      defaultViewPreferences,
-      this.state.run.layout,
-    );
-    if (initial.run.shift.kind !== "sample") {
-      throw new Error("The simulator must initialize with a sample shift.");
-    }
-    this.setState(
-      applySimulatorExperimentAction.bind(null, {
-        kind: "localSampleSelected",
-        shift: initial.run.shift,
-        copyId: initial.scenario.copyId,
-        notice: initial.scenario.notice,
-      }),
-    );
+    await this.applied(applySimulatorExperimentAction.bind(null, action));
+    floorPlanWorkspace.recordPageHistory({
+      label,
+      undo: { kind: "floorInputs", inputs: before, scenario },
+      redo: { kind: "shift", inputs: after, action },
+    });
   }
   private selectScene(
     selection: Selection,
@@ -1823,43 +1063,21 @@ export default class WorkflowSimulatorRoute extends React.Component<
     }
     if (
       this.state.scenario.assumptionDraft.size > 0 &&
-      !window.confirm("Discard unrun assumptions and start this demo?")
+      !window.confirm(simulatorNotices().confirmDemo)
     ) {
       return;
     }
-    const prevRun = this.state.run;
-    const prevScenario = this.state.scenario;
-    const demo = demoPreset(preset, this.state.run.layout);
-    const nextAction = {
-      kind: "demoSelected" as const,
-      shift: {
-        kind: "sample" as const,
-        normal: demo.normal,
-        outage: demo.outage,
-      },
-      variant: demo.variant,
-      notice:
-        "Demo ready. Select Play shift or a workflow step. Workspace records are unchanged.",
-    };
-    this.stopFrame();
-    this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-    floorPlanWorkspace.recordHistory({
-      label: `Load ${preset} demo`,
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...prev,
-          run: prevRun,
-          scenario: prevScenario,
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-      },
-    });
+    const demo = demoPreset(preset);
+    this.floorJob(
+      () => sampleShift(demo.settings, this.state.run.layout),
+      (shift) =>
+        this.showShift(`Load ${preset} demo`, {
+          kind: "demoSelected",
+          shift,
+          variant: demo.variant,
+          notice: simulatorNotices().demoReady,
+        }),
+    );
   }
   private changeAssumption(
     field: SettingsField,
@@ -1881,28 +1099,12 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
     if (prevDraft.get(field) !== draft.get(field)) {
       const nextDraft = new Map(draft);
-      floorPlanWorkspace.recordHistory({
+      floorPlanWorkspace.recordPageHistory({
         label: `Edit ${field} assumption`,
         coalesceKey: `assumption-draft:${field}`,
         coalesceWindowMs: 800,
-        undo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(prevDraft),
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(nextDraft),
-            }),
-          );
-        },
+        undo: { kind: "draft", draft: prevDraft },
+        redo: { kind: "draft", draft: nextDraft },
       });
     }
   }
@@ -1922,26 +1124,10 @@ export default class WorkflowSimulatorRoute extends React.Component<
       }),
     );
     const nextDraft = new Map(draft);
-    floorPlanWorkspace.recordHistory({
-      label: "Stage measured settings",
-      undo: () => {
-        if (!this.mounted) return;
-        this.setState(
-          applySimulatorExperimentAction.bind(null, {
-            kind: "assumptionDraftChanged",
-            draft: new Map(prevDraft),
-          }),
-        );
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.setState(
-          applySimulatorExperimentAction.bind(null, {
-            kind: "assumptionDraftChanged",
-            draft: new Map(nextDraft),
-          }),
-        );
-      },
+    floorPlanWorkspace.recordPageHistory({
+      label: simulatorNotices().history.stageMeasured,
+      undo: { kind: "draft", draft: prevDraft },
+      redo: { kind: "draft", draft: nextDraft },
     });
   }
   private discardAssumptions(): void {
@@ -1952,32 +1138,17 @@ export default class WorkflowSimulatorRoute extends React.Component<
       }),
     );
     if (prevDraft.size > 0) {
-      floorPlanWorkspace.recordHistory({
-        label: "Discard assumption draft",
-        undo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftChanged",
-              draft: new Map(prevDraft),
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.setState(
-            applySimulatorExperimentAction.bind(null, {
-              kind: "assumptionDraftDiscarded",
-            }),
-          );
-        },
+      floorPlanWorkspace.recordPageHistory({
+        label: simulatorNotices().history.discardDraft,
+        undo: { kind: "draft", draft: prevDraft },
+        redo: { kind: "draftDiscarded" },
       });
     }
   }
   private async applySurfaceEdit(): Promise<void> {
     const proposal = this.state.scenario.surfaceEditProposal;
     if (proposal === null) return;
-    const result = await this.executeSurface({
+    const result = await this.executor.execute({
       kind: "local",
       command: {
         schemaVersion: 1,
@@ -2023,48 +1194,28 @@ export default class WorkflowSimulatorRoute extends React.Component<
     if (this.state.procedureLoad.kind === "loading") {
       return;
     }
-    const result = runShiftInputs(
+    const request = shiftRunRequest(
       this.state,
       this.state.scenario.assumptionDraft,
     );
-    if (result.kind === "invalid") {
+    if (request.kind === "invalid") {
       this.setState(
         applySimulatorExperimentAction.bind(null, {
           kind: "assumptionsInvalid",
-          error: result,
+          error: request,
         }),
         this.focusError,
       );
       return;
     }
-    const prevRun = this.state.run;
-    const prevScenario = this.state.scenario;
-    const copyId = `scenario-${crypto.randomUUID()}`;
-    const nextAction = {
-      kind: "experimentApplied" as const,
-      shift: result.shift,
-      copyId,
-      notice: SHIFT_RUN_NOTICE,
-    };
-    this.stopFrame();
-    this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-    floorPlanWorkspace.recordHistory({
-      label: "Run shift assumptions",
-      undo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState((prev) => ({
-          ...prev,
-          run: prevRun,
-          scenario: prevScenario,
-        }));
-      },
-      redo: () => {
-        if (!this.mounted) return;
-        this.stopFrame();
-        this.setState(applySimulatorExperimentAction.bind(null, nextAction));
-      },
-    });
+    this.floorJob(request.run, (shift) =>
+      this.showShift(simulatorNotices().history.runAssumptions, {
+        kind: "experimentApplied",
+        shift,
+        copyId: `scenario-${crypto.randomUUID()}`,
+        notice: simulatorNotices().shiftRun,
+      }),
+    );
   }
   private focusError(): void {
     if (this.state.scenario.error) {
@@ -2135,20 +1286,47 @@ export default class WorkflowSimulatorRoute extends React.Component<
       }),
     );
   }
-  private openRecording(): void {
-    this.stopFrame();
-    this.setState(openRecordingWorkspace);
-  }
   private closeRecording(): void {
-    this.stopBrowserPhysics();
+    this.page({ kind: "recordingClosed" });
+  }
+  /** Opens or closes a view of the page: one action each (F16). */
+  private page(action: SimulatorPageAction): void {
     this.stopFrame();
-    this.setState(closeRecordingWorkspace);
+    if (action.kind !== "recipeReleased") {
+      this.pausePlayback();
+      if (action.kind !== "recordingOpened") this.stopBrowserPhysics();
+    }
+    this.setState(applySimulatorPageAction.bind(null, action));
   }
   private workspace(action: BakeryWorkspaceAction): void {
+    // Refactor 18, step 6: the reducer ends an activity and applies its
+    // result in one update, only while the token is the session's activity.
+    // An activity can start after an await, so `this.state` may not show it
+    // yet; only the reducer sees every queued update. The route runs the
+    // side effects of the result first, as for any other action.
+    if (action.kind === "productionActivitySettled" && action.then !== null) {
+      const then = action.then;
+      if (then.kind === "acceptRecording") {
+        // The acceptance checks its candidate and its epoch itself.
+        this.setState(
+          applyBakeryWorkspaceAction.bind(null, { ...action, then: null }),
+        );
+        void this.acceptRecording(then.target);
+        return;
+      }
+      this.workspaceEffects(then);
+      this.setState(applyBakeryWorkspaceAction.bind(null, action));
+      return;
+    }
     if (action.kind === "acceptRecording") {
       void this.acceptRecording(action.target);
       return;
     }
+    this.workspaceEffects(action);
+    this.setState(applyBakeryWorkspaceAction.bind(null, action));
+  }
+  /** What the page does beside the reducer for a workspace action. */
+  private workspaceEffects(action: BakeryWorkspaceAction): void {
     if (
       action.kind === "openRehearsal" ||
       action.kind === "closeRehearsal" ||
@@ -2163,8 +1341,10 @@ export default class WorkflowSimulatorRoute extends React.Component<
     )
       this.stopBrowserPhysics();
     if (
-      (action.kind === "productionSessionChanged" &&
-        action.patch.data !== undefined) ||
+      action.kind === "productionPrepared" ||
+      action.kind === "rehearsalPrepared" ||
+      action.kind === "productionPreparationFailed" ||
+      (action.kind === "productionSaveVerified" && action.data !== null) ||
       action.kind === "rehearsalEdited" ||
       (action.kind === "rehearsalReviewResolved" &&
         action.decision === "apply") ||
@@ -2173,7 +1353,6 @@ export default class WorkflowSimulatorRoute extends React.Component<
       action.kind === "productionPreviewApplied"
     )
       this.productionRunReplaced();
-    this.setState(applyBakeryWorkspaceAction.bind(null, action));
   }
   private async acceptRecording(
     target: PreparedRecordingAcceptance,
@@ -2235,8 +1414,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     return new Promise(
       this.openRehearsedRecording.bind(this, recording, {
         plan: result.plan,
-        notice:
-          "Tray A opened from the recording with its result accepted. Clear its results to run it in browser MuJoCo.",
+        notice: simulatorNotices().trayOpened,
       }),
     );
   }
@@ -2269,27 +1447,18 @@ export default class WorkflowSimulatorRoute extends React.Component<
   private productionRunReplaced(): void {
     const running = this.browserProduction.running;
     if (running) {
-      this.browserRunGeneration++;
       this.browserProduction.stop();
-      this.browserPhysics.stop();
-      this.finishSurfaceSimulation(
-        this.simulationRejected(
+      this.executor.finishSimulation(
+        simulationRejected(
           "stale_surface",
           "The run changed during execution.",
         ),
       );
     }
-    if (
-      this.mounted &&
-      (running ||
-        this.state.browserJob.kind !== "idle" ||
-        this.state.workcellNotice !== "")
-    )
+    this.browserProduction.clear();
+    if (this.mounted && (running || this.state.workcellNotice !== ""))
       this.setState({
-        browserJob: { kind: "idle" },
-        workcellNotice: running
-          ? "Browser simulation stopped because the production run changed. Run in browser executes the new requests."
-          : "",
+        workcellNotice: running ? simulatorNotices().browserStoppedChanged : "",
       });
   }
   private runProductionInBrowser(): void {
@@ -2298,28 +1467,34 @@ export default class WorkflowSimulatorRoute extends React.Component<
       workspace.kind !== "production" ||
       workspace.production.data.kind !== "ready" ||
       workspace.production.readOnly.length > 0 ||
-      workspace.production.pending.kind !== "none" ||
-      workspace.production.rehearsalReview !== null ||
-      workspace.production.replacement !== null ||
-      workspace.production.reading
+      reviewBlocks(workspace.production) ||
+      productionBusy(workspace.production)
     )
       return;
     if (this.browserProduction.running || this.browserPhysics.running) return;
-    const generation = ++this.browserRunGeneration;
     this.browserProduction.start(
       workspace.production.data.plan,
       this.state.run.layout,
       {
-        commit: this.commitBrowserProductionRun.bind(this, generation),
-        reset: this.resetBrowserProductionRun.bind(this, generation),
-        progress: this.browserProgress.bind(this, generation),
+        commit: this.commitBrowserProductionRun.bind(this),
+        reset: this.resetBrowserProductionRun.bind(this),
         finished: this.browserRunFinished.bind(this),
         failed: this.browserFailed.bind(this),
       },
     );
   }
+  /** True while this run may change the production run: not after Stop. */
+  private runCommits(runId: number, operationId: string | null): boolean {
+    const job = this.browserProduction.job;
+    return (
+      this.mounted &&
+      (job.kind === "starting" || job.kind === "running") &&
+      job.runId === runId &&
+      (operationId === null || job.operationId === operationId)
+    );
+  }
   private resetBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
   ): Promise<boolean> {
@@ -2327,9 +1502,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     return new Promise((resolve) => {
       this.setState(
         (state) =>
-          !this.mounted ||
-          generation !== this.browserRunGeneration ||
-          !this.browserProduction.running
+          !this.runCommits(runId, null)
             ? state
             : applyBakeryWorkspaceAction(
                 { kind: "productionBrowserReset", previous, next },
@@ -2340,17 +1513,17 @@ export default class WorkflowSimulatorRoute extends React.Component<
     });
   }
   private async commitBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
   ): Promise<boolean> {
-    if (!this.mounted || !(await this.verifySurfaceSimulationAccess()))
+    if (!this.mounted || !(await this.executor.verifySimulationAccess()))
       return false;
     return new Promise(
       this.applyBrowserProductionRun.bind(
         this,
-        generation,
+        runId,
         previous,
         next,
         operationId,
@@ -2358,7 +1531,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
   }
   private applyBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
@@ -2367,7 +1540,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
     this.setState(
       this.updateBrowserProductionRun.bind(
         this,
-        generation,
+        runId,
         previous,
         next,
         operationId,
@@ -2376,22 +1549,13 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
   }
   private updateBrowserProductionRun(
-    generation: number,
+    runId: number,
     previous: ProductionWorkcells,
     next: ProductionWorkcells,
     operationId: string,
     state: State,
   ): State {
-    const job = state.browserJob;
-    if (
-      !this.mounted ||
-      generation !== this.browserRunGeneration ||
-      (job.kind !== "loading" && job.kind !== "running") ||
-      job.generation !== generation ||
-      job.operationId !== operationId ||
-      !this.browserProduction.running
-    )
-      return state;
+    if (!this.runCommits(runId, operationId)) return state;
     return applyBakeryWorkspaceAction(
       { kind: "productionBrowserCommitted", previous, next, operationId },
       state,
@@ -2409,49 +1573,30 @@ export default class WorkflowSimulatorRoute extends React.Component<
     );
   }
   private browserRunFinished(message: string): void {
-    if (this.mounted)
-      this.setState({ browserJob: { kind: "idle" }, workcellNotice: message });
+    if (this.mounted) this.setState({ workcellNotice: message });
   }
-  private finishSurfaceSimulation(result: BakerySurfaceCommandResultV1): void {
-    const pending = this.surfaceSimulation;
-    this.surfaceSimulation = null;
-    pending?.resolve(result);
-  }
-  private browserProgress(
-    generation: number,
-    operationId: string,
-    progress: JobProgress,
-  ): void {
-    const job = jobState(generation, operationId, progress);
-    if (this.mounted)
-      this.setState(this.updateBrowserProgress.bind(this, generation, job));
-  }
-  private updateBrowserProgress(
-    generation: number,
-    browserJob: State["browserJob"],
-    state: State,
-  ): State | null {
-    return this.mounted && generation === this.browserRunGeneration
-      ? { ...state, browserJob }
-      : null;
+  // The page shows the job of its runner; nothing else writes `browserJob`.
+  // A reload during a run would lose the steps that it has not committed.
+  private runJobChanged(job: RunJob): void {
+    if (runJobActive(job))
+      window.addEventListener("beforeunload", warnBeforeUnload);
+    else window.removeEventListener("beforeunload", warnBeforeUnload);
+    if (this.mounted) this.setState({ browserJob: job });
   }
   private browserFailed(message: string): void {
-    if (this.mounted)
-      this.setState({ browserJob: { kind: "failed", message } });
-    this.finishSurfaceSimulation(
-      this.simulationRejected("simulation_failed", message),
+    this.executor.finishSimulation(
+      simulationRejected("simulation_failed", message),
     );
   }
+  // Stops the page's browser production run. The job of another view, such
+  // as the robot comparison, belongs to that view (Refactor 18, step 5A).
   private stopBrowserPhysics(): void {
-    this.browserRunGeneration++;
-    const wasRunning =
-      this.browserPhysics.running || this.browserProduction.running;
+    const wasRunning = this.browserProduction.running;
     this.browserProduction.stop();
-    this.browserPhysics.stop();
     if (this.mounted)
       this.setState(applySimulatorBrowserStop.bind(null, wasRunning));
-    this.finishSurfaceSimulation(
-      this.simulationRejected(
+    this.executor.finishSimulation(
+      simulationRejected(
         "stale_surface",
         "The browser simulation was stopped.",
       ),
@@ -2473,28 +1618,10 @@ export default class WorkflowSimulatorRoute extends React.Component<
       applySimulatorReplayAction.bind(null, { kind: "chooseVariant", variant }),
     );
     if (prevVariant !== variant) {
-      floorPlanWorkspace.recordHistory({
+      floorPlanWorkspace.recordPageHistory({
         label: `Switch to ${variant} shift`,
-        undo: () => {
-          if (!this.mounted) return;
-          this.stopFrame();
-          this.setState(
-            applySimulatorReplayAction.bind(null, {
-              kind: "chooseVariant",
-              variant: prevVariant,
-            }),
-          );
-        },
-        redo: () => {
-          if (!this.mounted) return;
-          this.stopFrame();
-          this.setState(
-            applySimulatorReplayAction.bind(null, {
-              kind: "chooseVariant",
-              variant,
-            }),
-          );
-        },
+        undo: { kind: "variant", variant: prevVariant, dock: null },
+        redo: { kind: "variant", variant, dock: null },
       });
     }
   }
@@ -2575,7 +1702,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
       }
     }
     if (
-      this.ovenVisible ||
+      recipeViewOpen(this.state) ||
       event.defaultPrevented ||
       event.repeat ||
       event.altKey ||
@@ -2620,74 +1747,12 @@ export default class WorkflowSimulatorRoute extends React.Component<
           prepareRunOpen={this.prepareRunOpen.bind(this)}
           actions={this.actions}
         />
-        {proposal.kind !== "none" && (
-          <section
-            className="bakery-agent-scenario-save"
-            role="dialog"
-            aria-label="Review agent scenario save"
-          >
-            <p className="bakery-agent-scenario-save__eyebrow">
-              Agent prepared copy
-            </p>
-            <h2>Review and save this scenario</h2>
-            <p>
-              <strong>{proposal.manifest.name}</strong> ·{" "}
-              {proposal.manifest.kind === "scenario"
-                ? "Shift scenario"
-                : "Production scenario"}
-            </p>
-            <p>{proposal.payload.copy.note}</p>
-            <dl>
-              <dt>Copy ID</dt>
-              <dd>{proposal.manifest.id}</dd>
-              <dt>Source fingerprint</dt>
-              <dd>
-                <code>{proposal.manifest.sourceFingerprint}</code>
-              </dd>
-              <dt>Frozen payload</dt>
-              <dd>
-                {proposal.manifest.bytes} bytes ·{" "}
-                <code>{proposal.manifest.digest}</code>
-              </dd>
-            </dl>
-            {(proposal.kind === "outcome-unknown" ||
-              proposal.kind === "saving" ||
-              proposal.kind === "saved-readback-failed" ||
-              proposal.kind === "failed-before-save" ||
-              proposal.kind === "verified") && (
-              <p role="status">{proposal.message}</p>
-            )}
-            {!canConfirmScenarioSave && (
-              <p>Workspace admin access is required to confirm this save.</p>
-            )}
-            <div className="bakery-agent-scenario-save__actions">
-              <button
-                type="button"
-                className="bakery-agent-scenario-save__confirm"
-                disabled={
-                  proposal.kind === "saving" ||
-                  proposal.kind === "failed-before-save" ||
-                  proposal.kind === "verified" ||
-                  !canConfirmScenarioSave
-                }
-                onClick={this.confirmAgentScenarioSave}
-              >
-                {scenarioSaveButtonLabel(proposal.kind)}
-              </button>
-              <button
-                type="button"
-                disabled={
-                  proposal.kind === "saving" ||
-                  proposal.kind === "outcome-unknown" ||
-                  proposal.kind === "saved-readback-failed"
-                }
-                onClick={this.dismissAgentScenarioSave}
-              >
-                Dismiss
-              </button>
-            </div>
-          </section>
-        )}
+        <AgentScenarioSave
+          proposal={proposal}
+          canConfirm={canConfirmScenarioSave}
+          confirm={this.confirmAgentScenarioSave}
+          dismiss={this.dismissAgentScenarioSave}
+        />
       </PlaybackTimeContext.Provider>
     );
   }
@@ -2741,8 +1806,7 @@ export default class WorkflowSimulatorRoute extends React.Component<
             effectId: proposal.effectId,
             outcome: {
               kind: "outcome-unknown",
-              message:
-                "The save response was interrupted. Resume the same exact copy to reconcile it.",
+              message: simulatorNotices().saveInterrupted,
             },
           }),
         );
@@ -2770,11 +1834,14 @@ export default class WorkflowSimulatorRoute extends React.Component<
           effectId: proposal.effectId,
           outcome: {
             kind: "verified",
-            message: "The exact scenario copy was saved and verified.",
+            message: simulatorNotices().copySaved,
           },
         }),
       );
-      const notice = `Saved and verified “${proposal.manifest.name}” as ${proposal.manifest.id}. Your current edits remain in the workspace.`;
+      const notice = simulatorNotices().savedAs(
+        proposal.manifest.name,
+        proposal.manifest.id,
+      );
       if (this.state.workspace.kind === "shift")
         this.setState(
           applySimulatorWorkspaceAction.bind(null, {
@@ -2785,8 +1852,8 @@ export default class WorkflowSimulatorRoute extends React.Component<
       if (this.state.workspace.kind === "production")
         this.setState(
           applyBakeryWorkspaceAction.bind(null, {
-            kind: "productionSessionChanged",
-            patch: { notice },
+            kind: "productionNoticeShown",
+            notice,
           }),
         );
       return;
@@ -2823,12 +1890,15 @@ export default class WorkflowSimulatorRoute extends React.Component<
         dockKeyDown: this.dockKeyDown.bind(this),
         resetView: this.resetView.bind(this),
         openDock: this.openDock.bind(this),
-        openRecording: this.openRecording.bind(this),
+        page: this.page.bind(this),
         toggleChrome: this.toggleChrome.bind(this),
       },
       sceneView: {
         toggleCamera: this.toggleCamera,
         resetCamera: this.resetCamera.bind(this),
+        focusStation: this.sceneController.focusStation.bind(
+          this.sceneController,
+        ),
         setLabels: this.setLabels.bind(this),
         toggleMinimap: this.toggleMinimap,
       },
@@ -2897,7 +1967,6 @@ export default class WorkflowSimulatorRoute extends React.Component<
       browser: {
         runProductionInBrowser: this.runProductionInBrowser.bind(this),
         stopSimulation: this.stopBrowserPhysics.bind(this),
-        persistentOvenVisible: this.persistentOvenVisible.bind(this),
       },
     };
   }
@@ -2940,39 +2009,6 @@ export default class WorkflowSimulatorRoute extends React.Component<
       }),
     );
   }
-}
-
-function scenarioSaveButtonLabel(
-  kind: State["workspace"]["scenarioSaveProposal"]["kind"],
-): string {
-  switch (kind) {
-    case "none":
-    case "prepared":
-      return "Confirm save";
-    case "saving":
-      return "Saving…";
-    case "outcome-unknown":
-    case "saved-readback-failed":
-      return "Resume exact save";
-    case "failed-before-save":
-      return "Save unavailable";
-    case "verified":
-      return "Saved and verified";
-  }
-}
-
-function openRecordingWorkspace(state: State): State {
-  return applyBakeryWorkspaceAction(
-    { kind: "openRehearsal" },
-    applySimulatorReplayAction({ kind: "openRecording" }, state),
-  );
-}
-
-function closeRecordingWorkspace(state: State): State {
-  return applyBakeryWorkspaceAction(
-    { kind: "closeRehearsal" },
-    applySimulatorReplayAction({ kind: "closeRecording" }, state),
-  );
 }
 
 function applyPersonalScenePreferences(

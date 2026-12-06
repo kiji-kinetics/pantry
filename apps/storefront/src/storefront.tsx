@@ -1,10 +1,19 @@
 import React from "react";
 import {
   CommerceStorefrontClient,
+  type CommerceBuyerCatalogV1,
   type CommerceBuyerSessionV4,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
+import {
+  isLanguage,
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  languageFromLocale,
+  menuLanguageFromLocales,
+  type Language,
+} from "@kiji-kinetics/std/language";
 import {
   CatalogSkeleton,
   CheckoutSkeleton,
@@ -25,9 +34,9 @@ import type {
 import {
   clearOrderStatusUrl,
   locationHasOrderAccessIntent,
-  parseCafeLanguage,
   readCafeLanguage,
   readKioskMode,
+  readSavedCafeLanguage,
   recoveryFromLocation,
   saveCafeLanguage,
   saveStoredCheckoutContext,
@@ -38,7 +47,6 @@ import {
   failureViewCopy,
   focusPageHeading,
   formatDate,
-  languageFromLocale,
   orderNeedsPolling,
   scrollToLocationAnchor,
   statePresentsPageHeading,
@@ -49,6 +57,7 @@ import {
   cafeBasketHasItems,
   cafeBasketQuantity,
   cafeInterfaceCopy,
+  cafeMenuLanguages,
   cafeSelection,
   hasCafeProductSelectionId,
   initialShippingAddress,
@@ -78,6 +87,15 @@ import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
 import { PaymentView } from "./payment-view.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
+import {
+  forgetUsual,
+  heldPickupChoice,
+  quotedPickupChoice,
+  readUsual,
+  shopServesNow,
+  type StoredUsual,
+} from "./order-ahead.tsx";
+import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-client";
 export {
   orderNeedsPolling,
   profileAllowsFulfillment,
@@ -167,6 +185,15 @@ function shopConfiguration(
   };
 }
 
+/** Each language by its own name, in its own script. */
+function languageOption(language: Language): React.ReactNode {
+  return (
+    <option key={language} value={language} lang={language}>
+      {LANGUAGE_NAMES[language]}
+    </option>
+  );
+}
+
 export class StorefrontApp extends React.Component<
   StorefrontAppProps,
   StorefrontState
@@ -181,19 +208,74 @@ export class StorefrontApp extends React.Component<
   /** The cart drawer of a shop's own pages. */
   cartOpen = false;
   shippingFormSubmitted = false;
+  /** Order ahead: the times that the shop offers; undefined: not read yet. */
+  pickupTimes: CommercePickupTimesV1 | undefined;
+  /** The pickup time that the buyer chose; undefined: as soon as possible. */
+  pickupChoice: string | undefined;
+  /** The last order that this phone keeps, for "my usual". */
+  usual: StoredUsual | undefined;
   private hasPresentedPage = false;
   private pollTimer: number | undefined;
   private quoteTimer: number | undefined;
 
+  /**
+   * The checkout profile's locale sets the first language of a guest who
+   * chose none on this browser; a saved choice stays (Plan 103 D7).
+   */
   applySessionPresentation = (session: CommerceBuyerSessionV4): void => {
     const presentation =
       session.checkoutProfileConfiguration.presentationPolicy;
-    this.cafeLanguage = languageFromLocale(presentation.locale);
+    const saved = readSavedCafeLanguage();
+    this.cafeLanguage = saved ?? languageFromLocale(presentation.locale);
     if (typeof document !== "undefined") {
-      document.documentElement.lang = presentation.locale;
+      document.documentElement.lang =
+        saved === undefined
+          ? presentation.locale
+          : cafeInterfaceCopy(saved).htmlLanguage;
       document.title = `${presentation.merchantDisplayName} · Kiji Checkout`;
     }
   };
+
+  /**
+   * A menu in several languages chooses the first language of a guest who
+   * chose none: the first of the browser's languages that the menu has, or
+   * the menu's source language (Plan 103 D7).
+   */
+  chooseMenuLanguage = (catalog: CommerceBuyerCatalogV1): void => {
+    if (
+      this.props.config.kind !== "cafe" ||
+      readSavedCafeLanguage() !== undefined
+    )
+      return;
+    const languages = cafeMenuLanguages(catalog).filter(isLanguage);
+    // A menu in one language keeps the choice of the checkout profile.
+    if (languages.length < 2) return;
+    const browser =
+      typeof navigator === "undefined"
+        ? []
+        : navigator.languages.length > 0
+          ? navigator.languages
+          : [navigator.language];
+    const chosen =
+      menuLanguageFromLocales(browser, languages) ?? languages[0];
+    if (chosen === undefined) return;
+    this.cafeLanguage = chosen;
+    if (typeof document !== "undefined")
+      document.documentElement.lang = cafeInterfaceCopy(chosen).htmlLanguage;
+  };
+
+  /**
+   * The languages of the language choice: the menu's languages, or every
+   * language of the page's own buttons for a menu in one language.
+   */
+  cafeLanguageChoices(): readonly Language[] {
+    const current = this.state;
+    const languages =
+      "context" in current
+        ? cafeMenuLanguages(current.context.catalog).filter(isLanguage)
+        : [];
+    return languages.length > 1 ? languages : LANGUAGES;
+  }
 
   componentDidMount(): void {
     document.title = `${this.props.config.name} · Kiji Checkout`;
@@ -202,6 +284,11 @@ export class StorefrontApp extends React.Component<
         ? cafeInterfaceCopy(this.cafeLanguage).htmlLanguage
         : "en";
     this.kioskMode = readKioskMode(this.props.config, window.location);
+    // A kiosk serves many buyers, so it keeps no usual.
+    this.usual =
+      this.props.config.kind === "cafe" && !this.kioskMode
+        ? readUsual(this.props.config)
+        : undefined;
     window.addEventListener("hashchange", this.handleHashChange);
     void this.bootstrap();
   }
@@ -259,7 +346,92 @@ export class StorefrontApp extends React.Component<
       this.schedulePoll();
       this.scheduleQuoteExpiry();
     }
+    // Each return to the menu reads the times again: a slot can fill.
+    if (previousState.kind !== "catalog" && this.state.kind === "catalog")
+      void this.loadPickupTimes();
   }
+
+  /** Reads the pickup times of a café. A failure leaves the last answer. */
+  async loadPickupTimes(): Promise<void> {
+    const current = this.state;
+    const config = this.props.config;
+    if (current.kind !== "catalog" || config.kind !== "cafe") return;
+    const times = await this.client.readPickupTimes(
+      config.merchantId,
+      config.storefrontId,
+      current.context.session.token,
+    );
+    if (!times.ok || this.props.config !== config) return;
+    this.pickupTimes = times.value;
+    // After a reload the page holds no choice, but the quote can have one.
+    if (
+      this.pickupChoice === undefined &&
+      this.state.kind === "catalog" &&
+      this.state.continuation.kind === "pickup"
+    )
+      this.pickupChoice = quotedPickupChoice(
+        times.value,
+        this.state.continuation.quote.quote.pickup.readyAt,
+      );
+    this.forceUpdate();
+  }
+
+  /**
+   * The pickup time that an order asks for: the buyer's choice while the
+   * shop offers it, else as soon as possible (undefined), or the next free
+   * time when the shop does not serve now.
+   */
+  heldPickupAt(context: BuyerContext): string | undefined {
+    return heldPickupChoice(
+      this.pickupTimes,
+      this.pickupChoice,
+      shopServesNow(context.catalog.menus),
+    );
+  }
+
+  choosePickupTime = (at: string | undefined): void => {
+    this.pickupChoice = at;
+    const current = this.state;
+    // A new time is a new request, as a new basket is.
+    if (current.kind === "catalog")
+      this.updateBasket(current, current.context.basket);
+  };
+
+  /** One tap: the last order, at the next free time, to the review step. */
+  orderUsual = (): void => {
+    const current = this.state;
+    const config = this.props.config;
+    const usual = this.usual;
+    if (
+      current.kind !== "catalog" ||
+      config.kind !== "cafe" ||
+      usual === undefined ||
+      current.continuation.kind !== "new"
+    )
+      return;
+    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
+    if (!selection.ok) return;
+    const typed = current.context.basket.buyerContact;
+    const context: BuyerContext = {
+      ...current.context,
+      runId: newRunId(),
+      basket: {
+        kind: "cafe",
+        items: usual.items,
+        buyerContact: typed.email.trim().length > 0 ? typed : usual.contact,
+      },
+    };
+    this.pickupChoice = undefined;
+    saveStoredCheckoutContext(config, context);
+    void this.submitCafeQuote(context, selection.value);
+  };
+
+  forgetUsual = (): void => {
+    if (this.props.config.kind !== "cafe") return;
+    forgetUsual(this.props.config);
+    this.usual = undefined;
+    this.forceUpdate();
+  };
 
   componentWillUnmount(): void {
     window.removeEventListener("hashchange", this.handleHashChange);
@@ -300,7 +472,7 @@ export class StorefrontApp extends React.Component<
       return;
     }
     this.cafeContactSubmitted = false;
-    const selection = cafeSelection(current.context.catalog, this.props.config);
+    const selection = cafeSelection(current.context.catalog, this.props.config, this.cafeLanguage);
     if (!selection.ok) {
       this.setState({
         ...current,
@@ -387,7 +559,7 @@ export class StorefrontApp extends React.Component<
       this.props.config.kind !== "cafe"
     )
       return undefined;
-    const selection = cafeSelection(current.context.catalog, this.props.config);
+    const selection = cafeSelection(current.context.catalog, this.props.config, this.cafeLanguage);
     return selection.ok &&
       selection.value.products.some(
         hasCafeProductSelectionId.bind(undefined, value),
@@ -398,8 +570,8 @@ export class StorefrontApp extends React.Component<
 
   changeCafeLanguage = (event: React.ChangeEvent<HTMLSelectElement>): void => {
     if (this.props.config.kind !== "cafe") return;
-    const language = parseCafeLanguage(event.currentTarget.value);
-    if (language === undefined) return;
+    const language = event.currentTarget.value;
+    if (!isLanguage(language)) return;
     this.cafeLanguage = language;
     saveCafeLanguage(language);
     document.documentElement.lang = cafeInterfaceCopy(language).htmlLanguage;
@@ -1028,8 +1200,7 @@ export class StorefrontApp extends React.Component<
                   value={this.cafeLanguage}
                   onChange={this.changeCafeLanguage}
                 >
-                  <option value="en">English</option>
-                  <option value="ja">日本語</option>
+                  {this.cafeLanguageChoices().map(languageOption)}
                 </select>
               </label>
             ) : null}

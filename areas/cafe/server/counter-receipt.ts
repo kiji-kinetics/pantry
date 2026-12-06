@@ -243,15 +243,3 @@ function formatTime(iso: string, timeZone: string): string {
     parts.find((item) => item.type === type)?.value ?? "";
   return `${part("year")}/${part("month")}/${part("day")} ${part("hour")}:${part("minute")}`;
 }
-
-/** Whether the runtime knows this IANA time zone. */
-export function isTimeZone(value: unknown): value is string {
-  if (typeof value !== "string" || value.length === 0 || value.length > 64)
-    return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}

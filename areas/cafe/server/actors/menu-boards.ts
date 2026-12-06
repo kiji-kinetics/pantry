@@ -10,6 +10,10 @@ import type {
   MenuBoardSummary,
 } from "@kiji-kinetics/cafe-control-api";
 import {
+  releaseItem,
+  releaseSection,
+} from "@kiji-kinetics/cafe-control-api";
+import {
   MENU_BOARD_DEFAULT_CONSTRAINTS,
   MENU_BOARD_LAYOUTS,
   isMenuBoardStyleValue,
@@ -45,8 +49,10 @@ import {
   type MenuBoardStyle,
   type MenuBoardStyleToken,
   type MenuBoardStateVector,
+  type MenuBoardTranslationWrite,
   type MenuBoardUpdate,
 } from "@kiji-kinetics/menu-board-crdt";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import {
   encodeMenuBoardServerMessage,
   FRAME_LIMIT,
@@ -309,6 +315,17 @@ export type MenuBoardAgentEdit = Readonly<{
 }>;
 
 /**
+ * Plan 103 D10: translations that an agent writes for a person, as one
+ * change of one board. It never changes a source text.
+ */
+export type MenuBoardAgentTranslation = Omit<MenuBoardAgentEdit, "edit"> &
+  Readonly<{ translations: readonly MenuBoardTranslationWrite[] }>;
+
+/** A board after an agent's translations, with the menu's languages. */
+export type MenuBoardTranslationResult = MenuBoardRead &
+  Readonly<{ languages: readonly MenuLanguage[] }>;
+
+/**
  * The edit that an agent's model writes now (Plan 40B phase 7): `draft` is
  * null when the Session ends the preview without an edit.
  */
@@ -521,6 +538,41 @@ export class MenuBoardRooms {
     return read.ok
       ? { ok: true, value: { ...read.value, change: edited.value } }
       : read;
+  }
+
+  /**
+   * An agent's translations of a board's text props (Plan 103 D10), as one
+   * change in the room that people edit. Each language must be one of the
+   * menu's translation languages. A repeated operation writes the same
+   * texts, so it changes nothing the second time.
+   */
+  async translate(
+    organisationId: OrganisationId,
+    input: MenuBoardAgentTranslation,
+    menu: MenuDraftSnapshot,
+    scope: OrganisationExecutionScope,
+  ): Promise<Result<MenuBoardTranslationResult, MenuBoardEditError>> {
+    if (!this.exists(input.boardId))
+      return { ok: false, error: { code: "menu_board_missing" } };
+    const languages = menu.languages ?? [];
+    const operationId = await sha256Hex(input.operationId);
+    const translated = await this.#room(organisationId, input.boardId).mutate(
+      {
+        scope,
+        origin: { kind: "session_turn", execution: input.execution },
+        userId: input.userId,
+        deadlineAt: input.deadlineAt,
+      },
+      applyBoardTranslations.bind(null, this.#storage.sql, input, languages),
+      {
+        agent: input.agent,
+        operationId,
+        target: input.translations[0]?.elementId ?? "board",
+      },
+    );
+    if (!translated.ok) return translated;
+    const read = this.read(input.boardId);
+    return read.ok ? { ok: true, value: { ...read.value, languages } } : read;
   }
 
   /**
@@ -933,6 +985,11 @@ export class MenuBoardRooms {
       sections: copy.value.sections,
       items: copy.value.items,
       ...(mediaBase === null ? {} : { mediaBase }),
+      // Plan 103: a screen in another language reads the translations.
+      ...(input.menu.sourceLanguage === undefined ||
+      input.menu.sourceLanguage === null
+        ? {}
+        : { sourceLanguage: input.menu.sourceLanguage }),
     };
     const release: MenuBoardRelease = {
       ...content,
@@ -1244,18 +1301,7 @@ class MenuBoardBacking implements CollaborationRoomBacking<
       userId,
       Date.now(),
     );
-    this.#storage.sql.exec(
-      `UPDATE menu_board
-       SET encoded_state = ?, revision = revision + 1, title = ?, layout = ?,
-           updated_by_app_user = ?, updated_at = ?
-       WHERE board_id = ?`,
-      state,
-      snapshot.title,
-      snapshot.layout,
-      userId,
-      Date.now(),
-      this.#boardId,
-    );
+    writeBoardState(this.#storage.sql, this.#boardId, state, snapshot, userId);
   }
 }
 
@@ -1388,11 +1434,7 @@ function releaseCopy(
         .filter((item) => item.placement.sectionId === section.id)
         .map((item) => item.id);
       for (const id of ids) itemIds.add(id);
-      sections.push({
-        sectionId: section.id,
-        title: section.title,
-        itemIds: ids,
-      });
+      sections.push(releaseSection(section, ids));
     } else if (element.kind === "featured") {
       if (menu.items.some((item) => item.id === element.itemId))
         itemIds.add(element.itemId);
@@ -1406,11 +1448,7 @@ function releaseCopy(
     };
   const items = menu.items
     .filter((item) => itemIds.has(item.id))
-    .map((item) => ({
-      itemId: item.id,
-      name: item.displayName,
-      description: item.description,
-    }));
+    .map(releaseItem);
   return { ok: true, value: { sections, items } };
 }
 
@@ -1616,18 +1654,12 @@ function applyHistoryEdit(
     const state = document.state();
     if (!state.ok)
       return { ok: false, error: { code: "menu_board_unavailable" } };
-    const restored = document.read();
-    sql.exec(
-      `UPDATE menu_board
-       SET encoded_state = ?, revision = revision + 1, title = ?, layout = ?,
-           updated_by_app_user = ?, updated_at = ?
-       WHERE board_id = ?`,
-      state.value.encode(),
-      restored.title,
-      restored.layout,
-      input.userId,
-      now,
+    writeBoardState(
+      sql,
       input.boardId,
+      state.value.encode(),
+      document.read(),
+      input.userId,
     );
     return { ok: true, value: { value: change, update: update.value } };
   } finally {
@@ -1765,27 +1797,100 @@ function applyBoardEdit(
   try {
     const planned = boardEditUpdate(document, edit, menu, operationId);
     if (!planned.ok || planned.value.update === null) return planned;
-    const state = document.state();
-    if (!state.ok)
-      return { ok: false, error: { code: "menu_board_unavailable" } };
-    const snapshot = document.read();
-    saveMenuBoardVersionBeforeEdit(sql, input.boardId, input.userId, Date.now());
-    sql.exec(
-      `UPDATE menu_board
-       SET encoded_state = ?, revision = revision + 1, title = ?, layout = ?,
-           updated_by_app_user = ?, updated_at = ?
-       WHERE board_id = ?`,
-      state.value.encode(),
-      snapshot.title,
-      snapshot.layout,
-      input.userId,
-      Date.now(),
-      input.boardId,
-    );
-    return { ok: true, value: planned.value };
+    return storeEditedBoard(sql, input, document)
+      ? { ok: true, value: planned.value }
+      : { ok: false, error: { code: "menu_board_unavailable" } };
   } finally {
     document.destroy();
   }
+}
+
+/**
+ * Plan 103 D10: an agent's translations in the room's queue. It checks each
+ * target again at admission: the element is on the board, the prop is a
+ * text prop of its kind, and the language is a translation language of the
+ * menu. A write of the texts that the board already has changes nothing.
+ */
+function applyBoardTranslations(
+  sql: SqlStorage,
+  input: MenuBoardAgentTranslation,
+  languages: readonly MenuLanguage[],
+): Result<
+  Readonly<{ value: null; update: MenuBoardUpdate | null }>,
+  MenuBoardEditError
+> {
+  const stored = readBoard(sql, input.boardId);
+  if (!stored.ok)
+    return { ok: false, error: { code: "menu_board_unavailable" } };
+  const document = stored.value.document;
+  try {
+    const snapshot = document.read();
+    for (const write of input.translations) {
+      if (!languages.includes(write.language))
+        return { ok: false, error: { code: "menu_board_language_missing" } };
+      const element = boardElement(snapshot, write.elementId);
+      if (element === undefined)
+        return { ok: false, error: { code: "menu_board_element_missing" } };
+      if (!MENU_BOARD_TEXT_PROPS[element.kind].includes(write.prop))
+        return { ok: false, error: { code: "menu_board_edit_invalid" } };
+    }
+    const update = document.translate(input.translations, "agent");
+    if (!update.ok) {
+      // Every target was checked above: the board already has these texts.
+      if (update.error.code === "record_conflict")
+        return { ok: true, value: { value: null, update: null } };
+      return crdtRefusal(update.error.code);
+    }
+    return storeEditedBoard(sql, input, document)
+      ? { ok: true, value: { value: null, update: update.value } }
+      : { ok: false, error: { code: "menu_board_unavailable" } };
+  } finally {
+    document.destroy();
+  }
+}
+
+/**
+ * Stores a board after an agent's change: an automatic version first, when
+ * one is due, then the new state. False when the state does not encode.
+ */
+function storeEditedBoard(
+  sql: SqlStorage,
+  input: Readonly<{ boardId: string; userId: UserId }>,
+  document: MenuBoardDoc,
+): boolean {
+  const state = document.state();
+  if (!state.ok) return false;
+  saveMenuBoardVersionBeforeEdit(sql, input.boardId, input.userId, Date.now());
+  writeBoardState(
+    sql,
+    input.boardId,
+    state.value.encode(),
+    document.read(),
+    input.userId,
+  );
+  return true;
+}
+
+/** Stores a board's new state, with its title and layout for the board list. */
+function writeBoardState(
+  sql: SqlStorage,
+  boardId: string,
+  state: Uint8Array,
+  board: Readonly<{ title: string; layout: MenuBoardLayout }>,
+  userId: UserId,
+): void {
+  sql.exec(
+    `UPDATE menu_board
+     SET encoded_state = ?, revision = revision + 1, title = ?, layout = ?,
+         updated_by_app_user = ?, updated_at = ?
+     WHERE board_id = ?`,
+    state,
+    board.title,
+    board.layout,
+    userId,
+    Date.now(),
+    boardId,
+  );
 }
 
 /**

@@ -149,9 +149,10 @@ function taskAt(
         instance.arrival.time <= at
       )
         arrivedAt = instance.arrival.time;
+  // A changeover task exists from its start.
   if (current.subject.kind === "changeover")
     for (const event of events)
-      if (event.kind === "task-reserved" && event.task === current.id) {
+      if (event.kind === "task-started" && event.task === current.id) {
         arrivedAt = event.time;
         break;
       }
@@ -178,14 +179,6 @@ function taskAt(
           };
     if (!("task" in event) || event.task !== current.id) continue;
     switch (event.kind) {
-      case "task-reserved":
-        task = {
-          id: current.id,
-          subject: current.subject,
-          kind: "reserved",
-          reservedAt: event.time,
-        };
-        break;
       case "task-started":
         startedAt = event.time;
         task = {

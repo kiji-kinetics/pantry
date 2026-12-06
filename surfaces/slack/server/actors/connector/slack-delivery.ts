@@ -57,6 +57,7 @@ import {
   devicesPortalUrl,
 } from "../../device-alert-card";
 import {
+  BAKE_PLAN_CARD,
   BAKE_PROPOSAL_CARD,
   bakeProposalCardBlocks,
   bakeProposalOfNotice,
@@ -596,7 +597,8 @@ async function bakeProposalDeliveryBlocks(
   text: string,
 ): Promise<readonly Record<string, unknown>[] | null> {
   const run = BAKE_RUN_CARD.isCard(deliveryId);
-  if (!run && !BAKE_PROPOSAL_CARD.isCard(deliveryId)) return null;
+  const plan = BAKE_PLAN_CARD.isCard(deliveryId);
+  if (!run && !plan && !BAKE_PROPOSAL_CARD.isCard(deliveryId)) return null;
   let portalUrl: string | null = null;
   try {
     const read = await readOrganisationDefaultWorkspacePortalAddress({
@@ -607,6 +609,7 @@ async function bakeProposalDeliveryBlocks(
   } catch {
     // The card keeps its text, which says who decides.
   }
+  if (plan) return bakeProposalCardBlocks(text, null, portalUrl);
   return run
     ? bakeRunCardBlocks(text, bakeRunPauseTarget(deliveryId), portalUrl)
     : bakeProposalCardBlocks(text, bakeProposalOfNotice(deliveryId), portalUrl);

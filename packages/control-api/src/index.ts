@@ -164,8 +164,12 @@ export * from "./order-review.ts";
 export * from "./bank-payouts.ts";
 export * from "./order-queue.ts";
 export * from "./sales-timeline.ts";
+export * from "./shop-hours.ts";
+export * from "./shop-hours-change.ts";
+export * from "./staff-roster.ts";
 export * from "./counter-register.ts";
 export * from "./counter-receipt.ts";
+export * from "./google-profile.ts";
 export * from "./brain.ts";
 export * from "./message-attachments.ts";
 
@@ -245,6 +249,7 @@ export {
   RECEIPT_COLUMNS,
   deviceGatewayVersionIsCurrent,
   parseDeviceActivity,
+  parseDeviceHistory,
   parseDeviceAlertSetting,
   parseDeviceGatewayEnrollRequest,
   parseDeviceGatewayStart,
@@ -253,6 +258,9 @@ export {
   parseDeviceStationId,
   parseGatewayMessage,
   type DeviceActivity,
+  type DeviceHistory,
+  type DeviceHistoryEntry,
+  type DeviceHistoryState,
   type DeviceAlertSetting,
   type DeviceCapability,
   type DeviceConnection,

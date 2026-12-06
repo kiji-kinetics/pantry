@@ -72,6 +72,7 @@ import {
 import { orderBalance } from "../payments/position.ts";
 import { readReturn } from "../plugins/returns/index.ts";
 import { guardMove, orderSubject } from "../plugins/machine-guards.ts";
+import { commandHistory, type CommandHistory } from "./command-history.ts";
 
 type Money = Readonly<{ amountMinor: number; currency: string }>;
 
@@ -203,14 +204,17 @@ export class OrderEditCommandAuthority {
     const order =
       snapshot === undefined
         ? undefined
-        : findResource(snapshot.resources.orders, orderId);
+        : commandHistory(snapshot.resources).order(orderId);
     if (snapshot === undefined || order === undefined) return undefined;
     return {
       schemaVersion: "commerce.order-changes.v1",
       orderId: order.id,
       orderRevision: order.revision,
       changes: listOrderChanges(this.#options.database, merchantId, order.id),
-      balance: orderBalance(order, snapshot.resources.payments),
+      balance: orderBalance(
+        order,
+        commandHistory(snapshot.resources).paymentsOf(order.id),
+      ),
     };
   }
 
@@ -226,7 +230,7 @@ export class OrderEditCommandAuthority {
     const snapshot = this.#options.readSnapshot(claims.merchantId);
     if (merchant === undefined || snapshot === undefined)
       throw new Error("Verified buyer session lost its merchant");
-    const order = findResource(snapshot.resources.orders, input.orderId);
+    const order = commandHistory(snapshot.resources).order(input.orderId);
     if (
       order === undefined ||
       order.origin.kind !== "online" ||
@@ -235,15 +239,13 @@ export class OrderEditCommandAuthority {
       return rejected("orderBalance.order");
     const open = commerceTransition("order", order.lifecycle, "open_balance");
     if (!open.allowed) return { kind: "rejected", error: open.refusal };
+    const history = commandHistory(snapshot.resources);
     const outstanding = orderBalance(
       order,
-      snapshot.resources.payments,
+      history.paymentsOf(order.id),
     ).outstanding;
     if (outstanding.amountMinor === 0) return rejected("orderBalance.none");
-    const fulfillment = activePickupFulfillment(
-      snapshot.resources.fulfillments,
-      order,
-    );
+    const fulfillment = activePickupFulfillment(history, order);
     const origin = readCheckout(
       this.#options.database,
       claims.merchantId,
@@ -386,7 +388,7 @@ export class OrderEditCommandAuthority {
     resources: CommerceMerchantSnapshotV1["resources"],
   ): PlannedEdit | CommerceMutationErrorV1 {
     const { database } = this.#options;
-    const order = findResource(resources.orders, command.orderId);
+    const order = commandHistory(resources).order(command.orderId);
     if (order === undefined)
       return {
         code: "resource_not_found",
@@ -407,7 +409,10 @@ export class OrderEditCommandAuthority {
     if (!editMove.allowed) return editMove.refusal;
     if (order.origin.kind !== "online")
       return invalid("orderEdit.order.origin");
-    const fulfillment = activePickupFulfillment(resources.fulfillments, order);
+    const fulfillment = activePickupFulfillment(
+      commandHistory(resources),
+      order,
+    );
     if (fulfillment === undefined) return invalid("orderEdit.fulfillment");
     const pickupEdit = commerceTransition(
       "pickup_fulfillment",
@@ -415,7 +420,7 @@ export class OrderEditCommandAuthority {
       "edit",
     );
     if (!pickupEdit.allowed) return pickupEdit.refusal;
-    if (handedOverFulfillments(resources.fulfillments, order).length > 0)
+    if (handedOverFulfillments(commandHistory(resources), order).length > 0)
       return invalid("orderEdit.fulfillment");
     // A merchant plugin's guard can refuse the edit.
     const editGuard = guardMove(database, command.merchantId, {
@@ -714,7 +719,7 @@ export class OrderEditCommandAuthority {
     resources: CommerceMerchantSnapshotV1["resources"],
   ): PlannedExchange | CommerceMutationErrorV1 {
     const { database } = this.#options;
-    const order = findResource(resources.orders, command.orderId);
+    const order = commandHistory(resources).order(command.orderId);
     if (order === undefined)
       return {
         code: "resource_not_found",
@@ -760,7 +765,7 @@ export class OrderEditCommandAuthority {
         .map((line) => [line.orderLineId, line.quantity]),
     );
     if (back.size === 0) return invalid("orderExchange.return.lines");
-    const handedOver = handedOverFulfillments(resources.fulfillments, order);
+    const handedOver = handedOverFulfillments(commandHistory(resources), order);
     const previous = handedOver[0];
     if (previous === undefined || previous.kind !== "pickup")
       return invalid("orderExchange.fulfillment");
@@ -1216,15 +1221,16 @@ function balanceCheckoutId(order: CommerceOrderV1, attempt: number): string {
 // The order's one open pickup fulfillment: neither cancelled nor handed over.
 // After an exchange it is the exchange's fulfillment.
 function activePickupFulfillment(
-  fulfillments: readonly CommerceFulfillmentV1[],
+  history: CommandHistory,
   order: CommerceOrderV1,
 ): CommercePickupFulfillmentV1 | undefined {
-  const active = fulfillments.filter(
-    (fulfillment) =>
-      fulfillment.orderId === order.id &&
-      fulfillment.lifecycle.state !== "cancelled" &&
-      fulfillment.lifecycle.state !== "completed",
-  );
+  const active = history
+    .fulfillmentsOf(order.id)
+    .filter(
+      (fulfillment) =>
+        fulfillment.lifecycle.state !== "cancelled" &&
+        fulfillment.lifecycle.state !== "completed",
+    );
   const fulfillment = active[0];
   return active.length === 1 && fulfillment?.kind === "pickup"
     ? fulfillment
@@ -1232,14 +1238,12 @@ function activePickupFulfillment(
 }
 
 function handedOverFulfillments(
-  fulfillments: readonly CommerceFulfillmentV1[],
+  history: CommandHistory,
   order: CommerceOrderV1,
 ): readonly CommerceFulfillmentV1[] {
-  return fulfillments.filter(
-    (fulfillment) =>
-      fulfillment.orderId === order.id &&
-      fulfillment.lifecycle.state === "completed",
-  );
+  return history
+    .fulfillmentsOf(order.id)
+    .filter((fulfillment) => fulfillment.lifecycle.state === "completed");
 }
 
 function positionKey(inventoryItemId: string, locationId: string): string {

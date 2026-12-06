@@ -4,7 +4,7 @@ import {
   type CheckoutResult,
 } from "@kiji-kinetics/checkout/client";
 import { CheckoutHost } from "@kiji-kinetics/checkout/react";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language } from "@kiji-kinetics/std/language";
 import { SquareCardPayment } from "./square-card.tsx";
 import type {
   BuyerContext,
@@ -18,7 +18,7 @@ const CHECKOUT_ORIGIN: unknown = import.meta.env.VITE_CHECKOUT_ORIGIN;
 
 const COPY: Readonly<
   Record<
-    CafeLanguage,
+    Language,
     Readonly<{
       heading: string;
       card: string;
@@ -50,7 +50,7 @@ type PaymentViewProps = Readonly<{
   context: BuyerContext;
   quote: QuotedCheckout;
   collection: PaymentCollection;
-  language: CafeLanguage;
+  language: Language;
   onResult: (result: CheckoutResult) => void;
   /** Square takes the card of this shop. */
   onSquareCard: () => void;

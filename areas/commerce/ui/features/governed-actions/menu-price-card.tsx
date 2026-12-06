@@ -1,6 +1,8 @@
 import React from "react";
 
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatMenuPrice } from "./menu-price-details";
+import { GOVERNED_ACTION_MESSAGES } from "./governed-action-messages";
 import {
   menuPriceChangeKind,
   type MenuPriceDetails,
@@ -10,12 +12,13 @@ import {
 function PriceSide(input: {
   readonly side: MenuPriceSideDetails;
 }): React.JSX.Element {
+  const text = useMessages(GOVERNED_ACTION_MESSAGES).menuPrice;
   const { side } = input;
   return (
     <span className="menu-price-side">
       {side.compareAtPrice === null ? null : (
         <>
-          <s aria-label={`Was ${formatMenuPrice(side.compareAtPrice)}`}>
+          <s aria-label={text.was(formatMenuPrice(side.compareAtPrice))}>
             {formatMenuPrice(side.compareAtPrice)}
           </s>{" "}
         </>
@@ -32,39 +35,33 @@ function PriceSide(input: {
 export function MenuPriceChangeDetails(input: {
   readonly details: MenuPriceDetails;
 }): React.JSX.Element {
+  const text = useMessages(GOVERNED_ACTION_MESSAGES).menuPrice;
   const { details } = input;
   const kind = menuPriceChangeKind(details);
   return (
     <>
       <p className="action-summary">
-        <span>
-          {kind === "deal"
-            ? "Deal on"
-            : kind === "end_deal"
-              ? "End the deal on"
-              : "New price for"}
-        </span>
-        :{" "}
+        <span>{text.kinds[kind]}</span>:{" "}
         <strong>
           <bdi>{details.itemName}</bdi>
         </strong>
       </p>
       <dl className="action-change-facts menu-price-change" data-change={kind}>
         <div>
-          <dt>Before</dt>
+          <dt>{text.before}</dt>
           <dd data-side="before">
             <PriceSide side={details.before} />
           </dd>
         </div>
         <div>
-          <dt>After</dt>
+          <dt>{text.after}</dt>
           <dd data-side="after">
             <PriceSide side={details.after} />
           </dd>
         </div>
         <div>
-          <dt>Shows on</dt>
-          <dd>Every menu, screen and the QR order page</dd>
+          <dt>{text.showsOn}</dt>
+          <dd>{text.everywhere}</dd>
         </div>
       </dl>
     </>

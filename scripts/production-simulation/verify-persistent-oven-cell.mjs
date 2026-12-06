@@ -88,6 +88,53 @@ function after(result) {
 function start(task, attemptId) {
   return { kind: "start", task, attemptId };
 }
+
+// Refactor 18, step 12: a busy cell refuses a boundary change and keeps its
+// segment number, so that the next segment follows the last one.
+const busyRefusals = [];
+async function refuseBusyChange(name, paused, carrier) {
+  ++sequence;
+  const host = await freshHost();
+  try {
+    const cell = paused.checkpoint.definition.cellId;
+    const opened = await host.send({
+      op: "open",
+      cell,
+      opening: {
+        kind: "restore",
+        content: paused.stored.content,
+        digest: paused.stored.digest,
+        sequence: paused.sequence,
+      },
+    });
+    assert.equal(opened.kind, "opened", JSON.stringify(opened).slice(0, 400));
+    const refused = await host.send({
+      op: "prepare",
+      cell,
+      boundary: name,
+      change: { kind: "removal", carrier },
+    });
+    assert.equal(refused.kind, "failed", JSON.stringify(refused).slice(0, 400));
+    const advanced = await host.send({ op: "advance", cell, steps: 32 });
+    assert.equal(
+      advanced.kind,
+      "advanced",
+      JSON.stringify(advanced).slice(0, 400),
+    );
+    assert.equal(
+      advanced.segment.sequence,
+      paused.sequence,
+      `${name}: the segment after a refused change follows the last one`,
+    );
+    busyRefusals.push({
+      name,
+      refusal: refused.message,
+      nextSegment: advanced.segment.sequence,
+    });
+  } finally {
+    await host.close();
+  }
+}
 /** The margins of each attempt, by its identity. */
 const margins = new Map();
 function completed(result) {
@@ -180,6 +227,11 @@ for (const carrier of ["tray-a", "tray-b"]) {
       current.checkpoint.operation,
       "The pause must interrupt physical motion",
     );
+    await refuseBusyChange(
+      `${carrier}-${suffix}-busy-removal`,
+      current,
+      carrier,
+    );
     current = await cell(`${carrier}-${suffix}-finish`, after(current), [
       { kind: "finish" },
     ]);
@@ -219,6 +271,7 @@ writeFileSync(
       result: "passed",
       backend: runtime === undefined ? "native" : "wasm",
       restores,
+      busyRefusals,
       margins: Object.fromEntries(margins),
       steps: current.checkpoint.steps,
       seconds: current.checkpoint.steps * 0.002,

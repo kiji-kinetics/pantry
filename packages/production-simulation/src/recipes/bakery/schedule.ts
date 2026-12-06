@@ -11,10 +11,11 @@ import {
   type StationId,
   type Settings,
 } from "@kiji-kinetics/bakery-model/bakery";
-import type {
-  ProductionWorkcells,
-  ProductionWorkcell,
-  PlannedProductionWorkcell,
+import {
+  continuationPrefix,
+  type ProductionWorkcells,
+  type ProductionWorkcell,
+  type PlannedProductionWorkcell,
 } from "./production-workcells.ts";
 import { physicsDuration, physicsOutcome } from "./physics-playback.ts";
 import { coldCell, type CellId, nativeSkills } from "./workcell-instances.ts";
@@ -33,13 +34,13 @@ import {
   type WorkcellResource,
   type WorkcellResourceId,
 } from "./workcell-input.ts";
+import { staffRoleProfileFor } from "./kitchen-zones.ts";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
-import { assertNever, compareCodePoints } from "@kiji-kinetics/std";
+import { assertNever } from "@kiji-kinetics/std";
 import {
   route,
   resolveScheduleLayout,
   station,
-  stationLabel,
   stations,
   transferTiming,
   travelSeconds,
@@ -48,31 +49,7 @@ import {
   type ScheduleSpatialLayout,
   type Station,
 } from "./schedule-layout.ts";
-export {
-  distance,
-  station,
-  stationLabel,
-  stations,
-  transferTiming,
-  travelSeconds,
-  type ResolvedScheduleLayout,
-  type ScheduleSpatialLayout,
-  type Station,
-} from "./schedule-layout.ts";
-export type {
-  CafeBeverageRecipeId,
-  VitrineCustomerOrder,
-  VitrineOrderChannel,
-  VitrineRefillWave,
-  VitrineRushPresetId,
-  VitrineStockSnapshot,
-} from "./vitrine-types.ts";
 
-export {
-  summarizeVitrineShiftService,
-  exportVitrineShiftServiceJson,
-  exportVitrineShiftServiceCsv,
-} from "./shift-report.ts";
 import { resolved } from "./schedule-types.ts";
 import type {
   BakeryTask,
@@ -81,118 +58,51 @@ import type {
   HandlingFailure,
   HumanId,
   HumanResource,
-  Interval,
   NativeBakeryTask,
   NativeHold,
   NativeReservation,
-  OvenCycle,
   OvenState,
-  Process,
   Release,
   ResolvedRunInput,
   Run,
   RunData,
-  RunModel,
   ScheduleVariant,
   SimulationStep,
   StationResource,
   Step,
-  TaskEvent,
   UnresolvedWait,
   Wait,
   Work,
   WorkcellCapability,
   Worker,
 } from "./schedule-types.ts";
-import { staffRoleProfileFor, stationZone } from "./kitchen-zones.ts";
 import { clock, outageAt } from "./schedule-queries.ts";
-export type {
-  BakeryTask,
-  BakeryTaskId,
-  Batch,
-  FinancierRunInput,
-  Handoff,
-  HumanId,
-  HumanResource,
-  Interval,
-  KitchenZoneId,
-  NativeBakeryTask,
-  NativeHold,
-  NativeReservation,
-  OvenCycle,
-  Process,
-  ResolvedRunInput,
-  Run,
-  ScheduleVariant,
-  TaskEvent,
-  TaskSnapshot,
-  Wait,
-  WorkcellCapability,
-} from "./schedule-types.ts";
-export {
-  staffRoleProfileFor,
-  stationZoneLabel,
-  transferZoneHandoff,
-} from "./kitchen-zones.ts";
-export {
-  type BatchSnapshot,
-  type MachineState,
-  batchAt,
-  clock,
-  describe,
-  doorAt,
-  humanResource,
-  machineAt,
-  metrics,
-  outageAt,
-  taskAt,
-  workName,
-  workerAt,
-  workerTasks,
-} from "./schedule-queries.ts";
-export {
-  PLAN_61A_MASS_BALANCE,
-  plan61AOperationSubsteps,
-  plan61ASubstepAt,
-} from "./plan-61a-substeps.ts";
-export {
-  CAFE_BEVERAGE_ROTATION,
-  VITRINE_ORDER_CHANNELS,
-  VITRINE_RUSH_PRESETS,
-  addCustomVitrineOrder,
-  applyRecommendedVitrineCapacity,
-  exportCustomVitrineOrdersJson,
-  getActiveVitrineChannelFilter,
-  getActiveVitrineRushPreset,
-  getAutoScaleVitrineBatches,
-  getSnapVitrineOrdersToWaves,
-  getVitrineDemandRevision,
-  importCustomVitrineOrdersJson,
-  nudgeVitrineOrderArrivalMinutes,
-  recommendedCapacityForRushPreset,
-  removeCustomVitrineOrder,
-  resetCustomVitrineOrders,
-  restoreVitrineDemandSnapshot,
-  setActiveVitrineChannelFilter,
-  setActiveVitrineRushPreset,
-  setAutoScaleVitrineBatches,
-  setSnapVitrineOrdersToWaves,
-  setVitrineOrderArrivalMinutes,
-  setVitrineOrderItems,
-  shiftAllVitrineOrderArrivals,
-  shouldApplyVitrineCapacity,
-  snapOrderMinutesToNearestWave,
-  subscribeVitrineDemandHistory,
-  subscribeVitrineRushPreset,
-} from "./vitrine-demand.ts";
-export { vitrineStockAt } from "./vitrine-stock.ts";
+import {
+  advanceWork,
+  bakerScore,
+  isPending,
+  notComplete,
+  numeric,
+  readyForOven,
+  runLedger,
+  startBakeCycle,
+  unloadingOven,
+  workId,
+  batchStep,
+  isBakingStep,
+  loadedOvenWait,
+  manualTaskRule,
+  manualWait,
+  notCompletedTask,
+  ovenEntryWait,
+  priority,
+  runModel,
+  stationCapacity,
+  stationFullWait,
+  workerWait,
+} from "./schedule-rules.ts";
 
 const steps = procedureSteps();
-const bakingStepIndex = steps.findIndex(isBakingStep);
-
-function isBakingStep(step: Step): boolean {
-  return step.kind === "process" && step.operation === "bake";
-}
 
 function procedureSteps(): readonly Step[] {
   const result: Step[] = [];
@@ -284,18 +194,6 @@ function nativeTaskId(operation: ProductionWorkcell): NativeBakeryTask["id"] {
 }
 
 // A continuation's recording contains its predecessor's evidence as a prefix.
-export function continuationPrefix(operation: ProductionWorkcell): number {
-  switch (operation.start.kind) {
-    case "reset":
-    case "restaged":
-      return 0;
-    case "continuation":
-      return physicsDuration(operation.start.handoff.predecessor);
-    case "continued":
-      return operation.start.prefixSeconds;
-  }
-}
-
 function rehearsalBatches(
   plan: ProductionWorkcells,
 ): readonly BatchProcedure[] {
@@ -439,7 +337,7 @@ function financierRun(
   };
 }
 
-export function resolveProductionRun(
+function resolveProductionRun(
   plan: ProductionWorkcells,
   spatial: ScheduleSpatialLayout | null,
 ): ResolvedRunInput {
@@ -491,39 +389,6 @@ function hasCellId(id: CellId, cell: WorkcellCapability): boolean {
   return cell.id === id;
 }
 
-function runModel(input: ResolvedRunInput): RunModel {
-  const shared = {
-    settings: input.settings,
-    manualTasks: input.manualTasks,
-    variant: input.variant,
-    faults: input.faults,
-    unit: input.unit,
-    batches: input.batches,
-    resources: input.resources,
-    stationResources: input.stationResources,
-    workcellResources: input.workcellResources,
-    ...(input.layout === undefined ? {} : { layout: input.layout }),
-  };
-  switch (input.source) {
-    case "financier":
-      return {
-        ...shared,
-        source: "financier",
-        fingerprint: null,
-        workcells: [],
-      };
-    case "production":
-      return {
-        ...shared,
-        source: "production",
-        fingerprint: input.fingerprint,
-        workcells: input.workcells,
-      };
-    default:
-      return assertNever(input, "Unexpected simulator state");
-  }
-}
-
 function hasStationId(id: StationId, resource: StationResource): boolean {
   return resource.id === id;
 }
@@ -558,13 +423,16 @@ export function* simulateSteps(
   const model = runModel(input);
   const workers: Worker[] = input.resources.map(workerFromResource);
   const work: Work[] = [];
-  const intervals: Interval[] = [];
-  const completions: { batch: string; time: number }[] = [];
-  const reservations = new Map<StationId, Set<string>>();
-  const checkpoints = new Set<number>([0]);
-  const cycles: OvenCycle[] = [];
-  const taskEvents: TaskEvent[] = [];
-  const completedTasks = new Set<string>();
+  const ledger = runLedger();
+  const {
+    intervals,
+    completions,
+    reservations,
+    checkpoints,
+    cycles,
+    taskEvents,
+    completedTasks,
+  } = ledger;
   const nativeHolds: NativeHold[] = [];
   const handlingFailures: HandlingFailure[] = [];
   const releases: Release[] = [];
@@ -572,9 +440,6 @@ export function* simulateSteps(
   const unresolvedWaits: UnresolvedWait[] = [];
   let emittedEvents = 0;
   let oven: OvenState = { kind: "idle" };
-  for (const item of stations) {
-    reservations.set(item.id, new Set());
-  }
   for (const batch of batches) {
     work.push({
       batch,
@@ -705,14 +570,7 @@ export function* simulateSteps(
           time,
         );
       }
-      const index = item.state.index + 1;
-      if (index === item.batch.steps.length) {
-        reservations.get(task.station)!.delete(item.batch.id);
-        completions.push({ batch: item.batch.id, time });
-        item.state = { kind: "complete", completion: time };
-      } else {
-        item.state = { kind: "pending", index, location: task.station };
-      }
+      advanceWork(ledger, item, task.station, time);
     }
     for (const release of releases) {
       if (release.time !== time) continue;
@@ -797,27 +655,17 @@ export function* simulateSteps(
         absent,
         layout,
       );
-      if (
-        manual !== null &&
-        (time < manual.earliestStartSeconds ||
-          !manual.dependsOn.every(completedTasks.has.bind(completedTasks)))
-      ) {
+      const held = manualWait(manual, time, completedTasks);
+      if (held !== null) {
         waiting.push({
           batch: item.batch.id,
           location: item.state.location,
           station: destination,
-          reason: time < manual.earliestStartSeconds ? "start" : "dependency",
-          label:
-            time < manual.earliestStartSeconds
-              ? `Earliest task start ${clock(manual.earliestStartSeconds)}`
-              : `Waiting for ${manual.dependsOn.filter(notCompletedTask.bind(null, completedTasks)).join(", ")}`,
+          ...held,
         });
         continue;
       }
-      const capacity =
-        stationResource.unit === "trays"
-          ? Math.floor(stationResource.capacity / settings.traysPerBatch)
-          : stationResource.capacity;
+      const capacity = stationCapacity(stationResource, settings);
       if (isBakingStep(step)) {
         continue;
       }
@@ -913,12 +761,12 @@ export function* simulateSteps(
         continue;
       }
       if (step.kind === "native") {
-        const attempt = step.operation.attempt;
-        if (attempt.kind === "awaiting-evidence") {
+        const operation = step.operation;
+        if (operation.state === "bound") {
           const hold: NativeHold = {
             kind: "awaiting-evidence",
-            operation: step.operation,
-            attemptId: attempt.input.request.attemptId,
+            operation,
+            attemptId: operation.attempt.input.request.attemptId,
             start: time,
           };
           nativeHolds.push(hold);
@@ -934,11 +782,8 @@ export function* simulateSteps(
             location: destination,
             hold,
           };
-        } else if (
-          attempt.kind === "completed" ||
-          attempt.kind === "recovery-required"
-        ) {
-          const recording = attempt.recording;
+        } else {
+          const recording = operation.attempt.recording;
           const task: NativeBakeryTask = {
             id: nativeTaskId(step.operation),
             kind: "native",
@@ -952,7 +797,7 @@ export function* simulateSteps(
                 physicsDuration(recording) - continuationPrefix(step.operation),
               ),
             attended: false,
-            operation: { ...step.operation, attempt },
+            operation,
             recording,
             outcome: physicsOutcome(recording).kind,
           };
@@ -960,67 +805,23 @@ export function* simulateSteps(
           taskEvents.push({ kind: "started", time, task });
           checkpoints.add(task.end);
           item.state = { kind: "running", index, task };
-        } else {
-          throw new Error(
-            "Production requires a settled cold transfer attempt",
-          );
         }
         continue;
       }
-      if (
-        destination === "bake" &&
-        (oven.kind === "baking" ||
-          oven.kind === "unloading" ||
-          (oven.kind === "loading" && time >= oven.closeAt))
-      ) {
+      const blocked =
+        (destination === "bake"
+          ? ovenEntryWait(oven, { settings, variant }, time)
+          : null) ??
+        stationFullWait(destination, occupied, item.batch.id, capacity) ??
+        (attended && !worker
+          ? workerWait(step, manual, absent, input.faults.outage?.end ?? time)
+          : null);
+      if (blocked !== null) {
         waiting.push({
           batch: item.batch.id,
           location: item.state.location,
           station: destination,
-          reason: "cycle",
-          label: "Waiting for the next oven cycle",
-        });
-        continue;
-      }
-      if (destination === "bake" && outageAt({ settings, variant }, time)) {
-        waiting.push({
-          batch: item.batch.id,
-          location: item.state.location,
-          station: destination,
-          reason: "outage",
-          label: `Oven unavailable until ${clock(settings.outageEnd * 60)}`,
-        });
-        continue;
-      }
-      if (!occupied.has(item.batch.id) && occupied.size >= capacity) {
-        waiting.push({
-          batch: item.batch.id,
-          location: item.state.location,
-          station: destination,
-          reason: "station",
-          label: `${stationLabel(destination)} full: batch ${[...occupied].join(", ")}`,
-        });
-        continue;
-      }
-      if (attended && !worker) {
-        waiting.push({
-          batch: item.batch.id,
-          location: item.state.location,
-          station: destination,
-          reason:
-            step.kind !== "handoff" &&
-            manual?.workerId !== undefined &&
-            manual.workerId === absent
-              ? "outage"
-              : "worker",
-          label:
-            step.kind === "handoff"
-              ? `Assigned baker ${step.operation.workerId} is busy`
-              : manual?.workerId !== null && manual?.workerId !== undefined
-                ? manual.workerId === absent
-                  ? `${outageResourceName(absent)} unavailable until ${clock(input.faults.outage?.end ?? time)}`
-                  : `Assigned baker ${manual.workerId} is busy`
-                : "All workers are busy",
+          ...blocked,
         });
         continue;
       }
@@ -1205,33 +1006,13 @@ export function* simulateSteps(
         time >= oven.closeAt ||
         !work.some(beforeOven))
     ) {
-      const end = time + settings.bake * 60;
-      cycles.push({
-        id: cycles.length + 1,
-        batches: readyToBake.map(workId),
-        trays: readyToBake.length * settings.traysPerBatch,
-        start: time,
-        end,
-      });
-      for (const item of readyToBake) {
-        const task: Process = {
-          id: `batch:${item.batch.id}:process:bake`,
-          kind: "process",
-          batch: item.batch.id,
-          station: "bake",
-          operation: "bake",
-          start: time,
-          arrival: time,
-          end,
-          attended: false,
-        };
-        intervals.push(task);
-        taskEvents.push({ kind: "started", time, task });
-        item.state = { kind: "running", index: bakingStepIndex, task };
-      }
-      checkpoints.add(time);
-      checkpoints.add(end);
-      oven = { kind: "baking", end };
+      oven = startBakeCycle(
+        ledger,
+        readyToBake,
+        settings.traysPerBatch,
+        time,
+        time + settings.bake * 60,
+      );
     }
     for (const item of readyToBake) {
       if (item.state.kind === "pending") {
@@ -1239,10 +1020,7 @@ export function* simulateSteps(
           batch: item.batch.id,
           location: "bake",
           station: "bake",
-          reason: outageAt({ settings, variant }, time) ? "outage" : "cycle",
-          label: outageAt({ settings, variant }, time)
-            ? `Oven unavailable until ${clock(settings.outageEnd * 60)}`
-            : "Loaded; waiting for the shared bake cycle",
+          ...loadedOvenWait({ settings, variant }, time),
         });
       }
     }
@@ -1342,32 +1120,6 @@ function workerAvailableFor(step: Step, worker: Worker): boolean {
   return worker.resource.capabilities.includes("manual-processing");
 }
 
-function manualTaskRule(
-  rules: readonly ProductionManualTask[],
-  batchId: string,
-  step: Step,
-  location: StationId | null,
-): ProductionManualTask | null {
-  let id: string;
-  switch (step.kind) {
-    case "process":
-      id = `batch:${batchId}:process:${step.operation}`;
-      break;
-    case "transfer":
-      id = `batch:${batchId}:transfer:${location}:${step.station}`;
-      break;
-    case "handoff":
-    case "native":
-    case "planned":
-      return null;
-    default:
-      return assertNever(step, "Unexpected simulator state");
-  }
-  return rules.find(hasManualTaskId.bind(null, id)) ?? null;
-}
-function hasManualTaskId(id: string, task: ProductionManualTask): boolean {
-  return task.bakeryTaskId === id;
-}
 function availableWorker(
   workers: readonly Worker[],
   step: Step,
@@ -1399,20 +1151,15 @@ function availableWorker(
   if (targetStation === null) {
     return candidates[0];
   }
-  const targetZone = stationZone(targetStation);
   let best = candidates[0]!;
   let bestScore = -Infinity;
   for (const cand of candidates) {
-    const profile = staffRoleProfileFor(cand.resource.id);
-    let score = 0;
-    if (profile.zone === targetZone) score += 100;
-    if (profile.preferredStations.includes(targetStation)) score += 50;
-    const targetPt = station(targetStation, layout).handoff;
-    const dist = Math.hypot(
-      cand.position[0] - targetPt[0],
-      cand.position[1] - targetPt[1],
+    const score = bakerScore(
+      cand.resource.id,
+      cand.position,
+      targetStation,
+      layout,
     );
-    score -= dist * 4;
     if (score > bestScore) {
       bestScore = score;
       best = cand;
@@ -1465,10 +1212,6 @@ function failedWork(item: Work): boolean {
     item.state.kind === "failed" ||
     (item.state.kind === "native-held" && item.state.hold.kind === "failed")
   );
-}
-
-function notCompletedTask(completed: ReadonlySet<string>, id: string): boolean {
-  return !completed.has(id);
 }
 
 // A chain owns its whole resource set until clearance or explicit recovery.
@@ -1591,56 +1334,10 @@ function beforeEnd(end: number, time: number): boolean {
   return time <= end;
 }
 
-function unloadingOven(item: Work): boolean {
-  return (
-    item.state.kind === "running" &&
-    item.state.task.kind === "transfer" &&
-    item.state.task.from === "bake"
-  );
-}
-
-function readyForOven(item: Work): boolean {
-  return (
-    item.state.kind === "pending" &&
-    isBakingStep(batchStep(item.batch, item.state.index))
-  );
-}
-
-function batchStep(batch: BatchProcedure, index: number): Step {
-  const step = batch.steps[index];
-  if (step === undefined)
-    throw new Error(`Missing step ${index} for batch ${batch.id}`);
-  return step;
-}
-
 // Robot-only rehearsal trays never bake; only a batch with baking ahead waits.
 function beforeOven(item: Work): boolean {
   return (
     item.state.kind !== "complete" &&
     item.batch.steps.slice(item.state.index + 1).some(isBakingStep)
-  );
-}
-
-function numeric(a: number, b: number): number {
-  return a - b;
-}
-
-function notComplete(item: Work): boolean {
-  return item.state.kind !== "complete";
-}
-
-function workId(item: Work): string {
-  return item.batch.id;
-}
-
-function isPending(item: Work): boolean {
-  return item.state.kind === "pending";
-}
-
-function priority(a: Work, b: Work): number {
-  return (
-    a.batch.deadline - b.batch.deadline ||
-    a.batch.release - b.batch.release ||
-    compareCodePoints(a.batch.id, b.batch.id)
   );
 }

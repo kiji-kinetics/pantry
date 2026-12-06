@@ -1,0 +1,525 @@
+{
+  "brand": {
+    "company": "Kiji",
+    "full_company": "Kiji Kinetics",
+    "mark_svg": "kiji-mark.svg",
+    "fonts_dir": "fonts"
+  },
+  "deck": {
+    "title": "Kiji — Bakery Cafe Appliances (日本語 + English)",
+    "output_pdf": "kiji_appliances.pdf",
+    "page_width_in": 16,
+    "page_height_in": 9
+  },
+  "categories": [
+    {
+      "id": "bakery",
+      "ja": "ベーカリー",
+      "en": "Bakery"
+    },
+    {
+      "id": "coffee",
+      "ja": "コーヒー",
+      "en": "Coffee"
+    },
+    {
+      "id": "cold",
+      "ja": "冷蔵",
+      "en": "Cold Storage"
+    },
+    {
+      "id": "washing",
+      "ja": "洗浄・収納",
+      "en": "Washing/Storage"
+    },
+    {
+      "id": "pos",
+      "ja": "POS",
+      "en": ""
+    }
+  ],
+  "slides": [
+    {
+      "id": "cover",
+      "layout": "cover",
+      "category": null,
+      "kicker_ja": "カフェ設備 · 食品、POS、コーヒー",
+      "kicker_en": "CAFE SETUP · FOOD, POS AND COFFEE",
+      "title_ja": "ベーカリー\nカフェの機器",
+      "title_en": "Appliances for a bakery cafe",
+      "lead_ja": "参考カフェの食品、POS、コーヒー機器を紹介します。",
+      "lead_en": "Food, POS and coffee appliances from the reference cafe.",
+      "image": "appliances-images/01-oven-hood.jpg"
+    },
+    {
+      "id": "oven-and-hood",
+      "layout": "split-photo",
+      "category": "bakery",
+      "kicker": "01 · ベーカリー · BAKERY",
+      "title_ja": "オーブンと排気フード",
+      "title_en": "Oven and exhaust hood",
+      "lead_ja": "小型のコンベクションオーブンでペストリーを焼き、温め直します。上の排気フードが熱、蒸気、においを排出します。",
+      "lead_en": "A compact convection oven bakes and reheats pastries. The exhaust hood above it removes heat, steam and smells.",
+      "image": "appliances-images/01-oven-hood.jpg",
+      "bullets": [
+        {
+          "ja": "マルゼン MBCO-4ME、4段、単相200 V（定価73.4万円・税抜）",
+          "en": "Maruzen MBCO-4ME, 4 trays, single-phase 200 V (list ¥734,000 + tax)"
+        },
+        {
+          "ja": "段数が必要ならマルゼン MBCO-5E、5段（定価99万円・税抜）",
+          "en": "For more trays: Maruzen MBCO-5E, 5 trays (list ¥990,000 + tax)"
+        },
+        {
+          "ja": "地域の規定で認められれば、フードは不要",
+          "en": "No hood, if your local code allows it"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "マルゼンのコンベクションオーブン。型番は読めません。",
+          "en": "Maruzen convection oven. Model not readable."
+        },
+        {
+          "label": "Blenderファイル · Blender file",
+          "ja": "マルゼン MBCO-5E（最も近い型番）",
+          "en": "Maruzen MBCO-5E, the closest model"
+        }
+      ]
+    },
+    {
+      "id": "oven-comparison",
+      "layout": "comparison-table",
+      "category": "bakery",
+      "kicker": "02 · ベーカリー · BAKERY",
+      "title_ja": "オーブンの比較：MBCO-4MEとMBCO-5E",
+      "title_en": "Oven choice: MBCO-4ME or MBCO-5E",
+      "lead_ja": "MBCO-5Eは1回に約2.5倍焼けます。MBCO-4MEは約28万円安いです。",
+      "lead_en": "The MBCO-5E bakes about 2.5 times as much in each load. The MBCO-4ME costs about ¥280,000 less.",
+      "columns": ["MBCO-4ME", "MBCO-5E"],
+      "rows": [
+        {
+          "label_ja": "天板",
+          "label_en": "Trays",
+          "col1_ja": "4 × 400 × 300 mm",
+          "col1_en": "",
+          "col2_ja": "5 × 600 × 400 mm",
+          "col2_en": ""
+        },
+        {
+          "label_ja": "1回に焼ける18 cmパイ（目安）",
+          "label_en": "18 cm pies per load (rough)",
+          "col1_ja": "約8台",
+          "col1_en": "about 8",
+          "col2_ja": "約30台",
+          "col2_en": "about 30"
+        },
+        {
+          "label_ja": "電源",
+          "label_en": "Power",
+          "col1_ja": "3.1 kW、単相200 V",
+          "col1_en": "3.1 kW, single-phase 200 V",
+          "col2_ja": "9.5 kW、三相200 V",
+          "col2_en": "9.5 kW, 3-phase 200 V"
+        },
+        {
+          "label_ja": "外形寸法（幅 × 奥行 × 高さ）",
+          "label_en": "Outside size (W × D × H)",
+          "col1_ja": "700 × 700 × 580 mm",
+          "col1_en": "",
+          "col2_ja": "900 × 800 × 705 mm",
+          "col2_en": ""
+        },
+        {
+          "label_ja": "税込価格（定価）",
+          "label_en": "Price with tax (list)",
+          "col1_ja": "約80.7万円",
+          "col1_en": "about ¥807,000",
+          "col2_ja": "約108.9万円",
+          "col2_en": "about ¥1,089,000"
+        },
+        {
+          "label_ja": "中古の落札価格（2015〜2022年製）",
+          "label_en": "Used, sold online (2015–2022 models)",
+          "col1_ja": "約14〜25万円",
+          "col1_en": "about ¥140,000–250,000",
+          "col2_ja": "約25〜37万円",
+          "col2_en": "about ¥250,000–370,000"
+        }
+      ],
+      "banner": {
+        "ja": "1日3回以下ならMBCO-4ME。店とギフト用にパイをまとめて焼くならMBCO-5E。",
+        "en": "Choose the MBCO-4ME if you bake 3 loads a day or fewer. Choose the MBCO-5E if you bake pies in batches for the shop and gift boxes."
+      }
+    },
+    {
+      "id": "pastry-bench",
+      "layout": "split-photo",
+      "category": "bakery",
+      "kicker": "03 · ベーカリー · BAKERY",
+      "title_ja": "作業台とクーリングラック",
+      "title_en": "Pastry bench and cooling rack",
+      "lead_ja": "作業台でパイ生地をのばし、型に敷きます。焼いたパイはラックに置いて冷まします。",
+      "lead_en": "Staff roll out pie dough and line the tins on the bench. Baked pies cool on the rack.",
+      "image": "appliances-images/04-bench-rack.jpg",
+      "bullets": [
+        {
+          "ja": "木製天板の作業台 × 1（約1,500 × 760 mm）",
+          "en": "1 wood-top work table (about 1,500 × 760 mm)"
+        },
+        {
+          "ja": "またはステンレス台と大理石のペストリーボード",
+          "en": "Or a stainless table with a marble pastry board"
+        },
+        {
+          "ja": "トレーラック × 1、または卓上のワイヤーラック",
+          "en": "1 tray rack, or a countertop wire cooling rack"
+        },
+        {
+          "ja": "フードプロセッサー Panasonic MK-K82 × 1（パイ生地用、約1.5万円）",
+          "en": "1 Panasonic MK-K82 food processor (about ¥15,000)"
+        },
+        {
+          "ja": "中古：ステンレス台 約1.5〜3.5万円、トレーラック 約4.4万円",
+          "en": "Used: table ¥15,000–35,000, rack about ¥44,000"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "参考カフェの写真にはありません",
+          "en": "Not in the cafe photos"
+        }
+      ]
+    },
+    {
+      "id": "dough-sheeter",
+      "layout": "text-only",
+      "category": "bakery",
+      "kicker": "04 · ベーカリー · BAKERY",
+      "title_ja": "パイローラー（ドウシーター）",
+      "title_en": "Dough sheeter",
+      "lead_ja": "クロワッサンとパイの生地を同じ厚さにのばします。手回し式なので、電源は不要です。",
+      "lead_en": "Staff roll croissant and pie dough to an even thickness. The hand-crank sheeter needs no power.",
+      "bullets": [
+        {
+          "ja": "日本ニーダー RS201、手動のリバースシーター（約10.7万円）",
+          "en": "Nihon Kneader RS201, manual reverse sheeter (about ¥107,000)"
+        },
+        {
+          "ja": "ローラー幅400 mm、生地の厚さは0〜27 mm",
+          "en": "400 mm rollers, dough thickness 0–27 mm"
+        },
+        {
+          "ja": "使うときは作業台の上で約1,200 × 610 mm",
+          "en": "In use, about 1,200 × 610 mm on the bench"
+        },
+        {
+          "ja": "たためば290 × 480 × 110 mm、重さ約6.5 kg",
+          "en": "Folds to 290 × 480 × 110 mm, weighs about 6.5 kg"
+        },
+        {
+          "ja": "シーターボードは別売：価格は販売店に確認",
+          "en": "The sheeter board is extra: ask the seller for its price"
+        }
+      ],
+      "banner": {
+        "ja": "クロワッサンが主力になったら、電動の卓上シーターにしてください。新品は約73万円、中古は約22〜50万円です。",
+        "en": "If croissants become a main product, change to an electric tabletop sheeter. New ones cost about ¥730,000, used ones about ¥220,000–495,000."
+      }
+    },
+    {
+      "id": "portable-hotplate",
+      "layout": "split-photo",
+      "category": "bakery",
+      "kicker": "05 · ベーカリー · BAKERY",
+      "title_ja": "卓上IHコンロ",
+      "title_en": "Portable hotplate",
+      "lead_ja": "パイのフィリングを鍋で煮ます。卓上型なので、使う場所に移動できます。",
+      "lead_en": "Staff cook pie filling in a pot on the hotplate. It is portable, so staff can move it to the work area.",
+      "image": "appliances-images/06-hotplate-kz-ck1402.jpg",
+      "bullets": [
+        {
+          "ja": "Panasonic KZ-CK1402、100 V・1,400 W、約3万円（Blenderファイルあり）",
+          "en": "Panasonic KZ-CK1402, 100 V, 1,400 W, about ¥30,000 (Blender file)"
+        },
+        {
+          "ja": "普通のコンセントで使えます。ガスや200 Vの工事は不要です",
+          "en": "Works on a normal outlet: no gas or 200 V work"
+        },
+        {
+          "ja": "底が平らな磁性鍋（直径12〜26 cm）を使います",
+          "en": "Needs a flat magnetic pan, 12–26 cm across"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "参考カフェの写真にはありません",
+          "en": "Not in the cafe photos"
+        },
+        {
+          "label": "Blenderファイル · Blender file",
+          "ja": "KZ-CK1402",
+          "en": "KZ-CK1402"
+        }
+      ]
+    },
+    {
+      "id": "pastry-case",
+      "layout": "split-photo",
+      "category": "bakery",
+      "kicker": "06 · ベーカリー · BAKERY",
+      "title_ja": "ペストリーケース",
+      "title_en": "Pastry display case",
+      "lead_ja": "会計カウンターの透明ケースにペストリーを並べます。お客様は注文するときに商品を見られます。",
+      "lead_en": "A clear display case at the POS counter shows the pastries. Customers see the food when they order.",
+      "image": "appliances-images/07-pastry-case.jpg",
+      "bullets": [
+        {
+          "ja": "ふたが上に開く卓上アクリルケース × 1（約5万円）",
+          "en": "1 countertop acrylic case with lift-up lids (about ¥50,000)"
+        },
+        {
+          "ja": "国内のアクリル店でサイズ注文できます",
+          "en": "Japanese acrylic shops make them to size"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "アクリルケース。ブランド表示なし。",
+          "en": "Acrylic case. No brand visible."
+        }
+      ]
+    },
+    {
+      "id": "espresso-machine",
+      "layout": "split-photo",
+      "category": "coffee",
+      "kicker": "07 · コーヒー · COFFEE",
+      "title_ja": "エスプレッソマシンとグラインダー",
+      "title_en": "Espresso machine and grinder",
+      "lead_ja": "マシンでエスプレッソを抽出し、ミルクをスチームします。横のグラインダー1台で1杯ごとに豆を挽きます。",
+      "lead_en": "The espresso machine makes espresso and steams milk. One grinder next to it grinds fresh coffee for each shot.",
+      "image": "appliances-images/08-espresso-grinder.jpg",
+      "bullets": [
+        {
+          "ja": "WPM KD-330X、1グループ、単相200 V（約39万円）",
+          "en": "WPM KD-330X, 1 group, single-phase 200 V (about ¥385,000)"
+        },
+        {
+          "ja": "WPM ZD-17OD オンデマンドグラインダー × 1（約8万円）",
+          "en": "One WPM ZD-17OD on-demand grinder (about ¥76,000)"
+        },
+        {
+          "ja": "グラインダーは1台。デカフェでは挽き目を変えます",
+          "en": "One grinder only: change the setting for decaf"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "2グループ機。ブランドは読めません。",
+          "en": "2-group machine. Brand not readable."
+        }
+      ]
+    },
+    {
+      "id": "refrigerator",
+      "layout": "split-photo",
+      "category": "cold",
+      "kicker": "08 · 冷蔵 · COLD STORAGE",
+      "title_ja": "冷蔵庫",
+      "title_en": "Refrigerator",
+      "lead_ja": "縦型の冷凍冷蔵庫に牛乳、バター、生地、食品を冷やして保管します。家庭用は業務用より安いです。",
+      "lead_en": "An upright fridge-freezer keeps milk, butter, dough and food cold. A home model costs less than a commercial one.",
+      "image": "appliances-images/09-fridge.jpg",
+      "bullets": [
+        {
+          "ja": "日立 R-HWS47XL、470 L冷凍冷蔵庫 × 1（約19万円）",
+          "en": "1 × Hitachi R-HWS47XL, 470 L fridge-freezer (about ¥190,000)"
+        },
+        {
+          "ja": "必要なら2台目を追加",
+          "en": "Add a second one if needed"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "ホシザキ 2ドア台下冷蔵庫",
+          "en": "Hoshizaki 2-door counter fridge"
+        },
+        {
+          "label": "Blenderファイル · Blender file",
+          "ja": "ホシザキ RT-120SNJ",
+          "en": "Hoshizaki RT-120SNJ"
+        }
+      ]
+    },
+    {
+      "id": "ice-machine",
+      "layout": "split-photo",
+      "category": "cold",
+      "kicker": "09 · 冷蔵 · COLD STORAGE",
+      "title_ja": "製氷機",
+      "title_en": "Ice machine",
+      "lead_ja": "台下製氷機でコールドドリンク用の氷を作ります。氷は上ぶた付きのビンに貯めます。",
+      "lead_en": "An under-counter ice machine makes ice for cold drinks. It keeps the ice in a bin with a lid that opens at the top.",
+      "image": "appliances-images/10-ice-machine.jpg",
+      "bullets": [
+        {
+          "ja": "ホシザキ IM-25P × 1、1日25 kg（約19万円）",
+          "en": "1 × Hoshizaki IM-25P, 25 kg a day (about ¥190,000)"
+        },
+        {
+          "ja": "中古のIM-25Mなら約3〜12万円",
+          "en": "A used IM-25M costs about ¥30,000–120,000"
+        },
+        {
+          "ja": "または袋入りの氷と冷凍庫",
+          "en": "Or bagged ice and a freezer"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "ホシザキ IMシリーズ製氷機（推定）",
+          "en": "Hoshizaki IM-series ice maker (likely)"
+        }
+      ]
+    },
+    {
+      "id": "sinks-prerinse",
+      "layout": "split-photo",
+      "category": "washing",
+      "kicker": "10 · 洗浄・収納 · WASHING/STORAGE",
+      "title_ja": "シンクとプレリンススプレー",
+      "title_en": "Sinks and pre-rinse spray",
+      "lead_ja": "カップ、皿、カトラリーは手で洗います。スプリングアーム付きの強いプレリンススプレーで、汚れをすばやく落とします。",
+      "lead_en": "Staff wash cups, plates and cutlery by hand. A strong pre-rinse spray on a spring arm removes food quickly.",
+      "image": "appliances-images/11-sinks-prerinse.jpg",
+      "bullets": [
+        {
+          "ja": "マルゼン BS2-126N 2槽シンク（約5.7万円）",
+          "en": "Maruzen BS2-126N 2-bowl sink (about ¥57,000)"
+        },
+        {
+          "ja": "TO-600N プレリンスシャワー（約13万円）",
+          "en": "TO-600N pre-rinse spray unit (about ¥134,000)"
+        },
+        {
+          "ja": "手洗いシンクと壁棚（中古の棚 約0.8万円）",
+          "en": "1 hand-wash sink and wall shelves (used shelf ¥8,000)"
+        },
+        {
+          "ja": "中古：2槽シンク 約2.3〜4万円、手洗いシンク 約2〜2.8万円",
+          "en": "Used: 2-bowl sink ¥23,000–40,000, hand-wash sink ¥20,000–28,000"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "ホシザキ JWE食器洗浄機（推定）",
+          "en": "Hoshizaki JWE dishwasher (likely)"
+        }
+      ]
+    },
+    {
+      "id": "square-pos",
+      "layout": "split-photo",
+      "category": "pos",
+      "kicker": "11 · POS · POS",
+      "title_ja": "Square POSシステム",
+      "title_en": "Square POS system",
+      "lead_ja": "スタッフはSquare StandのiPadで注文と会計を行います。台下のプリンターがレシートを印刷し、キャッシュドロアを開けます。",
+      "lead_en": "Staff take orders and payments on iPads in Square Stands. A printer under the counter prints receipts and opens the cash drawer.",
+      "image": "appliances-images/12-square-pos.jpg",
+      "bullets": [
+        {
+          "ja": "Square Register × 1、またはiPad + Square Stand × 1",
+          "en": "1 Square Register, or 1 iPad in a Square Stand"
+        },
+        {
+          "ja": "レシートプリンター × 1、キャッシュドロア × 1",
+          "en": "1 receipt printer and 1 cash drawer"
+        },
+        {
+          "ja": "Kiji Checkoutと連携し、注文・在庫・売上を統合管理",
+          "en": "Pairs with Kiji Checkout for unified orders, stock and sales"
+        }
+      ],
+      "info_box": [
+        {
+          "label": "写真の機器 · In the photo",
+          "ja": "Square StandとiPad。Star mC-Print3プリンター（推定）。",
+          "en": "Square Stand with iPad. Star mC-Print3 printer (likely)."
+        }
+      ]
+    },
+    {
+      "id": "budget",
+      "layout": "budget-table",
+      "category": null,
+      "kicker": "予算 · BUDGET",
+      "title_ja": "概算予算：約300万円",
+      "title_en": "Rough budget: about ¥3.0M",
+      "lead_ja": "上限の目安です。新品、税込みで、見積もりではありません。設置、電気、配管、ダクト工事は含みません。",
+      "lead_en": "Top range: new, tax included. These are estimates, not quotes. Installation, electrical work, plumbing and ducting are not included.",
+      "rows": [
+        {
+          "cat_ja": "ベーカリー",
+          "cat_en": "Bakery",
+          "items_ja": "オーブン81万円・フード50万円・パイローラー11万円・フードプロセッサー2万円・アクリルケース5万円・IH3万円・作業台10万円",
+          "items_en": "Maruzen oven ¥0.81M · hood ¥0.5M · sheeter ¥0.11M · food processor ¥0.02M · acrylic case ¥0.05M · hotplate ¥0.03M · bench and rack ¥0.1M",
+          "amount_ja": "162万円",
+          "amount_en": "¥1.6M"
+        },
+        {
+          "cat_ja": "コーヒー",
+          "cat_en": "Coffee",
+          "items_ja": "WPM KD-330X 39万円・WPM ZD-17OD 8万円",
+          "items_en": "WPM KD-330X ¥0.39M · WPM ZD-17OD grinder ¥0.08M",
+          "amount_ja": "47万円",
+          "amount_en": "¥0.47M"
+        },
+        {
+          "cat_ja": "冷蔵",
+          "cat_en": "Cold Storage",
+          "items_ja": "日立冷凍冷蔵庫19万円・製氷機IM-25P 19万円",
+          "items_en": "Hitachi fridge-freezer ¥0.19M · IM-25P ice machine ¥0.19M",
+          "amount_ja": "38万円",
+          "amount_en": "¥0.38M"
+        },
+        {
+          "cat_ja": "洗浄・収納",
+          "cat_en": "Washing/Storage",
+          "items_ja": "マルゼン2槽シンク6万円・プレリンス13万円・手洗いシンク5万円・壁棚10万円",
+          "items_en": "Maruzen 2-bowl sink ¥0.06M · pre-rinse unit ¥0.13M · hand-wash sink ¥0.05M · shelves ¥0.1M",
+          "amount_ja": "34万円",
+          "amount_en": "¥0.34M"
+        },
+        {
+          "cat_ja": "POS",
+          "cat_en": "",
+          "items_ja": "Square RegisterまたはiPadとスタンド、プリンター、キャッシュドロア",
+          "items_en": "Square Register or iPad and stand, printer, cash drawer",
+          "amount_ja": "20万円",
+          "amount_en": "¥0.2M"
+        }
+      ],
+      "total": {
+        "label_ja": "合計",
+        "label_en": "Total",
+        "note_ja": "MBCO-5Eなら約330万円。中古のオーブン・台・シンク・棚なら約230万円",
+        "note_en": "With the MBCO-5E: about ¥3.3M. With a used oven, tables, sinks and shelves: about ¥2.3M",
+        "capex_ja": "資金計画（Financial Plan）：機器250万円＋内装250万円＋保証金・礼金175万円＝初期投資計675万円",
+        "capex_en": "Financial Plan (source of truth): ¥2.5M equipment + ¥2.5M fit-out + ¥1.75M deposit & key money = ¥6.75M total",
+        "amount_ja": "約300万円",
+        "amount_en": "about ¥3.0M"
+      }
+    }
+  ]
+}

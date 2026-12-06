@@ -13,7 +13,9 @@ import {
   type SupplyCostLineWrite,
   type SupplyCostTerms,
 } from "@kiji-kinetics/kitchen-control-api";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { buildLotWritesForSheet, inspectDirtyLots } from "./costs-lots-drawer";
+import { COSTS_MESSAGES } from "./costs-messages";
 import {
   currencyDigits,
   hydrateFromOverview,
@@ -524,6 +526,7 @@ export function buildSheetWritePayload(
     }>
   | Readonly<{ ok: false; error: string }> {
   const dirty = inspectDirtyCells(overview, projected);
+  const words = COSTS_MESSAGES[portalLanguage()].grid;
 
   const priceWrites: OfferPriceWrite[] = [];
   if (overview.canEditPrices) {
@@ -595,7 +598,7 @@ export function buildSheetWritePayload(
     ) {
       return {
         ok: false,
-        error: `Enter a positive pack quantity and price for ${item.name}.`,
+        error: words.packRequired(item.name),
       };
     }
     const hasAnyBulk =
@@ -617,7 +620,7 @@ export function buildSheetWritePayload(
       ) {
         return {
           ok: false,
-          error: `Complete all three 7-day bulk tier cells (or clear all three) for ${item.name}.`,
+          error: words.bulkIncomplete(item.name),
         };
       }
       bulkTier = {

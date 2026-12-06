@@ -224,7 +224,7 @@ export async function readBakeBoard(
   const parts = bakeParts.use();
   const [levels, proposals, workflows, gateways, runs, handRecords] =
     await Promise.all([
-      listBakeStockLevels(db, organisationId),
+      listBakeStockLevels(db, organisationId, now),
       listBakeProposals(db, organisationId),
       listAppliedWorkflows(db, organisationId),
       parts.devices.listGateways(db, organisationId),
@@ -256,6 +256,7 @@ export async function readBakeBoard(
         )?.counterPieces ?? null;
       return {
         ...level,
+        dayLevels: level.dayLevels.map((day) => ({ ...day })),
         counterPieces,
         toBakePieces: toBakePieces(level, counterPieces),
         recipe: recipes[index] ?? null,

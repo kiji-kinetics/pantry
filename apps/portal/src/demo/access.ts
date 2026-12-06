@@ -7,15 +7,173 @@ import type {
   AccessControlView,
 } from "@kiji-kinetics/control-api/portal/access-models";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+
 import { isRead, ok, type DemoArea } from "./answers";
 import { DAY, HOUR } from "./clock";
-import { ORGANISATION_ID } from "./workspace";
+import { demoText } from "./language";
+import { DEMO_BAKER, DEMO_PERSON } from "./shop";
+import { ACCOUNTS, ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
 /*
  * The Access page of the demo shop: what the agents can do, who gave each
  * permission, and who can read each source. The texts of the capabilities
  * are those of the capability catalogue.
  */
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      capabilities: {
+        caseRead: {
+          label: "Read Case context",
+          description:
+            "View accepted Case context available to the current authority.",
+        },
+        discovery: {
+          label: "Discover connected integrations",
+          description:
+            "View bounded connection metadata and the data classes readable by the current authority.",
+        },
+        workspace: {
+          label: "Read the agent workspace",
+          description:
+            "Query the workspace revision assigned to the agent turn.",
+        },
+        commerceRead: {
+          label: "Read commerce records",
+          description:
+            "Read commerce records within an exact commerce-read scope.",
+        },
+        mailRead: {
+          label: "Read a connected mailbox",
+          description:
+            "Search and read a bounded page of messages from an exact connected Gmail mailbox.",
+        },
+        mailReply: {
+          label: "Propose an email reply",
+          description:
+            "Create a visible Gmail reply draft for an exact message and queue it for human approval.",
+        },
+        bake: {
+          label: "Propose a bake or a stock level",
+          description:
+            "Propose a bake run of a fresh product, which an operator, an admin or the owner approves or rejects, or propose a stock level, which an admin confirms. The agent cannot approve a bake.",
+        },
+        commercePropose: {
+          label: "Propose governed commerce actions",
+          description:
+            "Prepare a governed commerce action without executing its effect.",
+        },
+        recordPatch: {
+          label: "Update a commerce record",
+          description: "Update approved fields on an exact commerce record.",
+        },
+        payout: {
+          label: "Submit an approved supplier payout",
+          description:
+            "Send an approved supplier payout to its certified provider rail.",
+        },
+        files: {
+          label: "Read connected files",
+          description:
+            "Read approved files from an exact connected account and file or folder scope.",
+        },
+      },
+      owners: "Owners",
+      admins: "Admins",
+      shopFloor: (slack: string) => `#shop-floor (${slack})`,
+      whatsapp: (number: string) => `${number} (WhatsApp)`,
+      stockCheck: "Morning stock check",
+      workspace: "This workspace",
+      records: (shop: string) => `${shop} commerce records`,
+      menuList: "Menu availability list",
+      baseline: "Recommended default",
+      addedBy: (person: string) => `Added by ${person}`,
+      setup: "Added with the Gmail connection",
+      revoked: "Revoked after operator review.",
+      mail: "Supplier and customer mail",
+    },
+    ja: {
+      capabilities: {
+        caseRead: {
+          label: "Caseの文脈を読む",
+          description:
+            "現在の権限で読める、受け付け済みのCaseの文脈を表示します。",
+        },
+        discovery: {
+          label: "接続済みの連携を調べる",
+          description:
+            "接続の基本情報と、現在の権限で読めるデータの種類を表示します。",
+        },
+        workspace: {
+          label: "エージェントのワークスペースを読む",
+          description:
+            "エージェントのターンに割り当てられたワークスペースの版を照会します。",
+        },
+        commerceRead: {
+          label: "販売の記録を読む",
+          description: "指定された読み取り範囲の中で、販売の記録を読みます。",
+        },
+        mailRead: {
+          label: "接続済みのメールボックスを読む",
+          description:
+            "指定された接続済みのGmailメールボックスから、限られた件数のメッセージを検索して読みます。",
+        },
+        mailReply: {
+          label: "メールの返信を提案する",
+          description:
+            "指定されたメッセージに、見える形でGmailの返信の下書きを作り、担当者の承認待ちに入れます。",
+        },
+        bake: {
+          label: "焼成または在庫の目安を提案する",
+          description:
+            "日持ちしない商品の焼成を提案します。承認または却下は、担当者、管理者、またはオーナーが行います。在庫の目安も提案でき、確定は管理者が行います。エージェントは焼成を承認できません。",
+        },
+        commercePropose: {
+          label: "管理された販売の操作を提案する",
+          description:
+            "管理された販売の操作を準備します。その操作は実行しません。",
+        },
+        recordPatch: {
+          label: "販売の記録を更新する",
+          description: "指定された販売の記録で、承認された項目を更新します。",
+        },
+        payout: {
+          label: "承認済みの仕入れ先への支払いを送る",
+          description:
+            "承認済みの仕入れ先への支払いを、認定された送金経路に送ります。",
+        },
+        files: {
+          label: "接続済みのファイルを読む",
+          description:
+            "指定された接続済みのアカウントとファイルまたはフォルダの範囲から、承認されたファイルを読みます。",
+        },
+      },
+      owners: "オーナー",
+      admins: "管理者",
+      shopFloor: (slack) => `#shop-floor（${slack}）`,
+      whatsapp: (number) => `${number}（WhatsApp）`,
+      stockCheck: "朝の在庫チェック",
+      workspace: "このワークスペース",
+      records: (shop) => `${shop}の販売の記録`,
+      menuList: "メニューの販売状況リスト",
+      baseline: "推奨の初期設定",
+      addedBy: (person) => `${person}が追加`,
+      setup: "Gmailの連携で追加",
+      revoked: "担当者の確認後に取り消しました。",
+      mail: "仕入れ先とお客様のメール",
+    },
+  }),
+);
+
+/** The name that the shop gave each connected service. */
+function accountName(provider: (typeof ACCOUNTS)[number]["provider"]): string {
+  return (
+    ACCOUNTS.find((account) => account.provider === provider)?.displayName ??
+    provider
+  );
+}
+
 const NONE = { kind: "none" } as const;
 const COMMERCE = {
   kind: "commerce_system",
@@ -62,8 +220,8 @@ function capability(
 const CAPABILITIES = {
   caseRead: capability(
     "context.case.read",
-    "Read Case context",
-    "View accepted Case context available to the current authority.",
+    TEXT.capabilities.caseRead.label,
+    TEXT.capabilities.caseRead.description,
     "context",
     "read",
     "platform",
@@ -73,8 +231,8 @@ const CAPABILITIES = {
   ),
   discovery: capability(
     "integration.discovery.read",
-    "Discover connected integrations",
-    "View bounded connection metadata and the data classes readable by the current authority.",
+    TEXT.capabilities.discovery.label,
+    TEXT.capabilities.discovery.description,
     "context",
     "read",
     "platform",
@@ -84,8 +242,8 @@ const CAPABILITIES = {
   ),
   workspace: capability(
     "workspace.query",
-    "Read the agent workspace",
-    "Query the workspace revision assigned to the agent turn.",
+    TEXT.capabilities.workspace.label,
+    TEXT.capabilities.workspace.description,
     "agent_operations",
     "read",
     "platform",
@@ -95,8 +253,8 @@ const CAPABILITIES = {
   ),
   commerceRead: capability(
     "commerce.entity.read",
-    "Read commerce records",
-    "Read commerce records within an exact commerce-read scope.",
+    TEXT.capabilities.commerceRead.label,
+    TEXT.capabilities.commerceRead.description,
     "commerce",
     "read",
     "commerce_read",
@@ -106,8 +264,8 @@ const CAPABILITIES = {
   ),
   mailRead: capability(
     "email.mailbox.read",
-    "Read a connected mailbox",
-    "Search and read a bounded page of messages from an exact connected Gmail mailbox.",
+    TEXT.capabilities.mailRead.label,
+    TEXT.capabilities.mailRead.description,
     "customer_data",
     "read",
     "provider_resource",
@@ -117,8 +275,8 @@ const CAPABILITIES = {
   ),
   mailReply: capability(
     "email.reply.propose",
-    "Propose an email reply",
-    "Create a visible Gmail reply draft for an exact message and queue it for human approval.",
+    TEXT.capabilities.mailReply.label,
+    TEXT.capabilities.mailReply.description,
     "customer_data",
     "propose",
     "provider_resource",
@@ -128,8 +286,8 @@ const CAPABILITIES = {
   ),
   bake: capability(
     "kitchen.bake.propose",
-    "Propose a bake or a stock level",
-    "Propose a bake run of a fresh product, which an operator, an admin or the owner approves or rejects, or propose a stock level, which an admin confirms. The agent cannot approve a bake.",
+    TEXT.capabilities.bake.label,
+    TEXT.capabilities.bake.description,
     "commerce",
     "propose",
     "platform",
@@ -139,8 +297,8 @@ const CAPABILITIES = {
   ),
   commercePropose: capability(
     "commerce.action.propose",
-    "Propose governed commerce actions",
-    "Prepare a governed commerce action without executing its effect.",
+    TEXT.capabilities.commercePropose.label,
+    TEXT.capabilities.commercePropose.description,
     "commerce",
     "propose",
     "provider_resource",
@@ -150,8 +308,8 @@ const CAPABILITIES = {
   ),
   recordPatch: capability(
     "commerce.entity.patch",
-    "Update a commerce record",
-    "Update approved fields on an exact commerce record.",
+    TEXT.capabilities.recordPatch.label,
+    TEXT.capabilities.recordPatch.description,
     "commerce",
     "external_effect",
     "commerce_command",
@@ -161,8 +319,8 @@ const CAPABILITIES = {
   ),
   payout: capability(
     "commerce.supplier_payout.submit",
-    "Submit an approved supplier payout",
-    "Send an approved supplier payout to its certified provider rail.",
+    TEXT.capabilities.payout.label,
+    TEXT.capabilities.payout.description,
     "payments",
     "external_effect",
     "commerce_command",
@@ -173,8 +331,8 @@ const CAPABILITIES = {
   // The shop connected no file store, so this one shows as not available.
   files: capability(
     "file.read",
-    "Read connected files",
-    "Read approved files from an exact connected account and file or folder scope.",
+    TEXT.capabilities.files.label,
+    TEXT.capabilities.files.description,
     "customer_data",
     "read",
     "file_resource",
@@ -211,13 +369,17 @@ function subject(
 }
 
 const SUBJECTS = {
-  owners: subject("organisation_role", 1, "Owners"),
-  admins: subject("organisation_role", 2, "Admins"),
-  shopFloor: subject("conversation", 3, "#shop-floor (Demo Pâtisserie Slack)"),
-  baker: subject("person", 4, "Demo baker"),
-  mailbox: subject("agent_mailbox", 5, "hello@demo.example"),
-  whatsapp: subject("whatsapp_support", 6, "Shop number (WhatsApp)"),
-  stockCheck: subject("workflow", 7, "Morning stock check"),
+  owners: subject("organisation_role", 1, TEXT.owners),
+  admins: subject("organisation_role", 2, TEXT.admins),
+  shopFloor: subject("conversation", 3, TEXT.shopFloor(accountName("slack"))),
+  baker: subject("person", 4, DEMO_BAKER.displayName),
+  mailbox: subject("agent_mailbox", 5, accountName("gmail")),
+  whatsapp: subject(
+    "whatsapp_support",
+    6,
+    TEXT.whatsapp(accountName("whatsapp")),
+  ),
+  stockCheck: subject("workflow", 7, TEXT.stockCheck),
 } as const;
 
 type Resource = AccessControlGrantView["resource"];
@@ -225,38 +387,38 @@ type Resource = AccessControlGrantView["resource"];
 const THIS_WORKSPACE: Resource = {
   targetRefId: reference("target", 1),
   kind: "platform",
-  label: "This workspace",
+  label: TEXT.workspace,
   integrationAccountId: null,
   revision: 1,
 };
 const SHOP_RECORDS: Resource = {
   targetRefId: reference("target", 2),
   kind: "commerce_scope",
-  label: "Demo Pâtisserie commerce records",
+  label: TEXT.records(ORGANISATION_NAME),
   integrationAccountId: null,
   revision: 2,
 };
 const MENU_LIST: Resource = {
   targetRefId: reference("target", 3),
   kind: "commerce_scope",
-  label: "Menu availability list",
+  label: TEXT.menuList,
   integrationAccountId: null,
   revision: 4,
 };
 const MAILBOX: Resource = {
   targetRefId: reference("target", 4),
   kind: "integration_resource",
-  label: "Gmail · hello@demo.example",
+  label: `Gmail · ${accountName("gmail")}`,
   integrationAccountId: "account_demo_gmail",
   revision: 1,
 };
 
-const BASELINE = { kind: "baseline", label: "Recommended default" } as const;
-const OPERATOR = { kind: "operator", label: "Added by Demo owner" } as const;
-const SETUP = {
-  kind: "integration_setup",
-  label: "Added with the Gmail connection",
+const BASELINE = { kind: "baseline", label: TEXT.baseline } as const;
+const OPERATOR = {
+  kind: "operator",
+  label: TEXT.addedBy(DEMO_PERSON.displayName),
 } as const;
+const SETUP = { kind: "integration_setup", label: TEXT.setup } as const;
 
 function grants(): readonly AccessControlGrantView[] {
   const now = Date.now();
@@ -287,7 +449,7 @@ function grants(): readonly AccessControlGrantView[] {
             kind: "revoked",
             revision: 2,
             revokedAt: now - revokedHoursAgo * HOUR,
-            reason: "Revoked after operator review.",
+            reason: TEXT.revoked,
           },
     actions: {
       kind: revokedHoursAgo === null ? "revoke_grant" : "read_only",
@@ -407,7 +569,7 @@ function sourcePolicies(): readonly AccessControlSourcePolicyView[] {
       2,
       CAPABILITIES.mailRead,
       { integrationAccountId: "account_demo_gmail", label: MAILBOX.label },
-      "Supplier and customer mail",
+      TEXT.mail,
       [SUBJECTS.mailbox, SUBJECTS.owners, SUBJECTS.admins],
     ),
   ];
@@ -442,7 +604,7 @@ function accessControl(): AccessControlView {
   return {
     organisation: {
       organisationId: ORGANISATION_ID,
-      name: "Demo Pâtisserie",
+      name: ORGANISATION_NAME,
       lifecycle: "active",
       configurationVersion: 1,
       requesterRole: "owner",
@@ -462,7 +624,7 @@ function accessControl(): AccessControlView {
       {
         integrationAccountId: "account_demo_slack",
         provider: "slack",
-        displayName: "Demo Pâtisserie Slack",
+        displayName: accountName("slack"),
         availability: "available",
         updatedAt: Date.now() - 3 * DAY,
         actions: { kind: "none" },
@@ -470,7 +632,7 @@ function accessControl(): AccessControlView {
       {
         integrationAccountId: "account_demo_gmail",
         provider: "gmail",
-        displayName: "hello@demo.example",
+        displayName: accountName("gmail"),
         availability: "available",
         updatedAt: Date.now() - 44 * DAY,
         actions: { kind: "none" },

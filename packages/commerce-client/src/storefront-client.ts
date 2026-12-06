@@ -1,3 +1,9 @@
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
+import type {
+  CommerceMenuEntryTranslationV1,
+  CommerceMenuNameTranslationV1,
+} from "./menu-language.ts";
+import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import type {
   CheckoutProfileReference,
   CheckoutStoredValue,
@@ -32,6 +38,10 @@ import {
   parseCommerceOrderBalanceCheckoutV1 as parseCommerceOrderBalanceCheckoutV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
+import {
+  parsePickupTimes,
+  type CommercePickupTimesV1,
+} from "./storefront-settings.ts";
 import {
   parseCommerceShopNameV1,
   type CommerceShopNameV1,
@@ -193,18 +203,31 @@ export type CommerceBuyerCatalogV1 = Readonly<{
         }>);
   listings: readonly CommerceBuyerCatalogListingV1[];
   menus: readonly CommerceBuyerMenuV1[];
+  /**
+   * The shop's opening hours (Plan 102), with the special days from the
+   * shop's today on. Absent until the shop sets them; a pickup checkout
+   * outside them is refused with `shop_closed`.
+   */
+  shopHours?: ShopHours;
 }>;
 
 export type CommerceBuyerMenuV1 = Readonly<{
   menuId: string;
   revision: number;
   name: string;
+  /** `later`: the menu does not serve now; the buyer chooses a pickup time. */
+  serving?: "now" | "later";
   sections: readonly Readonly<{
     sectionId: string;
     name: string;
     position: number;
+    translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
   entries: readonly CommerceBuyerMenuEntryV1[];
+  /** Plan 103: absent for a menu in one language. */
+  sourceLanguage?: MenuLanguage;
+  languages?: readonly MenuLanguage[];
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
 export type CommerceBuyerMenuEntryV1 = Readonly<{
@@ -222,6 +245,13 @@ export type CommerceBuyerMenuEntryV1 = Readonly<{
   consumptionPlanId: string;
   consumptionPlanRevision: number;
   modifierGroups: readonly CommerceBuyerModifierGroupV1[];
+  /**
+   * Plan 103: the menu's name and description of the item; absent for a
+   * menu published before Plan 103, where a buyer sees the product title.
+   */
+  name?: string;
+  description?: string;
+  translations?: readonly CommerceMenuEntryTranslationV1[];
 }>;
 
 export type CommerceBuyerModifierGroupV1 = Readonly<{
@@ -234,7 +264,11 @@ export type CommerceBuyerModifierGroupV1 = Readonly<{
     modifierOptionId: string;
     name: string;
     priceDelta: Readonly<{ amountMinor: number; currency: string }>;
+    /** Plan 103: the option's name in other languages. */
+    translations?: readonly CommerceMenuNameTranslationV1[];
   }>[];
+  /** Plan 103: the group's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 
 export type CommerceBuyerCheckoutIdentityV1 =
@@ -946,6 +980,22 @@ export class CommerceStorefrontClient {
         sessionToken: requireText(sessionToken, "sessionToken"),
       },
       parseBuyerCatalog,
+    );
+  }
+
+  /** The pickup times that the buyer can choose now (Plan 104). */
+  async readPickupTimes(
+    merchantId: string,
+    storefrontId: string,
+    sessionToken: string,
+  ): Promise<CommerceClientResult<CommercePickupTimesV1>> {
+    return this.#request(
+      publicStorefrontPath(merchantId, storefrontId, "/pickup-times"),
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
+      parsePickupTimes,
     );
   }
 

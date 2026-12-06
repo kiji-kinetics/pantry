@@ -1,0 +1,46 @@
+import { defineMessages } from "@kiji-kinetics/std/language";
+
+/** The text of the Portal frame: the top bar, the sidebar and the search. */
+export const SHELL_MESSAGES = defineMessages({
+  en: {
+    ask: "Ask",
+    skipToContent: "Skip to content",
+    globalNavigation: "Global",
+    appearance: "Appearance",
+    workspacePages: "Workspace pages",
+    expandSidebar: "Expand sidebar",
+    search: "Search",
+    searchWorkspace: "Search workspace",
+    searchWorkspacePages: "Search workspace pages",
+    searchPages: "Search pages…",
+    closeSearch: "Close search",
+    pageResults: "Workspace page results",
+    noMatchingPages: "No matching pages. Try another page name.",
+    onePageEntries: "Pages",
+    navigate: "Navigate",
+    open: "Open",
+    organisations: "Kiji Pantry organisations",
+    toReview: (count: number) => `${count} to review`,
+  },
+  ja: {
+    ask: "質問する",
+    skipToContent: "本文へ移動",
+    globalNavigation: "全体のナビゲーション",
+    appearance: "外観",
+    workspacePages: "ワークスペースのページ",
+    expandSidebar: "サイドバーを開く",
+    search: "検索",
+    searchWorkspace: "ワークスペースを検索",
+    searchWorkspacePages: "ワークスペースのページを検索",
+    searchPages: "ページを検索…",
+    closeSearch: "検索を閉じる",
+    pageResults: "ワークスペースのページの検索結果",
+    noMatchingPages:
+      "一致するページがありません。別のページ名で検索してください。",
+    onePageEntries: "ページ",
+    navigate: "移動",
+    open: "開く",
+    organisations: "Kiji Pantry の組織一覧",
+    toReview: (count) => `${count}件の確認待ち`,
+  },
+});

@@ -9,6 +9,10 @@ import type { ProductDescriptionSnapshot } from "./editor";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/styles.css";
 import { type ProductDescriptionResponse, parseProductDescriptionResponse } from "@kiji-kinetics/control-api/portal/description-draft";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { COMMERCE_MESSAGES } from "../commerce-messages";
+import { DESCRIPTION_DRAFT_MESSAGES, type DescriptionDraftText } from "./description-draft-messages";
 
 const DescriptionEditor = React.lazy(loadEditor);
 
@@ -46,6 +50,7 @@ export function ProductDescriptionDraftControl(props: Readonly<{
     entity.provenance !== undefined && entity.freshness !== undefined && entity.provenance.source === "commerce"
     ? { revision: entity.provenance.revision, freshness: entity.freshness.state } : null;
   const snapshotKind = state.kind === "open" ? state.snapshot.kind : "idle";
+  const text = DESCRIPTION_DRAFT_MESSAGES[useLanguage()];
 
   React.useEffect(
     loadProductDescriptionEffect.bind(null, props.organisationId, productId, state, setState),
@@ -59,18 +64,18 @@ export function ProductDescriptionDraftControl(props: Readonly<{
   if (state.kind === "closed" && source === null) return null;
   return <section className="commerce-dossier-section description-draft-section" aria-labelledby="description-draft-title">
     <div className="description-draft-heading">
-      <h3 id="description-draft-title">Description draft</h3>
+      <h3 id="description-draft-title">{text.title}</h3>
       {state.kind === "closed" && source !== null &&
         <button type="button" className="secondary" disabled={source.freshness !== "current"}
           onClick={openDescriptionEditor.bind(null, source.revision, setState)}>
-          Edit description draft
+          {text.edit}
         </button>}
     </div>
     {state.kind === "open"
       ? <div className="description-draft-workspace">
           <div className="description-draft-editor-column">
-            <React.Suspense fallback={<p className="description-draft-loading" role="status">Loading shared editor…</p>}>
-              {source === null && <p className="description-draft-source-warning">The product’s source is unavailable. Keep this page open to copy any unsynced draft text.</p>}
+            <React.Suspense fallback={<p className="description-draft-loading" role="status">{text.loadingEditor}</p>}>
+              {source === null && <p className="description-draft-source-warning">{text.sourceUnavailable}</p>}
               <DescriptionEditor key={`${props.organisationId}:${productId}`} organisationId={props.organisationId}
                 productId={productId} currentProductRevision={source?.revision ?? state.productRevision}
                 currentProduct={currentProductSnapshot(state.snapshot)} canPropose={props.canPropose === true}
@@ -81,14 +86,14 @@ export function ProductDescriptionDraftControl(props: Readonly<{
                 onReviewRefresh={refreshProductDescription.bind(null, setState)} />
             </React.Suspense>
           </div>
-          <ProductDescriptionReference state={state.snapshot} onRetry={retryProductDescription.bind(null, state, setState)} />
+          <ProductDescriptionReference text={text} state={state.snapshot} onRetry={retryProductDescription.bind(null, state, setState)} />
           <SlackThreadControl
             path={`${productDescriptionPath(props.organisationId, productId)}/shared-thread`}
-            description="Owners and admins can connect one Slack thread to this draft. Its conversation and product-catalogue context may contribute to draft text visible to every portal collaborator. Other threads and sources stay restricted."
+            description={text.slackDescription}
           />
         </div>
       : source !== null && source.freshness !== "current" &&
-        <p className="description-draft-source-warning">Refresh the product’s source before opening its draft.</p>}
+        <p className="description-draft-source-warning">{text.refreshSource}</p>}
   </section>;
 }
 
@@ -185,27 +190,29 @@ function refreshProductDescriptionSnapshot(state: DraftControlState): DraftContr
 
 function productDescriptionError(error: unknown): string {
   if (error instanceof ControlApiError) return error.message;
-  return "Unable to load the current product description. Try again.";
+  return DESCRIPTION_DRAFT_MESSAGES[portalLanguage()].loadFailed;
 }
 
 function ProductDescriptionReference(props: Readonly<{
+  text: DescriptionDraftText;
   state: ProductDescriptionSnapshotState;
   onRetry: () => void;
 }>): React.ReactNode {
+  const text = props.text;
   return <aside className="description-draft-reference" aria-labelledby="description-draft-reference-title">
-    <p className="description-draft-eyebrow">Current product</p>
-    <h4 id="description-draft-reference-title">Product description</h4>
-    {props.state.kind === "loading" && <p className="description-draft-muted" role="status">Loading current description…</p>}
+    <p className="description-draft-eyebrow">{text.currentProduct}</p>
+    <h4 id="description-draft-reference-title">{text.productDescription}</h4>
+    {props.state.kind === "loading" && <p className="description-draft-muted" role="status">{text.loadingDescription}</p>}
     {props.state.kind === "failed" && <>
       <p className="description-draft-error" role="status">{props.state.message}</p>
-      <button type="button" className="secondary description-draft-retry" onClick={props.onRetry}>Retry</button>
+      <button type="button" className="secondary description-draft-retry" onClick={props.onRetry}>{COMMERCE_MESSAGES[portalLanguage()].retry}</button>
     </>}
     {props.state.kind === "ready" && <>
       <p className="description-draft-product-title">{props.state.value.product.title}</p>
       <p className="description-draft-current-copy">
-        {props.state.value.product.description || "This product does not have a description yet."}
+        {props.state.value.product.description || text.noDescriptionYet}
       </p>
-      <p className="description-draft-reference-note">Draft edits do not change this product description.</p>
+      <p className="description-draft-reference-note">{text.referenceNote}</p>
     </>}
   </aside>;
 }

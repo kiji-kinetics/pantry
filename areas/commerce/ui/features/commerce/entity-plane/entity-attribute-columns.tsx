@@ -5,12 +5,12 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import type { CrmColumn } from "@kiji-kinetics/ui/index";
+import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
   commerceStatusChip,
   formatCommerceAttributeValue,
-  formatMoney,
   isNumericCommerceValue,
 } from "./presentation";
 
@@ -127,7 +127,7 @@ function entityMoneyAmount(
 }
 
 function formatAmountIn(currency: string, amountMinor: number): string {
-  return formatMoney(amountMinor, currency);
+  return formatMoneyMinor(amountMinor, currency);
 }
 
 function entityTimestamp(

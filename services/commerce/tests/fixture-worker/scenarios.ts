@@ -36,6 +36,13 @@ import { verifyInventoryOutboxMigration } from "./journeys/inventory-outbox-sign
 import { makeMailSupplierAmbiguous, seedMailOrder, seedMailPurchasing } from "./journeys/mail-purchasing-fixture.ts";
 import { resolveAttentionPayment, seedOrderAttention } from "./journeys/order-attention-fixture.ts";
 import { seedOrderCapacity } from "./journeys/order-capacity-fixture.ts";
+import { copyPastSales } from "./journeys/past-sales-fixture.ts";
+import {
+  keepTimeOrder,
+  pastInstants,
+  writePastSellOutAsks,
+  writePastStockMovements,
+} from "./journeys/sell-out-history-fixture.ts";
 
 export type FixtureScenarioContext = Readonly<{
   database: CommerceDatabase;
@@ -130,6 +137,46 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
     ),
   mail_supplier_ambiguous: ({ database, merchantId }) => makeMailSupplierAmbiguous(database, merchantId),
   mail_order: ({ database, merchantId }) => seedMailOrder(database, merchantId),
+  /**
+   * { orderId, count }: copies of one sale, one minute apart before now, as
+   * the merchant's past sales.
+   */
+  past_sales: ({ database, merchantId, now }, input) => {
+    const count = input.count;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < 1)
+      throw new Error("Fixture input count must be a positive integer");
+    const end = Date.parse(now());
+    copyPastSales(
+      database,
+      merchantId,
+      requireText(input.orderId, "orderId"),
+      Array.from({ length: count }, (_, index) =>
+        new Date(end - (count - index) * 60_000).toISOString(),
+      ),
+    );
+    return { pastSales: count };
+  },
+  /**
+   * { orderId, times }: copies of one sale at the given past ISO times, as the
+   * merchant's past sales (Plan 106: the sales of past same weekdays).
+   */
+  past_sales_at: ({ database, merchantId, now }, input) => {
+    const times = pastInstants(input.times, now());
+    database.transaction(() => {
+      copyPastSales(database, merchantId, requireText(input.orderId, "orderId"), times);
+      keepTimeOrder(database, merchantId, "commerce_order");
+    });
+    return { pastSales: times.length };
+  },
+  /**
+   * { movements: [{ inventoryItemId, kind: "bake" | "waste", pieces, at }] }:
+   * a person's stock changes of past days on the item's counted position.
+   */
+  past_stock_movements: ({ database, merchantId }, input) =>
+    writePastStockMovements(database, merchantId, input.movements),
+  /** { asks: [{ askId, locationId, variantId, at }] }: asks of past days. */
+  past_sell_out_asks: ({ database, merchantId }, input) =>
+    writePastSellOutAsks(database, merchantId, input.asks),
   /** An inventory position that reports only its available quantity. */
   inventory_available_only: ({ database, merchantId }, input) => {
     database

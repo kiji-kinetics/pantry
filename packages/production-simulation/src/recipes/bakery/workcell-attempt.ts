@@ -519,6 +519,18 @@ export function workcellAt(
       };
     return loadingAt(attempt, time);
   }
+  return settledAttemptAt(attempt, time);
+}
+
+/**
+ * The projection of a settled attempt. A settled attempt has started: a time
+ * before its dispatch reads as its dispatch time.
+ */
+export function settledAttemptAt(
+  attempt: CompletedAttempt | HeldAttempt,
+  at: number,
+): Variant<AttemptProjection, "running" | "completed" | "recovery-required"> {
+  const time = Math.max(at, attempt.input.dispatch.time);
   if (time >= attempt.settledTime) {
     if (attempt.kind === "completed") {
       return {

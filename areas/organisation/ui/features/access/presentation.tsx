@@ -3,39 +3,32 @@ import type {
   AccessControlCapabilityView,
   AccessControlGrantView,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { accessMessages } from "./access-messages";
 
 export function riskLabel(
   risk: AccessControlGrantView["capability"]["risk"],
 ): string {
-  switch (risk) {
-    case "read":
-      return "Reads data";
-    case "propose":
-      return "Prepares changes";
-    case "external_effect":
-      return "Acts outside Kiji Pantry";
-  }
+  return accessMessages().presentation.risk[risk];
 }
 
 export function availabilityLabel(
   value: AccessControlCapabilityView["availability"],
 ): string {
-  return value === "available"
-    ? "Available"
-    : value === "needs_attention"
-      ? "Needs attention"
-      : "Unavailable";
+  return value === "unavailable"
+    ? COMMON_MESSAGES[portalLanguage()].unavailable
+    : accessMessages().presentation.availability[value];
 }
 
 export function modeLabel(value: AccessControlCapabilityView["mode"]): string {
-  return value === "enabled"
-    ? "Allowed"
-    : value === "approval_required"
-      ? "Ask first"
-      : "Off";
+  return accessMessages().presentation.mode[value];
 }
 
+/** A known category by its name; another one is its value spelled out. */
 export function categoryLabel(value: string): string {
+  const known = accessMessages().presentation.category[value];
+  if (known !== undefined) return known;
   const spaced = value.replaceAll("_", " ");
   return spaced.length === 0
     ? spaced
@@ -49,9 +42,13 @@ export function providerDependencyLabel(
     case "none":
       return "Kiji Pantry";
     case "provider":
-      return dependency.providers.map(providerLabel).join(" or ");
+      return dependency.providers
+        .map(providerLabel)
+        .join(accessMessages().presentation.or);
     case "commerce_system":
-      return dependency.systems.map(commerceSystemLabel).join(" or ");
+      return dependency.systems
+        .map(commerceSystemLabel)
+        .join(accessMessages().presentation.or);
   }
 }
 
@@ -62,7 +59,7 @@ function commerceSystemLabel(system: string): string {
     case "shopify":
       return "Shopify";
     default:
-      return "Connected commerce system";
+      return accessMessages().presentation.connectedCommerceSystem;
   }
 }
 

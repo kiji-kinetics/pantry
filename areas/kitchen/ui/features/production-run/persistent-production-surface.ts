@@ -1,5 +1,5 @@
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
-import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import type {
   HostIdentity,
   HostView,
@@ -9,6 +9,7 @@ import {
   type BakeryPersistentSurface,
   type BakeryProductionSnapshotSurface,
   type BakerySurfaceContextV1,
+  type BakeryControlRefusal,
   type BakeryProductionControl,
   type BakeryProductionReview,
   type BakeryProductionTarget,
@@ -47,7 +48,8 @@ type ExecutionOwner = Readonly<{
       }>
     >
   >;
-  apply(control: BakeryProductionControl): Promise<void>;
+  /** The page refuses the control at once, or it starts the control. */
+  apply(control: BakeryProductionControl): ControlStart;
 }>;
 type Owner = Readonly<{ organisationId: string; changed(): void }> &
   StrictUnion<
@@ -55,19 +57,95 @@ type Owner = Readonly<{ organisationId: string; changed(): void }> &
     | Readonly<{ kind: "snapshot"; snapshot: BakeryProductionSnapshotSurface }>
   >;
 
+/**
+ * A control that the page or the engine refused. `message` is for the agent;
+ * `notice` is the same refusal in the language of the person.
+ */
+export type ControlRefused = Readonly<{
+  kind: "refused";
+  message: string;
+  notice: string;
+}>;
+/** The result of a control after the engine answers. */
+export type ControlOutcome = StrictUnion<
+  Readonly<{ kind: "applied" }> | ControlRefused
+>;
+/** The page refuses a control at once, or it starts the control. */
+export type ControlStart = StrictUnion<
+  ControlRefused | Readonly<{ kind: "started"; done: Promise<ControlOutcome> }>
+>;
+
+type Pending = Readonly<{
+  review: BakeryProductionReview;
+  conversationId: string;
+  source: "effect" | "local";
+}>;
+/** A control that the chat or the page proposes, before a person confirms it. */
+type Proposal = StrictUnion<
+  | Readonly<{ kind: "none" | "closed" }>
+  | Readonly<{ kind: "preparing"; effectId: string }>
+  | (Readonly<{ kind: "pending" }> & Pending)
+>;
+type ProposalEvent = StrictUnion<
+  | Readonly<{ kind: "prepare" | "cancel"; effectId: string }>
+  /** `effectId` is the effect that prepared it; a local proposal has none. */
+  | Readonly<{ kind: "propose"; effectId: string | null; pending: Pending }>
+  /** A person discards it, or the page applies it. */
+  | Readonly<{ kind: "discard" | "applied" | "close" }>
+  /** It expired, or the run changed so that it can never apply. */
+  | Readonly<{ kind: "expire" | "outdated"; digest: string }>
+>;
+const NO_PROPOSAL: Proposal = { kind: "none" };
+
+function nextProposal(proposal: Proposal, event: ProposalEvent): Proposal {
+  if (proposal.kind === "closed") return proposal;
+  switch (event.kind) {
+    case "close":
+      return { kind: "closed" };
+    case "prepare":
+      return proposal.kind === "none"
+        ? { kind: "preparing", effectId: event.effectId }
+        : proposal;
+    case "cancel":
+      return proposal.kind === "preparing" &&
+        proposal.effectId === event.effectId
+        ? NO_PROPOSAL
+        : proposal;
+    case "propose":
+      return (event.effectId === null && proposal.kind === "none") ||
+        (proposal.kind === "preparing" && proposal.effectId === event.effectId)
+        ? { kind: "pending", ...event.pending }
+        : proposal;
+    case "discard":
+    case "applied":
+      return proposal.kind === "pending" ? NO_PROPOSAL : proposal;
+    case "expire":
+    case "outdated":
+      return proposal.kind === "pending" &&
+        proposal.review.digest === event.digest
+        ? NO_PROPOSAL
+        : proposal;
+    default:
+      return assertNever(event);
+  }
+}
+
+const EXPIRED = "The proposal expired before a person confirmed it.";
+/** The longest delay of `setTimeout`; a proposal expires in minutes. */
+const MAX_TIMER_MS = 2_147_483_647;
+const OUTDATED =
+  "The execution changed after the proposal. Prepare a new proposal.";
+
 /** This registration lives exactly as long as its owning execution worker. */
 export class PersistentProductionSurface implements MountedBakerySurface {
   readonly organisationId: string;
   readonly owner: Owner;
   private readonly sessionId = crypto.randomUUID();
   private readonly unregister: () => void;
-  private closed = false;
-  private pending: Readonly<{
-    review: BakeryProductionReview;
-    conversationId: string;
-    source: "effect" | "local";
-  }> | null = null;
-  private preparing: string | null = null;
+  private proposal: Proposal = NO_PROPOSAL;
+  private expiry: ReturnType<typeof setTimeout> | null = null;
+  /** The last refusal of a confirmed control, or of an expired proposal. */
+  private refusal: BakeryControlRefusal | null = null;
 
   constructor(owner: Owner) {
     this.owner = owner;
@@ -81,12 +159,49 @@ export class PersistentProductionSurface implements MountedBakerySurface {
     return 0;
   }
   get review(): BakeryProductionReview | null {
-    return this.pending?.review ?? null;
+    return this.proposal.review ?? null;
+  }
+  private get closed(): boolean {
+    return this.proposal.kind === "closed";
+  }
+  /** A read after an await: the proposal may have changed. */
+  private proposalKind(): Proposal["kind"] {
+    return this.proposal.kind;
+  }
+  /** Each change of the proposal goes through `nextProposal`. */
+  private move(event: ProposalEvent): boolean {
+    const next = nextProposal(this.proposal, event);
+    if (next === this.proposal) return false;
+    if (this.expiry !== null) clearTimeout(this.expiry);
+    this.expiry = null;
+    this.proposal = next;
+    if (next.kind === "pending") this.arm(next.review);
+    return true;
+  }
+  private arm(review: BakeryProductionReview): void {
+    this.expiry = setTimeout(
+      this.expire.bind(this, review),
+      Math.min(Math.max(0, review.expiresAt - Date.now()), MAX_TIMER_MS),
+    );
+  }
+  private expire(review: BakeryProductionReview): void {
+    if (this.proposal.review !== review) return;
+    if (review.expiresAt > Date.now()) {
+      this.arm(review);
+      return;
+    }
+    const digest = review.digest;
+    if (this.move({ kind: "expire", digest }))
+      this.publish({ digest, message: EXPIRED });
+  }
+  /** The person and the agent see the change of the proposal. */
+  private publish(refusal: BakeryControlRefusal | null): void {
+    this.refusal = refusal;
+    this.owner.changed();
+    notifySurfaceListeners();
   }
   close(): void {
-    this.closed = true;
-    this.pending = null;
-    this.preparing = null;
+    this.move({ kind: "close" });
     this.unregister();
   }
   async capture() {
@@ -95,7 +210,7 @@ export class PersistentProductionSurface implements MountedBakerySurface {
     const active =
       this.owner.kind === "snapshot"
         ? this.owner.snapshot
-        : executionContext(this.owner, this.review);
+        : executionContext(this.owner, this.review, this.refusal);
     return createBakerySurfaceAttachment({
       schemaVersion: 1,
       kind: "bakery-workspace",
@@ -116,7 +231,7 @@ export class PersistentProductionSurface implements MountedBakerySurface {
     return Promise.reject(new Error("Open production files through Recipes."));
   }
   cancel(effect: BakerySurfaceEffectV1): void {
-    if (this.preparing === effect.effectId) this.preparing = null;
+    this.move({ kind: "cancel", effectId: effect.effectId });
   }
   private current(effect: ExecutableBakerySurfaceEffectV1): boolean {
     return (
@@ -182,12 +297,11 @@ export class PersistentProductionSurface implements MountedBakerySurface {
         code: "invalid_edit",
         message: problem,
       };
-    if (this.pending !== null || this.preparing !== null)
+    if (!this.move({ kind: "prepare", effectId: effect.effectId }))
       return reject(
         command.kind,
         "Confirm or discard the current proposal before preparing another control.",
       );
-    this.preparing = effect.effectId;
     const digest = await sha256Hex(
       canonicalJson({
         target: command.production,
@@ -195,34 +309,40 @@ export class PersistentProductionSurface implements MountedBakerySurface {
         expiresAt: effect.deadlineAt,
       }),
     );
-    if (!this.current(effect) || this.preparing !== effect.effectId)
+    if (!this.current(effect) || this.proposal.effectId !== effect.effectId) {
+      this.move({ kind: "cancel", effectId: effect.effectId });
       return reject(
         command.kind,
         "The proposal expired or was cancelled during preparation.",
       );
-    this.preparing = null;
+    }
     const updated = this.owner.observe();
     if (
       updated === null ||
       canonicalJson(productionTarget(this.owner, updated)) !==
         canonicalJson(command.production)
-    )
+    ) {
+      this.move({ kind: "cancel", effectId: effect.effectId });
       return reject(
         command.kind,
         "The control revision changed during preparation.",
       );
-    this.pending = {
-      conversationId,
-      source: "effect",
-      review: {
-        digest,
-        target: command.production,
-        control: command.control,
-        expiresAt: effect.deadlineAt,
+    }
+    this.move({
+      kind: "propose",
+      effectId: effect.effectId,
+      pending: {
+        conversationId,
+        source: "effect",
+        review: {
+          digest,
+          target: command.production,
+          control: command.control,
+          expiresAt: effect.deadlineAt,
+        },
       },
-    };
-    this.owner.changed();
-    notifySurfaceListeners();
+    });
+    this.publish(null);
     return {
       kind: "succeeded",
       command: command.kind,
@@ -242,7 +362,7 @@ export class PersistentProductionSurface implements MountedBakerySurface {
       );
     const problem = controlProblem(control, view, this.owner);
     if (problem !== null) throw new Error(problem);
-    if (this.pending !== null || this.preparing !== null)
+    if (this.proposal.kind !== "none")
       throw new Error(
         "Confirm or discard the current proposal before preparing another control.",
       );
@@ -261,26 +381,44 @@ export class PersistentProductionSurface implements MountedBakerySurface {
       control,
       expiresAt,
     };
-    this.pending = {
-      conversationId: bakerySurfaceConversationId() ?? "morning-shift-chat",
-      source: "local",
-      review,
-    };
-    this.owner.changed();
-    notifySurfaceListeners();
+    if (this.proposal.kind !== "none")
+      throw new Error(
+        "Confirm or discard the current proposal before preparing another control.",
+      );
+    this.move({
+      kind: "propose",
+      effectId: null,
+      pending: {
+        conversationId: bakerySurfaceConversationId() ?? "morning-shift-chat",
+        source: "local",
+        review,
+      },
+    });
+    this.publish(null);
     return review;
   }
   discard(): void {
-    this.pending = null;
-    this.owner.changed();
-    notifySurfaceListeners();
+    if (this.move({ kind: "discard" })) this.publish(null);
   }
-  async confirm(): Promise<void> {
-    if (this.owner.kind !== "execution")
-      throw new Error("A saved snapshot cannot control execution.");
-    const pending = this.pending;
-    if (pending === null)
-      throw new Error("The production proposal is no longer available.");
+  /**
+   * A person confirms the proposal. The proposal goes away only when the
+   * page starts the control, or when it expired or can never apply. Each
+   * refusal is a message for the person and for the agent.
+   */
+  async confirm(): Promise<ControlOutcome> {
+    const pending = this.proposal;
+    if (this.owner.kind !== "execution" || pending.kind !== "pending")
+      return refusedControl("The production proposal is no longer available.");
+    const owner = this.owner;
+    const digest = pending.review.digest;
+    const refuse = (
+      message: string,
+      notice: string = message,
+    ): ControlRefused => {
+      if (this.proposal === pending || this.proposal.kind === "none")
+        this.publish({ digest, message });
+      return { kind: "refused", message, notice };
+    };
     if (
       pending.source === "effect" &&
       !(await bakerySurfaceConversationIsCurrent(
@@ -288,31 +426,44 @@ export class PersistentProductionSurface implements MountedBakerySurface {
         pending.conversationId,
       ))
     )
-      throw new Error(
+      return refuse(
         "Current workspace and chat authority could not be verified.",
       );
-    if (this.pending !== pending)
-      throw new Error("The proposal changed during confirmation.");
+    if (this.proposal !== pending)
+      return refuse("The proposal changed during confirmation.");
     const review = pending.review;
-    const view = this.owner.observe();
-    if (review === null || view === null || this.closed)
-      throw new Error("The production proposal is no longer available.");
+    if (review.expiresAt <= Date.now()) {
+      this.move({ kind: "expire", digest });
+      return refuse(EXPIRED);
+    }
+    const view = owner.observe();
+    if (view === null)
+      return refuse("The production proposal is no longer available.");
     if (
-      !this.owner.live() ||
-      review.expiresAt <= Date.now() ||
       canonicalJson(review.target) !==
-        canonicalJson(productionTarget(this.owner, view))
-    )
-      throw new Error(
-        "The proposal expired or its execution changed. Prepare a new proposal.",
-      );
-    const problem = controlProblem(review.control, view, this.owner);
-    if (problem !== null) throw new Error(problem);
-    this.pending = null;
-    this.owner.changed();
-    notifySurfaceListeners();
-    await this.owner.apply(review.control);
+      canonicalJson(productionTarget(owner, view))
+    ) {
+      this.move({ kind: "outdated", digest });
+      return refuse(OUTDATED);
+    }
+    const problem = controlProblem(review.control, view, owner);
+    if (problem !== null) return refuse(problem);
+    const start = owner.apply(review.control);
+    if (start.kind === "refused") return refuse(start.message, start.notice);
+    this.move({ kind: "applied" });
+    this.publish(null);
+    const outcome = await start.done;
+    // Another proposal may be pending now; its own refusal stays empty.
+    if (outcome.kind === "refused" && this.proposalKind() === "none")
+      this.publish({ digest, message: outcome.message });
+    return outcome;
   }
+}
+export function refusedControl(
+  message: string,
+  notice: string = message,
+): ControlRefused {
+  return { kind: "refused", message, notice };
 }
 function reject(
   command: BakerySurfaceCommandResultV1["command"],
@@ -326,8 +477,6 @@ function surfaceStatus(view: HostView): BakeryPersistentSurface["status"] {
     case "advancing":
     case "awaiting-execution":
       return "running";
-    case "pause-requested":
-      return "busy";
     default:
       return view.status.kind;
   }
@@ -447,6 +596,7 @@ function productionTarget(
 function executionContext(
   owner: ExecutionOwner,
   review: BakeryProductionReview | null,
+  refusal: BakeryControlRefusal | null,
 ): BakerySurfaceContextV1["active"] {
   const view = owner.observe();
   if (view === null)
@@ -469,5 +619,6 @@ function executionContext(
     resources,
     arrivals,
     pendingControl: review,
+    controlRefusal: refusal,
   };
 }

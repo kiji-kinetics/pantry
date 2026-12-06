@@ -18,7 +18,11 @@ import {
   orderStatusStorageKey,
   type StorageShop,
 } from "./shop-storage.ts";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import {
+  DEFAULT_LANGUAGE,
+  isLanguage,
+  type Language,
+} from "@kiji-kinetics/std/language";
 import type {
   ActiveBuyerCart,
   BuyerBasket,
@@ -203,7 +207,7 @@ export function pickupReceipt(
   quote: CommerceBuyerQuotedCheckoutV1,
   context: BuyerContext,
   config: StorefrontConfiguration,
-  language: CafeLanguage,
+  language: Language,
 ): StoredReceiptV1 {
   const copy = cafeInterfaceCopy(language);
   const lines = quote.quote.lines.map((line): StoredReceiptLineV1 => {
@@ -211,12 +215,7 @@ export function pickupReceipt(
       const item = menuLineItem(line, context.catalog, config, language);
       return {
         label: item.title,
-        detail: cafeReviewLineDetail(
-          line.modifierOptionIds,
-          item.preparation,
-          copy,
-          language,
-        ),
+        detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
         quantity: line.quantity,
         totalMinor: line.lineTotal.amountMinor,
         currency: line.lineTotal.currency,
@@ -830,24 +829,21 @@ export function readKioskMode(shop: StorageShop, location: Location): boolean {
   }
 }
 
-export function parseCafeLanguage(value: string | null): CafeLanguage | undefined {
-  if (value === "en" || value === "ja") return value;
-  return undefined;
+export function readCafeLanguage(): Language {
+  return readSavedCafeLanguage() ?? DEFAULT_LANGUAGE;
 }
 
-export function readCafeLanguage(): CafeLanguage {
+/** The language that the guest chose on this browser, if any (Plan 103 D7). */
+export function readSavedCafeLanguage(): Language | undefined {
   try {
-    return (
-      parseCafeLanguage(
-        window.localStorage.getItem(CAFE_LANGUAGE_STORAGE_KEY),
-      ) ?? "en"
-    );
+    const stored = window.localStorage.getItem(CAFE_LANGUAGE_STORAGE_KEY);
+    return isLanguage(stored) ? stored : undefined;
   } catch {
-    return "en";
+    return undefined;
   }
 }
 
-export function saveCafeLanguage(language: CafeLanguage): void {
+export function saveCafeLanguage(language: Language): void {
   try {
     window.localStorage.setItem(CAFE_LANGUAGE_STORAGE_KEY, language);
   } catch {

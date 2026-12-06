@@ -10,7 +10,9 @@ import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
+  commerceOptionLabel,
   commerceStatusChip,
+  commerceValueText,
   formatCommerceAttributeValue,
   isNumericCommerceValue,
 } from "./presentation";
@@ -23,6 +25,7 @@ import type {
   CommerceBoardListFact,
   CommerceBoardListLane,
 } from "./board-list";
+import { entityPlaneText } from "./entity-plane-messages";
 
 /**
  * The lanes and rows of a board view, read from its published model. Pure
@@ -101,11 +104,14 @@ export function commerceBoardFact(
     label,
     value:
       chip === null ? (
-        resolveCommerceReferenceName(
-          names,
-          formatCommerceAttributeValue(
-            attribute.value,
-            definition?.definition.kind,
+        commerceValueText(
+          String(attributeId),
+          resolveCommerceReferenceName(
+            names,
+            formatCommerceAttributeValue(
+              attribute.value,
+              definition?.definition.kind,
+            ),
           ),
         )
       ) : (
@@ -178,16 +184,17 @@ export function commerceBoardLaneOptions(
     const id = String(option.id);
     lanes.push({
       id,
-      label: option.label,
+      label: commerceOptionLabel(option),
       acceptsMoves: true,
       rows: rowsByLane.get(id) ?? [],
     });
     rowsByLane.delete(id);
   }
+  const text = entityPlaneText().board;
   for (const [id, rows] of rowsByLane) {
     lanes.push({
       id,
-      label: id === "unassigned" ? "Unassigned" : `Unavailable value (${id})`,
+      label: id === "unassigned" ? text.unassigned : text.unavailableValue(id),
       acceptsMoves: false,
       rows,
     });

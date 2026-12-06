@@ -1,8 +1,6 @@
 import { currentGrantedCapabilityIds } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import {
-  mailControlAuthority,
-} from "@kiji-kinetics/area-inbox-contract/server/control-authority";
+import { mailControlAuthority } from "@kiji-kinetics/area-inbox-contract/server/control-authority";
 import {
   parseDeviceAlertSetting,
   parseDeviceStationId,
@@ -20,13 +18,17 @@ import { type MenuScreenSummary } from "@kiji-kinetics/cafe-control-api";
 
 import { type DeviceSample } from "../../actors/device-fleet";
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
-import { roleMayConfigure, roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  roleMayConfigure,
+  roleMayOperate,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   DEVICE_COMMAND_ROLE,
   runDeviceCommand,
   type DeviceCommand,
 } from "../../commands";
+import { readDeviceHistory } from "../../history";
 import {
   listStoredSnapshots,
   readStoredSnapshot,
@@ -42,10 +44,7 @@ import {
   startGatewayEnrollment,
   writeDeviceAlertSetting,
 } from "../../store";
-import {
-  describeDeviceEvent,
-  readKitchenDeviceViews,
-} from "../../views";
+import { describeDeviceEvent, readKitchenDeviceViews } from "../../views";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
@@ -55,19 +54,24 @@ import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
-import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import {
+  controlError,
+  controlJson,
+  readJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 
 /**
  * The Devices page's routes (Plan 85):
  *
  *   GET  …/devices                      every device (viewer)
- *   GET  …/devices/alert-settings       shop hours and delay (viewer)
+ *   GET  …/devices/alert-settings       the offline delay (viewer)
  *   PUT  …/devices/alert-settings       (admin)
  *   POST …/devices/gateways             start a gateway enrollment (admin)
  *   PUT  …/devices/camera-policy        turn snapshots on or off (admin)
  *   POST …/devices/:id/snapshot         ask a camera for one image (with access)
  *   GET  …/devices/:id/snapshots        a camera's images (with access)
  *   GET  …/devices/snapshots/:id        one image (with access)
+ *   GET  …/devices/history              the last 24 hours of each device (operator)
  *   GET  …/devices/:id/activity         state changes and samples (operator)
  *   POST …/devices/:id/:command         one action, by its own role
  *
@@ -83,6 +87,7 @@ export type DeviceControlRoute = Readonly<{
     | Readonly<{ kind: "alert_settings" }>
     | Readonly<{ kind: "gateways" }>
     | Readonly<{ kind: "camera_policy" }>
+    | Readonly<{ kind: "history" }>
     | Readonly<{ kind: "snapshot_image"; snapshotId: string }>
     | Readonly<{ kind: "snapshot_request"; subjectId: string }>
     | Readonly<{ kind: "snapshot_list"; subjectId: string }>
@@ -95,13 +100,14 @@ const NAME_LIMIT = 120;
 const REASON_LIMIT = 200;
 const LOCATION_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,63}$/u;
 const ACTIVITY_EVENTS = 50;
-const ACTIVITY_SAMPLES = 30;
+/** Two hours of two measures, for the chart of the drawer. */
+const ACTIVITY_SAMPLES = 240;
 
 export function matchDeviceControlRoute(
   pathname: string,
 ): DeviceControlRoute | null {
   const match = new RegExp(
-    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|camera-policy)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/([a-z]+))?$`,
+    `^/v1/control/organisations/([^/]+)/devices(?:/(alert-settings|gateways|camera-policy|history)|/snapshots/(dsn_[a-f0-9]{24})|/(${SUBJECT_ID})/([a-z]+))?$`,
     "u",
   ).exec(pathname);
   if (match === null) return null;
@@ -130,6 +136,8 @@ export function matchDeviceControlRoute(
     };
   if (named === "gateways")
     return { kind: "devices", organisationIdRaw, target: { kind: "gateways" } };
+  if (named === "history")
+    return { kind: "devices", organisationIdRaw, target: { kind: "history" } };
   if (subjectId !== undefined && verb !== undefined)
     return {
       kind: "devices",
@@ -235,6 +243,18 @@ export async function handleDeviceControlRoute(
       const authorized = await authorize("operator", false);
       return authorized.ok
         ? readSnapshotImage(env, authorized, target.snapshotId)
+        : authorized.response;
+    }
+    case "history": {
+      if (request.method !== "GET")
+        return controlError("method_not_allowed", 405);
+      const authorized = await authorize("operator", false);
+      return authorized.ok
+        ? controlJson(
+            await readDeviceHistory(env, authorized.executionScope, {
+              now: Date.now(),
+            }),
+          )
         : authorized.response;
     }
     case "activity": {
@@ -479,7 +499,7 @@ async function putAlertSetting(
   const setting: DeviceAlertSetting | null = body.ok
     ? parseDeviceAlertSetting(body.value)
     : null;
-  if (setting === null || !isTimeZone(setting.timeZone))
+  if (setting === null)
     return controlError("device_alert_setting_invalid", 422);
   await writeDeviceAlertSetting(
     authorized.executionScope.database,
@@ -488,15 +508,6 @@ async function putAlertSetting(
     Date.now(),
   );
   return controlJson({ ok: true, setting });
-}
-
-function isTimeZone(value: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function readActivity(
@@ -611,9 +622,7 @@ async function readScreens(
   env: Env,
   authorized: AuthorizedOrganisationRequest,
 ): Promise<DeviceRead> {
-  const screens = await cafeServices
-    .use()
-    .readMenuScreenList(env, authorized);
+  const screens = await cafeServices.use().readMenuScreenList(env, authorized);
   return screens === null
     ? { devices: [], complete: false }
     : { devices: screens.map(screenView), complete: true };
@@ -641,12 +650,14 @@ async function readMacs(
   authorized: AuthorizedOrganisationRequest,
   now: number,
 ): Promise<DeviceRead> {
-  const macs = await shopMacDevices.use().readShopMacDevices(
-    env,
-    authorized.executionScope.database,
-    authorized.organisationId,
-    { mayReadNetwork: roleMayConfigure(authorized.membership.role), now },
-  );
+  const macs = await shopMacDevices
+    .use()
+    .readShopMacDevices(
+      env,
+      authorized.executionScope.database,
+      authorized.organisationId,
+      { mayReadNetwork: roleMayConfigure(authorized.membership.role), now },
+    );
   return { devices: macs.map((mac) => mac.view), complete: true };
 }
 

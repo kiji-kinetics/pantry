@@ -5,6 +5,7 @@ import {
   parseConfigureStockPolicyCommand,
   parsePublishMenuCommand,
   parseMarkSoldOutCommand,
+  parseRecordSellOutAskCommand,
   parseManagePreparationTicketCommand,
   type CreatePreparationStationCommand,
   type CreateModifierGroupRevisionCommand,
@@ -12,6 +13,7 @@ import {
   type ConfigureStockPolicyCommand,
   type PublishMenuCommand,
   type MarkSoldOutCommand,
+  type RecordSellOutAskCommand,
   type ManagePreparationTicketCommand,
   type CommerceFoodServiceSnapshotV1,
   type CommerceMerchantSnapshotV1,
@@ -34,7 +36,15 @@ import {
   type MerchantCommandPorts,
 } from "../../commerce-authority/merchant-command.ts";
 import {
+  listLocations,
+  listOffers,
+  listProducts,
+  listVariants,
+} from "../../commerce-persistence.ts";
+import {
   foodProvenance,
+  latestFoodServiceRevision,
+  readFoodServiceResources,
   readPreparationTicket,
   validateMenuConfiguration,
   validateModifierGroupRevisionInput,
@@ -54,11 +64,14 @@ import {
   type PreparationTicketPlan,
 } from "./preparation-ticket-planning.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { isKnownTimeZone, nextLocalMidnight } from "./menu-schedule.ts";
+import { isKnownTimeZone } from "@kiji-kinetics/contract-schema/shop-hours";
+import { nextLocalMidnight } from "./menu-schedule.ts";
 import {
   readSoldOutMarkRevision,
   type writeSoldOutMark,
 } from "./sold-out-marks.ts";
+import { readSellOutAsk, type SellOutAsk } from "./sell-out-asks.ts";
+import { variantOnSaleAt } from "./menus.ts";
 
 type FoodServiceCommand =
   | CreatePreparationStationCommand
@@ -67,11 +80,12 @@ type FoodServiceCommand =
   | ConfigureStockPolicyCommand
   | PublishMenuCommand
   | MarkSoldOutCommand
+  | RecordSellOutAskCommand
   | ManagePreparationTicketCommand;
 
 type FoodServiceResourceCommand = Exclude<
   FoodServiceCommand,
-  ManagePreparationTicketCommand
+  ManagePreparationTicketCommand | RecordSellOutAskCommand
 >;
 
 type FoodServiceResourceKind = FoodServiceResourceWrite["kind"];
@@ -115,6 +129,14 @@ export type FoodServiceCommitRequest =
       command: MarkSoldOutCommand;
       merchant: MerchantRow;
       mark: Parameters<typeof writeSoldOutMark>[2];
+    }>
+  | Readonly<{
+      kind: "sell_out_ask";
+      command: RecordSellOutAskCommand;
+      merchant: MerchantRow;
+      change:
+        | Readonly<{ kind: "asked"; ask: SellOutAsk }>
+        | Readonly<{ kind: "withdrawn"; askId: string }>;
     }>
   | Readonly<{
       kind: "preparation_ticket";
@@ -229,18 +251,31 @@ export class FoodServiceCommandAuthority {
         field: "modifierGroupRevision.cardinality",
       });
     }
-    const existing = this.#options.database
-      .prepare(
-        `SELECT 1 AS present FROM food_service_resource
-       WHERE merchant_id = ? AND resource_kind = 'modifier_group_revision' AND resource_id = ? LIMIT 1`,
-      )
-      .get(command.merchantId, command.modifierGroupRevision.modifierGroupId);
-    if (existing !== undefined)
+    // Plan 108: a new group names no revision; a new revision names the
+    // latest one, so two editors cannot overwrite each other's group. A menu
+    // keeps the revision that it pins until a publication pins another.
+    const latest = latestFoodServiceRevision(
+      this.#options.database,
+      command.merchantId,
+      "modifier_group_revision",
+      command.modifierGroupRevision.modifierGroupId,
+    );
+    if (command.expectedRevision === undefined) {
+      if (latest !== undefined)
+        return this.#options.rejected({
+          code: "resource_already_exists",
+          kind: "modifier_group_revision",
+          id: command.modifierGroupRevision.modifierGroupId,
+        });
+    } else if (latest !== command.expectedRevision)
       return this.#options.rejected({
-        code: "resource_already_exists",
+        code: "stale_resource_revision",
         kind: "modifier_group_revision",
         id: command.modifierGroupRevision.modifierGroupId,
+        expected: command.expectedRevision,
+        actual: latest ?? 0,
       });
+    const revision = (latest ?? 0) + 1;
     const inventoryItems = listInventoryItems(
       this.#options.database,
       command.merchantId,
@@ -286,19 +321,25 @@ export class FoodServiceCommandAuthority {
         command.merchantId,
         "modifier_group_revision",
         command.modifierGroupRevision.modifierGroupId,
-        1,
+        revision,
         committedAt,
       ),
       modifierGroupId: command.modifierGroupRevision.modifierGroupId,
-      revision: 1,
+      revision,
       name: command.modifierGroupRevision.name,
       minimumSelections: command.modifierGroupRevision.minimumSelections,
       maximumSelections: command.modifierGroupRevision.maximumSelections,
       options: command.modifierGroupRevision.options.map((option) => ({
         ...option,
         requirementAdjustments: [...option.requirementAdjustments],
+        ...(option.translations === undefined
+          ? {}
+          : { translations: [...option.translations] }),
       })),
       lifecycle: { state: "active", activeAt: committedAt },
+      ...(command.modifierGroupRevision.translations === undefined
+        ? {}
+        : { translations: [...command.modifierGroupRevision.translations] }),
     };
     return this.#options.commit({
       kind: "resource",
@@ -318,17 +359,13 @@ export class FoodServiceCommandAuthority {
     );
     if (start.kind !== "ready") return start.result;
     const { command, merchant } = start;
-    const latest = this.#options.database
-      .prepare(
-        `SELECT revision FROM food_service_resource
-         WHERE merchant_id = ? AND resource_kind = 'recipe_revision' AND resource_id = ?
-         ORDER BY revision DESC LIMIT 1`,
-      )
-      .get<{ revision: number }>(
+    const revision =
+      (latestFoodServiceRevision(
+        this.#options.database,
         command.merchantId,
+        "recipe_revision",
         command.recipeRevision.recipeId,
-      );
-    const revision = (latest?.revision ?? 0) + 1;
+      ) ?? 0) + 1;
     const inventoryItems = listInventoryItems(
       this.#options.database,
       command.merchantId,
@@ -606,6 +643,14 @@ export class FoodServiceCommandAuthority {
         lifecycle: "active",
       })),
       lifecycle: { state: "published", publishedAt: committedAt },
+      // Plan 103: a menu in one language keeps none of these fields.
+      ...(command.menu.sourceLanguage === undefined
+        ? {}
+        : {
+            sourceLanguage: command.menu.sourceLanguage,
+            languages: [...(command.menu.languages ?? [])],
+            translations: [...(command.menu.translations ?? [])],
+          }),
     };
     return this.#options.commit({
       kind: "resource",
@@ -674,6 +719,101 @@ export class FoodServiceCommandAuthority {
               ).toISOString()
             : null,
         markedAt,
+      },
+    });
+  }
+
+  /**
+   * One customer asked for a product that is off sale (Plan 106), or the
+   * ask is taken back. A product that a serving menu sells now is refused.
+   */
+  recordSellOutAsk(rawCommand: unknown): CommerceMutationResultV1 {
+    // A tap on the Register reads the catalog, not the merchant's snapshot
+    // with every order.
+    const start = beginMerchantCommand(
+      this.#options,
+      rawCommand,
+      parseRecordSellOutAskCommand,
+      { merchantRevision: true },
+    );
+    if (start.kind !== "ready") return start.result;
+    const { command, merchant } = start;
+    const { database } = this.#options;
+    const { ask } = command;
+    const existing = readSellOutAsk(
+      this.#options.database,
+      command.merchantId,
+      ask.askId,
+    );
+    if (ask.kind === "withdrawn")
+      return existing === undefined
+        ? this.#options.rejected({
+            code: "resource_not_found",
+            kind: "sell_out_ask",
+            id: ask.askId,
+          })
+        : this.#options.commit({
+            kind: "sell_out_ask",
+            command,
+            merchant,
+            change: { kind: "withdrawn", askId: ask.askId },
+          });
+    if (existing !== undefined)
+      return this.#options.rejected({
+        code: "resource_already_exists",
+        kind: "sell_out_ask",
+        id: ask.askId,
+      });
+    if (
+      !listLocations(database, command.merchantId).some(
+        (candidate) => candidate.id === ask.locationId,
+      )
+    )
+      return this.#options.rejected({
+        code: "resource_not_found",
+        kind: "location",
+        id: ask.locationId,
+      });
+    const variants = listVariants(database, command.merchantId);
+    if (!variants.some((candidate) => candidate.id === ask.variantId))
+      return this.#options.rejected({
+        code: "resource_not_found",
+        kind: "variant",
+        id: ask.variantId,
+      });
+    const askedAt = this.#options.now();
+    if (
+      variantOnSaleAt({
+        database,
+        merchantId: command.merchantId,
+        foodService: readFoodServiceResources(database, command.merchantId),
+        resources: {
+          offers: listOffers(database, command.merchantId),
+          variants,
+          products: listProducts(database, command.merchantId),
+        },
+        locationId: ask.locationId,
+        variantId: ask.variantId,
+        now: askedAt,
+      })
+    )
+      return this.#options.rejected({
+        code: "resource_relationship_invalid",
+        field: "ask.onSale",
+      });
+    return this.#options.commit({
+      kind: "sell_out_ask",
+      command,
+      merchant,
+      change: {
+        kind: "asked",
+        ask: {
+          askId: ask.askId,
+          locationId: ask.locationId,
+          variantId: ask.variantId,
+          askedAt,
+          source: ask.source,
+        },
       },
     });
   }

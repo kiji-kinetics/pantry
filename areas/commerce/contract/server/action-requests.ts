@@ -8,6 +8,7 @@ import type {
   CommercePluginEntityTypeV1,
   CommercePluginFieldV1,
   CommercePluginHandlerV1,
+  CreateModifierGroupRevisionCommand,
   PublishMenuCommand,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -154,6 +155,22 @@ export type PublishCafeMenuAction = Readonly<{
   entryNames: readonly Readonly<{ menuEntryId: string; displayName: string }>[];
   addedEntryIds: readonly string[];
   removedNames: readonly string[];
+  /**
+   * Plan 108: the option group revisions that go before the menu, in order;
+   * a new group has no `expectedRevision`. An action of before phase 2 has
+   * none.
+   */
+  groupWrites: readonly Readonly<{
+    modifierGroupRevision: CreateModifierGroupRevisionCommand["modifierGroupRevision"];
+    expectedRevision: number | null;
+  }>[];
+  /** Each changed or new option price of a written group, for the card. */
+  priceChanges: readonly Readonly<{
+    group: string;
+    option: string;
+    before: MenuPriceMoney | null;
+    after: MenuPriceMoney;
+  }>[];
 }>;
 
 export type CommerceActionRequest =

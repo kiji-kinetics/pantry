@@ -108,6 +108,7 @@ async function mailboxModelChangeJourney({
     { kind: "automatic" },
     true,
     null,
+    "en",
   );
   const connector = await mailboxConnector(organisationId, account);
   await runDueMailWork(connector);

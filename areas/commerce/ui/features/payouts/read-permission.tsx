@@ -18,6 +18,9 @@ import {
   enableCapabilities,
 } from "@kiji-kinetics/area-organisation-contract/ui/features/access/permission-enable";
 import { PermissionRequestDialog } from "@kiji-kinetics/ui/index";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import type { Language } from "@kiji-kinetics/std/language";
+import { PAYOUT_MESSAGES } from "./payout-messages";
 
 export type PayoutReadRole = "owner" | "admin";
 
@@ -29,10 +32,12 @@ export type PayoutReadAccess = Pick<
 const PAYOUT_READ = {
   capabilityId: "commerce.supplier_payout.read",
   capabilityVersion: 1,
-  label: "Read supplier payouts",
 } as const;
 
-/** The subject labels of the Access page's grant dialog. */
+/**
+ * The subject labels of the Access page's grant dialog. The search and the
+ * match of the role read these English labels of the Access settings.
+ */
 const ROLE_SUBJECT: Readonly<Record<PayoutReadRole, string>> = {
   owner: "Owner role",
   admin: "Admin role",
@@ -48,6 +53,9 @@ export function PayoutReadPermission(props: {
   /** Runs after the role may read payouts. */
   readonly onAllowed: () => void;
 }): React.ReactNode {
+  const language = useLanguage();
+  const text = PAYOUT_MESSAGES[language].supplier.permission;
+  const roleName = text.roles[props.role];
   const [pending, setPending] = React.useState<"allow" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const { organisationId, role, access, onAllowed } = props;
@@ -56,7 +64,12 @@ export function PayoutReadPermission(props: {
     setPending("allow");
     setError(null);
     try {
-      const failure = await allowPayoutReads(access, organisationId, role);
+      const failure = await allowPayoutReads(
+        access,
+        organisationId,
+        role,
+        language,
+      );
       if (failure !== null) {
         setError(failure);
         return false;
@@ -66,25 +79,25 @@ export function PayoutReadPermission(props: {
     } finally {
       setPending(null);
     }
-  }, [access, organisationId, role, onAllowed]);
+  }, [access, organisationId, role, onAllowed, language]);
 
   return (
     <PermissionRequestDialog
       open={props.open}
       onClose={props.onClose}
       requester={{
-        name: ROLE_SUBJECT[role],
+        name: roleName,
         icon: <Users aria-hidden="true" />,
       }}
       target={workspaceParty(props.workspaceName)}
-      title={`Allow the ${ROLE_SUBJECT[role]} to read supplier payouts?`}
-      subtitle={`Every ${role} will see what ${props.workspaceName} pays its suppliers, here and in direct messages with Sous Chef in Slack.`}
-      listHeading="This will:"
+      title={text.title(roleName)}
+      subtitle={text.subtitle(role, props.workspaceName)}
+      listHeading={text.listHeading}
       items={[
         {
           id: PAYOUT_READ.capabilityId,
-          label: PAYOUT_READ.label,
-          description: `Turn on payout reads and grant them to the ${ROLE_SUBJECT[role]}. A Slack channel still needs its own grant.`,
+          label: text.read,
+          description: text.description(roleName),
           required: true,
         },
       ]}
@@ -92,14 +105,14 @@ export function PayoutReadPermission(props: {
       onSelectionChange={ignoreSelection}
       decision={{
         kind: "grant",
-        allowLabel: "Allow",
-        denyLabel: "Not now",
+        allowLabel: text.allow,
+        denyLabel: text.notNow,
         pending,
         error,
         onAllow: allow,
         onDeny: props.onClose,
       }}
-      footnote="You can take this away on the Access page."
+      footnote={text.footnote}
       signedInAs={null}
     />
   );
@@ -113,10 +126,15 @@ async function allowPayoutReads(
   access: PayoutReadAccess,
   organisationId: string,
   role: PayoutReadRole,
+  language: Language,
 ): Promise<string | null> {
-  const enabled = await enableCapabilities(access, organisationId, [
-    PAYOUT_READ,
-  ]);
+  const text = PAYOUT_MESSAGES[language].supplier.permission;
+  const enabled = await enableCapabilities(
+    access,
+    organisationId,
+    [{ ...PAYOUT_READ, label: text.read }],
+    language,
+  );
   if (enabled !== null) return enabled;
   const subjects = await access.readOptions(
     organisationId,
@@ -125,24 +143,29 @@ async function allowPayoutReads(
     null,
     null,
   );
-  if (!subjects.ok) return accessErrorMessage(subjects.error);
+  if (!subjects.ok) return accessErrorMessage(subjects.error, language);
   const subject = subjects.value.items.find(
     isRoleSubject.bind(null, ROLE_SUBJECT[role]),
   );
   if (subject === undefined || subject.revision === null)
-    return "Your role is not available in Access settings. Refresh and try again.";
-  return createGrants(access, organisationId, [
-    {
-      subjectRef: { subjectRefId: subject.refId, revision: subject.revision },
-      target: {
-        kind: "platform",
-        capabilityRef: {
-          capabilityId: PAYOUT_READ.capabilityId,
-          capabilityVersion: PAYOUT_READ.capabilityVersion,
+    return text.roleMissing;
+  return createGrants(
+    access,
+    organisationId,
+    [
+      {
+        subjectRef: { subjectRefId: subject.refId, revision: subject.revision },
+        target: {
+          kind: "platform",
+          capabilityRef: {
+            capabilityId: PAYOUT_READ.capabilityId,
+            capabilityVersion: PAYOUT_READ.capabilityVersion,
+          },
         },
       },
-    },
-  ]);
+    ],
+    language,
+  );
 }
 
 function isRoleSubject(label: string, option: AccessControlOption): boolean {

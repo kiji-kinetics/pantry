@@ -1,34 +1,33 @@
 //! Out-of-process `robosim_gauntlet` controller binary for `bakery-native` (Plan 24).
 //!
-//! Thin CLI + loopback HTTP proxy delegating directly to the promoted production
-//! modules in `bakery_native`:
+//! Thin CLI + loopback HTTP proxy. The closed-loop modules live in this binary,
+//! outside the engine identity; the shipped mode runs the modules of `bakery_native`:
 //! - `--mode shipped`: `bakery_native::transfer::Operation` (open-loop baseline)
 //!   or open-loop door actuation when `--door-op` is set,
-//! - `--mode hardened`: `bakery_native::closed_loop` + `bakery_native::door`
+//! - `--mode hardened`: `closed_loop` + `door` in this binary
 //!   (unprivileged closed-loop RGB-D perception, IK, servoing, and T3/T4 recovery).
 //! - `--dump-init`: emits exact nominal initial `mjSTATE_INTEGRATION` and site poses.
 #![deny(unsafe_code)]
 
+mod closed_loop;
+mod door;
 mod http;
+mod perception;
 #[path = "../controller/receipt.rs"]
 mod receipt;
 mod shipped;
 
 use anyhow::{Context, Result, bail};
-use bakery_native::{
-    artifact::BakeryTask,
-    assets::Cell,
-    closed_loop::{ClosedLoopConfig, run_hardened_transfer},
-    door::{DoorOp, run_door_operation},
-    perception::CameraModel,
-    robot::Robot,
-};
+use bakery_native::{artifact::BakeryTask, assets::Cell, robot::Robot};
 use clap::{Parser, ValueEnum};
 use serde_json::json;
 use std::path::PathBuf;
 
 use crate::{
+    closed_loop::{ClosedLoopConfig, run_hardened_transfer},
+    door::{DoorOp, run_door_operation},
     http::GauntletClient,
+    perception::CameraModel,
     receipt::{
         GovernedReceipt, PhysicsEvidence, PolicyAuthority, RECEIPT_KIND, RECEIPT_SCHEMA_VERSION,
         ReceiptOutcome,

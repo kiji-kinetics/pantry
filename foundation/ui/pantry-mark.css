@@ -6,16 +6,3 @@
   height: 100%;
   flex: none;
 }
-
-/* Two class names outrank a container's own `> svg { display: block }`. */
-.pantry-mark.pantry-mark-on-dark {
-  display: none;
-}
-
-[data-portal-theme="dark"] .pantry-mark.pantry-mark-on-light {
-  display: none;
-}
-
-[data-portal-theme="dark"] .pantry-mark.pantry-mark-on-dark {
-  display: block;
-}

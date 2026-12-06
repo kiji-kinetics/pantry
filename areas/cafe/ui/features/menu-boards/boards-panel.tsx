@@ -27,14 +27,14 @@ import {
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import { Select } from "@kiji-kinetics/ui/select";
-import { MenuBoardClient, type MenuBoardView } from "./board-client";
+import { MenuBoardClient, type MenuBoardFailureReason, type MenuBoardView } from "./board-client";
 import { SAMPLE_PICKUP, ScaledBoard, draftBoardContent } from "./board-view";
-import { BoardStylePanel, ITEM_ROW_NAMES } from "./board-style-panel";
+import { BoardStylePanel } from "./board-style-panel";
 import { BoardHistoryPanel } from "./board-history";
 import { BoardPageViewSource } from "./board-page-view-source";
 import { PromptEdit } from "./prompt-edit";
 import { BoardCommentList, CommentPins, ElementComments, useBoardComments, type BoardComments } from "./board-comments";
-import { CanvasEditor, CanvasPlacementFields, ELEMENT_NAMES, participantColor, unstackPlacements } from "./canvas-editor";
+import { CanvasEditor, CanvasPlacementFields, participantColor, unstackPlacements } from "./canvas-editor";
 import { BoardViewport } from "./board-viewport";
 import { useDesignTools } from "./design-tools";
 import { StartBoard } from "./start-board";
@@ -49,6 +49,12 @@ import { restack, toCanvas, toFrames, toShape } from "./canvas-geometry";
 import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { readMenuDraft } from "./menu-board-requests";
+import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
+import { localizeBoardContent } from "./board-languages";
+import { BoardLanguageSwitch, TranslationField, shownLanguage } from "./board-language-fields";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
+import { CAFE_MESSAGES, type CafeMessages } from "../cafe-messages";
 import "./menu-boards.css";
 import "./board-workspace.css";
 
@@ -65,38 +71,272 @@ type BoardsState =
   | Readonly<{ kind: "ready"; boards: readonly MenuBoardSummary[]; archived: readonly ArchivedBoard[] }>
   | Readonly<{ kind: "failed" }>;
 
+const MESSAGES = defineMessages({
+  en: {
+    layouts: {
+      three_columns: "Three columns · landscape TV",
+      two_columns: "Two columns · landscape TV",
+      portrait_list: "List · portrait TV",
+      pickup_board: "Pickup codes · landscape TV",
+      tablet_two_columns: "Two columns · tablet",
+      portrait_pickup: "Pickup codes · portrait TV",
+      canvas_landscape: "Free canvas · landscape TV",
+      canvas_portrait: "Free canvas · portrait TV",
+      canvas_tablet: "Free canvas · tablet",
+    } satisfies Record<MenuBoardLayout, string>,
+    pickupStages: {
+      preparing: "Orders that staff prepare",
+      ready: "Orders ready to collect",
+    },
+    frames: {
+      header: "Header",
+      column_1: "Column 1",
+      column_2: "Column 2",
+      column_3: "Column 3",
+      footer: "Footer",
+      canvas: "Canvas",
+      stack: "In a stack",
+    } satisfies Record<MenuBoardFrameId | "stack", string>,
+    screens: (count: number) => (count === 1 ? "1 screen" : `${count} screens`),
+    menusNotLoaded: "The menus could not be loaded. Reload the page.",
+    menusAndLayers: "Menus and layers",
+    menuList: "Menu list",
+    layersAndProducts: "Layers and products",
+    notAdded: (name: string) =>
+      `${name} could not be added to Menu items. Add it there, then try again.`,
+    menuTools: "Menu tools",
+    layout: "Layout",
+    add: "Add",
+    addElement: "Add an element…",
+    undoRedo: "Undo and redo",
+    undo: "Undo",
+    redo: "Redo",
+    inspector: "Inspector",
+    /** The people on the menu, besides this person. */
+    people: (others: number) =>
+      others === 0
+        ? "Only you on this menu"
+        : `${others + 1} people on this menu`,
+    versionHistory: "Version history",
+    publishing: "Publishing…",
+    publish: "Publish",
+    publishTo: (screens: string) => `Publish to ${screens}`,
+    notPublished: "Not published yet.",
+    publishedRevision: (revision: number, changed: boolean) =>
+      `Published revision ${revision}${changed ? " · changes not published" : ""}.`,
+    chooseScreen: "Choose a screen",
+    unplaced: (count: number) =>
+      count === 1
+        ? "One element has no place in this layout."
+        : `${count} elements have no place in this layout.`,
+    moveBeforePublish: "Move them before you publish.",
+    placeOnCanvas: "Place on the canvas",
+    moveToFirstColumn: "Move to the first column",
+    published: (revision: number) =>
+      `Published revision ${revision}. Screens change within a few seconds.`,
+    readOnly: "You can see this menu. Staff, admins and owners can change it.",
+    cornerNames: { square: "Square", rounded: "Rounded", round: "Round" },
+    looks: {
+      card: "Card",
+      row: "Row",
+      tile: "Tile",
+      price: "Big price",
+    } satisfies Record<MenuBoardProductLook, string>,
+    selected: (element: string) => `Selected ${element.toLowerCase()}`,
+    smallLineAbove: "Small line above",
+    title: "Title",
+    lineOnRight: "Line on the right",
+    noteUnderTitle: "Note under the title",
+    menuDefault: (row: string) => `The menu’s default (${row.toLowerCase()})`,
+    sectionNote:
+      "Items, prices and sold-out marks come from the published Menu items.",
+    look: "Look",
+    item: "Item",
+    label: "Label",
+    note: "Note",
+    priceNote:
+      "The price comes from the shop. A new price goes to the owner for approval.",
+    fit: "Fit",
+    fill: "Fill",
+    fitInside: "Fit inside",
+    opacity: "Opacity",
+    corners: "Corners",
+    useAsBackground: "Use as background",
+    altText: "What the image shows",
+    altTextNote:
+      "Screens read this text aloud for people who cannot see the image.",
+    detail: "Detail",
+    shows: "Shows",
+    pickupNote:
+      "The screen shows the shop's live order codes. These codes are examples.",
+    place: "Place",
+    bringToFront: "Bring to front",
+    sendToBack: "Send to back",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    removeElement: "Remove this element",
+    publishFailure: {
+      unreadable: "The menu could not be read. Try again.",
+      role: "Only staff, admins and owners can publish a menu.",
+      changed:
+        "Someone else changed the menu. Check the preview, then publish again.",
+      conflict:
+        "Someone changed or published the menu at the same time. Check the preview, then publish again.",
+      unplaced: "Move the elements that have no place, then publish.",
+      empty: "Add at least one element, then publish.",
+      binding:
+        "An element names a section or an item that is no longer in Menu items. Choose another one, then publish.",
+      failed: "The menu could not be published. Try again.",
+    },
+    connecting: "Connecting…",
+    reconnecting: "Reconnecting…",
+    /** Why the shared menu stopped; the room's code follows. */
+    failure: {
+      access_ended: CAFE_MESSAGES.en.sharedMenu.accessEnded,
+      not_applied:
+        "That change could not be applied. Refresh the menu and try again.",
+      room_full: CAFE_MESSAGES.en.sharedMenu.roomFull,
+      unavailable: "The shared menu is temporarily unavailable.",
+      not_synced: CAFE_MESSAGES.en.sharedMenu.notSynced,
+    } satisfies Record<MenuBoardFailureReason, string>,
+  },
+  ja: {
+    layouts: {
+      three_columns: "3列 · 横向きTV",
+      two_columns: "2列 · 横向きTV",
+      portrait_list: "リスト · 縦向きTV",
+      pickup_board: "受け取り番号 · 横向きTV",
+      tablet_two_columns: "2列 · タブレット",
+      portrait_pickup: "受け取り番号 · 縦向きTV",
+      canvas_landscape: "自由キャンバス · 横向きTV",
+      canvas_portrait: "自由キャンバス · 縦向きTV",
+      canvas_tablet: "自由キャンバス · タブレット",
+    },
+    pickupStages: {
+      preparing: "準備中の注文",
+      ready: "お渡し待ちの注文",
+    },
+    frames: {
+      header: "ヘッダー",
+      column_1: "1列目",
+      column_2: "2列目",
+      column_3: "3列目",
+      footer: "フッター",
+      canvas: "キャンバス",
+      stack: "スタック内",
+    },
+    screens: (count) => `画面${count}台`,
+    menusNotLoaded:
+      "メニューを読み込めませんでした。ページを再読み込みしてください。",
+    menusAndLayers: "メニューとレイヤー",
+    menuList: "メニュー一覧",
+    layersAndProducts: "レイヤーと商品",
+    notAdded: (name) =>
+      `${name}をメニュー項目に追加できませんでした。メニュー項目で追加してから、もう一度お試しください。`,
+    menuTools: "メニューのツール",
+    layout: "レイアウト",
+    add: "追加",
+    addElement: "要素を追加…",
+    undoRedo: "元に戻す・やり直す",
+    undo: "元に戻す",
+    redo: "やり直す",
+    inspector: "インスペクター",
+    people: (others) =>
+      others === 0
+        ? "このメニューにいるのはあなただけです"
+        : `このメニューに${others + 1}人`,
+    versionHistory: "版の履歴",
+    publishing: "公開中…",
+    publish: "公開",
+    publishTo: (screens) => `${screens}に公開`,
+    notPublished: "まだ公開していません。",
+    publishedRevision: (revision, changed) =>
+      `版${revision}を公開済み${changed ? " · 未公開の変更あり" : ""}。`,
+    chooseScreen: "画面を選ぶ",
+    unplaced: (count) =>
+      `このレイアウトに配置できない要素が${count}件あります。`,
+    moveBeforePublish: "公開する前に移動してください。",
+    placeOnCanvas: "キャンバスに配置",
+    moveToFirstColumn: "1列目に移動",
+    published: (revision) =>
+      `版${revision}を公開しました。数秒以内に画面が切り替わります。`,
+    readOnly:
+      "このメニューは閲覧のみできます。変更できるのはスタッフ、管理者、オーナーです。",
+    cornerNames: { square: "四角", rounded: "角丸", round: "丸" },
+    looks: {
+      card: "カード",
+      row: "行",
+      tile: "タイル",
+      price: "大きな価格",
+    },
+    selected: (element) => `選択中の${element}`,
+    smallLineAbove: "上の小さな行",
+    title: "タイトル",
+    lineOnRight: "右側の行",
+    noteUnderTitle: "タイトルの下の注記",
+    menuDefault: (row) => `メニューの既定（${row}）`,
+    sectionNote:
+      "商品、価格、売り切れ表示は、公開済みのメニュー項目から取得します。",
+    look: "見た目",
+    item: "商品",
+    label: "ラベル",
+    note: "注記",
+    priceNote:
+      "価格はショップから取得します。新しい価格はオーナーの承認に回ります。",
+    fit: "合わせ方",
+    fill: "全体に広げる",
+    fitInside: "枠内に収める",
+    opacity: "不透明度",
+    corners: "角",
+    useAsBackground: "背景にする",
+    altText: "画像の内容",
+    altTextNote: "画像が見えない人のために、画面がこのテキストを読み上げます。",
+    detail: "詳細",
+    shows: "表示する内容",
+    pickupNote:
+      "画面にはショップの最新の受け取り番号が表示されます。ここにある番号は例です。",
+    place: "配置",
+    bringToFront: "最前面へ",
+    sendToBack: "最背面へ",
+    moveUp: "上へ",
+    moveDown: "下へ",
+    removeElement: "この要素を削除",
+    publishFailure: {
+      unreadable: "メニューを読み込めませんでした。もう一度お試しください。",
+      role: "メニューを公開できるのはスタッフ、管理者、オーナーだけです。",
+      changed:
+        "ほかの人がメニューを変更しました。プレビューを確認してから、もう一度公開してください。",
+      conflict:
+        "ほかの人が同時にメニューを変更または公開しました。プレビューを確認してから、もう一度公開してください。",
+      unplaced: "配置できない要素を移動してから、公開してください。",
+      empty: "要素を1つ以上追加してから、公開してください。",
+      binding:
+        "メニュー項目にないセクションまたは商品を指定している要素があります。別のものを選んでから、公開してください。",
+      failed: "メニューを公開できませんでした。もう一度お試しください。",
+    },
+    connecting: "接続中…",
+    reconnecting: "再接続中…",
+    failure: {
+      access_ended: CAFE_MESSAGES.ja.sharedMenu.accessEnded,
+      not_applied:
+        "その変更を適用できませんでした。メニューを再読み込みして、もう一度お試しください。",
+      room_full: CAFE_MESSAGES.ja.sharedMenu.roomFull,
+      unavailable: "共有メニューは一時的に利用できません。",
+      not_synced: CAFE_MESSAGES.ja.sharedMenu.notSynced,
+    },
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** Why a publish failed; the inspector names it in the person's language. */
+type PublishFailure = keyof Messages["publishFailure"];
+
 type PublishState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "publishing" }>
   | Readonly<{ kind: "published"; releaseRevision: number }>
-  | Readonly<{ kind: "failed"; message: string }>;
-
-const LAYOUT_NAMES: Readonly<Record<MenuBoardLayout, string>> = {
-  three_columns: "Three columns · landscape TV",
-  two_columns: "Two columns · landscape TV",
-  portrait_list: "List · portrait TV",
-  pickup_board: "Pickup codes · landscape TV",
-  tablet_two_columns: "Two columns · tablet",
-  portrait_pickup: "Pickup codes · portrait TV",
-  canvas_landscape: "Free canvas · landscape TV",
-  canvas_portrait: "Free canvas · portrait TV",
-  canvas_tablet: "Free canvas · tablet",
-};
-
-const PICKUP_STAGES: Readonly<Record<"preparing" | "ready", string>> = {
-  preparing: "Orders that staff prepare",
-  ready: "Orders ready to collect",
-};
-
-const FRAME_NAMES: Readonly<Record<MenuBoardFrameId | "stack", string>> = {
-  header: "Header",
-  column_1: "Column 1",
-  column_2: "Column 2",
-  column_3: "Column 3",
-  footer: "Footer",
-  canvas: "Canvas",
-  stack: "In a stack",
-};
+  | Readonly<{ kind: "failed"; reason: PublishFailure }>;
 
 const EMPTY_MENU: MenuDraftSnapshot = { title: "Café menu", sections: [], items: [] };
 
@@ -121,6 +361,8 @@ export function MenuBoardsPanel(props: Readonly<{
   /** Opens the Screens sheet, for a board that no screen shows yet. */
   onScreens?: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const sheetOpen = props.sheet !== undefined && props.sheet !== null;
   const [boards, setBoards] = React.useState<BoardsState>({ kind: "loading" });
   const [selected, setSelected] = React.useState<string | null>(null);
@@ -171,14 +413,14 @@ export function MenuBoardsPanel(props: Readonly<{
   // On a wide screen the Portal draws no rail and no top bar here: the
   // workspace draws its own menu and the console's tools.
   const chrome = useCanvasChrome();
-  return <section className="menu-board-workspace" aria-label="Menus" data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
+  return <section className="menu-board-workspace" aria-label={shared.menus} data-canvas-chrome={chrome === null ? undefined : ""}><div className="menu-board-workspace-body">
     {chrome === null ? null : <CanvasMenu chrome={chrome} title={board?.title ?? null} onNewBoard={startBoard} onAllBoards={openGallery} />}
     {chrome === null ? null : <CanvasConsole chrome={chrome} />}
-    <aside className="menu-board-panel menu-board-panel-start" aria-label="Menus and layers">
+    <aside className="menu-board-panel menu-board-panel-start" aria-label={messages.menusAndLayers}>
       {starting ? null : props.menuLinks}
-      <section className="menu-board-panel-section menu-boards-list" aria-label="Menu list">
+      <section className="menu-board-panel-section menu-boards-list" aria-label={messages.menuList}>
         <header>
-          <h3>Menus</h3>
+          <h3>{shared.menus}</h3>
           <button
             type="button"
             className="menu-board-text-button"
@@ -186,13 +428,13 @@ export function MenuBoardsPanel(props: Readonly<{
             onClick={setCreating.bind(null, !creating)}
           >
             <Plus size={14} aria-hidden="true" />
-            New menu
+            {shared.newMenu}
           </button>
         </header>
         {boards.kind === "failed" ? <p className="description-draft-error" role="alert">
-          The menus could not be loaded. Reload the page.
+          {messages.menusNotLoaded}
         </p> : null}
-        {list.length > 0 ? <div className="menu-boards-chips" role="group" aria-label="Menus">
+        {list.length > 0 ? <div className="menu-boards-chips" role="group" aria-label={shared.menus}>
           {list.map((summary) => <button
             key={summary.boardId}
             type="button"
@@ -200,12 +442,12 @@ export function MenuBoardsPanel(props: Readonly<{
             onClick={setSelected.bind(null, summary.boardId)}
           >
             {summary.title}
-            <span>{summary.screens === 1 ? "1 screen" : `${summary.screens} screens`}</span>
+            <span>{messages.screens(summary.screens)}</span>
           </button>)}
         </div> : null}
         {list.length === 0 ? null : <button type="button" className="menu-board-text-button menu-boards-all" onClick={openGallery}>
           <LayoutGrid size={14} aria-hidden="true" />
-          All menus
+          {shared.allMenus}
         </button>}
       </section>
       <div className="menu-board-layers-host" ref={setLayersHost} />
@@ -273,6 +515,9 @@ function BoardEditor(props: Readonly<{
   onPublished: () => Promise<void>;
   onScreens?: () => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
+  const cafe = useMessages(CAFE_MESSAGES);
   const surface = React.useRef<HTMLDivElement>(null);
   // Plan 40B phase 7: the person's own chat request, for the presence bar.
   const agentRequest = useChatAgentRequest();
@@ -288,6 +533,10 @@ function BoardEditor(props: Readonly<{
   const client = React.useRef<MenuBoardClient | null>(null);
   const [view, setView] = React.useState<MenuBoardView>(INITIAL_VIEW);
   const [selection, setSelection] = React.useState<readonly string[]>([]);
+  // Plan 103: the language that the canvas shows and that text fields edit.
+  const [showing, setShowing] = React.useState<MenuLanguage | null>(null);
+  const language = shownLanguage(props.menu, showing);
+  const languageSwitch = <BoardLanguageSwitch menu={props.menu} showing={showing} onShow={setShowing} />;
   const selected = selection.length === 1 ? (selection[0] ?? null) : null;
   const [publish, setPublish] = React.useState<PublishState>({ kind: "idle" });
   const preview = React.useRef<HTMLDivElement>(null);
@@ -316,7 +565,8 @@ function BoardEditor(props: Readonly<{
     boardId: props.summary.boardId,
     board,
     selection,
-    names: ELEMENT_NAMES,
+    // The chat's view of the page stays in English, as the model reads it.
+    names: MENU_BOARD_MESSAGES.en.elementNames,
   };
   const editable = view.access === "edit" && view.kind !== "failed";
   const selectedElements = selection.flatMap((id) => {
@@ -331,7 +581,6 @@ function BoardEditor(props: Readonly<{
     agents={view.agents}
     editable={editable}
     client={client}
-    names={ELEMENT_NAMES}
   />;
   const element = board.elements.find((candidate) => candidate.id === selected) ??
     board.unplaced.find((candidate) => candidate.id === selected) ?? null;
@@ -393,7 +642,7 @@ function BoardEditor(props: Readonly<{
       ? product.itemId
       : await props.addToMenu({ productId: product.productId, name: product.name });
     if (itemId === null) {
-      setProductError(`${product.name} could not be added to Menu items. Add it there, then try again.`);
+      setProductError(messages.notAdded(product.name));
       return;
     }
     const added = productElement(board, itemId, point);
@@ -426,10 +675,10 @@ function BoardEditor(props: Readonly<{
     },
   };
   const left = props.layersHost === null ? null : createPortal(<div className="menu-board-left">
-    <div className="menu-board-left-tabs" role="tablist" aria-label="Layers and products">
-      {canvas ? <button type="button" role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>Layers</button> : null}
-      <button type="button" role="tab" aria-selected={leftTab === "products" || !canvas} onClick={() => setLeftTab("products")}>Products</button>
-      {canvas ? <button type="button" role="tab" aria-selected={leftTab === "images"} onClick={() => setLeftTab("images")}>Images</button> : null}
+    <div className="menu-board-left-tabs" role="tablist" aria-label={messages.layersAndProducts}>
+      {canvas ? <button type="button" role="tab" aria-selected={leftTab === "layers"} onClick={() => setLeftTab("layers")}>{shared.layers}</button> : null}
+      <button type="button" role="tab" aria-selected={leftTab === "products" || !canvas} onClick={() => setLeftTab("products")}>{shared.products}</button>
+      {canvas ? <button type="button" role="tab" aria-selected={leftTab === "images"} onClick={() => setLeftTab("images")}>{shared.images}</button> : null}
     </div>
     <div className="menu-board-left-slot" ref={setLayersSlot} hidden={!canvas || leftTab !== "layers"} />
     {canvas && leftTab === "images" ? <ImagesPanel
@@ -446,7 +695,10 @@ function BoardEditor(props: Readonly<{
       onAdd={(product) => void addProduct(product, null)}
     /> : null}
   </div>, props.layersHost);
-  const content = draftBoardContent(board, props.menu, shopImages.mediaBase);
+  const content = localizeBoardContent(
+    draftBoardContent(board, props.menu, shopImages.mediaBase),
+    language === null ? [] : [language],
+  );
   const boardFacts = { facts: props.facts, verified: true, pickup: SAMPLE_PICKUP };
   const pins = <CommentPins area={boardArea} threads={comments.threads} revision={board} onOpen={select} />;
   const others = view.participants.filter((participant) => !participant.isSelf);
@@ -457,11 +709,11 @@ function BoardEditor(props: Readonly<{
     documentRevision={view.documentRevision}
     onClose={() => setHistoryOpen(false)}
   /> : element === null ? <div className="menu-boards-side">
+    {languageSwitch}
     {prompt}
     <BoardCommentList
       comments={comments}
       elements={[...board.elements, ...board.unplaced]}
-      names={ELEMENT_NAMES}
       onOpen={select}
       editable={editable}
     />
@@ -475,6 +727,8 @@ function BoardEditor(props: Readonly<{
     client={client}
     comments={comments}
     prompt={prompt}
+    language={language}
+    languageSwitch={languageSwitch}
     designTools={designTools}
     elements={[...board.elements, ...board.unplaced]}
     onClose={() => select(null)}
@@ -519,7 +773,7 @@ function BoardEditor(props: Readonly<{
       fitKey={board.layout}
       stageChildren={pins}
       stageRef={boardArea}
-      label={`${board.title} · ${LAYOUT_NAMES[board.layout]}`}
+      label={`${board.title} · ${messages.layouts[board.layout]}`}
       onBackgroundClick={() => select(null)}
       drop={productDrop}
     >
@@ -532,15 +786,15 @@ function BoardEditor(props: Readonly<{
         />
       </div>}
     </BoardViewport>}
-    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label="Menu tools">
+    <div className="menu-board-float menu-board-toolbar menu-boards-toolbar" role="toolbar" aria-label={messages.menuTools}>
       {canvas ? <>
         <span className="menu-board-toolbar-shape" ref={setShapeHost} />
         <span className="menu-board-toolbar-divider" aria-hidden="true" />
       </> : null}
       {designTools || !canvas ? <><label className="menu-board-toolbar-field">
-        <span>Layout</span>
+        <span>{messages.layout}</span>
         <Select.Root
-          items={LAYOUT_NAMES}
+          items={messages.layouts}
           value={board.layout}
           disabled={!editable}
           onValueChange={(value) => {
@@ -548,14 +802,14 @@ function BoardEditor(props: Readonly<{
           }}
         >
           <Select.Trigger variant="ghost"><Select.Value /></Select.Trigger>
-          <Select.Popup>{(Object.keys(LAYOUT_NAMES) as MenuBoardLayout[]).map((key) => <Select.Item key={key} value={key}>{LAYOUT_NAMES[key]}</Select.Item>)}</Select.Popup>
+          <Select.Popup>{(Object.keys(messages.layouts) as MenuBoardLayout[]).map((key) => <Select.Item key={key} value={key}>{messages.layouts[key]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
       <span className="menu-board-toolbar-divider" aria-hidden="true" /></> : null}
       <label className="menu-board-toolbar-field">
-        <span>Add</span>
+        <span>{messages.add}</span>
         <Select.Root
-          items={{ "": "Add an element…", ...ELEMENT_NAMES }}
+          items={{ "": messages.addElement, ...shared.elementNames }}
           value=""
           disabled={!editable}
           onValueChange={(value) => {
@@ -568,24 +822,24 @@ function BoardEditor(props: Readonly<{
         >
           <Select.Trigger variant="ghost"><Select.Value /></Select.Trigger>
           <Select.Popup>
-            <Select.Item value="">Add an element…</Select.Item>
-            {(Object.keys(ELEMENT_NAMES) as MenuBoardElement["kind"][]).map((kind) => <Select.Item key={kind} value={kind}>{ELEMENT_NAMES[kind]}</Select.Item>)}
+            <Select.Item value="">{messages.addElement}</Select.Item>
+            {(Object.keys(shared.elementNames) as MenuBoardElement["kind"][]).map((kind) => <Select.Item key={kind} value={kind}>{shared.elementNames[kind]}</Select.Item>)}
           </Select.Popup>
         </Select.Root>
       </label>
       <span className="menu-board-toolbar-divider" aria-hidden="true" />
-      <span className="menu-boards-history" role="group" aria-label="Undo and redo">
-        <button type="button" className="menu-board-icon-button" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!editable || client.current?.canUndo() !== true} onClick={() => client.current?.undo()}>
+      <span className="menu-boards-history" role="group" aria-label={messages.undoRedo}>
+        <button type="button" className="menu-board-icon-button" aria-label={messages.undo} title={`${messages.undo} (Ctrl Z)`} disabled={!editable || client.current?.canUndo() !== true} onClick={() => client.current?.undo()}>
           <Undo2 size={16} aria-hidden="true" />
         </button>
-        <button type="button" className="menu-board-icon-button" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!editable || client.current?.canRedo() !== true} onClick={() => client.current?.redo()}>
+        <button type="button" className="menu-board-icon-button" aria-label={messages.redo} title={`${messages.redo} (Ctrl Shift Z)`} disabled={!editable || client.current?.canRedo() !== true} onClick={() => client.current?.redo()}>
           <Redo2 size={16} aria-hidden="true" />
         </button>
       </span>
     </div>
-    <aside className="menu-board-panel menu-board-panel-end" aria-label="Inspector">
+    <aside className="menu-board-panel menu-board-panel-end" aria-label={messages.inspector}>
       <header className="menu-board-panel-actions">
-        <span className="menu-board-people" aria-label={others.length === 0 ? "Only you on this menu" : `${others.length + 1} people on this menu`}>
+        <span className="menu-board-people" aria-label={messages.people(others.length)}>
           {others.slice(0, 4).map((participant) => <span
             key={participant.sessionId}
             className="menu-board-person"
@@ -595,13 +849,13 @@ function BoardEditor(props: Readonly<{
             {initialsOf(participant.displayName)}
           </span>)}
         </span>
-        <span className="description-draft-sync-status" data-state={view.kind}>{connectionLabel(view)}</span>
+        <span className="description-draft-sync-status" data-state={view.kind}>{connectionLabel(view, messages, cafe)}</span>
         <button
           type="button"
           className="menu-board-icon-button"
-          aria-label="History"
+          aria-label={shared.history}
           aria-pressed={historyOpen}
-          title="Version history"
+          title={messages.versionHistory}
           onClick={() => setHistoryOpen(!historyOpen)}
         >
           <History size={16} aria-hidden="true" />
@@ -613,18 +867,18 @@ function BoardEditor(props: Readonly<{
           onClick={() => void publishBoard(props.organisationId, props.summary, client.current, setPublish, props.onPublished)}
         >
           {publish.kind === "publishing"
-            ? "Publishing…"
+            ? messages.publishing
             : props.summary.screens === 0
-              ? "Publish"
-              : `Publish to ${props.summary.screens === 1 ? "1 screen" : `${props.summary.screens} screens`}`}
+              ? messages.publish
+              : messages.publishTo(messages.screens(props.summary.screens))}
         </button>
       </header>
       <p className="menu-boards-publish">
         <span>{release === null
-          ? "Not published yet."
-          : `Published revision ${release.releaseRevision}${changed ? " · changes not published" : ""}.`}</span>
+          ? messages.notPublished
+          : messages.publishedRevision(release.releaseRevision, changed)}</span>
         {props.summary.screens === 0 && props.onScreens !== undefined ? <button type="button" className="menu-board-text-button" onClick={props.onScreens}>
-          Choose a screen
+          {messages.chooseScreen}
         </button> : null}
       </p>
       {designTools ? <div className="menu-board-align-row" ref={setToolsHost} /> : null}
@@ -634,11 +888,11 @@ function BoardEditor(props: Readonly<{
     <div className="menu-board-notices">
       {productError === null ? null : <p className="menu-board-float description-draft-error" role="alert">{productError}</p>}
       {board.unplaced.length > 0 ? <div className="menu-board-float menu-boards-unplaced" role="alert">
-        <strong>{board.unplaced.length === 1 ? "One element has no place in this layout." : `${board.unplaced.length} elements have no place in this layout.`}</strong>
-        <span>Move them before you publish.</span>
+        <strong>{messages.unplaced(board.unplaced.length)}</strong>
+        <span>{messages.moveBeforePublish}</span>
         <ul>
           {board.unplaced.map((loose) => <li key={loose.id}>
-            {ELEMENT_NAMES[loose.kind]}
+            {shared.elementNames[loose.kind]}
             <button
               type="button"
               className="secondary"
@@ -647,34 +901,27 @@ function BoardEditor(props: Readonly<{
                 ? newCanvasPlacement(board)
                 : { frameId: firstColumn(board.layout), order: nextOrder(board, firstColumn(board.layout)) })}
             >
-              {canvas ? "Place on the canvas" : "Move to the first column"}
+              {canvas ? messages.placeOnCanvas : messages.moveToFirstColumn}
             </button>
           </li>)}
         </ul>
       </div> : null}
-      {publish.kind === "failed" ? <p className="menu-board-float description-draft-error" role="alert">{publish.message}</p> : null}
+      {publish.kind === "failed" ? <p className="menu-board-float description-draft-error" role="alert">{messages.publishFailure[publish.reason]}</p> : null}
       {publish.kind === "published" ? <p className="menu-board-float content-studio-published" role="status">
-        Published revision {publish.releaseRevision}. Screens change within a few seconds.
+        {messages.published(publish.releaseRevision)}
       </p> : null}
-      {!editable ? <p className="menu-board-float menu-boards-hint">You can see this menu. Staff, admins and owners can change it.</p> : null}
+      {!editable ? <p className="menu-board-float menu-boards-hint">{messages.readOnly}</p> : null}
     </div>
   </div>;
 }
 
 /** The choices of an image in the simple editor; the agent sets any value. */
 const IMAGE_OPACITIES = ["100", "75", "50", "25"] as const;
-const IMAGE_CORNERS: readonly Readonly<{ name: string; radius: string }>[] = [
-  { name: "Square", radius: "0" },
-  { name: "Rounded", radius: "24" },
-  { name: "Round", radius: "80" },
+const IMAGE_CORNERS: readonly Readonly<{ name: keyof Messages["cornerNames"]; radius: string }>[] = [
+  { name: "square", radius: "0" },
+  { name: "rounded", radius: "24" },
+  { name: "round", radius: "80" },
 ];
-
-const LOOK_NAMES: Readonly<Record<MenuBoardProductLook, string>> = {
-  card: "Card",
-  row: "Row",
-  tile: "Tile",
-  price: "Big price",
-};
 
 /** A product element for a menu item, where a person put it. */
 function productElement(
@@ -727,6 +974,9 @@ function ElementDrawer(props: Readonly<{
   comments: BoardComments;
   /** Prompt to edit for the selected element (slice 9). */
   prompt: React.ReactNode;
+  /** Plan 103: a translation language, whose text fields edit translations. */
+  language: MenuLanguage | null;
+  languageSwitch: React.ReactNode;
   /** The exact position, size and constraints of a canvas element show. */
   designTools: boolean;
   /** Every element of the board, for the stack fields (slice 8). */
@@ -735,12 +985,22 @@ function ElementDrawer(props: Readonly<{
   onRemove: () => void;
   nextOrder: (frameId: MenuBoardFramePlacement["frameId"]) => number;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const { element } = props;
   const placement = element.placement;
   const change = (key: string, value: string): void => {
     props.client.current?.updateElement(element.id, { [key]: value });
   };
-  const text = (key: string, label: string, value: string): React.ReactNode => <label key={key}>
+  const text = (key: string, label: string, value: string): React.ReactNode => props.language !== null ? <TranslationField
+    key={key}
+    element={element}
+    prop={key}
+    label={label}
+    language={props.language}
+    editable={props.editable}
+    client={props.client}
+  /> : <label key={key}>
     <span>{label}</span>
     <input
       value={value}
@@ -749,48 +1009,49 @@ function ElementDrawer(props: Readonly<{
       onChange={(event) => change(key, event.target.value)}
     />
   </label>;
-  return <aside className="menu-boards-drawer" aria-label={`Selected ${ELEMENT_NAMES[element.kind].toLowerCase()}`}>
+  return <aside className="menu-boards-drawer" aria-label={messages.selected(shared.elementNames[element.kind])}>
     <header>
       <div>
-        <span>{FRAME_NAMES[element.placement.frameId]}</span>
-        <h3>{ELEMENT_NAMES[element.kind]}</h3>
+        <span>{messages.frames[element.placement.frameId]}</span>
+        <h3>{shared.elementNames[element.kind]}</h3>
       </div>
-      <button type="button" className="secondary" onClick={props.onClose}>Done</button>
+      <button type="button" className="secondary" onClick={props.onClose}>{shared.done}</button>
     </header>
+    {props.languageSwitch}
     {props.prompt}
     {element.kind === "heading" ? <>
-      {text("eyebrow", "Small line above", element.eyebrow)}
-      {text("title", "Title", element.title)}
-      {text("detail", "Line on the right", element.detail)}
+      {text("eyebrow", messages.smallLineAbove, element.eyebrow)}
+      {text("title", messages.title, element.title)}
+      {text("detail", messages.lineOnRight, element.detail)}
     </> : null}
     {element.kind === "section" ? <>
       <label>
-        <span>Menu section</span>
+        <span>{shared.elementNames.section}</span>
         <Select.Root items={props.menu.sections.map((section) => ({ value: section.id, label: section.title }))} value={element.sectionId} disabled={!props.editable} onValueChange={(value) => { if (value !== null) change("sectionId", value); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>{props.menu.sections.map((section) => <Select.Item key={section.id} value={section.id}>{section.title}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
-      {text("note", "Note under the title", element.note)}
+      {text("note", messages.noteUnderTitle, element.note)}
       <label>
-        <span>Item rows</span>
+        <span>{shared.itemRows}</span>
         <Select.Root
-          items={{ "": `The menu’s default (${ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})`, ...ITEM_ROW_NAMES }}
+          items={{ "": messages.menuDefault(shared.itemRowNames[props.style.itemRow ?? "line"]), ...shared.itemRowNames }}
           value={element.row ?? ""}
           disabled={!props.editable}
           onValueChange={(value) => { if (value !== null) change("row", value); }}
         >
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>
-            <Select.Item value="">The menu’s default ({ITEM_ROW_NAMES[props.style.itemRow ?? "line"].toLowerCase()})</Select.Item>
-            {MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{ITEM_ROW_NAMES[row]}</Select.Item>)}
+            <Select.Item value="">{messages.menuDefault(shared.itemRowNames[props.style.itemRow ?? "line"])}</Select.Item>
+            {MENU_BOARD_ITEM_ROWS.map((row) => <Select.Item key={row} value={row}>{shared.itemRowNames[row]}</Select.Item>)}
           </Select.Popup>
         </Select.Root>
       </label>
-      <p className="menu-boards-drawer-note">Items, prices and sold-out marks come from the published Menu items.</p>
+      <p className="menu-boards-drawer-note">{messages.sectionNote}</p>
     </> : null}
     {element.kind === "featured" ? <>
-      <div className="menu-board-looks" role="group" aria-label="Look">
+      <div className="menu-board-looks" role="group" aria-label={messages.look}>
         {MENU_BOARD_PRODUCT_LOOKS.map((look) => <button
           key={look}
           type="button"
@@ -798,22 +1059,22 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable}
           onClick={() => change("look", look)}
         >
-          {LOOK_NAMES[look]}
+          {messages.looks[look]}
         </button>)}
       </div>
       <label>
-        <span>Item</span>
+        <span>{messages.item}</span>
         <Select.Root items={props.menu.items.map((item) => ({ value: item.id, label: item.displayName }))} value={element.itemId} disabled={!props.editable} onValueChange={(value) => { if (value !== null) change("itemId", value); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
           <Select.Popup>{props.menu.items.map((item) => <Select.Item key={item.id} value={item.id}>{item.displayName}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
-      {text("label", "Label", element.label)}
-      {text("note", "Note", element.note)}
-      <p className="menu-boards-drawer-note">The price comes from the shop. A new price goes to the owner for approval.</p>
+      {text("label", messages.label, element.label)}
+      {text("note", messages.note, element.note)}
+      <p className="menu-boards-drawer-note">{messages.priceNote}</p>
     </> : null}
     {element.kind === "image" ? <>
-      <div className="menu-board-looks" role="group" aria-label="Fit">
+      <div className="menu-board-looks" role="group" aria-label={messages.fit}>
         {(["cover", "contain"] as const).map((fit) => <button
           key={fit}
           type="button"
@@ -821,11 +1082,11 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable}
           onClick={() => change("fit", fit)}
         >
-          {fit === "cover" ? "Fill" : "Fit inside"}
+          {fit === "cover" ? messages.fill : messages.fitInside}
         </button>)}
       </div>
       <div className="menu-board-image-style">
-        <span id="menu-board-image-opacity">Opacity</span>
+        <span id="menu-board-image-opacity">{messages.opacity}</span>
         <div className="menu-board-looks" role="group" aria-labelledby="menu-board-image-opacity">
           {IMAGE_OPACITIES.map((opacity) => <button
             key={opacity}
@@ -837,7 +1098,7 @@ function ElementDrawer(props: Readonly<{
             {opacity}%
           </button>)}
         </div>
-        <span id="menu-board-image-corners">Corners</span>
+        <span id="menu-board-image-corners">{messages.corners}</span>
         <div className="menu-board-looks" role="group" aria-labelledby="menu-board-image-corners" data-count="3">
           {IMAGE_CORNERS.map((corner) => <button
             key={corner.radius}
@@ -846,7 +1107,7 @@ function ElementDrawer(props: Readonly<{
             disabled={!props.editable}
             onClick={() => change("radius", corner.radius === "0" ? "" : corner.radius)}
           >
-            {corner.name}
+            {messages.cornerNames[corner.name]}
           </button>)}
         </div>
       </div>
@@ -874,36 +1135,36 @@ function ElementDrawer(props: Readonly<{
           if (element.fit !== "cover") change("fit", "cover");
         }}
       >
-        Use as background
+        {messages.useAsBackground}
       </button> : null}
-      {text("altText", "What the image shows", element.altText)}
-      <p className="menu-boards-drawer-note">Screens read this text aloud for people who cannot see the image.</p>
+      {text("altText", messages.altText, element.altText)}
+      <p className="menu-boards-drawer-note">{messages.altTextNote}</p>
     </> : null}
     {element.kind === "order_qr" ? <>
-      {text("title", "Title", element.title)}
-      {text("detail", "Detail", element.detail)}
+      {text("title", messages.title, element.title)}
+      {text("detail", messages.detail, element.detail)}
     </> : null}
     {element.kind === "pickup_codes" ? <>
       <label>
-        <span>Shows</span>
-        <Select.Root items={PICKUP_STAGES} value={element.stage} disabled={!props.editable} onValueChange={(value) => { if (value !== null) change("stage", value); }}>
+        <span>{messages.shows}</span>
+        <Select.Root items={messages.pickupStages} value={element.stage} disabled={!props.editable} onValueChange={(value) => { if (value !== null) change("stage", value); }}>
           <Select.Trigger><Select.Value /></Select.Trigger>
-          <Select.Popup>{Object.entries(PICKUP_STAGES).map(([value, label]) => <Select.Item key={value} value={value}>{label}</Select.Item>)}</Select.Popup>
+          <Select.Popup>{Object.entries(messages.pickupStages).map(([value, label]) => <Select.Item key={value} value={value}>{label}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>
-      {text("title", "Title", element.title)}
-      <p className="menu-boards-drawer-note">The screen shows the shop's live order codes. These codes are examples.</p>
+      {text("title", messages.title, element.title)}
+      <p className="menu-boards-drawer-note">{messages.pickupNote}</p>
     </> : null}
-    {element.kind === "text" ? text("text", "Text", element.text) : null}
+    {element.kind === "text" ? text("text", shared.elementNames.text, element.text) : null}
     {element.kind === "stack" ? <StackFields element={element} elements={props.elements} editable={props.editable} client={props.client} onUnstacked={props.onClose} /> : null}
     {placement.frameId === "stack"
       ? <StackChildFields element={element} placement={placement} elements={props.elements} editable={props.editable} client={props.client} />
       : placement.frameId === "canvas"
       ? props.designTools ? <CanvasPlacementFields element={element} placement={placement} editable={props.editable} client={props.client} /> : null
       : <label>
-        <span>Place</span>
+        <span>{messages.place}</span>
         <Select.Root
-          items={FRAME_NAMES}
+          items={messages.frames}
           value={placement.frameId}
           disabled={!props.editable}
           onValueChange={(value) => {
@@ -913,7 +1174,7 @@ function ElementDrawer(props: Readonly<{
           }}
         >
           <Select.Trigger><Select.Value /></Select.Trigger>
-          <Select.Popup>{MENU_BOARD_LAYOUTS[props.layout].frames.filter(isFrame).map((frame) => <Select.Item key={frame} value={frame}>{FRAME_NAMES[frame]}</Select.Item>)}</Select.Popup>
+          <Select.Popup>{MENU_BOARD_LAYOUTS[props.layout].frames.filter(isFrame).map((frame) => <Select.Item key={frame} value={frame}>{messages.frames[frame]}</Select.Item>)}</Select.Popup>
         </Select.Root>
       </label>}
     <div className="menu-boards-drawer-actions">
@@ -924,7 +1185,7 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable}
           onClick={() => props.client.current?.placeElements(restack(props.elements, new Set([element.id]), "front"))}
         >
-          Bring to front
+          {messages.bringToFront}
         </button>
         <button
           type="button"
@@ -932,7 +1193,7 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable}
           onClick={() => props.client.current?.placeElements(restack(props.elements, new Set([element.id]), "back"))}
         >
-          Send to back
+          {messages.sendToBack}
         </button>
       </> : null}
       {placement.frameId === "canvas" || placement.frameId === "stack" ? null : <>
@@ -942,7 +1203,7 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable || placement.order === 0}
           onClick={() => props.client.current?.moveElement(element.id, { ...placement, order: Math.max(0, placement.order - 1) })}
         >
-          Move up
+          {messages.moveUp}
         </button>
         <button
           type="button"
@@ -950,11 +1211,11 @@ function ElementDrawer(props: Readonly<{
           disabled={!props.editable}
           onClick={() => props.client.current?.moveElement(element.id, { ...placement, order: placement.order + 1 })}
         >
-          Move down
+          {messages.moveDown}
         </button>
       </>}
       <button type="button" className="secondary" disabled={!props.editable} onClick={props.onRemove}>
-        Remove this element
+        {messages.removeElement}
       </button>
     </div>
     <ElementComments elementId={element.id} comments={props.comments} editable={props.editable} />
@@ -1076,12 +1337,7 @@ async function publishBoard(
   setPublish({ kind: "publishing" });
   const shown = await (client?.checkShown() ?? Promise.resolve({ kind: "unavailable" } as const));
   if (shown.kind !== "current") {
-    setPublish({
-      kind: "failed",
-      message: shown.kind === "changed"
-        ? publishFailure({ error: "menu_board_changed" })
-        : "The menu could not be read. Try again.",
-    });
+    setPublish({ kind: "failed", reason: shown.kind === "changed" ? "changed" : "unreadable" });
     return;
   }
   const listed = await readBoards(organisationId);
@@ -1089,7 +1345,7 @@ async function publishBoard(
     ? listed.boards.find((candidate) => candidate.boardId === summary.boardId)
     : undefined;
   if (current === undefined) {
-    setPublish({ kind: "failed", message: "The menu could not be read. Try again." });
+    setPublish({ kind: "failed", reason: "unreadable" });
     return;
   }
   const answer = await controlAnswer(
@@ -1104,40 +1360,40 @@ async function publishBoard(
     await onPublished();
     return;
   }
-  setPublish({ kind: "failed", message: publishFailure(raw) });
+  setPublish({ kind: "failed", reason: publishFailure(raw) });
 }
 
-function publishFailure(raw: unknown): string {
+function publishFailure(raw: unknown): PublishFailure {
   switch (isRecord(raw) ? raw.error : undefined) {
     case "organisation_role_insufficient":
-      return "Only staff, admins and owners can publish a menu.";
+      return "role";
     case "menu_board_changed":
-      return "Someone else changed the menu. Check the preview, then publish again.";
+      return "changed";
     case "menu_board_release_conflict":
-      return "Someone changed or published the menu at the same time. Check the preview, then publish again.";
+      return "conflict";
     case "menu_board_unplaced":
-      return "Move the elements that have no place, then publish.";
+      return "unplaced";
     case "menu_board_empty":
-      return "Add at least one element, then publish.";
+      return "empty";
     case "menu_board_binding_missing":
-      return "An element names a section or an item that is no longer in Menu items. Choose another one, then publish.";
+      return "binding";
     default:
-      return "The menu could not be published. Try again.";
+      return "failed";
   }
 }
 
-function connectionLabel(view: MenuBoardView): string {
+function connectionLabel(view: MenuBoardView, messages: Messages, cafe: CafeMessages): string {
   switch (view.kind) {
     case "connecting":
-      return "Connecting…";
+      return messages.connecting;
     case "syncing":
-      return "Saving…";
+      return cafe.saving;
     case "synced":
-      return "Saved";
+      return cafe.saved;
     case "reconnecting":
-      return "Reconnecting…";
+      return messages.reconnecting;
     case "failed":
-      return view.message;
+      return `${messages.failure[view.failure.reason]} ${cafe.failureCode(view.failure.code)}`;
     default:
       return view satisfies never;
   }

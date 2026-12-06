@@ -30,6 +30,9 @@ export type DeviceSample = Readonly<{
   at: number;
 }>;
 
+/** A sample with the gateway's key of the device that measured it. */
+export type DeviceSourceSample = DeviceSample & Readonly<{ sourceKey: string }>;
+
 /**
  * Per-terminal exclusive collection state inside DeviceFleetActor (Plan 90 D7).
  * A LAN payment terminal runs at most one collection at a time, and locks in
@@ -181,6 +184,11 @@ export interface DeviceFleetRpc extends Rpc.DurableObjectBranded {
     sourceKey: string,
     limit: number,
   ): readonly DeviceSample[];
+  samplesSince(
+    gatewayId: string,
+    since: number,
+    limit: number,
+  ): readonly DeviceSourceSample[];
   erase(): Promise<void>;
 }
 

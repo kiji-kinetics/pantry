@@ -14,10 +14,13 @@ import {
 import type { SimulatorConnection } from "../workflow-simulator/simulator-state";
 import { saveProductionScenario } from "../workflow-simulator/production-scenario-api";
 import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/oven-run-file";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RecipeNumber } from "./shared/recipe-form";
 import {
-  OVEN_FIXTURE_ITEMS,
   SPANNER_ROBOT_ITEMS,
   isSpannerRobot,
+  ovenRouteText,
   preparePersistentOvenRoute,
   type OvenDefinitionSource,
   type OvenRouteFixture,
@@ -26,10 +29,95 @@ import {
 
 type DefinitionSource = OvenDefinitionSource;
 type Choice = Readonly<{ value: string; label: string }>;
-const VARIANTS: readonly Choice[] = [
-  { value: "normal", label: "Normal" },
-  { value: "outage", label: "Assumed oven outage" },
-];
+
+const MESSAGES = defineMessages({
+  en: {
+    variants: [
+      { value: "normal", label: "Normal" },
+      { value: "outage", label: "Assumed oven outage" },
+    ] as readonly Choice[],
+    name: "Oven production",
+    note: "One shared oven cell. Worker handling and recipe timings are assumed.",
+    review: "Review the route before saving or starting it.",
+    reviewChanged: "Review the changed route before saving or starting it.",
+    noFit: "The procedure inputs do not fit this oven cell.",
+    invalid:
+      "Review baker assignments, start times, and prerequisites. Dependencies must not form a cycle.",
+    preparing: "Preparing the shared oven cell…",
+    reviewed:
+      "Route reviewed. The oven has one tray slot. Each batch performs loading, baking, retrieval, racking, and rack clearance.",
+    saving: "Saving the oven route…",
+    saved: (name: string) =>
+      `Saved and verified “${name}”. Open its scenario ID to share this route.`,
+    anyBaker: "Any available baker",
+    baker: (worker: number) => `Baker ${worker}`,
+    label: "Author persistent oven route",
+    lead: "Each batch contains one tray. One UR5e cell has one carrier slot across the source table, oven, and rack. Bakers stage the source table and clear the rack to cooling. Recipe timings come from the loaded procedure.",
+    scenarioId: "Scenario ID: ",
+    scenarioIdLabel: "Oven scenario ID",
+    rules: "Oven route and baker rules",
+    routeName: "Oven route name",
+    routeNote: "Oven route note",
+    fixture: "Oven fixture",
+    availability: "Oven availability",
+    manualTask: "Oven route manual task",
+    assignedBaker: "Assigned baker",
+    earliest: "Earliest task start (s · after 06:00)",
+    prerequisites: (count: number) =>
+      `Additional task prerequisites (${count})`,
+    reviewRoute: "Review oven route",
+    saveCopy: "Save oven scenario copy",
+    runRoute: "Run reviewed oven route",
+    adminRequired: "Workspace admin access is required to save a shared route.",
+    uncertain:
+      "Open this scenario ID to confirm the save. Editing the route prepares a new copy with a different ID.",
+  },
+  ja: {
+    variants: [
+      { value: "normal", label: "通常" },
+      { value: "outage", label: "オーブンの停止を想定" },
+    ],
+    name: "オーブンの製造",
+    note: "共有のオーブンのセル1つ。作業者の運搬とレシピの時間は想定値です。",
+    review: "保存や開始の前に、経路を確認してください。",
+    reviewChanged: "保存や開始の前に、変更した経路を確認してください。",
+    noFit: "手順の条件が、このオーブンのセルに合いません。",
+    invalid:
+      "ベーカーの割り当て、開始時刻、前提の作業を確認してください。依存関係が循環してはいけません。",
+    preparing: "共有のオーブンのセルを準備中…",
+    reviewed:
+      "経路を確認しました。オーブンには天板の枠が1つあります。各バッチで、投入、焼成、取り出し、ラックへの格納、ラックの片付けをします。",
+    saving: "オーブンの経路を保存中…",
+    saved: (name) =>
+      `「${name}」を保存して確認しました。この経路を共有するには、シナリオIDを開いてください。`,
+    anyBaker: "空いているベーカー",
+    baker: (worker) => `ベーカー${worker}`,
+    label: "オーブンの経路を作成",
+    lead: "各バッチは天板1枚です。UR5e のセル1つに、元の台、オーブン、ラックを通してキャリアの枠が1つあります。ベーカーが元の台を準備し、ラックを冷却へ空けます。レシピの時間は、読み込んだ手順から取ります。",
+    scenarioId: "シナリオID: ",
+    scenarioIdLabel: "オーブンのシナリオID",
+    rules: "オーブンの経路とベーカーのルール",
+    routeName: "オーブンの経路の名前",
+    routeNote: "オーブンの経路のメモ",
+    fixture: "オーブンの設備",
+    availability: "オーブンの稼働",
+    manualTask: "オーブンの経路の手作業",
+    assignedBaker: "担当のベーカー",
+    earliest: "作業の最も早い開始 (秒 · 06:00 から)",
+    prerequisites: (count) => `追加の前提の作業 (${count})`,
+    reviewRoute: "オーブンの経路を確認",
+    saveCopy: "オーブンのシナリオのコピーを保存",
+    runRoute: "確認したオーブンの経路を実行",
+    adminRequired:
+      "共有の経路を保存するには、ワークスペースの管理者権限が必要です。",
+    uncertain:
+      "保存を確かめるには、このシナリオIDを開いてください。経路を編集すると、別のIDで新しいコピーを用意します。",
+  },
+});
+
+function text(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 type Draft = Readonly<{
   id: string;
   name: string;
@@ -62,8 +150,8 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
   state: State = {
     draft: {
       id: `production-${crypto.randomUUID()}`,
-      name: "Oven production",
-      note: "One shared oven cell. Worker handling and recipe timings are assumed.",
+      name: text().name,
+      note: text().note,
       fixture: "oven-rack",
       robot: "universal-robots-ur5e",
       variant: "normal",
@@ -71,7 +159,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
     },
     review: { kind: "editing" },
     taskId: "batch:A:process:stage",
-    notice: "Review the route before saving or starting it.",
+    notice: text().review,
   };
   private mounted = false;
 
@@ -104,7 +192,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
         manualTasks: draft.manualTasks,
       },
       review: { kind: "editing" },
-      notice: "Review the changed route before saving or starting it.",
+      notice: text().reviewChanged,
     });
   }
   private name(event: React.ChangeEvent<HTMLInputElement>): void {
@@ -196,7 +284,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
     });
     if (settings.kind !== "valid") {
       this.setState({
-        notice: "The procedure inputs do not fit this oven cell.",
+        notice: text().noFit,
       });
       return;
     }
@@ -211,14 +299,13 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
       !validProductionWorkflow(settings.settings, [], rules, "oven-rack")
     ) {
       this.setState({
-        notice:
-          "Review baker assignments, start times, and prerequisites. Dependencies must not form a cycle.",
+        notice: text().invalid,
       });
       return;
     }
     this.setState({
       review: { kind: "preparing" },
-      notice: "Preparing the shared oven cell…",
+      notice: text().preparing,
     });
     const prepared = await preparePersistentOvenRoute({
       id: draft.id,
@@ -243,8 +330,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
     if (prepared.ok)
       this.setState({
         review: { kind: "reviewed", source: prepared.value },
-        notice:
-          "Route reviewed. The oven has one tray slot. Each batch performs loading, baking, retrieval, racking, and rack clearance.",
+        notice: text().reviewed,
       });
     else
       this.setState({
@@ -264,7 +350,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
     const source = this.state.review.source;
     this.setState({
       review: { kind: "saving", source },
-      notice: "Saving the oven route…",
+      notice: text().saving,
     });
     const result = await saveProductionScenario(
       connection.organisationId,
@@ -276,7 +362,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
       case "verified":
         this.setState({
           review: { kind: "saved", source },
-          notice: `Saved and verified “${source.definition.name}”. Open its scenario ID to share this route.`,
+          notice: text().saved(source.definition.name),
         });
         return;
       case "saved-readback-failed":
@@ -319,13 +405,13 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
 
   render(): React.ReactNode {
     const settings = this.props.procedure.settings;
+    const words = text();
+    const route = ovenRouteText();
     const choices = productionTaskChoices(settings, [], "oven-rack");
     const tasks = choices.filter(manualChoice).map(taskItem);
-    const workers: Choice[] = [
-      { value: "automatic", label: "Any available baker" },
-    ];
+    const workers: Choice[] = [{ value: "automatic", label: words.anyBaker }];
     for (let worker = 1; worker <= settings.workerCount; worker++)
-      workers.push({ value: String(worker), label: `Baker ${worker}` });
+      workers.push({ value: String(worker), label: words.baker(worker) });
     const busy =
       this.state.review.kind === "preparing" ||
       this.state.review.kind === "saving";
@@ -337,22 +423,19 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
       this.props.connection.canManage;
     const rule = this.rule();
     return (
-      <section aria-label="Author persistent oven route">
-        <p>
-          Each batch contains one tray. One UR5e cell has one carrier slot
-          across the source table, oven, and rack. Bakers stage the source table
-          and clear the rack to cooling. Recipe timings come from the loaded
-          procedure.
-        </p>
+      <section aria-label={words.label}>
+        <p>{words.lead}</p>
         <p role="status">{this.state.notice}</p>
         <p>
-          Scenario ID:{" "}
-          <output aria-label="Oven scenario ID">{this.state.draft.id}</output>
+          {words.scenarioId}
+          <output aria-label={words.scenarioIdLabel}>
+            {this.state.draft.id}
+          </output>
         </p>
         <fieldset className="production-assignment" disabled={busy}>
-          <legend>Oven route and baker rules</legend>
+          <legend>{words.rules}</legend>
           <label>
-            Oven route name
+            {words.routeName}
             <input
               value={this.state.draft.name}
               maxLength={80}
@@ -360,7 +443,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
             />
           </label>
           <label>
-            Oven route note
+            {words.routeNote}
             <textarea
               value={this.state.draft.note}
               maxLength={2000}
@@ -368,21 +451,21 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
             />
           </label>
           <label>
-            Oven fixture
+            {words.fixture}
             <Select.Root
-              items={OVEN_FIXTURE_ITEMS}
+              items={route.fixtures}
               value={this.state.draft.fixture}
               onValueChange={this.fixture.bind(this)}
             >
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{OVEN_FIXTURE_ITEMS.map(choiceItem)}</Select.Popup>
+              <Select.Popup>{route.fixtures.map(choiceItem)}</Select.Popup>
             </Select.Root>
           </label>
           {this.state.draft.fixture === "spanner-oven-rack" && (
             <label>
-              Cobot arm
+              {route.cobotArm}
               <Select.Root
                 items={SPANNER_ROBOT_ITEMS}
                 value={this.state.draft.robot}
@@ -398,20 +481,20 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
             </label>
           )}
           <label>
-            Oven availability
+            {words.availability}
             <Select.Root
-              items={VARIANTS}
+              items={words.variants}
               value={this.state.draft.variant}
               onValueChange={this.variant.bind(this)}
             >
               <Select.Trigger>
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{VARIANTS.map(choiceItem)}</Select.Popup>
+              <Select.Popup>{words.variants.map(choiceItem)}</Select.Popup>
             </Select.Root>
           </label>
           <label>
-            Oven route manual task
+            {words.manualTask}
             <Select.Root
               items={tasks}
               value={this.state.taskId}
@@ -424,7 +507,7 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
             </Select.Root>
           </label>
           <label>
-            Assigned baker
+            {words.assignedBaker}
             <Select.Root
               items={workers}
               value={
@@ -438,21 +521,16 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
               <Select.Popup>{workers.map(choiceItem)}</Select.Popup>
             </Select.Root>
           </label>
-          <label>
-            Earliest task start (seconds after 06:00)
-            <input
-              type="number"
-              min={0}
-              max={settings.horizonMinutes * 60 - 1}
-              step={1}
-              value={rule.earliestStartSeconds}
-              onChange={this.earliest.bind(this)}
-            />
-          </label>
+          <RecipeNumber
+            label={words.earliest}
+            min={0}
+            max={settings.horizonMinutes * 60 - 1}
+            step={1}
+            value={rule.earliestStartSeconds}
+            onChange={this.earliest.bind(this)}
+          />
           <details>
-            <summary>
-              Additional task prerequisites ({rule.dependsOn.length})
-            </summary>
+            <summary>{words.prerequisites(rule.dependsOn.length)}</summary>
             <div className="production-predecessors">
               {choices.map(this.dependency.bind(this))}
             </div>
@@ -462,26 +540,19 @@ export class OvenRouteAuthor extends React.Component<Props, State> {
           disabled={busy || this.state.review.kind === "uncertain"}
           onClick={this.prepare.bind(this)}
         >
-          Review oven route
+          {words.reviewRoute}
         </button>
         <button
           disabled={!canSave || this.state.review.kind !== "reviewed"}
           onClick={this.save.bind(this)}
         >
-          Save oven scenario copy
+          {words.saveCopy}
         </button>
         <button disabled={!reviewed} onClick={this.run.bind(this)}>
-          Run reviewed oven route
+          {words.runRoute}
         </button>
-        {!canSave && (
-          <p>Workspace admin access is required to save a shared route.</p>
-        )}
-        {this.state.review.kind === "uncertain" && (
-          <p>
-            Open this scenario ID to confirm the save. Editing the route
-            prepares a new copy with a different ID.
-          </p>
-        )}
+        {!canSave && <p>{words.adminRequired}</p>}
+        {this.state.review.kind === "uncertain" && <p>{words.uncertain}</p>}
       </section>
     );
   }

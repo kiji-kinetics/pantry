@@ -4,7 +4,12 @@ import type {
   CommerceActivityCaseState,
   CommerceActivityResult,
 } from "@kiji-kinetics/commerce-control-api/portal/entity-plane";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { formatCommerceTimestamp } from "./presentation";
+import {
+  ENTITY_PLANE_MESSAGES,
+  type EntityPlaneText,
+} from "./entity-plane-messages";
 import "./activity-panel.css";
 
 /**
@@ -22,41 +27,43 @@ export function CommerceActivityPanel(
     activity: CommerceActivityRouteState;
   }>,
 ): React.ReactNode {
+  const text = useMessages(ENTITY_PLANE_MESSAGES).activity;
   return (
     <section
       className="commerce-dossier-section"
       aria-labelledby="commerce-activity-title"
     >
-      <h3 id="commerce-activity-title">Activity</h3>
-      {renderCommerceActivityContent(props.activity)}
+      <h3 id="commerce-activity-title">{text.title}</h3>
+      {renderCommerceActivityContent(text, props.activity)}
     </section>
   );
 }
 
+type ActivityText = EntityPlaneText["activity"];
+
 function renderCommerceActivityContent(
+  text: ActivityText,
   activity: CommerceActivityRouteState,
 ): React.ReactNode {
   switch (activity.kind) {
     case "loading":
-      return <p className="empty-state commerce-empty">Loading activity…</p>;
+      return <p className="empty-state commerce-empty">{text.loading}</p>;
     case "unavailable":
-      return (
-        <p className="empty-state commerce-empty">Activity is unavailable.</p>
-      );
+      return <p className="empty-state commerce-empty">{text.unavailable}</p>;
     case "ready":
       return (
         <>
           {activity.result.events.length === 0 ? (
-            <p className="empty-state commerce-empty">No activity yet.</p>
+            <p className="empty-state commerce-empty">{text.none}</p>
           ) : (
             <ol className="commerce-activity-list">
-              {activity.result.events.map(renderCommerceActivityEvent)}
+              {activity.result.events.map(
+                renderCommerceActivityEvent.bind(null, text),
+              )}
             </ol>
           )}
           {activity.result.unsupportedSources.length === 0 ? null : (
-            <p className="commerce-activity-note">
-              Some history could not be loaded, so this list may be incomplete.
-            </p>
+            <p className="commerce-activity-note">{text.incomplete}</p>
           )}
         </>
       );
@@ -66,11 +73,12 @@ function renderCommerceActivityContent(
 }
 
 function renderCommerceActivityEvent(
+  text: ActivityText,
   event: CommerceActivityResult["events"][number],
 ): React.ReactNode {
   return (
     <li key={commerceActivityEventKey(event)}>
-      <strong>{commerceActivityEventLabel(event)}</strong>
+      <strong>{commerceActivityEventLabel(text, event)}</strong>
       <time dateTime={event.occurredAt}>
         {formatCommerceTimestamp(event.occurredAt)}
       </time>
@@ -108,64 +116,59 @@ function commerceActivityEventKey(
  * receipts that prove it live in each row's technical details.
  */
 function commerceActivityEventLabel(
+  text: ActivityText,
   event: CommerceActivityResult["events"][number],
 ): string {
   switch (event.kind) {
     case "blotter_history":
-      return "Update received from the connected system";
+      return text.received;
     case "case":
-      return `Conversation ${commerceCaseStateLabel(event.state)}`;
+      return text.conversation(commerceCaseStateLabel(text, event.state));
     case "proposal":
-      return `Change ${commerceActionStateLabel(event.state)}`;
+      return text.change(commerceActionStateLabel(text, event.state));
     case "approval":
       return event.state === "waiting"
-        ? "Waiting for approval"
-        : "Approval decided";
+        ? text.waitingForApproval
+        : text.approvalDecided;
     case "entity_plane_effect":
-      return "Record changed";
+      return text.recordChanged;
     case "commerce_observation":
-      return "Change recorded";
+      return text.changeRecorded;
     case "commerce_receipt":
-      return "Change confirmed";
+      return text.changeConfirmed;
     case "action_ledger":
-      return `Governed change ${commerceActionStateLabel(event.state)}`;
+      return text.governedChange(commerceActionStateLabel(text, event.state));
     default:
       return assertNever(event, "Unhandled commerce graph value");
   }
 }
 
-function commerceCaseStateLabel(state: CommerceActivityCaseState): string {
+function commerceCaseStateLabel(
+  text: ActivityText,
+  state: CommerceActivityCaseState,
+): string {
   switch (state) {
     case "open":
-      return "opened";
     case "waiting":
-      return "waiting";
+      return text.caseStates[state];
     default:
       return assertNever(state, "Unhandled commerce graph value");
   }
 }
 
-function commerceActionStateLabel(state: string): string {
+function commerceActionStateLabel(text: ActivityText, state: string): string {
   switch (state) {
     case "proposed":
-      return "proposed";
     case "approval_requested":
-      return "waiting for approval";
     case "signed":
-      return "approved";
     case "executing":
-      return "being applied";
     case "confirmed":
-      return "applied";
     case "failed":
-      return "failed";
     case "rejected":
-      return "rejected";
     case "expired":
-      return "expired";
     case "indeterminate":
-      return "needs review";
+      return text.actionStates[state];
     default:
-      return state;
+      return text.otherState(state);
   }
 }

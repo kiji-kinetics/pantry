@@ -173,6 +173,9 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/bakery/workflow-proposals";
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import { runDeviceCommand } from "@kiji-kinetics/area-devices/server/commands";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
+import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
+import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
 import {
   findActiveDeviceWithCapability,
@@ -529,6 +532,14 @@ bakerySurfaceReads.register({
 
 deviceCommands.register({
   runDeviceCommand: (...input) => runDeviceCommand(...input),
+});
+
+// A confirmed configuration draft saves the shop hours as the Hours &
+// roster page does, with the QR order page, and the device alerts read the
+// hours of now (Plan 102).
+shopHours.register({
+  saveChange: (input) => saveShopHoursChange(input),
+  readAt: (...input) => readShopHoursAt(...input),
 });
 
 // A bake (Plan 24) reads the Devices records, the counter stock of the

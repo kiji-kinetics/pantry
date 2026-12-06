@@ -12,6 +12,7 @@ import {
   type MenuBoardPlacement,
   type MenuBoardPresenceSelection,
   type MenuBoardPropChanges,
+  type MenuBoardTranslationWrite,
   type MenuBoardSnapshot,
   type MenuBoardStateVector,
   type MenuBoardStyleChanges,
@@ -25,6 +26,7 @@ import {
 } from "@kiji-kinetics/menu-board-crdt/protocol";
 import type { CollaborationAgentActivity } from "@kiji-kinetics/collaboration";
 import { assertNever } from "@kiji-kinetics/std";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import {
   DocumentClient,
   webSocketUrl,
@@ -56,8 +58,20 @@ export type MenuBoardView = Readonly<{
 }> &
   (
     | Readonly<{ kind: "connecting" | "syncing" | "synced" | "reconnecting" }>
-    | Readonly<{ kind: "failed"; message: string }>
+    | Readonly<{ kind: "failed"; failure: MenuBoardFailure }>
   );
+
+/**
+ * Why the shared menu stopped: the reason that the editor names in the
+ * person's language, and the room's code for a support report.
+ */
+type MenuBoardFailure = Readonly<{
+  reason: MenuBoardFailureReason;
+  code: MenuBoardFailureCode;
+}>;
+
+export type MenuBoardFailureReason =
+  "access_ended" | "not_applied" | "room_full" | "unavailable" | "not_synced";
 
 export type MenuBoardPresenceView =
   DocumentParticipant<MenuBoardPresenceSelection>;
@@ -338,6 +352,19 @@ export class MenuBoardClient {
     );
   }
 
+  /**
+   * Plan 103: a person's translation of a text prop. It is not in the undo
+   * history: a translation is undone by writing it again.
+   */
+  translate(write: MenuBoardTranslationWrite): void {
+    this.#edit(this.#client.replica.translate([write], "person"));
+  }
+
+  /** A person checked a translation, such as one that Sous Chef wrote. */
+  confirmTranslation(elementId: string, prop: string, language: MenuLanguage): void {
+    this.#edit(this.#client.replica.confirmTranslation(elementId, prop, language));
+  }
+
   moveElement(elementId: string, placement: MenuBoardPlacement): void {
     this.#record(
       [{ kind: "place", placements: [{ elementId, placement }] }],
@@ -542,7 +569,7 @@ export class MenuBoardClient {
       this.#notify({
         ...base,
         kind: "failed",
-        message: `${failureMessage(state.code)} Code: ${state.code}.`,
+        failure: { reason: failureReason(state.code), code: state.code },
       });
       return;
     }
@@ -622,18 +649,18 @@ function inverseOf(
   }
 }
 
-function failureMessage(code: MenuBoardFailureCode): string {
+function failureReason(code: MenuBoardFailureCode): MenuBoardFailureReason {
   switch (code) {
     case "access_revoked":
-      return "Menu editing access ended.";
+      return "access_ended";
     case "collection_limit":
     case "text_too_long":
     case "record_conflict":
-      return "That change could not be applied. Refresh the menu and try again.";
+      return "not_applied";
     case "room_full":
-      return "This menu already has 20 connected sessions.";
+      return "room_full";
     case "storage_unavailable":
-      return "The shared menu is temporarily unavailable.";
+      return "unavailable";
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
@@ -642,7 +669,7 @@ function failureMessage(code: MenuBoardFailureCode): string {
     case "state_too_large":
     case "state_vector_too_large":
     case "invalid_message":
-      return "The shared menu could not be synchronized. Reload the page.";
+      return "not_synced";
     default:
       return assertNever(code, "Unexpected board client branch");
   }

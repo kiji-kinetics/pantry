@@ -8,7 +8,50 @@ import {
   changeJevFeature,
   jevFeatureErrorMessage,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import { JEV_MESSAGES } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { organisationPath, workspacePagePath } from "@kiji-kinetics/ui/route";
+
+const MESSAGES = defineMessages({
+  en: {
+    features: {
+      mail_classification: "Mail sorting",
+      related_cases: "Related Cases",
+      screen_relevance: "Screen suggestions",
+    } satisfies Readonly<Record<JevFeature, string>>,
+    sent: (feature: JevFeature) => jevFeatureSendsSentence(feature),
+    turnOnJev: "Turn on Jev?",
+    lead: "Jev is a small AI model. TypeSafe runs it and processes this data for Kiji.",
+    turningOn: "Pantry turns on the Jev switches.",
+    changeLater: "Change them later in ",
+    skipLeavesOff: "Skip leaves every switch off. Change them later in ",
+    settingsJev: "Settings › Jev",
+    afterLink: ".",
+    on: "On",
+    notOn: (problem: string) => `Not on. ${problem}`,
+  },
+  ja: {
+    features: {
+      mail_classification: "メールの分類",
+      related_cases: "関連するケース",
+      screen_relevance: "画面の提案",
+    },
+    sent: (feature) =>
+      `${JEV_MESSAGES.ja.sends[feature]}を TypeSafe に送ります。`,
+    turnOnJev: "Jev をオンにしますか？",
+    lead: "Jev は小さな AI モデルです。TypeSafe が Jev を動かし、Kiji のためにこのデータを処理します。",
+    turningOn: "Pantry が Jev のスイッチをオンにしています。",
+    changeLater: "あとで変更するには ",
+    skipLeavesOff:
+      "スキップすると、すべてのスイッチはオフのままです。あとで変更するには ",
+    settingsJev: "設定 › Jev",
+    afterLink: " を開いてください。",
+    on: "オン",
+    notOn: (problem) => `オンになっていません。${problem}`,
+  },
+});
 
 /**
  * The optional Jev step of the setup (Plan 88 section 5). One choice turns on
@@ -27,45 +70,28 @@ export type JevSetupState =
   | Readonly<{ kind: "busy" }>
   | Readonly<{ kind: "result"; result: JevSetupResult }>;
 
-const FEATURES: readonly Readonly<{
-  feature: JevFeature;
-  label: string;
-  sent: string;
-}>[] = [
-  {
-    feature: "mail_classification",
-    label: "Mail sorting",
-    sent: jevFeatureSendsSentence("mail_classification"),
-  },
-  {
-    feature: "related_cases",
-    label: "Related Cases",
-    sent: jevFeatureSendsSentence("related_cases"),
-  },
-  {
-    feature: "screen_relevance",
-    label: "Screen suggestions",
-    sent: jevFeatureSendsSentence("screen_relevance"),
-  },
+const FEATURES: readonly JevFeature[] = [
+  "mail_classification",
+  "related_cases",
+  "screen_relevance",
 ];
 
 /** Turns on each switch in turn. A refusal of one does not stop the others. */
 export async function turnOnJevFeatures(
   organisationId: string,
 ): Promise<JevSetupResult> {
+  const language = portalLanguage();
+  const labels = MESSAGES[language].features;
   const result: JevSetupResult[number][] = [];
-  for (const item of FEATURES) {
+  for (const feature of FEATURES) {
     try {
-      await changeJevFeature(organisationId, {
-        feature: item.feature,
-        enabled: true,
-      });
-      result.push({ feature: item.feature, label: item.label, problem: null });
+      await changeJevFeature(organisationId, { feature, enabled: true });
+      result.push({ feature, label: labels[feature], problem: null });
     } catch (error) {
       result.push({
-        feature: item.feature,
-        label: item.label,
-        problem: jevFeatureErrorMessage(error),
+        feature,
+        label: labels[feature],
+        problem: jevFeatureErrorMessage(error, language),
       });
     }
   }
@@ -88,22 +114,23 @@ export function JevSetupBody(props: {
   readonly settingsPath: string;
 }): React.ReactNode {
   const { state } = props;
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   return (
     <>
       <div className="account-setup-intro">
         <h4 ref={props.heading} tabIndex={-1} className="account-setup-heading">
-          Turn on Jev?
+          {messages.turnOnJev}
         </h4>
-        <p className="account-setup-lead">
-          Jev is a small AI model. TypeSafe runs it and processes this data for
-          Kiji.
-        </p>
+        <p className="account-setup-lead">{messages.lead}</p>
       </div>
       {state.kind === "result" ? (
-        <JevSetupOutcome result={state.result} />
+        <dl className="account-setup-summary">
+          {state.result.map(renderJevOutcome.bind(null, language))}
+        </dl>
       ) : (
         <dl className="account-setup-summary">
-          {FEATURES.map(renderJevFeature)}
+          {FEATURES.map(renderJevFeature.bind(null, language))}
         </dl>
       )}
       <p
@@ -111,13 +138,14 @@ export function JevSetupBody(props: {
         role={state.kind === "choose" ? undefined : "status"}
       >
         {state.kind === "busy"
-          ? "Pantry turns on the Jev switches."
+          ? messages.turningOn
           : state.kind === "result"
-            ? "Change them later in "
-            : "Skip leaves every switch off. Change them later in "}
+            ? messages.changeLater
+            : messages.skipLeavesOff}
         {state.kind === "busy" ? null : (
           <>
-            <Link to={props.settingsPath}>Settings › Jev</Link>.
+            <Link to={props.settingsPath}>{messages.settingsJev}</Link>
+            {messages.afterLink}
           </>
         )}
       </p>
@@ -125,30 +153,30 @@ export function JevSetupBody(props: {
   );
 }
 
-function renderJevFeature(item: (typeof FEATURES)[number]): React.ReactNode {
+function renderJevFeature(
+  language: Language,
+  feature: JevFeature,
+): React.ReactNode {
+  const messages = MESSAGES[language];
   return (
-    <div key={item.feature}>
-      <dt>{item.label}</dt>
-      <dd>{item.sent}</dd>
+    <div key={feature}>
+      <dt>{messages.features[feature]}</dt>
+      <dd>{messages.sent(feature)}</dd>
     </div>
   );
 }
 
-function JevSetupOutcome(props: {
-  readonly result: JevSetupResult;
-}): React.ReactNode {
-  return (
-    <dl className="account-setup-summary">
-      {props.result.map(renderJevOutcome)}
-    </dl>
-  );
-}
-
-function renderJevOutcome(item: JevSetupResult[number]): React.ReactNode {
+function renderJevOutcome(
+  language: Language,
+  item: JevSetupResult[number],
+): React.ReactNode {
+  const messages = MESSAGES[language];
   return (
     <div key={item.feature}>
       <dt>{item.label}</dt>
-      <dd>{item.problem === null ? "On" : `Not on. ${item.problem}`}</dd>
+      <dd>
+        {item.problem === null ? messages.on : messages.notOn(item.problem)}
+      </dd>
     </div>
   );
 }

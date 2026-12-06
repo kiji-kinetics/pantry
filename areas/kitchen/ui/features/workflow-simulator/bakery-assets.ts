@@ -12,9 +12,9 @@ import rackUrl from "../production-run/models/cooling-rack-16.glb?url";
 import squareRegisterUrl from "../../../../../assets/bakery-mujoco/square-register-2g/square-register-2g.glb?url";
 import starPrinterUrl from "../../../../../assets/bakery-mujoco/star-mcp31lb/star-mcp31lb.glb?url";
 import starDrawerUrl from "../../../../../assets/bakery-mujoco/star-mjd36m/star-mjd36m.glb?url";
-import { disposePhysicsObject } from "./spatial/physics-model";
+import { disposeObject } from "../scene/dispose";
 import { ensureLivingAssetsLoaded } from "./spatial/living-asset-loader";
-import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { stations } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
 
 const urls: Record<StationId, string> = {
   stage: tableUrl,
@@ -349,7 +349,7 @@ export async function loadBakeryStation(
     await ensureLivingAssetsLoaded();
     return root;
   } catch (error) {
-    root.traverse(disposePhysicsObject);
+    root.traverse(disposeObject);
     throw error;
   }
 }

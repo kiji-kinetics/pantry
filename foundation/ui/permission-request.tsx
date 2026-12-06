@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { COMMON_MESSAGES } from "./common-messages";
 import {
   cancelDialog,
   closeDialog,
@@ -21,6 +23,8 @@ import {
   useDialogPresent,
   useHeldWhileClosed,
 } from "./dialog";
+import { useMessages } from "./language";
+import { portalLanguage } from "./language-state";
 import {
   holdLayoutMorph,
   prefersReducedMotion,
@@ -37,6 +41,36 @@ import {
 } from "./prompt-toast";
 import "./permission-request.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+
+const MESSAGES = defineMessages({
+  en: {
+    saving: "Saving your decision…",
+    notSaved: "Your decision was not saved",
+    openToRetry: "Open the request to try again.",
+    allowed: "Request allowed",
+    waiting: "Waiting for your decision",
+    minimize: "Minimize",
+    signedInAs: "Signed in as ",
+    signedInAsAction: (name: string, action: string) =>
+      `Signed in as ${name}. ${action}`,
+    required: "Required",
+    deny: "Deny",
+    allow: "Allow",
+  },
+  ja: {
+    saving: "判断を保存しています…",
+    notSaved: "判断を保存できませんでした",
+    openToRetry: "リクエストを開いて、もう一度お試しください。",
+    allowed: "リクエストを許可しました",
+    waiting: "判断を待っています",
+    minimize: "最小化",
+    signedInAs: "ログイン中: ",
+    signedInAsAction: (name, action) => `ログイン中: ${name}。${action}`,
+    required: "必須",
+    deny: "拒否",
+    allow: "許可",
+  },
+});
 
 type PermissionRequestParty = {
   readonly name: string;
@@ -492,13 +526,14 @@ function promptToastViewOf(
   decision: PermissionRequestDecision,
   outcome: AllowOutcome,
 ): PromptToastView {
+  const messages = MESSAGES[portalLanguage()];
   if (outcome === "working")
-    return { tone: "loading", title: "Saving your decision…", message: title };
+    return { tone: "loading", title: messages.saving, message: title };
   if (outcome === "failed")
     return {
       tone: "failure",
-      title: "Your decision was not saved",
-      message: decision.error ?? "Open the request to try again.",
+      title: messages.notSaved,
+      message: decision.error ?? messages.openToRetry,
     };
   if (decision.kind === "result")
     return {
@@ -509,7 +544,7 @@ function promptToastViewOf(
   if (outcome === "succeeded")
     return {
       tone: "success",
-      title: "Request allowed",
+      title: messages.allowed,
       message:
         decision.kind === "explain"
           ? (textOf(decision.message) ?? title)
@@ -517,7 +552,7 @@ function promptToastViewOf(
     };
   return {
     tone: "waiting",
-    title: "Waiting for your decision",
+    title: messages.waiting,
     message: title,
   };
 }
@@ -641,6 +676,8 @@ function AuthorizationDialog(
   const size = useLastSize(card);
   const standingFor = React.useRef<HTMLDialogElement | null>(null);
   const [present, setPresent] = useDialogPresent(props.open);
+  const messages = useMessages(MESSAGES);
+  const common = useMessages(COMMON_MESSAGES);
   React.useLayoutEffect(
     syncAuthorizationDialog.bind(
       null,
@@ -684,8 +721,8 @@ function AuthorizationDialog(
           <button
             type="button"
             className="permission-request-minimize"
-            aria-label="Minimize"
-            title="Minimize"
+            aria-label={messages.minimize}
+            title={messages.minimize}
             onClick={props.minimizer.minimize}
           >
             <Minus size={18} aria-hidden="true" />
@@ -694,7 +731,7 @@ function AuthorizationDialog(
         <button
           type="button"
           className="permission-request-close"
-          aria-label="Close"
+          aria-label={common.close}
           onClick={props.onClose}
         >
           <X size={18} aria-hidden="true" />
@@ -925,6 +962,7 @@ function AccountChip(
   props: Readonly<{ account: PermissionRequestAccount }>,
 ): React.ReactNode {
   const { account } = props;
+  const messages = useMessages(MESSAGES);
   const content = (
     <>
       <span className="permission-request-chip-avatar" aria-hidden="true">
@@ -938,14 +976,14 @@ function AccountChip(
   );
   return account.action === null ? (
     <p className="permission-request-chip">
-      <span className="visually-hidden">Signed in as </span>
+      <span className="visually-hidden">{messages.signedInAs}</span>
       {content}
     </p>
   ) : (
     <button
       type="button"
       className="permission-request-chip"
-      aria-label={`Signed in as ${account.name}. ${account.action.label}`}
+      aria-label={messages.signedInAsAction(account.name, account.action.label)}
       onClick={account.action.onSelect}
     >
       {content}
@@ -1130,6 +1168,7 @@ function PermissionRow(
 ): React.ReactNode {
   const base = React.useId();
   const { context, item } = props;
+  const messages = useMessages(MESSAGES);
   const labelId = `${base}-label`;
   const descriptionId = `${base}-description`;
   const copy = (
@@ -1159,7 +1198,7 @@ function PermissionRow(
           </span>
           {copy}
           {context.mixed && (
-            <span className="permission-request-pill">Required</span>
+            <span className="permission-request-pill">{messages.required}</span>
           )}
         </div>
       </li>
@@ -1198,13 +1237,14 @@ function DecisionActions(
   }>,
 ): React.ReactNode {
   const decision = props.decision;
+  const messages = useMessages(MESSAGES);
   switch (decision.kind) {
     case "grant":
       return (
         <div className="permission-request-actions">
           <ActionButton
             tone="secondary"
-            label={decision.denyLabel ?? "Deny"}
+            label={decision.denyLabel ?? messages.deny}
             busy={decision.pending === "deny"}
             blocked={decision.pending !== null}
             describedBy={props.errorId}
@@ -1212,7 +1252,7 @@ function DecisionActions(
           />
           <ActionButton
             tone="primary"
-            label={decision.allowLabel ?? "Allow"}
+            label={decision.allowLabel ?? messages.allow}
             busy={decision.pending === "allow"}
             blocked={decision.pending !== null}
             describedBy={props.errorId}

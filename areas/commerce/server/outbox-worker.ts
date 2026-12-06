@@ -8,6 +8,7 @@ import {
   OrganisationExecutionScope,
 } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { CanonicalCommerceDelivery } from "@kiji-kinetics/commerce-contracts";
+import { PANTRY_FEED_CONSUMER_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
 import type {
   CommerceAdminClient,
   CommerceClientResult,
@@ -775,7 +776,7 @@ async function acknowledgeCommerceDelivery(
   }
   const advanced = await input.client.advanceFeedConsumer(
     input.merchantId,
-    PANTRY_FEED_CONSUMER,
+    PANTRY_FEED_CONSUMER_ID,
     input.cursor,
   );
   // Another run of Pantry's reader passed this event first.
@@ -797,8 +798,6 @@ async function acknowledgeCommerceDelivery(
       };
 }
 
-/** Pantry's place in each merchant's event feed. */
-const PANTRY_FEED_CONSUMER = "pantry";
 const FEED_PAGE = 100;
 const FEED_PAGES_PER_RUN = 10;
 
@@ -822,7 +821,7 @@ async function readCommerceFeed(
 > {
   const consumer = await client.readFeedConsumer(
     merchantId,
-    PANTRY_FEED_CONSUMER,
+    PANTRY_FEED_CONSUMER_ID,
   );
   if (!consumer.ok) return consumer;
   const events: FeedEvent[] = [];

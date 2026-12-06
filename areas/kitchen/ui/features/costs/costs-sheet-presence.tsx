@@ -1,11 +1,15 @@
 import React from "react";
 import { MousePointer2, Sparkles } from "lucide-react";
 import {
+  COLLABORATION_AGENT_COLORS,
   COLLABORATION_POINTER_IDLE_MS,
   type CollaborationAgentActivity,
+  type CollaborationAgentColor,
 } from "@kiji-kinetics/collaboration";
 import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import type { CostsSheetPresence, CostsSheetView } from "./costs-sheet-client";
+import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
 
 const FIGMA_PRESENCE_PALETTE = [
   "#0d9488",
@@ -18,13 +22,20 @@ const FIGMA_PRESENCE_PALETTE = [
   "#0284c7",
 ] as const;
 
-const AGENT_COLOR = "#7c3aed";
+/** Each agent in its own colours, apart from the colours of people. */
+function agentColor(
+  activity: CollaborationAgentActivity,
+): CollaborationAgentColor {
+  return COLLABORATION_AGENT_COLORS[activity.agent.colorKey ?? "violet"];
+}
 
 export type CellPeerBadge = Readonly<{
   id: string;
   label: string;
+  /** The line around the cell and the dot on the tab. */
   color: string;
-  isAgent: boolean;
+  /** An agent's pastel tag: its fill and the ink on it. A person has none. */
+  agent: CollaborationAgentColor | null;
 }>;
 
 export type PresenceIndex = Readonly<{
@@ -55,7 +66,7 @@ export function buildPresenceIndex(
       id: participant.sessionId,
       label: participant.displayName,
       color,
-      isAgent: false,
+      agent: null,
     };
     const selection = participant.selection;
     if (selection !== null) {
@@ -72,8 +83,8 @@ export function buildPresenceIndex(
     const badge: CellPeerBadge = {
       id: `agent:${activity.operationId}`,
       label: activity.agent.displayName,
-      color: AGENT_COLOR,
-      isAgent: true,
+      color: agentColor(activity).line,
+      agent: agentColor(activity),
     };
     const target = activity.target;
     if (target.length > 0) {
@@ -101,21 +112,23 @@ export function CostsPresenceBar(
   }>,
 ): React.ReactNode {
   const { view, presence, unsavedCount = 0 } = props;
-  const statusLabel = syncStatusLabel(view);
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.presence;
+  const statusLabel = syncStatusLabel(view, words);
   const liveCount = view.participants.length + view.agents.length;
 
   const summaryText =
     unsavedCount > 0
-      ? `${liveCount > 0 ? `${liveCount} live · ` : ""}${unsavedCount} unsaved`
+      ? words.liveUnsaved(liveCount, unsavedCount)
       : liveCount > 1
-        ? `${liveCount} live · ${statusLabel}`
+        ? words.liveStatus(liveCount, statusLabel)
         : statusLabel;
 
   return (
     <div
       className="costs-header-actions"
       role="region"
-      aria-label="Live workbook collaborators"
+      aria-label={words.region}
     >
       <div className="costs-presence-cluster">
         {liveCount > 0 && (
@@ -124,8 +137,11 @@ export function CostsPresenceBar(
               <span
                 key={activity.operationId}
                 className="costs-peer-avatar is-agent"
-                style={{ backgroundColor: AGENT_COLOR }}
-                title={`${activity.agent.displayName} · editing`}
+                style={{
+                  backgroundColor: agentColor(activity).fill,
+                  color: agentColor(activity).ink,
+                }}
+                title={words.editing(activity.agent.displayName)}
               >
                 <Sparkles size={11} aria-hidden="true" />
               </span>
@@ -138,12 +154,12 @@ export function CostsPresenceBar(
               const initials = avatarInitials(participant.displayName);
               const tabBadge =
                 !participant.isSelf && participant.selection !== null
-                  ? shortTabLabel(participant.selection.sheet)
+                  ? shortTabLabel(participant.selection.sheet, text)
                   : null;
               const tooltip = participant.isSelf
-                ? `${participant.displayName} (you)`
+                ? words.you(participant.displayName)
                 : tabBadge !== null
-                  ? `${participant.displayName} · ${tabBadge} (click to jump)`
+                  ? words.jump(participant.displayName, tabBadge)
                   : participant.displayName;
 
               if (!participant.isSelf && participant.selection !== null) {
@@ -181,6 +197,7 @@ export function CostsPresenceBar(
           className="costs-presence-status"
           data-sync-state={view.kind}
           data-has-unsaved={unsavedCount > 0}
+          title={view.kind === "failed" ? view.message : undefined}
         >
           <span className="costs-status-dot" aria-hidden="true" />
           <span>{summaryText}</span>
@@ -192,7 +209,7 @@ export function CostsPresenceBar(
             className="costs-retry-inline"
             onClick={props.onRetry}
           >
-            Retry
+            {words.retry}
           </button>
         )}
       </div>
@@ -254,7 +271,7 @@ export function CostsMousePointerLayer(
             key={participant.sessionId}
             className={`costs-mouse-pointer${flipLeft}${flipAbove}`}
             style={{
-              ...peerColorStyle(color),
+              ...peerColorStyle(color, null),
               left: `${x * 100}%`,
               top: `${y * 100}%`,
             }}
@@ -290,11 +307,23 @@ export function CellPeerOutline(
   return (
     <span
       className={`costs-cell-peer-tag${props.below === true ? " is-below" : ""}`}
-      style={peerColorStyle(primary.color)}
+      style={peerColorStyle(primary.color, primary.agent)}
       aria-hidden="true"
     >
-      {primary.isAgent && <Sparkles size={9.5} />}
+      {primary.agent !== null && <Sparkles size={9.5} />}
       <span>{text}</span>
+      {/* An agent also shows its cursor at the corner of the cell that it
+          edits, as on the menu board canvas. */}
+      {primary.agent !== null && (
+        <span className="costs-cell-agent-cursor">
+          <MousePointer2
+            size={16}
+            fill="currentColor"
+            stroke={primary.agent.ink}
+            strokeWidth={1.7}
+          />
+        </span>
+      )}
     </span>
   );
 }
@@ -304,13 +333,24 @@ export function peerCellStyle(
 ): React.CSSProperties | undefined {
   const primary = peers?.[0];
   if (primary === undefined) return undefined;
-  return peerColorStyle(primary.color);
+  return peerColorStyle(primary.color, primary.agent);
 }
 
-function peerColorStyle(color: string): React.CSSProperties {
+function peerColorStyle(
+  color: string,
+  agent: CollaborationAgentColor | null,
+): React.CSSProperties {
+  if (agent === null) {
+    return {
+      ["--peer-color" as string]: color,
+      ["--peer-tint" as string]: `${color}12`,
+    };
+  }
   return {
     ["--peer-color" as string]: color,
-    ["--peer-tint" as string]: `${color}12`,
+    ["--peer-tint" as string]: `color-mix(in srgb, ${agent.fill} 40%, transparent)`,
+    ["--peer-fill" as string]: agent.fill,
+    ["--peer-ink" as string]: agent.ink,
   };
 }
 
@@ -360,33 +400,38 @@ function avatarInitials(displayName: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
-function syncStatusLabel(view: CostsSheetView): string {
+function syncStatusLabel(
+  view: CostsSheetView,
+  words: CostsText["presence"],
+): string {
   switch (view.kind) {
     case "connecting":
-      return "Connecting";
+      return words.status.connecting;
     case "reconnecting":
-      return "Reconnecting";
+      return words.status.reconnecting;
     case "syncing":
-      return "Syncing";
+      return words.status.syncing;
     case "synced":
-      return view.access === "read" ? "View only" : "Synced";
+      return view.access === "read"
+        ? words.status.viewOnly
+        : words.status.synced;
     case "failed":
-      return "Paused";
+      return words.status.paused;
   }
 }
 
-function shortTabLabel(sheet: CostsSheetTab): string {
+function shortTabLabel(sheet: CostsSheetTab, text: CostsText): string {
   switch (sheet) {
     case "margins":
-      return "Menu (Margins)";
+      return text.withView(text.tab.menu, text.page.margins);
     case "weekly":
-      return "Menu (7d)";
+      return text.withView(text.tab.menu, text.page.sevenDays);
     case "actuals":
-      return "Actuals";
+      return text.tab.actuals;
     case "forecast":
-      return "12w Cash";
+      return text.tab.forecast;
     case "supplies":
-      return "Supplies";
+      return text.tab.supplies;
   }
 }
 

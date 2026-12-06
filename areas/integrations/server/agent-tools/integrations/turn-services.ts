@@ -27,7 +27,9 @@ import {
   readCustomConnectorForEmbeddedHarness,
   writeAirtableForHarness,
 } from "./handlers";
+import { readGoogleProfileForEmbeddedHarness } from "./google-profile-handler";
 import type { IntegrationToolServices } from "./services";
+import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 
 /**
  * The tools that a turn adds to the tool list: one tool for each custom
@@ -48,10 +50,14 @@ export async function customConnectorTurnTools(
 /** What Integrations gives to one turn: the services of its tools. */
 export function integrationToolServices(
   turn: ToolTurnContext,
+  commerce: CommerceToolReads,
 ): IntegrationToolServices {
   const tool = withToolContext(turn);
   return {
     listIntegrations: tool(listIntegrationsForEmbeddedHarness),
+    readGoogleProfile: tool(
+      readGoogleProfileForEmbeddedHarness.bind(null, commerce),
+    ),
     readAirtable: tool(readAirtableForHarness),
     writeAirtable: tool(writeAirtableForHarness),
     readCustomConnector: readCustomConnectorForEmbeddedHarness.bind(

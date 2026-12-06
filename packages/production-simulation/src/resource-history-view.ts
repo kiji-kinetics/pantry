@@ -23,7 +23,6 @@ function readInterval(raw: unknown): ResourceInterval {
     task: d.id("task", raw.task),
     kind: d.choice(
       raw.kind,
-      "reserved",
       "occupied",
       "held",
       "travel",

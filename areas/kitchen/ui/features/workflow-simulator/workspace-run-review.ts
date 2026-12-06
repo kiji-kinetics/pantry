@@ -14,7 +14,25 @@ import {
   rehearsalSessionPatch,
 } from "./scheduled-rehearsal.ts";
 import type { SavedWorkspaceRun } from "./workspace-runs-api";
-import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { ScheduleSpatialLayout } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { PRODUCTION_TEXT } from "./production-messages";
+
+const REOPEN_TEXT = defineMessages({
+  en: {
+    rehearsal: "Saved rehearsal reopened paused with its accepted results.",
+    converted: (notes: string) => `Saved rehearsal converted. ${notes}`,
+    production: "Saved production reopened paused with its accepted results.",
+  },
+  ja: {
+    rehearsal:
+      "保存したリハーサルを、受け入れた結果とともに一時停止の状態で開き直しました。",
+    converted: (notes) => `保存したリハーサルを変換しました。${notes}`,
+    production:
+      "保存した製造を、受け入れた結果とともに一時停止の状態で開き直しました。",
+  },
+});
 
 const reviewedRun: unique symbol = Symbol("reviewed workspace run");
 
@@ -106,8 +124,8 @@ export function workspaceRunReviewPatch(
       session,
       review.plan,
       review.notes.length === 0
-        ? "Saved rehearsal reopened paused with its accepted results."
-        : `Saved rehearsal converted. ${review.notes.join(" ")}`,
+        ? REOPEN_TEXT[portalLanguage()].rehearsal
+        : REOPEN_TEXT[portalLanguage()].converted(review.notes.join(" ")),
       false,
       layout,
       review.readOnly,
@@ -115,7 +133,7 @@ export function workspaceRunReviewPatch(
   const patch = appliedRunPatch(
     session,
     readyProduction(review.plan, layout),
-    "Saved production reopened paused with its accepted results.",
+    REOPEN_TEXT[portalLanguage()].production,
   );
   return review.plan.source.kind === "local"
     ? {
@@ -123,8 +141,7 @@ export function workspaceRunReviewPatch(
         sourceProcedure: review.procedure,
         identity: newDraftIdentity(),
         draftName: "",
-        draftNote:
-          "Assumed production timings; calibrate with a measured shift.",
+        draftNote: PRODUCTION_TEXT[portalLanguage()].defaultNote,
       }
     : { ...patch, sourceProcedure: review.procedure };
 }

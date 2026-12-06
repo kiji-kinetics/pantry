@@ -34,13 +34,24 @@ import {
   type SystemFilter,
   type SystemRecipient,
 } from "./system-access-model";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import {
+  ACCESS_MESSAGES,
+  accessMessages,
+  type AccessMessages,
+} from "./access-messages";
+import { availabilityLabel } from "./presentation";
 import "./system-access.css";
 
-const SYSTEM_FILTERS: ReadonlyArray<{ value: SystemFilter; label: string }> = [
-  { value: "all", label: "All systems" },
-  { value: "not_shared", label: "Not shared" },
-  { value: "can_change", label: "Can change data" },
-];
+function systemFilters(
+  messages: AccessMessages,
+): ReadonlyArray<{ value: SystemFilter; label: string }> {
+  return [
+    { value: "all", label: messages.systems.filter.all },
+    { value: "not_shared", label: messages.notShared },
+    { value: "can_change", label: messages.systems.filter.can_change },
+  ];
+}
 
 /**
  * The access page's main list: one row for each connected system, with the
@@ -68,6 +79,9 @@ export function SystemAccessView(
     loadingMore: boolean;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.systems;
+  const filters = systemFilters(messages);
   const [search, setSearch] = React.useState("");
   const [filter, setFilter] = React.useState<SystemFilter>("all");
   const [openKey, setOpenKey] = React.useState<string | null>(null);
@@ -94,7 +108,7 @@ export function SystemAccessView(
       aria-labelledby="access35-systems-title"
     >
       <div className="access35-section-heading">
-        <h2 id="access35-systems-title">Connected systems</h2>
+        <h2 id="access35-systems-title">{words.title}</h2>
         <div className="access35-heading-actions">
           <button
             type="button"
@@ -102,7 +116,7 @@ export function SystemAccessView(
             onClick={props.onOpenCheck}
           >
             <ShieldCheck aria-hidden="true" size={16} />
-            Check access
+            {messages.checkAccess}
           </button>
           {canManage ? (
             <button
@@ -111,14 +125,14 @@ export function SystemAccessView(
               onClick={props.onShareAny}
             >
               <Plus aria-hidden="true" size={16} />
-              Share a system
+              {words.share}
             </button>
           ) : null}
         </div>
       </div>
       <SideDrawer
         open={props.checkOpen}
-        title="Check access"
+        title={messages.checkAccess}
         close={props.closeCheck}
         className="access35-check-drawer"
       >
@@ -129,19 +143,15 @@ export function SystemAccessView(
         : null}
       {props.view.grants.items.length === 0 && complete ? (
         <div className="access35-empty">
-          <h3>No access granted yet</h3>
-          <p>
-            Recommended access sets the safe baseline: owners, admins, and
-            selected Slack conversations may handle ordinary Case work, while
-            provider data stays closed.
-          </p>
+          <h3>{words.noAccess}</h3>
+          <p>{words.baseline}</p>
           {canManage ? (
             <button
               type="button"
               className="secondary"
               onClick={props.onApplyDefaults}
             >
-              Apply recommended access
+              {messages.applyRecommended}
             </button>
           ) : null}
         </div>
@@ -151,21 +161,21 @@ export function SystemAccessView(
           <div className="access35-system-filters">
             <input
               type="search"
-              aria-label="Find a system, person, channel, or action"
+              aria-label={words.find}
               value={search}
               onChange={changeSearch.bind(null, setSearch)}
-              placeholder="Shopify, #cafe-ops, refund"
+              placeholder={words.placeholder}
             />
             <Select.Root
-              items={SYSTEM_FILTERS}
+              items={filters}
               value={filter}
               onValueChange={changeFilter.bind(null, setFilter)}
             >
-              <Select.Trigger aria-label="Show systems">
+              <Select.Trigger aria-label={words.show}>
                 <Select.Value />
               </Select.Trigger>
               <Select.Popup>
-                {SYSTEM_FILTERS.map((item) => (
+                {filters.map((item) => (
                   <Select.Item key={item.value} value={item.value}>
                     {item.label}
                   </Select.Item>
@@ -186,7 +196,7 @@ export function SystemAccessView(
           />
           {visible.length === 0 ? (
             <p className="access35-result-count" role="status">
-              No system matches. Clear the search or the filter.
+              {words.noMatch}
             </p>
           ) : (
             <ul className="access35-system-list">
@@ -209,7 +219,7 @@ export function SystemAccessView(
           disabled={props.loadingMore}
           onClick={props.loadMore}
         >
-          {props.loadingMore ? "Loading more access…" : "Load more access"}
+          {props.loadingMore ? words.loadingMore : words.loadMore}
         </button>
       )}
     </section>
@@ -269,6 +279,8 @@ function SystemDrawer(
   }>,
 ): React.ReactNode {
   const { system } = props;
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.systems;
   const dialog = React.useRef<HTMLDialogElement>(null);
   const grants = system === undefined ? 0 : countGrants(system);
   // A removal takes away the row that held focus; focus stays in the drawer.
@@ -292,7 +304,7 @@ function SystemDrawer(
               systemActionSearch(system),
             )}
           >
-            Edit actions
+            {words.editActions}
           </Link>
         )
       }
@@ -303,12 +315,12 @@ function SystemDrawer(
             <p className="access35-note">
               <CircleAlert aria-hidden="true" size={17} />
               <span>
-                This connection needs attention.
+                {words.needsAttention}
                 {props.integrationsPath === null ? null : (
                   <>
                     {" "}
                     <Link to={props.integrationsPath}>
-                      Fix it in Integrations
+                      {words.fixInIntegrations}
                     </Link>
                   </>
                 )}
@@ -319,7 +331,9 @@ function SystemDrawer(
             <p className="access35-system-approvals">
               <LockKeyhole aria-hidden="true" size={16} />
               <span>
-                Always asks first: {system.approvalActions.join(", ")}
+                {words.alwaysAsks(
+                  system.approvalActions.join(messages.listSeparator),
+                )}
               </span>
             </p>
           )}
@@ -335,9 +349,7 @@ function SystemDrawer(
             </ul>
           ) : (
             <p className="access35-system-closed">
-              {props.complete
-                ? "Nobody can use this system yet. Agents cannot read it."
-                : "No access in the part of the list that is loaded."}
+              {props.complete ? words.nobody : words.noneLoaded}
             </p>
           )}
           {props.canManage ? (
@@ -345,13 +357,13 @@ function SystemDrawer(
               className="access35-grant-section"
               aria-labelledby="access35-grant-title"
             >
-              <h3 id="access35-grant-title">Give access</h3>
+              <h3 id="access35-grant-title">{words.giveAccess}</h3>
               {props.grantForm(system)}
             </section>
           ) : null}
           {system.revokedGrants.length === 0 ? null : (
             <section className="access35-revoked">
-              <h3>Removed earlier</h3>
+              <h3>{words.removedEarlier}</h3>
               <ul className="access35-permission-list">
                 {system.revokedGrants.map(renderRevokedPermission)}
               </ul>
@@ -396,20 +408,23 @@ function renderUnsharedNotice(
   }
   const [first] = unshared;
   if (first === undefined) return null;
+  const messages = accessMessages();
   return (
     <div className="access35-attention" role="status">
       <CircleAlert aria-hidden="true" size={18} />
       {unshared.length === 1 ? (
         <>
-          <p>{first.label} is connected, but nobody can use it yet.</p>
+          <p>{messages.systems.unused(first.label)}</p>
           <button type="button" onClick={open.bind(null, first.key)}>
-            Share {systemShortName(first)}
+            {messages.systems.shareOne(systemShortName(first))}
           </button>
         </>
       ) : (
         <p>
-          {unshared.length} connected systems are not shared yet:{" "}
-          {unshared.map(systemLabel).join(", ")}.
+          {messages.systems.unsharedCount(
+            unshared.length,
+            unshared.map(systemLabel).join(messages.listSeparator),
+          )}
         </p>
       )}
     </div>
@@ -445,11 +460,12 @@ function renderSystemSummary(
   system: AccessSystem,
   complete: boolean,
 ): React.ReactNode {
+  const messages = accessMessages();
   const parts: React.ReactNode[] = [];
   if (system.availability !== "available")
     parts.push(
       <span key="attention" className="access35-summary-warn">
-        Needs attention
+        {availabilityLabel("needs_attention")}
       </span>,
     );
   const recipients = system.recipients.length;
@@ -457,11 +473,11 @@ function renderSystemSummary(
     if (complete)
       parts.push(
         <span key="closed" className="access35-summary-warn">
-          Not shared
+          {messages.notShared}
         </span>,
       );
   } else {
-    parts.push(`Shared with ${recipients}`);
+    parts.push(messages.sharedWith(recipients));
   }
   if (parts.length === 0) return system.detail;
   return parts.map((part, index) => (
@@ -484,8 +500,7 @@ function renderRecipient(
         <span className="access35-recipient-name">
           {recipient.subject.label}
           <small>
-            {recipient.grants.length}{" "}
-            {recipient.grants.length === 1 ? "permission" : "permissions"}
+            {accessMessages().systems.permissions(recipient.grants.length)}
           </small>
         </span>
         <span className={`access35-level ${recipient.level}`}>
@@ -513,10 +528,15 @@ function renderPermission(
         </span>
         {onRevoke !== null && grant.actions.kind === "revoke_grant" ? (
           <ConfirmInPlace
-            label="Remove…"
-            question={`Remove ${grant.capability.label} for ${grant.subject.label}?`}
-            consequence={`${grant.subject.label} loses it at once. Give the access again to restore it.`}
-            confirmLabel="Remove access"
+            label={accessMessages().systems.remove}
+            question={accessMessages().systems.removeQuestion(
+              grant.capability.label,
+              grant.subject.label,
+            )}
+            consequence={accessMessages().systems.removeConsequence(
+              grant.subject.label,
+            )}
+            confirmLabel={accessMessages().systems.removeAccess}
             busy={busy}
             onConfirm={onRevoke.bind(null, grant)}
           />

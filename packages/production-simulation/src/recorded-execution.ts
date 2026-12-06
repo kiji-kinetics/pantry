@@ -134,6 +134,18 @@ type SummaryOutcome =
       reason: string;
     }>;
 
+export type NativeOperationSummaryProvenance =
+  | "browser_reported"
+  | "container_verified";
+
+export function unverifiedPhysicsBanner(
+  unverifiedNativeTasks: number,
+): string | null {
+  if (unverifiedNativeTasks <= 0) return null;
+  const noun = unverifiedNativeTasks === 1 ? "step" : "steps";
+  return `Unverified physics (${unverifiedNativeTasks} ${noun} using assumed timing)`;
+}
+
 export type NativeOperationSummary = Readonly<{
   schemaVersion: typeof NATIVE_OPERATION_SUMMARY_SCHEMA_VERSION;
   key: Sha256Hex;
@@ -147,6 +159,7 @@ export type NativeOperationSummary = Readonly<{
   outcome: SummaryOutcome;
   sourceCheckpointDigest: Sha256Hex;
   recordedAt: number;
+  provenance?: NativeOperationSummaryProvenance;
 }>;
 
 export type NativeOperationSummaryStore = Readonly<{
@@ -160,6 +173,7 @@ export type RecordedNativeTaskVerification = Readonly<{
   modelHash: Sha256Hex;
   summaryKey: Sha256Hex;
   status: "verified" | "not_verified";
+  provenance: NativeOperationSummaryProvenance | null;
   reason: "stored_physics_summary" | "no_stored_physics_summary";
   durationSeconds: number;
   sourceCheckpointDigest: Sha256Hex | null;
@@ -193,6 +207,7 @@ export type RecordedScheduleReport = Readonly<{
   verification: Readonly<{
     verifiedNativeTasks: number;
     unverifiedNativeTasks: number;
+    unverifiedBanner: string | null;
     tasks: readonly RecordedNativeTaskVerification[];
     summaryKeysUsed: readonly Sha256Hex[];
     assumedInspections: readonly AssumedInspection[];
@@ -207,7 +222,10 @@ type RecordedScheduleOptions = Readonly<{
   deadlineSeconds?: number | null;
   horizonSeconds?: number | null;
   declaredDurationsSeconds?: Readonly<Partial<Record<string, number>>>;
-  inspectionOutcome?: "accept" | "reject";
+  inspectionOutcome?:
+    | "accept"
+    | "reject"
+    | ((task: TaskId, index: number) => "accept" | "reject");
   maxTurns?: number;
 }>;
 
@@ -326,26 +344,42 @@ function parseSummaryOutcome(raw: unknown): SummaryOutcome | null {
   return null;
 }
 
+const SUMMARY_BASE_KEYS = [
+  "schemaVersion",
+  "key",
+  "modelHash",
+  "controllerSourceHash",
+  "skill",
+  "parameters",
+  "steps",
+  "durationMicroseconds",
+  "events",
+  "outcome",
+  "sourceCheckpointDigest",
+  "recordedAt",
+] as const;
+
+const SUMMARY_KEYS_WITH_PROVENANCE = [
+  ...SUMMARY_BASE_KEYS,
+  "provenance",
+] as const;
+
+function isSummaryProvenance(
+  value: unknown,
+): value is NativeOperationSummaryProvenance {
+  return value === "browser_reported" || value === "container_verified";
+}
+
 export function parseNativeOperationSummary(
   raw: unknown,
 ): NativeOperationSummary | null {
   if (
     !isRecord(raw) ||
-    !hasExactKeys(raw, [
-      "schemaVersion",
-      "key",
-      "modelHash",
-      "controllerSourceHash",
-      "skill",
-      "parameters",
-      "steps",
-      "durationMicroseconds",
-      "events",
-      "outcome",
-      "sourceCheckpointDigest",
-      "recordedAt",
-    ])
+    (!hasExactKeys(raw, SUMMARY_BASE_KEYS) &&
+      !hasExactKeys(raw, SUMMARY_KEYS_WITH_PROVENANCE))
   )
+    return null;
+  if (raw.provenance !== undefined && !isSummaryProvenance(raw.provenance))
     return null;
   if (raw.schemaVersion !== NATIVE_OPERATION_SUMMARY_SCHEMA_VERSION)
     return null;
@@ -396,6 +430,10 @@ export function parseNativeOperationSummary(
     outcome,
     sourceCheckpointDigest: sourceCheckpointDigest.value,
     recordedAt: raw.recordedAt,
+    provenance:
+      raw.provenance === undefined
+        ? "browser_reported"
+        : (raw.provenance as NativeOperationSummaryProvenance),
   };
 }
 
@@ -851,6 +889,7 @@ function recordedExecutionAdapter(
           modelHash: cell.definition.modelHash,
           summaryKey,
           status: "verified",
+          provenance: stored.provenance ?? "browser_reported",
           reason: "stored_physics_summary",
           durationSeconds: stored.durationMicroseconds / 1_000_000,
           sourceCheckpointDigest: stored.sourceCheckpointDigest,
@@ -897,6 +936,7 @@ function recordedExecutionAdapter(
         modelHash: cell.definition.modelHash,
         summaryKey,
         status: "not_verified",
+        provenance: null,
         reason: "no_stored_physics_summary",
         durationSeconds: (totalSteps * TICK_MICROSECONDS) / 1_000_000,
         sourceCheckpointDigest: null,
@@ -1173,7 +1213,7 @@ function recordedExecutionAdapter(
 
     dispose(cellId) {
       cells.delete(cellId);
-      return Promise.resolve();
+      return Promise.resolve(ok(null));
     },
   };
 
@@ -1388,7 +1428,7 @@ export async function runRecordedSchedule(
         Promise.resolve(
           err({ code: "unknown_cell", detail: "Scenario has no cells" }),
         ),
-      dispose: () => Promise.resolve(),
+      dispose: () => Promise.resolve(ok(null)),
     } satisfies ExecutionAdapter);
 
   try {
@@ -1417,6 +1457,10 @@ export async function runRecordedSchedule(
             detail: `Inspection lots unavailable for task ${task}`,
           });
         }
+        const outcome =
+          typeof inspectionOutcome === "function"
+            ? inspectionOutcome(task, assumedInspections.length)
+            : inspectionOutcome;
         const submitted = submitCommand(run, {
           commandId: authoredId(
             "command",
@@ -1430,7 +1474,7 @@ export async function runRecordedSchedule(
           task,
           definition: run.definition.digest,
           lots,
-          outcome: inspectionOutcome,
+          outcome,
           note: "Recorded schedule assumption",
         });
         if (submitted.receipt.status === "rejected") {
@@ -1441,7 +1485,7 @@ export async function runRecordedSchedule(
         }
         assumedInspections.push({
           task,
-          outcome: inspectionOutcome,
+          outcome,
           atSeconds: run.position.time / 1_000_000,
         });
         run = submitted.run;
@@ -1501,6 +1545,7 @@ export async function runRecordedSchedule(
     verification: {
       verifiedNativeTasks,
       unverifiedNativeTasks,
+      unverifiedBanner: unverifiedPhysicsBanner(unverifiedNativeTasks),
       tasks,
       summaryKeysUsed,
       assumedInspections,

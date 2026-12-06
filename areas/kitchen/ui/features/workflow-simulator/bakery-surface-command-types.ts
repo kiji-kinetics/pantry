@@ -1,7 +1,7 @@
 import type { BakeryExportFile } from "./production-files.ts";
-import type { ProductionPending } from "./production-session.ts";
+import type { ProductionReview, ResultReview } from "./production-review.ts";
 import type { ScenarioRead } from "./scenario-api.ts";
-import type { RunSnapshotPage } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+import type { RunSnapshotPage } from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { ProductionNavigation } from "./production-navigation.ts";
 import type { PreparedProductionReplacement } from "./production-draft.ts";
 import type { PreparedRehearsalReview } from "./rehearsal-edits.ts";
@@ -31,7 +31,7 @@ import type {
 } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type { RecordingNavigation } from "@kiji-kinetics/production-simulation/simulator/playback-state";
 import type { Settings } from "@kiji-kinetics/bakery-model/bakery";
-import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+import type { Run } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type {
   RecordingAcceptanceTarget,
   PreparedRecordingAcceptance,
@@ -82,7 +82,7 @@ export type PreparedBakerySurfaceCommand =
       prepared:
         | Readonly<{
             kind: "import";
-            pending: Exclude<ProductionPending, { kind: "none" }>;
+            review: ResultReview;
           }>
         | Readonly<{ kind: "export"; file: BakeryExportFile }>;
     }>
@@ -158,7 +158,7 @@ export type PreparedBakerySurfaceCommand =
   | Readonly<{
       kind: "tray_layout";
       command: Variant<BakerySurfaceCommandV1, "prepare_layout">;
-      baseLayout: ProductionSession["layout"];
+      baseReview: ProductionReview;
       operationId: string;
       proposal: RackLayoutProposal;
     }>
@@ -337,3 +337,30 @@ export type ScheduledSession = ProductionSession &
   }>;
 
 export type ProductionDraftView = Omit<BakerySurfaceProductionDraft, "digest">;
+
+/** The floor-plan commands; `floor-plan-commands.ts` runs them. */
+export type FloorPlanSurfaceCommand = Extract<
+  PreparedBakerySurfaceCommand,
+  Readonly<{
+    kind:
+      | "equipment_rotation"
+      | "equipment_angle"
+      | "equipment_move"
+      | "opening_toggle"
+      | "floor_plan_select"
+      | "interior_configure"
+      | "floor_plan_reset";
+  }>
+>;
+
+/**
+ * A prepared command that the page state commits: not a read, and not a
+ * floor-plan command, which answers only after the floor plan changed.
+ */
+export type CommittedBakerySurfaceCommand = Exclude<
+  PreparedBakerySurfaceCommand,
+  | FloorPlanSurfaceCommand
+  | Readonly<{
+      kind: "read" | "saved_runs" | "save_inspection" | "scenario_inspection";
+    }>
+>;

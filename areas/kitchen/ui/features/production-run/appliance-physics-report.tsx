@@ -5,6 +5,71 @@ import {
   type ExecutedApplianceTaskRecord,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/appliance-execution";
 import type { ApplianceReportState } from "./recipe-appliance-report";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+
+/** The words of the appliance checks. Task ids and the engine's reasons stay. */
+const MESSAGES = defineMessages({
+  en: {
+    title: "Appliance physics report",
+    note: "MuJoCo appliance checks run after the schedule finishes. A failed check marks its task as at risk and does not fail the schedule task.",
+    running: (completed: number, total: number) =>
+      `Running ${completed} / ${total}`,
+    checks: (count: number) => `${count} checks`,
+    appliances: (count: number) => `${count} appliances`,
+    atRiskCount: (count: number) => `${count} at risk`,
+    peak: (watts: number) => `Peak draw ${watts} W`,
+    yield: (percent: string) => `First-pass yield ${percent}%`,
+    unavailable: "Verification unavailable",
+    verifying: (completed: number, total: number) =>
+      `Verifying recipe steps against MuJoCo appliance models: ${completed} of ${total} completed…`,
+    retry: "Retry appliance checks",
+    atRiskLabel: "At-risk appliance tasks",
+    atRiskHeading: (count: number) => `Tasks marked at risk (${count})`,
+    atRisk: "At risk",
+    spec: (range: string) => ` (spec ${range})`,
+    table: "Appliance physics checks",
+    task: "Task",
+    appliance: "Appliance",
+    category: "Category",
+    simSeconds: "Sim (s)",
+    temperature: "Temp (°C)",
+    check: "Check",
+    finding: "Finding",
+    checkpoint: "Checkpoint",
+    rerun: "Re-run appliance checks",
+    pass: "Pass",
+  },
+  ja: {
+    title: "機器の物理チェック",
+    note: "スケジュールが終わった後に、MuJoCo で機器をチェックします。チェックに失敗した作業は要注意になりますが、スケジュールの作業は失敗になりません。",
+    running: (completed, total) => `実行中 ${completed} / ${total}`,
+    checks: (count) => `チェック${count}件`,
+    appliances: (count) => `機器${count}台`,
+    atRiskCount: (count) => `要注意${count}件`,
+    peak: (watts) => `最大消費電力 ${watts} W`,
+    yield: (percent) => `一発合格率 ${percent}%`,
+    unavailable: "検証できません",
+    verifying: (completed, total) =>
+      `レシピのステップを MuJoCo の機器モデルで検証中: ${total}件中${completed}件が完了…`,
+    retry: "機器のチェックを再試行",
+    atRiskLabel: "要注意の機器作業",
+    atRiskHeading: (count) => `要注意の作業(${count}件)`,
+    atRisk: "要注意",
+    spec: (range) => `(仕様 ${range})`,
+    table: "機器の物理チェック",
+    task: "作業",
+    appliance: "機器",
+    category: "種類",
+    simSeconds: "シミュレーション(s)",
+    temperature: "温度(°C)",
+    check: "チェック",
+    finding: "結果",
+    checkpoint: "チェックポイント",
+    rerun: "機器のチェックを再実行",
+    pass: "合格",
+  },
+});
 
 type Props = Readonly<{
   state: ApplianceReportState;
@@ -24,26 +89,24 @@ export function AppliancePhysicsReportSection({
   selectTask,
   rerun,
 }: Props): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   if (state.kind === "idle" || state.kind === "not-applicable") return null;
 
   return (
     <section
-      aria-label="Appliance physics report"
+      aria-label={messages.title}
       className="appliance-report-panel"
       data-appliance-report-state={state.kind}
     >
       <div className="shift-evidence-header">
         <div>
-          <h4>Appliance physics report</h4>
-          <p className="shift-evidence-subtitle">
-            MuJoCo appliance checks run after the schedule finishes. A failed
-            check marks its task as at risk and does not fail the schedule task.
-          </p>
+          <h4>{messages.title}</h4>
+          <p className="shift-evidence-subtitle">{messages.note}</p>
         </div>
         <div className="shift-evidence-badges">
           {state.kind === "running" && (
             <span className="shift-band-badge" data-band="unavailable">
-              Running {state.completed} / {state.total}
+              {messages.running(state.completed, state.total)}
             </span>
           )}
           {state.kind === "ready" && (
@@ -53,14 +116,14 @@ export function AppliancePhysicsReportSection({
                 data-band="within-assumption"
                 data-appliance-checks={state.report.taskCount}
               >
-                {state.report.taskCount} checks
+                {messages.checks(state.report.taskCount)}
               </span>
               <span
                 className="shift-band-badge"
                 data-band="unavailable"
                 data-appliance-count={state.report.applianceCount}
               >
-                {state.report.applianceCount} appliances
+                {messages.appliances(state.report.applianceCount)}
               </span>
               <span
                 className="shift-band-badge"
@@ -71,22 +134,23 @@ export function AppliancePhysicsReportSection({
                 }
                 data-appliance-at-risk={state.atRisk.size}
               >
-                {state.atRisk.size === 0
-                  ? "0 at risk"
-                  : `${state.atRisk.size} at risk`}
+                {messages.atRiskCount(state.atRisk.size)}
               </span>
               <span className="shift-band-badge" data-band="unavailable">
-                Peak draw {state.report.facilityUtilities.peakTotalPowerWatts} W
+                {messages.peak(
+                  state.report.facilityUtilities.peakTotalPowerWatts,
+                )}
               </span>
               <span className="shift-band-badge" data-band="unavailable">
-                First-pass yield{" "}
-                {state.report.massBalance.firstPassYieldPercent.toFixed(1)}%
+                {messages.yield(
+                  state.report.massBalance.firstPassYieldPercent.toFixed(1),
+                )}
               </span>
             </>
           )}
           {state.kind === "failed" && (
             <span className="shift-band-badge" data-band="outside-assumption">
-              Verification unavailable
+              {messages.unavailable}
             </span>
           )}
         </div>
@@ -94,8 +158,7 @@ export function AppliancePhysicsReportSection({
 
       {state.kind === "running" && (
         <p role="status" className="appliance-report-status">
-          Verifying recipe steps against MuJoCo appliance models:{" "}
-          {state.completed} of {state.total} completed…
+          {messages.verifying(state.completed, state.total)}
         </p>
       )}
 
@@ -103,7 +166,7 @@ export function AppliancePhysicsReportSection({
         <div className="appliance-report-error" role="alert">
           <p>{state.message}</p>
           <button type="button" className="secondary" onClick={rerun}>
-            Retry appliance checks
+            {messages.retry}
           </button>
         </div>
       )}
@@ -113,9 +176,9 @@ export function AppliancePhysicsReportSection({
           {state.atRisk.size > 0 && (
             <div
               className="appliance-risk-callout"
-              aria-label="At-risk appliance tasks"
+              aria-label={messages.atRiskLabel}
             >
-              <h5>Tasks marked at risk ({state.atRisk.size})</h5>
+              <h5>{messages.atRiskHeading(state.atRisk.size)}</h5>
               <ul>
                 {[...state.atRisk.values()].map((risk) => (
                   <li key={risk.taskId} data-at-risk-item={risk.taskId}>
@@ -128,13 +191,13 @@ export function AppliancePhysicsReportSection({
                       {risk.taskId}
                     </button>{" "}
                     <span className="appliance-risk-badge" data-risk="at-risk">
-                      At risk
+                      {messages.atRisk}
                     </span>{" "}
                     <span className="appliance-risk-meta">
                       {risk.appliance} · {risk.gateKind}
                       {risk.measured !== null ? ` · ${risk.measured}` : ""}
                       {risk.targetSpecRange !== null
-                        ? ` (spec ${risk.targetSpecRange})`
+                        ? messages.spec(risk.targetSpecRange)
                         : ""}
                     </span>
                     <p className="appliance-risk-reason">{risk.reason}</p>
@@ -147,19 +210,19 @@ export function AppliancePhysicsReportSection({
           <div className="production-table-card">
             <table
               className="oven-workspace-cells production-data-table"
-              aria-label="Appliance physics checks"
+              aria-label={messages.table}
             >
-              <caption>Appliance physics checks</caption>
+              <caption>{messages.table}</caption>
               <thead>
                 <tr>
-                  <th>Task</th>
-                  <th>Appliance</th>
-                  <th>Category</th>
-                  <th className="num-col">Sim (s)</th>
-                  <th className="num-col">Temp (°C)</th>
-                  <th>Check</th>
-                  <th>Finding</th>
-                  <th>Checkpoint</th>
+                  <th>{messages.task}</th>
+                  <th>{messages.appliance}</th>
+                  <th>{messages.category}</th>
+                  <th className="num-col">{messages.simSeconds}</th>
+                  <th className="num-col">{messages.temperature}</th>
+                  <th>{messages.check}</th>
+                  <th>{messages.finding}</th>
+                  <th>{messages.checkpoint}</th>
                 </tr>
               </thead>
               <tbody>
@@ -180,7 +243,7 @@ export function AppliancePhysicsReportSection({
                 className="secondary production-stock-toggle"
                 onClick={rerun}
               >
-                Re-run appliance checks
+                {messages.rerun}
               </button>
             </div>
           </div>
@@ -201,6 +264,7 @@ function ApplianceCheckRow({
   selected: boolean;
   selectTask: (task: string) => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const status = risk !== null ? "at-risk" : "ok";
   const cp = record.coupledPhysics;
   return (
@@ -236,7 +300,7 @@ function ApplianceCheckRow({
           data-risk={risk !== null ? "at-risk" : undefined}
           data-appliance-check-status={status}
         >
-          {risk !== null ? "At risk" : "Pass"}
+          {risk !== null ? messages.atRisk : messages.pass}
         </span>
       </td>
       <td className="basis-col">

@@ -712,6 +712,69 @@ export async function listDeviceEvents(
   return rows.results.map(eventFromRow);
 }
 
+/** A statement of D1 takes at most 100 values. */
+const SUBJECTS_PER_READ = 80;
+
+/**
+ * The events of some kinds for some subjects since a time, oldest first. Each
+ * read goes through the index of a subject, so it reads only the rows of the
+ * period.
+ */
+export async function listDeviceEventsSince(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  input: Readonly<{
+    subjectIds: readonly string[];
+    kinds: readonly string[];
+    since: number;
+  }>,
+): Promise<readonly DeviceEventRecord[]> {
+  const events: DeviceEventRecord[] = [];
+  for (
+    let start = 0;
+    start < input.subjectIds.length;
+    start += SUBJECTS_PER_READ
+  ) {
+    const subjects = input.subjectIds.slice(start, start + SUBJECTS_PER_READ);
+    const rows = await db
+      .prepare(
+        `SELECT event_id, subject_id, kind, actor_kind, detail_json, created_at
+           FROM device_event
+          WHERE organisation_id = ?
+            AND subject_id IN (${subjects.map(() => "?").join(", ")})
+            AND created_at >= ?
+            AND kind IN (${input.kinds.map(() => "?").join(", ")})
+          ORDER BY created_at, event_id`,
+      )
+      .bind(organisationId, ...subjects, input.since, ...input.kinds)
+      .all<EventRow>();
+    events.push(...rows.results.map(eventFromRow));
+  }
+  return events.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** The kind of the newest event of some kinds for one subject before a time. */
+export async function readEventKindBefore(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  input: Readonly<{
+    subjectId: string;
+    kinds: readonly string[];
+    before: number;
+  }>,
+): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT kind FROM device_event
+        WHERE organisation_id = ? AND subject_id = ? AND created_at < ?
+          AND kind IN (${input.kinds.map(() => "?").join(", ")})
+        ORDER BY created_at DESC, event_id DESC LIMIT 1`,
+    )
+    .bind(organisationId, input.subjectId, input.before, ...input.kinds)
+    .first<{ kind: string }>();
+  return row?.kind ?? null;
+}
+
 /** State changes and faults stay for 90 days. Receipts stay in the ledger. */
 const DEVICE_EVENT_RETENTION_MS = 90 * 24 * 60 * 60_000;
 
@@ -734,25 +797,14 @@ export async function readDeviceAlertSetting(
 ): Promise<DeviceAlertSetting | null> {
   const row = await db
     .prepare(
-      `SELECT time_zone, opens_at_minute, closes_at_minute,
-              offline_delay_minutes
+      `SELECT offline_delay_minutes
          FROM device_alert_setting WHERE organisation_id = ?`,
     )
     .bind(organisationId)
-    .first<{
-      time_zone: string;
-      opens_at_minute: number;
-      closes_at_minute: number;
-      offline_delay_minutes: number;
-    }>();
+    .first<{ offline_delay_minutes: number }>();
   return row === null
     ? null
-    : {
-        timeZone: row.time_zone,
-        opensAtMinute: row.opens_at_minute,
-        closesAtMinute: row.closes_at_minute,
-        offlineDelayMinutes: row.offline_delay_minutes,
-      };
+    : { offlineDelayMinutes: row.offline_delay_minutes };
 }
 
 export async function writeDeviceAlertSetting(
@@ -764,24 +816,14 @@ export async function writeDeviceAlertSetting(
   await db
     .prepare(
       `INSERT INTO device_alert_setting (
-         organisation_id, time_zone, opens_at_minute, closes_at_minute,
-         offline_delay_minutes, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?)
+         organisation_id, offline_delay_minutes, updated_at
+       ) VALUES (?, ?, ?)
        ON CONFLICT (organisation_id) DO UPDATE SET
-         time_zone = excluded.time_zone,
-         opens_at_minute = excluded.opens_at_minute,
-         closes_at_minute = excluded.closes_at_minute,
          offline_delay_minutes = excluded.offline_delay_minutes,
-         updated_at = excluded.updated_at`,
+         updated_at = excluded.updated_at
+       WHERE offline_delay_minutes != excluded.offline_delay_minutes`,
     )
-    .bind(
-      organisationId,
-      setting.timeZone,
-      setting.opensAtMinute,
-      setting.closesAtMinute,
-      setting.offlineDelayMinutes,
-      now,
-    )
+    .bind(organisationId, setting.offlineDelayMinutes, now)
     .run();
 }
 

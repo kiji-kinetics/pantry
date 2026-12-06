@@ -270,6 +270,13 @@ function readOperation(raw: unknown): S.NativeOperation {
     parameters: d.digest(r.parameters),
   };
 }
+function workerPreference(raw: unknown): S.WorkerPreference {
+  const r = d.record(raw, ["worker", "at"]);
+  return {
+    worker: d.authored("resource", r.worker),
+    at: d.authored("location", r.at),
+  };
+}
 function isField(raw: unknown, field: string): boolean {
   return typeof raw === "object" && raw !== null && field in raw;
 }
@@ -355,19 +362,24 @@ function executor(raw: unknown): S.TaskExecutor {
       };
     }
     case "attended": {
-      const r = d.record(raw, [
+      const known = [
         "kind",
         "duration",
         "evidence",
         "workers",
         "start",
         "finish",
-      ]);
+      ];
+      if (isField(raw, "preference")) known.push("preference");
+      const r = d.record(raw, known);
       return {
         kind: "attended",
         duration: d.duration(r.duration),
         evidence: d.choice(r.evidence, "model", "measured", "assumed"),
         workers: readWorkerIds(r.workers),
+        ...(r.preference === undefined
+          ? {}
+          : { preference: d.array(r.preference, workerPreference) }),
         start: d.authored("location", r.start),
         finish: d.authored("location", r.finish),
       };

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "name": "miicoffee-df64-gen2",
+  "title": "miicoffee-df64-gen2 lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"timestep": "0.001", "integrator": "implicitfast"},
+  "defaults": {"condim": "4", "friction": "0.65 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "vessel_receiving_bench", "size": [0.09, 0.09, 0.01], "pos": [0.22, -0.077, 0.01], "type": "box", "group": "2", "rgba": [0.35, 0.39, 0.42, 1.0]},
+    {"name": "bench", "size": [3.0, 3.0, 0.05], "pos": [0.0, 0.0, -0.001], "type": "plane", "group": "2", "rgba": [0.25, 0.29, 0.32, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "df64_grinder",
+      "target_mass_kg": 6.08,
+      "geoms": [
+        {"name": "df64_foot_fl_col", "size": [0.013, 0.002], "pos": [-0.038, -0.078, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_foot_fr_col", "size": [0.013, 0.002], "pos": [0.038, -0.078, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_foot_rl_col", "size": [0.013, 0.002], "pos": [-0.042, 0.068, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_foot_rr_col", "size": [0.013, 0.002], "pos": [0.042, 0.068, 0.002], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_base_plinth_col", "size": [0.065, 0.1125, 0.00875], "pos": [0.0, 0.0, 0.01175], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_fork_cradle_seat", "size": [0.03, 0.002], "pos": [0.0, -0.077, 0.042], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_base_collar_col", "size": [0.0595, 0.006], "pos": [0.0, 0.024, 0.0235], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_fork_mount_col", "size": [0.018, 0.005, 0.016], "pos": [0.0, -0.039, 0.09], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_fork_bar_col", "size": [0.036, 0.0025, 0.003], "pos": [0.0, -0.043, 0.0965], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_fork_arm_l_col", "size": [0.0022, 0.019, 0.003], "pos": [-0.0375, -0.074, 0.0965], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_fork_arm_r_col", "size": [0.0022, 0.019, 0.003], "pos": [0.0375, -0.074, 0.0965], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_chute_col", "size": [0.0135, 0.0255, 0.0245], "pos": [0.0, -0.066, 0.155], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "df64_upper_bezel_col", "size": [0.0595, 0.004], "pos": [0.0, -0.002, 0.1965], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_throat_col", "size": [0.044, 0.024], "pos": [0.0, -0.002, 0.214], "type": "cylinder", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "df64_motor_body_col", "size": [0.054, 0.088], "pos": [0.0, 0.011, 0.111], "quat": [0.9973, 0.0734338, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.002], "pos": [0.0, -0.077, 0.044], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "df64_fork_seat_site", "size": [0.032, 0.003], "pos": [0.0, -0.077, 0.044], "type": "cylinder", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "df64_plasma_chute_exit", "size": [0.004], "pos": [0.0, -0.0815, 0.1415], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "df64_dial_collar",
+          "pos": [0.0, -0.002, 0.2005],
+          "target_mass_kg": 0.145,
+          "joints": [
+            {"name": "df64_dial_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-2.35619, 2.35619], "armature": "0.003", "damping": "0.22", "frictionloss": "0.1", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "df64_dial_collar_col", "size": [0.06, 0.0141], "pos": [0.0, 0.0, 0.0141], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "df64_upper_burr_carrier",
+          "pos": [0.0, -0.002, 0.187],
+          "target_mass_kg": 0.21,
+          "joints": [
+            {"name": "df64_upper_carrier_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.08], "armature": "0.002", "damping": "1.8", "frictionloss": "2.8", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "df64_upper_carrier_col", "size": [0.041, 0.0102], "pos": [0.0, 0.0, 0.0068], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "df64_lower_burr_rotor",
+          "pos": [0.0, -0.002, 0.178],
+          "target_mass_kg": 0.14,
+          "joints": [
+            {"name": "df64_burr_spin", "solreffriction": "0.004", "armature": "0.0018", "damping": "0.0018", "frictionloss": "0.01", "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "df64_lower_burr_proxy", "size": [0.04, 0.0039], "pos": [0.0, 0.0, 0.0004], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "df64_bellows",
+          "pos": [0.0, -0.002, 0.2385],
+          "target_mass_kg": 0.065,
+          "joints": [
+            {"name": "df64_bellows_stroke", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.015, 0.1], "armature": "0.002", "damping": "1.8", "frictionloss": "0.9", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "df64_bellows_col", "size": [0.0445, 0.0243], "pos": [0.0, 0.0, 0.0243], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "df64_wood_lid",
+          "pos": [0.0, -0.002, 0.288],
+          "target_mass_kg": 0.055,
+          "joints": [
+            {"name": "df64_lid_stroke", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.015, 0.13], "armature": "0.001", "damping": "1.4", "frictionloss": "0.75", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "df64_wood_lid_col", "size": [0.045, 0.0082], "pos": [0.0, 0.0, 0.0038], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "df64_power_button",
+          "pos": [0.053, 0.016, 0.048],
+          "target_mass_kg": 0.01,
+          "joints": [
+            {"name": "df64_power_press", "type": "slide", "solreflimit": "0.005", "stiffness": "75", "range": [0.0, 0.0025], "armature": "0.001", "damping": "0.3", "axis": [-1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "df64_power_button_col", "size": [0.0072, 0.0025], "pos": [0.0015, 0.0, 0.0], "quat": [0.707107, 0.0, 0.707107, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "df64_dosing_cup",
+      "pos": [0.0, -0.077, 0.044],
+      "target_mass_kg": 0.095,
+      "freejoint": "vessel_free",
+      "geoms": [
+        {"name": "df64_cup_foot", "size": [0.028, 0.002], "pos": [0.0, 0.0, 0.002], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_floor", "size": [0.026, 0.0015], "pos": [0.0, 0.0, 0.005], "type": "cylinder", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_0", "size": [0.0018, 0.0078, 0.037], "pos": [0.029, 0.0, 0.039], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_1", "size": [0.0018, 0.0078, 0.037], "pos": [0.0251147, 0.0145, 0.039], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_2", "size": [0.0018, 0.0078, 0.037], "pos": [0.0145, 0.0251147, 0.039], "quat": [0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_3", "size": [0.0018, 0.0078, 0.037], "pos": [0.0, 0.029, 0.039], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_4", "size": [0.0018, 0.0078, 0.037], "pos": [-0.0145, 0.0251147, 0.039], "quat": [0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_5", "size": [0.0018, 0.0078, 0.037], "pos": [-0.0251147, 0.0145, 0.039], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_6", "size": [0.0018, 0.0078, 0.037], "pos": [-0.029, 0.0, 0.039], "quat": [1.7949e-09, 0.0, 0.0, 1.0], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_7", "size": [0.0018, 0.0078, 0.037], "pos": [-0.0251147, -0.0145, 0.039], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_8", "size": [0.0018, 0.0078, 0.037], "pos": [-0.0145, -0.0251147, 0.039], "quat": [-0.5, 0.0, 0.0, 0.866025], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_9", "size": [0.0018, 0.0078, 0.037], "pos": [0.0, -0.029, 0.039], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_10", "size": [0.0018, 0.0078, 0.037], "pos": [0.0145, -0.0251147, 0.039], "quat": [-0.866025, 0.0, 0.0, 0.5], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "df64_cup_wall_11", "size": [0.0018, 0.0078, 0.037], "pos": [0.0251147, -0.0145, 0.039], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "df64_cup_base_site", "size": [0.002], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.026, 0.0015], "pos": [0.0, 0.0, 0.014], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.36, 0.23, 0.14, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-1 -2 3", "dir": "0.259161 0.431934 -0.863868"}
+    }
+  ],
+  "excludes": [
+    ["exclude_grinder_dial", "df64_grinder", "df64_dial_collar"],
+    ["exclude_grinder_upper", "df64_grinder", "df64_upper_burr_carrier"],
+    ["exclude_grinder_lower", "df64_grinder", "df64_lower_burr_rotor"],
+    ["exclude_grinder_bellows", "df64_grinder", "df64_bellows"],
+    ["exclude_grinder_lid", "df64_grinder", "df64_wood_lid"],
+    ["exclude_grinder_button", "df64_grinder", "df64_power_button"],
+    ["exclude_dial_upper", "df64_dial_collar", "df64_upper_burr_carrier"],
+    ["exclude_dial_bellows", "df64_dial_collar", "df64_bellows"],
+    ["exclude_dial_lid", "df64_dial_collar", "df64_wood_lid"],
+    ["exclude_upper_lower", "df64_upper_burr_carrier", "df64_lower_burr_rotor"],
+    ["exclude_upper_bellows", "df64_upper_burr_carrier", "df64_bellows"],
+    ["exclude_upper_lid", "df64_upper_burr_carrier", "df64_wood_lid"],
+    ["exclude_bellows_lid", "df64_bellows", "df64_wood_lid"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "df64_burr_drive", "joint": "df64_burr_spin", "ctrlrange": "0 160", "forcerange": "-4.5 4.5", "biastype": "affine", "gainprm": "1.8", "biasprm": "0 0 -1.8"},
+    {"kind": "general", "name": "df64_dial_control", "joint": "df64_dial_turn", "ctrlrange": "-2.35619 2.35619", "forcerange": "-18 18", "biastype": "affine", "gainprm": "80", "biasprm": "0 -80 -3.2"},
+    {"kind": "general", "name": "df64_upper_carrier_control", "joint": "df64_upper_carrier_lift", "ctrlrange": "0 0.08", "forcerange": "-22 22", "biastype": "affine", "gainprm": "1000", "biasprm": "0 -1000 -14"},
+    {"kind": "general", "name": "df64_bellows_control", "joint": "df64_bellows_stroke", "ctrlrange": "-0.015 0.1", "forcerange": "-25 25", "biastype": "affine", "gainprm": "1100", "biasprm": "0 -1100 -15"},
+    {"kind": "general", "name": "df64_lid_control", "joint": "df64_lid_stroke", "ctrlrange": "-0.015 0.13", "forcerange": "-18 18", "biastype": "affine", "gainprm": "900", "biasprm": "0 -900 -12"},
+    {"kind": "general", "name": "df64_power_actuator", "joint": "df64_power_press", "ctrlrange": "0 0.0025", "forcerange": "0 18", "biastype": "affine", "gainprm": "140", "biasprm": "0 -140 -2.8"}
+  ],
+  "sensors": [
+    {"kind": "jointvel", "joint": "df64_burr_spin", "name": "df64_burr_vel"},
+    {"kind": "actuatorfrc", "actuator": "df64_burr_drive", "name": "df64_burr_torque"},
+    {"kind": "jointpos", "joint": "df64_dial_turn", "name": "df64_dial_pos"},
+    {"kind": "jointpos", "joint": "df64_bellows_stroke", "name": "df64_bellows_pos"},
+    {"kind": "jointpos", "joint": "df64_power_press", "name": "df64_button_pos"},
+    {"kind": "touch", "site": "df64_fork_seat_site", "name": "df64_fork_seat_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "df64_cup_base_site", "reftype": "site", "refname": "vessel_socket", "name": "df64_cup_relpos"}
+  ]
+}

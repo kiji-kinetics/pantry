@@ -9,6 +9,10 @@ import type {
   SoldOutMarkRequest,
   SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
+import type {
+  OrderAheadPatch,
+  OrderAheadToolRead,
+} from "@kiji-kinetics/area-cafe-contract/server/order-ahead-commands";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import {
   defineToolFamily,
@@ -37,6 +41,11 @@ type SoldOutMarkTool = (
   operationId: string,
 ) => Promise<PreparedEffect>;
 
+type SellOutAskRecordTool = (
+  request: Readonly<{ variantId: string }>,
+  operationId: string,
+) => Promise<PreparedEffect>;
+
 /** What a turn gives to the order queue and Register tools. */
 export type CafeToolServices = {
   readonly readOrderQueue: OrderQueueReadTool;
@@ -44,6 +53,12 @@ export type CafeToolServices = {
   readonly advanceOrderQueue: OrderQueueAdvanceTool;
   readonly readSoldOut: SoldOutReadTool;
   readonly markSoldOut: SoldOutMarkTool;
+  readonly recordSellOutAsk: SellOutAskRecordTool;
+  readonly readOrderAhead: () => Promise<OrderAheadToolRead>;
+  readonly setOrderAhead: (
+    patch: OrderAheadPatch,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
   /** Stages items in the basket of Café › Register on the person's screen. */
   readonly executeRegisterViewCommand?: PageViewExecute;
 };
@@ -173,6 +188,33 @@ export const soldOutMark = defineCafeTool({
     markSoldOut === undefined
       ? undefined
       : (request, call) => markSoldOut(request, call.operationId),
+});
+
+export const sellOutAskRecord = defineCafeTool({
+  name: "sell_out_ask_record",
+  description:
+    'Record one customer who asked for a menu item that is sold out now, as staff do with Customer asked on the Register. Use a variantId from sold_out_read. Record one call for each customer; a message such as "two people asked for croissants" is two calls. It records no customer data. ' +
+    "The shop refuses an item that is on sale. The asks show on the Bakes page beside the sell-outs.",
+  input: Type.Object(
+    { variantId: Type.String({ pattern: ID_PATTERN }) },
+    { additionalProperties: false },
+  ),
+  decode: (input) => ({ variantId: input.variantId }),
+  effect: "receipt",
+  rerun: {
+    kind: "any_caller",
+    reason:
+      "The ask's id comes from the call, so a repeated call records one ask.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceSoldOutMark,
+  },
+  unavailable: "sell out ask is unavailable",
+  prepare: ({ recordSellOutAsk }) =>
+    recordSellOutAsk === undefined
+      ? undefined
+      : (request, call) => recordSellOutAsk(request, call.operationId),
 });
 
 export const counterSaleRead = defineCafeTool({

@@ -8,16 +8,18 @@ import type {
 } from "./physics-factory-scene";
 import { PhysicsFloorPlan } from "./physics-floor-plan";
 import { FloorPlan } from "./floor-plan";
+import { floorPlanText } from "./floor-plan-messages";
 import type { RecordedFitEvent } from "./floor-plan-geometry";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { assertNever } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
+import type { SceneLife } from "../../scene/scene-life";
 
 type Options = Readonly<{
   fallback: "floor-plan" | "message";
   camera: "reset" | "preserve" | "cell";
   select(selection: WorkcellSelection): void;
-  changed(status: "empty" | "loading" | "ready" | "unavailable"): void;
+  changed(status: SceneLife): void;
   inspectEvent: ((event: RecordedFitEvent) => void) | null;
   pause: (() => void) | null;
   controlCamera?: (camera: BakeryRecordingCameraView["camera"]) => void;
@@ -153,6 +155,7 @@ export class PhysicsSceneHost {
     if (this.element !== element) {
       this.plan?.dispose();
       this.element = element;
+      const cameras = floorPlanText().cameras;
       this.plan = new FloorPlan(
         element,
         new THREE.Scene(),
@@ -161,15 +164,15 @@ export class PhysicsSceneHost {
         this.chooseCamera.bind(this, "perspective"),
         [
           {
-            label: "Selected task",
+            label: cameras.task,
             show: this.chooseCamera.bind(this, "task"),
           },
           {
-            label: "Top view",
+            label: cameras.top,
             show: this.chooseCamera.bind(this, "inspectionOverhead"),
           },
           {
-            label: "Operator height · 1.6 m",
+            label: cameras.operator,
             show: this.chooseCamera.bind(this, "operator"),
           },
         ],

@@ -1,9 +1,10 @@
 //! Shipped `bakery-native` controller bridge (`--mode shipped`) and init-state dump.
 //!
 //! Runs the exact production `bakery_native::transfer::Operation`,
-//! `bakery_native::closed_loop::NominalDynamics`, and `bakery_native::servo::command`
+//! `crate::closed_loop::NominalDynamics`, and `bakery_native::servo::command`
 //! with zero duplicated dynamics or perception code.
 
+use crate::closed_loop::{ClosedLoopConfig, NominalDynamics};
 use anyhow::{Context, Result, bail, ensure};
 use bakery_native::{
     artifact::{
@@ -11,7 +12,6 @@ use bakery_native::{
         Within,
     },
     assets::{Assets, Cell},
-    closed_loop::{ClosedLoopConfig, NominalDynamics},
     handoff::Handoff,
     mj::Object,
     native::Engine,

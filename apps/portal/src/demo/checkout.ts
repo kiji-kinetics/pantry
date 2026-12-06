@@ -1,6 +1,7 @@
 import type { CheckoutProfileConfiguration } from "@kiji-kinetics/commerce-contracts";
 
 import { DAY, iso } from "./clock";
+import { localText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
 /* The checkout profile of the demo shop. The commerce preview shows it too. */
@@ -71,7 +72,7 @@ export function checkoutProfiles(): object {
           checkoutProfileId: "checkout_demo",
           merchantId: "merchant_demo",
           revision: 3,
-          name: "Pickup and delivery",
+          name: localText("Pickup and delivery", "店頭受け取りと配送"),
           configuration: checkoutConfiguration({
             name: "Demo Pâtisserie",
             support: "hello@demo.example",

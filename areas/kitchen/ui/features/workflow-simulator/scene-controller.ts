@@ -1,10 +1,13 @@
 import type { SceneFrame, SceneViewListener } from "./scene";
+import { stepSceneLife, type SceneLife } from "../scene/scene-life";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
+import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 
 type ScenePort = Readonly<{
   load(): Promise<void>;
   update(frame: SceneFrame): void;
   resetView(): void;
+  focusStation(station: StationId): void;
   dispose(): void;
 }>;
 
@@ -23,19 +26,31 @@ type SceneFactory = (
 
 type SceneFactoryLoader = () => Promise<SceneFactory>;
 
-type SceneStatusListener = (status: "ready" | "unavailable") => void;
+/** Hears each change of the life of the mounted scene. */
+type SceneStatusListener = (life: SceneLife) => void;
 
+/**
+ * Owns the bakery scene of a page and its life (Refactor 18, step 9). The
+ * page keeps no copy of its own: the listener hears each change, the
+ * dispose included, and `status` reads it.
+ */
 export class SceneController {
   private readonly loadFactory: SceneFactoryLoader;
   private scene: ScenePort | null = null;
   private last: SceneFrame | null = null;
-  private mounted = false;
+  private life: SceneLife = "idle";
+  private listener: SceneStatusListener | null = null;
   private generation = 0;
 
   constructor(loadFactory: SceneFactoryLoader = loadSceneFactory) {
     this.loadFactory = loadFactory;
   }
 
+  get status(): SceneLife {
+    return this.life;
+  }
+
+  /** Builds a new scene; a scene that was mounted before is freed. */
   mount(
     host: HTMLDivElement,
     frame: SceneFrame,
@@ -44,24 +59,14 @@ export class SceneController {
     view?: SceneViewListener,
     details?: HTMLElement,
   ): void {
-    this.dispose();
-    this.mounted = true;
+    this.release();
+    this.listener = status;
     this.last = frame;
     const generation = ++this.generation;
+    this.move("load");
     void this.loadFactory()
-      .then(
-        this.attach.bind(
-          this,
-          generation,
-          host,
-          frame,
-          select,
-          status,
-          view,
-          details,
-        ),
-      )
-      .catch(this.failed.bind(this, generation, status));
+      .then(this.attach.bind(this, generation, host, select, view, details))
+      .catch(this.failed.bind(this, generation));
   }
 
   /**
@@ -78,58 +83,77 @@ export class SceneController {
     this.scene?.resetView();
   }
 
+  focusStation(station: StationId): void {
+    this.scene?.focusStation(station);
+  }
+
   dispose(): void {
-    this.mounted = false;
+    this.release();
+    if (this.life !== "idle") this.move("dispose");
+  }
+
+  private release(): void {
     this.generation++;
     this.scene?.dispose();
     this.scene = null;
   }
 
+  private move(event: "load" | "loaded" | "fail" | "dispose"): void {
+    // A mount starts the life of a new scene.
+    const next = event === "load" ? "loading" : stepSceneLife(this.life, event);
+    if (next === this.life) return;
+    this.life = next;
+    this.listener?.(next);
+  }
+
+  /**
+   * Builds the scene from the latest frame. An update that arrived while the
+   * scene module loaded is in `last`, not in the frame of the mount.
+   */
   private attach(
     generation: number,
     host: HTMLDivElement,
-    frame: SceneFrame,
     select: (selection: Selection, focus: "inspector" | "unchanged") => void,
-    status: SceneStatusListener,
     view: SceneViewListener | undefined,
     details: HTMLElement | undefined,
     factory: SceneFactory,
   ): void {
-    if (!this.active(generation)) {
+    if (!this.active(generation) || this.last === null) {
       return;
     }
     const scene = factory(
       host,
-      frame,
+      this.last,
       select,
       view,
       details,
-      this.failed.bind(this, generation, status),
+      this.failed.bind(this, generation),
     );
     this.scene = scene;
     void scene
       .load()
-      .then(this.ready.bind(this, generation, status))
-      .catch(this.failed.bind(this, generation, status));
+      .then(this.ready.bind(this, generation))
+      .catch(this.failed.bind(this, generation));
   }
 
-  private ready(generation: number, status: SceneStatusListener): void {
-    if (this.active(generation)) {
-      status("ready");
-    }
+  private ready(generation: number): void {
+    if (this.active(generation)) this.move("loaded");
   }
 
-  private failed(generation: number, status: SceneStatusListener): void {
+  private failed(generation: number): void {
     if (!this.active(generation)) {
       return;
     }
     this.scene?.dispose();
     this.scene = null;
-    status("unavailable");
+    this.move("fail");
   }
 
   private active(generation: number): boolean {
-    return this.mounted && generation === this.generation;
+    return (
+      (this.life === "loading" || this.life === "ready") &&
+      generation === this.generation
+    );
   }
 }
 
@@ -165,6 +189,7 @@ function sameFrame(a: SceneFrame | null, b: SceneFrame): boolean {
     a.selection === b.selection &&
     a.top === b.top &&
     a.labels === b.labels &&
+    a.language === b.language &&
     a.floorPlan?.open === b.floorPlan?.open &&
     a.floorPlan?.minimap === b.floorPlan?.minimap
   );

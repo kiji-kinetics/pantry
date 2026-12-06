@@ -10,24 +10,9 @@ async function verifyOvenAuthoringBrowser(page) {
     "**/v1/control/organisations/oven-authoring-acceptance/commerce/**",
     forwardAuthorRequest,
   );
-  await page.reload();
-  await page.addScriptTag({
-    content: `${authorMutation.toString()}\nwindow.ovenAuthorMutation = authorMutation;`,
-  });
-  await page.evaluate(mountAuthorWorkspace, fixture.organisationId);
+  await mountAuthorPage(page, fixture.organisationId);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await openScenarios(page);
-  await page
-    .getByRole("region", { name: "Find a saved procedure", exact: true })
-    .getByRole("button", {
-      name: "Open Financier finishing · assumed timings",
-      exact: true,
-    })
-    .click();
-  await page
-    .getByRole("status")
-    .filter({ hasText: "Procedure loaded" })
-    .waitFor();
+  await loadAuthorProcedure(page);
   await openAuthorProduction(page);
   await editInputs(page);
   await chooseOption(
@@ -78,7 +63,7 @@ async function verifyOvenAuthoringBrowser(page) {
     { value: "2" },
   );
   await author
-    .getByLabel("Earliest task start (seconds after 06:00)", { exact: true })
+    .getByLabel("Earliest task start (s · after 06:00)", { exact: true })
     .fill("150");
   await author.getByLabel("A · Place on oven rack", { exact: true }).check();
   await author
@@ -107,11 +92,7 @@ async function verifyOvenAuthoringBrowser(page) {
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: "shared-oven-authoring.png", fullPage: true });
 
-  await page.reload();
-  await page.addScriptTag({
-    content: `${authorMutation.toString()}\nwindow.ovenAuthorMutation = authorMutation;`,
-  });
-  await page.evaluate(mountAuthorWorkspace, fixture.organisationId);
+  await mountAuthorPage(page, fixture.organisationId);
   await openAuthorProduction(page);
   await editInputs(page);
   await page
@@ -137,15 +118,167 @@ async function verifyOvenAuthoringBrowser(page) {
     storage,
     id,
   });
+  const scenarioCopy = await verifyScenarioCopy(
+    page,
+    fixtureUrl,
+    fixture.organisationId,
+  );
   return {
     result: "passed",
     ...result,
+    scenarioCopy,
     cycleRefused: true,
     realStorageReads: storage.reads,
     finalPath,
   };
 }
 
+// Refactor 18, step 6: a production scenario copy saves and opens through the
+// session's typed actions. The journey holds the save, edits the draft during
+// it, and checks that the edit stays and is reported as newer. The copy then
+// opens with the draft it saved.
+async function verifyScenarioCopy(page, fixtureUrl, organisationId) {
+  const name = "Step 6 scenario copy";
+  await mountAuthorPage(page, organisationId);
+  // A scenario copy saves from a loaded procedure.
+  await loadAuthorProcedure(page);
+  await openAuthorProduction(page);
+  await editInputs(page);
+  const robot = (batch) =>
+    page
+      .getByRole("group", { name: `Batch ${batch} · tray 1` })
+      .getByRole("checkbox", { name: "Use Robot cold transfer" });
+  const notice = page.locator(".production-panel .production-notice").first();
+  const saveRegion = page.getByRole("region", {
+    name: "Save or open workspace scenario",
+    exact: true,
+  });
+  // The saved draft differs from the default in tray A1. A name edit clears
+  // the preview, so the name comes first.
+  await saveRegion.getByLabel("Scenario name", { exact: true }).fill(name);
+  await robot("A").click();
+  const savedA = await robot("A").isChecked();
+  await page
+    .getByRole("button", { name: "Preview scenario", exact: true })
+    .click();
+  await page.getByText("Valid preview:", { exact: false }).waitFor();
+
+  let release = null;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  let requests = 0;
+  const pattern = "**/commerce/bakery/production-scenario";
+  await page.route(pattern, async (route) => {
+    requests++;
+    await held;
+    await forwardAuthorRequest(route);
+  });
+  await saveRegion
+    .getByRole("button", { name: "Save scenario copy", exact: true })
+    .click();
+  for (let wait = 0; requests === 0; wait++) {
+    if (wait > 400) throw new Error("The scenario save did not start.");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const during = {
+    saving: await saveRegion
+      .getByRole("button", { name: "Saving…", exact: true })
+      .isVisible(),
+    previewEnabled: await page
+      .getByRole("button", { name: "Preview scenario", exact: true })
+      .isEnabled(),
+  };
+  if (!during.saving || during.previewEnabled)
+    throw new Error(`A save must hold the session: ${JSON.stringify(during)}`);
+  // A draft edit during the save.
+  await robot("B").click();
+  const editedB = await robot("B").isChecked();
+  release();
+  await notice
+    .filter({ hasText: "Current draft has newer changes." })
+    .waitFor({ timeout: 30000 });
+  await page.unroute(pattern);
+  const afterSave = {
+    notice: await notice.innerText(),
+    saveLabel: await saveRegion
+      .getByRole("button", { name: "Save scenario copy", exact: true })
+      .isVisible(),
+    robotB: await robot("B").isChecked(),
+  };
+  await page.screenshot({
+    path: `${globalThis.bakeryEvidence}/scenario-copy-saved.png`,
+  });
+  if (!afterSave.saveLabel || afterSave.robotB !== editedB)
+    throw new Error(
+      `The save must end and keep the newer draft: ${JSON.stringify(afterSave)}`,
+    );
+
+  // The copy opens with the draft that it saved.
+  await mountAuthorPage(page, organisationId);
+  await openAuthorProduction(page);
+  await editInputs(page);
+  await page
+    .getByRole("region", {
+      name: "Find a saved production scenario",
+      exact: true,
+    })
+    .getByRole("button", { name: `Open ${name}`, exact: true })
+    .click();
+  await notice.filter({ hasText: `Opened “${name}”` }).waitFor();
+  const opened = {
+    robotA: await robot("A").isChecked(),
+    robotB: await robot("B").isChecked(),
+    name: await saveRegion
+      .getByLabel("Scenario name", { exact: true })
+      .inputValue(),
+    saveEnabled: await saveRegion
+      .getByRole("button", { name: "Save scenario copy", exact: true })
+      .isEnabled(),
+  };
+  await page.screenshot({
+    path: `${globalThis.bakeryEvidence}/scenario-copy-opened.png`,
+  });
+  if (
+    opened.robotA !== savedA ||
+    opened.robotB === editedB ||
+    opened.name !== name ||
+    opened.saveEnabled
+  )
+    throw new Error(
+      `The copy must open with its saved draft: ${JSON.stringify(opened)}`,
+    );
+  const storage = await (
+    await page.request.get(`${fixtureUrl}/evidence.json`)
+  ).json();
+  const copies = storage.writes.filter((write) => write.name === name);
+  if (copies.length !== 1)
+    throw new Error("The UI must create exactly one scenario copy.");
+  return { during, afterSave, opened, scenarioId: copies[0].id };
+}
+// Loads the fixture's saved Financier procedure.
+async function loadAuthorProcedure(page) {
+  await openScenarios(page);
+  await page
+    .getByRole("region", { name: "Find a saved procedure", exact: true })
+    .getByRole("button", {
+      name: "Open Financier finishing · assumed timings",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Procedure loaded" })
+    .waitFor();
+}
+// Reloads the preview and mounts the workspace on the fixture's Organisation.
+async function mountAuthorPage(page, organisationId) {
+  await page.reload();
+  await page.addScriptTag({
+    content: `${authorMutation.toString()}\nwindow.ovenAuthorMutation = authorMutation;`,
+  });
+  await page.evaluate(mountAuthorWorkspace, organisationId);
+}
 async function serveAuthorStyles(route) {
   await route.fulfill({
     contentType: "application/javascript",

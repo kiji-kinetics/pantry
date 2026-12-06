@@ -2,8 +2,10 @@ import {
   MENU_SCREEN_SIGNAL,
   MENU_SCREEN_SOCKET_PROTOCOL,
   type MenuScreenSummary,
+  parseScreenLanguages,
 } from "@kiji-kinetics/cafe-control-api";
 import { isNonNegativeInteger, isRecord, sha256Hex } from "@kiji-kinetics/std";
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
 
 import { controlError } from "@kiji-kinetics/control/worker/http";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
@@ -36,6 +38,7 @@ type MenuScreenRow = Readonly<{
   screenId: string;
   name: string;
   boardId: string;
+  languages: readonly MenuLanguage[];
 }>;
 
 type ScreenAttachment = Readonly<{
@@ -127,8 +130,9 @@ export class MenuScreens {
         board_id: string;
         paired_at: number;
         last_seen_at: number | null;
+        languages: string;
       }>(
-        `SELECT screen_id, name, board_id, paired_at, last_seen_at
+        `SELECT screen_id, name, board_id, paired_at, last_seen_at, languages
          FROM menu_screen WHERE removed_at IS NULL ORDER BY paired_at, screen_id`,
       )
       .toArray()
@@ -144,8 +148,33 @@ export class MenuScreens {
               ? row.last_seen_at
               : Math.max(socketSeen, row.last_seen_at ?? 0),
           connected: socketSeen !== undefined,
+          languages: storedLanguages(row.languages),
         };
       });
+  }
+
+  /**
+   * Sets a screen's one or two languages (Plan 103 D8); an empty list shows
+   * the menu's source language. The screen reads its feed again.
+   */
+  setLanguages(screenId: string, languages: readonly MenuLanguage[]): boolean {
+    const changed = this.#sql.exec(
+      `UPDATE menu_screen SET languages = ?
+       WHERE screen_id = ? AND removed_at IS NULL AND languages <> ?`,
+      JSON.stringify(languages),
+      screenId,
+      JSON.stringify(languages),
+    ).rowsWritten;
+    if (changed > 0) {
+      this.signal({ kind: "screen", screenId });
+      return true;
+    }
+    return this.#sql
+      .exec<{ count: number }>(
+        "SELECT count(*) AS count FROM menu_screen WHERE screen_id = ? AND removed_at IS NULL",
+        screenId,
+      )
+      .one().count > 0;
   }
 
   /** The number of screens that play each board. */
@@ -223,8 +252,13 @@ export class MenuScreens {
     secret: string,
   ): Promise<MenuScreenRow | null> {
     const row = this.#sql
-      .exec<{ name: string; board_id: string; token_hash: string }>(
-        `SELECT name, board_id, token_hash FROM menu_screen
+      .exec<{
+        name: string;
+        board_id: string;
+        token_hash: string;
+        languages: string;
+      }>(
+        `SELECT name, board_id, token_hash, languages FROM menu_screen
          WHERE screen_id = ? AND removed_at IS NULL`,
         screenId,
       )
@@ -237,7 +271,12 @@ export class MenuScreens {
       !crypto.subtle.timingSafeEqual(presented, kept)
     )
       return null;
-    return { screenId, name: row.name, boardId: row.board_id };
+    return {
+      screenId,
+      name: row.name,
+      boardId: row.board_id,
+      languages: storedLanguages(row.languages),
+    };
   }
 
   /**
@@ -411,6 +450,25 @@ function createMenuScreenSchema(sql: SqlStorage): void {
     paired_by_app_user TEXT NOT NULL,
     paired_at INTEGER NOT NULL,
     last_seen_at INTEGER,
-    removed_at INTEGER
+    removed_at INTEGER,
+    languages TEXT NOT NULL DEFAULT '[]'
   )`);
+  // Plan 103: a table from before the screen languages gets the column once.
+  // The check reads the schema; a current table writes nothing.
+  const columns = sql
+    .exec<{ name: string }>("SELECT name FROM pragma_table_info('menu_screen')")
+    .toArray();
+  if (!columns.some((column) => column.name === "languages"))
+    sql.exec(
+      "ALTER TABLE menu_screen ADD COLUMN languages TEXT NOT NULL DEFAULT '[]'",
+    );
+}
+
+/** A stored language list; a damaged value reads as the source language. */
+function storedLanguages(value: string): readonly MenuLanguage[] {
+  try {
+    return parseScreenLanguages(JSON.parse(value)) ?? [];
+  } catch {
+    return [];
+  }
 }

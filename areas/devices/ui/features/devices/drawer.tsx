@@ -4,10 +4,13 @@ import {
   DEVICE_STATIONS,
   VOICE_ENGINES,
   type DeviceActivity,
+  type DeviceStationId,
+  type DeviceHistoryEntry,
   type DeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   Button,
@@ -17,7 +20,16 @@ import {
   useMutation,
   type ConfirmInPlaceProps,
 } from "@kiji-kinetics/ui/index";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
+import { StateStrip, TrendChart } from "@kiji-kinetics/ui/charts";
 import { Select } from "@kiji-kinetics/ui/select";
+import {
+  DEVICES_MESSAGES,
+  type DevicesWords,
+  type RoleAction,
+} from "./devices-messages";
 import {
   readDeviceActivity,
   readDeviceSnapshots,
@@ -28,16 +40,22 @@ import {
   type SnapshotRead,
 } from "./requests";
 import {
+  clockTime,
   credentialLabel,
   currentWork,
   dateTime,
+  deviceStatus,
+  enrollmentLabel,
   hardwareLabel,
+  historyLine,
+  historyStrip,
   kindLabel,
   kitchenAnswer,
   lastHeard,
   modelLabel,
+  stationItems,
+  readingText,
   stationLabel,
-  deviceStatus,
 } from "./status";
 import type { DevicePagePaths, MemberRole } from "./route";
 
@@ -63,21 +81,25 @@ type Command = Readonly<{
 
 type DrawerProps = Readonly<{
   device: DeviceView | null;
+  /** The device's last 24 hours; null when the person cannot read it. */
+  history: DeviceHistoryEntry | null;
   organisationId: string;
   role: MemberRole;
   snapshotsEnabled: boolean;
   pagePaths: DevicePagePaths;
   close: () => void;
   changed: (message: string) => void;
-  askRole: (action: string, need: NeededRole) => void;
+  askRole: (action: RoleAction, need: NeededRole) => void;
 }>;
 
 /** What the parts of the drawer need to send a command for one device. */
 type DeviceTools = Readonly<{
   device: DeviceView;
   busy: boolean;
+  /** The text of the drawer, in the Portal's language. */
+  words: DevicesWords;
   /** Runs `then` if the person has the role, or names the role it needs. */
-  gate: (action: string, need: NeededRole, then: () => void) => () => void;
+  gate: (action: RoleAction, need: NeededRole, then: () => void) => () => void;
   allowed: (need: NeededRole) => boolean;
   /** Sends one command. It is true when the command saved. */
   send: (
@@ -107,6 +129,8 @@ function DrawerBody(
   props: DrawerProps & Readonly<{ device: DeviceView }>,
 ): React.ReactNode {
   const { device, organisationId, role } = props;
+  const language = useLanguage();
+  const words = DEVICES_MESSAGES[language];
   // One command for this device at a time.
   const command = useMutation((sent: Command, idempotencyKey: string) =>
     sendDeviceCommand(
@@ -123,6 +147,7 @@ function DrawerBody(
   const tools: DeviceTools = {
     device,
     busy: sending.kind === "running",
+    words,
     allowed,
     gate: (action, need, then) => () => {
       if (allowed(need)) then();
@@ -134,30 +159,47 @@ function DrawerBody(
     changed: props.changed,
   };
   const managed = device.kind === "gateway" || device.kind === "kitchen_device";
+  const activity = useActivity(
+    organisationId,
+    managed && allowed("operator") ? device : null,
+  );
   const enrolled = managed && device.enrollment !== "revoked";
   const pending =
     device.kind === "kitchen_device" && device.enrollment === "pending";
   const work = currentWork(device);
   return (
     <div className="side-drawer-body devices-drawer-body">
-      <p className="devices-drawer-kind">{subtitle(device)}</p>
+      <p className="devices-drawer-kind">{subtitle(device, words)}</p>
       <div className="devices-answer">
         <StatusLine device={device} />
         {device.kind === "kitchen_device" ? (
           <p>{kitchenAnswer(device)}</p>
         ) : null}
-        {work === "" ? null : <p>Current work: {work}</p>}
+        {work === "" ? null : <p>{words.drawer.currentWork(work)}</p>}
       </div>
       {device.kind === "kitchen_device" ? (
         <MainAction tools={tools} device={device} />
       ) : null}
       {sending.kind === "failed" ? (
         <p className="error-text" role="alert">
-          The change did not save. Read the device again and try again.
+          {words.drawer.changeFailed}
         </p>
       ) : null}
+      {props.history === null ? null : (
+        <section className="devices-section">
+          <h3>{words.history.title}</h3>
+          <StateStrip
+            spans={historyStrip(props.history.spans)}
+            label={words.history.stripLabel(historyLine(props.history.spans))}
+          />
+          <p>{historyLine(props.history.spans)}</p>
+        </section>
+      )}
+      {activity.kind === "ready" ? (
+        <Readings activity={activity.value} />
+      ) : null}
       <dl className="devices-facts">
-        {deviceFacts(device).map((fact) => (
+        {deviceFacts(device, words).map((fact) => (
           <div key={fact.term}>
             <dt>{fact.term}</dt>
             <dd>{fact.value}</dd>
@@ -180,27 +222,28 @@ function DrawerBody(
         />
       ) : null}
       {!managed ? (
-        <ManageLink device={device} pagePaths={props.pagePaths} />
-      ) : allowed("operator") ? (
-        <ActivityList
-          organisationId={organisationId}
-          subjectId={device.deviceId}
-          refreshKey={JSON.stringify(device)}
+        <ManageLink
+          device={device}
+          pagePaths={props.pagePaths}
+          words={words}
+          language={language}
         />
+      ) : allowed("operator") ? (
+        <ActivityList activity={activity} />
       ) : (
         <section className="devices-section">
-          <h3>Activity</h3>
+          <h3>{words.drawer.activity}</h3>
           <Button
             variant="link"
-            onClick={() => props.askRole("read activity", "operator")}
+            onClick={() => props.askRole("readActivity", "operator")}
           >
-            Ask for access to activity
+            {words.drawer.askActivity}
           </Button>
         </section>
       )}
       {enrolled ? <AccessSection tools={tools} /> : null}
       {managed ? (
-        <p className="devices-safety">Emergency stop stays on the machine.</p>
+        <p className="devices-safety">{words.drawer.emergencyStop}</p>
       ) : null}
     </div>
   );
@@ -223,13 +266,16 @@ export function StatusLine(
   );
 }
 
-function subtitle(device: DeviceView): string {
+function subtitle(device: DeviceView, words: DevicesWords): string {
   return device.kind === "kitchen_device"
-    ? `${hardwareLabel(device)}, ${stationLabel(device.stationId)}`
+    ? words.drawer.subtitle(
+        hardwareLabel(device),
+        stationLabel(device.stationId),
+      )
     : kindLabel(device.kind);
 }
 
-function stationOf(device: DeviceView): string | null {
+function stationOf(device: DeviceView): DeviceStationId | null {
   return device.kind === "kitchen_device" ? device.stationId : null;
 }
 
@@ -251,7 +297,7 @@ async function run(
  */
 function GatedConfirm(
   props: ConfirmInPlaceProps &
-    Readonly<{ tools: DeviceTools; action: string; need: NeededRole }>,
+    Readonly<{ tools: DeviceTools; action: RoleAction; need: NeededRole }>,
 ): React.ReactNode {
   const { tools, action, need, ...confirm } = props;
   if (tools.allowed(need)) return <ConfirmInPlace {...confirm} />;
@@ -277,6 +323,7 @@ function MainAction(
   const { tools, device } = props;
   if (device.enrollment === "pending")
     return <ConfirmDeviceForm tools={tools} device={device} />;
+  const { settle, resume } = tools.words.drawer;
   const unknown = device.work.state === "result_unknown";
   const actions: React.ReactNode[] = [];
   if (unknown)
@@ -284,16 +331,16 @@ function MainAction(
       <GatedConfirm
         key="settle"
         tools={tools}
-        action="mark a task result as checked"
+        action="settleTask"
         need="operator"
         variant="primary"
-        label="Mark as checked…"
-        question={`Did a person check ${device.name} in the shop?`}
-        consequence="Kiji Pantry then treats its last task as closed. Pantry repeats nothing."
-        confirmLabel="Mark as checked"
+        label={settle.label}
+        question={settle.question(device.name)}
+        consequence={settle.consequence}
+        confirmLabel={settle.confirm}
         busy={tools.busy}
         onConfirm={() => {
-          void run(tools, "settle", {}, "Task result marked as checked.");
+          void run(tools, "settle", {}, settle.done);
         }}
       />,
     );
@@ -302,16 +349,16 @@ function MainAction(
       <GatedConfirm
         key="resume"
         tools={tools}
-        action="resume a device"
+        action="resumeDevice"
         need="operator"
         variant={unknown ? "secondary" : "primary"}
-        label="Resume…"
-        question={`Resume ${device.name}?`}
-        consequence="Check that the area around it is clear. Kiji Pantry can send it new tasks after this."
-        confirmLabel="Resume"
+        label={resume.label}
+        question={resume.question(device.name)}
+        consequence={resume.consequence}
+        confirmLabel={resume.confirm}
         busy={tools.busy}
         onConfirm={() => {
-          void run(tools, "resume", {}, `${device.name} resumed.`);
+          void run(tools, "resume", {}, resume.done(device.name));
         }}
       />,
     );
@@ -323,39 +370,28 @@ function MainAction(
           unknown || device.work.state === "idle" ? "secondary" : "primary"
         }
         disabled={tools.busy}
-        onClick={tools.gate("request a pause", "operator", () => {
-          void run(
-            tools,
-            "pause",
-            {},
-            "Pause requested. New work on this device stopped.",
-          );
+        onClick={tools.gate("requestPause", "operator", () => {
+          void run(tools, "pause", {}, tools.words.drawer.pauseRequested);
         })}
       >
-        Request pause
+        {tools.words.drawer.pause}
       </Button>,
     );
   if (actions.length === 0) return null;
   return <div className="devices-actions">{actions}</div>;
 }
 
-function stationItems(): { value: string; label: string }[] {
-  return DEVICE_STATIONS.map((station) => ({
-    value: station.stationId,
-    label: station.label,
-  }));
-}
-
 function StationField(
   props: Readonly<{
-    value: string | null;
-    change: (stationId: string) => void;
+    value: DeviceStationId | null;
+    change: (stationId: DeviceStationId) => void;
   }>,
 ): React.ReactNode {
+  const { drawer } = useMessages(DEVICES_MESSAGES);
   const items = stationItems();
   return (
     <label className="devices-field">
-      Station
+      {drawer.station}
       <Select.Root
         items={items}
         value={props.value}
@@ -364,7 +400,7 @@ function StationField(
         }}
       >
         <Select.Trigger>
-          <Select.Value placeholder="Choose a station" />
+          <Select.Value placeholder={drawer.chooseStation} />
         </Select.Trigger>
         <Select.Popup>
           {items.map((station) => (
@@ -374,9 +410,7 @@ function StationField(
           ))}
         </Select.Popup>
       </Select.Root>
-      <span className="devices-field-hint">
-        The station decides which runs can use this device.
-      </span>
+      <span className="devices-field-hint">{drawer.stationHint}</span>
     </label>
   );
 }
@@ -384,9 +418,10 @@ function StationField(
 function NameField(
   props: Readonly<{ value: string; change: (name: string) => void }>,
 ): React.ReactNode {
+  const { drawer } = useMessages(DEVICES_MESSAGES);
   return (
     <label className="devices-field">
-      Name
+      {drawer.name}
       <input
         required
         maxLength={120}
@@ -402,8 +437,9 @@ function ConfirmDeviceForm(
   props: Readonly<{ tools: DeviceTools; device: KitchenDeviceView }>,
 ): React.ReactNode {
   const { tools, device } = props;
+  const { drawer } = tools.words;
   const [name, setName] = React.useState(device.name);
-  const [stationId, setStationId] = React.useState<string>(
+  const [stationId, setStationId] = React.useState<DeviceStationId>(
     DEVICE_STATIONS[0].stationId,
   );
   return (
@@ -411,25 +447,22 @@ function ConfirmDeviceForm(
       className="devices-panel"
       onSubmit={(event) => {
         event.preventDefault();
-        tools.gate("confirm a device", "admin", () => {
+        tools.gate("confirmDevice", "admin", () => {
           void run(
             tools,
             "confirm",
             { name: name.trim(), stationId },
-            `${name.trim()} is active.`,
+            drawer.active(name.trim()),
           );
         })();
       }}
     >
-      <p>
-        Check the serial number on the machine before you confirm it.
-        {device.serial === null ? "" : ` It should read ${device.serial}.`}
-      </p>
+      <p>{drawer.checkSerial(device.serial)}</p>
       <NameField value={name} change={setName} />
       <StationField value={stationId} change={setStationId} />
       <div className="devices-panel-actions">
         <Button variant="primary" type="submit" disabled={tools.busy}>
-          Confirm device
+          {drawer.confirmDevice}
         </Button>
       </div>
     </form>
@@ -440,6 +473,7 @@ function ConfirmDeviceForm(
 function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
   const { tools } = props;
   const { device } = tools;
+  const { drawer } = tools.words;
   const kitchen = device.kind === "kitchen_device";
   const station = stationOf(device);
   const [name, setName] = React.useState(device.name);
@@ -451,8 +485,8 @@ function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
     if (moved && !(await tools.send("move", { stationId }))) return;
     tools.changed(
       moved
-        ? `${name.trim()} is at ${stationLabel(stationId)} now.`
-        : "Name saved.",
+        ? drawer.movedTo(name.trim(), stationLabel(stationId))
+        : drawer.nameSaved,
     );
   };
   return (
@@ -460,15 +494,17 @@ function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
       className="devices-section"
       onSubmit={(event) => {
         event.preventDefault();
-        const action = moved
-          ? "move a device"
-          : `rename a ${kitchen ? "device" : "gateway"}`;
+        const action: RoleAction = moved
+          ? "moveDevice"
+          : kitchen
+            ? "renameDevice"
+            : "renameGateway";
         tools.gate(action, moved ? "admin" : "operator", () => {
           void save();
         })();
       }}
     >
-      {kitchen ? <h3>Name and station</h3> : null}
+      {kitchen ? <h3>{drawer.nameAndStation}</h3> : null}
       <NameField value={name} change={setName} />
       {kitchen ? (
         <StationField value={stationId} change={setStationId} />
@@ -479,7 +515,7 @@ function EditForm(props: Readonly<{ tools: DeviceTools }>): React.ReactNode {
           type="submit"
           disabled={tools.busy || !(renamed || moved)}
         >
-          Save
+          {tools.words.save}
         </Button>
       </div>
     </form>
@@ -491,32 +527,29 @@ function AccessSection(
   props: Readonly<{ tools: DeviceTools }>,
 ): React.ReactNode {
   const { tools } = props;
-  const { device } = tools;
+  const { device, words } = tools;
+  const { access, revoke: revoking, restrict } = words.drawer;
   const [reason, setReason] = React.useState<string | null>(null);
   const kitchen = device.kind === "kitchen_device" ? device : null;
   const revoke = (
     <GatedConfirm
       tools={tools}
-      action={kitchen === null ? "revoke a gateway" : "revoke a device"}
+      action={kitchen === null ? "revokeGateway" : "revokeDevice"}
       need="admin"
-      label="Revoke access…"
-      question={`Revoke ${device.name}?`}
-      consequence={
-        kitchen === null
-          ? "Its connection closes and Kiji Pantry refuses its credential within 5 seconds. Its devices lose access too."
-          : "Kiji Pantry sends it no more work. A task that runs now becomes result unknown."
-      }
-      confirmLabel="Revoke access"
+      label={revoking.label}
+      question={revoking.question(device.name)}
+      consequence={kitchen === null ? revoking.gateway : revoking.device}
+      confirmLabel={revoking.confirm}
       busy={tools.busy}
       onConfirm={() => {
-        void run(tools, "revoke", {}, `${device.name} has no access now.`);
+        void run(tools, "revoke", {}, revoking.done(device.name));
       }}
     />
   );
   if (reason !== null && kitchen !== null)
     return (
       <section className="devices-section">
-        <h3>Access</h3>
+        <h3>{access}</h3>
         <form
           className="devices-panel"
           onSubmit={(event) => {
@@ -525,18 +558,18 @@ function AccessSection(
               tools,
               "restrict",
               { reason: reason.trim() },
-              `${device.name} is restricted. Kiji Pantry sends it no new task.`,
+              restrict.done(device.name),
             ).then((saved) => {
               if (saved) setReason(null);
             });
           }}
         >
           <p>
-            <strong>Restrict {device.name}?</strong> Kiji Pantry sends it no new
-            task. A task that runs now continues.
+            <strong>{restrict.question(device.name)}</strong>{" "}
+            {restrict.consequence}
           </p>
           <label className="devices-field">
-            Reason
+            {restrict.reason}
             <input
               autoFocus
               required
@@ -547,10 +580,10 @@ function AccessSection(
           </label>
           <div className="devices-panel-actions">
             <Button variant="primary" type="submit" disabled={tools.busy}>
-              Restrict device
+              {restrict.confirm}
             </Button>
             <Button variant="secondary" onClick={() => setReason(null)}>
-              Cancel
+              {words.cancel}
             </Button>
           </div>
         </form>
@@ -558,27 +591,27 @@ function AccessSection(
     );
   return (
     <section className="devices-section">
-      <h3>Access</h3>
+      <h3>{access}</h3>
       <div className="devices-actions">
         {kitchen === null ? null : kitchen.enrollment === "restricted" ? (
           <Button
             variant="secondary"
             disabled={tools.busy}
-            onClick={tools.gate("lift a restriction", "admin", () => {
-              void run(tools, "lift", {}, "Restriction lifted.");
+            onClick={tools.gate("liftRestriction", "admin", () => {
+              void run(tools, "lift", {}, words.drawer.lifted);
             })}
           >
-            Lift restriction
+            {words.drawer.lift}
           </Button>
         ) : kitchen.enrollment === "active" ? (
           <Button
             variant="secondary"
             disabled={tools.busy}
-            onClick={tools.gate("restrict a device", "operator", () =>
+            onClick={tools.gate("restrictDevice", "operator", () =>
               setReason(""),
             )}
           >
-            Restrict…
+            {restrict.label}
           </Button>
         ) : null}
         {revoke}
@@ -593,10 +626,11 @@ function CameraSnapshots(
     organisationId: string;
     enabled: boolean;
     tools: DeviceTools;
-    askRole: (action: string, need: NeededRole) => void;
+    askRole: (action: RoleAction, need: NeededRole) => void;
   }>,
 ): React.ReactNode {
   const { deviceId, organisationId, enabled, tools, askRole } = props;
+  const { snapshots: text } = tools.words;
   const mayAsk = tools.allowed("operator");
   const [busy, setBusy] = React.useState(false);
   const [note, setNote] = React.useState("");
@@ -616,11 +650,11 @@ function CameraSnapshots(
     const saved = await writeSnapshotsEnabled(organisationId, next);
     setBusy(false);
     if (!saved) {
-      setNote("The change did not save. Try again.");
+      setNote(text.saveFailed);
       return;
     }
     setNote("");
-    tools.changed(next ? "Snapshots are on." : "Snapshots are off.");
+    tools.changed(next ? text.on : text.off);
   };
   const take = async (): Promise<void> => {
     setBusy(true);
@@ -628,15 +662,15 @@ function CameraSnapshots(
     const answer = await takeDeviceSnapshot(organisationId, deviceId);
     if (answer === "no_access") {
       setBusy(false);
-      askRole("see camera snapshots", "admin");
+      askRole("seeSnapshots", "admin");
       return;
     }
     if (answer === "failed") {
       setBusy(false);
-      setNote("The camera cannot send an image now. Check its gateway.");
+      setNote(text.cameraFailed);
       return;
     }
-    setNote("The camera will send the image in a few seconds.");
+    setNote(text.willSend);
     const count = read?.kind === "read" ? read.snapshots.length : 0;
     for (let attempt = 0; attempt < 8; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -653,17 +687,17 @@ function CameraSnapshots(
   if (!enabled)
     return (
       <section className="devices-section">
-        <h3>Snapshots</h3>
-        <p>Snapshots are off. This camera sends no image to Kiji.</p>
+        <h3>{text.title}</h3>
+        <p>{text.offLead}</p>
         <GatedConfirm
           tools={tools}
-          action="turn on snapshots"
+          action="turnOnSnapshots"
           need="admin"
           variant="secondary"
-          label="Turn on snapshots…"
-          question="Turn on snapshots for this workspace?"
-          consequence="An image of staff is personal data. Check your privacy duties and tell your staff first. A camera sends one still image on a fault or when a person asks. Kiji deletes each image after seven days and keeps no video."
-          confirmLabel="Turn on snapshots"
+          label={text.turnOnLabel}
+          question={text.turnOnQuestion}
+          consequence={text.turnOnConsequence}
+          confirmLabel={text.turnOn}
           busy={busy}
           onConfirm={() => setEnabled(true)}
         />
@@ -673,20 +707,17 @@ function CameraSnapshots(
   if (!mayAsk || read?.kind === "no_access")
     return (
       <section className="devices-section">
-        <h3>Snapshots</h3>
-        <Button
-          variant="link"
-          onClick={() => askRole("see camera snapshots", "admin")}
-        >
-          Ask for access to snapshots
+        <h3>{text.title}</h3>
+        <Button variant="link" onClick={() => askRole("seeSnapshots", "admin")}>
+          {text.askAccess}
         </Button>
       </section>
     );
   const snapshots = read?.kind === "read" ? read.snapshots : [];
   return (
     <section className="devices-section">
-      <h3>Snapshots</h3>
-      <p>Kiji deletes each image after seven days and keeps no video.</p>
+      <h3>{text.title}</h3>
+      <p>{text.retention}</p>
       <div className="devices-actions">
         <Button
           variant="secondary"
@@ -695,36 +726,34 @@ function CameraSnapshots(
             void take();
           }}
         >
-          Take a snapshot
+          {text.take}
         </Button>
         <Button
           variant="link"
           disabled={busy}
-          onClick={tools.gate("turn off snapshots", "admin", () => {
+          onClick={tools.gate("turnOffSnapshots", "admin", () => {
             void setEnabled(false);
           })}
         >
-          Turn off snapshots
+          {text.turnOff}
         </Button>
       </div>
       {status}
-      {read?.kind === "failed" ? (
-        <p role="alert">The snapshots could not be read.</p>
-      ) : null}
+      {read?.kind === "failed" ? <p role="alert">{text.readFailed}</p> : null}
       {snapshots.length === 0 ? null : (
         <ul className="devices-snapshots">
           {snapshots.map((snapshot) => (
             <li key={snapshot.snapshotId}>
               <img
                 src={snapshotImagePath(organisationId, snapshot.snapshotId)}
-                alt={`The camera at ${dateTime(snapshot.takenAt)}`}
+                alt={text.alt(dateTime(snapshot.takenAt))}
                 loading="lazy"
               />
               <span className="devices-time">{dateTime(snapshot.takenAt)}</span>
               <span>
                 {snapshot.reason === "fault"
-                  ? "A fault asked for this image."
-                  : "A person asked for this image."}
+                  ? text.faultAsked
+                  : text.personAsked}
               </span>
             </li>
           ))}
@@ -736,102 +765,153 @@ function CameraSnapshots(
 
 type Sample = DeviceActivity["samples"][number];
 
-/** The newest sample of each name. The samples come newest first. */
-function latestSamples(samples: readonly Sample[]): readonly Sample[] {
-  const seen = new Set<string>();
-  return samples.filter((sample) => {
-    if (seen.has(sample.name)) return false;
-    seen.add(sample.name);
-    return true;
+type Measure = Readonly<{
+  name: string;
+  unit: string;
+  latest: Sample;
+  /** In the order of time. */
+  points: readonly Sample[];
+}>;
+
+/** The samples of each name, as one line. The samples come newest first. */
+function measuresOf(samples: readonly Sample[]): readonly Measure[] {
+  const byName = new Map<string, Sample[]>();
+  for (const sample of samples)
+    byName.set(sample.name, [sample, ...(byName.get(sample.name) ?? [])]);
+  return [...byName].flatMap(([name, points]) => {
+    const latest = points[points.length - 1];
+    return latest === undefined
+      ? []
+      : [{ name, unit: latest.unit, latest, points }];
   });
 }
 
-function ActivityList(
-  props: Readonly<{
-    organisationId: string;
-    subjectId: string;
-    refreshKey: string;
-  }>,
-): React.ReactNode {
-  const { organisationId, subjectId, refreshKey } = props;
+type ActivityRead =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "failed" }>
+  | Readonly<{ kind: "ready"; value: DeviceActivity }>;
+
+/** The activity of a device that the person may read; `null` reads nothing. */
+function useActivity(
+  organisationId: string,
+  device: DeviceView | null,
+): ActivityRead {
+  const subjectId = device?.deviceId ?? null;
   const readActivity = React.useCallback(
     (signal: AbortSignal) =>
-      readDeviceActivity(organisationId, subjectId, signal),
+      subjectId === null
+        ? Promise.resolve(null)
+        : readDeviceActivity(organisationId, subjectId, signal),
     [organisationId, subjectId],
   );
   // The activity can change when the device does, so it reads again then.
-  const { read } = useLatestRead(readActivity, { reloadOn: refreshKey });
+  const { read } = useLatestRead(readActivity, {
+    reloadOn: JSON.stringify(device),
+  });
   if (read.kind === "failed" || (read.kind === "ready" && read.stale))
-    return (
-      <section className="devices-section">
-        <h3>Activity</h3>
-        <p>Activity could not be read.</p>
-      </section>
-    );
-  if (read.kind === "loading") return null;
-  const activity = read.value;
-  const samples = latestSamples(activity.samples);
-  return (
-    <>
-      {samples.length === 0 ? null : (
-        <section className="devices-section">
-          <h3>Latest readings</h3>
-          <ul>
-            {samples.map((sample) => (
-              <li key={sample.name}>
-                <span className="devices-time">{dateTime(sample.at)}</span>
-                <span>
-                  {titled(sample.name)}: {sample.value}
-                  {sample.unit === "%" ? "%" : ` ${sample.unit}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="devices-section">
-        <h3>Activity</h3>
-        {activity.events.length === 0 ? (
-          <p>Nothing is recorded yet.</p>
-        ) : (
-          <ul>
-            {activity.events.map((event) => (
-              <li key={event.eventId}>
-                <span className="devices-time">
-                  {dateTime(event.createdAt)}
-                </span>
-                <span>{event.text}</span>
-              </li>
-            ))}
-          </ul>
+    return { kind: "failed" };
+  return read.kind === "ready" && read.value !== null
+    ? { kind: "ready", value: read.value }
+    : { kind: "loading" };
+}
+
+/** Each measure of the device as a chart, with the device's faults on it. */
+function Readings(
+  props: Readonly<{ activity: DeviceActivity }>,
+): React.ReactNode {
+  const { activity } = props;
+  const { history } = useMessages(DEVICES_MESSAGES);
+  // The events come newest first, and a chart names its newest mark.
+  const faults = activity.events
+    .filter((event) => event.kind === "health_fault")
+    .map((event) => ({
+      at: event.createdAt,
+      label: history.faultAt(clockTime(event.createdAt)),
+    }))
+    .reverse();
+  return measuresOf(activity.samples).map((measure) => (
+    <section key={measure.name} className="devices-section">
+      <h3>{sampleName(measure.name)}</h3>
+      <p>
+        {history.readingAt(
+          readingText(measure.latest.value, measure.unit),
+          clockTime(measure.latest.at),
         )}
-      </section>
-    </>
+      </p>
+      <TrendChart
+        height={150}
+        points={measure.points}
+        marks={faults}
+        formatValue={(value) => readingText(value, measure.unit)}
+        formatTime={clockTime}
+        label={history.chartLabel(
+          sampleName(measure.name),
+          clockTime(measure.points[0]?.at ?? measure.latest.at),
+          clockTime(measure.latest.at),
+        )}
+      />
+    </section>
+  ));
+}
+
+function ActivityList(
+  props: Readonly<{ activity: ActivityRead }>,
+): React.ReactNode {
+  const { activity } = props;
+  const words = useMessages(DEVICES_MESSAGES);
+  if (activity.kind === "loading") return null;
+  return (
+    <section className="devices-section">
+      <h3>{words.drawer.activity}</h3>
+      {activity.kind === "failed" ? (
+        <p>{words.activity.readFailed}</p>
+      ) : activity.value.events.length === 0 ? (
+        <p>{words.activity.nothing}</p>
+      ) : (
+        <ul>
+          {activity.value.events.map((event) => (
+            <li key={event.eventId}>
+              <span className="devices-time">{dateTime(event.createdAt)}</span>
+              <span>{event.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
 function ManageLink(
-  props: Readonly<{ device: DeviceView; pagePaths: DevicePagePaths }>,
+  props: Readonly<{
+    device: DeviceView;
+    pagePaths: DevicePagePaths;
+    words: DevicesWords;
+    language: Language;
+  }>,
 ): React.ReactNode {
-  const { device, pagePaths } = props;
+  const { device, pagePaths, language } = props;
+  const { manage } = props.words;
   switch (device.kind) {
     case "menu_screen":
       return (
         <Link className="devices-manage" to={pagePaths.menus}>
-          Manage in Menus
+          {manage.manageIn(workspacePageText("menus", language).title)}
         </Link>
       );
     case "payment_terminal":
       return (
         <Link className="devices-manage" to={pagePaths.terminals}>
-          Manage in Counters &amp; payments
+          {manage.manageIn(workspacePageText("terminals", language).title)}
         </Link>
       );
     case "shop_mac":
       return (
         <p className="devices-manage-note">
-          Admins manage this Mac in the voice control menu of{" "}
-          <Link to={pagePaths.chat}>Chat</Link>.
+          {manage.macBefore}
+          <Link to={pagePaths.chat}>
+            {workspacePageText("chat", language).title}
+          </Link>
+          {manage.macAfter}
         </p>
       );
     default:
@@ -839,39 +919,43 @@ function ManageLink(
   }
 }
 
-function deviceFacts(
-  device: DeviceView,
-): readonly Readonly<{ term: string; value: string }>[] {
-  const heard = { term: "Last heard", value: lastHeard(device) };
+type Fact = Readonly<{ term: string; value: string }>;
+
+function deviceFacts(device: DeviceView, words: DevicesWords): readonly Fact[] {
+  const { facts, notReported } = words;
+  const heard = { term: facts.lastHeard, value: lastHeard(device) };
   switch (device.kind) {
     case "menu_screen":
-      return [heard, { term: "Paired", value: dateTime(device.pairedAt) }];
+      return [heard, { term: facts.paired, value: dateTime(device.pairedAt) }];
     case "shop_mac":
       return [
         heard,
         {
-          term: "Enrollment",
-          value: device.enrollment === "pending" ? "Pending" : "Enrolled",
+          term: facts.enrollment,
+          value:
+            device.enrollment === "pending"
+              ? formatLifecycle("pending")
+              : facts.enrolled,
         },
         {
-          term: "Service version",
-          value: device.serviceVersion ?? "Not reported",
+          term: facts.serviceVersion,
+          value: device.serviceVersion ?? notReported,
         },
-        { term: "Speech model", value: modelLabel(device.modelState) },
+        { term: facts.speechModel, value: modelLabel(device.modelState) },
         {
-          term: "Speech engine",
+          term: facts.speechEngine,
           value:
             device.engine === null
-              ? "Not reported"
+              ? notReported
               : VOICE_ENGINES[device.engine].label,
         },
         ...(device.network === null
           ? []
           : [
-              { term: "Hostname", value: device.network.hostname },
+              { term: facts.hostname, value: device.network.hostname },
               {
-                term: "Private address",
-                value: device.network.privateAddress ?? "Not reported",
+                term: facts.privateAddress,
+                value: device.network.privateAddress ?? notReported,
               },
             ]),
       ];
@@ -879,26 +963,26 @@ function deviceFacts(
       return [
         heard,
         {
-          term: "Square connection",
+          term: facts.squareConnection,
           value: credentialLabel(device.credentialHealth),
         },
         {
-          term: "Device",
-          value: device.simulated ? "Simulated" : "Square Terminal",
+          term: facts.device,
+          value: device.simulated ? facts.simulated : "Square Terminal",
         },
       ];
     case "gateway":
       return [
         heard,
-        { term: "Enrollment", value: titled(device.enrollment) },
-        { term: "Location", value: device.locationId },
+        { term: facts.enrollment, value: enrollmentLabel(device.enrollment) },
+        { term: words.location, value: device.locationId },
         {
-          term: "Version",
-          value: device.serviceVersion ?? "Not reported",
+          term: facts.version,
+          value: device.serviceVersion ?? notReported,
         },
       ];
     case "kitchen_device":
-      return kitchenFacts(device, heard);
+      return kitchenFacts(device, heard, words);
     default:
       return assertNever(device, "Unexpected device");
   }
@@ -906,43 +990,53 @@ function deviceFacts(
 
 function kitchenFacts(
   device: KitchenDeviceView,
-  heard: Readonly<{ term: string; value: string }>,
-): readonly Readonly<{ term: string; value: string }>[] {
+  heard: Fact,
+  words: DevicesWords,
+): readonly Fact[] {
+  const { facts } = words;
   return [
-    { term: "Enrollment", value: titled(device.enrollment) },
-    { term: "Connection", value: titled(device.connection.state) },
+    { term: facts.enrollment, value: enrollmentLabel(device.enrollment) },
     {
-      term: "Health",
+      term: facts.connection,
+      value: words.connection[device.connection.state],
+    },
+    {
+      term: facts.health,
       value:
         device.health === "not_reported"
-          ? "Not reported"
-          : titled(device.health),
+          ? words.notReported
+          : words.health[device.health],
     },
     heard,
-    { term: "Model", value: device.model },
-    { term: "Gateway", value: device.gatewayName },
+    { term: facts.model, value: device.model },
+    { term: kindLabel("gateway"), value: device.gatewayName },
     ...(device.serial === null
       ? []
-      : [{ term: "Serial", value: device.serial }]),
+      : [{ term: facts.serial, value: device.serial }]),
     ...(device.firmwareVersion === null
       ? []
-      : [{ term: "Firmware", value: device.firmwareVersion }]),
+      : [{ term: facts.firmware, value: device.firmwareVersion }]),
     ...(device.capabilities.length === 0
       ? []
       : [
           {
-            term: "Capabilities",
-            value: `${device.capabilities.map((capability) => capability.label).join(", ")} (revision ${device.revision})`,
+            term: facts.capabilities,
+            value: facts.capabilityList(
+              device.capabilities
+                .map((capability) => capability.label)
+                .join(", "),
+              device.revision,
+            ),
           },
         ]),
     ...(device.faultText === null
       ? []
-      : [{ term: "The device said", value: `"${device.faultText}"` }]),
+      : [{ term: facts.deviceSaid, value: facts.quoted(device.faultText) }]),
   ];
 }
 
-function titled(value: string): string {
-  if (value === "ok") return "OK";
+/** A reading's name from the device, such as `oven_temp`, as a label. */
+function sampleName(value: string): string {
   const spaced = value.replaceAll("_", " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

@@ -1,6 +1,12 @@
 import {
-  DEFAULT_APPEARANCE,
-  DEFAULT_CHAT_PREFERENCES,
+  applyPreferenceEdit,
+  defaultPreferenceDocument,
+  isPreferenceArea,
+  isUserId,
+  parsePreferenceEdit,
+  type PreferenceArea,
+  type UserId,
+  type UserPreferenceDocument,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -13,20 +19,27 @@ import {
   type DemoRequest,
 } from "./answers";
 import { accessArea } from "./access";
+import { activityArea } from "./activity";
 import { agentsArea } from "./agents";
 import { chatArea, chatStream } from "./chat";
 import { cafeArea } from "./cafe";
 import { commerceArea } from "./commerce";
 import { devicesArea } from "./devices";
+import { evalsArea } from "./evals";
 import { inboxArea } from "./inbox";
 import { kitchenArea } from "./kitchen";
-import { demoRoom, menusArea } from "./menus";
+import { bakePlanArea } from "./bake-plan";
+import { sellOutsArea } from "./sell-outs";
+import { demoRoom, menusArea, participant } from "./menus";
+import { storedDocument, storeDocument } from "./preferences";
 import { installRooms } from "./rooms";
 import { settingsArea } from "./settings";
 import { DEMO_PERSON, DemoShop } from "./shop";
 import { stockArea } from "./stock";
 import { stockDialogsArea } from "./stock-dialogs";
 import { vaultArea } from "./vault";
+import { workflowRoom, workflowsArea } from "./workflows";
+import { rosterArea, shopHoursArea } from "./shop-hours";
 import { ORGANISATION_ID, session, workspaceArea } from "./workspace";
 
 /*
@@ -39,11 +52,19 @@ const AREAS: readonly DemoArea[] = [
   commerceArea,
   stockArea,
   stockDialogsArea,
+  workflowsArea,
+  // Before the Kitchen and Café areas, which refuse the other paths they own.
+  sellOutsArea,
+  bakePlanArea,
   kitchenArea,
   cafeArea,
+  shopHoursArea,
+  rosterArea,
   menusArea,
   devicesArea,
   agentsArea,
+  activityArea,
+  evalsArea,
   inboxArea,
   settingsArea,
   accessArea,
@@ -62,30 +83,60 @@ declare global {
   }
 }
 
-const preferences = new Map<string, unknown>();
-const PREFERENCES: Readonly<Record<string, unknown>> = {
-  appearance: DEFAULT_APPEARANCE,
-  chat: DEFAULT_CHAT_PREFERENCES,
-  kitchen: {
-    appearance: { kind: "inherit" },
-    scene: { labels: "auto", minimap: false },
-  },
-};
+/*
+ * The preferences of the demo person. They apply each edit as Pantry does,
+ * and the tab's storage keeps them (`preferences.ts`). The shop starts again
+ * on each load, in the language of the person (`language.ts`).
+ */
+function demoUserId(): UserId {
+  const userId: unknown = DEMO_PERSON.userId;
+  if (!isUserId(userId)) throw new Error("The demo person needs a user ID.");
+  return userId;
+}
+
+function storedPreference(area: PreferenceArea): UserPreferenceDocument {
+  return (
+    storedDocument(area) ??
+    defaultPreferenceDocument(demoUserId(), area, Date.now())
+  );
+}
+
+function languageOf(document: UserPreferenceDocument): string | null {
+  return document.area === "language" ? document.values.language : null;
+}
+
+/**
+ * The time from the save answer to the new start of the tab. The Portal
+ * keeps the answer first, so the new start shows the new language at once.
+ */
+const RESTART_AFTER_MS = 300;
 
 function preference(area: string, method: string, body: unknown): DemoAnswer {
-  if (method !== "GET" && isRecord(body) && "values" in body)
-    preferences.set(area, body.values);
-  return {
-    status: 200,
-    body: {
-      userId: DEMO_PERSON.userId,
-      area,
-      schemaVersion: 1,
-      revision: 1,
-      updatedAt: Date.now(),
-      values: preferences.get(area) ?? PREFERENCES[area] ?? {},
-    },
+  if (!isPreferenceArea(area))
+    return {
+      status: 404,
+      body: { ok: false, error: "preferences_area_unknown" },
+    };
+  const current = storedPreference(area);
+  // Pantry answers with the bare document, as `controlJson` sends it.
+  if (method === "GET") return { status: 200, body: current };
+  const edit = isRecord(body) ? parsePreferenceEdit(area, body.command) : null;
+  if (edit === null)
+    return {
+      status: 422,
+      body: { ok: false, error: "preferences_request_invalid" },
+    };
+  const document = {
+    ...applyPreferenceEdit(current, edit),
+    revision: current.revision + 1,
+    updatedAt: Date.now(),
   };
+  storeDocument(document);
+  // The shop's records have one language, so a new language starts the shop
+  // again: the tab loads again after the Portal has the answer.
+  if (languageOf(document) !== languageOf(current))
+    setTimeout(() => window.location.reload(), RESTART_AFTER_MS);
+  return { status: 200, body: { kind: "saved", document } };
 }
 
 function answer(
@@ -161,5 +212,5 @@ export function installDemoBackend(): void {
     init?.signal?.throwIfAborted();
     return Response.json(body, { status });
   };
-  installRooms(demoRoom);
+  installRooms((path) => workflowRoom(path, participant) ?? demoRoom(path));
 }

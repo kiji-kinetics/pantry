@@ -3,14 +3,11 @@ import type { LogisticsView } from "../../logistics-view.ts";
 import type { ProductionReport } from "../../production-view.ts";
 import type { ResourceHistoryView } from "../../resource-history-view.ts";
 import type { CompiledScenario } from "../../scenario.ts";
-import {
-  clock,
-  getActiveVitrineRushPreset,
-  metrics as scheduleBatchMetrics,
-  vitrineStockAt,
-  type Run,
-  type VitrineRushPresetId,
-} from "./schedule.ts";
+import { clock, metrics as scheduleBatchMetrics } from "./schedule-queries.ts";
+import { vitrineStockAt } from "./vitrine-stock.ts";
+import { type Run } from "./schedule-types.ts";
+import { type VitrineDemand } from "./vitrine-demand.ts";
+import { type VitrineRushPresetId } from "./vitrine-types.ts";
 import { measureShift, type ShiftMetrics } from "./shift-metrics.ts";
 import { SIX_HOUR_SHIFT_SECONDS } from "./shift-preset.ts";
 import { buildShiftTaskTrace, type ShiftTrace } from "./shift-trace.ts";
@@ -58,10 +55,10 @@ function orderStockoutWaitSeconds(
 
 export function summarizeVitrineShiftService(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): VitrineShiftServiceMetrics {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
   const runMetrics = scheduleBatchMetrics(run);
   const delayedOrders = stock.orders.filter(
     (ord) =>
@@ -96,8 +93,9 @@ export function summarizeVitrineShiftService(
     fulfillmentRatePercent:
       stock.orders.length === 0
         ? 100
-        : Math.round((1000 * stock.fulfilledOrders.length) / stock.orders.length) /
-          10,
+        : Math.round(
+            (1000 * stock.fulfilledOrders.length) / stock.orders.length,
+          ) / 10,
     stockoutOrderCount: delayedOrders.length,
     meanStockoutWaitSeconds:
       delayedOrders.length === 0
@@ -117,11 +115,11 @@ export function summarizeVitrineShiftService(
 
 export function exportVitrineShiftServiceJson(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): string {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
-  const summary = summarizeVitrineShiftService(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
+  const summary = summarizeVitrineShiftService(run, timeSeconds, demand);
   return `${JSON.stringify(
     {
       schemaVersion: 1,
@@ -154,11 +152,11 @@ export function exportVitrineShiftServiceJson(
 
 export function exportVitrineShiftServiceCsv(
   run: Run,
-  timeSeconds: number = run.end,
-  preset: VitrineRushPresetId = getActiveVitrineRushPreset(),
+  timeSeconds: number,
+  demand: VitrineDemand,
 ): string {
-  const stock = vitrineStockAt(run, timeSeconds, preset);
-  const summary = summarizeVitrineShiftService(run, timeSeconds, preset);
+  const stock = vitrineStockAt(run, timeSeconds, demand);
+  const summary = summarizeVitrineShiftService(run, timeSeconds, demand);
   const header = [
     "# rush_preset",
     "evaluated_at_clock",

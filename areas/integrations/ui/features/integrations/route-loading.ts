@@ -9,6 +9,12 @@ import type {
   WorkspaceSettingsRouteData,
   WorkspaceSettingsRouteProps,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  integrationsRouteMessages,
+  settingsMessages,
+} from "./settings-messages";
 
 export async function loadIntegrationsRoute(
   props: IntegrationsRouteProps,
@@ -29,7 +35,7 @@ export async function loadIntegrationsRoute(
       applyIntegrationsRouteRefreshFailure.bind(
         null,
         error,
-        "Your role cannot access connected systems.",
+        integrationsRouteMessages().connectedSystemsForbidden,
       ),
     );
   }
@@ -55,7 +61,9 @@ export function integrationsRouteRefreshFailure<T>(
     freshness: {
       kind: "delayed",
       observedAt: new Date().toISOString(),
-      explanation: `Connected systems could not be refreshed. ${failure.problem}`,
+      explanation: integrationsRouteMessages().connectedSystemsNotRefreshed(
+        failure.problem,
+      ),
     },
     updating: false,
   };
@@ -104,7 +112,7 @@ export async function loadWorkspaceSettingsRoute(
     setContent(
       settingsRouteFailureContent(
         error,
-        "Your role cannot access workspace settings.",
+        settingsMessages().workspaceSettingsForbidden,
       ),
     );
   }
@@ -151,15 +159,13 @@ export function settingsRouteFailureContent<T>(
   if (error instanceof ControlApiError && error.kind === "forbidden") {
     return { kind: "unauthorized", reason: unauthorizedMessage };
   }
+  const messages = settingsMessages();
   return {
     kind: "failed",
-    problem: settingsRouteProblem(error),
-    recovery: { label: "Try again" },
+    problem:
+      error instanceof ControlApiError
+        ? error.message
+        : messages.settingsNotLoaded,
+    recovery: { label: COMMON_MESSAGES[portalLanguage()].tryAgain },
   };
-}
-
-function settingsRouteProblem(error: unknown): string {
-  return error instanceof ControlApiError
-    ? error.message
-    : "Settings could not be loaded. Try again.";
 }

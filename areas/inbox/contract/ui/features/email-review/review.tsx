@@ -1,6 +1,7 @@
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
-import { EMAIL_REPLY_DECISION, SELF_TEST_SEND_LABEL } from "./decision-labels";
+import { EMAIL_REPLY_DECISION_TEXT } from "./decision-labels";
 import React from "react";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { Notice, StatusChip, formatRelativeTime } from "@kiji-kinetics/ui/page-components";
 import { formatAbsoluteTime } from "@kiji-kinetics/ui/formatting";
 import type { EmailReplyMemory } from "@kiji-kinetics/control-api/portal/agent-mailbox";
@@ -10,6 +11,134 @@ import type { EmailReviewActions } from "./api";
 import type { EmailReviewQueue } from "@kiji-kinetics/control-api/portal/email-review";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
+
+const REVIEW_TEXT = defineMessages({
+  en: {
+    title: "Review email",
+    intro:
+      "Check the exact recipients, subject, and message before Gmail sends it.",
+    updating: "Updating the email review…",
+    replyDraft: "Reply draft",
+    noSubject: "No subject",
+    from: (sender: string) => `From ${sender} · `,
+    updated: (when: string) => `Updated ${when}`,
+    reviewReply: "Review reply",
+    notConfirmed:
+      "Gmail did not confirm this send. Kiji Pantry will not retry it. Check the exact message in Gmail before reconciling.",
+    checkSendState: "Check send state in Gmail",
+    fetchingDraft: "Fetching the current draft from Gmail…",
+    close: "Close",
+    draftGone: "The Gmail draft is gone, so there is nothing to approve.",
+    unsupported:
+      "The Gmail draft gained an attachment or rich content, which cancelled this proposal.",
+    changed:
+      "A recipient, subject, or thread changed in Gmail, which cancelled this proposal.",
+    expired: "This proposal expired before approval.",
+    replyPreview: "Reply preview",
+    to: "To",
+    subject: "Subject",
+    thread: "Thread",
+    version: "Version",
+    bodyChangedMark: " (body changed since the saved version)",
+    expires: "Expires",
+    bodyChanged:
+      "The draft body changed after the saved version. Approval sends the exact text shown here.",
+    changeCancels:
+      "Changing a recipient, subject, or thread in Gmail cancels this proposal.",
+    openInGmail: "Open in Gmail",
+    target: "Target",
+    status: "Status",
+    indeterminate: "Gmail acceptance indeterminate",
+    awaiting: "Awaiting approval",
+    operationalNotConfirmed: (messageId: string) =>
+      `Gmail did not confirm this send. Kiji Pantry will not retry it. Check Sent Mail for Message-ID ${messageId}.`,
+    unavailableId: "(unavailable)",
+    foundInSent: "Found in Sent Mail",
+    notInSent: "Not in Sent Mail",
+    reviewMessage: "Review message",
+    selfTest: "Self-test · ownership confirmation required",
+    customer: (customer: string, contact: string) =>
+      `Customer ${customer} · contact ${contact}`,
+    supplier: (supplier: string, contact: string) =>
+      `Supplier ${supplier} · contact ${contact}`,
+    fetchingProposal: "Fetching the current proposal…",
+    proposalMissing: "This proposal is no longer available.",
+    targetChanged: "The contact changed or is no longer permitted.",
+    contentUnavailable: "The proposal content is no longer available.",
+    fromLabel: "From",
+    message: "Message",
+    saveChanges: "Save changes",
+    actionFailed: "The email review action could not be completed. Try again.",
+    memoryUsed: "Memory used for this draft",
+    memoryNote:
+      "The agent was shown these accepted memories when it wrote the draft. Review them on the Brain page.",
+  },
+  ja: {
+    title: "メールを確認",
+    intro:
+      "Gmail が送信する前に、宛先、件名、メッセージを正確に確認してください。",
+    updating: "メールの確認を更新中…",
+    replyDraft: "返信の下書き",
+    noSubject: "（件名なし）",
+    from: (sender) => `${sender} から · `,
+    updated: (when) => `更新: ${when}`,
+    reviewReply: "返信を確認",
+    notConfirmed:
+      "Gmail はこの送信を確認できませんでした。Kiji Pantry は再送しません。照合する前に、Gmail で該当のメッセージを確認してください。",
+    checkSendState: "Gmail で送信状態を確認",
+    fetchingDraft: "Gmail から最新の下書きを取得中…",
+    close: "閉じる",
+    draftGone: "Gmail の下書きがないため、承認するものはありません。",
+    unsupported:
+      "Gmail の下書きに添付ファイルか装飾された内容が加わったため、この提案は取り消されました。",
+    changed:
+      "Gmail で宛先、件名、スレッドのいずれかが変わったため、この提案は取り消されました。",
+    expired: "この提案は、承認の前に期限が切れました。",
+    replyPreview: "返信のプレビュー",
+    to: "宛先",
+    subject: "件名",
+    thread: "スレッド",
+    version: "バージョン",
+    bodyChangedMark: "（保存した版から本文が変更されています）",
+    expires: "期限",
+    bodyChanged:
+      "保存した版の後に、下書きの本文が変わりました。承認すると、ここに表示されたテキストをそのまま送信します。",
+    changeCancels:
+      "Gmail で宛先、件名、スレッドを変えると、この提案は取り消されます。",
+    openInGmail: "Gmail で開く",
+    target: "対象",
+    status: "状態",
+    indeterminate: "Gmail の受け付けを確認できません",
+    awaiting: "承認待ち",
+    operationalNotConfirmed: (messageId) =>
+      `Gmail はこの送信を確認できませんでした。Kiji Pantry は再送しません。送信済みメールで Message-ID ${messageId} を確認してください。`,
+    unavailableId: "（不明）",
+    foundInSent: "送信済みメールにあった",
+    notInSent: "送信済みメールになかった",
+    reviewMessage: "メッセージを確認",
+    selfTest: "テスト送信 · アドレスの所有確認が必要",
+    customer: (customer, contact) => `お客様 ${customer} · 連絡先 ${contact}`,
+    supplier: (supplier, contact) => `仕入れ先 ${supplier} · 連絡先 ${contact}`,
+    fetchingProposal: "最新の提案を取得中…",
+    proposalMissing: "この提案は、もう使えません。",
+    targetChanged: "連絡先が変わったか、もう許可されていません。",
+    contentUnavailable: "この提案の内容は、もう使えません。",
+    fromLabel: "差出人",
+    message: "メッセージ",
+    saveChanges: "変更を保存",
+    actionFailed:
+      "メールの確認の操作を完了できませんでした。もう一度お試しください。",
+    memoryUsed: "この下書きに使ったメモリー",
+    memoryNote:
+      "エージェントは下書きを書くとき、これらの承認済みのメモリーを参照しました。Brain のページで確認してください。",
+  },
+});
+
+type ReviewText = (typeof REVIEW_TEXT)["en"];
+
+function reviewText(props: EmailReviewSurfaceProps): ReviewText {
+  return REVIEW_TEXT[props.language];
+}
 
 export type EmailReviewMutation =
   | Readonly<{
@@ -31,6 +160,8 @@ type EmailReviewSurfaceProps = Readonly<{
   isBusy?: (mutation: EmailReviewMutation) => boolean;
   feedback?: (mutation: EmailReviewMutation) => string | null;
   onChanged?: () => Promise<void>;
+  /** The caller passes `useLanguage()`: a contract reads no Portal state. */
+  language: Language;
 }>;
 
 type PreviewState =
@@ -81,6 +212,7 @@ export function EmailReviewSurface(
   const operational = props.queue.operational.filter(isVisibleOperational);
   // Nothing waits: the surface takes no room. Inbox keeps the closed replies.
   if (replies.length === 0 && operational.length === 0) return null;
+  const text = reviewText(props);
   return (
     <section
       className={
@@ -92,16 +224,13 @@ export function EmailReviewSurface(
     >
       <div className="setup-heading">
         <div>
-          <h3 id={`email-review-${props.context}-title`}>Review email</h3>
-          <p>
-            Check the exact recipients, subject, and message before Gmail sends
-            it.
-          </p>
+          <h3 id={`email-review-${props.context}-title`}>{text.title}</h3>
+          <p>{text.intro}</p>
         </div>
       </div>
       {localMutation.kind === "running" ? (
         <p className="notice-text" role="status">
-          Updating the email review…
+          {text.updating}
         </p>
       ) : null}
       {replies.map(
@@ -176,6 +305,7 @@ function renderReply(
 ): React.ReactNode {
   const open =
     preview.kind !== "idle" && preview.proposalId === reply.proposalId;
+  const text = reviewText(props);
   const resolveMutation: EmailReviewMutation = {
     kind: "reply",
     proposalId: reply.proposalId,
@@ -192,17 +322,22 @@ function renderReply(
         <div>
           <h4>
             {reply.headline === null
-              ? "Reply draft"
-              : reply.headline.subject || "No subject"}
+              ? text.replyDraft
+              : reply.headline.subject || text.noSubject}
           </h4>
           <p>
             {reply.headline === null
               ? null
-              : `From ${reply.headline.senderName} · `}
-            Updated {formatRelativeTime(reply.updatedAt)}
+              : text.from(reply.headline.senderName)}
+            {text.updated(formatRelativeTime(reply.updatedAt))}
           </p>
         </div>
-        <StatusChip status={emailReplyLifecycleStatus(reply.lifecycleKind)} />
+        <StatusChip
+          status={emailReplyLifecycleStatus(
+            reply.lifecycleKind,
+            props.language,
+          )}
+        />
       </div>
       {open
         ? renderReplyPreview(
@@ -220,19 +355,16 @@ function renderReply(
             type="button"
             data-proposal-id={reply.proposalId}
             data-email-review-open
-            onClick={openReplyPreview.bind(null, props.actions, setPreview)}
+            onClick={openReplyPreview.bind(null, props, setPreview)}
             disabled={localMutation.kind === "running"}
           >
-            Review reply
+            {text.reviewReply}
           </button>
         </div>
       ) : null}
       {reply.lifecycleKind === "send_indeterminate" && props.canManage ? (
         <div className="connection-actions">
-          <p className="notice-text">
-            Gmail did not confirm this send. Kiji Pantry will not retry it.
-            Check the exact message in Gmail before reconciling.
-          </p>
+          <p className="notice-text">{text.notConfirmed}</p>
           <button
             type="button"
             onClick={resolveReply.bind(
@@ -245,7 +377,7 @@ function renderReply(
             )}
             disabled={reviewMutationBusy(props, localMutation, resolveMutation)}
           >
-            Check send state in Gmail
+            {text.checkSendState}
           </button>
         </div>
       ) : null}
@@ -255,31 +387,31 @@ function renderReply(
 }
 
 async function openReplyPreview(
-  actions: EmailReviewActions,
+  props: EmailReviewSurfaceProps,
   setPreview: React.Dispatch<React.SetStateAction<PreviewState>>,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
   const proposalId = event.currentTarget.dataset.proposalId;
   if (proposalId === undefined) return;
-  await loadReplyPreview(actions, setPreview, proposalId);
+  await loadReplyPreview(props, setPreview, proposalId);
 }
 
 async function loadReplyPreview(
-  actions: EmailReviewActions,
+  props: EmailReviewSurfaceProps,
   setPreview: React.Dispatch<React.SetStateAction<PreviewState>>,
   proposalId: string,
 ): Promise<void> {
   setPreview({ kind: "loading", proposalId, proposalKind: "reply" });
   let loaded: PreviewState;
   try {
-    const result = await actions.loadEmailReply(proposalId);
+    const result = await props.actions.loadEmailReply(proposalId);
     loaded = { kind: "reply", proposalId, result };
   } catch (error) {
     loaded = {
       kind: "failed",
       proposalId,
       proposalKind: "reply",
-      message: reviewProblem(error),
+      message: reviewProblem(props, error),
     };
   }
   setPreview(settleReplyLoad.bind(null, loaded, proposalId));
@@ -304,21 +436,12 @@ function renderReplyPreview(
   setLocalMutation: React.Dispatch<React.SetStateAction<LocalMutationState>>,
   reply: EmailReplyQueueItem,
 ): React.ReactNode {
+  const text = reviewText(props);
   if (preview.kind === "loading" && preview.proposalKind === "reply") {
-    return <p role="status">Fetching the current draft from Gmail…</p>;
+    return <p role="status">{text.fetchingDraft}</p>;
   }
-  if (preview.kind === "failed" && preview.proposalKind === "reply") {
-    return (
-      <div className="email-reply-preview">
-        <p className="error-text" role="alert">
-          {preview.message}
-        </p>
-        <button type="button" onClick={closePreview.bind(null, setPreview)}>
-          Close
-        </button>
-      </div>
-    );
-  }
+  if (preview.kind === "failed" && preview.proposalKind === "reply")
+    return renderPreviewNotice(text, preview.message, setPreview, true);
   if (preview.kind !== "reply") return null;
   return renderLoadedReply(
     props,
@@ -338,24 +461,20 @@ function renderLoadedReply(
   setLocalMutation: React.Dispatch<React.SetStateAction<LocalMutationState>>,
   reply: EmailReplyQueueItem,
 ): React.ReactNode {
+  const text = reviewText(props);
   switch (result.kind) {
     case "proposal_missing":
-      return renderUnavailablePreview(
-        "The Gmail draft is gone, so there is nothing to approve.",
-        setPreview,
-      );
+      return renderPreviewNotice(text, text.draftGone, setPreview);
     case "invalidated":
-      return renderUnavailablePreview(
+      return renderPreviewNotice(
+        text,
         result.reason === "unsupported_content"
-          ? "The Gmail draft gained an attachment or rich content, which cancelled this proposal."
-          : "A recipient, subject, or thread changed in Gmail, which cancelled this proposal.",
+          ? text.unsupported
+          : text.changed,
         setPreview,
       );
     case "expired":
-      return renderUnavailablePreview(
-        "This proposal expired before approval.",
-        setPreview,
-      );
+      return renderPreviewNotice(text, text.expired, setPreview);
     case "current": {
       const approveMutation: EmailReviewMutation = {
         kind: "reply",
@@ -370,57 +489,52 @@ function renderLoadedReply(
       const busy =
         reviewMutationBusy(props, localMutation, approveMutation) ||
         reviewMutationBusy(props, localMutation, rejectMutation);
+      const decision = EMAIL_REPLY_DECISION_TEXT[props.language].decision;
       return (
         <div className="email-reply-preview">
           <h5 data-email-preview-heading tabIndex={-1}>
-            Reply preview
+            {text.replyPreview}
           </h5>
           <dl className="integration-account-details">
             <div>
-              <dt>To</dt>
+              <dt>{text.to}</dt>
               <dd>{result.proposal.to}</dd>
             </div>
             <div>
-              <dt>Subject</dt>
+              <dt>{text.subject}</dt>
               <dd>{result.proposal.subject}</dd>
             </div>
             <div>
-              <dt>Thread</dt>
+              <dt>{text.thread}</dt>
               <dd>{result.proposal.gmailThreadId}</dd>
             </div>
             <div>
-              <dt>Version</dt>
+              <dt>{text.version}</dt>
               <dd>
                 {result.proposal.version}
-                {result.proposal.bodyEdited
-                  ? " (body changed since the saved version)"
-                  : ""}
+                {result.proposal.bodyEdited ? text.bodyChangedMark : ""}
               </dd>
             </div>
             <div>
-              <dt>Expires</dt>
+              <dt>{text.expires}</dt>
               <dd>{formatAbsoluteTime(result.proposal.expiresAt)}</dd>
             </div>
           </dl>
           {result.proposal.bodyEdited ? (
             <Notice tone="warning" announcement="none">
-              The draft body changed after the saved version. Approval sends the
-              exact text shown here.
+              {text.bodyChanged}
             </Notice>
           ) : null}
           <pre className="email-reply-body">{result.proposal.body}</pre>
-          <EmailReplyMemoryList memory={result.memory} />
-          <p className="notice-text">
-            Changing a recipient, subject, or thread in Gmail cancels this
-            proposal.
-          </p>
+          <EmailReplyMemoryList text={text} memory={result.memory} />
+          <p className="notice-text">{text.changeCancels}</p>
           <div className="connection-actions">
             {props.canManage ? (
               <>
                 <DecisionButtons
                   disabled={busy}
                   allow={{
-                    label: EMAIL_REPLY_DECISION.sendLabel,
+                    label: decision.sendLabel,
                     className: "connection-primary-action",
                     onSelect: approveReply.bind(
                       null,
@@ -432,7 +546,7 @@ function renderLoadedReply(
                     ),
                   }}
                   refuse={{
-                    label: EMAIL_REPLY_DECISION.discardLabel,
+                    label: decision.discardLabel,
                     onSelect: rejectReply.bind(
                       null,
                       props,
@@ -450,10 +564,10 @@ function renderLoadedReply(
               target="_blank"
               rel="noreferrer"
             >
-              Open in Gmail
+              {text.openInGmail}
             </a>
             <button type="button" onClick={closePreview.bind(null, setPreview)}>
-              Close
+              {text.close}
             </button>
           </div>
         </div>
@@ -526,6 +640,7 @@ function renderOperational(
 ): React.ReactNode {
   const open =
     preview.kind !== "idle" && preview.proposalId === proposal.proposalId;
+  const text = reviewText(props);
   const attestMutation: EmailReviewMutation = {
     kind: "operational",
     proposalId: proposal.proposalId,
@@ -540,28 +655,28 @@ function renderOperational(
     >
       <dl className="integration-account-details">
         <div>
-          <dt>Target</dt>
-          <dd>{operationalTargetLabel(proposal)}</dd>
+          <dt>{text.target}</dt>
+          <dd>{operationalTargetLabel(text, proposal)}</dd>
         </div>
         <div>
-          <dt>Version</dt>
+          <dt>{text.version}</dt>
           <dd>{proposal.version}</dd>
         </div>
         <div>
-          <dt>Status</dt>
+          <dt>{text.status}</dt>
           <dd>
             {proposal.lifecycleKind === "send_indeterminate"
-              ? "Gmail acceptance indeterminate"
-              : "Awaiting approval"}
+              ? text.indeterminate
+              : text.awaiting}
           </dd>
         </div>
       </dl>
       {proposal.lifecycleKind === "send_indeterminate" ? (
         <>
           <p className="notice-text">
-            Gmail did not confirm this send. Kiji Pantry will not retry it.
-            Check Sent Mail for Message-ID{" "}
-            {proposal.indeterminateRfcMessageId ?? "(unavailable)"}.
+            {text.operationalNotConfirmed(
+              proposal.indeterminateRfcMessageId ?? text.unavailableId,
+            )}
           </p>
           {props.canManage ? (
             <div className="connection-actions">
@@ -582,7 +697,7 @@ function renderOperational(
                   attestMutation,
                 )}
               >
-                Found in Sent Mail
+                {text.foundInSent}
               </button>
               <button
                 type="button"
@@ -601,7 +716,7 @@ function renderOperational(
                   attestMutation,
                 )}
               >
-                Not in Sent Mail
+                {text.notInSent}
               </button>
             </div>
           ) : null}
@@ -612,13 +727,9 @@ function renderOperational(
           <button
             type="button"
             data-proposal-id={proposal.proposalId}
-            onClick={openOperationalPreview.bind(
-              null,
-              props.actions,
-              setPreview,
-            )}
+            onClick={openOperationalPreview.bind(null, props, setPreview)}
           >
-            Review message
+            {text.reviewMessage}
           </button>
         </div>
       ) : null}
@@ -642,16 +753,18 @@ function renderOperational(
   );
 }
 
-function operationalTargetLabel(proposal: EmailOperationalQueueItem): string {
-  if (proposal.target.kind === "self_test")
-    return "Self-test · ownership confirmation required";
+function operationalTargetLabel(
+  text: ReviewText,
+  proposal: EmailOperationalQueueItem,
+): string {
+  if (proposal.target.kind === "self_test") return text.selfTest;
   return proposal.target.kind === "customer_contact"
-    ? `Customer ${proposal.target.customerId} · contact ${proposal.target.contactId}`
-    : `Supplier ${proposal.target.supplierId} · contact ${proposal.target.contactId}`;
+    ? text.customer(proposal.target.customerId, proposal.target.contactId)
+    : text.supplier(proposal.target.supplierId, proposal.target.contactId);
 }
 
 async function openOperationalPreview(
-  actions: EmailReviewActions,
+  props: EmailReviewSurfaceProps,
   setPreview: React.Dispatch<React.SetStateAction<PreviewState>>,
   event: React.MouseEvent<HTMLButtonElement>,
 ): Promise<void> {
@@ -659,14 +772,14 @@ async function openOperationalPreview(
   if (proposalId === undefined) return;
   setPreview({ kind: "loading", proposalId, proposalKind: "operational" });
   try {
-    const result = await actions.loadEmailOperational(proposalId);
+    const result = await props.actions.loadEmailOperational(proposalId);
     setPreview({ kind: "operational", proposalId, result });
   } catch (error) {
     setPreview({
       kind: "failed",
       proposalId,
       proposalKind: "operational",
-      message: reviewProblem(error),
+      message: reviewProblem(props, error),
     });
   }
 }
@@ -679,21 +792,12 @@ function renderOperationalPreview(
   setLocalMutation: React.Dispatch<React.SetStateAction<LocalMutationState>>,
   proposal: EmailOperationalQueueItem,
 ): React.ReactNode {
+  const text = reviewText(props);
   if (preview.kind === "loading" && preview.proposalKind === "operational") {
-    return <p role="status">Fetching the current proposal…</p>;
+    return <p role="status">{text.fetchingProposal}</p>;
   }
-  if (preview.kind === "failed" && preview.proposalKind === "operational") {
-    return (
-      <div className="email-reply-preview">
-        <p className="error-text" role="alert">
-          {preview.message}
-        </p>
-        <button type="button" onClick={closePreview.bind(null, setPreview)}>
-          Close
-        </button>
-      </div>
-    );
-  }
+  if (preview.kind === "failed" && preview.proposalKind === "operational")
+    return renderPreviewNotice(text, preview.message, setPreview, true);
   if (preview.kind !== "operational") return null;
   return renderLoadedOperational(
     props,
@@ -713,25 +817,18 @@ function renderLoadedOperational(
   setLocalMutation: React.Dispatch<React.SetStateAction<LocalMutationState>>,
   proposal: EmailOperationalQueueItem,
 ): React.ReactNode {
+  const text = reviewText(props);
   switch (result.kind) {
     case "proposal_missing":
-      return renderUnavailablePreview(
-        "This proposal is no longer available.",
-        setPreview,
-      );
+      return renderPreviewNotice(text, text.proposalMissing, setPreview);
     case "expired":
-      return renderUnavailablePreview(
-        "This proposal expired before approval.",
-        setPreview,
-      );
+      return renderPreviewNotice(text, text.expired, setPreview);
     case "target_changed":
-      return renderUnavailablePreview(
-        "The contact changed or is no longer permitted.",
-        setPreview,
-      );
+      return renderPreviewNotice(text, text.targetChanged, setPreview);
     case "content_unavailable":
-      return renderUnavailablePreview(
-        "The proposal content is no longer available.",
+      return renderPreviewNotice(
+        text,
+        text.contentUnavailable,
         setPreview,
       );
     case "current": {
@@ -754,15 +851,16 @@ function renderLoadedOperational(
         reviewMutationBusy(props, localMutation, approveMutation) ||
         reviewMutationBusy(props, localMutation, rejectMutation) ||
         reviewMutationBusy(props, localMutation, editMutation);
+      const labels = EMAIL_REPLY_DECISION_TEXT[props.language];
       return (
         <div className="email-reply-preview">
           <dl className="integration-account-details">
             <div>
-              <dt>From</dt>
+              <dt>{text.fromLabel}</dt>
               <dd>{result.proposal.from}</dd>
             </div>
             <div>
-              <dt>To</dt>
+              <dt>{text.to}</dt>
               <dd>
                 {result.proposal.to}
                 {result.proposal.recipientDisplayName
@@ -771,15 +869,15 @@ function renderLoadedOperational(
               </dd>
             </div>
             <div>
-              <dt>Subject</dt>
+              <dt>{text.subject}</dt>
               <dd>{result.proposal.subject}</dd>
             </div>
             <div>
-              <dt>Version</dt>
+              <dt>{text.version}</dt>
               <dd>{result.proposal.version}</dd>
             </div>
             <div>
-              <dt>Expires</dt>
+              <dt>{text.expires}</dt>
               <dd>{formatAbsoluteTime(result.proposal.expiresAt)}</dd>
             </div>
           </dl>
@@ -797,7 +895,7 @@ function renderLoadedOperational(
               )}
             >
               <label>
-                <span>Subject</span>
+                <span>{text.subject}</span>
                 <input
                   name="subject"
                   defaultValue={result.proposal.subject}
@@ -807,7 +905,7 @@ function renderLoadedOperational(
                 />
               </label>
               <label>
-                <span>Message</span>
+                <span>{text.message}</span>
                 <textarea
                   name="body"
                   defaultValue={result.proposal.body}
@@ -822,15 +920,15 @@ function renderLoadedOperational(
                   type="submit"
                   disabled={busy || result.proposal.target.kind === "self_test"}
                 >
-                  Save changes
+                  {text.saveChanges}
                 </button>
                 <DecisionButtons
                   disabled={busy}
                   allow={{
                     label:
                       result.proposal.target.kind === "self_test"
-                        ? SELF_TEST_SEND_LABEL
-                        : EMAIL_REPLY_DECISION.sendLabel,
+                        ? labels.selfTestSendLabel
+                        : labels.decision.sendLabel,
                     className: "connection-primary-action",
                     onSelect: approveOperational.bind(
                       null,
@@ -842,7 +940,7 @@ function renderLoadedOperational(
                     ),
                   }}
                   refuse={{
-                    label: EMAIL_REPLY_DECISION.discardLabel,
+                    label: labels.decision.discardLabel,
                     onSelect: rejectOperational.bind(
                       null,
                       props,
@@ -857,7 +955,7 @@ function renderLoadedOperational(
             </form>
           ) : null}
           <button type="button" onClick={closePreview.bind(null, setPreview)}>
-            Close
+            {text.close}
           </button>
         </div>
       );
@@ -967,7 +1065,7 @@ async function performMutation(
     setLocalMutation({
       kind: "failed",
       mutation,
-      message: reviewProblem(error),
+      message: reviewProblem(props, error),
     });
   }
 }
@@ -978,15 +1076,24 @@ function closePreview(
   setPreview({ kind: "idle" });
 }
 
-function renderUnavailablePreview(
+/** Why a preview shows no draft, with the button that closes it. */
+function renderPreviewNotice(
+  text: ReviewText,
   message: string,
   setPreview: React.Dispatch<React.SetStateAction<PreviewState>>,
+  failed = false,
 ): React.ReactNode {
   return (
     <div className="email-reply-preview">
-      <p className="notice-text">{message}</p>
+      {failed ? (
+        <p className="error-text" role="alert">
+          {message}
+        </p>
+      ) : (
+        <p className="notice-text">{message}</p>
+      )}
       <button type="button" onClick={closePreview.bind(null, setPreview)}>
-        Close
+        {text.close}
       </button>
     </div>
   );
@@ -1050,10 +1157,10 @@ function sameMutation(
   );
 }
 
-function reviewProblem(error: unknown): string {
+function reviewProblem(props: EmailReviewSurfaceProps, error: unknown): string {
   return error instanceof Error
     ? error.message
-    : "The email review action could not be completed. Try again.";
+    : reviewText(props).actionFailed;
 }
 
 /**
@@ -1062,15 +1169,13 @@ function reviewProblem(error: unknown): string {
  * draft used none of them.
  */
 function EmailReplyMemoryList(props: {
+  readonly text: ReviewText;
   readonly memory: readonly EmailReplyMemory[];
 }) {
   if (props.memory.length === 0) return null;
   return (
-    <section
-      className="email-reply-memory"
-      aria-label="Memory used for this draft"
-    >
-      <h6>Memory used for this draft</h6>
+    <section className="email-reply-memory" aria-label={props.text.memoryUsed}>
+      <h6>{props.text.memoryUsed}</h6>
       <ul>
         {props.memory.map((memory) => (
           <li key={`${memory.memoryId}:${memory.revision}`}>
@@ -1078,10 +1183,7 @@ function EmailReplyMemoryList(props: {
           </li>
         ))}
       </ul>
-      <p className="notice-text">
-        The agent was shown these accepted memories when it wrote the draft.
-        Review them on the Brain page.
-      </p>
+      <p className="notice-text">{props.text.memoryNote}</p>
     </section>
   );
 }

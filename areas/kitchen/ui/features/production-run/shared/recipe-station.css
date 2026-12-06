@@ -1,6 +1,8 @@
-/* The 3D station of a recipe: the scene, one card at the top start with the
-   progress, the readings and a note, and the camera control at the bottom
-   start. The pour-over, siphon and pastry bench stations share these rules. */
+/* The 3D station of a recipe: the scene, and the camera control at the
+   bottom centre. A recipe workspace shows the progress, the readings and a
+   note in the Live tab of its Details panel; an appliance cell shows them on
+   one card at the top start. The pour-over, siphon and pastry bench stations
+   share these rules. */
 :is(.pour-over-station, .siphon-station, .pastry-bench-station) {
   position: relative;
   height: 100%;
@@ -11,44 +13,22 @@
 }
 :is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar) {
   position: absolute;
-  inset: auto auto 12px 12px;
-  max-width: calc(100% - 24px);
+  /* An open drawer covers the end of the scene: the control keeps to the
+     free part, or to the whole scene when the drawer leaves no room. */
+  --camera-room: max(0px, 100% - var(--details-cover, 0px));
+  inset: auto auto 12px calc(var(--camera-room) / 2);
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(var(--camera-room) - 24px);
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  background: var(--paper);
-  border: 1px solid var(--hairline);
-  border-radius: var(--pantry-radius-card, 12px);
-  box-shadow: var(--shadow-card);
 }
-:is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar)
-  button:not(:where(.pantry-select-trigger)) {
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--pantry-radius-control, 8px);
-  background: transparent;
-  box-shadow: none;
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-:is(.pour-over-camera-bar, .siphon-camera-bar, .pastry-bench-camera-bar)
-  button:not(:where(.pantry-select-trigger))[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--ink);
-}
+/* The look of the control is in camera-bar.css. */
 .station-card {
   position: absolute;
   inset: 12px auto auto 12px;
   z-index: 3;
   width: min(var(--station-card-width, 300px), calc(100% - 24px));
-  /* The camera control keeps the bottom start corner. */
+  /* The camera control keeps the bottom of the scene. */
   max-height: calc(100% - 76px);
   overflow: auto;
   padding: 12px;
@@ -148,6 +128,101 @@
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1px solid var(--hairline);
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+/* A card has no room for a bar under a reading. */
+.station-card .station-meter {
+  display: none;
+}
+
+/* In the Live tab of the Details panel the same parts read as one list: the
+   targets of the stages, then each reading under its name. */
+.factory-details-readings {
+  font-size: 0.8125rem;
+}
+.factory-details-readings
+  :is(.pour-over-steps, .siphon-steps, .pastry-bench-steps) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin-bottom: 4px;
+  border-block-start: 1px solid var(--hairline);
+}
+.factory-details-readings
+  :is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill) {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.78rem;
+}
+.factory-details-readings
+  :is(.pour-over-step-pill, .siphon-step-pill, .pastry-bench-step-pill)
+  strong {
+  flex: none;
+  font-weight: 500;
+  text-align: end;
+}
+.factory-details-readings
+  :is(
+    .pour-over-step-pill,
+    .siphon-step-pill,
+    .pastry-bench-step-pill
+  )[data-step-state="active"] {
+  font-weight: 600;
+}
+.factory-details-readings
+  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
+  dl {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.factory-details-readings
+  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
+  dt {
+  padding-top: 10px;
+  font-size: 0.72rem;
+}
+.factory-details-readings
+  :is(.pour-over-status, .siphon-status, .pastry-bench-status)
+  dd {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* The bar under a reading belongs to the reading: the rule moves below it. */
+.factory-details-readings dl > dd:has(+ .station-meter) {
+  padding-bottom: 6px;
+  border-bottom: 0;
+}
+.factory-details-readings dl > dd.station-meter {
+  height: 3px;
+  margin-bottom: 10px;
+  padding: 0;
+  border-bottom: 0;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.factory-details-readings dl > dd.station-meter + dt {
+  border-top: 1px solid var(--hairline);
+}
+.station-meter > i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink);
+}
+.factory-details-readings
+  :is(.pour-over-note, .siphon-note, .pastry-bench-note) {
+  margin: 12px 0 0;
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.4;

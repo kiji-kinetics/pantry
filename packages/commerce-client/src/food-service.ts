@@ -1,3 +1,8 @@
+import type { MenuLanguage } from "@kiji-kinetics/std/language";
+import type {
+  CommerceMenuEntryTranslationV1,
+  CommerceMenuNameTranslationV1,
+} from "./menu-language.ts";
 import type {
   InventoryReplenishmentPolicy,
   InventoryRequirement,
@@ -30,11 +35,20 @@ import {
   type MarkSoldOutCommand as apiMarkSoldOutCommand,
   type CommerceSoldOutMarksV1 as apiCommerceSoldOutMarksV1,
   parseMarkSoldOutCommand as parseMarkSoldOutCommandRecord,
+  type RecordSellOutAskCommand as apiRecordSellOutAskCommand,
+  parseRecordSellOutAskCommand as parseRecordSellOutAskCommandRecord,
   parseCommerceSoldOutMarksV1 as parseCommerceSoldOutMarksV1Record,
   parseShipmentEntityId as parseShipmentEntityIdRecord,
   parseCommerceFoodServiceObservationV1 as parseCommerceFoodServiceObservationV1Record,
   parseCommerceFoodServiceSnapshotV1 as parseCommerceFoodServiceSnapshotV1Record,
 } from "@kiji-kinetics/commerce-contracts/records/api-food-service";
+import {
+  parseCommerceShopHoursChangeV1,
+  parseCommerceShopHoursV1,
+  type CommerceShopHoursChangeV1 as apiCommerceShopHoursChangeV1,
+  type CommerceShopHoursV1 as apiCommerceShopHoursV1,
+  type SetCommerceShopHoursV1 as apiSetCommerceShopHoursV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-hours";
 export type CommerceFoodServiceResourcesV1 = Readonly<{
   menus: readonly Menu[];
   modifierGroupRevisions: readonly ModifierGroupRevision[];
@@ -73,6 +87,11 @@ export type CreateModifierGroupRevisionCommand = CommandBase &
   Readonly<{
     schemaVersion: "commerce.create-modifier-group-revision.v1";
     modifierGroupRevision: ModifierGroupRevisionInput;
+    /**
+     * Plan 108: the latest revision that a new revision replaces; absent for
+     * a new group. A menu shows the revision that it pins.
+     */
+    expectedRevision?: number;
   }>;
 export type CreateRecipeRevisionCommand = CommandBase &
   Readonly<{
@@ -85,7 +104,11 @@ export type ConfigureStockPolicyCommand = CommandBase &
     stockPolicy: StockPolicyInput;
   }>;
 export type MarkSoldOutCommand = apiMarkSoldOutCommand;
+export type RecordSellOutAskCommand = apiRecordSellOutAskCommand;
 export type CommerceSoldOutMarksV1 = apiCommerceSoldOutMarksV1;
+export type CommerceShopHoursV1 = apiCommerceShopHoursV1;
+export type SetCommerceShopHoursV1 = apiSetCommerceShopHoursV1;
+export type CommerceShopHoursChangeV1 = apiCommerceShopHoursChangeV1;
 
 export type PublishMenuCommand = CommandBase &
   Readonly<{
@@ -101,12 +124,16 @@ export type ModifierGroupRevisionInput = Readonly<{
   minimumSelections: number;
   maximumSelections: number;
   options: readonly ModifierOptionInput[];
+  /** Plan 103: the group's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type ModifierOptionInput = Readonly<{
   modifierOptionId: string;
   name: string;
   priceDelta: Readonly<{ amountMinor: number; currency: string }>;
   requirementAdjustments: readonly InventoryRequirementAdjustment[];
+  /** Plan 103: the option's name in other languages. */
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type RecipeRevisionInput = Readonly<{
   recipeId: string;
@@ -128,11 +155,16 @@ export type MenuInput = Readonly<{
   validity: MenuValidity;
   sections: readonly MenuSectionInput[];
   entries: readonly MenuEntryInput[];
+  /** Plan 103: the language of the names, and the translation languages. */
+  sourceLanguage?: MenuLanguage;
+  languages?: readonly MenuLanguage[];
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type MenuSectionInput = Readonly<{
   sectionId: string;
   name: string;
   position: number;
+  translations?: readonly CommerceMenuNameTranslationV1[];
 }>;
 export type MenuEntryInput = Readonly<{
   menuEntryId: string;
@@ -145,6 +177,10 @@ export type MenuEntryInput = Readonly<{
     modifierGroupId: string;
     revision: number;
   }>[];
+  /** Plan 103: the item's name and description on this menu. */
+  name?: string;
+  description?: string;
+  translations?: readonly CommerceMenuEntryTranslationV1[];
 }>;
 export type ManagePreparationTicketCommand = CommandBase &
   Readonly<{
@@ -214,8 +250,24 @@ export function parseSoldOutMarks(value: unknown): CommerceSoldOutMarksV1 {
   return decodeRecord(parseCommerceSoldOutMarksV1Record, value);
 }
 
+export function parseShopHours(value: unknown): CommerceShopHoursV1 {
+  return decodeRecord(parseCommerceShopHoursV1, value);
+}
+
+export function parseShopHoursChange(
+  value: unknown,
+): CommerceShopHoursChangeV1 {
+  return decodeRecord(parseCommerceShopHoursChangeV1, value);
+}
+
 export function parseMarkSoldOutCommand(value: unknown): MarkSoldOutCommand {
   return decodeRecord(parseMarkSoldOutCommandRecord, value);
+}
+
+export function parseRecordSellOutAskCommand(
+  value: unknown,
+): RecordSellOutAskCommand {
+  return decodeRecord(parseRecordSellOutAskCommandRecord, value);
 }
 
 export function parsePublishMenuCommand(value: unknown): PublishMenuCommand {

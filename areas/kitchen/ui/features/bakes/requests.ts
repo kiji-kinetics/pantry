@@ -1,9 +1,17 @@
 import {
   parseBakeBoard,
+  parseBakePlan,
   parseBakeRunRead,
+  parseSellOutBoard,
+  type SellOutBoard,
   parseHandBakeAnswer,
   type BakeAuthorityInput,
   type BakeBoard,
+  type BakePlan,
+  type BakePlanAcceptInput,
+  type BakePlanDismissInput,
+  type BakePlanPriceAction,
+  type BakePlanPriceStepInput,
   type BakeHandRecordView,
   type BakeRunActionInput,
   type BakeRunRead,
@@ -12,13 +20,17 @@ import {
   type HandBakeInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { parseCommerceActionRecordResponse } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 
 import {
   ControlApiError,
   controlMutation,
   controlRead,
+  refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { BAKES_MESSAGES } from "./bakes-messages";
 
 /**
  * The Bakes page's calls to the Platform (Plan 24 S1). The read is for
@@ -32,6 +44,145 @@ export async function readBakes(
 ): Promise<BakeBoard> {
   return parseBakeBoard(
     await controlRead(controlPath(organisationId, "bakes"), signal),
+  );
+}
+
+/**
+ * The shop's time zone, for the reads of Plan 106: the browser's, as the
+ * person who reads the page stands in the shop.
+ */
+export function shopTimeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Plan 106: the sell-outs of the last days, in the shop's time zone. */
+export async function readSellOuts(
+  organisationId: string,
+  days: number,
+  signal: AbortSignal,
+): Promise<SellOutBoard> {
+  const query = new URLSearchParams({
+    days: String(days),
+    timeZone: shopTimeZone(),
+  });
+  return parseSellOutBoard(
+    await controlRead(
+      `${controlPath(organisationId, "bakes/sell-outs")}?${query.toString()}`,
+      signal,
+    ),
+  );
+}
+
+/** Plan 106 phase 2: the bake plan of tomorrow, in the shop's time zone. */
+export async function readBakePlan(
+  organisationId: string,
+  timeZone: string,
+  signal: AbortSignal,
+): Promise<BakePlan> {
+  const query = new URLSearchParams({ timeZone });
+  return parseBakePlan(
+    await controlRead(
+      `${controlPath(organisationId, "bakes/plan")}?${query.toString()}`,
+      signal,
+    ),
+  );
+}
+
+/** An admin or the owner accepts a suggested level of one weekday. */
+export async function acceptBakePlan(
+  organisationId: string,
+  input: BakePlanAcceptInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(organisationId, "bakes/plan/accept"),
+    "POST",
+    input,
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
+/** Keep: the suggestion stays away for 4 more weeks of sales. */
+export async function dismissBakePlan(
+  organisationId: string,
+  input: BakePlanDismissInput,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(organisationId, "bakes/plan/dismiss"),
+    "POST",
+    input,
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
+}
+
+/**
+ * D12: a price step for a product at its limit. It opens the Commerce price
+ * action, which an owner or an admin approves on its card, and then records
+ * the step for the paid-off line. `keys.action` stays the same for each
+ * attempt of one step, so that a retry after a lost answer opens no second
+ * action.
+ */
+export async function proposeBakePlanPrice(
+  organisationId: string,
+  step: Omit<BakePlanPriceStepInput, "fromMinor" | "toMinor"> &
+    Readonly<{ action: BakePlanPriceAction }>,
+  keys: Readonly<{ action: string; step: string }>,
+): Promise<void> {
+  const { action } = step;
+  const money = (amountMinor: number) => ({
+    price: { amountMinor, currency: action.currency },
+    compareAtPrice: null,
+  });
+  parseCommerceActionRecordResponse(
+    await controlMutation(
+      controlPath(organisationId, "commerce/actions"),
+      "POST",
+      {
+        kind: "change_menu_price",
+        offerId: action.offerId,
+        expectedOfferRevision: action.expectedOfferRevision,
+        menuEntryId: action.menuEntryId,
+        itemName: action.itemName,
+        before: money(action.fromMinor),
+        after: money(action.toMinor),
+      },
+      undefined,
+      { kind: "prepared", idempotencyKey: keys.action },
+    ),
+  );
+  const input: BakePlanPriceStepInput = {
+    inventoryItemId: step.inventoryItemId,
+    weekday: step.weekday,
+    fromMinor: action.fromMinor,
+    toMinor: action.toMinor,
+    firstDate: step.firstDate,
+    reasonText: step.reasonText,
+  };
+  await controlMutation(
+    controlPath(organisationId, "bakes/plan/price-step"),
+    "POST",
+    input,
+    undefined,
+    { kind: "prepared", idempotencyKey: keys.step },
+  );
+}
+
+/** Plan 106: Close the day discards the pieces left on the counter as waste. */
+export async function discardLeftovers(
+  organisationId: string,
+  inventoryItemId: string,
+  pieces: number,
+  idempotencyKey: string,
+): Promise<void> {
+  await controlMutation(
+    controlPath(organisationId, "bakes/close-day"),
+    "POST",
+    { inventoryItemId, pieces },
+    undefined,
+    { kind: "prepared", idempotencyKey },
   );
 }
 
@@ -159,11 +310,7 @@ export function endIsUnknown(error: unknown): boolean {
 /** The Platform's words for a refused write, or a general sentence. */
 export function refusalText(
   error: unknown,
-  general = "The change was not saved. Try again.",
+  general = BAKES_MESSAGES[portalLanguage()].notSavedTryAgain,
 ): string {
-  return error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.message === "string"
-    ? error.details.message
-    : general;
+  return refusalMessage(error) ?? general;
 }

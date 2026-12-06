@@ -34,14 +34,17 @@ import {
   renamedPagePath,
   WORKSPACE_PAGE_ROUTES,
   workspacePageDescriptor,
-  workspacePageDocumentTitle,
-  workspacePageHeader,
   workspacePagePath,
   workspaceResourcePath,
   type PortalRoute,
   type WorkspaceDetailPage,
   type WorkspacePageDescriptor,
 } from "@kiji-kinetics/ui/route";
+import {
+  workspacePageDocumentTitle,
+  workspacePageHeader,
+} from "@kiji-kinetics/ui/page-names";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   focusPortalPage,
   PortalFrame,
@@ -113,12 +116,14 @@ import {
   PortalLoadFailure,
   PortalLoading,
   PortalRouteFailure,
+  loadingPageLabel,
   SignIn,
   loadOrganisationListItems,
   organisationSupportTools,
-  renderRouteNotFound,
-  renderWorkspaceSidebarFooter,
+  RouteNotFound,
+  WorkspaceSidebarFooter,
 } from "./portal-shell";
+import { portalDocumentTitle, portalMessages } from "./portal-messages";
 import {
   ACCESS_ROUTE_TRANSPORT,
   ORGANISATION_ACTIONS,
@@ -126,6 +131,7 @@ import {
 import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
 import { PAGES, ProductPhotosProvider } from "./pages";
+import { demoOrganisation } from "./demo-organisation";
 
 // The platform tests import these through this JSX module.
 export { executeIntegrationsRoute } from "./features/integrations/settings-transport";
@@ -140,17 +146,6 @@ type ActivationProjectionTracking = {
   readonly observedActivating: boolean;
   readonly pollDelayMs: number;
 };
-
-const CONFLICT_MESSAGE =
-  "This workspace was changed in another session. The page has been refreshed. Try again.";
-
-/** The toast of an approval, with or without the Google step-up sign-in. */
-const COMMERCE_ACTION_APPROVED = "Action approved.";
-/** The person opened another organisation before the answer came. */
-const COMMERCE_ACTION_APPROVED_ELSEWHERE =
-  "The action in the other organisation is approved, but not applied. Open it there to apply it.";
-const COMMERCE_ACTION_FAILED_ELSEWHERE =
-  "The action in the other organisation did not finish. Open it there to see its state.";
 
 const OrganisationPageRouteContext = React.createContext<React.ReactNode>(null);
 
@@ -369,7 +364,7 @@ export class ControlPortalApp extends React.Component<
       if (routeRevision !== this.routeRevision) return;
       if (session === null) {
         forgetControlReads();
-        document.title = "Sign in · Kiji Pantry";
+        document.title = portalDocumentTitle(portalMessages().signInDocument);
         this.setState({ kind: "signed_out" }, focusPortalPage);
         return;
       }
@@ -388,7 +383,9 @@ export class ControlPortalApp extends React.Component<
           findMembershipByOrganisationHandle(route.organisationHandle),
         );
         if (membership === undefined) {
-          document.title = "Organisation unavailable · Kiji Pantry";
+          document.title = portalDocumentTitle(
+            portalMessages().organisationUnavailable,
+          );
           this.setState(
             {
               kind: "route_not_found",
@@ -428,7 +425,9 @@ export class ControlPortalApp extends React.Component<
               ? null
               : await loadPortalOrganisation(membership);
           if (routeRevision !== this.routeRevision) return;
-          document.title = "Workspace unavailable · Kiji Pantry";
+          document.title = portalDocumentTitle(
+            portalMessages().workspaceUnavailable,
+          );
           this.setState(
             {
               kind: "route_not_found",
@@ -472,7 +471,9 @@ export class ControlPortalApp extends React.Component<
         );
         return;
       }
-      document.title = "Organisations · Kiji Pantry";
+      document.title = portalDocumentTitle(
+        portalMessages().organisationsDocument,
+      );
       this.setState(
         {
           kind: "organisation_list",
@@ -555,7 +556,7 @@ export class ControlPortalApp extends React.Component<
       workspaceHandle === null ||
       membership?.workspaces.some(findWorkspaceByHandle(workspaceHandle)) ===
         true;
-    document.title = `Page not found · ${organisation?.organisation.name ?? "Kiji Pantry"}`;
+    document.title = `${portalMessages().pageNotFound} · ${organisation?.organisation.name ?? "Kiji Pantry"}`;
     this.setState(
       {
         kind: "route_not_found",
@@ -611,6 +612,7 @@ export class ControlPortalApp extends React.Component<
       workspacePageDescriptor(page),
       workspace.name,
       commerceResourceId,
+      portalLanguage(),
     );
     this.setState(
       {
@@ -664,6 +666,7 @@ export class ControlPortalApp extends React.Component<
         workspacePageDescriptor("chat"),
         this.state.workspace.name,
         null,
+        portalLanguage(),
       );
       const besideChat = this.pageSelection(selection);
       if (besideChat.page === "chat" || besideChat.page === this.state.page)
@@ -711,6 +714,7 @@ export class ControlPortalApp extends React.Component<
         workspacePageDescriptor("chat"),
         this.state.workspace.name,
         null,
+        portalLanguage(),
       );
       const besideChat = this.pageSelection(selection);
       if (
@@ -731,6 +735,7 @@ export class ControlPortalApp extends React.Component<
       workspacePageDescriptor(selection.page),
       this.state.workspace.name,
       selection.resourceId,
+      portalLanguage(),
     );
     if (selection.page === "overview") {
       return;
@@ -814,7 +819,10 @@ export class ControlPortalApp extends React.Component<
       typeof organisationId !== "string" ||
       organisationId.trim().length === 0
     ) {
-      this.setState({ ...this.state, error: "Enter the full workspace ID." });
+      this.setState({
+        ...this.state,
+        error: portalMessages().enterWorkspaceId,
+      });
       return;
     }
     this.setState({
@@ -860,7 +868,7 @@ export class ControlPortalApp extends React.Component<
         error: null,
         operatorCase: refreshed,
       });
-      toast.success("Older workspace archived.");
+      toast.success(portalMessages().olderWorkspaceArchived);
     } catch (error) {
       this.setState({ ...this.state, busy: false, error: portalError(error) });
     }
@@ -1057,7 +1065,7 @@ export class ControlPortalApp extends React.Component<
         },
         configurationVersion,
       );
-      await this.refreshOrganisation("Workspace activated.", {
+      await this.refreshOrganisation(portalMessages().workspaceActivated, {
         kind: "activation",
       });
     } catch (error) {
@@ -1134,7 +1142,11 @@ export class ControlPortalApp extends React.Component<
       return;
     }
     await this.refreshOrganisationAfterProviderFlow();
-    this.setOrganisationError(organisationId, CONFLICT_MESSAGE, mutation);
+    this.setOrganisationError(
+      organisationId,
+      portalMessages().conflict,
+      mutation,
+    );
   }
 
   completeOrganisationMutation(mutation: OrganisationMutation): void {
@@ -1198,7 +1210,7 @@ export class ControlPortalApp extends React.Component<
             key={this.state.identity.userId}
             userId={this.state.identity.userId}
           >
-            {renderRouteNotFound(this.state, this.logout)}
+            <RouteNotFound state={this.state} logout={this.logout} />
           </UserPreferencesProvider>
         );
       case "organisation_list":
@@ -1247,6 +1259,7 @@ export class ControlPortalApp extends React.Component<
           this.inspectLegacyOrganisation,
           this.archiveLegacyOrganisation,
         )}
+        demo={demoOrganisation(portalLanguage())}
       />
     );
   }
@@ -1270,6 +1283,7 @@ export class ControlPortalApp extends React.Component<
     const pageHeader = workspacePageHeader(
       pageDescriptor,
       routeSelection.resourceId,
+      portalLanguage(),
     );
     const workspacePageContent =
       PAGES[state.page].render({
@@ -1283,13 +1297,16 @@ export class ControlPortalApp extends React.Component<
         value={
           <BakeryWorkspaceReveal
             key={`${state.organisation.organisation.organisationId}:${state.workspace.workspaceHandle}`}
+            language={portalLanguage()}
             organisationId={state.organisation.organisation.organisationId}
             currentPageIsBakery={state.page === "workflow-simulator"}
             chatOpen={chatOpen}
             gate={ConsoleToolsGate}
             bakery={
               <React.Suspense
-                fallback={<PageSkeleton label="Loading workflow simulator" />}
+                fallback={
+                  <PageSkeleton label={portalMessages().loadingSimulator} />
+                }
               >
                 {/* A drink or bake workflow shows the photo of its product. */}
                 <ProductPhotosProvider
@@ -1315,7 +1332,11 @@ export class ControlPortalApp extends React.Component<
             }
           >
             <React.Suspense
-              fallback={<PageSkeleton label={`Loading ${pageHeader.title}`} />}
+              fallback={
+                <PageSkeleton
+                  label={loadingPageLabel(pageHeader.title, portalLanguage())}
+                />
+              }
             >
               {workspacePageContent}
             </React.Suspense>
@@ -1358,7 +1379,9 @@ export class ControlPortalApp extends React.Component<
                   close: this.closeChatUnderlay,
                   content: (
                     <React.Suspense
-                      fallback={<PageSkeleton label="Loading chat" />}
+                      fallback={
+                        <PageSkeleton label={portalMessages().loadingChat} />
+                      }
                     >
                       <ChatPage
                         context={{
@@ -1366,6 +1389,7 @@ export class ControlPortalApp extends React.Component<
                           workspace: state.workspace.name,
                           area: pageDescriptor.group,
                           view: pageDescriptor.navigationLabel,
+                          page: pageDescriptor.page,
                         }}
                         close={this.closeChatUnderlay}
                         key={state.organisation.organisation.organisationId}
@@ -1418,7 +1442,7 @@ export class ControlPortalApp extends React.Component<
                 }
               : null
           }
-          sidebarFooter={renderWorkspaceSidebarFooter(state)}
+          sidebarFooter={<WorkspaceSidebarFooter state={state} />}
           resourceId={routeSelection.resourceId}
           status={
             <>
@@ -1512,7 +1536,7 @@ export class ControlPortalApp extends React.Component<
           if (!stepUp(second)) throw second;
           this.failCommerceAction(
             organisationId,
-            new Error("The sign-in did not finish, so nothing changed. Try again."),
+            new Error(portalMessages().signInNotFinished),
             "approve",
           );
           return;
@@ -1581,7 +1605,7 @@ export class ControlPortalApp extends React.Component<
         kind: "commerce_action",
         operation: "reject",
       });
-      toast.info("Action rejected. No provider change was made.");
+      toast.info(portalMessages().actionRejected);
     } catch (error) {
       this.failCommerceAction(organisationId, error, "reject");
     }
@@ -1674,7 +1698,7 @@ export class ControlPortalApp extends React.Component<
       clearPendingCommerceApproval(pending);
       // A chat card applies its own change.
       if (pending.appliedBy === "chat_card")
-        toast.success(COMMERCE_ACTION_APPROVED);
+        toast.success(portalMessages().actionApproved);
       else
         await this.executeApprovedCommerceAction(
           organisationId,
@@ -1711,9 +1735,9 @@ export class ControlPortalApp extends React.Component<
       this.state.kind === "workspace_detail" &&
       this.state.commerceAction?.nonce === actionNonce
     ) {
-      toast.success(COMMERCE_ACTION_APPROVED);
+      toast.success(portalMessages().actionApproved);
       await this.executeCommerceAction();
-    } else toast.info(COMMERCE_ACTION_APPROVED_ELSEWHERE);
+    } else toast.info(portalMessages().approvedElsewhere);
   }
 
   /**
@@ -1730,7 +1754,8 @@ export class ControlPortalApp extends React.Component<
         kind: "commerce_action",
         operation,
       });
-    else if (operation !== "load") toast.error(COMMERCE_ACTION_FAILED_ELSEWHERE);
+    else if (operation !== "load")
+      toast.error(portalMessages().failedElsewhere);
   }
 
   async executeCommerceAction(): Promise<void> {
@@ -1763,16 +1788,14 @@ export class ControlPortalApp extends React.Component<
         operation: "execute",
       });
       if (status.state === "indeterminate")
-        toast.info(
-          "The provider outcome is still unknown. Check this action again later.",
-        );
+        toast.info(portalMessages().outcomeUnknown);
       else if (status.state === "failed")
-        toast.error("The commerce action failed. Review the recorded outcome.");
+        toast.error(portalMessages().commerceActionFailed);
       else
         toast.success(
           status.state === "confirmed"
-            ? "Commerce action accepted."
-            : `Commerce action is ${status.state}.`,
+            ? portalMessages().commerceActionAccepted
+            : portalMessages().commerceActionState(status.state),
         );
     } catch (error) {
       this.failCommerceAction(organisationId, error, "execute");

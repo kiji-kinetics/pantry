@@ -10,8 +10,20 @@ import {
   type MaterialOutput,
   type TaskDefinition,
 } from "../../scenario.ts";
-import { ZERO_DURATION, ZERO_TIME, timeFromSeconds } from "../../time.ts";
-import { claim, count, mass, pool, seconds } from "./tea-process.ts";
+import { ZERO_TIME, timeFromSeconds } from "../../time.ts";
+import { LATTE_STAGES } from "../latte/stages.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  capacityResource as equipment,
+  count,
+  declaredExecutor,
+  mass,
+  materialStorage as pantry,
+  openingStock as opening,
+  pool,
+  seconds,
+} from "./scenario-builder.ts";
 
 type LatteRecipe = Readonly<{ revision: number; milkG: number }>;
 
@@ -21,10 +33,9 @@ const BAR = authoredId("location", "bar");
 const COBOT = authoredId("resource", "latte-cobot");
 
 type Step = Readonly<{
-  key: string;
+  /** The stage of the latte; its length is the time of this step. */
+  key: keyof typeof LATTE_STAGES.seconds;
   after: readonly string[];
-  /** Seconds with the arm on this step, or with the machine alone. */
-  duration: number;
   arm: boolean;
   claims: readonly string[];
   inputs?: readonly MaterialInput[];
@@ -34,7 +45,8 @@ type Step = Readonly<{
 /**
  * One latte at one bar. The shot and the steamed milk are separate arms, and
  * both must finish before the pour. The one cobot arm still keeps its own work
- * in order. Durations are the assumed windows of the latte station.
+ * in order. The length of each step is its stage in `LATTE_STAGES`, which
+ * the playback model of the latte reads too.
  */
 export async function compileLatte(
   input: LatteRecipe,
@@ -59,14 +71,12 @@ export async function compileLatte(
     {
       key: "place-cup",
       after: [],
-      duration: 2.4,
       arm: true,
       claims: ["latte-cup"],
     },
     {
       key: "espresso-shot",
       after: ["place-cup"],
-      duration: 16,
       arm: false,
       claims: ["espresso-group"],
       inputs: [pool("coffee", COFFEE_MG), pool("water", WATER_MG)],
@@ -82,21 +92,18 @@ export async function compileLatte(
     {
       key: "transfer-cup",
       after: ["espresso-shot"],
-      duration: 2.2,
       arm: true,
       claims: ["latte-cup"],
     },
     {
       key: "grasp-pitcher",
       after: [],
-      duration: 1,
       arm: true,
       claims: ["milk-pitcher"],
     },
     {
       key: "steam-stretch",
       after: ["grasp-pitcher"],
-      duration: 10,
       arm: true,
       claims: ["milk-pitcher", "steam-wand"],
       inputs: [pool("milk", milkMg)],
@@ -104,14 +111,12 @@ export async function compileLatte(
     {
       key: "steam-whirlpool",
       after: ["steam-stretch"],
-      duration: 10,
       arm: true,
       claims: ["milk-pitcher", "steam-wand"],
     },
     {
       key: "pour-latte",
       after: ["transfer-cup", "steam-whirlpool"],
-      duration: 12,
       arm: true,
       claims: ["latte-cup", "milk-pitcher"],
       outputs: [
@@ -126,7 +131,6 @@ export async function compileLatte(
     {
       key: "return-pitcher",
       after: ["pour-latte"],
-      duration: 3,
       arm: true,
       claims: ["milk-pitcher"],
     },
@@ -210,66 +214,15 @@ export async function compileLatte(
 }
 
 function task(step: Step): TaskDefinition {
-  const duration = seconds(step.duration);
-  return {
-    key: authoredId("task-key", step.key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: step.after.map(taskKey),
-    claims: step.claims.map(claim),
+  const duration = seconds(LATTE_STAGES.seconds[step.key]);
+  return buildTask({
+    key: step.key,
+    previous: step.after,
+    resources: step.claims,
     executor: step.arm
-      ? {
-          kind: "attended",
-          duration,
-          evidence: "assumed",
-          workers: [COBOT],
-          start: BAR,
-          finish: BAR,
-        }
-      : { kind: "declared", duration, evidence: "assumed" },
-    inputs: step.inputs ?? [],
-    outputs: step.outputs ?? [],
-    releases: [],
-    carriers: [],
-  };
-}
-
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-
-function equipment(name: string): CompiledScenario["resources"][number] {
-  return {
-    id: authoredId("resource", name),
-    kind: "capacity",
-    capacity: 1,
-    configuration: null,
-  };
-}
-
-function pantry(
-  name: string,
-  amount: number,
-): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", name),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-
-function opening(
-  name: string,
-  amount: number,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", name),
-  };
+      ? attendedExecutor(duration, "latte-cobot", "bar")
+      : declaredExecutor(duration),
+    inputs: step.inputs,
+    outputs: step.outputs,
+  });
 }

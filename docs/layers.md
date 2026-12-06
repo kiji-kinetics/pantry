@@ -214,22 +214,26 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 12
+- Folders: 16
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
   - `areas/cafe/server/agent-tools/drafts/`
+  - `areas/cafe/server/agent-tools/hours/`
+  - `areas/cafe/server/agent-tools/roster/`
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
+  - `areas/cafe/ui/features/`
   - `areas/cafe/ui/features/content-studio/`
   - `areas/cafe/ui/features/menu-boards/`
   - `areas/cafe/ui/features/order-queue/`
   - `areas/cafe/ui/features/register/`
+  - `areas/cafe/ui/features/shop-hours/`
   - `areas/cafe/ui/features/terminals/`
 - Packages: `areas/cafe`, `packages/cafe-control-api`, `packages/menu-board-crdt`, `packages/menu-draft-crdt`
-- Tables (3): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`
-- Public files: `packages/cafe-control-api`
+- Tables (7): `cafe_counter_receipt_setting`, `cafe_terminal_assignment`, `screen_pairing`, `shop_hours`, `shop_special_day`, `staff_person`, `staff_shift`
+- Public files: `areas/cafe/ui/features/menu-boards/board-languages.ts`, `packages/cafe-control-api`
 
 ## areas/cafe/contract
 
@@ -345,7 +349,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/integrations
 
-- Folders: 22
+- Folders: 23
   - `areas/integrations/server/`
   - `areas/integrations/server/actors/`
   - `areas/integrations/server/agent-tools/integrations/`
@@ -358,6 +362,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/server/data/`
   - `areas/integrations/server/external-records/`
   - `areas/integrations/server/gateway/`
+  - `areas/integrations/server/google-profile/`
   - `areas/integrations/server/jev-features/`
   - `areas/integrations/server/provider-adapters/`
   - `areas/integrations/server/provider-lifecycle/`
@@ -369,7 +374,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/integrations/ui/features/vault/`
   - `areas/integrations/ui/pages/`
 - Packages: `areas/integrations`
-- Tables (8): `credential_rotation`, `custom_connector`, `custom_connector_account_binding`, `custom_connector_revision`, `custom_connector_setup_attempt`, `discord_interaction_install`, `mail_classification_eligibility`, `provider_account_cleanup`
+- Tables (9): `credential_rotation`, `custom_connector`, `custom_connector_account_binding`, `custom_connector_revision`, `custom_connector_setup_attempt`, `discord_interaction_install`, `google_profile_link`, `mail_classification_eligibility`, `provider_account_cleanup`
 - Public files: `areas/integrations/server/contract/`, `areas/integrations/ui/features/integrations/connect-consent-dialog.tsx`, `areas/integrations/ui/provider-onboarding.tsx`
 
 ## areas/integrations/contract
@@ -384,7 +389,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 32
+- Folders: 38
+  - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
   - `areas/kitchen/server/agent-tools/bakery/`
@@ -397,6 +403,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/costs-google-sheets/`
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/purchasing/`
+  - `areas/kitchen/server/scenarios/`
   - `areas/kitchen/ui/features/`
   - `areas/kitchen/ui/features/bakes/`
   - `areas/kitchen/ui/features/costs/`
@@ -406,19 +413,23 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/ui/features/production-run/financier-bake/`
   - `areas/kitchen/ui/features/production-run/financier-batter/`
   - `areas/kitchen/ui/features/production-run/financier-pack/`
+  - `areas/kitchen/ui/features/production-run/gantry/`
   - `areas/kitchen/ui/features/production-run/ginger-tea/`
   - `areas/kitchen/ui/features/production-run/latte/`
   - `areas/kitchen/ui/features/production-run/linea/`
+  - `areas/kitchen/ui/features/production-run/loose-tin/`
   - `areas/kitchen/ui/features/production-run/pastry-bench/`
   - `areas/kitchen/ui/features/production-run/pour-over/`
   - `areas/kitchen/ui/features/production-run/shared/`
-  - `areas/kitchen/ui/features/production-run/siphon/`
+  - `areas/kitchen/ui/features/production-run/two-arm/`
   - `areas/kitchen/ui/features/recipes/`
+  - `areas/kitchen/ui/features/scene/`
+  - `areas/kitchen/ui/features/shared/`
   - `areas/kitchen/ui/features/workflow-simulator/`
   - `areas/kitchen/ui/features/workflow-simulator/docks/`
   - `areas/kitchen/ui/features/workflow-simulator/spatial/`
 - Packages: `areas/kitchen`, `packages/bakery-model`, `packages/bakery-workflow`, `packages/costs-sheet-crdt`, `packages/kitchen-control-api`, `packages/production-plan-crdt`, `packages/production-simulation`, `packages/workflow-canvas-crdt`
-- Tables (14): `bake_authority`, `bake_hand_record`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`
+- Tables (21): `bake_authority`, `bake_hand_record`, `bake_plan_dismissal`, `bake_plan_step`, `bake_proposal`, `bake_run`, `bake_stock_level`, `bake_stock_level_day`, `bakery_agent_run_save`, `bakery_agent_scenario_save`, `bakery_cost_plan`, `bakery_cost_product_plan`, `bakery_lot_invoice_cost`, `bakery_surface_effect_delivery`, `bakery_surface_timeline_event`, `bakery_workflow`, `bakery_workflow_revision`, `kitchen_floor_layout`, `kitchen_product_workflow`, `kitchen_scenario`, `kitchen_scenario_revision`
 - Public files: `packages/kitchen-control-api`, `packages/production-plan-crdt`
 
 ## areas/kitchen/contract

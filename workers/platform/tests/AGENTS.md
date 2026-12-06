@@ -217,6 +217,50 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   `e2e/chat-agent-order-queue-recovery.test.ts` loses the Session Actor after a
   hand-over: the receipt answers the repeated call. A person who loses the staff
   role during a turn moves nothing.
+- `e2e/order-ahead.test.ts` follows order ahead (Plan 104): an owner turns it
+  on from the Menu items sheet, and the buyer API takes two orders for one slot
+  of tomorrow and refuses the third. An operator pauses and cannot change a
+  setting, and a viewer is refused. The Portal chat agent reads tomorrow's
+  product totals, pauses after one prompt and changes one setting, with one
+  receipt for each change. The artifact is `output/plan-104/order-ahead.json`.
+- `e2e/pi-menu-languages.test.ts` and `e2e/pi-menu-board-languages.test.ts` are the
+  journeys of Plan 103 phases 1 and 2. In phase 2, Sous Chef translates a board heading
+  in one call after a refused write in the source language, and two paired TVs show the
+  board in English and in 日本語 + English, as the TV player localizes the feed.
+- `e2e/cafe-modifier-languages.test.ts` is the journey of Plan 103 phase 3: a modifier
+  group in Japanese with English names, on a menu in Japanese with English. An English
+  guest reads "Oat milk" and the source name of an untranslated option, orders oat
+  milk, and the kitchen screen shows オーツミルク. Commerce refuses an option with two
+  English names.
+- `e2e/cafe-modifier-revisions.test.ts` is the journey of Plan 108 phase 1: the shop
+  raises oat milk to +¥120 as revision 2 of its group, and a stale second write is
+  refused. Until the café menu publication pins revision 2, a guest and the Register
+  see +¥100 and the guest pays it; after it, the next order costs ¥20 more before tax,
+  and the first order keeps its price.
+- `e2e/pi-menu-options.test.ts` is the options journey of Plan 108 phase 2: the owner
+  adds ミルクの種類 with オーツミルク +¥100 and 豆乳 +¥80 to a milk tea in a Japanese menu
+  with English, through the draft socket. Sous Chef translates the names in one
+  `menu_translation_write` call and proposes the publication, whose result names the new
+  prices; the owner approves. An English guest reads "Oat milk" and orders it, and the
+  kitchen screen shows オーツミルク. The owner raises oat milk to ¥120: the publication
+  answer names "¥100 → ¥120", and the next order costs ¥20 more before tax.
+- `e2e/cafe-menu-options-import.test.ts` is the import journey of Plan 108 phase 2: a
+  draft open of a shop whose live menu has no option writes nothing; after the shop gives
+  its milk tea the seeded milk group through the Commerce API, the owner's next open brings
+  the group, linked to the milk tea, in one update, a later open writes nothing, and the
+  next publication keeps the group at the same revision for a guest.
+- `e2e/pi-menu-option-stock.test.ts` is the stock journey of Plan 108 phase 3: a draft of
+  phase 2 gets the live adjustments of its milk choice in one update when the owner opens
+  it, and a second open writes nothing. Sous Chef reads the stock items, adds ミルクの種類
+  with オーツミルク +¥100 that uses 210 ml less whole milk and 210 ml more oat milk, and
+  links it to the latte; the owner publishes. A latte with oat milk needs 210 ml more oat
+  milk and 210 ml less whole milk than a plain one, and with pack prices for both milks
+  the page's calculation gives the option's cost and contribution change. After Sous Chef
+  sets grams on the milk, the publication answers `menu_option_stock_invalid` and Commerce
+  gets nothing. It writes `output/plan-108/pi-menu-option-stock.json`.
+- `e2e/cafe-menu-journey-support.ts` holds the person's menu draft socket, the saved draft
+  read, the Portal publication, the owner's approval of an agent's proposal and the
+  guest's café menu, which the café menu journeys share.
 - `e2e/chat-agent-order-lifecycle.test.ts` follows an owner who asks the
   Portal chat agent if the orders are fulfilled, with one order handed over
   and one in the queue: the agent's order read names no `lifecycle` field and
@@ -334,6 +378,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   outcomes. Artifact: `output/plan-24/cafe-day.json`. Each S6 journey needs
   `cargo` and `MUJOCO_DIR` (or
   `PANTRY_COBOT_CONTROLLER_BINARY`).
+- `e2e/sell-outs.test.ts` is the journey of Plan 106 phase 1, and
+  `e2e/bake-plan.test.ts` is the journey of phase 2 and the oven line of
+  phase 3. `e2e/sell-out-support.ts` holds the pâtisserie that both open. The
+  bake plan journey gives the shop five weeks of tomorrow's weekday through
+  the fixture Worker's `past_sales_at`, `past_stock_movements` and
+  `past_sell_out_asks` scenarios: copies of real QR orders, bakes and
+  discards, and asks at past times, in time order. It proves a raise to the
+  20% cap (also for a week with no ask), a lower step, a price step at the
+  limit, a product on target, the product's own curve, the paid-off line of a
+  stored step, the oven load, one deadline card in Slack, Accept and Keep with
+  their refusals, and the agent's level card. The artifact is
+  `output/plan-106/bake-plan.json`.
 - `e2e/merchant-webhooks.test.ts`, `e2e/storefront-site-origins.test.ts` and
   `e2e/pi-webhooks.test.ts` are the journeys of the Webhooks page, the site lists and
   their agent tools (Plan 98 Slice 4): a secret is in exactly one answer, a receiver

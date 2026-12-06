@@ -34,6 +34,8 @@ import { ProfileState } from "./profile-state";
 import { ReviewPanel } from "./review-panel";
 import { SiteOriginsSection } from "./site-origins";
 import "./styles.css";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { CHECKOUT_MESSAGES, type CheckoutText } from "./checkout-messages";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CheckoutPaymentBinding } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
@@ -46,6 +48,7 @@ export function CheckoutProfilesRoute(props: {
   const [settingsProfileId, setSettingsProfileId] = React.useState<
     string | null
   >(null);
+  const text = useMessages(CHECKOUT_MESSAGES);
   const controller = useCheckoutProfilesController({
     organisationId: props.organisationId,
     mutate: props.mutate,
@@ -63,7 +66,7 @@ export function CheckoutProfilesRoute(props: {
   ]);
 
   if (state.kind === "loading") {
-    return <PageSkeleton label="Loading checkout settings" />;
+    return <PageSkeleton label={text.page.loading} />;
   }
   if (state.kind === "loadFailed") {
     return (
@@ -71,7 +74,7 @@ export function CheckoutProfilesRoute(props: {
         message={state.message}
         action={
           <button type="button" onClick={controller.reload}>
-            Try again
+            {text.tryAgain}
           </button>
         }
       />
@@ -80,18 +83,14 @@ export function CheckoutProfilesRoute(props: {
   if (state.kind === "empty") {
     return (
       <section className="checkout-profile-empty">
-        <h2>Set up how customers buy</h2>
-        <p>
-          Connect your commerce system to configure customer details, payment,
-          pickup, and shipping. Kiji support helps activate your storefront and
-          installs the starting checkout settings for you to review.
-        </p>
+        <h2>{text.page.emptyTitle}</h2>
+        <p>{text.page.emptyBody}</p>
         {props.integrationsPath == null ? null : (
           <Link
             className="checkout-profile-empty-action"
             to={props.integrationsPath}
           >
-            Open integrations
+            {text.page.openIntegrations}
           </Link>
         )}
       </section>
@@ -111,7 +110,7 @@ export function CheckoutProfilesRoute(props: {
   return (
     <section
       className="checkout-profile-workspace"
-      aria-label="Checkout profiles"
+      aria-label={text.page.label}
     >
       <div className="checkout-profile-detail">
         <header className="checkout-profile-detail-header">
@@ -119,10 +118,10 @@ export function CheckoutProfilesRoute(props: {
             <h2>{selected.profile.name}</h2>
             <ProfileState state={selected.profile.lifecycle.state} />
             {unsaved ? (
-              <span className="checkout-blocked">Unsaved changes</span>
+              <span className="checkout-blocked">{text.page.unsaved}</span>
             ) : null}
             <span className="checkout-profile-live">
-              {activeStorefrontSummary(activeStorefronts)}
+              {activeStorefrontSummary(text, activeStorefronts)}
             </span>
           </div>
           <button
@@ -136,10 +135,10 @@ export function CheckoutProfilesRoute(props: {
             )}
           >
             {settingsOpen
-              ? "Hide settings"
+              ? text.page.hideSettings
               : selected.profile.lifecycle.state === "draft" && props.canManage
-                ? "Edit settings"
-                : "View settings"}
+                ? text.page.editSettings
+                : text.page.viewSettings}
           </button>
         </header>
 
@@ -155,8 +154,7 @@ export function CheckoutProfilesRoute(props: {
         )}
         {selected.profile.lifecycle.state === "retired" ? (
           <p className="checkout-profile-locked-note">
-            Retired profiles are locked and cannot be activated again. In-flight
-            checkouts stay valid.
+            {text.page.retiredNote}
           </p>
         ) : null}
 
@@ -243,9 +241,12 @@ function focusCheckoutError(
   notice.current?.scrollIntoView({ block: "center", behavior: "auto" });
 }
 
-function activeStorefrontSummary(activeStorefronts: readonly string[]): string {
-  if (activeStorefronts.length === 0) return "Not live on a storefront";
-  return `Live on ${activeStorefronts.length} ${activeStorefronts.length === 1 ? "storefront" : "storefronts"}`;
+function activeStorefrontSummary(
+  text: CheckoutText,
+  activeStorefronts: readonly string[],
+): string {
+  if (activeStorefronts.length === 0) return text.page.notLive;
+  return text.page.liveOn(activeStorefronts.length);
 }
 
 function closeReview(dispatch: React.Dispatch<CheckoutProfilesAction>): void {

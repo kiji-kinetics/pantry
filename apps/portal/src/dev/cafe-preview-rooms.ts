@@ -52,7 +52,49 @@ function menuDocument(): MenuDraftDoc {
           placement: { sectionId: item.sectionId, order },
         }),
       );
+  addPreviewOptions(created.value);
   return created.value;
+}
+
+/**
+ * Plan 108 phases 2 and 3: a milk group on the latte. Oat milk costs ¥100
+ * more and uses 210 ml oat milk in place of 210 ml whole milk.
+ */
+function addPreviewOptions(document: MenuDraftDoc): void {
+  const group = "option_group_milk";
+  const ml = (amount: number) => ({
+    amount,
+    scale: 0,
+    unit: "milliliter" as const,
+  });
+  const steps = [
+    document.addOptionGroup({
+      id: group,
+      name: "Milk",
+      order: 0,
+      minimum: 0,
+      maximum: 1,
+    }),
+    document.addOption(group, {
+      id: "option_oat_milk",
+      name: "Oat milk",
+      price: 100,
+      order: 0,
+    }),
+    document.addOption(group, {
+      id: "option_soy_milk",
+      name: "Soy milk",
+      price: 80,
+      order: 1,
+    }),
+    document.setOptionStock(group, "option_oat_milk", [
+      { kind: "reduce", inventoryItemId: "item_whole_milk", quantity: ml(210) },
+      { kind: "add", inventoryItemId: "item_oat_milk", quantity: ml(210) },
+    ]),
+    document.setItemOptionGroups("item_latte", [group]),
+  ];
+  if (steps.some((step) => !step.ok))
+    throw new Error("The preview options could not be made.");
 }
 
 /** The designed menu that each preview board starts from. */

@@ -19,7 +19,7 @@ const year = new Date().getFullYear();
           />
           <img
             class="pantry-docs-footer__mark pantry-docs-footer__mark--dark"
-            src="/brand/kiji-icon.svg"
+            src="/brand/kiji-mark-on-dark.svg"
             alt=""
             aria-hidden="true"
           />

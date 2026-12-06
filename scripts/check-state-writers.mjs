@@ -5,7 +5,9 @@
 // `INSERT INTO <table> (… <column> …)`, which covers `ON CONFLICT … DO
 // UPDATE`. A writer outside the owner must be listed in
 // `scripts/state-writers-ratchet.json`, and its count may only fall. Run
-// `node scripts/check-state-writers.mjs --update` when a writer moves.
+// `node scripts/check-state-writers.mjs --update` when a writer moves. A
+// machine whose `store.rows` selects its rows in a shared table counts only
+// the files that name the quoted value that marks those rows.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -65,13 +67,29 @@ function writesIn(text, table, column) {
   return count;
 }
 
+/**
+ * The quoted values that mark a machine's rows in a shared table. A JSON
+ * path such as '$.kind' names a field, not the rows.
+ */
+function rowMarkers(store) {
+  return store.rows === undefined
+    ? []
+    : [...store.rows.matchAll(/'([^']+)'/gu)]
+        .map((match) => match[1])
+        .filter((value) => !value.startsWith("$"));
+}
+
 const found = {};
 for (const machine of machines) {
   const { table, column } = machine.store;
+  const markers = rowMarkers(machine.store);
   for (const path of productSources) {
     const file = relative(root, path);
     if (file === machine.owner) continue;
-    const count = writesIn(readFileSync(path, "utf8"), table, column);
+    const text = readFileSync(path, "utf8");
+    if (markers.length > 0 && !markers.some((marker) => text.includes(marker)))
+      continue;
+    const count = writesIn(text, table, column);
     if (count === 0) continue;
     found[machine.name] ??= {};
     found[machine.name][file] = count;

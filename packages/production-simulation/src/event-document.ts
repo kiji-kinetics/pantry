@@ -142,7 +142,7 @@ function domainEvent(raw: unknown): DomainEvent {
         kind: "resource-claimed",
         resource: d.id("resource", r.resource),
         task: d.id("task", r.task),
-        allocation: d.choice(r.allocation, "reserved", "occupied", "held"),
+        allocation: d.choice(r.allocation, "occupied", "held"),
         units: d.positive(r.units),
       };
     }
@@ -247,10 +247,6 @@ function domainEvent(raw: unknown): DomainEvent {
         source: d.id("arrival-source", r.source),
         arrival: d.natural(r.arrival),
       };
-    }
-    case "task-reserved": {
-      const r = d.record(raw, ["kind", "task"]);
-      return { kind: "task-reserved", task: d.id("task", r.task) };
     }
     case "decision-taken": {
       const r = d.record(raw, ["kind", "task", "outcome"]);

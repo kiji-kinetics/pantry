@@ -4,9 +4,22 @@ import {
   type OrganisationCreationRequest,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 import { controlMutation } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+
+const MESSAGES = defineMessages({
+  en: {
+    noOrganisation: "Pantry did not return the new organisation.",
+    noMembership: "Pantry did not return the new membership.",
+  },
+  ja: {
+    noOrganisation: "Pantry から新しい組織が返りませんでした。",
+    noMembership: "Pantry から新しいメンバー情報が返りませんでした。",
+  },
+});
 
 /**
  * The calls of the setup dialog and the invitation page (Plan 95 step 2).
@@ -31,7 +44,7 @@ export async function createOrganisation(
     ),
   );
   if (created === null)
-    throw new Error("Pantry did not return the new organisation.");
+    throw new Error(MESSAGES[portalLanguage()].noOrganisation);
   return created;
 }
 
@@ -54,5 +67,5 @@ export async function acceptOrganisationInvitation(
     { token: invitation.token },
   );
   if (!isRecord(answer) || answer.ok !== true || !isRecord(answer.member))
-    throw new Error("Pantry did not return the new membership.");
+    throw new Error(MESSAGES[portalLanguage()].noMembership);
 }

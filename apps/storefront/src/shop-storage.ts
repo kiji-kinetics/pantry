@@ -23,6 +23,11 @@ export function kioskStorageKey(shop: StorageShop): string {
   return shopStorageKey("kiosk", shop);
 }
 
+/** The last order of a buyer, for "my usual". */
+export function usualStorageKey(shop: StorageShop): string {
+  return shopStorageKey("usual", shop);
+}
+
 function shopStorageKey(kind: string, shop: StorageShop): string {
   return `pantry.${kind}.${shop.merchantId}.${shop.storefrontId}`;
 }

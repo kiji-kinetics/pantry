@@ -102,6 +102,16 @@ export function readFoodServiceResources(
         break;
     }
   }
+  // Plan 108: a published menu shows the revision of each modifier group
+  // that it pins, so a reader also gets each older revision that one pins.
+  modifierGroupRevisions.push(
+    ...pinnedModifierGroupRevisions(
+      database,
+      merchantId,
+      menus,
+      modifierGroupRevisions,
+    ),
+  );
   return {
     menus,
     modifierGroupRevisions,
@@ -113,6 +123,9 @@ export function readFoodServiceResources(
   };
 }
 
+/** A food service resource whose revisions a menu or a request pins. */
+type RevisionedResourceKind = "modifier_group_revision" | "recipe_revision";
+
 /** Resolve the immutable revision pinned by a menu, order or production request. */
 export function readRecipeRevision(
   database: CommerceDatabase,
@@ -120,16 +133,110 @@ export function readRecipeRevision(
   recipeId: string,
   revision: number,
 ): RecipeRevision | undefined {
-  const row = database
-    .prepare(
-      `SELECT resource_json AS resourceJson FROM food_service_resource
-     WHERE merchant_id = ? AND resource_kind = 'recipe_revision'
-       AND resource_id = ? AND revision = ?`,
-    )
-    .get<StoredResourceRow>(merchantId, recipeId, revision);
+  const row = readStoredRevision(
+    database,
+    merchantId,
+    "recipe_revision",
+    recipeId,
+    revision,
+  );
   return row === undefined
     ? undefined
     : parseRecipeRevision(JSON.parse(row.resourceJson));
+}
+
+/** The latest revision of one resource; undefined when it has none. */
+export function latestFoodServiceRevision(
+  database: CommerceDatabase,
+  merchantId: string,
+  kind: RevisionedResourceKind,
+  resourceId: string,
+): number | undefined {
+  return (
+    database
+      .prepare(
+        `SELECT MAX(revision) AS revision FROM food_service_resource
+     WHERE merchant_id = ? AND resource_kind = ? AND resource_id = ?`,
+      )
+      .get<{ revision: number | null }>(merchantId, kind, resourceId)
+      ?.revision ?? undefined
+  );
+}
+
+function readStoredRevision(
+  database: CommerceDatabase,
+  merchantId: string,
+  kind: RevisionedResourceKind,
+  resourceId: string,
+  revision: number,
+): StoredResourceRow | undefined {
+  return database
+    .prepare(
+      `SELECT resource_json AS resourceJson FROM food_service_resource
+     WHERE merchant_id = ? AND resource_kind = ?
+       AND resource_id = ? AND revision = ?`,
+    )
+    .get<StoredResourceRow>(merchantId, kind, resourceId, revision);
+}
+
+/**
+ * The modifier group revisions that a published menu pins and that `read`
+ * lacks: the older revisions of groups that have a newer one.
+ */
+function pinnedModifierGroupRevisions(
+  database: CommerceDatabase,
+  merchantId: string,
+  menus: readonly Menu[],
+  read: readonly ModifierGroupRevision[],
+): readonly ModifierGroupRevision[] {
+  const known = new Set(read.map(modifierGroupRevisionKey));
+  const pinned: ModifierGroupRevision[] = [];
+  for (const menu of menus) {
+    if (menu.lifecycle.state !== "published") continue;
+    for (const entry of menu.entries) {
+      for (const reference of entry.modifierGroupRevisions) {
+        const key = modifierGroupRevisionKey(reference);
+        if (known.has(key)) continue;
+        known.add(key);
+        const row = readStoredRevision(
+          database,
+          merchantId,
+          "modifier_group_revision",
+          reference.modifierGroupId,
+          reference.revision,
+        );
+        if (row === undefined) continue;
+        const observation = parseFoodServiceObservation({
+          kind: "modifier_group_revision",
+          resource: JSON.parse(row.resourceJson),
+        });
+        if (observation.kind === "modifier_group_revision")
+          pinned.push(observation.resource);
+      }
+    }
+  }
+  return pinned;
+}
+
+function modifierGroupRevisionKey(
+  group: Readonly<{ modifierGroupId: string; revision: number }>,
+): string {
+  return `${group.modifierGroupId}:${group.revision}`;
+}
+
+/** The latest revision of a modifier group among `groups`. */
+function latestModifierGroup(
+  groups: readonly ModifierGroupRevision[],
+  modifierGroupId: string,
+): ModifierGroupRevision | undefined {
+  let latest: ModifierGroupRevision | undefined;
+  for (const group of groups)
+    if (
+      group.modifierGroupId === modifierGroupId &&
+      (latest === undefined || group.revision > latest.revision)
+    )
+      latest = group;
+  return latest;
 }
 
 export function readPreparationTicket(
@@ -330,11 +437,15 @@ export function validateModifierGroupRevisionInput(
     return "modifierGroupRevision.cardinality";
   if (input.maximumSelections > input.options.length)
     return "modifierGroupRevision.cardinality";
+  if (!translatesOnce(input.translations))
+    return "modifierGroupRevision.translations";
   const optionIds = new Set<string>();
   for (const option of input.options) {
     if (optionIds.has(option.modifierOptionId))
       return "modifierGroupRevision.options.modifierOptionId";
     optionIds.add(option.modifierOptionId);
+    if (!translatesOnce(option.translations))
+      return "modifierGroupRevision.options.translations";
     const adjustmentIds = new Set<string>();
     for (const adjustment of option.requirementAdjustments) {
       if (adjustmentIds.has(adjustment.inventoryItemId)) {
@@ -393,6 +504,66 @@ function quantityLessThan(left: Quantity, right: Quantity): boolean {
   );
 }
 
+/**
+ * Plan 103: a menu with translations names its source language; its
+ * translation languages are unique and not the source; each translation is
+ * in one of them, once for each name.
+ */
+function menuLanguagesError(
+  input: PublishMenuCommand["menu"],
+): CommerceMutationErrorV1 | undefined {
+  const languages = input.languages ?? [];
+  const named =
+    input.sourceLanguage !== undefined ||
+    languages.length > 0 ||
+    (input.translations ?? []).length > 0 ||
+    input.sections.some((section) => (section.translations ?? []).length > 0) ||
+    input.entries.some((entry) => (entry.translations ?? []).length > 0);
+  if (!named) return undefined;
+  if (
+    input.sourceLanguage === undefined ||
+    new Set(languages).size !== languages.length ||
+    languages.includes(input.sourceLanguage)
+  )
+    return { code: "resource_relationship_invalid", field: "menu.languages" };
+  const translationLists: readonly (
+    | readonly Readonly<{ language: string }>[]
+    | undefined
+  )[] = [
+    input.translations,
+    ...input.sections.map((section) => section.translations),
+    ...input.entries.map((entry) => entry.translations),
+  ];
+  for (const translations of translationLists) {
+    if (
+      !translatesOnce(translations) ||
+      (translations ?? []).some(
+        (translation) =>
+          !languages.some((language) => language === translation.language),
+      )
+    )
+      return {
+        code: "resource_relationship_invalid",
+        field: "menu.translations",
+      };
+  }
+  return undefined;
+}
+
+/**
+ * Plan 103: a name has at most one translation in each language. A modifier
+ * group has no languages of its own: a menu shows the translation in each
+ * of the menu's languages, and its source text in every other language.
+ */
+function translatesOnce(
+  translations: readonly Readonly<{ language: string }>[] | undefined,
+): boolean {
+  const languages = (translations ?? []).map(
+    (translation) => translation.language,
+  );
+  return new Set(languages).size === languages.length;
+}
+
 export function validateMenuConfiguration(
   database: CommerceDatabase,
   input: PublishMenuCommand["menu"],
@@ -412,6 +583,8 @@ export function validateMenuConfiguration(
       };
     sectionIds.add(section.sectionId);
   }
+  const languageError = menuLanguagesError(input);
+  if (languageError !== undefined) return languageError;
   const entryIds = new Set<string>();
   for (const entry of input.entries) {
     if (entryIds.has(entry.menuEntryId))
@@ -561,8 +734,10 @@ export function validateMenuConfiguration(
           field: "menu.entries.modifierGroupRevisions",
         };
       modifierRefs.add(identity);
-      const modifier = foodService.modifierGroupRevisions.find(
-        (candidate) => candidate.modifierGroupId === reference.modifierGroupId,
+      // A publication pins the latest revision of each group (Plan 108).
+      const modifier = latestModifierGroup(
+        foodService.modifierGroupRevisions,
+        reference.modifierGroupId,
       );
       if (modifier === undefined)
         return {

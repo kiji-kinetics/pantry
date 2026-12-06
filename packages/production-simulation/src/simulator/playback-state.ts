@@ -632,3 +632,14 @@ function bookmark(cursor: ReplayState): Bookmark {
 function pausedCursor(cursor: Bookmark): ReplayState {
   return { time: cursor.time, speed: cursor.speed, playback: "paused" };
 }
+
+/** The first of `times` after `time`; `end` when none is. */
+export function nextEventTime(
+  times: Iterable<number>,
+  time: number,
+  end: number,
+  tolerance = 0.001,
+): number {
+  for (const at of times) if (at > time + tolerance) return at;
+  return end;
+}

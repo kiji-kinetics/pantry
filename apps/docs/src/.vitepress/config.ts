@@ -132,7 +132,7 @@ export default defineConfig({
     siteTitle: "Kiji Pantry docs",
     logo: {
       light: "/brand/kiji-mark.svg",
-      dark: "/brand/kiji-icon.svg",
+      dark: "/brand/kiji-mark-on-dark.svg",
       alt: "Kiji Pantry",
     },
     logoLink: siteOrigin,

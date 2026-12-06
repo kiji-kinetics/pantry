@@ -49,7 +49,7 @@ import {
 import { createPosedHumanWorkerGroup } from "./human-worker-figure";
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import { ensureLivingAssetsLoaded } from "./living-asset-loader";
-import { disposePhysicsObject } from "./physics-model";
+import { disposeObject } from "../../scene/dispose";
 import {
   buildPieCarrierGroup,
   createCanonicalCrimpedPastryFlexMesh,
@@ -307,7 +307,7 @@ export class FactoryStations {
       ensureLivingAssetsLoaded(signal),
     ]);
     if (signal.aborted) {
-      for (const group of loaded) group.traverse(disposePhysicsObject);
+      for (const group of loaded) group.traverse(disposeObject);
       return;
     }
     for (const group of loaded) this.root.add(group);
@@ -395,7 +395,7 @@ export class FactoryStations {
     if (key === this.key) return;
     this.key = key;
     for (const group of [this.contents, this.workers, this.applianceStates]) {
-      group.traverse(disposePhysicsObject);
+      group.traverse(disposeObject);
       group.clear();
     }
     const byAppliance = new Map<string, SynchronizedApplianceState>();
@@ -686,7 +686,7 @@ export class FactoryStations {
   }
 
   dispose(): void {
-    this.root.traverse(disposePhysicsObject);
+    this.root.traverse(disposeObject);
     this.root.clear();
   }
 }

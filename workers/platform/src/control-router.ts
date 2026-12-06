@@ -60,6 +60,10 @@ import {
   matchBakeryPhysicsSummariesRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-physics-summaries";
 import {
+  handleKitchenScenarioControlRoute,
+  matchKitchenScenarioControlRoute,
+} from "@kiji-kinetics/area-kitchen/server/control/routes/kitchen-scenarios";
+import {
   handleBakeryRunRoute,
   matchBakeryRunRoute,
 } from "@kiji-kinetics/area-kitchen/server/control/routes/bakery-runs";
@@ -242,6 +246,22 @@ import {
   matchSoldOutControlRoute,
 } from "@kiji-kinetics/area-cafe/server/control/routes/sold-out";
 import {
+  handleOrderAheadControlRoute,
+  matchOrderAheadControlRoute,
+} from "@kiji-kinetics/area-cafe/server/control/routes/order-ahead";
+import {
+  handleGoogleProfileControlRoute,
+  matchGoogleProfileControlRoute,
+} from "@kiji-kinetics/area-integrations/server/control/routes/google-profile";
+import {
+  handleShopHoursControlRoute,
+  matchShopHoursControlRoute,
+} from "@kiji-kinetics/area-cafe/server/control/routes/shop-hours";
+import {
+  handleStaffRosterControlRoute,
+  matchStaffRosterControlRoute,
+} from "@kiji-kinetics/area-cafe/server/control/routes/staff-roster";
+import {
   handleSupplierPayoutControlRoute,
   matchSupplierPayoutControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/supplier-payouts";
@@ -304,6 +324,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchBakeryPhysicsSummariesRoute,
     handleBakeryPhysicsSummariesRoute,
+  ),
+  controlRouteFamily(
+    matchKitchenScenarioControlRoute,
+    handleKitchenScenarioControlRoute,
   ),
   controlRouteFamily(matchBakeryRunRoute, handleBakeryRunRoute),
   controlRouteFamily(matchBakeryRunArtifactRoute, handleBakeryRunArtifactRoute),
@@ -482,6 +506,16 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchOrderTimesControlRoute, handleOrderTimesControlRoute),
   controlRouteFamily(matchOrderQueueControlRoute, handleOrderQueueControlRoute),
   controlRouteFamily(matchSoldOutControlRoute, handleSoldOutControlRoute),
+  controlRouteFamily(matchOrderAheadControlRoute, handleOrderAheadControlRoute),
+  controlRouteFamily(
+    matchGoogleProfileControlRoute,
+    handleGoogleProfileControlRoute,
+  ),
+  controlRouteFamily(matchShopHoursControlRoute, handleShopHoursControlRoute),
+  controlRouteFamily(
+    matchStaffRosterControlRoute,
+    handleStaffRosterControlRoute,
+  ),
   controlRouteFamilyWith(matchSupplierPayoutControlRoute, (call, route) =>
     handleSupplierPayoutControlRoute(call.request, call.env, route, call.url),
   ),

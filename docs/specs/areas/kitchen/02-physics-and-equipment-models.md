@@ -109,9 +109,40 @@ values come from a vendor simulation file, so they are not a rating.
   2 ms only. An idle cell offers a settled hold (`cold-cell-rest.1`) after it rests for
   one second (500 steps). The hold is qualified against four hours (7,200,000 steps) of
   ordinary advancement.
+- The engine keeps the phase of each cell in one union (`CellPhase` in `state.ts`):
+  `idle`, `held`, `dispatched`, `started`, `running`, `ended` and `faulted`.
+  `cellStep` (`cell-phase.ts`) is the one function that changes a cell. A save and a
+  host reply keep the stored shape of a cell (`hold`, `attempt`, `pending` and
+  `prepared`), so the digests of a save do not change.
+- A pause, a recovery and a save take the run only where each cell is settled
+  (`cell-settled.ts`): no boundary change is prepared, and the cell is at the run time
+  or a settled hold keeps one state through it. An unsettled run refuses with
+  `boundary_unsettled` and the cell.
+- The controller loads an operation at `start`, and the first segment names the
+  checkpoint from before the start. Between the two the cell is `started`. A save
+  takes the controller's export there: the same step with the operation loaded
+  (`loadedCell`). The save reads as `running` from that checkpoint, and the restored
+  controller names it as the predecessor of the next segment.
+- An execution host (`execution-host.ts`) holds one session (`host-session.ts`):
+  `empty`, `live` or `faulted`. `sessionStep` is the one function that takes a session
+  and a request. The host runs one request at a time in the order of arrival, on any
+  transport. `dispose` and `artifact` are valid in each state. A fault ends the run:
+  each later request except those two refuses with `host_faulted` and the fault, and
+  `dispose` closes the cells. A cell that does not close stays named
+  (`cells_not_closed`) until a later `dispose` closes it. A refused `begin` closes each
+  cell that it opened.
+- A recording pack that the artifact queue cannot take waits in the host. The drive
+  hands the run back, and the next drive or save refuses with `recording_queue_limit`
+  until the caller stores the queue. It is not a physics fault.
 - A failed operation holds the cell. The cell refuses new work until an explicit
   `recover` command, which ends with the `recovered` outcome. A recovery records the
   events `carrier-removed` and `recovery-completed`.
+- A recovery that fails releases what it held: the human in place, a worker who has
+  not finished, and the place on the destination. The failed task keeps its own held
+  claims and its reservation. If the carrier is still in the cell, a new `recover`
+  command starts the next attempt (`nextAttemptId`: `@2`, then `@3`), and the host
+  view offers the recovery form again (`contents` of a `recovery-failed` view). A
+  recovery that fails after the human removed the carrier has no exit yet.
 - Espresso and pour-over station cells (`espresso_cell.rs`, `pour_over_cell.rs`) can
   include a coffee grinder.
 - A one-shot command runs as a host program in bounded calls (`program.rs`): `run`,

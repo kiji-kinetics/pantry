@@ -119,6 +119,9 @@ installation with settings. It needs at least one function, handler or action.
 - A new API key gets only scopes that its creator holds. It never holds
   `payments:record` or `credentials:write`. It can have an `expiresAt`, after which it
   is refused.
+- Only Pantry's app installation and the operator token write the webhook subscription
+  `pantry`, move the cursor of the feed consumer `pantry` and acknowledge a delivery
+  (COM-01). Each other credential gets 403, whatever its scopes are.
 - Each receipt names its `actor`. An app can name a person in the `Commerce-Actor`
   header. Pantry sends the member's person id on Portal changes
   (`commerce/contract/merchant-control.ts`) and approved agent actions.

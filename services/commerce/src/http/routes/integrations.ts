@@ -3,6 +3,10 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ApiAccess, CredentialCommandResult } from "../../api-access.ts";
 import { parseShowCommerceWebhookSecretV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import { isRecord } from "@kiji-kinetics/std";
+import {
+  refusePantryWrite,
+  type WebhookSubscriptionWrite,
+} from "../admission.ts";
 import type { HttpRouteContext } from "../context.ts";
 import { hasMerchantId, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
@@ -116,6 +120,8 @@ export async function feedConsumerRoute(
   } else {
     const body = await readJsonBody(request);
     if (!body.ok) return body.response;
+    const refused = refusePantryWrite(ctx, request, route, body.value);
+    if (refused !== undefined) return refused;
     result = consumers.advance(route.merchantId, route.consumerId, body.value);
   }
   return result.kind === "ok"
@@ -123,38 +129,57 @@ export async function feedConsumerRoute(
     : jsonResponse(result.status, { message: result.message });
 }
 
-export async function createWebhookSubscriptionRoute(
+/**
+ * Every write of a webhook subscription, so that each one passes the check of
+ * who may write it.
+ */
+export async function webhookSubscriptionRoute(
   ctx: HttpRouteContext,
   request: Request,
-  route: Variant<
-    Exclude<CommerceRoute, BuyerRoute>,
-    "create_webhook_subscription"
-  >,
+  route: WebhookSubscriptionWrite,
 ): Promise<Response> {
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
-  if (!hasMerchantId(body.value, route.merchantId))
+  const { value } = body;
+  const refused = refusePantryWrite(ctx, request, route, value);
+  if (refused !== undefined) return refused;
+  switch (route.kind) {
+    case "create_webhook_subscription":
+      return createWebhookSubscription(ctx, route, value);
+    case "restart_webhook_subscription":
+    case "rotate_webhook_secret":
+    case "delete_webhook_subscription":
+      return changeWebhookSubscription(ctx, route, value);
+    case "show_webhook_secret":
+      return showWebhookSecret(ctx, route, value);
+  }
+}
+
+function createWebhookSubscription(
+  ctx: HttpRouteContext,
+  route: Variant<WebhookSubscriptionWrite, "create_webhook_subscription">,
+  body: unknown,
+): Response {
+  if (!hasMerchantId(body, route.merchantId))
     return jsonResponse(400, {
       message: "Merchant path and command must match",
     });
   return jsonResponse(200, {
     schemaVersion: "commerce.webhook-subscription-created.v1",
-    ...ctx.authority.createWebhookSubscription(body.value),
+    ...ctx.authority.createWebhookSubscription(body),
   });
 }
 
-export async function webhookSubscriptionChangeRoute(
+function changeWebhookSubscription(
   ctx: HttpRouteContext,
-  request: Request,
   route: Variant<
-    Exclude<CommerceRoute, BuyerRoute>,
+    WebhookSubscriptionWrite,
     | "restart_webhook_subscription"
     | "rotate_webhook_secret"
     | "delete_webhook_subscription"
   >,
-): Promise<Response> {
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
+  body: unknown,
+): Response {
   const schemaVersion =
     route.kind === "restart_webhook_subscription"
       ? "commerce.restart-webhook-subscription.v1"
@@ -162,10 +187,10 @@ export async function webhookSubscriptionChangeRoute(
         ? "commerce.rotate-webhook-secret.v1"
         : "commerce.delete-webhook-subscription.v1";
   if (
-    !hasMerchantId(body.value, route.merchantId) ||
-    !isRecord(body.value) ||
-    body.value.subscriptionId !== route.subscriptionId ||
-    body.value.schemaVersion !== schemaVersion
+    !hasMerchantId(body, route.merchantId) ||
+    !isRecord(body) ||
+    body.subscriptionId !== route.subscriptionId ||
+    body.schemaVersion !== schemaVersion
   )
     return jsonResponse(400, {
       message: "The path and the command must name the same change",
@@ -173,19 +198,17 @@ export async function webhookSubscriptionChangeRoute(
   if (route.kind === "rotate_webhook_secret")
     return jsonResponse(200, {
       schemaVersion: "commerce.webhook-secret-rotated.v1",
-      ...ctx.authority.rotateWebhookSecret(body.value),
+      ...ctx.authority.rotateWebhookSecret(body),
     });
-  return jsonResponse(200, ctx.authority.changeWebhookSubscription(body.value));
+  return jsonResponse(200, ctx.authority.changeWebhookSubscription(body));
 }
 
-export async function showWebhookSecretRoute(
+function showWebhookSecret(
   ctx: HttpRouteContext,
-  request: Request,
-  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "show_webhook_secret">,
-): Promise<Response> {
-  const body = await readJsonBody(request);
-  if (!body.ok) return body.response;
-  const input = parseShowCommerceWebhookSecretV1(body.value);
+  route: Variant<WebhookSubscriptionWrite, "show_webhook_secret">,
+  body: unknown,
+): Response {
+  const input = parseShowCommerceWebhookSecretV1(body);
   if (!input.ok)
     return jsonResponse(400, { message: "The secret display body is invalid" });
   const response = jsonResponse(

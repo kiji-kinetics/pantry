@@ -6,7 +6,15 @@ import {
   type FinancierHobModel,
   type FinancierMixerTool,
 } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import { RecipeChoice } from "../shared/recipe-form";
+import {
+  RecipeChoice,
+  RecipeAuthorForm,
+  AuthorHobChoice,
+  RecipeNumber,
+} from "../shared/recipe-form";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 
 type Props = Readonly<{
   prepared(recipe: FinancierBatterRecipeConfig): void;
@@ -21,38 +29,50 @@ type State = Readonly<{
   notice: string;
 }>;
 
-const HOB_ITEMS = [
-  { value: "maruzen", label: "Maruzen MIH-02C (2.0 kW ceramic plate)" },
-  {
-    value: "vollrath",
-    label: "Vollrath Mirage Pro 59500P (1.8 kW countertop)",
+const MESSAGES = defineMessages({
+  en: {
+    form: "Financier batter Cobot recipe",
+    intro: (butterG: string, butterC: string) =>
+      `Browns ${butterG} g butter to ${butterC} °C and mixes 726 g batter.`,
+    agitator: "Hobart HL200 20 qt agitator",
+    tools: {
+      beater: "Hobart BBEATER-HL20 Cast Aluminium Flat Beater",
+      whip: "Hobart DWHIP-HL20 Stainless Wire Whip",
+    },
+    butter: "Raw dairy butter charge (g)",
+    peak: "Target beurre noisette Maillard peak (°C)",
+    checks: {
+      none: "Normal run (152 °C hazelnut beurre noisette + 726 g batter)",
+      burntButter: "Burnt butter fault (> 170 °C scorched milk solids)",
+      guardInterlock:
+        "Hobart HL200 wire guard interlock trip during Speed 2 agitation",
+    },
+    invalid:
+      "Choose 140–220 g dairy butter and a 142–160 °C beurre noisette Maillard target.",
+    prepare: "Prepare Financier batter station",
   },
-  {
-    value: "panasonic-kz-ck1402",
-    label: "Panasonic KZ-CK1402 (1.4 kW / 100 V starter hob)",
+  ja: {
+    form: "フィナンシェ生地の協働ロボットのレシピ",
+    intro: (butterG, butterC) =>
+      `バター ${butterG} g を ${butterC} °C まで焦がし、生地 726 g を混ぜます。`,
+    agitator: "Hobart HL200 20 qt のアタッチメント",
+    tools: {
+      beater: "Hobart BBEATER-HL20 アルミ鋳造の平面ビーター",
+      whip: "Hobart DWHIP-HL20 ステンレスのワイヤーホイップ",
+    },
+    butter: "生のバターの量（g）",
+    peak: "焦がしバターの目標温度（°C）",
+    checks: {
+      none: "通常の実行（152 °C のヘーゼルナッツ色の焦がしバター + 生地 726 g）",
+      burntButter: "バターの焦げすぎ（170 °C 超で乳固形分が焦げる）",
+      guardInterlock:
+        "速度 2 で混ぜている間に Hobart HL200 のワイヤーガードのインターロックが作動",
+    },
+    invalid:
+      "バターは 140〜220 g、焦がしバターの目標温度は 142〜160 °C で選んでください。",
+    prepare: "フィナンシェ生地のステーションを準備",
   },
-  { value: "rinnai-rsb-150pj", label: "Rinnai RSB-150PJ (5.23 kW gas stove)" },
-];
-
-const TOOL_ITEMS = [
-  { value: "beater", label: "Hobart BBEATER-HL20 Cast Aluminium Flat Beater" },
-  { value: "whip", label: "Hobart DWHIP-HL20 Stainless Wire Whip" },
-];
-
-const CHECK_ITEMS = [
-  {
-    value: "none",
-    label: "Normal run (152 °C hazelnut beurre noisette + 726 g batter)",
-  },
-  {
-    value: "burnt-butter",
-    label: "Burnt butter fault (> 170 °C scorched milk solids)",
-  },
-  {
-    value: "guard-interlock",
-    label: "Hobart HL200 wire guard interlock trip during Speed 2 agitation",
-  },
-];
+});
 
 export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
   state: State = {
@@ -76,10 +96,7 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
       targetButterC < 142 ||
       targetButterC > 160
     ) {
-      this.setState({
-        notice:
-          "Choose 140–220 g dairy butter and a 142–160 °C beurre noisette Maillard target.",
-      });
+      this.setState({ notice: MESSAGES[portalLanguage()].invalid });
       return;
     }
     this.props.prepared({
@@ -94,33 +111,28 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
   }
 
   render(): React.ReactNode {
+    const m = MESSAGES[portalLanguage()];
+    const words = RECIPE_VIEW_WORDS[portalLanguage()];
     return (
-      <form
-        onSubmit={this.submit.bind(this)}
-        aria-label="Financier batter Cobot recipe"
+      <RecipeAuthorForm
+        text={{
+          label: m.form,
+          notes: [m.intro(this.state.butterG, this.state.targetButterC)],
+          prepare: m.prepare,
+        }}
+        notice={this.state.notice}
+        submit={this.submit.bind(this)}
       >
-        <p>
-          Browns {this.state.butterG} g butter to {this.state.targetButterC} °C
-          and mixes 726 g batter.
-        </p>
-        <RecipeChoice
-          label="Induction hob model"
-          items={HOB_ITEMS}
+        <AuthorHobChoice
           value={this.state.hob}
-          choose={(v) => {
-            this.setState({
-              hob:
-                v === "vollrath" ||
-                v === "panasonic-kz-ck1402" ||
-                v === "rinnai-rsb-150pj"
-                  ? v
-                  : "maruzen",
-            });
-          }}
+          choose={(hob) => this.setState({ hob })}
         />
         <RecipeChoice
-          label="Hobart HL200 20 qt agitator"
-          items={TOOL_ITEMS}
+          label={m.agitator}
+          items={[
+            { value: "beater", label: m.tools.beater },
+            { value: "whip", label: m.tools.whip },
+          ]}
           value={this.state.tool}
           choose={(value) => {
             this.setState({
@@ -128,33 +140,31 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <label>
-          Raw dairy butter charge (g)
-          <input
-            type="number"
-            min={140}
-            max={220}
-            step={5}
-            value={this.state.butterG}
-            onChange={(e) => this.setState({ butterG: e.currentTarget.value })}
-          />
-        </label>
-        <label>
-          Target beurre noisette Maillard peak (°C)
-          <input
-            type="number"
-            min={142}
-            max={160}
-            step={1}
-            value={this.state.targetButterC}
-            onChange={(e) =>
-              this.setState({ targetButterC: e.currentTarget.value })
-            }
-          />
-        </label>
+        <RecipeNumber
+          label={m.butter}
+          min={140}
+          max={220}
+          step={5}
+          value={this.state.butterG}
+          onChange={(e) => this.setState({ butterG: e.currentTarget.value })}
+        />
+        <RecipeNumber
+          label={m.peak}
+          min={142}
+          max={160}
+          step={1}
+          value={this.state.targetButterC}
+          onChange={(e) =>
+            this.setState({ targetButterC: e.currentTarget.value })
+          }
+        />
         <RecipeChoice
-          label="Process check"
-          items={CHECK_ITEMS}
+          label={words.processCheck}
+          items={[
+            { value: "none", label: m.checks.none },
+            { value: "burnt-butter", label: m.checks.burntButter },
+            { value: "guard-interlock", label: m.checks.guardInterlock },
+          ]}
           value={this.state.check}
           choose={(v) => {
             this.setState({
@@ -163,9 +173,7 @@ export class FinancierBatterRecipeAuthor extends React.Component<Props, State> {
             });
           }}
         />
-        <button type="submit">Prepare Financier batter station</button>
-        <p role="status">{this.state.notice}</p>
-      </form>
+      </RecipeAuthorForm>
     );
   }
 }

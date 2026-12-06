@@ -1,0 +1,682 @@
+// Plan 107 (Phase 2): Custom tenant floor layouts, customer-authored workflows,
+// bounded 6-variant Tier-1 sweeps, legacy bakery_scenario one-way import (D8),
+// cross-organisation isolation, editable world/demand draft unlocks, and Sous
+// Chef Phase 2 tools with passSharedDraftExit.
+import { http } from "msw";
+import { expect, it } from "vitest";
+import { importScenario } from "@kiji-kinetics/bakery-workflow";
+import { applyWorkflowChanges } from "@kiji-kinetics/bakery-workflow/changes";
+import { compileDraft } from "@kiji-kinetics/bakery-workflow/draft";
+import {
+  parseKitchenFloorLayoutListResponse,
+  parseKitchenScenarioListResponse,
+  parseKitchenScenarioSweepResponse,
+} from "@kiji-kinetics/kitchen-control-api";
+import { isRecord } from "@kiji-kinetics/std";
+import { compileLatte } from "../../../../packages/production-simulation/src/recipes/bakery/latte";
+import {
+  chatDirect,
+  chatThrough,
+  lastOutput,
+  replyToModel,
+  toolValue,
+  writeArtifact,
+  type Journey,
+  type Script,
+} from "./bake-support";
+import { allowHeldStep } from "./chat-journey-support";
+import { controlBase, send } from "./device-fleet-support";
+import {
+  installMemoryFixture,
+  joinMember,
+  type Member,
+} from "./memory-support";
+import { network } from "./network";
+
+const LOCATION_ID = "location_atelier";
+const LAYOUT_ID = "atelier-6x4";
+const SCENARIO_ID = "cardamom-morning";
+
+type Phase2Journey = Journey & {
+  layoutDocV2: Record<string, unknown>;
+};
+
+function makeCustomLayout(
+  title = "Atelier 6m x 4m Kitchen",
+  oven2Capacity = 2,
+): Record<string, unknown> {
+  return {
+    schema: "floor_layout.v1",
+    layoutId: LAYOUT_ID,
+    locationId: LOCATION_ID,
+    title,
+    templateRoomId: null,
+    widthMeters: 6,
+    depthMeters: 4,
+    ceilingHeightMeters: 2.8,
+    polygon: null,
+    zones: [
+      {
+        id: "main-bake",
+        label: "Main baking hall",
+        kind: "main",
+        x0: -3,
+        z0: -2,
+        x1: 3,
+        z1: 2,
+      },
+    ],
+    walls: [
+      {
+        id: "center-baffle",
+        x0: 0,
+        z0: -1.6,
+        x1: 0,
+        z1: -0.2,
+        thickness: 0.14,
+        height: 1.8,
+        exterior: false,
+      },
+    ],
+    doors: [
+      {
+        id: "front-door",
+        label: "Shop entrance",
+        hingeX: -2.9,
+        hingeZ: 1.9,
+        leafX: -2.0,
+        leafZ: 1.9,
+        width: 0.9,
+        height: 2.1,
+        swingRad: -Math.PI / 2,
+      },
+    ],
+    windows: [],
+    equipment: [
+      {
+        instanceId: "mixer-1",
+        modelId: "station-mixer",
+        label: "Planetary Mixer",
+        x: -2.1,
+        z: -0.9,
+        rotY: Math.PI / 2,
+        halfWidth: 0.6,
+        halfDepth: 0.325,
+        handoffOffset: [0, 0.76],
+        capacity: 1,
+        ratedKw: 0.75,
+      },
+      {
+        instanceId: "bench-1",
+        modelId: "stage",
+        label: "Shaping Bench",
+        x: -2.1,
+        z: 0.7,
+        rotY: Math.PI / 2,
+        halfWidth: 0.6,
+        halfDepth: 0.325,
+        handoffOffset: [0, 0.76],
+        capacity: 2,
+        ratedKw: 0,
+      },
+      {
+        instanceId: "oven-1",
+        modelId: "station-oven",
+        label: "Deck Oven A",
+        x: 2.0,
+        z: -1.1,
+        rotY: -Math.PI / 2,
+        halfWidth: 0.55,
+        halfDepth: 0.425,
+        handoffOffset: [0, 0.84],
+        capacity: 2,
+        ratedKw: 4.2,
+      },
+      {
+        instanceId: "oven-2",
+        modelId: "station-oven",
+        label: "Deck Oven B",
+        x: 2.0,
+        z: 0.5,
+        rotY: -Math.PI / 2,
+        halfWidth: 0.55,
+        halfDepth: 0.425,
+        handoffOffset: [0, 0.84],
+        capacity: oven2Capacity,
+        ratedKw: 4.2,
+      },
+      {
+        instanceId: "pack-1",
+        modelId: "pack",
+        label: "Packing Counter",
+        x: 0.0,
+        z: 1.4,
+        rotY: 0,
+        halfWidth: 0.6,
+        halfDepth: 0.325,
+        handoffOffset: [0, -0.76],
+        capacity: 2,
+        ratedKw: 0,
+      },
+    ],
+  };
+}
+
+function makeCustomScenario(layoutDigest: string): Record<string, unknown> {
+  return {
+    schema: "customer_scenario.v1",
+    scenarioId: SCENARIO_ID,
+    locationId: LOCATION_ID,
+    title: "Cardamom croissant morning rush",
+    note: "Custom product workflow on 6m x 4m kitchen with 2 ovens and 1 mixer",
+    floorLayoutId: LAYOUT_ID,
+    floorLayoutDigest: layoutDigest,
+    walkSpeedPreset: "standard",
+    shiftStartMinute: 360,
+    shiftHorizonSeconds: 28_800,
+    staff: [
+      {
+        workerId: "baker-1",
+        label: "Head Baker",
+        initialStationId: "mixer-1",
+        shiftStartMinute: 360,
+        shiftEndMinute: 840,
+        hourlyRateMinor: 1600,
+      },
+    ],
+    workflows: [
+      {
+        workflowId: "cardamom-croissant",
+        productId: "cardamom-croissant",
+        productName: "Cardamom croissant",
+        commerceInventoryItemId: null,
+        batchYieldPieces: 12,
+        outputDestinationId: "croissant-counter",
+        outputDestinationRole: "serving",
+        steps: [
+          {
+            stepKey: "mix-dough",
+            label: "Mix cardamom dough",
+            kind: "work",
+            semanticRole: "prep",
+            durationSeconds: 360,
+            equipmentIds: ["mixer-1"],
+            stationId: "mixer-1",
+            workerIds: ["baker-1"],
+            prerequisites: [],
+          },
+          {
+            stepKey: "shape-trays",
+            label: "Laminate and shape",
+            kind: "work",
+            semanticRole: "prep",
+            durationSeconds: 420,
+            equipmentIds: ["bench-1"],
+            stationId: "bench-1",
+            workerIds: ["baker-1"],
+            prerequisites: ["mix-dough"],
+          },
+          {
+            stepKey: "bake-oven",
+            label: "Bake in deck oven",
+            kind: "wait",
+            semanticRole: "bake",
+            durationSeconds: 900,
+            equipmentIds: ["oven-1"],
+            stationId: "oven-1",
+            workerIds: [],
+            prerequisites: ["shape-trays"],
+          },
+          {
+            stepKey: "pack-serve",
+            label: "Glaze and tray for counter",
+            kind: "work",
+            semanticRole: "serve",
+            durationSeconds: 240,
+            equipmentIds: ["pack-1"],
+            stationId: "pack-1",
+            workerIds: ["baker-1"],
+            prerequisites: ["bake-oven"],
+          },
+        ],
+      },
+    ],
+    demand: {
+      kind: "manual",
+      arrivals: [
+        { workflowId: "cardamom-croissant", offsetSeconds: 0, batches: 2 },
+        { workflowId: "cardamom-croissant", offsetSeconds: 1800, batches: 2 },
+      ],
+    },
+    calibration: {
+      rejectRatePct: 0,
+      shelfWastePct: 4,
+      orderSlaSeconds: 3600,
+      electricityRateMinorPerKwh: 32,
+      seed: 107,
+    },
+  };
+}
+
+function scripts(journey: Phase2Journey): Readonly<Record<string, Script>> {
+  return {
+    READLAYOUT: {
+      tool: "kitchen_floor_layout_read",
+      args: () => ({ locationId: LOCATION_ID, layoutId: LAYOUT_ID }),
+      ask: ["kitchen.scenario.read"],
+    },
+    SETLAYOUT: {
+      tool: "kitchen_floor_layout_set",
+      args: () => ({
+        document: journey.layoutDocV2,
+        expectedRevision: 1,
+      }),
+      ask: ["kitchen.scenario.edit"],
+    },
+    SWEEPSCENARIO: {
+      tool: "kitchen_scenario_sweep",
+      args: () => ({
+        scenarioId: SCENARIO_ID,
+        variants: [
+          {
+            variantId: "agent-1-staff",
+            label: "1 staff · 100%",
+            staffCount: 1,
+            equipmentCapacityOverrides: {},
+            demandScalePct: 100,
+            walkSpeedPreset: null,
+          },
+          {
+            variantId: "agent-3-staff",
+            label: "3 staff · 100%",
+            staffCount: 3,
+            equipmentCapacityOverrides: { "oven-1": 4 },
+            demandScalePct: 100,
+            walkSpeedPreset: "brisk",
+          },
+        ],
+      }),
+      ask: ["kitchen.scenario.run"],
+    },
+  };
+}
+
+it(
+  "creates a custom 6m x 4m floor layout and custom product workflow, runs a 6-variant sweep, imports a legacy scenario, isolates organisations, and runs Sous Chef Phase 2 tools",
+  { timeout: 420_000 },
+  customScenarioFloorSweepJourney,
+);
+
+async function customScenarioFloorSweepJourney(): Promise<void> {
+  const fixture = await installMemoryFixture();
+  const { organisationId, author: owner, viewer } = fixture;
+  const operator: Member = await joinMember(
+    organisationId,
+    "phase2-operator",
+    "operator",
+  );
+  const otherOrg = await installMemoryFixture();
+
+  const journey: Phase2Journey = {
+    outputs: {},
+    offered: new Set(),
+    inventoryItemId: "",
+    proposalId: "",
+    layoutDocV2: makeCustomLayout("Atelier 6m x 4m Kitchen (rev 2)", 3),
+  };
+
+  network.use(
+    http.post(
+      "https://openrouter.ai/api/v1/chat/completions",
+      replyToModel.bind(null, journey, scripts.bind(null, journey)),
+    ),
+  );
+
+  const base = controlBase(organisationId);
+
+  // 1. Validate geometric rejection (overlapping equipment -> 422) and viewer refusal (404).
+  const overlapping = makeCustomLayout();
+  const eqList = overlapping.equipment as Record<string, unknown>[];
+  eqList[1] = { ...eqList[1], x: -2.1, z: -0.9 };
+  const badOverlap = await send(
+    `${base}/kitchen/floor-layouts`,
+    operator.session,
+    "POST",
+    { document: overlapping, expectedRevision: null },
+  );
+  expect(badOverlap.status).toBe(422);
+
+  const viewerLayoutSave = await send(
+    `${base}/kitchen/floor-layouts`,
+    viewer.session,
+    "POST",
+    { document: makeCustomLayout(), expectedRevision: null },
+  );
+  expect(viewerLayoutSave.status).toBe(404);
+  expect(viewerLayoutSave.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+
+  // 2. Operator saves the 6m x 4m custom layout with 2 ovens + 1 mixer.
+  const savedLayout = await send(
+    `${base}/kitchen/floor-layouts`,
+    operator.session,
+    "POST",
+    { document: makeCustomLayout(), expectedRevision: null },
+  );
+  expect(savedLayout.status, JSON.stringify(savedLayout.body)).toBe(200);
+  if (
+    !isRecord(savedLayout.body) ||
+    !isRecord(savedLayout.body.summary) ||
+    typeof savedLayout.body.summary.currentDigest !== "string"
+  ) {
+    throw new Error("Expected floor layout summary");
+  }
+  const layoutDigest = savedLayout.body.summary.currentDigest;
+
+  // Stale expectedRevision is refused 409.
+  const staleLayout = await send(
+    `${base}/kitchen/floor-layouts`,
+    operator.session,
+    "PUT",
+    { document: makeCustomLayout("Stale"), expectedRevision: 99 },
+  );
+  expect(staleLayout.status).toBe(409);
+
+  // List & readback work for viewer.
+  const listLayouts = await send(
+    `${base}/kitchen/floor-layouts?locationId=${encodeURIComponent(LOCATION_ID)}`,
+    viewer.session,
+    "GET",
+  );
+  expect(listLayouts.status).toBe(200);
+  const parsedLayouts = parseKitchenFloorLayoutListResponse(listLayouts.body);
+  expect(parsedLayouts?.layouts).toHaveLength(1);
+  expect(parsedLayouts?.layouts[0]?.layoutId).toBe(LAYOUT_ID);
+
+  // 3. Owner saves the custom Cardamom croissant scenario (operator refused 404).
+  const scenarioDoc = makeCustomScenario(layoutDigest);
+  const opSaveScenario = await send(
+    `${base}/kitchen/scenarios`,
+    operator.session,
+    "POST",
+    { document: scenarioDoc, expectedRevision: null },
+  );
+  expect(opSaveScenario.status).toBe(404);
+  expect(opSaveScenario.body).toMatchObject({
+    error: "organisation_role_insufficient",
+  });
+
+  const savedScenario = await send(
+    `${base}/kitchen/scenarios`,
+    owner.session,
+    "POST",
+    { document: scenarioDoc, expectedRevision: null },
+  );
+  expect(savedScenario.status, JSON.stringify(savedScenario.body)).toBe(200);
+
+  const listScenarios = await send(
+    `${base}/kitchen/scenarios`,
+    viewer.session,
+    "GET",
+  );
+  expect(listScenarios.status).toBe(200);
+  const parsedScenarios = parseKitchenScenarioListResponse(listScenarios.body);
+  expect(parsedScenarios?.scenarios.map((s) => s.scenarioId)).toContain(
+    SCENARIO_ID,
+  );
+
+  // 4. Run a 6-variant Tier-1 sweep varying staffing, oven capacity & demand scale.
+  const sixVariants = [
+    {
+      variantId: "v1-1staff-100",
+      label: "1 staff · 1 oven slot · 100%",
+      staffCount: 1,
+      equipmentCapacityOverrides: { "oven-1": 1 },
+      demandScalePct: 100,
+      walkSpeedPreset: "standard",
+    },
+    {
+      variantId: "v2-2staff-100",
+      label: "2 staff · 2 oven slots · 100%",
+      staffCount: 2,
+      equipmentCapacityOverrides: { "oven-1": 2 },
+      demandScalePct: 100,
+      walkSpeedPreset: "standard",
+    },
+    {
+      variantId: "v3-3staff-100",
+      label: "3 staff · 4 oven slots · 100%",
+      staffCount: 3,
+      equipmentCapacityOverrides: { "oven-1": 4, "mixer-1": 2 },
+      demandScalePct: 100,
+      walkSpeedPreset: "brisk",
+    },
+    {
+      variantId: "v4-1staff-200",
+      label: "1 staff · 2 oven slots · 200%",
+      staffCount: 1,
+      equipmentCapacityOverrides: { "oven-1": 2 },
+      demandScalePct: 200,
+      walkSpeedPreset: "standard",
+    },
+    {
+      variantId: "v5-2staff-200",
+      label: "2 staff · 2 oven slots · 200%",
+      staffCount: 2,
+      equipmentCapacityOverrides: { "oven-1": 2 },
+      demandScalePct: 200,
+      walkSpeedPreset: "standard",
+    },
+    {
+      variantId: "v6-3staff-200",
+      label: "3 staff · 4 oven slots · 200%",
+      staffCount: 3,
+      equipmentCapacityOverrides: { "oven-1": 4, "mixer-1": 2 },
+      demandScalePct: 200,
+      walkSpeedPreset: "brisk",
+    },
+  ];
+  const sweepRes = await send(
+    `${base}/kitchen/scenarios/${SCENARIO_ID}/sweep`,
+    operator.session,
+    "POST",
+    { variants: sixVariants },
+  );
+  expect(sweepRes.status, JSON.stringify(sweepRes.body)).toBe(200);
+  const swept = parseKitchenScenarioSweepResponse(sweepRes.body);
+  if (swept === null) throw new Error("Invalid sweep response");
+  expect(swept.variants).toHaveLength(6);
+  for (const row of swept.variants) {
+    expect(row.status).toBe("completed");
+    expect(row.energyKwh).toBeGreaterThan(0);
+    expect(row.producedPieces).toBeGreaterThan(0);
+  }
+  const v1 = swept.variants[0]!;
+  const v3 = swept.variants[2]!;
+  const v4 = swept.variants[3]!;
+  const v6 = swept.variants[5]!;
+  // More staff & oven slots finishes earlier than 1 staff & 1 slot.
+  expect(v3.completedAtSeconds).toBeLessThan(v1.completedAtSeconds);
+  expect(v6.completedAtSeconds).toBeLessThan(v4.completedAtSeconds);
+  // 200% demand produces double the pieces of 100% demand.
+  expect(v6.producedPieces).toBe(v3.producedPieces * 2);
+
+  // Over-limit sweep (> 16 variants) is rejected 422.
+  const tooMany = await send(
+    `${base}/kitchen/scenarios/${SCENARIO_ID}/sweep`,
+    operator.session,
+    "POST",
+    {
+      variants: Array.from({ length: 17 }, (_, i) => ({
+        variantId: `too-many-${i}`,
+        label: `Too many ${i}`,
+        staffCount: 1,
+        equipmentCapacityOverrides: {},
+        demandScalePct: 100,
+        walkSpeedPreset: null,
+      })),
+    },
+  );
+  expect(tooMany.status).toBe(422);
+
+  // 5. Legacy bakery_scenario one-way import (D8) succeeds and sweeps.
+  const legacyRes = await send(
+    `${base}/kitchen/scenarios/import-legacy`,
+    owner.session,
+    "POST",
+    {
+      locationId: LOCATION_ID,
+      legacyCopy: {
+        id: "legacy-morning-1",
+        name: "Legacy Morning Shift",
+        note: "Imported from entity plane",
+        procedureId: "proc-1",
+        fingerprint: "a".repeat(64),
+        settings: {
+          batchCount: 2,
+          workerCount: 2,
+          traysPerBatch: 2,
+          piecesPerTray: 12,
+          ovenTrays: 4,
+          rackTrays: 6,
+          loadWindow: 2,
+          stage: 5,
+          portion: 6,
+          loadSeconds: 45,
+          bake: 15,
+          unloadSeconds: 45,
+          cool: 10,
+          demould: 5,
+          finishCooling: 5,
+          pack: 5,
+          horizonMinutes: 120,
+          outageStart: 10,
+          outageEnd: 30,
+        },
+      },
+    },
+  );
+  expect(legacyRes.status, JSON.stringify(legacyRes.body)).toBe(200);
+  if (
+    !isRecord(legacyRes.body) ||
+    !isRecord(legacyRes.body.summary) ||
+    typeof legacyRes.body.summary.scenarioId !== "string"
+  ) {
+    throw new Error("Expected imported scenario summary");
+  }
+  const importedSweep = await send(
+    `${base}/kitchen/scenarios/${legacyRes.body.summary.scenarioId}/sweep`,
+    operator.session,
+    "POST",
+    {
+      variants: [
+        {
+          variantId: "legacy-base",
+          label: "Legacy baseline",
+          staffCount: null,
+          equipmentCapacityOverrides: {},
+          demandScalePct: 100,
+          walkSpeedPreset: null,
+        },
+      ],
+    },
+  );
+  expect(importedSweep.status, JSON.stringify(importedSweep.body)).toBe(200);
+  expect(
+    parseKitchenScenarioSweepResponse(importedSweep.body)?.variants[0]?.status,
+  ).toBe("completed");
+
+  // 6. Cross-organisation isolation: another organisation cannot read or sweep.
+  const otherBase = controlBase(otherOrg.organisationId);
+  const crossLayout = await send(
+    `${otherBase}/kitchen/floor-layouts/${LAYOUT_ID}`,
+    otherOrg.author.session,
+    "GET",
+  );
+  expect(crossLayout.status).toBe(404);
+  const crossSweep = await send(
+    `${otherBase}/kitchen/scenarios/${SCENARIO_ID}/sweep`,
+    otherOrg.author.session,
+    "POST",
+    { variants: [sixVariants[0]] },
+  );
+  expect(crossSweep.status).toBe(404);
+
+  // 7. Editable world/demand in compileDraft & equipment claims in applyWorkflowChanges.
+  const latteDoc = importScenario(await compileLatte({ revision: 1, milkG: 180 }), {
+    title: "Latte",
+    recipe: "latte",
+  });
+  const steamWand = latteDoc.world.resources.find((r) => r.kind === "capacity");
+  if (steamWand === undefined) {
+    throw new Error("Expected capacity equipment resource in latte scenario");
+  }
+  const withClaim = applyWorkflowChanges(latteDoc, [
+    {
+      kind: "add_step",
+      workflow: latteDoc.workflows[0]!.id,
+      step: "wipe-wand",
+      label: "Wipe steam wand",
+      stepKind: "work",
+      seconds: 10,
+      claims: [{ resource: String(steamWand.id), units: 1 }],
+    },
+  ]);
+  expect(withClaim.kind).toBe("ready");
+  if (withClaim.kind === "ready") {
+    const compiledDraft = await compileDraft(latteDoc, withClaim.snapshot, {
+      demand: latteDoc.demand,
+    });
+    expect(
+      compiledDraft.kind,
+      compiledDraft.kind === "refused"
+        ? JSON.stringify(compiledDraft.problems)
+        : undefined,
+    ).toBe("ready");
+    if (compiledDraft.kind === "ready") {
+      const wipeTask = compiledDraft.scenario.workflows[0]?.tasks.find(
+        (t) => String(t.key) === "wipe-wand",
+      );
+      expect(wipeTask?.claims.map((c) => String(c.resource))).toContain(
+        String(steamWand.id),
+      );
+    }
+  }
+
+  // 8. Sous Chef Phase 2 tools (read layout, shared-draft layout update, headless sweep).
+  await chatThrough(fixture, owner, "READLAYOUT");
+  expect(toolValue(lastOutput(journey, "READLAYOUT"))).toMatchObject({
+    ok: true,
+    summary: { layoutId: LAYOUT_ID, currentRevision: 1 },
+  });
+
+  await chatThrough(fixture, owner, "SETLAYOUT");
+  expect(lastOutput(journey, "SETLAYOUT")).toContain(
+    "Kiji Pantry stopped this step",
+  );
+  await allowHeldStep(fixture);
+  await chatDirect(fixture, owner, "SETLAYOUT");
+  expect(toolValue(lastOutput(journey, "SETLAYOUT"))).toMatchObject({
+    ok: true,
+    summary: { layoutId: LAYOUT_ID, currentRevision: 2 },
+  });
+
+  await chatThrough(fixture, owner, "SWEEPSCENARIO");
+  const agentSweep = toolValue(lastOutput(journey, "SWEEPSCENARIO"));
+  expect(agentSweep).toMatchObject({
+    ok: true,
+    scenarioId: SCENARIO_ID,
+  });
+  expect(Array.isArray(agentSweep.variants) && agentSweep.variants.length).toBe(
+    2,
+  );
+
+  await writeArtifact("plan-107/phase-2-custom-floor-sweep.json", {
+    layoutId: LAYOUT_ID,
+    scenarioId: SCENARIO_ID,
+    sixVariantSweep: swept,
+    legacyImportSummary: legacyRes.body.summary,
+    agentSweep,
+  });
+}

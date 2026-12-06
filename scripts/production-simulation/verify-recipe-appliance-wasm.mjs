@@ -926,6 +926,83 @@ console.log(
   `Plan 61E Fault & Checkpoint-Restore: ${faultRestoreReport.faultRestores.length} mid-cycle appliance faults injected, ${faultRestoreReport.faultCascades.length} multi-batch cascades recovered across ${[...cascadedCellsSeen].join(", ")} (${faultRestoreSummary.taskCount} shift tasks).`,
 );
 
+// 7. A rejected attempt never becomes the head of its appliance chain
+// (Refactor 18, F28). The Portal report runs with `continueOnRejection`: an
+// appliance that rejects an action keeps its last accepted checkpoint, and the
+// next task on it resumes from that checkpoint, not from the rejected state.
+const mixerFault = defaultMorningShiftFaultInjections().get(
+  "hazelnut-preparation-batches#0/mix",
+);
+assert.ok(mixerFault, "The mixer guard fault is missing");
+// The chain is per appliance: the morning shift's mixer tasks alone show it.
+const mixer = recipeApplianceTasks(shiftRun).find(
+  (binding) => binding.category === "mixer",
+)?.appliance;
+const chainBindings = recipeApplianceTasks(shiftRun).filter(
+  (binding) => binding.appliance === mixer,
+);
+const mixerIndexes = chainBindings.map((_, index) => index);
+assert.ok(
+  mixerIndexes.length >= 2,
+  `The morning shift needs two mixer tasks, not ${mixerIndexes.length}`,
+);
+// Reject the second mixer task when a third follows it; else the first.
+const rejectedPosition = mixerIndexes.length >= 3 ? 1 : 0;
+const rejectedIndex = mixerIndexes[rejectedPosition];
+const rejectedBinding = chainBindings[rejectedIndex];
+chainBindings[rejectedIndex] = {
+  ...rejectedBinding,
+  buildActions: () => mixerFault.buildFaultActions(rejectedBinding),
+};
+const chainReport = await executeRecipeApplianceTasks(
+  chainBindings,
+  wasmApplianceModule,
+  { runId: "refactor-18-rejection-chain", continueOnRejection: true },
+);
+const chainRecord = (index) => {
+  const record = chainReport.records.find(
+    (candidate) => candidate.taskId === chainBindings[index].taskId,
+  );
+  assert.ok(record, `No record for ${chainBindings[index].taskId}`);
+  return record;
+};
+const rejectedRecord = chainRecord(rejectedIndex);
+assert.equal(
+  rejectedRecord.result.outcome.kind,
+  "rejected",
+  "The mixer must reject the guard fault",
+);
+const lastAccepted =
+  rejectedPosition === 0 ? null : chainRecord(mixerIndexes[0]);
+const nextRecord = chainRecord(mixerIndexes[rejectedPosition + 1]);
+const acceptedDigest = lastAccepted?.checkpointDigest ?? null;
+assert.notEqual(rejectedRecord.checkpointDigest, acceptedDigest);
+assert.equal(
+  nextRecord.resumedFromCheckpointDigest,
+  acceptedDigest,
+  `The next mixer task resumed from ${nextRecord.resumedFromCheckpointDigest}, not from the last accepted checkpoint ${acceptedDigest}`,
+);
+assert.equal(nextRecord.result.outcome.kind, "completed");
+const lastMixer = chainRecord(mixerIndexes.at(-1));
+assert.equal(chainReport.checkpointDigests[mixer], lastMixer.checkpointDigest);
+writeFileSync(
+  join(output, "rejection-chain.json"),
+  `${canonicalJson({
+    rejectedTaskId: rejectedRecord.taskId,
+    rejectedAction: rejectedRecord.result.outcome.action,
+    rejectedCheckpointDigest: rejectedRecord.checkpointDigest,
+    lastAcceptedTaskId: lastAccepted?.taskId ?? null,
+    lastAcceptedCheckpointDigest: acceptedDigest,
+    nextTaskId: nextRecord.taskId,
+    nextResumedFromCheckpointDigest: nextRecord.resumedFromCheckpointDigest,
+    appliance: mixer,
+    mixerTasks: mixerIndexes.length,
+  })}\n`,
+);
+console.log(
+  `Rejection chain: ${nextRecord.taskId} resumed from ${acceptedDigest === null ? "a fresh mixer" : "the last accepted checkpoint"} after the rejection of ${rejectedRecord.taskId}.`,
+);
+
 const overallReport = {
   passed: true,
   executionBundleId: manifest.bundle.id,

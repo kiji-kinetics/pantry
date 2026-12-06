@@ -75,6 +75,7 @@ export async function handleBakeryPhysicsSummariesRoute(
       env,
       authorized.organisationId,
       body.summaries,
+      "browser_reported",
     );
     if (!outcome.ok) {
       return controlJson(

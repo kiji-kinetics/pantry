@@ -10,7 +10,7 @@ import {
   type FloorPlanOpening,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { FloorPlanWorkspace } from "../floor-plan-workspace";
-import { enableShadowMeshes } from "./scene-lighting";
+import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type OpeningVisual =

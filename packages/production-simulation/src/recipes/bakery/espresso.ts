@@ -1,7 +1,8 @@
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import * as d from "../../document-values.ts";
 import { authoredId } from "../../identity.ts";
-import type { GrinderModel, NativeCell } from "../../native/cell-adapter.ts";
+import type { GrinderModel } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
+import type { NativeCell } from "../../native/cell-adapter.ts";
 import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,
@@ -13,10 +14,23 @@ import {
   ZERO_TIME,
   durationFromSeconds,
   timeFromSeconds,
-  modelTimestep,
 } from "../../time.ts";
 import type { ApplianceTaskRow } from "./appliance-execution.ts";
-import { count, input as lotInput, mass, pool, claim } from "./tea-process.ts";
+import {
+  singleStationWorkflow,
+  stationCellDefinition,
+} from "./station-recipe.ts";
+import {
+  capacityResource as resource,
+  claim,
+  count,
+  input as lotInput,
+  mass,
+  massProduct as product,
+  materialStorage as storage,
+  openingStock as stock,
+  pool,
+} from "./scenario-builder.ts";
 
 export type EspressoRecipe = Readonly<{
   revision: number;
@@ -118,60 +132,31 @@ export async function compileEspresso(
     ],
     stock: [stock("coffee", orders * 18000), stock("water", orders * 36000)],
     carriers: [],
-    cells: [
-      {
-        id: cell.cellId,
-        modelHash: cell.modelHash,
-        controllerSourceHash: cell.controllerSourceHash,
-        timestepMicroseconds: d.value(modelTimestep(0.002)),
-        carrierSlots: 0,
-        holdModel: null,
-      },
-    ],
+    cells: [stationCellDefinition(cell)],
     workflows: [
-      {
-        id: workflow,
+      singleStationWorkflow({
+        workflow,
         revision: digest,
-        demand: "order",
-        tasks: [
+        taskKey: "prepare-espresso",
+        claims: ["espresso-machine", "espresso-cup", "espresso-operator"],
+        cell,
+        skill: "espresso-cycle",
+        inputs: [pool("coffee", 18000), pool("water", 36000)],
+        outputs: [
           {
-            key: authoredId("task-key", "prepare-espresso"),
-            priority: 0,
-            releaseAfter: ZERO_DURATION,
-            prerequisites: [],
-            claims: [
-              "espresso-machine",
-              "espresso-cup",
-              "espresso-operator",
-            ].map(claim),
-            executor: {
-              kind: "native",
-              operation: {
-                cell: cell.cellId,
-                skill: authoredId("skill", "espresso-cycle"),
-                parameters: cell.modelHash,
-              },
-            },
-            inputs: [pool("coffee", 18000), pool("water", 36000)],
-            outputs: [
-              {
-                kind: "exit",
-                product: authoredId("product", "espresso"),
-                quantity: mass(36000),
-                destination: authoredId("destination", "served-espresso"),
-              },
-              {
-                kind: "exit",
-                product: authoredId("product", "spent-coffee"),
-                quantity: mass(18000),
-                destination: authoredId("destination", "spent-coffee"),
-              },
-            ],
-            releases: [],
-            carriers: [],
+            kind: "exit",
+            product: authoredId("product", "espresso"),
+            quantity: mass(36000),
+            destination: authoredId("destination", "served-espresso"),
+          },
+          {
+            kind: "exit",
+            product: authoredId("product", "spent-coffee"),
+            quantity: mass(18000),
+            destination: authoredId("destination", "spent-coffee"),
           },
         ],
-      },
+      }),
     ],
     arrivals: [
       {
@@ -183,42 +168,6 @@ export async function compileEspresso(
     ],
     availability: [],
     dependencies: [],
-  };
-}
-function product(name: string): CompiledScenario["products"][number] {
-  return { id: authoredId("product", name), unit: "milligram" };
-}
-function resource(name: string): CompiledScenario["resources"][number] {
-  return {
-    kind: "capacity",
-    id: authoredId("resource", name),
-    capacity: 1,
-    configuration: null,
-  };
-}
-function storage(
-  name: string,
-  amount: number,
-): CompiledScenario["storages"][number] {
-  return {
-    id: authoredId("storage", name),
-    capacity: {
-      kind: "material",
-      product: authoredId("product", name),
-      quantity: mass(amount),
-    },
-    cell: null,
-  };
-}
-function stock(
-  name: string,
-  amount: number,
-): CompiledScenario["stock"][number] {
-  return {
-    id: authoredId("lot", name),
-    product: authoredId("product", name),
-    quantity: mass(amount),
-    storage: authoredId("storage", name),
   };
 }
 

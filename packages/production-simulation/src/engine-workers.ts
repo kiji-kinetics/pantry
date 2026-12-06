@@ -1,7 +1,7 @@
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { emit, held, type Draft } from "./engine-draft.ts";
 import { claimResource, releaseResource } from "./engine-resources.ts";
-import type { TaskId } from "./identity.ts";
+import type { LocationId, ResourceId, TaskId } from "./identity.ts";
 import type { TaskExecutor } from "./scenario.ts";
 import type { ResourceState, WorkerAssignment } from "./state.ts";
 import { advance, intervalContains, type LogicalTime } from "./time.ts";
@@ -17,22 +17,40 @@ export {
   validWorkerTravelReplacement,
 };
 
-/** Candidate order is policy. Travel distance never changes that order. */
+/**
+ * Candidate order is policy. The engine measures no distance: a scenario that
+ * wants a choice by place gives it as `preference`, in its order.
+ */
 export function availableWorker(
   draft: Draft,
   executor: Variant<TaskExecutor, "attended">,
   time: LogicalTime,
 ): ResourceState | null {
+  for (const entry of executor.preference ?? []) {
+    const worker = freeWorker(draft, entry.worker, time);
+    if (worker !== null && worker.position.at === entry.at) return worker;
+  }
   for (const id of executor.workers) {
-    const worker = held(draft.resources, id, "worker");
-    if (worker.position.kind !== "idle" || worker.allocations.length > 0)
-      continue;
-    let withheld = false;
-    for (const entry of worker.withheld)
-      if (intervalContains(entry.interval, time)) withheld = true;
-    if (!withheld) return worker;
+    const worker = freeWorker(draft, id, time);
+    if (worker !== null) return worker;
   }
   return null;
+}
+
+type IdleWorker = ResourceState &
+  Readonly<{ position: Variant<ResourceState["position"], "idle"> }>;
+
+function freeWorker(
+  draft: Draft,
+  id: ResourceId,
+  time: LogicalTime,
+): IdleWorker | null {
+  const worker = held(draft.resources, id, "worker");
+  if (worker.position.kind !== "idle" || worker.allocations.length > 0)
+    return null;
+  for (const entry of worker.withheld)
+    if (intervalContains(entry.interval, time)) return null;
+  return { ...worker, position: worker.position };
 }
 
 /** Called only after all task blockers clear, alongside its other claims. */
@@ -99,6 +117,35 @@ export function finishWorker(
   time: LogicalTime,
   task: TaskId,
 ): void {
+  releaseWorker(draft, time, task, finishOf);
+}
+
+/**
+ * A worker whose task ended before its work: at the task's start if the worker
+ * arrived there, else where the worker came from.
+ */
+export function cancelWorker(
+  draft: Draft,
+  time: LogicalTime,
+  task: TaskId,
+): void {
+  releaseWorker(draft, time, task, stopOf.bind(null, time));
+}
+
+function finishOf(assignment: WorkerAssignment): LocationId {
+  return assignment.finish;
+}
+function stopOf(time: LogicalTime, assignment: WorkerAssignment): LocationId {
+  return time >= assignment.arrivesAt ? assignment.start : assignment.from;
+}
+
+/** Ends the assignment of the worker of `task`; the worker waits at `place`. */
+function releaseWorker(
+  draft: Draft,
+  time: LogicalTime,
+  task: TaskId,
+  place: (assignment: WorkerAssignment) => LocationId,
+): void {
   for (const worker of draft.resources.values()) {
     if (worker.position.kind !== "assigned" || worker.position.task !== task)
       continue;
@@ -106,7 +153,7 @@ export function finishWorker(
     draft.resources.set(worker.id, {
       id: worker.id,
       batch: null,
-      position: { kind: "idle", at: worker.position.finish },
+      position: { kind: "idle", at: place(worker.position) },
       configuration: null,
       changeovers: 0,
       allocations: [],

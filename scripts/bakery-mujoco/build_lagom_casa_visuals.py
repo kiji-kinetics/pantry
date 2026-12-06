@@ -27,15 +27,18 @@ from appliance_surface_kit import (
     setup_softbox_world,
     textured_stainless_material,
 )
-from build_mixer_visuals import arc_points, mesh_object
-from build_oven_visuals import (
+from blender_builder_kit import (
+    arc_points,
     area_light,
     box,
+    clean_mesh_object,
     cylinder,
     empty,
+    expand_profile_with_support_loops,
     finish,
     look_at,
     material,
+    mesh_object,
     tube,
 )
 from inspect_induction import bounds
@@ -281,82 +284,6 @@ def palette():
         ),
     }
     return surfaces
-
-
-def expand_profile_with_support_loops(profile, guard=0.0002, max_span=0.0080):
-    """Insert co-linear support loops near corners so smooth vertex normals stay pure on walls."""
-    if len(profile) < 2:
-        return list(profile)
-    expanded = [profile[0]]
-    for idx in range(len(profile) - 1):
-        r0, z0 = profile[idx]
-        r1, z1 = profile[idx + 1]
-        dr = r1 - r0
-        dz = z1 - z0
-        dist = math.hypot(dr, dz)
-        if dist > 4.0 * guard:
-            t_start = guard / dist
-            t_end = 1.0 - (guard / dist)
-            expanded.append((r0 + dr * t_start, z0 + dz * t_start))
-            inner_dist = dist - 2.0 * guard
-            steps = max(1, int(math.ceil(inner_dist / max_span)))
-            for s in range(1, steps):
-                t = t_start + (t_end - t_start) * (s / steps)
-                expanded.append((r0 + dr * t, z0 + dz * t))
-            expanded.append((r0 + dr * t_end, z0 + dz * t_end))
-        expanded.append((r1, z1))
-    return expanded
-
-
-def clean_mesh_object(obj, sharp_z=False, recalc_normals=True):
-    if obj.type != "MESH":
-        return obj
-    obj.data.name = obj.name
-    for mod in list(obj.modifiers):
-        if mod.type in {"WEIGHTED_NORMAL", "WELD"}:
-            obj.modifiers.remove(mod)
-        else:
-            bpy.context.view_layer.objects.active = obj
-            bpy.ops.object.modifier_apply(modifier=mod.name)
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bm.loops.layers.float_vector.verify()
-    for layer_name in list(bm.loops.layers.float_vector.keys()):
-        if "normal" in layer_name.lower():
-            bm.loops.layers.float_vector.remove(bm.loops.layers.float_vector[layer_name])
-    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
-    bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=list(bm.edges))
-    bmesh.ops.triangulate(bm, faces=list(bm.faces))
-    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
-    # Remove any zero-area or duplicate faces
-    seen = set()
-    to_delete = []
-    for f in bm.faces:
-        if len(f.verts) < 3 or f.calc_area() <= 1e-12:
-            to_delete.append(f)
-            continue
-        pts = [tuple(round(v.co[i], 6) for i in range(3)) for v in f.verts]
-        if len(set(pts)) < 3:
-            to_delete.append(f)
-            continue
-        key = tuple(sorted(pts))
-        if key in seen:
-            to_delete.append(f)
-        else:
-            seen.add(key)
-    if to_delete:
-        bmesh.ops.delete(bm, geom=to_delete, context="FACES")
-    if recalc_normals:
-        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.to_mesh(obj.data)
-    bm.free()
-    bpy.context.view_layer.objects.active = obj
-    if obj.data.has_custom_normals:
-        bpy.ops.mesh.customdata_custom_splitnormals_clear()
-    obj.data.update()
-    for poly in obj.data.polygons:
-        poly.use_smooth = not (sharp_z and abs(poly.normal.z) > 0.98)
-    return obj
 
 
 def clean_lathe(name, profile, center, surface, parent, segments=96, sharp_z=True):

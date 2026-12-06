@@ -1,12 +1,61 @@
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import type { MailSenderLink } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { inboxText } from "./inbox-messages";
 import {
   linkMailSender,
   readMailSenderLink,
   readMailSupplierOptions,
   type MailSupplierOption,
 } from "./api";
+
+const SUPPLIER_TEXT = defineMessages({
+  en: {
+    link: "Link sender to a supplier",
+    change: "Change supplier",
+    loading: "Loading suppliers…",
+    notSetUp: "Suppliers come from purchasing, which is not set up yet.",
+    setUp: "Set up purchasing",
+    none: "No suppliers exist yet.",
+    add: "Add a supplier",
+    supplier: "Supplier",
+    usesLink: (address: string) => `New mail from ${address} uses the link.`,
+    linking: "Linking…",
+    linkSender: "Link sender",
+    reading: "Reading the supplier link…",
+    notLinked: "Not linked to a supplier.",
+    linkedTo: { before: "Linked to ", after: "." },
+    addressUsesLink: "New mail from this address uses the link.",
+    failed: "Pantry could not complete this request. Try again.",
+  },
+  ja: {
+    link: "送信者を仕入れ先に紐付ける",
+    change: "仕入れ先を変更",
+    loading: "仕入れ先を読み込み中…",
+    notSetUp:
+      "仕入れ先は仕入れの設定から作られますが、仕入れはまだ設定されていません。",
+    setUp: "仕入れを設定",
+    none: "仕入れ先はまだありません。",
+    add: "仕入れ先を追加",
+    supplier: "仕入れ先",
+    usesLink: (address) =>
+      `${address} からの新しいメールに、この紐付けを使います。`,
+    linking: "紐付け中…",
+    linkSender: "送信者を紐付ける",
+    reading: "仕入れ先の紐付けを読み込み中…",
+    notLinked: "仕入れ先に紐付いていません。",
+    linkedTo: { before: "", after: " に紐付いています。" },
+    addressUsesLink: "このアドレスからの新しいメールに、この紐付けを使います。",
+    failed:
+      "Pantry はこのリクエストを完了できませんでした。もう一度お試しください。",
+  },
+});
+
+function supplierText(): (typeof SUPPLIER_TEXT)["en"] {
+  return SUPPLIER_TEXT[portalLanguage()];
+}
 
 type Load<T> =
   | Readonly<{ kind: "loading" }>
@@ -163,21 +212,21 @@ export class MailSenderSupplier extends React.Component<Props, State> {
   private renderChoice(link: MailSenderLink): React.ReactNode {
     const choice = this.state.choice;
     if (!this.props.canManage) return null;
+    const text = supplierText();
+    const words = inboxText();
     switch (choice.kind) {
       case "closed":
         return (
           <button type="button" onClick={this.openChoice} ref={this.trigger}>
-            {link.supplier === null
-              ? "Link sender to a supplier"
-              : "Change supplier"}
+            {link.supplier === null ? text.link : text.change}
           </button>
         );
       case "loading":
         return (
           <div>
-            <p role="status">Loading suppliers…</p>
+            <p role="status">{text.loading}</p>
             <button type="button" onClick={this.closeChoice}>
-              Cancel
+              {words.cancel}
             </button>
           </div>
         );
@@ -188,10 +237,10 @@ export class MailSenderSupplier extends React.Component<Props, State> {
               {choice.message}
             </p>
             <button type="button" onClick={this.openChoice}>
-              Try again
+              {words.tryAgain}
             </button>
             <button type="button" onClick={this.closeChoice}>
-              Cancel
+              {words.cancel}
             </button>
           </div>
         );
@@ -206,18 +255,17 @@ export class MailSenderSupplier extends React.Component<Props, State> {
           <p className="mail-inbox-note" ref={this.choiceNotice} tabIndex={-1}>
             {choice.value === null ? (
               <>
-                Suppliers come from purchasing, which is not set up yet.{" "}
-                <a href={this.props.suppliersPath}>Set up purchasing</a>
+                {text.notSetUp}{" "}
+                <a href={this.props.suppliersPath}>{text.setUp}</a>
               </>
             ) : (
               <>
-                No suppliers exist yet.{" "}
-                <a href={this.props.suppliersPath}>Add a supplier</a>
+                {text.none} <a href={this.props.suppliersPath}>{text.add}</a>
               </>
             )}
           </p>
           <button type="button" onClick={this.closeChoice}>
-            Cancel
+            {words.cancel}
           </button>
         </div>
       );
@@ -225,7 +273,7 @@ export class MailSenderSupplier extends React.Component<Props, State> {
     return (
       <form className="mail-sender-supplier-form" onSubmit={this.save}>
         <label>
-          <span>Supplier</span>
+          <span>{text.supplier}</span>
           <Select.Root
             name="supplier"
             required
@@ -245,7 +293,7 @@ export class MailSenderSupplier extends React.Component<Props, State> {
           </Select.Root>
         </label>
         <p className="mail-inbox-note" id="mail-sender-supplier-hint">
-          New mail from {this.props.address} uses the link.
+          {text.usesLink(this.props.address)}
         </p>
         {this.state.problem === null ? null : (
           <p role="alert" ref={this.error} tabIndex={-1}>
@@ -258,10 +306,10 @@ export class MailSenderSupplier extends React.Component<Props, State> {
             className="connection-primary-action"
             disabled={busy}
           >
-            {busy ? "Linking…" : "Link sender"}
+            {busy ? text.linking : text.linkSender}
           </button>
           <button type="button" onClick={this.closeChoice} disabled={busy}>
-            Cancel
+            {words.cancel}
           </button>
         </div>
       </form>
@@ -270,22 +318,23 @@ export class MailSenderSupplier extends React.Component<Props, State> {
 
   render(): React.ReactNode {
     const link = this.state.link;
+    const text = supplierText();
     return (
       <section
         className="mail-details-section mail-sender-supplier"
         aria-labelledby="mail-sender-supplier-title"
       >
-        <h4 id="mail-sender-supplier-title">Supplier</h4>
+        <h4 id="mail-sender-supplier-title">{text.supplier}</h4>
         {link.kind === "loading" ? (
           <p role="status" className="mail-inbox-note">
-            Reading the supplier link…
+            {text.reading}
           </p>
         ) : null}
         {link.kind === "failed" ? (
           <div className="mail-conversation-problem">
             <p role="alert">{link.message}</p>
             <button type="button" onClick={this.loadLink}>
-              Try again
+              {inboxText().tryAgain}
             </button>
           </div>
         ) : null}
@@ -297,10 +346,10 @@ export class MailSenderSupplier extends React.Component<Props, State> {
               tabIndex={-1}
             >
               {link.value.supplier === null ? (
-                "Not linked to a supplier."
+                text.notLinked
               ) : (
                 <>
-                  Linked to{" "}
+                  {text.linkedTo.before}
                   <a
                     href={this.props.supplierHref(
                       link.value.supplier.supplierId,
@@ -308,13 +357,13 @@ export class MailSenderSupplier extends React.Component<Props, State> {
                   >
                     {link.value.supplier.name ?? link.value.supplier.supplierId}
                   </a>
-                  .
+                  {text.linkedTo.after}
                 </>
               )}
             </p>
             {this.state.linked && this.state.choice.kind === "closed" ? (
               <p className="mail-inbox-note" role="status">
-                New mail from this address uses the link.
+                {text.addressUsesLink}
               </p>
             ) : null}
             {this.renderChoice(link.value)}
@@ -340,7 +389,5 @@ function renderOption(option: MailSupplierOption): React.ReactNode {
 }
 
 function problem(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Pantry could not complete this request. Try again.";
+  return error instanceof Error ? error.message : supplierText().failed;
 }

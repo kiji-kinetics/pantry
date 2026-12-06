@@ -1,3 +1,4 @@
+import { sampleSimulatorState } from "../../areas/kitchen/ui/features/workflow-simulator/floor-shift.ts";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -9,10 +10,7 @@ import {
   prepareRehearsalReview,
   prepareRehearsalEdit,
 } from "../../areas/kitchen/ui/features/workflow-simulator/rehearsal-edits.ts";
-import {
-  initialSimulatorState,
-  applyBakeryWorkspaceAction,
-} from "../../areas/kitchen/ui/features/workflow-simulator/simulator-state.ts";
+import { applyBakeryWorkspaceAction } from "../../areas/kitchen/ui/features/workflow-simulator/simulator-state.ts";
 
 assert.equal(
   process.argv.length,
@@ -32,7 +30,7 @@ let state = applyBakeryWorkspaceAction(
     plan: before,
     notice: "Concurrent ingredient edit acceptance",
   },
-  initialSimulatorState("closed"),
+  await sampleSimulatorState("closed"),
 );
 // Two editors and an agent prepare from the same accepted revision.
 const first = await prepareRehearsalEdit(before, {
@@ -89,11 +87,12 @@ const reviewed = applyBakeryWorkspaceAction(
   { kind: "rehearsalReviewPrepared", review: fresh.review },
   state,
 );
-assert.equal(reviewed.workspace.production.rehearsalReview, fresh.review);
+assert.equal(reviewed.workspace.production.review.kind, "rehearsal");
+assert.equal(reviewed.workspace.production.review.review, fresh.review);
 // A real job transition can arrive while an asynchronous editor is preparing.
-for (const kind of ["loading", "running"]) {
+for (const kind of ["starting", "running"]) {
   const busy = structuredClone(state);
-  busy.browserJob = { kind, generation: 1, operationId: "batch:A:native:1" };
+  busy.browserJob = { kind, runId: 1, operationId: "batch:A:native:1" };
   const edit = await prepareRehearsalEdit(busy.workspace.production.data.plan, {
     kind: "ingredients",
     batchId: "A",

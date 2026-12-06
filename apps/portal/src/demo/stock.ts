@@ -1,3 +1,4 @@
+import { defineMessages } from "@kiji-kinetics/std/language";
 import type {
   ArchivedProduct,
   InventoryData,
@@ -22,6 +23,7 @@ import {
   type OffMenuProduct,
 } from "./catalogue";
 import { DAY, HOUR, iso } from "./clock";
+import { demoText } from "./language";
 import {
   pieces,
   productHistory,
@@ -33,6 +35,13 @@ import type { DemoShop } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
 /* Stock, recipes and costs of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: { variant: "Default", bakes: "Baked goods", drinks: "Drinks" },
+    ja: { variant: "標準", bakes: "焼き菓子", drinks: "ドリンク" },
+  }),
+);
 
 const LOCATION = LOCATIONS.shop;
 type Place = (typeof LOCATIONS)[keyof typeof LOCATIONS];
@@ -51,12 +60,12 @@ function productLink(item: DemoItem) {
     productRevision: 1,
     deleteBlock: "on_menu" as const,
     variantId: item.variantId,
-    variantTitle: "Default",
+    variantTitle: TEXT.variant,
     variantRevision: 1,
     offerId: item.offerId,
     offerRevision: 1,
     price: { amountMinor: item.priceMinor, currency: "JPY" },
-    description: item.item.description,
+    description: item.description,
     image: item.image,
     photos: {
       revision: 1,
@@ -73,7 +82,7 @@ function offMenuLink(product: OffMenuProduct) {
     productRevision: 1,
     deleteBlock: product.deleteBlock,
     variantId: product.variantId,
-    variantTitle: "Default",
+    variantTitle: TEXT.variant,
     variantRevision: 1,
     offerId: product.offerId,
     offerRevision: 1,
@@ -199,7 +208,7 @@ function supplyRow(shop: DemoShop, entry: DemoSupply): StockRow {
     positionId: `position_${supply.inventoryItemId}`,
     recipeCount: usesOf(supply.inventoryItemId),
     locationId: LOCATION.id,
-    name: supply.name,
+    name: entry.name,
     location: LOCATION.name,
     onHand: amount(entry.available),
     allocated: amount(0),
@@ -232,7 +241,7 @@ function backStockRows(shop: DemoShop): readonly StockRow[] {
         positionId: `position_${supply.inventoryItemId}_${place.id}`,
         recipeCount: usesOf(supply.inventoryItemId),
         locationId: place.id,
-        name: supply.name,
+        name: entry.name,
         location: place.name,
         onHand: held,
         allocated: amount(0),
@@ -389,9 +398,9 @@ function recipeCollection(): object {
     merchantRevision: 174,
     recipes: ITEMS.map(recipe),
     items: [
-      ...SUPPLIES.map(({ supply }) => ({
+      ...SUPPLIES.map(({ supply, name }) => ({
         id: supply.inventoryItemId,
-        name: supply.name,
+        name,
         baseUnit: supply.unit,
         lifecycle: "active",
       })),
@@ -438,10 +447,10 @@ function costsOverview(): object {
     defaultIncludedTaxBps: 800,
     includedTaxSource: "checkout_profile",
     recipes: ITEMS.map(recipe),
-    items: SUPPLIES.map(({ supply, available, supplierId }) => ({
+    items: SUPPLIES.map(({ supply, name, notes, available, supplierId }) => ({
       id: supply.inventoryItemId,
       merchantCode: supply.merchantCode,
-      name: supply.name,
+      name,
       category: supply.category,
       baseUnit: supply.unit,
       lifecycle: "active",
@@ -454,16 +463,16 @@ function costsOverview(): object {
         packPriceMinor: supply.costTerms.packPriceMinor,
         supplierId,
         bulkTier: supply.costTerms.bulkTier,
-        notes: supply.costTerms.notes,
+        notes,
       },
       onHandQuantity: available,
     })),
     products: ITEMS.map((item) => ({
       productId: item.productId,
       productTitle: item.title,
-      productType: item.stocked ? "Baked goods" : "Drinks",
+      productType: item.stocked ? TEXT.bakes : TEXT.drinks,
       variantId: item.variantId,
-      variantTitle: "Default",
+      variantTitle: TEXT.variant,
       offerId: item.offerId,
       offerRevision: 1,
       priceMinor: item.priceMinor,

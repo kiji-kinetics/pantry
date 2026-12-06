@@ -37,6 +37,9 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blender_builder_kit import export_rest_glb
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ASSET_DIR = REPO_ROOT / "assets" / "bakery-mujoco" / "rinnai-rsb-150pj"
 REF_DIR = REPO_ROOT / "docs" / "equipment" / "rinnai-rsb-150pj"
@@ -1053,20 +1056,7 @@ def compute_world_bounds(root: bpy.types.Object) -> dict[str, list[float]]:
 
 
 def export_glb(root: bpy.types.Object, glb_path: Path) -> None:
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in (root, *root.children_recursive):
-        obj.select_set(True)
-    bpy.ops.export_scene.gltf(
-        filepath=str(glb_path),
-        export_format="GLB",
-        use_selection=True,
-        export_apply=True,
-        export_yup=True,
-        export_animations=False,
-        export_cameras=False,
-        export_lights=False,
-        export_extras=True,
-    )
+    export_rest_glb((root, *root.children_recursive), glb_path)
 
 
 def main() -> None:

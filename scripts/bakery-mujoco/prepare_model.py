@@ -1,11 +1,15 @@
 """Rebuild the pinned FANUC arm with MuJoCo's URDF importer, entirely offline."""
 
 from pathlib import Path
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
 import mujoco
 import xacro
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from appliance_physics_kit import write_xml as kit_write_xml
 
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "bakery-mujoco"
@@ -17,12 +21,6 @@ SPDX-FileCopyrightText: 2025-2026, FANUC CORPORATION
 SPDX-License-Identifier: Apache-2.0
 See vendor/fanuc/Apache-2.0.txt and README.md.
 """
-
-
-def write_xml(root: ET.Element, destination: Path) -> None:
-    root.insert(0, ET.Comment(NOTICE))
-    ET.indent(root, space="  ")
-    ET.ElementTree(root).write(destination, encoding="utf-8", xml_declaration=True)
 
 
 def prepare_model() -> None:
@@ -46,7 +44,7 @@ def prepare_model() -> None:
         discardvisual="true",
         balanceinertia="false",
     )
-    write_xml(robot, ASSETS / "crx10ia.urdf")
+    kit_write_xml(ASSETS / "crx10ia.urdf", robot, comment=NOTICE, xml_declaration=True)
     model = mujoco.MjModel.from_xml_path(str(ASSETS / "crx10ia.urdf"))
     with tempfile.TemporaryDirectory(prefix="cafeos-mjcf-") as directory:
         converted = Path(directory) / "arm.xml"
@@ -57,7 +55,7 @@ def prepare_model() -> None:
     if compiler is None:
         raise RuntimeError("MuJoCo conversion did not emit a compiler element.")
     compiler.set("meshdir", "vendor/fanuc/collision")
-    write_xml(mjcf, ASSETS / "crx10ia.xml")
+    kit_write_xml(ASSETS / "crx10ia.xml", mjcf, comment=NOTICE, xml_declaration=True)
     print("Rebuilt crx10ia.urdf and crx10ia.xml from the pinned local source.")
 
 

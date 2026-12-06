@@ -1,9 +1,6 @@
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
-import {
-  outageAt,
-  type OvenCycle,
-  type Run,
-} from "../recipes/bakery/schedule.ts";
+import { outageAt } from "../recipes/bakery/schedule-queries.ts";
+import { type OvenCycle, type Run } from "../recipes/bakery/schedule-types.ts";
 import { assertNever } from "@kiji-kinetics/std";
 type EquipmentAllocation = Readonly<{
   batches: readonly string[];

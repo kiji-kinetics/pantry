@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SceneHost } from "../scene-host";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import coolingRackUrl from "../models/cooling-rack-16.glb?url";
 import washSinkUrl from "../models/wash-sink.glb?url";
@@ -60,7 +60,6 @@ const CAMERA_PRESETS: Readonly<
 };
 
 const ROBOT_BASE_ZUP: Vec3 = [-0.12, 0.48, 0.0];
-const INTERPOLATION_MS = 55;
 const ARM = fr10Arm(ROBOT_BASE_ZUP);
 
 function interpolateSample(
@@ -126,10 +125,24 @@ function interpolateSample(
   };
 }
 
-export class GingerTeaScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
+const PLAYBACK: StationPlayback<GingerTeaCobotSample> = {
+  durationMs: 55,
+  interpolate: interpolateSample,
+};
+
+type GingerTeaParts = Readonly<{
+  hob: THREE.Group;
+  scale: THREE.Group;
+  rack: THREE.Group;
+  sink: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class GingerTeaScene extends StationScene<
+  GingerTeaCobotSample,
+  GingerTeaCameraPreset,
+  GingerTeaParts
+> {
   private readonly robot = new THREE.Group();
   private readonly gripper = new THREE.Group();
   private readonly leftFinger = new THREE.Mesh();
@@ -181,31 +194,27 @@ export class GingerTeaScene {
     THREE.MeshStandardMaterial
   >;
 
-  private displayedFrame: GingerTeaCobotSample | null = null;
-  private batchSamples: readonly GingerTeaCobotSample[] = [];
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-  private readonly loadAbort = new AbortController();
-
   constructor(
     view: HTMLElement,
     private readonly hobModel: GingerTeaHobModel,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, powerPreference: "high-performance" },
-      look: {
-        exposure: 1.12,
-        background: 0x161412,
-        environmentIntensity: null,
-        outputColorSpace: THREE.SRGBColorSpace,
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
+    super(
+      {
+        view,
+        camera,
+        renderer: { antialias: true, powerPreference: "high-performance" },
+        look: {
+          exposure: 1.12,
+          background: 0x161412,
+          environmentIntensity: null,
+          outputColorSpace: THREE.SRGBColorSpace,
+        },
+        attach: "replace",
+        size: { style: false },
       },
-      attach: "replace",
-      size: { style: false },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.3,
@@ -483,83 +492,63 @@ export class GingerTeaScene {
     this.host.requestFrame();
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(signal: AbortSignal): Promise<GingerTeaParts> {
     const loader = new GLTFLoader();
-    const hobUrl = inductionHobUrl(this.hobModel);
+    const [hob, scale, rack, sink, robot] = await Promise.all([
+      loader.loadAsync(inductionHobUrl(this.hobModel)),
+      loader.loadAsync(ohausScaleUrl),
+      loader.loadAsync(coolingRackUrl),
+      loader.loadAsync(washSinkUrl),
+      loadRobotVisual("fairino-fr10", signal),
+    ]);
+    return {
+      hob: hob.scene,
+      scale: scale.scene,
+      rack: rack.scene,
+      sink: sink.scene,
+      robot,
+    };
+  }
 
-    const [hobGltf, scaleGltf, rackGltf, sinkGltf, loadedRobot] =
-      await Promise.all([
-        loader.loadAsync(hobUrl),
-        loader.loadAsync(ohausScaleUrl),
-        loader.loadAsync(coolingRackUrl),
-        loader.loadAsync(washSinkUrl),
-        loadRobotVisual("fairino-fr10", this.loadAbort.signal),
-      ]);
-    if (this.loadAbort.signal.aborted || this.lifecycle === "disposed") return;
-
+  protected attach(parts: GingerTeaParts): void {
     // 1. Wash sink at far left (X = -0.66, Y = -0.82, Z = +0.18)
-    const sinkRoot = sinkGltf.scene;
+    const sinkRoot = parts.sink;
     sinkRoot.position.set(-0.66, -0.82, 0.18);
     enableShadows(sinkRoot);
     this.scene.add(sinkRoot);
 
     // 2. Clean pan staging rack behind-left (X = -0.52, Y = -0.82, Z = -0.32)
-    const rackRoot = rackGltf.scene;
+    const rackRoot = parts.rack;
     rackRoot.position.set(-0.52, -0.82, -0.32);
     enableShadows(rackRoot);
     this.scene.add(rackRoot);
 
     // 3. Ohaus Ranger 3000 bench scale (X = -0.04, Y = 0, Z = +0.18)
-    const scaleRoot = scaleGltf.scene;
+    const scaleRoot = parts.scale;
     scaleRoot.position.set(-0.04, 0, 0.18);
     enableShadows(scaleRoot);
     this.scalePan.bind(scaleRoot);
     this.scene.add(scaleRoot);
 
     // 4. Maruzen MIH-02C / Vollrath 59500P induction hob (X = +0.22, Y = 0, Z = +0.18)
-    const hobRoot = hobGltf.scene;
+    const hobRoot = parts.hob;
     hobRoot.position.set(0.22, 0, 0.18);
     enableShadows(hobRoot);
     this.scene.add(hobRoot);
 
     // 5. FAIRINO FR10 Cobot
-    loadedRobot.position.set(...ROBOT_BASE_ZUP);
-    enableShadows(loadedRobot);
-    this.robot.add(loadedRobot);
+    parts.robot.position.set(...ROBOT_BASE_ZUP);
+    enableShadows(parts.robot);
+    this.robot.add(parts.robot);
 
-    this.pivots = fr10Pivots(loadedRobot, true);
-
-    this.lifecycle = "ready";
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame);
-    }
-    this.host.requestFrame();
-  }
-
-  setFrame(sample: GingerTeaCobotSample): void {
-    this.batchSamples = [sample];
-    this.displayedFrame = sample;
-    if (this.lifecycle === "ready") {
-      this.applySample(sample);
-    }
-    this.host.requestFrame();
-  }
-
-  setSamples(samples: readonly GingerTeaCobotSample[]): void {
-    if (samples.length === 0) return;
-    const start = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [start, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
+    this.pivots = fr10Pivots(parts.robot, true);
   }
 
   setCameraPreset(preset: GingerTeaCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset], 420, "smooth");
   }
 
-  private applySample(sample: GingerTeaCobotSample): void {
-    this.displayedFrame = sample;
-
+  protected show(sample: GingerTeaCobotSample): void {
     // 1. Cobot IK & parallel gripper
     reachFr10(
       ARM,
@@ -641,30 +630,5 @@ export class GingerTeaScene {
         sample.mode === "two-pan-milk-tea" ? 0xc88d55 : 0x8e3b14,
       );
     }
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.lifecycle === "ready" && this.batchSamples.length > 1) {
-      const elapsed = now - this.transitionStartedAt;
-      const progress = Math.min(1, elapsed / INTERPOLATION_MS);
-      const scaled = progress * (this.batchSamples.length - 1);
-      const idx = Math.min(this.batchSamples.length - 2, Math.floor(scaled));
-      const frac = scaled - idx;
-      const interpolated = interpolateSample(
-        this.batchSamples[idx]!,
-        this.batchSamples[idx + 1]!,
-        frac,
-      );
-      this.applySample(interpolated);
-      return progress < 1;
-    }
-    return false;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.host.dispose();
   }
 }

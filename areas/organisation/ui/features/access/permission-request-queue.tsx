@@ -11,7 +11,9 @@ import type {
   AgentPermissionRequestSummary,
   HeldOutputSummary,
 } from "@kiji-kinetics/control-api";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { usePermissionRequests } from "./permission-requests-summary";
+import { ACCESS_MESSAGES, type AccessMessages } from "./access-messages";
 
 type Props = Readonly<{
   organisationId: string;
@@ -20,6 +22,7 @@ type Props = Readonly<{
 }>;
 
 export function PermissionRequestQueue(props: Props): React.ReactNode {
+  const messages = useMessages(ACCESS_MESSAGES);
   const list = usePermissionRequests(props.organisationId);
   if (list === null) return null;
   const count = list.requests.length + list.heldOutputs.length;
@@ -34,13 +37,13 @@ export function PermissionRequestQueue(props: Props): React.ReactNode {
         <div>
           <h2 id="permission-request-queue-title">
             {decides
-              ? `${count} permission ${count === 1 ? "request" : "requests"} waiting`
-              : `Your permission ${count === 1 ? "request" : "requests"}`}
+              ? messages.queue.waiting(count)
+              : messages.queue.yours(count)}
           </h2>
           <p>
             {decides
-              ? "Agents asked for these items in a chat or a Slack thread. Allow or deny each request here."
-              : "An owner or admin of this workspace must allow these requests."}
+              ? messages.queue.allowOrDeny
+              : messages.ownerMustAllowRequests}
           </p>
         </div>
       </div>
@@ -62,6 +65,8 @@ export function PermissionRequestRows(
   }>,
 ): React.ReactNode {
   const { list } = props;
+  const messages = useMessages(ACCESS_MESSAGES);
+  const words = messages.queue;
   return (
     <ul className="permission-request-queue-list">
       {list.heldOutputs.map((held) => (
@@ -72,12 +77,12 @@ export function PermissionRequestRows(
           <div className="permission-request-queue-body">
             <p className="permission-request-queue-items">
               {held.effect === null
-                ? `An answer waits to go to ${heldDestinationText(held)}`
-                : `A step waits: ${held.effect}`}
+                ? words.answerWaits(heldDestinationText(messages, held))
+                : words.stepWaits(held.effect)}
             </p>
             <p className="permission-request-queue-meta">
-              {heldReasonText(held)} · {ageText(held.createdAt)} ·{" "}
-              {expiryText(held.expiresAt)}
+              {words.reason[held.reason]} · {ageText(words, held.createdAt)} ·{" "}
+              {expiryText(words, held.expiresAt)}
             </p>
           </div>
           <button
@@ -85,7 +90,7 @@ export function PermissionRequestRows(
             className="connection-primary-action"
             onClick={props.onReviewHeld.bind(null, held.requestId)}
           >
-            Review
+            {words.review}
           </button>
         </li>
       ))}
@@ -99,8 +104,9 @@ export function PermissionRequestRows(
               {request.itemLabels.join(", ")}
             </p>
             <p className="permission-request-queue-meta">
-              {requesterText(request)} · {originText(request)} ·{" "}
-              {ageText(request.createdAt)} · {expiryText(request.expiresAt)}
+              {requesterText(words, request)} · {originText(words, request)} ·{" "}
+              {ageText(words, request.createdAt)} ·{" "}
+              {expiryText(words, request.expiresAt)}
             </p>
           </div>
           <button
@@ -108,7 +114,7 @@ export function PermissionRequestRows(
             className={list.mayDecide ? "connection-primary-action" : undefined}
             onClick={props.onReview.bind(null, request.requestId)}
           >
-            {list.mayDecide ? "Review" : "View"}
+            {list.mayDecide ? words.review : words.view}
           </button>
         </li>
       ))}
@@ -116,42 +122,46 @@ export function PermissionRequestRows(
   );
 }
 
-function heldDestinationText(held: HeldOutputSummary): string {
-  return held.destination === null ? "a Slack thread" : `#${held.destination}`;
+type Words = AccessMessages["queue"];
+
+function heldDestinationText(
+  messages: AccessMessages,
+  held: HeldOutputSummary,
+): string {
+  return held.destination === null
+    ? messages.slackThreadInSentence
+    : `#${held.destination}`;
 }
 
-function heldReasonText(held: HeldOutputSummary): string {
-  switch (held.reason) {
-    case "private_source":
-      return "It uses private content";
-    case "outside_written":
-      return "The conversation read text from outside the workspace";
-    case "outside_organisation":
-      return "It would reach someone outside the workspace";
-  }
-}
-
-function requesterText(request: AgentPermissionRequestSummary): string {
+function requesterText(
+  words: Words,
+  request: AgentPermissionRequestSummary,
+): string {
   const role = request.requesterRole;
   return request.requesterName === null
-    ? `A member with the ${role} role`
-    : `${request.requesterName} (${role})`;
+    ? words.member(role)
+    : words.named(request.requesterName, role);
 }
 
-function originText(request: AgentPermissionRequestSummary): string {
-  return request.origin === "slack_thread" ? "Slack thread" : "Portal chat";
+function originText(
+  words: Words,
+  request: AgentPermissionRequestSummary,
+): string {
+  return request.origin === "slack_thread"
+    ? words.slackThread
+    : words.portalChat;
 }
 
-function ageText(createdAt: number): string {
+function ageText(words: Words, createdAt: number): string {
   const minutes = Math.max(0, Math.round((Date.now() - createdAt) / 60_000));
-  if (minutes < 1) return "asked just now";
-  if (minutes < 60) return `asked ${minutes} min ago`;
+  if (minutes < 1) return words.askedNow;
+  if (minutes < 60) return words.askedMinutes(minutes);
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `asked ${hours} h ago`;
-  return `asked ${Math.round(hours / 24)} d ago`;
+  if (hours < 24) return words.askedHours(hours);
+  return words.askedDays(Math.round(hours / 24));
 }
 
-function expiryText(expiresAt: number): string {
+function expiryText(words: Words, expiresAt: number): string {
   const days = Math.ceil((expiresAt - Date.now()) / 86_400_000);
-  return days <= 1 ? "expires today" : `expires in ${days} days`;
+  return days <= 1 ? words.expiresToday : words.expiresIn(days);
 }

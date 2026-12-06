@@ -47,6 +47,34 @@ export function parseProviderOnlyStartContext<
   return isRecord(raw) && raw.provider === provider ? { provider } : null;
 }
 
+/**
+ * The address of Google's consent page for an offline grant with PKCE.
+ * `prompt=consent` makes Google return a refresh token on each sign-in, and
+ * the grant holds only the scopes of this request.
+ */
+export function googleOfflineConsentUrl(
+  input: Readonly<{
+    clientId: string;
+    redirectUri: string;
+    state: string;
+    pkceChallenge: string;
+    scopes: readonly string[];
+  }>,
+): string {
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.searchParams.set("client_id", input.clientId);
+  url.searchParams.set("redirect_uri", input.redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("scope", input.scopes.join(" "));
+  url.searchParams.set("access_type", "offline");
+  url.searchParams.set("prompt", "consent");
+  url.searchParams.set("include_granted_scopes", "false");
+  url.searchParams.set("state", input.state);
+  url.searchParams.set("code_challenge", input.pkceChallenge);
+  url.searchParams.set("code_challenge_method", "S256");
+  return url.toString();
+}
+
 export async function pkceChallenge(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",

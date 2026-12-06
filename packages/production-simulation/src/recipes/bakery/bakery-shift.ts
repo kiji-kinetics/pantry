@@ -404,29 +404,52 @@ function serviceSteps(
 }
 
 /**
- * The workers who may do a workflow's attended tasks. One worker does
- * everything. Two workers without roles share every task. With station roles
- * the barista alone serves customer orders and the baker runs production. A
- * barista who helps production cannot leave a started task for a new order.
+ * The staffing of the shift. One worker does everything. Two workers share
+ * every task, or work in station roles: the barista alone serves customer
+ * orders and the baker runs production. A barista who helps production cannot
+ * leave a started task for a new order.
  */
+type Staffing =
+  | Readonly<{ kind: "solo" }>
+  | Readonly<{ kind: "shared" }>
+  | Readonly<{ kind: "roles"; baristaHelpsProduction: boolean }>;
+
+function staffingOf(input: BakeryServiceShiftInput): Staffing {
+  if (input.workers === 1) return { kind: "solo" };
+  if (input.stationRoles === false) return { kind: "shared" };
+  return {
+    kind: "roles",
+    baristaHelpsProduction: input.baristaHelpsProduction === true,
+  };
+}
+
+/** The workers who may do a workflow's attended tasks. */
 function shiftWorkerPool(
-  input: BakeryServiceShiftInput,
+  staffing: Staffing,
   demand: CompiledScenario["workflows"][number]["demand"],
 ): WorkerPool {
   const baker = authoredId("resource", "baker");
   const barista = authoredId("resource", "barista");
-  if (input.workers === 1) return [baker];
-  if (input.stationRoles === false) return [baker, barista];
-  if (demand === "order") return [barista];
-  return input.baristaHelpsProduction === true ? [baker, barista] : [baker];
+  switch (staffing.kind) {
+    case "solo":
+      return [baker];
+    case "shared":
+      return [baker, barista];
+    case "roles":
+      if (demand === "order") return [barista];
+      return staffing.baristaHelpsProduction ? [baker, barista] : [baker];
+    default:
+      return assertNever(staffing);
+  }
 }
 
 function rewriteMorningWorkflow(
   workflow: CompiledScenario["workflows"][number],
   input: BakeryServiceShiftInput,
+  staffing: Staffing,
   ovenConfig: "financier-bake" | "sesame-roast" | "pie-bake" | null,
 ): CompiledScenario["workflows"][number] {
-  const pool = shiftWorkerPool(input, workflow.demand);
+  const pool = shiftWorkerPool(staffing, workflow.demand);
   const bar = input.barScale !== false && workflow.demand === "order";
   // Lower values dispatch first (priority, then arrival, then task id). The
   // steps that bring a drink to the customer go first (-2), then clearing and
@@ -747,25 +770,24 @@ function composeMorningShift(
   const ovenConfigForSesame =
     input.sesameRoast === "refresh" ? "sesame-roast" : null;
 
+  const staffing = staffingOf(input);
+  const rewrite = (
+    workflow: CompiledScenario["workflows"][number],
+    ovenConfig: "financier-bake" | "sesame-roast" | "pie-bake" | null,
+  ) => rewriteMorningWorkflow(workflow, input, staffing, ovenConfig);
   const workflows: CompiledScenario["workflows"][number][] = [];
   for (const workflow of financier.workflows)
-    workflows.push(
-      rewriteMorningWorkflow(workflow, input, ovenConfigForFinancier),
-    );
+    workflows.push(rewrite(workflow, ovenConfigForFinancier));
   for (const workflow of sesame.workflows)
-    workflows.push(
-      rewriteMorningWorkflow(workflow, input, ovenConfigForSesame),
-    );
-  for (const workflow of blackTea.workflows)
-    workflows.push(rewriteMorningWorkflow(workflow, input, null));
-  for (const workflow of milkTea.workflows)
-    workflows.push(rewriteMorningWorkflow(workflow, input, null));
+    workflows.push(rewrite(workflow, ovenConfigForSesame));
+  for (const workflow of [...blackTea.workflows, ...milkTea.workflows])
+    workflows.push(rewrite(workflow, null));
   for (const extra of extraScenarios)
     for (const workflow of extra.workflows)
-      workflows.push(rewriteMorningWorkflow(workflow, input, null));
+      workflows.push(rewrite(workflow, null));
   if (pies !== null)
     for (const workflow of pies.workflows)
-      workflows.push(rewriteMorningWorkflow(workflow, input, "pie-bake"));
+      workflows.push(rewrite(workflow, "pie-bake"));
 
   const financierArrivals = financier.arrivals.map((source) =>
     source.kind === "explicit"

@@ -13,10 +13,11 @@ import type { DemoPreset } from "@kiji-kinetics/production-simulation/simulator/
 import type {
   Interval,
   ScheduleVariant,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
 import type { Selection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import type { SceneLabelMode } from "./simulator-state";
 import type { SimulatorDock as Dock } from "./simulator-state";
+import type { SimulatorPageAction } from "./page-view";
 
 export type RecordingReplayActions = Readonly<{
   nextEvent(): void;
@@ -35,7 +36,6 @@ export type RecordingReplayActions = Readonly<{
 export type BrowserRunActions = Readonly<{
   runProductionInBrowser(): void;
   stopSimulation(): void;
-  persistentOvenVisible(visible: boolean): void;
 }>;
 
 export type WorkflowSimulatorActions = Readonly<{
@@ -72,13 +72,15 @@ export type WorkflowSimulatorActions = Readonly<{
   seek(event: React.ChangeEvent<HTMLInputElement>): void;
   toggleCamera(): void;
   resetCamera(): void;
+  focusStation(station: StationId): void;
   setLabels(labels: SceneLabelMode): void;
   toggleMinimap(): void;
   toggleChrome(): void;
   seekInterval(interval: Interval): void;
   seekStation(station: StationId, time: number): void;
   goTo(time: number): void;
-  openRecording(): void;
+  /** Opens or closes a view of the page. */
+  page(action: SimulatorPageAction): void;
 }>;
 
 export type WorkflowSimulatorActionGroups = Readonly<{
@@ -88,12 +90,16 @@ export type WorkflowSimulatorActionGroups = Readonly<{
     | "dockKeyDown"
     | "resetView"
     | "openDock"
-    | "openRecording"
+    | "page"
     | "toggleChrome"
   >;
   sceneView: Pick<
     WorkflowSimulatorActions,
-    "toggleCamera" | "resetCamera" | "setLabels" | "toggleMinimap"
+    | "toggleCamera"
+    | "resetCamera"
+    | "focusStation"
+    | "setLabels"
+    | "toggleMinimap"
   >;
   workflowInput: Pick<
     WorkflowSimulatorActions,

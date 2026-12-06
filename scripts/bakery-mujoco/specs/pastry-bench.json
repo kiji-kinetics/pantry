@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "name": "pastry-bench",
+  "title": "Seams Pantry pastry bench deformable dough lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"timestep": "0.002", "solver": "Newton", "tolerance": "1e-6", "iterations": "200", "integrator": "discrete"},
+  "size": {"nuserdata": "4"},
+  "defaults": {"condim": "4", "friction": "0.60 0.015 0.003", "solref": "0.004 1", "solimp": "0.95 0.99 0.001"},
+  "world_geoms": [
+    {"name": "pb_floor", "type": "plane", "size": [2.0, 2.0, 0.05], "pos": [0.0, 0.0, -0.001], "rgba": [0.28, 0.3, 0.33, 1.0], "contype": "1", "conaffinity": "1"}
+  ],
+  "bodies": [
+    {
+      "name": "pb_bench",
+      "pos": [0.0, 0.0, 0.0],
+      "target_mass_kg": 14.5,
+      "geoms": [
+        {
+          "name": "pb_slab_col",
+          "type": "box",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.2, 0.75, 0.35, 0.45],
+          "pos": [0.0, 0.0, 0.031],
+          "size": [0.32, 0.23, 0.031],
+          "friction": [0.42, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        }
+      ],
+      "sites": [
+        {"name": "vessel_socket", "pos": [-0.22, 0.13, 0.064], "size": [0.005], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "live_gauge",
+          "pos": [0.0, -0.2305, 0.036],
+          "quat": [0.707106781, 0.707106781, 0.0, 0.0],
+          "geoms": [
+            {"name": "live_gauge_back", "type": "box", "size": [0.024, 0.008, 0.0004], "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.08, 0.09, 0.11, 1.0], "mass": "0"},
+            {"name": "live_flour_lamp", "type": "sphere", "size": [0.0022], "pos": [0.02, 0.0, 0.0008], "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.18, 0.82, 0.42, 1.0], "mass": "0"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pb_pie_tray",
+      "pos": [0.0, 0.0, 0.062],
+      "target_mass_kg": 0.68,
+      "joints": [
+        {"name": "pb_tray_slide", "type": "slide", "axis": [0.0, 1.0, 0.0], "range": [-0.08, 0.08], "damping": "18", "armature": "0.04", "limited": "true", "solreflimit": "0.005 1"}
+      ],
+      "geoms": [
+        {
+          "name": "pb_tin_floor",
+          "type": "cylinder",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "pos": [0.0, 0.0, 0.002],
+          "size": [0.052, 0.002],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_0",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.062, 0.0, 0.028, 0.057280531, 0.0237263728, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_0",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.054, 0.0, 0.014, 0.0498894948, 0.0206649053, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_1",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.057280531, 0.0237263728, 0.028, 0.0438406204, 0.0438406204, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_1",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0498894948, 0.0206649053, 0.014, 0.0381837662, 0.0381837662, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_2",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0438406204, 0.0438406204, 0.028, 0.0237263728, 0.057280531, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_2",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0381837662, 0.0381837662, 0.014, 0.0206649053, 0.0498894948, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_3",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0237263728, 0.057280531, 0.028, 3.79640508e-18, 0.062, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_3",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0206649053, 0.0498894948, 0.014, 3.30654636e-18, 0.054, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_4",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [3.79640508e-18, 0.062, 0.028, -0.0237263728, 0.057280531, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_4",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [3.30654636e-18, 0.054, 0.014, -0.0206649053, 0.0498894948, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_5",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0237263728, 0.057280531, 0.028, -0.0438406204, 0.0438406204, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_5",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0206649053, 0.0498894948, 0.014, -0.0381837662, 0.0381837662, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_6",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0438406204, 0.0438406204, 0.028, -0.057280531, 0.0237263728, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_6",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0381837662, 0.0381837662, 0.014, -0.0498894948, 0.0206649053, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_7",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.057280531, 0.0237263728, 0.028, -0.062, 7.59281015e-18, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_7",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0498894948, 0.0206649053, 0.014, -0.054, 6.61309272e-18, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_8",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.062, 7.59281015e-18, 0.028, -0.057280531, -0.0237263728, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_8",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.054, 6.61309272e-18, 0.014, -0.0498894948, -0.0206649053, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_9",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.057280531, -0.0237263728, 0.028, -0.0438406204, -0.0438406204, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_9",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0498894948, -0.0206649053, 0.014, -0.0381837662, -0.0381837662, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_10",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0438406204, -0.0438406204, 0.028, -0.0237263728, -0.057280531, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_10",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0381837662, -0.0381837662, 0.014, -0.0206649053, -0.0498894948, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_11",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0237263728, -0.057280531, 0.028, -1.13892152e-17, -0.062, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_11",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-0.0206649053, -0.0498894948, 0.014, -9.91963907e-18, -0.054, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_12",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-1.13892152e-17, -0.062, 0.028, 0.0237263728, -0.057280531, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_12",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [-9.91963907e-18, -0.054, 0.014, 0.0206649053, -0.0498894948, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_13",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0237263728, -0.057280531, 0.028, 0.0438406204, -0.0438406204, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_13",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0206649053, -0.0498894948, 0.014, 0.0381837662, -0.0381837662, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_14",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0438406204, -0.0438406204, 0.028, 0.057280531, -0.0237263728, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_14",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0381837662, -0.0381837662, 0.014, 0.0498894948, -0.0206649053, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_rim_15",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.057280531, -0.0237263728, 0.028, 0.062, -1.51856203e-17, 0.028],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        },
+        {
+          "name": "pb_tin_wall_15",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.25, 0.55, 0.9, 0.45],
+          "fromto": [0.0498894948, -0.0206649053, 0.014, 0.054, -1.32261854e-17, 0.014],
+          "size": [0.0045],
+          "friction": [0.35, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        }
+      ]
+    },
+    {
+      "name": "pb_roller",
+      "pos": [-0.115, 0.0, 0.142],
+      "target_mass_kg": 0.85,
+      "joints": [
+        {"name": "pb_roller_x", "type": "slide", "axis": [1.0, 0.0, 0.0], "range": [-0.14, 0.28], "damping": "22", "armature": "0.05", "limited": "true", "solreflimit": "0.005 1"},
+        {"name": "pb_roller_z", "type": "slide", "axis": [0.0, 0.0, 1.0], "range": [-0.048, 0.04], "damping": "28", "armature": "0.05", "limited": "true", "solreflimit": "0.005 1"},
+        {"name": "pb_roller_spin", "type": "hinge", "axis": [0.0, 1.0, 0.0], "range": [-31.4, 31.4], "damping": "0.35", "armature": "0.004", "limited": "true", "solreflimit": "0.005 1"}
+      ],
+      "geoms": [
+        {
+          "name": "pb_roller_barrel",
+          "type": "capsule",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.95, 0.55, 0.15, 0.5],
+          "fromto": [0.0, -0.115, 0.0, 0.0, 0.115, 0.0],
+          "size": [0.022],
+          "friction": [0.28, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        }
+      ]
+    },
+    {
+      "name": "pb_crimper",
+      "pos": [0.0, 0.0, 0.165],
+      "target_mass_kg": 0.52,
+      "joints": [
+        {"name": "pb_crimper_x", "type": "slide", "axis": [1.0, 0.0, 0.0], "range": [-0.14, 0.14], "damping": "20", "armature": "0.04", "limited": "true", "solreflimit": "0.005 1"},
+        {"name": "pb_crimper_z", "type": "slide", "axis": [0.0, 0.0, 1.0], "range": [-0.09, 0.03], "damping": "26", "armature": "0.04", "limited": "true", "solreflimit": "0.005 1"}
+      ],
+      "geoms": [
+        {
+          "name": "pb_crimper_plunger",
+          "type": "sphere",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.95, 0.55, 0.15, 0.5],
+          "pos": [0.0, 0.0, -0.012],
+          "size": [0.036],
+          "friction": [0.22, 0.015, 0.003],
+          "solref": [0.007, 1.0],
+          "solimp": [0.88, 0.95, 0.001]
+        },
+        {
+          "name": "pb_crimper_collar",
+          "type": "cylinder",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.95, 0.55, 0.15, 0.5],
+          "pos": [0.0, 0.0, 0.008],
+          "size": [0.063, 0.004],
+          "friction": [0.3, 0.015, 0.003],
+          "solref": [0.007, 1.0],
+          "solimp": [0.88, 0.95, 0.001]
+        }
+      ]
+    },
+    {
+      "name": "pb_flour_duster",
+      "pos": [0.22, 0.13, 0.062],
+      "target_mass_kg": 0.24,
+      "joints": [
+        {"name": "pb_duster_shake", "type": "slide", "axis": [0.0, 0.0, 1.0], "range": [0.0, 0.05], "damping": "8", "armature": "0.02", "limited": "true", "solreflimit": "0.005 1"}
+      ],
+      "geoms": [
+        {"name": "pb_duster_col", "type": "cylinder", "contype": "1", "conaffinity": "1", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5], "pos": [0.0, 0.0, 0.045], "size": [0.032, 0.045]}
+      ]
+    },
+    {
+      "name": "pb_dough_carrier",
+      "pos": [-0.22, 0.13, 0.064],
+      "target_mass_kg": 0.35,
+      "freejoint": "pb_dough_carrier_free",
+      "geoms": [
+        {
+          "name": "pb_carrier_base",
+          "type": "cylinder",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.9, 0.8, 0.15, 0.5],
+          "pos": [0.0, 0.0, 0.003],
+          "size": [0.088, 0.003],
+          "friction": [0.6, 0.015, 0.003],
+          "solref": [0.004, 1.0],
+          "solimp": [0.95, 0.99, 0.001]
+        }
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "type": "cylinder", "size": [0.082, 0.001], "pos": [0.0, 0.0, 0.006], "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.9, 0.82, 0.64, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pb_dough_press",
+      "pos": [-0.264, -0.095, 0.134],
+      "target_mass_kg": 0.64,
+      "joints": [
+        {"name": "pb_press_x", "type": "slide", "axis": [1.0, 0.0, 0.0], "range": [-0.035, 0.035], "damping": "22", "armature": "0.04", "limited": "true", "solreflimit": "0.005 1"},
+        {"name": "pb_press_z", "type": "slide", "axis": [0.0, 0.0, 1.0], "range": [-0.042, 0.025], "damping": "28", "armature": "0.04", "limited": "true", "solreflimit": "0.005 1"}
+      ],
+      "geoms": [
+        {
+          "name": "pb_press_plate",
+          "type": "box",
+          "contype": "1",
+          "conaffinity": "1",
+          "group": "3",
+          "rgba": [0.95, 0.55, 0.15, 0.5],
+          "pos": [0.0, 0.0, -0.006],
+          "size": [0.048, 0.048, 0.006],
+          "friction": [0.22, 0.015, 0.003],
+          "solref": [0.006, 1.0],
+          "solimp": [0.9, 0.96, 0.001]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-0.4 -0.5 0.9", "dir": "0.28 0.32 -0.90", "diffuse": "0.8 0.8 0.8"}
+    },
+    {
+      "tag": "light",
+      "attrs": {"castshadow": "false", "pos": "0.4 0.3 0.7", "dir": "-0.28 -0.28 -0.92", "diffuse": "0.45 0.45 0.45"}
+    },
+    {
+      "tag": "flexcomp",
+      "attrs": {"name": "pastry_sheet", "type": "grid", "dim": "2", "count": "9 9 1", "spacing": "0.020 0.020 0.020", "pos": "0 0 0.100", "radius": "0.0025", "mass": "0.110"},
+      "children": [
+        {
+          "tag": "contact",
+          "attrs": {"condim": "3", "priority": "1", "selfcollide": "none", "passive": "true", "solref": "0.006 1", "solimp": "0.90 0.96 0.001", "friction": "0.32 0.005 0.0001"}
+        },
+        {
+          "tag": "elasticity",
+          "attrs": {"young": "12000", "poisson": "0.32", "thickness": "0.003", "elastic2d": "both", "damping": "0.03"}
+        }
+      ]
+    },
+    {
+      "tag": "flexcomp",
+      "attrs": {"name": "dough_block", "type": "grid", "dim": "3", "count": "5 5 3", "spacing": "0.017 0.017 0.013", "pos": "-0.264 -0.095 0.079", "radius": "0.0028", "mass": "0.330"},
+      "children": [
+        {
+          "tag": "contact",
+          "attrs": {"condim": "3", "priority": "1", "selfcollide": "none", "passive": "true", "solref": "0.006 1", "solimp": "0.90 0.96 0.001", "friction": "0.26 0.005 0.0001"}
+        },
+        {
+          "tag": "elasticity",
+          "attrs": {"young": "8000", "poisson": "0.35", "damping": "0.05"}
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_bench_tray", "pb_bench", "pb_pie_tray"],
+    ["exclude_bench_duster", "pb_bench", "pb_flour_duster"],
+    ["exclude_bench_roller", "pb_bench", "pb_roller"],
+    ["exclude_bench_crimper", "pb_bench", "pb_crimper"],
+    ["exclude_bench_press", "pb_bench", "pb_dough_press"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "pb_tray_actuator", "joint": "pb_tray_slide", "ctrlrange": "-0.08 0.08", "forcerange": "-60 60", "biastype": "affine", "gainprm": "450", "biasprm": "0 -450 -30"},
+    {"kind": "general", "name": "pb_roller_x_actuator", "joint": "pb_roller_x", "ctrlrange": "-0.14 0.28", "forcerange": "-90 90", "biastype": "affine", "gainprm": "650", "biasprm": "0 -650 -40"},
+    {"kind": "general", "name": "pb_roller_z_actuator", "joint": "pb_roller_z", "ctrlrange": "-0.048 0.04", "forcerange": "-120 120", "biastype": "affine", "gainprm": "900", "biasprm": "0 -900 -55"},
+    {"kind": "general", "name": "pb_roller_spin_actuator", "joint": "pb_roller_spin", "ctrlrange": "-31.4 31.4", "forcerange": "-12 12", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18 -1.2"},
+    {"kind": "general", "name": "pb_crimper_x_actuator", "joint": "pb_crimper_x", "ctrlrange": "-0.14 0.14", "forcerange": "-80 80", "biastype": "affine", "gainprm": "550", "biasprm": "0 -550 -35"},
+    {"kind": "general", "name": "pb_crimper_z_actuator", "joint": "pb_crimper_z", "ctrlrange": "-0.090 0.03", "forcerange": "-140 140", "biastype": "affine", "gainprm": "950", "biasprm": "0 -950 -60"},
+    {"kind": "general", "name": "pb_duster_actuator", "joint": "pb_duster_shake", "ctrlrange": "0 0.05", "forcerange": "-25 25", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220 -14"},
+    {"kind": "general", "name": "pb_press_x_actuator", "joint": "pb_press_x", "ctrlrange": "-0.035 0.035", "forcerange": "-80 80", "biastype": "affine", "gainprm": "550", "biasprm": "0 -550 -35"},
+    {"kind": "general", "name": "pb_press_z_actuator", "joint": "pb_press_z", "ctrlrange": "-0.042 0.025", "forcerange": "-150 150", "biastype": "affine", "gainprm": "980", "biasprm": "0 -980 -60"}
+  ]
+}

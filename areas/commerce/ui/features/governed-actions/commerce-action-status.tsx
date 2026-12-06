@@ -28,15 +28,21 @@ import {
 } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/commerce";
 import { runAsync } from "@kiji-kinetics/area-organisation-contract/ui/pages/agent-console-shared";
 import { DecisionButtons } from "@kiji-kinetics/ui/index";
+import { useLanguage } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import type { Language } from "@kiji-kinetics/std/language";
 import {
-  GOVERNED_ACTION_ALLOW,
+  governedActionAllow,
   governedActionRefusal,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/governed-actions/decision-labels";
+import {
+  GOVERNED_ACTION_MESSAGES,
+  type GovernedActionText,
+} from "./governed-action-messages";
 import {
   commerceSourceLabel,
   formatCommerceTimestamp,
 } from "../commerce/entity-plane/presentation";
-import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
 export function CommerceActionStatus(input: {
@@ -48,6 +54,8 @@ export function CommerceActionStatus(input: {
   readonly canAct: boolean;
   readonly disabled: boolean;
 }): React.ReactNode {
+  const language = useLanguage();
+  const messages = GOVERNED_ACTION_MESSAGES[language];
   const heading = React.useRef<HTMLHeadingElement>(null);
   React.useLayoutEffect(focusCommerceAction.bind(null, heading), [
     input.action.nonce,
@@ -64,18 +72,20 @@ export function CommerceActionStatus(input: {
       <div className="action-status-heading">
         <div>
           <h2 ref={heading} tabIndex={-1}>
-            {commerceActionTitle(input.action.verb)}
+            {commerceActionTitle(input.action.verb, language)}
           </h2>
         </div>
         <span className={`action-state action-state-${input.action.state}`}>
-          {commerceActionStateLabel(input.action.state)}
+          {commerceActionStateLabel(input.action.state, language)}
         </span>
       </div>
       <p className="action-summary">
-        {commerceActionDetailSummary(input.action.details)}
+        {commerceActionDetailSummary(input.action.details, language)}
       </p>
       <p className="action-authority">
-        Authority: {commerceActionAuthorityName(input.action.commerceSystem)}
+        {messages.status.authority(
+          commerceActionAuthorityName(input.action.commerceSystem, messages),
+        )}
       </p>
       <CommerceActionTrace
         key={input.action.nonce}
@@ -90,19 +100,19 @@ export function CommerceActionStatus(input: {
               read={input.readPluginPreview}
             />
           ) : null,
+          language,
         )}
         controls={
           <>
             {!input.canAct && (awaitingDecision || executable) ? (
-              <p className="notice-text">
-                An owner or admin can approve this change.
-              </p>
+              <p className="notice-text">{messages.ownerOrAdmin}</p>
             ) : null}
             {awaitingDecision && input.canAct ? (
               <ActionDecisionControls
                 approve={input.approve}
                 reject={input.reject}
                 disabled={input.disabled}
+                language={language}
               />
             ) : null}
             {executable && input.canAct ? (
@@ -111,7 +121,7 @@ export function CommerceActionStatus(input: {
                 onClick={runAsync.bind(null, input.execute)}
                 disabled={input.disabled}
               >
-                Apply change
+                {governedActionAllow(language).apply}
               </button>
             ) : null}
             {reconcilable && input.canAct ? (
@@ -120,13 +130,13 @@ export function CommerceActionStatus(input: {
                 onClick={runAsync.bind(null, input.execute)}
                 disabled={input.disabled}
               >
-                Reconcile approved change
+                {messages.status.reconcile}
               </button>
             ) : null}
           </>
         }
       />
-      {renderCommerceReceiptLine(input.action.receipt)}
+      {renderCommerceReceiptLine(input.action.receipt, messages)}
       {terminal && input.canAct ? (
         <button
           type="button"
@@ -134,7 +144,7 @@ export function CommerceActionStatus(input: {
           onClick={runAsync.bind(null, input.execute)}
           disabled={input.disabled}
         >
-          Retry Slack notification
+          {messages.status.retrySlack}
         </button>
       ) : null}
     </section>
@@ -145,19 +155,21 @@ function ActionDecisionControls(props: {
   readonly approve: () => Promise<void>;
   readonly reject: () => Promise<void>;
   readonly disabled: boolean;
+  readonly language: Language;
 }): React.ReactNode {
   return (
     <DecisionButtons
       className="button-row"
-      groupLabel="Action decision"
+      groupLabel={GOVERNED_ACTION_MESSAGES[props.language].status.decisionGroup}
       disabled={props.disabled}
       allow={{
-        label: GOVERNED_ACTION_ALLOW.approve,
+        label: governedActionAllow(props.language).approve,
         onSelect: runAsync.bind(null, props.approve),
       }}
       refuse={governedActionRefusal({
         onSelect: runAsync.bind(null, props.reject),
         className: "secondary-button",
+        language: props.language,
       })}
     />
   );
@@ -176,55 +188,47 @@ function commerceSystemName(system: CommerceSystemKind): string {
 
 function commerceActionAuthorityName(
   authority: CommerceActionRecord["commerceSystem"],
+  messages: GovernedActionText,
 ): string {
   switch (authority.kind) {
     case "commerce_system":
       return commerceSystemName(authority.system);
     case "integration_account":
-      return "Connected commerce account";
+      return messages.status.connectedAccount;
     default:
       return assertNever(authority, "Unexpected portal state");
   }
 }
 
+/** What a governed change does, in one sentence of the Portal's language. */
 export function commerceActionDetailSummary(
   details: CommerceActionDetails,
+  language: Language = portalLanguage(),
 ): string {
+  const summary = GOVERNED_ACTION_MESSAGES[language].summary;
   switch (details.kind) {
-    case "publish_catalog_listing":
-      return "Publish the selected catalog listing to its sales channel.";
-    case "update_product_description":
-      return "Update the selected product description.";
-    case "cancel_order":
-      return "Cancel the selected customer order.";
-    case "attach_tracking":
-      return "Attach the frozen tracking reference to the selected fulfillment.";
-    case "patch_commerce_list_entry":
-      return "Patch the selected commerce-list entry.";
-    case "adjust_offer_price":
-      return "Change the price of the selected offer, within its allowance.";
-    case "publish_cafe_menu":
-      return "Publish this menu to the shop's screens and order page.";
-    case "change_menu_price":
-      return "Change this item's price on every menu, screen and the order page.";
     case "refund_order":
       return details.providerRefundReference === null
-        ? "Return this money to the customer's payment."
-        : "Record a refund that staff already made in KOMOJU. No money moves.";
+        ? summary.refundToPayment
+        : summary.refundRecorded;
     case "resolve_unplaced_capture":
       return details.resolution === "refunded"
-        ? "Record that this payment with no order went back to the buyer in the provider's dashboard."
-        : "Record that staff made the order for this payment by hand.";
+        ? summary.captureRefunded
+        : summary.captureOrdered;
+    case "publish_catalog_listing":
+    case "update_product_description":
+    case "cancel_order":
+    case "attach_tracking":
+    case "patch_commerce_list_entry":
+    case "adjust_offer_price":
+    case "publish_cafe_menu":
+    case "change_menu_price":
     case "change_checkout_payment_routes":
-      return "Publish and activate a checkout that sends each payment method to this account.";
     case "change_webhook_subscription":
-      return "Change where the shop posts its events.";
     case "change_storefront_site_origins":
-      return "Change the sites that may show this storefront's checkout.";
     case "stock_operation":
-      return "Change this stock or purchasing record.";
     case "install_merchant_plugin":
-      return "Install a plugin that checks every checkout of the shop.";
+      return summary[details.kind];
     default:
       return assertNever(details, "Unexpected portal state");
   }
@@ -242,36 +246,40 @@ function focusCommerceAction(
 export function renderCommerceActionChange(
   action: CommerceActionRecord,
   pluginPreview: React.ReactNode,
+  language: Language = portalLanguage(),
 ): React.ReactNode {
+  const messages = GOVERNED_ACTION_MESSAGES[language];
+  const { facts } = messages;
   const details = action.details;
   switch (details.kind) {
     case "publish_catalog_listing":
       return (
         <dl className="action-change-facts">
           <div>
-            <dt>Product</dt>
+            <dt>{facts.product}</dt>
             <dd>
-              <code>{details.productId}</code> · revision{" "}
+              <code>{details.productId}</code> · {messages.revision}{" "}
               {details.productRevision}
             </dd>
           </div>
           <div>
-            <dt>Variant</dt>
+            <dt>{facts.variant}</dt>
             <dd>
-              <code>{details.variantId}</code> · revision{" "}
+              <code>{details.variantId}</code> · {messages.revision}{" "}
               {details.variantRevision}
             </dd>
           </div>
           <div>
-            <dt>Offer</dt>
+            <dt>{messages.offer}</dt>
             <dd>
-              <code>{details.offerId}</code> · revision {details.offerRevision}
+              <code>{details.offerId}</code> · {messages.revision}{" "}
+              {details.offerRevision}
             </dd>
           </div>
           <div>
-            <dt>Sales channel</dt>
+            <dt>{facts.salesChannel}</dt>
             <dd>
-              <code>{details.salesChannelId}</code> · revision{" "}
+              <code>{details.salesChannelId}</code> · {messages.revision}{" "}
               {details.salesChannelRevision}
             </dd>
           </div>
@@ -281,8 +289,8 @@ export function renderCommerceActionChange(
       return (
         <dl className="action-change-facts">
           <div>
-            <dt>New description</dt>
-            <dd>{details.description || "No description"}</dd>
+            <dt>{facts.newDescription}</dt>
+            <dd>{details.description || facts.noDescription}</dd>
           </div>
         </dl>
       );
@@ -290,30 +298,30 @@ export function renderCommerceActionChange(
       return (
         <>
           <p className="action-summary">
-            <span>Refund amount</span>:{" "}
+            <span>{facts.refundAmount}</span>:{" "}
             <strong>
-              <bdi>{formatCommerceActionAmount(action.amount)}</bdi>
+              <bdi>{formatCommerceActionAmount(action.amount, language)}</bdi>
             </strong>
           </p>
           <p className="action-guidance">
-            {commerceCancellationApprovalGuidance(details.execution)}
+            {messages.cancellation[details.execution.kind]}
           </p>
           <dl className="action-change-facts">
             <div>
-              <dt>Refund</dt>
-              <dd>{commerceRefundLabel(details.refund)}</dd>
+              <dt>{messages.refund}</dt>
+              <dd>{messages.cancellation.refunds[details.refund]}</dd>
             </div>
             <div>
-              <dt>Restock items</dt>
-              <dd>{details.restock ? "Yes" : "No"}</dd>
+              <dt>{facts.restockItems}</dt>
+              <dd>{details.restock ? messages.yes : messages.no}</dd>
             </div>
             <div>
-              <dt>Notify customer</dt>
-              <dd>{details.notifyCustomer ? "Yes" : "No"}</dd>
+              <dt>{facts.notifyCustomer}</dt>
+              <dd>{details.notifyCustomer ? messages.yes : messages.no}</dd>
             </div>
             <div>
-              <dt>Reason</dt>
-              <dd>{commerceCancellationReasonLabel(details.reason)}</dd>
+              <dt>{messages.reason}</dt>
+              <dd>{messages.cancellation.reasons[details.reason]}</dd>
             </div>
           </dl>
         </>
@@ -322,25 +330,25 @@ export function renderCommerceActionChange(
       return (
         <dl className="action-change-facts">
           <div>
-            <dt>Tracking</dt>
+            <dt>{facts.tracking}</dt>
             <dd>
               <code>{details.trackingNumber}</code>
             </dd>
           </div>
           <div>
-            <dt>Fulfillment</dt>
+            <dt>{facts.fulfillment}</dt>
             <dd>
               <code>{details.fulfillmentId}</code>
             </dd>
           </div>
           <div>
-            <dt>Shipment</dt>
+            <dt>{facts.shipment}</dt>
             <dd>
               <code>{details.shipmentId}</code>
             </dd>
           </div>
           <div>
-            <dt>Batch</dt>
+            <dt>{facts.batch}</dt>
             <dd>
               <code>{details.batchId}</code>
             </dd>
@@ -351,23 +359,23 @@ export function renderCommerceActionChange(
       return (
         <dl className="action-change-facts">
           <div>
-            <dt>List</dt>
+            <dt>{facts.list}</dt>
             <dd>
               <code>{details.listId}</code>
             </dd>
           </div>
           <div>
-            <dt>Entry</dt>
+            <dt>{facts.entry}</dt>
             <dd>
               <code>{details.entryId}</code>
             </dd>
           </div>
           <div>
-            <dt>Entry revision</dt>
+            <dt>{facts.entryRevision}</dt>
             <dd>{details.expectedRevision}</dd>
           </div>
           <div>
-            <dt>List revision</dt>
+            <dt>{facts.listRevision}</dt>
             <dd>{details.expectedListRevision}</dd>
           </div>
         </dl>
@@ -406,7 +414,9 @@ export function renderCommerceActionChange(
                   <bdi>{setting.description}</bdi>
                 </dt>
                 <dd>
-                  <bdi>{merchantPluginSettingText(setting.value)}</bdi>
+                  <bdi>
+                    {merchantPluginSettingText(setting.value, messages)}
+                  </bdi>
                 </dd>
               </div>
             ))}
@@ -419,7 +429,7 @@ export function renderCommerceActionChange(
           {pluginPreview}
           {details.entityTypes.map((entityType) => (
             <p className="action-summary" key={entityType.typeId}>
-              <span>Adds records</span>: <bdi>{entityType.label}</bdi> (
+              <span>{facts.addsRecords}</span>: <bdi>{entityType.label}</bdi> (
               <bdi>
                 {entityType.attributes
                   .map((attribute) => attribute.label)
@@ -435,23 +445,25 @@ export function renderCommerceActionChange(
             >
               <span>
                 {field.entityType === "customer"
-                  ? "Keeps on each customer"
+                  ? facts.keepsOn.customer
                   : field.entityType === "product"
-                    ? "Keeps on each product"
-                    : "Keeps on each variant"}
+                    ? facts.keepsOn.product
+                    : facts.keepsOn.variant}
               </span>
               : <bdi>{field.description}</bdi> (<bdi>{field.valueKind}</bdi>)
             </p>
           ))}
           {details.commands.length === 0 ? null : (
             <p className="action-summary">
-              <span>May submit</span>: <bdi>{details.commands.join(", ")}</bdi>
+              <span>{facts.maySubmit}</span>:{" "}
+              <bdi>{details.commands.join(", ")}</bdi>
             </p>
           )}
           {details.handlers.map((handler) => (
             <div key={handler.handlerId}>
               <p className="action-summary">
-                <span>On</span> <bdi>{handler.eventKinds.join(", ")}</bdi>
+                <span>{facts.on}</span>{" "}
+                <bdi>{handler.eventKinds.join(", ")}</bdi>
               </p>
               <pre className="action-plugin-source">
                 <code>{handler.source}</code>
@@ -461,7 +473,7 @@ export function renderCommerceActionChange(
           {details.actions.map((action) => (
             <div key={action.actionId}>
               <p className="action-summary">
-                <span>Action</span>: <bdi>{action.title}</bdi> (
+                <span>{facts.action}</span>: <bdi>{action.title}</bdi> (
                 <bdi>{action.inputs.map((input) => input.key).join(", ")}</bdi>)
               </p>
               <pre className="action-plugin-source">
@@ -476,26 +488,30 @@ export function renderCommerceActionChange(
       return (
         <>
           <p className="action-summary">
-            <span>New price</span>:{" "}
+            <span>{facts.newPrice}</span>:{" "}
             <strong>
               <bdi>
-                {formatOfferPrice(details.proposedPriceMinor, details.currency)}
+                {formatOfferPrice(
+                  details.proposedPriceMinor,
+                  details.currency,
+                  language,
+                )}
               </bdi>
             </strong>
           </p>
           <dl className="action-change-facts">
             <div>
-              <dt>Offer</dt>
+              <dt>{messages.offer}</dt>
               <dd>
                 <code>{details.offerId}</code>
               </dd>
             </div>
             <div>
-              <dt>Offer revision</dt>
+              <dt>{facts.offerRevision}</dt>
               <dd>{details.expectedOfferRevision}</dd>
             </div>
             <div>
-              <dt>Price allowance revision</dt>
+              <dt>{facts.allowanceRevision}</dt>
               <dd>{details.expectedPolicyRevision}</dd>
             </div>
           </dl>
@@ -503,47 +519,6 @@ export function renderCommerceActionChange(
       );
     default:
       return assertNever(details, "Unexpected portal state");
-  }
-}
-
-function commerceCancellationApprovalGuidance(
-  execution: Variant<CommerceActionDetails, "cancel_order">["execution"],
-): string {
-  switch (execution.kind) {
-    case "provider_managed":
-      return "Merchant approval status is provider-managed; automatic eligibility is not asserted.";
-    case "commerce_full_refund":
-      return "Merchant approval is required before this full refund can run.";
-    default:
-      return assertNever(execution, "Unexpected portal state");
-  }
-}
-
-function commerceCancellationReasonLabel(
-  reason: Variant<CommerceActionDetails, "cancel_order">["reason"],
-): string {
-  switch (reason) {
-    case "customer_requested":
-      return "Customer requested cancellation";
-    case "fraud_suspected":
-      return "Suspected fraud";
-    case "inventory_unavailable":
-      return "Inventory unavailable";
-    default:
-      return assertNever(reason, "Unexpected portal state");
-  }
-}
-
-function commerceRefundLabel(
-  refund: Variant<CommerceActionDetails, "cancel_order">["refund"],
-): string {
-  switch (refund) {
-    case "none":
-      return "No refund";
-    case "full":
-      return "Full refund";
-    default:
-      return assertNever(refund, "Unexpected portal state");
   }
 }
 
@@ -560,6 +535,7 @@ type PluginPreviewState =
 function MerchantPluginPreviewPanel(input: {
   readonly read: () => Promise<MerchantPluginPreview>;
 }): React.ReactNode {
+  const messages = GOVERNED_ACTION_MESSAGES[useLanguage()].preview;
   const [state, setState] = React.useState<PluginPreviewState>({
     kind: "loading",
   });
@@ -568,13 +544,9 @@ function MerchantPluginPreviewPanel(input: {
   ]);
   switch (state.kind) {
     case "loading":
-      return <p className="notice-text">Checking recent checkouts…</p>;
+      return <p className="notice-text">{messages.checking}</p>;
     case "unavailable":
-      return (
-        <p className="notice-text">
-          The check of recent checkouts is unavailable.
-        </p>
-      );
+      return <p className="notice-text">{messages.unavailable}</p>;
     case "ready":
       break;
     default:
@@ -583,28 +555,26 @@ function MerchantPluginPreviewPanel(input: {
   const preview = state.preview;
   if (preview.kind === "no_checkout_function") return null;
   if (preview.checkouts === 0)
-    return <p className="action-summary">No recent checkouts to check.</p>;
+    return <p className="action-summary">{messages.nothing}</p>;
   return (
     <div className="action-plugin-preview">
       <p className="action-summary">
-        <span>Recent checkouts</span>: the rule ran on the last{" "}
-        {preview.checkouts}.
+        <span>{messages.recent}</span>
+        {messages.ranOn(preview.checkouts)}
         {preview.refusals.length === 0 && preview.failures.length === 0
-          ? " It refuses none of them."
+          ? messages.refusesNone
           : null}
       </p>
       {preview.refusals.length === 0 && preview.failures.length === 0 ? null : (
         <ul>
           {preview.refusals.map((refusal) => (
             <li key={`refusal:${refusal.message}`}>
-              Refuses {checkoutCount(refusal.checkouts)}:{" "}
-              <bdi>{refusal.message}</bdi>
+              {messages.refuses(refusal.checkouts)} <bdi>{refusal.message}</bdi>
             </li>
           ))}
           {preview.failures.map((failure) => (
             <li key={`failure:${failure.reason}`}>
-              Fails on {checkoutCount(failure.checkouts)}:{" "}
-              <bdi>{failure.reason}</bdi>
+              {messages.failsOn(failure.checkouts)} <bdi>{failure.reason}</bdi>
             </li>
           ))}
         </ul>
@@ -631,20 +601,22 @@ function readPluginPreviewOnce(
   };
 }
 
-function checkoutCount(checkouts: number): string {
-  return checkouts === 1 ? "1 checkout" : `${checkouts} checkouts`;
-}
-
 function merchantPluginSettingText(
   value: MerchantPluginSettingDetails["value"],
+  messages: GovernedActionText,
 ): string {
   if (Array.isArray(value)) return value.join(", ");
-  return typeof value === "boolean" ? (value ? "Yes" : "No") : String(value);
+  return typeof value === "boolean"
+    ? value
+      ? messages.yes
+      : messages.no
+    : String(value);
 }
 
 /** One line for the provider's receipt: who settled the change, and when. */
 function renderCommerceReceiptLine(
   receipt: CommerceProviderReceipt | null,
+  messages: GovernedActionText,
 ): React.ReactNode {
   if (receipt === null) return null;
   const provider = commerceSourceLabel(receipt.provider);
@@ -654,19 +626,19 @@ function renderCommerceReceiptLine(
     case "settled":
       return (
         <p className="action-receipt">
-          Confirmed by {provider} at {at}.
+          {messages.status.receipt.confirmed(provider, at)}
         </p>
       );
     case "failed":
       return (
         <p className="action-receipt">
-          Refused by {provider} at {at}.
+          {messages.status.receipt.refused(provider, at)}
         </p>
       );
     case "indeterminate":
       return (
         <p className="action-receipt">
-          Sent to {provider} at {at}. The result is not known.
+          {messages.status.receipt.sent(provider, at)}
         </p>
       );
     default:

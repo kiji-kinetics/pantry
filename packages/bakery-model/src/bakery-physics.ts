@@ -1,4 +1,17 @@
 import { ROBOTS, parseRobotModel, type RobotModel } from "./bakery-robots.ts";
+import {
+  parseGantryStation,
+  parseGrinderModel,
+  parseLooseTinStation,
+  parsePourOverStation,
+  parseTwoArmStation,
+  type EspressoMachine,
+  type GantryStation,
+  type GrinderModel,
+  type LooseTinStation,
+  type PourOverStation,
+  type TwoArmStation,
+} from "./bakery-cell-definition.ts";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import {
@@ -22,6 +35,8 @@ const validatedPersistentScene: unique symbol = Symbol(
 );
 export const LINEA_GLB_SHA256 =
   "142fac26dd1feca6c21395415d0453e9f2c88e7a2c0a05ec35073365b11456f3";
+export const GANTRY_GLB_SHA256 =
+  "05b67a968314dc1f7bff6ddb1c08520c8a1baffa32f10e1cb10ee674f3c27925";
 export const MAX_RECORDING_BYTES = 16 * 1024 * 1024;
 export const MAX_REQUEST_BYTES = 4096;
 const MARUZEN_GLB_SHA256 =
@@ -284,12 +299,6 @@ export type PersistentPanCell = PersistentCellBase &
     robot: "fairino-fr10";
     ingredients: Readonly<{ massKg: 0; forwardMm: 0; lateralMm: 0 }>;
   }>;
-export type EspressoMachine = "linea" | "eagle-one";
-type GrinderModel =
-  | "option-o-lagom-casa"
-  | "timemore-bricks-01s"
-  | "fellow-opus-2"
-  | "miicoffee-df64-gen2";
 export function espressoVisualHash(appliance: EspressoMachine): string {
   switch (appliance) {
     case "linea":
@@ -299,15 +308,10 @@ export function espressoVisualHash(appliance: EspressoMachine): string {
   }
 }
 
-function parseGrinderModel(value: unknown): GrinderModel {
-  if (
-    value === "option-o-lagom-casa" ||
-    value === "timemore-bricks-01s" ||
-    value === "fellow-opus-2" ||
-    value === "miicoffee-df64-gen2"
-  )
-    return value;
-  throw new Error("Unsupported grinder model.");
+function grinderModel(value: unknown): GrinderModel {
+  const grinder = parseGrinderModel(value);
+  if (grinder === null) throw new Error("Unsupported grinder model.");
+  return grinder;
 }
 
 export type PersistentEspressoCell = Omit<
@@ -325,15 +329,6 @@ export type PersistentEspressoCell = Omit<
     clampForceN?: never;
     timestep?: never;
   }>;
-/** The prepared pour-over station a human set out before the robot starts. */
-type PourOverStation = Readonly<{
-  kettleWaterG: number;
-  kettleWaterC: 93;
-  coffeeG: 27;
-  drainage: "nominal" | "reduced";
-  fault: "none" | "lost-grip";
-  grinder?: GrinderModel;
-}>;
 export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
   Readonly<{
     fixture: "persistent-pour-over/1";
@@ -344,53 +339,181 @@ export type PersistentPourOverCell = Omit<PersistentCellBase, "clampForceN"> &
     clampForceN?: never;
     appliance?: never;
   }>;
+export type PersistentGantryCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-gantry-bake/1";
+    robot: "fairino-fr10";
+    station: GantryStation;
+    visualGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
+export type PersistentTwoArmCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-two-arm-bake/1";
+    robot: "fairino-fr10";
+    station: TwoArmStation;
+    robotGlbSha256: string;
+    ovenGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
+export type PersistentLooseTinCell = Omit<PersistentCellBase, "clampForceN"> &
+  Readonly<{
+    fixture: "persistent-loose-tin/1";
+    robot: "fairino-fr10" | "universal-robots-ur5e" | "fanuc-crx10ial";
+    station: LooseTinStation;
+    robotGlbSha256: string;
+    ovenGlbSha256: string;
+    ingredients?: never;
+    clampForceN?: never;
+    appliance?: never;
+  }>;
 export type PersistentCell =
   | PersistentOvenCell
   | PersistentSpannerOvenCell
   | PersistentPanCell
   | PersistentRackCell
   | PersistentEspressoCell
-  | PersistentPourOverCell;
+  | PersistentPourOverCell
+  | PersistentGantryCell
+  | PersistentTwoArmCell
+  | PersistentLooseTinCell;
 
-function parsePourOverStation(value: unknown): PourOverStation {
-  const raw = object(value);
+function twoArmStation(value: unknown): TwoArmStation {
+  const station = parseTwoArmStation(value);
+  if (station === null) throw new Error("Unsupported two-arm station.");
+  return station;
+}
+
+function looseTinStation(value: unknown): LooseTinStation {
+  const station = parseLooseTinStation(value);
+  if (station === null) throw new Error("Unsupported loose-tin station.");
+  return station;
+}
+
+function gantryStation(value: unknown): GantryStation {
+  const station = parseGantryStation(value);
+  if (station === null) throw new Error("Unsupported ceiling gantry station.");
+  return station;
+}
+
+function pourOverStation(value: unknown): PourOverStation {
+  const station = parsePourOverStation(value);
+  if (station === null) throw new Error("Unsupported pour-over station.");
+  return station;
+}
+
+function parseDualGlbStation(raw: Record<string, unknown>) {
   keys(raw, [
-    "kettleWaterG",
-    "kettleWaterC",
-    "coffeeG",
-    "drainage",
-    "fault",
-    ...(raw.grinder === undefined ? [] : ["grinder"]),
+    "schemaVersion",
+    "fixture",
+    "robot",
+    "cellId",
+    "runId",
+    "station",
+    "timestep",
+    "modelHash",
+    "robotGlbSha256",
+    "ovenGlbSha256",
+    "execution",
   ]);
-  const kettleWaterG = boundedLoad(
-    raw.kettleWaterG,
-    420,
-    700,
-    "Kettle water (g)",
-  );
+  const execution = parseExecutionIdentity(raw.execution, 7);
   if (
-    !Number.isInteger(kettleWaterG) ||
-    raw.kettleWaterC !== 93 ||
-    raw.coffeeG !== 27 ||
-    (raw.drainage !== "nominal" && raw.drainage !== "reduced") ||
-    (raw.fault !== "none" && raw.fault !== "lost-grip")
+    raw.schemaVersion !== 1 ||
+    raw.timestep !== 0.002 ||
+    execution.backend === "unknown"
   )
-    throw new Error("Unsupported pour-over station.");
-  const grinder =
-    raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
-  return Object.freeze({
-    kettleWaterG,
-    kettleWaterC: 93,
-    coffeeG: 27,
-    drainage: raw.drainage,
-    fault: raw.fault,
-    ...(grinder === undefined ? {} : { grinder }),
-  });
+    return null;
+  return {
+    [validatedCell]: true as const,
+    schemaVersion: 1 as const,
+    cellId: requestId(raw.cellId),
+    runId: requestId(raw.runId),
+    timestep: 0.002 as const,
+    modelHash: hash(raw.modelHash),
+    robotGlbSha256: hash(raw.robotGlbSha256),
+    ovenGlbSha256: hash(raw.ovenGlbSha256),
+    execution: Object.freeze({
+      backend: execution.backend,
+      controllerSourceHash: execution.controllerSourceHash,
+      controllerHash: execution.controllerHash,
+      runtimeHash: execution.runtimeHash,
+    }),
+  };
 }
 
 export function parsePersistentCell(value: unknown): PersistentCell | null {
   try {
     const raw = object(value);
+    if (raw.fixture === "persistent-gantry-bake/1") {
+      keys(raw, [
+        "schemaVersion",
+        "fixture",
+        "robot",
+        "cellId",
+        "runId",
+        "station",
+        "timestep",
+        "modelHash",
+        "visualGlbSha256",
+        "execution",
+      ]);
+      const execution = parseExecutionIdentity(raw.execution, 7);
+      if (
+        raw.schemaVersion !== 1 ||
+        raw.robot !== "fairino-fr10" ||
+        raw.timestep !== 0.002 ||
+        execution.backend === "unknown"
+      )
+        return null;
+      return Object.freeze<PersistentGantryCell>({
+        [validatedCell]: true,
+        schemaVersion: 1,
+        fixture: "persistent-gantry-bake/1",
+        robot: "fairino-fr10",
+        cellId: requestId(raw.cellId),
+        runId: requestId(raw.runId),
+        station: gantryStation(raw.station),
+        timestep: 0.002,
+        modelHash: hash(raw.modelHash),
+        visualGlbSha256: hash(raw.visualGlbSha256),
+        execution: Object.freeze({
+          backend: execution.backend,
+          controllerSourceHash: execution.controllerSourceHash,
+          controllerHash: execution.controllerHash,
+          runtimeHash: execution.runtimeHash,
+        }),
+      });
+    }
+    if (raw.fixture === "persistent-two-arm-bake/1") {
+      const base = parseDualGlbStation(raw);
+      if (base === null || raw.robot !== "fairino-fr10") return null;
+      return Object.freeze<PersistentTwoArmCell>({
+        ...base,
+        fixture: "persistent-two-arm-bake/1",
+        robot: "fairino-fr10",
+        station: twoArmStation(raw.station),
+      });
+    }
+    if (raw.fixture === "persistent-loose-tin/1") {
+      const base = parseDualGlbStation(raw);
+      if (
+        base === null ||
+        (raw.robot !== "fairino-fr10" &&
+          raw.robot !== "universal-robots-ur5e" &&
+          raw.robot !== "fanuc-crx10ial")
+      )
+        return null;
+      return Object.freeze<PersistentLooseTinCell>({
+        ...base,
+        fixture: "persistent-loose-tin/1",
+        robot: raw.robot,
+        station: looseTinStation(raw.station),
+      });
+    }
     if (raw.fixture === "persistent-pour-over/1") {
       keys(raw, [
         "schemaVersion",
@@ -412,7 +535,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
         execution.backend === "unknown"
       )
         return null;
-      const station = parsePourOverStation(raw.station);
+      const station = pourOverStation(raw.station);
       if (
         (station.grinder !== undefined) !==
         (raw.grinderModelHash !== undefined)
@@ -456,7 +579,7 @@ export function parsePersistentCell(value: unknown): PersistentCell | null {
       const appliance = raw.appliance === undefined ? "linea" : raw.appliance;
       if (appliance !== "linea" && appliance !== "eagle-one") return null;
       const grinder =
-        raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
+        raw.grinder === undefined ? undefined : grinderModel(raw.grinder);
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         return null;
       const execution = parseExecutionIdentity(raw.execution, 7);
@@ -744,6 +867,12 @@ export function parsePersistentPhysicsScene(
     throw new Error("An espresso cell uses the appliance visual.");
   if (cell.fixture === "persistent-pour-over/1")
     throw new Error("A pour-over station uses its own visual.");
+  if (cell.fixture === "persistent-gantry-bake/1")
+    throw new Error("A ceiling gantry station uses its own visual.");
+  if (cell.fixture === "persistent-two-arm-bake/1")
+    throw new Error("A coupled two-arm station uses its own visual.");
+  if (cell.fixture === "persistent-loose-tin/1")
+    throw new Error("A loose-tin station uses its own visual.");
   if (robotGlbSha256 !== ROBOTS[cell.robot].glbSha256)
     throw new Error("This Portal cannot display the retained robot visual.");
   const raw = object(setup);

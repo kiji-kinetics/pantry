@@ -24,7 +24,6 @@ import {
   pieRecipeInput,
   type PieType,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pie";
-import { compileSiphon } from "@kiji-kinetics/production-simulation/recipes/bakery/siphon";
 import { assertNever } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { prepareNativeRecipe } from "./oven-recipe-file";
@@ -32,12 +31,6 @@ import { prepareNativeRecipe } from "./oven-recipe-file";
 /** Which recipe a recipe simulation shows. */
 export type RecipeGraphSource = StrictUnion<
   | Readonly<{ kind: "latte"; milkG: number }>
-  | Readonly<{
-      kind: "siphon";
-      waterG: number;
-      coffeeG: number;
-      steepSeconds: number;
-    }>
   | Readonly<{ kind: "black-sesame" }>
   | Readonly<{ kind: "ginger-tea"; mode: "black-tea" | "two-pan-milk-tea" }>
   | Readonly<{ kind: "financier"; part: "batter" | "bake" | "pack" }>
@@ -120,14 +113,6 @@ const LATTE: StageBinding = {
   whirlpool: ["steam-whirlpool"],
   pour: ["pour-latte"],
   serve: ["return-pitcher"],
-};
-const SIPHON: StageBinding = {
-  "preheat-seal": ["preheat-seal"],
-  upflow: ["upflow"],
-  "fold-in": ["fold-in"],
-  steep: ["steep"],
-  whirlpool: ["whirlpool"],
-  drawdown: ["drawdown"],
 };
 const BLACK_SESAME: StageBinding = {
   "grind-sesame": [
@@ -306,8 +291,6 @@ function bindingOf(source: RecipeGraphSource): StageBinding | null {
   switch (source.kind) {
     case "latte":
       return LATTE;
-    case "siphon":
-      return SIPHON;
     case "black-sesame":
       return BLACK_SESAME;
     case "ginger-tea":
@@ -348,19 +331,6 @@ async function readDocument(source: RecipeGraphSource): Promise<
         document: importScenario(
           await compileLatte({ revision: 1, milkG: source.milkG }),
           { title: "Latte", recipe: "latte" },
-        ),
-        cells: [],
-      });
-    case "siphon":
-      return ok({
-        document: importScenario(
-          await compileSiphon({
-            revision: 1,
-            waterG: source.waterG,
-            coffeeG: source.coffeeG,
-            steepSeconds: source.steepSeconds,
-          }),
-          { title: "Siphon coffee", recipe: "siphon" },
         ),
         cells: [],
       });

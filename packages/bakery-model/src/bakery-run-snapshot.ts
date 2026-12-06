@@ -1,18 +1,18 @@
 import { readEspressoRun } from "./espresso-rehearsal-file.ts";
 import { MAX_RECORDING_BYTES } from "./bakery-physics.ts";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
+import {
+  MAX_RUN_SNAPSHOT_BYTES,
+  isRunSnapshotId,
+  type RunSnapshotKind,
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import { parseApplianceWorkflow } from "./bakery-appliance-workflow.ts";
 
-export const MAX_RUN_FILE_BYTES = MAX_RECORDING_BYTES + 65536;
-export const MAX_RUN_SNAPSHOT_BYTES = MAX_RUN_FILE_BYTES + 1024;
+export const MAX_RUN_FILE_BYTES = MAX_RUN_SNAPSHOT_BYTES - 1024;
+// The stored run holds the recordings of a run and 64 KiB of state.
+if (MAX_RUN_FILE_BYTES !== MAX_RECORDING_BYTES + 65536)
+  throw new Error("The run size limit and the recording limit differ.");
 const snapshot = Symbol("bounded rehearsal snapshot");
-export type RunSnapshotKind =
-  | "rehearsal"
-  | "production"
-  | "appliance"
-  | "persistent-production"
-  | "linea"
-  | "eagle";
 
 // Storage treats run files as untrusted documents. The simulator owns semantic
 // validation and explicit evidence acceptance when a saved document is opened.
@@ -23,18 +23,6 @@ export type RunSnapshot = Readonly<{
   file: string;
   content: string;
 }>;
-
-export type RunSnapshotSummary = Readonly<{
-  id: string;
-  name: string;
-  kind: RunSnapshotKind;
-  savedAt: string;
-  bytes: number;
-}>;
-
-export function isRunSnapshotId(value: unknown): value is string {
-  return typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
-}
 
 export function parseRunSnapshot(value: unknown): RunSnapshot | null {
   if (!isRecord(value) || !hasExactKeys(value, ["name", "document"]))
@@ -211,66 +199,4 @@ export function parseRunSnapshot(value: unknown): RunSnapshot | null {
     file,
     content: JSON.stringify({ name, document }),
   });
-}
-
-export function parseRunSnapshotSummary(
-  value: unknown,
-): RunSnapshotSummary | null {
-  if (
-    !isRecord(value) ||
-    !isRunSnapshotId(value.id) ||
-    typeof value.name !== "string" ||
-    value.name.length === 0 ||
-    value.name.length > 80 ||
-    (value.kind !== "rehearsal" &&
-      value.kind !== "production" &&
-      value.kind !== "appliance" &&
-      value.kind !== "linea" &&
-      value.kind !== "eagle" &&
-      value.kind !== "persistent-production") ||
-    typeof value.savedAt !== "string" ||
-    !Number.isFinite(Date.parse(value.savedAt)) ||
-    typeof value.bytes !== "number" ||
-    !Number.isSafeInteger(value.bytes) ||
-    value.bytes <= 0 ||
-    value.bytes > MAX_RUN_SNAPSHOT_BYTES
-  )
-    return null;
-  return {
-    id: value.id,
-    name: value.name,
-    kind: value.kind,
-    savedAt: value.savedAt,
-    bytes: value.bytes,
-  };
-}
-
-export type RunSnapshotPage = Readonly<{
-  snapshots: readonly RunSnapshotSummary[];
-  nextCursor: string | null;
-}>;
-
-export function isRunSnapshotCursor(value: unknown): value is string | null {
-  return (
-    value === null ||
-    (typeof value === "string" && value.length > 0 && value.length <= 2048)
-  );
-}
-
-export function parseRunSnapshotPage(raw: unknown): RunSnapshotPage | null {
-  if (
-    !isRecord(raw) ||
-    !hasExactKeys(raw, ["snapshots", "nextCursor"]) ||
-    !Array.isArray(raw.snapshots) ||
-    raw.snapshots.length > 25 ||
-    !isRunSnapshotCursor(raw.nextCursor)
-  )
-    return null;
-  const snapshots: RunSnapshotSummary[] = [];
-  for (const value of raw.snapshots) {
-    const summary = parseRunSnapshotSummary(value);
-    if (summary === null) return null;
-    snapshots.push(summary);
-  }
-  return { snapshots, nextCursor: raw.nextCursor };
 }

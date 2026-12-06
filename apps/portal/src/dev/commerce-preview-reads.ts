@@ -4,6 +4,8 @@
  * clock of the browser, so each page opens on data of its first period.
  */
 
+import { shopPhoto } from "../demo/shop-photo";
+
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
@@ -346,9 +348,6 @@ export function previewOrderTimes(url: string): unknown {
 
 /** A shop photo of the storefront's own files, for an order line. */
 const PREVIEW_LINE_PHOTO = {
-  url: new URL(
-    "../../../storefront/public/products/patisserie/financier_hazelnut-320.webp",
-    import.meta.url,
-  ).href,
+  url: shopPhoto("financier_hazelnut"),
   altText: "Hazelnut financier",
 };

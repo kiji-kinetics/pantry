@@ -17,25 +17,21 @@ import {
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import { controlRead, controlWrite, readCookie, refusedBody } from "@kiji-kinetics/control/portal/control-client";
 import { DialogHeading, cancelDialog, syncDialog } from "@kiji-kinetics/ui/dialog";
+import { chatText } from "./chat-messages";
 import "./project-sharing.css";
 
-const MEMBER_ROLES: ReadonlyArray<{ value: ProjectRole; label: string }> = [
-  { value: "viewer", label: "Viewer" },
-  { value: "editor", label: "Editor" },
-  { value: "owner", label: "Owner" },
-];
-const SHARE_ROLES: ReadonlyArray<{ value: ProjectRole; label: string }> = [
-  { value: "viewer", label: "Viewer — read shared work" },
-  { value: "editor", label: "Editor — contribute to shared work" },
-  { value: "owner", label: "Owner — manage access and deletion" },
-];
+const PROJECT_ROLES: readonly ProjectRole[] = ["viewer", "editor", "owner"];
+
+type RoleItem = Readonly<{ value: ProjectRole; label: string }>;
+
+function roleItems(labels: Readonly<Record<ProjectRole, string>>): RoleItem[] {
+  return PROJECT_ROLES.map((value) => ({ value, label: labels[value] }));
+}
+
 /** What members read, for the owner who adds them and for each member. */
-const PROJECT_ACCESS_NOTE = (
-  <p className="muted">
-    Members read the brief, the references and shared chats. Other chats stay
-    private.
-  </p>
-);
+function ProjectAccessNote(): React.ReactNode {
+  return <p className="muted">{chatText().sharing.accessNote}</p>;
+}
 
 type Props = Readonly<{
   organisationId: string;
@@ -86,7 +82,7 @@ export class ProjectSharing extends React.Component<
     try {
       const raw = await controlRead(this.path());
       const details = parseProjectAccessDetails(raw);
-      if (details === null) throw new Error("Could not read project access.");
+      if (details === null) throw new Error(chatText().sharing.readAccess);
       if (version !== this.requestVersion) return;
       this.setState({
         panel: {
@@ -129,7 +125,7 @@ export class ProjectSharing extends React.Component<
       this.setState({
         panel: {
           ...panel,
-          error: "Choose a person to share this project with.",
+          error: chatText().sharing.choosePerson,
         },
       });
       return;
@@ -183,7 +179,7 @@ export class ProjectSharing extends React.Component<
     try {
       const csrf = readCookie("pantry_csrf");
       if (csrf === null)
-        throw new Error("Sign in again to manage project access.");
+        throw new Error(chatText().signInAgain.manageAccess);
       const result = await controlWrite(this.path(), "POST", command).catch(
         refusedBody,
       );
@@ -207,33 +203,37 @@ export class ProjectSharing extends React.Component<
     const owner =
       panel.details.access.kind === "personal" ||
       panel.details.access.role === "owner";
+    const chat = chatText();
+    const memberRoles = roleItems(chat.role);
     return (
       <li key={member.userId}>
         <span>{member.displayName}</span>
         {owner ? (
           <>
             <Select.Root
-              items={MEMBER_ROLES}
+              items={memberRoles}
               value={member.role}
               disabled={panel.busy}
               onValueChange={this.changeRole.bind(this, member)}
             >
-              <Select.Trigger aria-label={`Role for ${member.displayName}`}>
+              <Select.Trigger
+                aria-label={chat.sharing.roleFor(member.displayName)}
+              >
                 <Select.Value />
               </Select.Trigger>
-              <Select.Popup>{MEMBER_ROLES.map(renderRole)}</Select.Popup>
+              <Select.Popup>{memberRoles.map(renderRole)}</Select.Popup>
             </Select.Root>
             <button
               type="button"
               disabled={panel.busy}
               onClick={this.removeMember.bind(this, member)}
-              aria-label={`Remove ${member.displayName}`}
+              aria-label={chat.sharing.removeMember(member.displayName)}
             >
-              Remove
+              {chat.sharing.remove}
             </button>
           </>
         ) : (
-          <span className="muted">{member.role}</span>
+          <span className="muted">{chat.role[member.role]}</span>
         )}
       </li>
     );
@@ -245,13 +245,16 @@ export class ProjectSharing extends React.Component<
       panel.kind === "ready" &&
       (panel.details.access.kind === "personal" ||
         panel.details.access.role === "owner");
+    const chat = chatText();
+    const text = chat.sharing;
+    const shareRoles = roleItems(text.shareRole);
     return (
       <>
         <button
           type="button"
           className="project-sharing-button"
-          aria-label={`Manage access to ${this.props.project.name}`}
-          title={shared ? "Shared project" : "Share project"}
+          aria-label={text.manageAccessTo(this.props.project.name)}
+          title={shared ? text.sharedProject : text.shareProject}
           onClick={this.open.bind(this)}
         >
           {shared ? (
@@ -268,18 +271,18 @@ export class ProjectSharing extends React.Component<
         >
           <DialogHeading
             id={this.headingId}
-            title="Project access"
+            title={text.projectAccess}
             close={this.close.bind(this)}
           />
           <p className="project-sharing-name">{this.props.project.name}</p>
           {panel.kind === "loading" ? (
-            <p role="status">Loading members…</p>
+            <p role="status">{text.loadingMembers}</p>
           ) : null}
           {panel.kind === "failed" ? (
             <>
               <p role="alert">{panel.message}</p>
               <button type="button" onClick={this.open.bind(this)}>
-                Retry
+                {chat.retry}
               </button>
             </>
           ) : null}
@@ -291,7 +294,7 @@ export class ProjectSharing extends React.Component<
               {owner ? (
                 <form onSubmit={this.addMember.bind(this)}>
                   <label>
-                    Person
+                    {text.person}
                     <Select.Root
                       required
                       items={panel.details.candidates.map(candidateItem)}
@@ -300,7 +303,7 @@ export class ProjectSharing extends React.Component<
                       onValueChange={this.selectUser.bind(this)}
                     >
                       <Select.Trigger>
-                        <Select.Value placeholder="Choose a team member" />
+                        <Select.Value placeholder={text.chooseTeamMember} />
                       </Select.Trigger>
                       <Select.Popup>
                         {panel.details.candidates.map(renderCandidate)}
@@ -308,9 +311,9 @@ export class ProjectSharing extends React.Component<
                     </Select.Root>
                   </label>
                   <label>
-                    Access
+                    {text.access}
                     <Select.Root
-                      items={SHARE_ROLES}
+                      items={shareRoles}
                       value={panel.role}
                       disabled={panel.busy}
                       onValueChange={this.selectRole.bind(this)}
@@ -319,17 +322,17 @@ export class ProjectSharing extends React.Component<
                         <Select.Value />
                       </Select.Trigger>
                       <Select.Popup>
-                        {SHARE_ROLES.map(renderRole)}
+                        {shareRoles.map(renderRole)}
                       </Select.Popup>
                     </Select.Root>
                   </label>
-                  {PROJECT_ACCESS_NOTE}
+                  <ProjectAccessNote />
                   {panel.error === null ? null : (
                     <p role="alert">{panel.error}</p>
                   )}
                   <div className="project-dialog-actions">
                     <button type="button" onClick={this.close.bind(this)}>
-                      Done
+                      {chat.done}
                     </button>
                     <button
                       type="submit"
@@ -337,18 +340,18 @@ export class ProjectSharing extends React.Component<
                       disabled={panel.busy}
                     >
                       {panel.busy
-                        ? "Saving…"
+                        ? chat.saving
                         : panel.details.access.kind === "personal"
-                          ? "Share project"
-                          : "Add member"}
+                          ? text.shareProject
+                          : text.addMember}
                     </button>
                   </div>
                 </form>
               ) : (
                 <>
-                  {PROJECT_ACCESS_NOTE}
+                  <ProjectAccessNote />
                   <button type="button" onClick={this.close.bind(this)}>
-                    Done
+                    {chat.done}
                   </button>
                 </>
               )}
@@ -374,9 +377,7 @@ function renderCandidate(candidate: ProjectCandidate): React.ReactNode {
   );
 }
 
-function renderRole(
-  role: Readonly<{ value: ProjectRole; label: string }>,
-): React.ReactNode {
+function renderRole(role: RoleItem): React.ReactNode {
   return (
     <Select.Item key={role.value} value={role.value}>
       {role.label}
@@ -387,15 +388,16 @@ function renderRole(
 function projectAccessProblem(raw: unknown): string {
   const failure = parseChatDisclosureFailure(raw);
   if (failure !== null) return chatDisclosureMessage(failure.reason);
-  if (!isRecord(raw)) return "Could not update project access. Try again.";
+  const text = chatText().sharing;
+  if (!isRecord(raw)) return text.updateFailed;
   switch (raw.code) {
     case "project_last_owner":
-      return "Assign another owner before removing or changing the last owner.";
+      return text.lastOwner;
     case "project_reference_unavailable":
-      return "Some project references cannot be shared with this person. Keep this project private.";
+      return text.referenceUnavailable;
     case "project_unavailable":
-      return "You no longer have permission to manage this project.";
+      return text.noPermission;
     default:
-      return "Project access changed. Close and reopen this panel, then try again.";
+      return text.accessChanged;
   }
 }

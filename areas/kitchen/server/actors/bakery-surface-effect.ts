@@ -47,6 +47,12 @@ import {
   sha256Hex,
 } from "@kiji-kinetics/std";
 import { armAlarmBy } from "@kiji-kinetics/actor-runtime/actors/lifecycle/actor-alarm";
+import {
+  machineTransition,
+  type MachineEvent,
+  type MachineState,
+} from "@kiji-kinetics/std/state-machine";
+import { BAKERY_SURFACE_EFFECT_MACHINE } from "./bakery-surface-effect.machine";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import type {
   BakerySurfaceTimelineEvent,
@@ -67,12 +73,38 @@ const SURFACE_EFFECT_REPAIR_ATTEMPTS = 12;
 const SURFACE_EFFECT_MAX_BACKOFF_MS = 15 * 60_000;
 const SURFACE_TIMELINE_PAGE_LIMIT = 100;
 
+type SurfaceEffectState = MachineState<typeof BAKERY_SURFACE_EFFECT_MACHINE>;
+type SurfaceEffectEvent = MachineEvent<typeof BAKERY_SURFACE_EFFECT_MACHINE>;
+
+/**
+ * The Session alarm pass that recovers surface effects
+ * (`reconcileBakerySurfaceEffects`), as the machine's `due` exits name it.
+ */
+/** The rows of `actor_outbox` that hold surface effects. */
+const SURFACE_ROWS = BAKERY_SURFACE_EFFECT_MACHINE.store.rows;
+
+const SURFACE_EFFECT_PASS = {
+  name: "bakery_surface_effects",
+  initial: "dispatching",
+} as const satisfies Readonly<{ name: string; initial: SurfaceEffectState }>;
+
+/**
+ * The state after `event`, or null when the machine refuses the move. Every
+ * write of `state_kind` below goes through it.
+ */
+function surfaceMove(
+  from: SurfaceEffectState,
+  event: SurfaceEffectEvent,
+): SurfaceEffectState | null {
+  const move = machineTransition(BAKERY_SURFACE_EFFECT_MACHINE, from, event);
+  return move.allowed ? move.to : null;
+}
+
 type SurfaceOutboxRow = Readonly<{
   effectId: string;
   organisationId: string;
   requestEnvelope: string;
-  stateKind:
-    "dispatching" | "settled" | "reconciled" | "indeterminate" | "quarantined";
+  stateKind: SurfaceEffectState;
   stateProjection: string;
   updatedAt: number;
 }>;
@@ -221,7 +253,7 @@ export function rebindBakerySurfaceRecovery(
     throw new Error("surface_effect_authority_invalid");
   const rows = sql
     .exec<{ effectId: string }>(
-      "SELECT effect_id AS effectId FROM actor_outbox WHERE json_extract(request_envelope, '$.kind') = 'bakery_surface_effect.v1' AND json_extract(request_envelope, '$.lease.leaseId') = ?",
+      `SELECT effect_id AS effectId FROM actor_outbox WHERE ${SURFACE_ROWS} AND json_extract(request_envelope, '$.lease.leaseId') = ?`,
       previous.leaseId,
     )
     .toArray();
@@ -474,7 +506,7 @@ export async function reconcileBakerySurfaceEffects(input: {
               request_envelope AS requestEnvelope, state_kind AS stateKind,
               state_projection AS stateProjection, updated_at AS updatedAt
        FROM actor_outbox
-       WHERE json_extract(request_envelope, '$.kind') = 'bakery_surface_effect.v1'
+       WHERE ${SURFACE_ROWS}
          AND state_kind IN ('dispatching', 'settled', 'indeterminate')
          AND ${SURFACE_REPAIR_DUE} <= ?
        ORDER BY updated_at ASC, effect_id ASC
@@ -1041,11 +1073,12 @@ function persistSurfaceDispatch(
     `INSERT INTO actor_outbox (
        effect_id, organisation_id, originating_event_id, request_envelope,
        state_kind, state_projection, updated_at
-     ) VALUES (?, ?, ?, ?, 'dispatching', ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     request.effect.effectId,
     request.organisationId,
     `surface:${request.turnId}:${request.callId}`,
     JSON.stringify(request),
+    SURFACE_EFFECT_PASS.initial,
     JSON.stringify({
       kind: "surface_dispatching",
       publication: "pending",
@@ -1059,16 +1092,20 @@ function markSurfacePublished(
   effectId: string,
   now: number,
 ): void {
+  const to = surfaceMove("dispatching", "publish");
+  if (to === null) return;
   sql.exec(
     `UPDATE actor_outbox
-     SET state_projection = ?, updated_at = ?
-     WHERE effect_id = ? AND state_kind = 'dispatching'`,
+     SET state_kind = ?, state_projection = ?, updated_at = ?
+     WHERE effect_id = ? AND state_kind = ?`,
+    to,
     JSON.stringify({
       kind: "surface_dispatching",
       publication: "published",
     } satisfies SurfaceEffectProjection),
     now,
     effectId,
+    "dispatching",
   );
 }
 
@@ -1212,17 +1249,21 @@ function writeTerminalSurfaceProjection(
   projection: TerminalSurfaceProjection,
   now: number,
 ): void {
-  const stateKind =
-    projection.kind === "surface_settled" ? "settled" : "indeterminate";
+  const to = surfaceMove(
+    "dispatching",
+    projection.kind === "surface_settled" ? "settle" : "lose",
+  );
+  if (to === null) return;
   sql.exec(
     `UPDATE actor_outbox
      SET state_kind = ?, state_projection = ?, updated_at = ?
-     WHERE effect_id = ? AND organisation_id = ? AND state_kind = 'dispatching'`,
-    stateKind,
+     WHERE effect_id = ? AND organisation_id = ? AND state_kind = ?`,
+    to,
     JSON.stringify(projection),
     now,
     request.effect.effectId,
     request.organisationId,
+    "dispatching",
   );
 }
 
@@ -1232,17 +1273,20 @@ function markSurfaceProjectionComplete(
   projection: TerminalSurfaceProjection,
   now: number,
 ): void {
-  const stateKind =
+  const from =
     projection.kind === "surface_settled" ? "settled" : "indeterminate";
+  const to = surfaceMove(from, "reconcile");
+  if (to === null) return;
   sql.exec(
     `UPDATE actor_outbox
-     SET state_kind = 'reconciled', updated_at = ?
+     SET state_kind = ?, updated_at = ?
      WHERE effect_id = ? AND organisation_id = ? AND state_kind = ?
        AND state_projection = ?`,
+    to,
     now,
     request.effect.effectId,
     request.organisationId,
-    stateKind,
+    from,
     JSON.stringify(projection),
   );
 }
@@ -1257,7 +1301,7 @@ const SURFACE_REPAIR_DUE = `(CASE WHEN recovery_attempts = 0 THEN 0
 
 /**
  * Moves a surface effect that recovery cannot use to the terminal
- * `quarantined` state. A pending or dispatching effect reads as uncertain, so
+ * `quarantined` state. A dispatching effect reads as uncertain, so
  * a turn that waits for it ends; a settled or uncertain effect keeps its
  * evidence. The write compares the state that recovery read. A page delivery
  * that still waits as dispatching ends as uncertain too, with its timeline
@@ -1270,13 +1314,16 @@ async function quarantineSurfaceEffect(
   now: number,
   reason: "corrupt" | "repair_failed",
 ): Promise<void> {
+  const to = surfaceMove(row.stateKind, "quarantine");
+  if (to === null) return;
   const written = sql.exec(
     `UPDATE actor_outbox
-     SET state_kind = 'quarantined', recovery_attempts = recovery_attempts + 1,
+     SET state_kind = ?, recovery_attempts = recovery_attempts + 1,
          updated_at = ?,
-         state_projection = CASE WHEN state_kind IN ('pending', 'dispatching')
+         state_projection = CASE WHEN state_kind = 'dispatching'
            THEN ? ELSE state_projection END
      WHERE effect_id = ? AND state_kind = ?`,
+    to,
     now,
     JSON.stringify({
       kind: "surface_indeterminate",
@@ -1379,7 +1426,7 @@ function nextSurfaceRepairAt(sql: SqlStorage): number | null {
       `SELECT MIN(${SURFACE_REPAIR_DUE}) AS dueAt
        FROM actor_outbox
        WHERE state_kind IN ('settled', 'indeterminate') AND recovery_attempts > 0
-         AND json_extract(request_envelope, '$.kind') = 'bakery_surface_effect.v1'`,
+         AND ${SURFACE_ROWS}`,
     )
     .toArray()[0];
   return row?.dueAt ?? null;
@@ -2281,7 +2328,7 @@ function nextSurfaceEffectDeadline(sql: SqlStorage): number | null {
       `SELECT MIN(json_extract(request_envelope, '$.effect.deadlineAt')) AS deadlineAt
        FROM actor_outbox
        WHERE state_kind = 'dispatching'
-         AND json_extract(request_envelope, '$.kind') = 'bakery_surface_effect.v1'`,
+         AND ${SURFACE_ROWS}`,
     )
     .toArray()[0];
   return row?.deadlineAt ?? null;

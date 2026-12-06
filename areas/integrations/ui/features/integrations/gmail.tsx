@@ -1,5 +1,8 @@
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { useLocation } from "react-router";
 import {
   EmptyState,
@@ -19,9 +22,11 @@ import { ConnectionDialog } from "@kiji-kinetics/area-integrations-contract/ui/f
 import type { EmailReviewMutation } from "@kiji-kinetics/area-inbox-contract/ui/features/email-review/review";
 import { assertNever } from "@kiji-kinetics/std";
 import { matchesRequestedIntegrationAccountId } from "./integrations-page";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import {
   GmailConnectionSetup,
   GmailMailboxDetail,
+  MAILBOX_MESSAGES,
 } from "./mailbox";
 import {
   GMAIL_VIEW_FOCUS_ID,
@@ -35,6 +40,57 @@ import {
 } from "./settings-support";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
 import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+
+const MESSAGES = defineMessages({
+  en: {
+    draftsWaiting: (count: number) =>
+      count === 0
+        ? "No drafts waiting"
+        : `${count} ${count === 1 ? "draft" : "drafts"} waiting`,
+    sendOnly: "Send only",
+    sendOnlySummary:
+      "Send only. Kiji Pantry sends email from this address after you approve it. It reads no mail.",
+    noSettingsSummary:
+      "Connected. Mailbox settings are not available for this account yet.",
+    sendsApproved: (waiting: string) => `Sends approved email · ${waiting}`,
+    noSettingsYet: "No mailbox settings yet",
+    noAgent: (waiting: string) => `No agent · ${waiting}`,
+    agentAssigned: "Agent assigned",
+    addMailbox: "Add mailbox",
+    noneConnected: "No mailbox is connected",
+    noneConnectedDetail:
+      "A workspace admin can connect a Gmail mailbox for an agent to read and answer.",
+    noneYet: "No mailbox yet",
+    noneYetDetail:
+      "Connect a Gmail support address. The agent reads its mail and prepares replies.",
+    addAMailbox: "Add a mailbox",
+  },
+  ja: {
+    draftsWaiting: (count) =>
+      count === 0
+        ? "確認待ちの下書きはありません"
+        : `確認待ちの下書き ${count}件`,
+    sendOnly: "送信専用",
+    sendOnlySummary:
+      "送信専用。承認したメールを、Kiji Pantry がこのアドレスから送信します。メールは読みません。",
+    noSettingsSummary:
+      "接続済み。このアカウントでは、メールボックスの設定はまだ使えません。",
+    sendsApproved: (waiting) => `承認したメールを送信 · ${waiting}`,
+    noSettingsYet: "メールボックスの設定はまだありません",
+    noAgent: (waiting) => `エージェントなし · ${waiting}`,
+    agentAssigned: "エージェント割り当て済み",
+    addMailbox: "メールボックスを追加",
+    noneConnected: "接続したメールボックスはありません",
+    noneConnectedDetail:
+      "エージェントが読んで返信する Gmail のメールボックスは、ワークスペースの管理者が接続します。",
+    noneYet: "メールボックスはまだありません",
+    noneYetDetail:
+      "問い合わせ用の Gmail アドレスを接続してください。エージェントがメールを読み、返信を用意します。",
+    addAMailbox: "メールボックスを追加",
+  },
+});
+
+type GmailMessages = (typeof MESSAGES)["en"];
 
 export type GmailIntegrationPanelProps = {
   readonly accounts: readonly IntegrationAccount[];
@@ -240,11 +296,6 @@ function emailDraftsWaiting(
   return waiting;
 }
 
-function formatDraftsWaiting(waiting: number): string {
-  if (waiting === 0) return "No drafts waiting";
-  return `${waiting} ${waiting === 1 ? "draft" : "drafts"} waiting`;
-}
-
 /** The assigned agent's name, or null when the list of agents lacks it. */
 function mailboxAgentName(
   installations: readonly MailboxInstallationOption[],
@@ -265,13 +316,18 @@ function matchesMailboxInstallation(
   return option.installationId === installationId;
 }
 
-function gmailMailboxEntryStatus(entry: GmailMailboxEntry): StatusChipStatus {
-  if (entry.kind === "mailbox") return gmailMailboxStatus(entry.mailbox);
+function gmailMailboxEntryStatus(
+  messages: GmailMessages,
+  connected: string,
+  entry: GmailMailboxEntry,
+): StatusChipStatus {
+  if (entry.kind === "mailbox")
+    return gmailMailboxStatus(entry.mailbox, portalLanguage());
   if (entry.account.lifecycle.kind !== "active")
     return integrationLifecycleStatus(entry.account.lifecycle.kind);
   return isSendOnlyGmailAccount(entry.account)
-    ? { kind: "neutral", label: "Send only" }
-    : { kind: "neutral", label: "Connected" };
+    ? { kind: "neutral", label: messages.sendOnly }
+    : { kind: "neutral", label: connected };
 }
 
 export function gmailMailboxEntrySummary(
@@ -282,19 +338,22 @@ export function gmailMailboxEntrySummary(
     return gmailMailboxSummary(
       entry.mailbox,
       mailboxAgentName(installations, entry.mailbox),
+      portalLanguage(),
     );
   }
+  const messages = MESSAGES[portalLanguage()];
   return isSendOnlyGmailAccount(entry.account)
-    ? "Send only. Kiji Pantry sends email from this address after you approve it. It reads no mail."
-    : "Connected. Mailbox settings are not available for this account yet.";
+    ? messages.sendOnlySummary
+    : messages.noSettingsSummary;
 }
 
 /** The second line of a list row: who answers the mail, and what waits. */
 function gmailMailboxRowDetail(
+  messages: GmailMessages,
   panel: GmailIntegrationPanelProps,
   entry: GmailMailboxEntry,
 ): string {
-  const waiting = formatDraftsWaiting(
+  const waiting = messages.draftsWaiting(
     emailDraftsWaiting(
       panel.emailReplies,
       panel.emailOperational,
@@ -303,12 +362,12 @@ function gmailMailboxRowDetail(
   );
   if (entry.kind === "connection") {
     return isSendOnlyGmailAccount(entry.account)
-      ? `Sends approved email · ${waiting}`
-      : "No mailbox settings yet";
+      ? messages.sendsApproved(waiting)
+      : messages.noSettingsYet;
   }
-  if (entry.mailbox.binding === null) return `No agent · ${waiting}`;
+  if (entry.mailbox.binding === null) return messages.noAgent(waiting);
   const agent = mailboxAgentName(panel.installations, entry.mailbox);
-  return `${agent ?? "Agent assigned"} · ${waiting}`;
+  return `${agent ?? messages.agentAssigned} · ${waiting}`;
 }
 
 /**
@@ -321,6 +380,10 @@ function GmailMailboxList(props: {
   readonly pathname: string;
   readonly search: string;
 }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const mailboxMessages = useMessages(MAILBOX_MESSAGES);
+  const connectedLabel = useMessages(INTEGRATIONS_MESSAGES).connected;
+  const language = useLanguage();
   const panel = props.panel;
   const connected = panel.accounts
     .filter(isFullMailboxGmailAccount)
@@ -355,14 +418,14 @@ function GmailMailboxList(props: {
       variant="primary"
       onClick={() => setAdding(true)}
     >
-      Add mailbox
+      {messages.addMailbox}
     </Button>
   ) : null;
   return (
     <>
       {props.entries.length === 0 || addMailbox === null ? null : (
         <div className="mailbox-list-heading">
-          <h3>Mailboxes</h3>
+          <h3>{mailboxMessages.mailboxes}</h3>
           {addMailbox}
         </div>
       )}
@@ -370,12 +433,14 @@ function GmailMailboxList(props: {
         <ul
           className="mailbox-list"
           id={GMAIL_VIEW_FOCUS_ID}
-          aria-label="Mailboxes"
+          aria-label={mailboxMessages.mailboxes}
           tabIndex={-1}
         >
           {props.entries.map(
             renderGmailMailboxRow.bind(
               null,
+              messages,
+              connectedLabel,
               panel,
               props.pathname,
               props.search,
@@ -385,21 +450,23 @@ function GmailMailboxList(props: {
       )}
       {!connected && !panel.canManage ? (
         <EmptyState
-          title="No mailbox is connected"
-          detail="A workspace admin can connect a Gmail mailbox for an agent to read and answer."
+          title={messages.noneConnected}
+          detail={messages.noneConnectedDetail}
         />
       ) : null}
       {props.entries.length === 0 && addMailbox !== null ? (
         <EmptyState
-          title="No mailbox yet"
-          detail="Connect a Gmail support address. The agent reads its mail and prepares replies."
+          title={messages.noneYet}
+          detail={messages.noneYetDetail}
           action={addMailbox}
         />
       ) : null}
       {panel.canManage ? (
         <ConnectionDialog
           open={shown && (adding ?? needsSetup)}
-          title={connected ? "Add another mailbox" : "Add a mailbox"}
+          title={
+            connected ? mailboxMessages.addAnotherMailbox : messages.addAMailbox
+          }
           tile={
             <ProviderTile
               provider={PROVIDER_PRESENTATION.gmail.tile}
@@ -408,6 +475,7 @@ function GmailMailboxList(props: {
           }
           className="mailbox-add-sheet"
           close={() => setAdding(false)}
+          language={language}
         >
           <GmailConnectionSetup
             connected={connected}
@@ -423,6 +491,8 @@ function GmailMailboxList(props: {
 }
 
 function renderGmailMailboxRow(
+  messages: GmailMessages,
+  connected: string,
   panel: GmailIntegrationPanelProps,
   pathname: string,
   search: string,
@@ -436,9 +506,11 @@ function renderGmailMailboxRow(
       >
         <span className="mailbox-row-identity">
           <strong>{entry.address}</strong>
-          <span>{gmailMailboxRowDetail(panel, entry)}</span>
+          <span>{gmailMailboxRowDetail(messages, panel, entry)}</span>
         </span>
-        <StatusChip status={gmailMailboxEntryStatus(entry)} />
+        <StatusChip
+          status={gmailMailboxEntryStatus(messages, connected, entry)}
+        />
       </a>
     </li>
   );

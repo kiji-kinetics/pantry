@@ -11,20 +11,6 @@
 async function verifyWorkflowGraphBrowser(page) {
   const recipes = [
     {
-      id: "siphon",
-      card: /^Siphon coffee/,
-      form: "Siphon coffee recipe",
-      prepare: "Prepare siphon coffee",
-      edges: [
-        ["preheat-seal", "upflow"],
-        ["steep", "whirlpool"],
-      ],
-      absent: [],
-      roles: { upflow: "process", "fold-in": "work" },
-      first: "preheat-seal",
-      later: "drawdown",
-    },
-    {
       id: "latte",
       card: /^Caffe latte/,
       form: "Caffe latte recipe",

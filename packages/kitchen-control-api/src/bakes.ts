@@ -26,6 +26,13 @@ const role = Type.Union([
   Type.Literal("operator"),
 ]);
 
+/**
+ * Plan 106 D8: when the level of a sale day must be decided, in minutes from
+ * 00:00 of that day; a negative value is on the day before (-480 is 16:00 the
+ * day before).
+ */
+const decideByMinute = Type.Integer({ minimum: -1440, maximum: 1439 });
+
 const stockLevelInput = {
   inventoryItemId: id,
   productName: name,
@@ -33,6 +40,29 @@ const stockLevelInput = {
   piecesPerGroup: Type.Integer({ minimum: 1, maximum: 1_000 }),
   /** The revision that the person saw, or null for a new level. */
   expectedRevision: Type.Union([PositiveInteger, Type.Null()]),
+  /** Plan 106 D8; left out keeps the current value, null removes it. */
+  decideByMinute: Type.Optional(Type.Union([decideByMinute, Type.Null()])),
+  /** Plan 106 D12: the most pieces in one day; left out keeps it, null removes it. */
+  limitPieces: Type.Optional(Type.Union([pieces, Type.Null()])),
+  /**
+   * Plan 106 phase 2: with `day`, `levelPieces` is the level of one weekday
+   * from `firstDate`, an accepted step of the bake plan; the one level and
+   * the other fields stay as they are.
+   */
+  day: Type.Optional(
+    Type.Object(
+      {
+        /** 0 is Sunday. */
+        weekday: Type.Integer({ minimum: 0, maximum: 6 }),
+        firstDate: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+        timeZone: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+        /** The level of that day that the person saw. */
+        fromPieces: pieces,
+        reasonText: textLimit(Type.String({ minLength: 1, maxLength: 500 })),
+      },
+      { additionalProperties: false },
+    ),
+  ),
 };
 /**
  * A robot kitchen bakes the product with a recipe workflow, or a person bakes
@@ -187,10 +217,28 @@ const authoritySchema = Type.Object({
 });
 export type BakeAuthorityView = Static<typeof authoritySchema>;
 
+const dayLevelView = Type.Object(
+  {
+    /** 0 is Sunday. */
+    weekday: Type.Integer({ minimum: 0, maximum: 6 }),
+    levelPieces: pieces,
+    /** The level before `effectiveFrom`; null means the one level. */
+    previousPieces: Type.Union([pieces, Type.Null()]),
+    effectiveFrom: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+  },
+  { additionalProperties: true },
+);
+
 const stockLevelView = {
   inventoryItemId: id,
   productName: name,
+  /** The level of today: the weekday's level (Plan 106) or the one level. */
   levelPieces: pieces,
+  /** The one level, which each weekday without its own level keeps. */
+  baseLevelPieces: pieces,
+  dayLevels: Type.Array(dayLevelView),
+  decideByMinute: Type.Union([decideByMinute, Type.Null()]),
+  limitPieces: Type.Union([pieces, Type.Null()]),
   piecesPerGroup: PositiveInteger,
   revision: PositiveInteger,
   setBy: Type.String({ minLength: 1 }),

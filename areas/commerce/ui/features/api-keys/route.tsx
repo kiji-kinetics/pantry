@@ -10,7 +10,6 @@ import {
 } from "@kiji-kinetics/ui/index";
 import {
   apiKeyErrorMessage,
-  GRANTABLE_SCOPE_LABELS,
   GRANTABLE_SCOPES,
   issueCommerceApiKey,
   readCommerceApiKeys,
@@ -22,6 +21,11 @@ import { DrawerFailure, DrawerForm } from "../drawer-form";
 import "@kiji-kinetics/area-integrations-contract/ui/features/vault/styles.css";
 import "./styles.css";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { API_KEY_MESSAGES } from "./api-key-messages";
+
+type ApiKeyText = (typeof API_KEY_MESSAGES)["en"];
 
 /**
  * Commerce API keys (Plan 80 step 3): an owner or admin gives the shop's own
@@ -48,6 +52,7 @@ export function CommerceApiKeysRoute(props: {
   readonly canManage: boolean;
 }): React.ReactNode {
   const { organisationId } = props;
+  const text = useMessages(API_KEY_MESSAGES);
   const [load, setLoad] = React.useState<LoadState>({ kind: "loading" });
   const [drawer, setDrawer] = React.useState<Drawer | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -79,7 +84,7 @@ export function CommerceApiKeysRoute(props: {
 
   const create = async (draft: Variant<Drawer, "create">): Promise<void> => {
     if (draft.label.trim() === "" || draft.scopes.length === 0) {
-      setFailure("Give the key a name and at least one scope.");
+      setFailure(text.needNameAndScope);
       return;
     }
     setBusy(true);
@@ -115,7 +120,7 @@ export function CommerceApiKeysRoute(props: {
   if (!props.canManage)
     return (
       <div className="vault-page">
-        <EmptyState title="API keys are for owners and admins" />
+        <EmptyState title={text.ownersOnly} />
       </div>
     );
 
@@ -134,13 +139,13 @@ export function CommerceApiKeysRoute(props: {
           <div className="vault-add">
             <Button variant="primary" onClick={startCreate}>
               <Plus size={16} aria-hidden="true" />
-              New key
+              {text.newKey}
             </Button>
           </div>
         ) : null}
       </div>
       {load.kind === "loading" ? (
-        <p className="vault-loading">Loading API keys…</p>
+        <p className="vault-loading">{text.loading}</p>
       ) : load.kind === "failed" ? (
         <div className="vault-load-failed" role="alert">
           <p>{load.message}</p>
@@ -151,21 +156,21 @@ export function CommerceApiKeysRoute(props: {
               void reload();
             }}
           >
-            Try again
+            {text.tryAgain}
           </Button>
         </div>
       ) : keys.length === 0 ? (
         <EmptyState
-          title="No API keys"
+          title={text.noKeys}
           actions={
             <Button variant="primary" onClick={startCreate}>
               <Plus size={16} aria-hidden="true" />
-              New key
+              {text.newKey}
             </Button>
           }
         />
       ) : (
-        <ul className="vault-list" aria-label="API keys">
+        <ul className="vault-list" aria-label={text.listLabel}>
           {keys.map((key) => (
             <li key={key.credentialId}>
               <button
@@ -184,12 +189,12 @@ export function CommerceApiKeysRoute(props: {
                 <span className="vault-row-text">
                   <span className="vault-row-title">{key.label}</span>
                   <span className="vault-row-detail">
-                    {scopeSummary(key.scopes)} · Created{" "}
-                    {formatDate(key.createdAt)}
+                    {scopeSummary(text, key.scopes)} ·{" "}
+                    {text.createdOn(formatDate(key.createdAt))}
                   </span>
                 </span>
                 {key.revokedAt === null ? null : (
-                  <span className="vault-key-status">Revoked</span>
+                  <span className="vault-key-status">{text.revokedTag}</span>
                 )}
               </button>
             </li>
@@ -202,10 +207,10 @@ export function CommerceApiKeysRoute(props: {
           drawer === null
             ? ""
             : drawer.kind === "create"
-              ? "New API key"
+              ? text.newApiKey
               : drawer.kind === "issued"
                 ? drawer.apiKey.label
-                : (viewed?.label ?? "API key")
+                : (viewed?.label ?? text.apiKey)
         }
         close={close}
         className="vault-drawer"
@@ -217,17 +222,17 @@ export function CommerceApiKeysRoute(props: {
               <DrawerForm
                 busy={busy}
                 failure={failure}
-                submitLabel={busy ? "Creating…" : "Create key"}
+                submitLabel={busy ? text.creating : text.createKey}
                 onSubmit={() => void create(drawer)}
                 onCancel={close}
               >
                 <div className="vault-field">
-                  <label htmlFor="api-key-label">Name</label>
+                  <label htmlFor="api-key-label">{text.name}</label>
                   <input
                     id="api-key-label"
                     value={drawer.label}
                     maxLength={100}
-                    placeholder="For example, Online shop"
+                    placeholder={text.namePlaceholder}
                     onChange={(event) =>
                       setDrawer({
                         ...drawer,
@@ -237,7 +242,7 @@ export function CommerceApiKeysRoute(props: {
                   />
                 </div>
                 <fieldset className="vault-field-group">
-                  <legend>What the key can do</legend>
+                  <legend>{text.whatItCanDo}</legend>
                   <div className="vault-checks">
                     {GRANTABLE_SCOPES.map((scope) => (
                       <label key={scope} className="vault-check">
@@ -255,7 +260,7 @@ export function CommerceApiKeysRoute(props: {
                             })
                           }
                         />
-                        <span>{GRANTABLE_SCOPE_LABELS[scope]}</span>
+                        <span>{text.scopes[scope]}</span>
                       </label>
                     ))}
                   </div>
@@ -265,33 +270,33 @@ export function CommerceApiKeysRoute(props: {
               <div className="side-drawer-body">
                 <ShownOnceSecret
                   secret={drawer.key}
-                  label="API key"
-                  note="Copy this key now. Kiji Pantry does not show it again."
-                  gone="Kiji Pantry created this key earlier and cannot show it again. If you did not copy it, revoke it and create a new key."
+                  label={text.apiKey}
+                  note={text.copyNow}
+                  gone={text.gone}
                   onLeave={() => open(null)}
                 />
-                <KeyDetails apiKey={drawer.apiKey} />
+                <KeyDetails text={text} apiKey={drawer.apiKey} />
                 <DrawerFailure message={failure} />
                 <div className="vault-actions">
                   <Button variant="primary" onClick={() => open(null)}>
-                    Done
+                    {text.done}
                   </Button>
                 </div>
               </div>
             ) : viewed === null ? (
-              <p className="side-drawer-body">This key is no longer listed.</p>
+              <p className="side-drawer-body">{text.notListed}</p>
             ) : (
               <div className="side-drawer-body">
-                <KeyDetails apiKey={viewed} />
+                <KeyDetails text={text} apiKey={viewed} />
                 <DrawerFailure message={failure} />
                 {viewed.revokedAt !== null ? null : (
                   <div className="vault-actions">
                     <ConfirmInPlace
                       key={viewed.credentialId}
-                      label="Revoke key…"
-                      question="Revoke this key?"
-                      consequence="Systems that use it stop at once."
-                      confirmLabel={busy ? "Revoking…" : "Revoke key"}
+                      label={text.revokeMenu}
+                      question={text.revokeQuestion}
+                      consequence={text.revokeConsequence}
+                      confirmLabel={busy ? text.revoking : text.revokeKey}
                       busy={busy}
                       onConfirm={() => revoke(viewed.credentialId)}
                     />
@@ -307,27 +312,28 @@ export function CommerceApiKeysRoute(props: {
 }
 
 function KeyDetails(props: {
+  readonly text: ApiKeyText;
   readonly apiKey: CommerceApiKey;
 }): React.ReactNode {
-  const { apiKey } = props;
+  const { apiKey, text } = props;
   return (
     <dl className="vault-details">
       {apiKey.revokedAt === null ? null : (
         <div>
-          <dt>Revoked</dt>
+          <dt>{text.revokedAt}</dt>
           <dd>{formatDate(apiKey.revokedAt)}</dd>
         </div>
       )}
       <div>
-        <dt>Created</dt>
+        <dt>{text.createdAt}</dt>
         <dd>{formatDate(apiKey.createdAt)}</dd>
       </div>
       <div>
-        <dt>Can</dt>
+        <dt>{text.can}</dt>
         <dd>
           <ul className="api-keys-scope-list">
             {apiKey.scopes.map((scope) => (
-              <li key={scope}>{scopeLabel(scope)}</li>
+              <li key={scope}>{scopeLabel(text, scope)}</li>
             ))}
           </ul>
         </dd>
@@ -336,20 +342,19 @@ function KeyDetails(props: {
   );
 }
 
-function scopeLabel(scope: string): string {
-  const labels: Readonly<Record<string, string | undefined>> =
-    GRANTABLE_SCOPE_LABELS;
+function scopeLabel(text: ApiKeyText, scope: string): string {
+  const labels: Readonly<Record<string, string | undefined>> = text.scopes;
   return labels[scope] ?? scope;
 }
 
-function scopeSummary(scopes: readonly string[]): string {
+function scopeSummary(text: ApiKeyText, scopes: readonly string[]): string {
   return scopes.length === 1
-    ? scopeLabel(scopes[0] ?? "")
-    : `${scopes.length} scopes`;
+    ? scopeLabel(text, scopes[0] ?? "")
+    : text.scopeCount(scopes.length);
 }
 
 function formatDate(at: string): string {
-  return new Date(at).toLocaleDateString(undefined, {
+  return new Date(at).toLocaleDateString(portalLocale(), {
     year: "numeric",
     month: "short",
     day: "numeric",

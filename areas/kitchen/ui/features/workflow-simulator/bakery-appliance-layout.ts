@@ -15,16 +15,22 @@ import {
   isDoorOpen,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
+import type { RoomGeometry } from "@kiji-kinetics/production-simulation/floor/room-occupants";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   distance,
-  staffRoleProfileFor,
-  transferZoneHandoff,
-  type KitchenZoneId,
   type ScheduleSpatialLayout,
   type Station,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
-import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-layout";
+import {
+  staffRoleProfileFor,
+  transferZoneHandoff,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/kitchen-zones";
+import { type KitchenZoneId } from "@kiji-kinetics/production-simulation/recipes/bakery/schedule-types";
+import {
+  BAKERY_FLOOR_PLANS,
+  type BakeryFloorPlanId,
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import type { FactoryStationSource } from "./spatial/factory-stations";
 
 type StationId = Station["id"];
@@ -64,7 +70,7 @@ export function getApplianceHandoffPoint(
   ];
 }
 
-export function getApplianceLocalHandoffPoint(
+function getApplianceLocalHandoffPoint(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
   lateralOffset: number,
@@ -99,7 +105,7 @@ export function getApplianceLocalHandoffPoint(
   };
 }
 
-export function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -132,7 +138,7 @@ export function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   };
 }
 
-export function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -144,6 +150,12 @@ export function getVitrineStandPoint(planId: BakeryFloorPlanId): Readonly<{
   };
 }
 
+/**
+ * Where a customer enters, orders and waits on a floor plan.
+ *
+ * @public `scripts/bakery-robots/verify-store-layout-browser.js` imports this
+ * module in the browser and calls this function at run time.
+ */
 export function getStorefrontCustomerPoints(
   planId: BakeryFloorPlanId,
 ): Readonly<{
@@ -168,9 +180,7 @@ export function getStorefrontCustomerPoints(
   const storefrontDoorOpen =
     frontDoor === null
       ? true
-      : isDoorOpen(
-          floorPlanWorkspace.progress(doorOpening(planId, frontDoor)),
-        );
+      : isDoorOpen(floorPlanWorkspace.progress(doorOpening(planId, frontDoor)));
   const doorLatchX =
     frontDoor !== null
       ? frontDoor.hingeZ < 0
@@ -187,8 +197,7 @@ export function getStorefrontCustomerPoints(
       ? Number(
           (
             frontDoor.hingeZ +
-            (frontDoor.hingeZ < 0 ? 1 : -1) *
-              (storefrontDoorOpen ? 0.38 : 0.64)
+            (frontDoor.hingeZ < 0 ? 1 : -1) * (storefrontDoorOpen ? 0.38 : 0.64)
           ).toFixed(3),
         )
       : Number((spec.depth / 2 - 0.45).toFixed(3));
@@ -239,7 +248,7 @@ export function getStorefrontCustomerPoints(
   };
 }
 
-export function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
+function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
@@ -500,7 +509,7 @@ const WORKER_READY_SLOTS: Readonly<
  * kitchen zone (`stage` for Prep & Portioning, `cool` for Hearth & Cooling,
  * `pack` for Packing & Vitrine), kept clear of all room obstacles.
  */
-export function getWorkerReadyPoint(
+function getWorkerReadyPoint(
   planId: BakeryFloorPlanId,
   workerIndex: number,
 ): readonly [number, number] {
@@ -726,7 +735,10 @@ function computeRoomWalkPolyline(
       Number(settled.z.toFixed(3)),
     ];
     if (
-      !nodes.some((existing) => Math.hypot(existing[0] - pt[0], existing[1] - pt[1]) < 0.08)
+      !nodes.some(
+        (existing) =>
+          Math.hypot(existing[0] - pt[0], existing[1] - pt[1]) < 0.08,
+      )
     ) {
       nodes.push(pt);
     }
@@ -1174,4 +1186,23 @@ export function getLiveStationWalkLegs(
       walkSeconds: Math.ceil(dist / 0.8),
     };
   });
+}
+
+/** The positions of a floor plan for the room states of a shift. */
+export function roomGeometry(
+  planId: BakeryFloorPlanId,
+  obstacles: readonly ApplianceId[],
+): RoomGeometry {
+  return {
+    walk: (from, to, u) => interpolateRoomWalk(planId, from, to, u, obstacles),
+    handoff: (id) => getApplianceHandoffPoint(planId, id),
+    localHandoff: (id, offset) =>
+      getApplianceLocalHandoffPoint(planId, id, offset),
+    pose: (id) => floorPlanWorkspace.getPose(planId, id),
+    workerReady: (index) => getWorkerReadyPoint(planId, index),
+    coldStorage: () => getColdStorageStandPoint(planId),
+    washSink: () => getWashSinkStandPoint(planId),
+    vitrine: () => getVitrineStandPoint(planId),
+    storefront: () => getStorefrontCustomerPoints(planId),
+  };
 }

@@ -2,12 +2,14 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
 import { parseCommerceWebhookSubscriptionsV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 import {
-  ControlApiError,
   controlMutation,
   controlRead,
   controlSecretMutation,
 } from "@kiji-kinetics/control/portal/control-client";
 import { unexpected } from "@kiji-kinetics/control-api/portal/api-keys";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { shopErrorText, shopRefusalCode } from "../shop-errors";
+import { WEBHOOK_MESSAGES } from "./webhook-messages";
 
 function webhooksPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/webhooks`;
@@ -102,32 +104,22 @@ function changed(raw: unknown): ChangedWebhook {
 }
 
 export function webhookErrorMessage(error: unknown): string {
-  const code =
-    error instanceof ControlApiError &&
-    isRecord(error.details) &&
-    typeof error.details.error === "string"
-      ? error.details.error
-      : null;
+  const text = WEBHOOK_MESSAGES[portalLanguage()];
+  const code = shopRefusalCode(error);
   switch (code) {
     case "webhook_request_invalid":
-      return "Give a full https address and choose at least one event.";
     case "webhook_url_refused":
-      return "The shop cannot post to this address. Use a public https address.";
     case "webhook_exists":
-      return "A webhook already sends these events to this address.";
     case "webhook_changed":
-      return "Another person changed this webhook. Close it and open it again.";
-    case "webhook_not_found":
-      return "This webhook is no longer listed.";
     case "webhook_not_failing":
-      return "This webhook is active, so there is nothing to restart.";
     case "webhook_refused":
-      return "The shop refused this change.";
     case "organisation_role_insufficient":
-      return "Only an owner or an admin can change webhooks.";
+      return text.errors[code];
+    case "webhook_not_found":
+      return text.notListed;
     case "commerce_binding_missing":
-      return "This workspace has no shop yet.";
+      return shopErrorText().noShop;
     default:
-      return "Pantry could not reach the shop. Try again.";
+      return shopErrorText().unreachable;
   }
 }

@@ -1,6 +1,7 @@
 import { sameJson } from "@kiji-kinetics/std";
+import { cellAttempt } from "./cell-phase.ts";
 import { sameSlot, slotAfter } from "./engine-carriers.ts";
-import { freeze, held, thaw, type Draft } from "./engine-draft.ts";
+import { freeze, held, stepCell, thaw, type Draft } from "./engine-draft.ts";
 import { advanceRun, completionFits } from "./engine.ts";
 import type { BoundaryId, Sha256Hex } from "./identity.ts";
 import {
@@ -14,9 +15,13 @@ import {
   type Terminal,
 } from "./physics.ts";
 import { err, ok, type Result } from "./result.ts";
-import type { CellState, ExecutionIdentity, RunState } from "./state.ts";
+import type {
+  CellAttempt,
+  CellState,
+  ExecutionIdentity,
+  RunState,
+} from "./state.ts";
 import {
-  addSteps,
   advance as later,
   nativeEventTime,
   stepsDuration,
@@ -44,12 +49,10 @@ export type EvidenceRejection =
   /** A completion's measurements do not fit or balance its task. */
   | "measurement_invalid";
 
-type Attempt = NonNullable<CellState["attempt"]>;
-
 function sameAddress(
   identity: ExecutionIdentity,
   cell: CellState,
-  attempt: Attempt,
+  attempt: CellAttempt,
   address: AttemptAddress,
 ): boolean {
   return (
@@ -65,13 +68,12 @@ function cellOf(run: RunState, address: AttemptAddress): CellState | null {
   return null;
 }
 
-/** Applies accepted evidence, then processes what it now covers. */
+/** Processes what the accepted evidence of `cell` now covers. */
 function resume(
   draft: Draft,
   cell: CellState,
   until: LogicalTime = cell.committed.boundary,
 ): RunState {
-  draft.cells.set(cell.id, cell);
   draft.status = { kind: "advancing" };
   return advanceRun(freeze(draft), until);
 }
@@ -90,17 +92,13 @@ export function acceptStart(
     run.status.kind !== "awaiting-execution" ||
     run.status.need.kind !== "start" ||
     cell === null ||
-    cell.attempt === null ||
-    !sameAddress(run.identity, cell, cell.attempt, address)
+    cell.phase.kind !== "dispatched" ||
+    !sameAddress(run.identity, cell, cell.phase.attempt, address)
   )
     return err("not_awaited");
-  const started: CellState = {
-    ...cell,
-    attempt: { ...cell.attempt, lifecycle: { kind: "running" } },
-  };
-  if (outcome.kind === "started") return ok(resume(thaw(run), started));
   const draft = thaw(run);
-  draft.cells.set(cell.id, started);
+  const started = stepCell(draft, cell, { kind: "started" });
+  if (outcome.kind === "started") return ok(resume(draft, started));
   draft.status = { kind: "advancing" };
   return acceptTerminal(freeze(draft), outcome.terminal);
 }
@@ -117,9 +115,9 @@ export function acceptSegment(
 ): Result<RunState, EvidenceRejection> {
   const cell = cellOf(run, segment);
   const bundle = run.identity.bundle;
-  if (cell === null || cell.attempt === null || bundle === null)
+  const attempt = cell === null ? null : cellAttempt(cell);
+  if (cell === null || attempt === null || bundle === null)
     return err("stale_attempt");
-  const attempt = cell.attempt;
   let modelHash: Sha256Hex | null = null;
   for (const definition of run.definition.scenario.cells)
     if (definition.id === cell.id) modelHash = definition.modelHash;
@@ -146,7 +144,7 @@ export function acceptSegment(
   if (
     run.status.kind !== "awaiting-execution" ||
     run.status.need.kind !== "advance" ||
-    attempt.lifecycle.kind !== "running"
+    (cell.phase.kind !== "started" && cell.phase.kind !== "running")
   )
     return err("not_awaited");
   const steps = (segment.steps.end - segment.steps.start) as StepCount;
@@ -175,22 +173,17 @@ export function acceptSegment(
         },
       });
   return ok(
-    resume(draft, {
-      ...cell,
-      committed: {
+    resume(
+      draft,
+      stepCell(draft, cell, {
+        kind: "segment",
+        digest,
         checkpoint: segment.checkpoint,
         boundary,
-        clock: {
-          ...cell.committed.clock,
-          steps: addSteps(cell.committed.clock.steps, steps),
-        },
-      },
-      attempt: {
-        ...attempt,
-        steps: segment.steps.end,
-        segments: [...attempt.segments, digest],
-      },
-    }),
+        end: segment.steps.end,
+        steps,
+      }),
+    ),
   );
 }
 
@@ -204,17 +197,14 @@ export function acceptTerminal(
   terminal: Terminal,
 ): Result<RunState, EvidenceRejection> {
   const cell = cellOf(run, terminal);
+  const attempt = cell === null ? null : cellAttempt(cell);
   if (
     cell === null ||
-    cell.attempt === null ||
-    !sameAddress(run.identity, cell, cell.attempt, terminal)
+    attempt === null ||
+    !sameAddress(run.identity, cell, attempt, terminal)
   )
     return err("stale_attempt");
-  const attempt = cell.attempt;
-  if (
-    attempt.lifecycle.kind === "completed" ||
-    attempt.lifecycle.kind === "failed"
-  ) {
+  if (cell.phase.kind === "ended" || cell.phase.kind === "faulted") {
     for (const scheduled of run.scheduled)
       if (
         scheduled.kind === "native-terminal" &&
@@ -225,7 +215,8 @@ export function acceptTerminal(
           : err("conflicting_duplicate");
     return err("stale_attempt");
   }
-  if (attempt.lifecycle.kind !== "running") return err("not_awaited");
+  if (cell.phase.kind !== "started" && cell.phase.kind !== "running")
+    return err("not_awaited");
   if (terminal.steps !== attempt.steps) return err("steps_differ");
   if (
     terminal.checkpoint !== null &&
@@ -256,11 +247,11 @@ export function acceptTerminal(
     },
   });
   return ok(
-    resume(draft, {
-      ...cell,
-      attempt: {
-        ...attempt,
-        lifecycle:
+    resume(
+      draft,
+      stepCell(draft, cell, {
+        kind: "terminal",
+        end:
           terminal.outcome === "completed"
             ? {
                 kind: "completed",
@@ -276,8 +267,8 @@ export function acceptTerminal(
                     ? { kind: "none" }
                     : { kind: "checkpoint", checkpoint: terminal.checkpoint },
               },
-      },
-    }),
+      }),
+    ),
   );
 }
 
@@ -316,26 +307,21 @@ export function acceptRest(
   )
     return err("steps_differ");
   const boundary = later(cell.committed.boundary, stepsDuration(steps));
-  const rested: CellState = {
-    ...cell,
-    committed: {
-      checkpoint: rest.checkpoint,
-      boundary,
-      clock: {
-        ...cell.committed.clock,
-        steps: addSteps(cell.committed.clock.steps, steps),
-      },
-    },
-  };
+  const rested = {
+    kind: "rested",
+    checkpoint: rest.checkpoint,
+    boundary,
+    steps,
+  } as const;
   // The cell holds only under the model its scenario declares for it.
   const offer = rest.settled;
   if (
-    cell.hold.kind === "unresolved" ||
+    cell.phase.kind === "faulted" ||
     offer === null ||
     held(draft.index.cells, cell.id, "cell definition").holdModel !==
       offer.model
   )
-    return ok(resume(draft, rested));
+    return ok(resume(draft, stepCell(draft, cell, { ...rested, hold: null })));
   const until = later(boundary, offer.qualified);
   // Hold entry is accepted at the common boundary, after every evolving
   // cell has supplied its state. A faster cell cannot advance factory time.
@@ -350,10 +336,18 @@ export function acceptRest(
     order: { time: until, phase: "control", origin: "hold", cell: cell.id },
   });
   return ok(
-    resume(draft, {
-      ...rested,
-      hold: { kind: "settled", model: offer.model, enteredAt: boundary, until },
-    }),
+    resume(
+      draft,
+      stepCell(draft, cell, {
+        ...rested,
+        hold: {
+          kind: "settled" as const,
+          model: offer.model,
+          enteredAt: boundary,
+          until,
+        },
+      }),
+    ),
   );
 }
 
@@ -417,7 +411,7 @@ export function supplyBoundary(
   // preparation until the whole timestamp can commit atomically.
   const advanced = resume(
     draft,
-    { ...cell, prepared: [candidate] },
+    stepCell(draft, cell, { kind: "boundary-prepared", candidate }),
     run.status.need.at,
   );
   if (
@@ -457,37 +451,20 @@ export function continueRun(
   )
     return err("parent_differs");
   if (identity.bundle !== saved.identity.bundle) return err("bundle_differs");
-  const cells: CellState[] = [];
-  for (const cell of saved.cells) {
-    const attempt = cell.attempt;
-    cells.push({
-      ...cell,
-      // A candidate belongs to the host that prepared it.
-      prepared: [],
-      attempt:
-        attempt === null || attempt.lifecycle.kind !== "running"
-          ? attempt
-          : {
-              ...attempt,
-              lifecycle: { kind: "dispatched" },
-              origin: {
-                kind: "continuation",
-                sourceExecution: saved.identity.executionId,
-                sourceAttempt: attempt.id,
-                resumeFrom: cell.committed.checkpoint,
-              },
-            },
+  const draft = thaw(saved);
+  for (const cell of saved.cells)
+    stepCell(draft, cell, {
+      kind: "continued",
+      sourceExecution: saved.identity.executionId,
     });
-  }
+  const cells = freeze(draft).cells;
   const status = saved.status.kind;
   return ok({
     ...saved,
     identity,
     cells,
     status:
-      status === "paused" ||
-      status === "pause-requested" ||
-      status === "awaiting-execution"
+      status === "paused" || status === "awaiting-execution"
         ? { kind: "advancing" }
         : saved.status,
   });

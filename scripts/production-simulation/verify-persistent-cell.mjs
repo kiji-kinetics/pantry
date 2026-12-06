@@ -407,6 +407,13 @@ refuse("operationRewrittenForEarlierCarrier", after(stale), [
 refuse("segmentNumberOnIdleCell", { ...after(emptied), sequence: 3 }, [
   { kind: "advance", steps: 1 },
 ]);
+// Refactor 18, step 12 (F39): an operation's checkpoint holds the number of
+// its next segment, and a restore must name the same number.
+refuse(
+  "segmentNumberDiffersFromCheckpoint",
+  { ...after(pausedB), sequence: pausedB.sequence + 1 },
+  [{ kind: "advance", steps: 1 }],
+);
 refuse("oneMillisecondCell", create({ ...definition, timestep: 0.001 }), [
   { kind: "advance", steps: 1 },
 ]);

@@ -9,16 +9,16 @@ import {
   type Settings,
   type SettingsResult,
 } from "@kiji-kinetics/bakery-model/bakery";
-import type { Process, Run, TaskSnapshot, TaskEvent } from "./schedule.ts";
+import type {
+  Process,
+  Run,
+  TaskSnapshot,
+  TaskEvent,
+} from "./schedule-types.ts";
 import type { ScenarioCopy } from "@kiji-kinetics/bakery-model/bakery-scenario";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import type { FinancierRunInput, ResolvedRunInput } from "./schedule.ts";
-import { compileFinancier, compileProductionFinancier } from "./financier.ts";
-import type { ProductionWorkcells } from "./production-workcells.ts";
-
-declare const rawProduction: Omit<ProductionWorkcells, symbol>;
-// @ts-expect-error Native authoring must pass the production-workcell boundary.
-void compileProductionFinancier({ ...rawProduction }, []);
+import type { FinancierRunInput, ResolvedRunInput } from "./schedule-types.ts";
+import { compileFinancier } from "./financier.ts";
 
 declare const nativeInput: ResolvedRunInput & { source: "production" };
 declare const rawFinancier: Omit<FinancierRunInput, symbol>;

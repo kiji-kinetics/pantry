@@ -4,8 +4,8 @@
 //! untouched and the controller runs completely out of process with zero
 //! privileged simulator access.
 
+use crate::closed_loop::{ClosedLoopPlant, PlantMeas, PlantStep};
 use anyhow::{Context, Result, bail, ensure};
-use bakery_native::closed_loop::{ClosedLoopPlant, PlantMeas, PlantStep};
 use serde_json::{Map, Value, json};
 use std::{
     env,

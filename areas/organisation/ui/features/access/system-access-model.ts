@@ -10,6 +10,7 @@ import type {
   AccessControlSubjectView,
   AccessControlView,
 } from "@kiji-kinetics/control-api/portal/access-models";
+import { accessMessages } from "./access-messages";
 
 /**
  * The strongest thing a recipient can do in one system, derived from its
@@ -107,18 +108,7 @@ export function buildAccessSystems(
 }
 
 export function levelLabel(level: AccessLevel): string {
-  switch (level) {
-    case "change":
-      return "Can change";
-    case "change_with_approval":
-      return "Can change, asks first";
-    case "prepare":
-      return "Can prepare changes";
-    case "view":
-      return "Can view";
-    case "paused":
-      return "Paused";
-  }
+  return accessMessages().systems.level[level];
 }
 
 function recipientsWhoCanChange(system: AccessSystem): number {
@@ -243,9 +233,9 @@ function draftForGrant(
                 : "integration",
           label:
             key === WORKSPACE_KEY
-              ? "Kiji Pantry workspace"
+              ? accessMessages().systems.workspace
               : key === COMMERCE_KEY
-                ? "Commerce records"
+                ? accessMessages().systems.commerceRecords
                 : grant.resource.label,
           provider: null,
           availability: "available",
@@ -296,8 +286,10 @@ function finishSystem(
 function systemDetail(draft: SystemDraft): string {
   const scopes = Array.from(draft.scopes);
   if (scopes.length > 0) {
-    const shown = scopes.slice(0, 2).join(", ");
-    return scopes.length > 2 ? `${shown} and ${scopes.length - 2} more` : shown;
+    const shown = scopes.slice(0, 2).join(accessMessages().listSeparator);
+    return scopes.length > 2
+      ? accessMessages().systems.andMore(shown, scopes.length - 2)
+      : shown;
   }
   switch (draft.kind) {
     case "integration":
@@ -305,7 +297,7 @@ function systemDetail(draft: SystemDraft): string {
     case "commerce":
       return "";
     case "workspace":
-      return "Built in";
+      return accessMessages().systems.builtIn;
   }
 }
 

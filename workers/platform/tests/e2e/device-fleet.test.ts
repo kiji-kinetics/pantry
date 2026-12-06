@@ -3,7 +3,8 @@ import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   parseDeviceActivity,
-  type DeviceAlertSetting,
+  parseDeviceHistory,
+  type DeviceHistoryEntry,
 } from "@kiji-kinetics/control-api";
 
 import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
@@ -262,9 +263,20 @@ async function enrollmentJourney(): Promise<void> {
   expect(
     (await send(activity, viewer.session, "GET")).status,
   ).toBeGreaterThanOrEqual(403);
+  // The charts of the page: the cobot's last 24 hours end in the pause, and
+  // after the resume they end with no pause. A viewer reads no history.
+  const lastState = async () =>
+    (await readHistory(organisationId, staff.session, cobot.deviceId)).spans.at(
+      -1,
+    )?.state;
+  expect(await lastState()).toBe("paused");
+  expect(
+    (await send(`${base}/devices/history`, viewer.session, "GET")).status,
+  ).toBeGreaterThanOrEqual(403);
   expect(
     (await send(`${device}/resume`, staff.session, "POST", {})).status,
   ).toBe(200);
+  expect(await lastState()).toBe("ok");
 
   // 10. A message that the protocol does not hold ends the connection.
   gateway.raw(JSON.stringify({ type: "shell", command: "ls" }));
@@ -343,6 +355,25 @@ async function faultJourney(): Promise<void> {
     )
     .toBe(true);
   expect(slack.posts()).toHaveLength(0);
+  // The charts of the page: the servo's last 24 hours end in the fault, in
+  // one line with no gap. The cobot has no fault, and its measure is the load.
+  const servo = await readHistory(
+    organisationId,
+    session,
+    requireKitchenDevice(pending, "Door servo").deviceId,
+  );
+  // Before its gateway connected for the first time, the servo was offline.
+  expect(servo.spans.map((span) => span.state)).toEqual([
+    "offline",
+    "ok",
+    "fault",
+  ]);
+  expect(servo.spans[2]?.from).toBe(servo.spans[1]?.to);
+  expect(servo.reading).toBeNull();
+  const cobot = await readHistory(organisationId, session, cobotId);
+  expect(cobot.spans.map((span) => span.state)).toEqual(["offline", "ok"]);
+  expect(cobot.reading).toMatchObject({ name: "load", unit: "%" });
+  expect(cobot.reading?.points.map((point) => point.value)).toEqual([41]);
 
   // 3. A gateway with no task goes silent outside shop hours: the page shows
   //    it, and Slack stays quiet. Inside shop hours, one card goes out after
@@ -364,17 +395,31 @@ async function faultJourney(): Promise<void> {
       bar.gatewayId,
     );
   });
-  const minute = new Date().getUTCHours() * 60 + new Date().getUTCMinutes();
-  const closed: DeviceAlertSetting = {
-    timeZone: "UTC",
-    opensAtMinute: (minute + 60) % 1440,
-    closesAtMinute: (minute + 120) % 1440,
-    offlineDelayMinutes: 5,
-  };
-  expect(
-    (await send(`${base}/devices/alert-settings`, session, "PUT", closed))
-      .status,
-  ).toBe(200);
+  // The shop hours of the Shop hours page (Plan 102) decide when an alert
+  // goes out: today is a closed special day, so the alert waits.
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const week = Array.from({ length: 7 }, () => ({
+    closed: false,
+    opensAtMinute: 0,
+    closesAtMinute: 1440,
+  }));
+  const hours = (special: Readonly<Record<string, unknown>>) => ({
+    hours: {
+      timeZone: "UTC",
+      week,
+      specialDays: [{ date: today, reason: "Stocktaking", ...special }],
+    },
+    specialDaysFrom: today,
+  });
+  const closed = await send(
+    `${base}/shop-hours`,
+    session,
+    "PUT",
+    hours({ closed: true, opensAtMinute: 0, closesAtMinute: 1440 }),
+  );
+  expect(closed.status, JSON.stringify(closed.body)).toBe(200);
   await runAlarmHandler(stub);
   await expect
     .poll(async () =>
@@ -385,12 +430,21 @@ async function faultJourney(): Promise<void> {
     )
     .toMatchObject({ needsAttention: true, connection: { state: "offline" } });
   expect(slack.posts()).toHaveLength(0);
-  const open: DeviceAlertSetting = {
-    ...closed,
-    opensAtMinute: minute,
-    closesAtMinute: (minute + 120) % 1440,
-  };
-  await send(`${base}/devices/alert-settings`, session, "PUT", open);
+  expect(
+    (await readHistory(organisationId, session, bar.gatewayId)).spans.at(-1)
+      ?.state,
+  ).toBe("offline");
+  // The same date opens now: one card goes out.
+  await send(
+    `${base}/shop-hours`,
+    session,
+    "PUT",
+    hours({
+      closed: false,
+      opensAtMinute: minute,
+      closesAtMinute: Math.min(1440, minute + 120),
+    }),
+  );
   await runInDurableObject(stub, () => undefined);
   await runAlarmHandler(stub);
   await expect
@@ -398,6 +452,24 @@ async function faultJourney(): Promise<void> {
     .toHaveLength(1);
   expect(slack.posts()[0]?.text).toContain("Bar gateway");
   await gateway.close();
+}
+
+/** The last 24 hours of one device, as the Devices page reads them. */
+async function readHistory(
+  organisationId: string,
+  session: Parameters<typeof send>[1],
+  deviceId: string,
+): Promise<DeviceHistoryEntry> {
+  const read = await send(
+    `${controlBase(organisationId)}/devices/history`,
+    session,
+    "GET",
+  );
+  const entry = parseDeviceHistory(read.body)?.devices.find(
+    (item) => item.deviceId === deviceId,
+  );
+  if (entry === undefined) throw new Error(JSON.stringify(read.body));
+  return entry;
 }
 
 async function revokeJourney(): Promise<void> {

@@ -4,18 +4,19 @@ import {
   setSoldOutMark,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeMerchantRead,
   resolveMerchantControlContext,
 } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import { organisationMutation } from "@kiji-kinetics/control/worker/organisation-mutation";
+import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { isIanaTimezone } from "@kiji-kinetics/control-api";
 import {
-  controlError,
-  controlJson,
-  readJsonRecord,
-} from "@kiji-kinetics/control/worker/http";
-import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
+  SELL_OUT_ASK_ID,
+  readSellOutAsksToday,
+  recordSellOutAsk,
+  type SellOutAskRequest,
+} from "@kiji-kinetics/area-cafe-contract/server/sell-outs";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
@@ -29,11 +30,29 @@ export type SoldOutControlRoute =
       kind: "soldOutItem";
       organisationIdRaw: string;
       variantIdRaw: string;
+    }>
+  | Readonly<{
+      kind: "sellOutAsks";
+      organisationIdRaw: string;
+      variantIdRaw: string;
+      /** Set for the withdrawal of one ask. */
+      askId: string | null;
     }>;
 
 export function matchSoldOutControlRoute(
   pathname: string,
 ): SoldOutControlRoute | null {
+  const asks =
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/sold-out\/([^/]+)\/asks(?:\/(ask_[A-Za-z0-9_-]{8,64})\/withdraw)?$/u.exec(
+      pathname,
+    );
+  if (asks !== null)
+    return {
+      kind: "sellOutAsks",
+      organisationIdRaw: asks[1] ?? "",
+      variantIdRaw: decodeURIComponent(asks[2] ?? ""),
+      askId: asks[3] ?? null,
+    };
   const items =
     /^\/v1\/control\/organisations\/([^/]+)\/commerce\/sold-out$/u.exec(
       pathname,
@@ -58,9 +77,109 @@ export function handleSoldOutControlRoute(
   env: Env,
   route: SoldOutControlRoute,
 ): Promise<Response> {
-  return route.kind === "soldOutItems"
-    ? readSoldOutItems(request, env, route.organisationIdRaw)
-    : markItem(request, env, route);
+  switch (route.kind) {
+    case "soldOutItems":
+      return readSoldOutItems(request, env, route.organisationIdRaw);
+    case "soldOutItem":
+      return markItem(request, env, route);
+    case "sellOutAsks":
+      return request.method === "GET" && route.askId === null
+        ? readAsks(request, env, route)
+        : recordAsk(request, env, route);
+  }
+}
+
+/**
+ * Plan 106: the customers who asked today for one product that is off sale,
+ * for the Register's sold-out key.
+ */
+async function readAsks(
+  request: Request,
+  env: Env,
+  route: Variant<SoldOutControlRoute, "sellOutAsks">,
+): Promise<Response> {
+  const timeZone = new URL(request.url).searchParams.get("timeZone");
+  if (!isIanaTimezone(timeZone))
+    return controlError("sell_out_ask_invalid", 422);
+  const read = await authorizeMerchantRead(
+    request,
+    env,
+    route.organisationIdRaw,
+    "operator",
+  );
+  if (read instanceof Response) return read;
+  const asks = await readSellOutAsksToday(
+    read.context,
+    route.variantIdRaw,
+    timeZone,
+    Date.now(),
+  );
+  return asks === "unavailable"
+    ? controlError("commerce_unavailable", 503)
+    : controlJson({ ok: true, asksToday: asks });
+}
+
+/**
+ * Plan 106: one tap on "Customer asked" records one ask; Undo takes it back.
+ * The engine refuses an ask for a product on sale. The answer gives the asks
+ * of today, so the key shows the new count.
+ */
+async function recordAsk(
+  request: Request,
+  env: Env,
+  route: Variant<SoldOutControlRoute, "sellOutAsks">,
+): Promise<Response> {
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  const withdrawnId = route.askId;
+  return organisationMutation(request, env, {
+    organisationIdRaw: route.organisationIdRaw,
+    role: "operator",
+    open: resolveMerchantControlContext,
+    operation: withdrawnId === null ? "sell_out.ask" : "sell_out.ask_withdraw",
+    invalid: "sell_out_ask_invalid",
+    parse: ({
+      askId,
+      timeZone,
+    }): Readonly<{ timeZone: string; ask: SellOutAskRequest }> | null => {
+      if (!isIanaTimezone(timeZone)) return null;
+      if (withdrawnId !== null)
+        return { timeZone, ask: { kind: "withdrawn", askId: withdrawnId } };
+      return typeof askId === "string" && SELL_OUT_ASK_ID.test(askId)
+        ? {
+            timeZone,
+            ask: {
+              kind: "asked",
+              askId,
+              variantId: route.variantIdRaw,
+              source: "counter",
+            },
+          }
+        : null;
+    },
+    change: async (context, { timeZone, ask }, idempotencyKey) => {
+      const recorded = await recordSellOutAsk(context, ask, idempotencyKey);
+      if (!recorded.ok)
+        return {
+          response: controlError(
+            recorded.code,
+            recorded.code === "commerce_unavailable"
+              ? 503
+              : recorded.code === "sell_out_ask_unknown"
+                ? 404
+                : 409,
+          ),
+        };
+      const asks = await readSellOutAsksToday(
+        context,
+        route.variantIdRaw,
+        timeZone,
+        Date.now(),
+      );
+      return {
+        body: { ok: true, asksToday: asks === "unavailable" ? null : asks },
+      };
+    },
+  });
 }
 
 async function readSoldOutItems(
@@ -88,63 +207,39 @@ async function markItem(
   route: Variant<SoldOutControlRoute, "soldOutItem">,
 ): Promise<Response> {
   if (request.method !== "POST") return controlError("method_not_allowed", 405);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "operator",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("sold_out_request_invalid", 422);
-  const { soldOut, timeZone } = body.value;
-  if (typeof soldOut !== "boolean" || (soldOut && typeof timeZone !== "string"))
-    return controlError("sold_out_request_invalid", 422);
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/sold-out/${route.variantIdRaw}`,
-    operation: soldOut ? "sold_out.mark" : "sold_out.clear",
+  return organisationMutation(request, env, {
+    organisationIdRaw: route.organisationIdRaw,
+    role: "operator",
+    open: resolveMerchantControlContext,
+    invalid: "sold_out_request_invalid",
+    parse: ({ soldOut, timeZone }) =>
+      soldOut === false
+        ? { kind: "cleared" as const }
+        : soldOut === true && typeof timeZone === "string"
+          ? { kind: "today" as const, timeZone }
+          : null,
+    operation: (mark) =>
+      mark.kind === "today" ? "sold_out.mark" : "sold_out.clear",
+    change: async (context, mark, idempotencyKey) => {
+      const marked = await setSoldOutMark(
+        context,
+        route.variantIdRaw,
+        mark,
+        idempotencyKey,
+      );
+      if (marked.ok)
+        return { body: { ok: true, soldOut: mark.kind === "today" } };
+      switch (marked.code) {
+        case "commerce_unavailable":
+          return { response: controlError(marked.code, 503) };
+        case "sold_out_item_not_on_menu":
+          return { response: controlError(marked.code, 404) };
+        default:
+          return { response: controlError(marked.code, 409) };
+      }
+    },
+    // The shop's screens and the other pages show the mark now.
+    after: (organisationId) =>
+      signalShopScreens(env, organisationId, "sold_out"),
   });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const marked = await setSoldOutMark(
-    context,
-    route.variantIdRaw,
-    soldOut && typeof timeZone === "string"
-      ? { kind: "today", timeZone }
-      : { kind: "cleared" },
-    boundary.idempotencyKey,
-  );
-  if (!marked.ok) {
-    switch (marked.code) {
-      case "commerce_unavailable":
-        return controlError(marked.code, 503);
-      case "sold_out_item_not_on_menu":
-        return controlError(marked.code, 404);
-      default:
-        return controlError(marked.code, 409);
-    }
-  }
-  const responseBody = { ok: true, soldOut };
-  const receipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now: Date.now(),
-  });
-  if (!receipt.ok) return controlError(receipt.error.code, 409);
-  // The shop's screens and the other pages show the mark now.
-  await signalShopScreens(env, authorized.organisationId, "sold_out");
-  return controlJson(responseBody);
 }

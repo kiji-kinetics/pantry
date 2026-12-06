@@ -47,6 +47,9 @@ import { CanvasPresenceBar, followTarget, useAgentChanges, type CanvasAgentReque
 import { CanvasMeasures, CanvasRulers, type MeasuredBox, type RulerRange } from "./canvas-rulers";
 import { ScaledBoard, type BoardContent, type BoardFactsView, type BoardSize } from "./board-view";
 import { BoardViewport } from "./board-viewport";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { MENU_BOARD_MESSAGES, type MenuBoardMessages } from "./menu-board-messages";
 import {
   HANDLES,
   align,
@@ -74,44 +77,126 @@ import "./canvas-editor.css";
  * board's shared draft; screens change only when a person publishes.
  */
 
-export const ELEMENT_NAMES: Readonly<Record<MenuBoardElement["kind"], string>> = {
-  heading: "Heading",
-  section: "Menu section",
-  featured: "Product",
-  order_qr: "Order QR code",
-  pickup_codes: "Order codes",
-  text: "Text",
-  image: "Image",
-  stack: "Stack",
-};
+const MESSAGES = defineMessages({
+  en: {
+    shapes: {
+      landscape: "Landscape TV",
+      portrait: "Portrait TV",
+      tablet: "Tablet",
+    } satisfies Record<MenuBoardScreenShape, string>,
+    /** The short name of the landscape TV in the screen switch. */
+    tv: "TV",
+    canvas:
+      "Menu canvas. Drag on the menu to select an area. Arrow keys move the selection; Shift moves it further. Drag the empty area or hold Space to pan; Ctrl and the wheel zooms.",
+    canvasTools: "Canvas tools",
+    align: "Align",
+    distribute: "Distribute",
+    autoLayout: "Auto layout",
+    spaceAcross: "Space across",
+    spaceDown: "Space down",
+    stackDown: "Stack down",
+    stackAcross: "Stack across",
+    showOn: "Show on",
+    editHere: "This menu, where you edit it",
+    shownAs: (shape: string) => `As a ${shape.toLowerCase()} shows this menu`,
+    screenGuides: "Screen guides",
+    guides: "Guides",
+    showCut: (shape: string) =>
+      `Show where a ${shape.toLowerCase()} cuts this menu`,
+    previewNote: (shape: string, editShape: string) =>
+      `This is how a ${shape.toLowerCase()} shows the menu. Choose ${editShape} to edit.`,
+    hasSelected: (name: string) => `${name} has this selected`,
+    toFront: "To front",
+    forward: "Forward",
+    backward: "Backward",
+    toBack: "To back",
+    wider: "On a wider or narrower screen",
+    taller: "On a taller or shorter screen",
+    /** What an element keeps when its screen has another shape. */
+    constraints: {
+      left: "Keep the left edge",
+      right: "Keep the right edge",
+      centre: "Keep the centre",
+      top: "Keep the top edge",
+      bottom: "Keep the bottom edge",
+      middle: "Keep the middle",
+      stretch: "Stretch with the screen",
+      scale: "Scale with the screen",
+    },
+    stackDetail: (direction: string, gap: string, padding: string) =>
+      `${direction} · gap ${gap} · padding ${padding}`,
+  },
+  ja: {
+    shapes: {
+      landscape: "横向きTV",
+      portrait: "縦向きTV",
+      tablet: "タブレット",
+    },
+    tv: "TV",
+    canvas:
+      "メニューのキャンバス。メニュー上をドラッグすると範囲を選択します。矢印キーで選択した要素を動かし、Shiftキーを押すと大きく動きます。空いた場所をドラッグするか、Spaceキーを押したままドラッグすると表示を移動します。Ctrlキーとホイールで拡大・縮小します。",
+    canvasTools: "キャンバスのツール",
+    align: "整列",
+    distribute: "等間隔",
+    autoLayout: "自動レイアウト",
+    spaceAcross: "横に等間隔で配置",
+    spaceDown: "縦に等間隔で配置",
+    stackDown: "縦にスタック",
+    stackAcross: "横にスタック",
+    showOn: "表示先",
+    editHere: "編集用のこのメニュー",
+    shownAs: (shape) => `${shape}での表示`,
+    screenGuides: "画面のガイド",
+    guides: "ガイド",
+    showCut: (shape) => `${shape}で切れる位置を表示`,
+    previewNote: (shape, editShape) =>
+      `${shape}ではメニューがこのように表示されます。編集するには「${editShape}」を選んでください。`,
+    hasSelected: (name) => `${name}が選択中`,
+    toFront: "最前面へ",
+    forward: "前面へ",
+    backward: "背面へ",
+    toBack: "最背面へ",
+    wider: "画面の幅が変わるとき",
+    taller: "画面の高さが変わるとき",
+    constraints: {
+      left: "左端を保つ",
+      right: "右端を保つ",
+      centre: "左右の中央を保つ",
+      top: "上端を保つ",
+      bottom: "下端を保つ",
+      middle: "上下の中央を保つ",
+      stretch: "画面に合わせて伸ばす",
+      scale: "画面に合わせて拡大・縮小",
+    },
+    stackDetail: (direction, gap, padding) =>
+      `${direction} · 間隔 ${gap} · 余白 ${padding}`,
+  },
+});
 
-const SHAPE_NAMES: Readonly<Record<MenuBoardScreenShape, string>> = {
-  landscape: "Landscape TV",
-  portrait: "Portrait TV",
-  tablet: "Tablet",
-};
+type Messages = (typeof MESSAGES)["en"];
 
-/** The short names of the screen switch in the toolbar. */
-const SHAPE_SWITCH_NAMES: Readonly<Record<MenuBoardScreenShape, string>> = {
-  landscape: "TV",
-  portrait: "Portrait TV",
-  tablet: "Tablet",
-};
+/** The screen shapes, in the order of the screen switch and the guides. */
+const SHAPES: readonly MenuBoardScreenShape[] = ["landscape", "portrait", "tablet"];
 
-const HORIZONTAL_CONSTRAINTS: readonly Readonly<{ value: MenuBoardHorizontalConstraint; label: string }>[] = [
-  { value: "left", label: "Keep the left edge" },
-  { value: "right", label: "Keep the right edge" },
-  { value: "center", label: "Keep the centre" },
-  { value: "stretch", label: "Stretch with the screen" },
-  { value: "scale", label: "Scale with the screen" },
+/** The name of a shape in the screen switch: the landscape TV is the TV. */
+function switchName(messages: Messages, shape: MenuBoardScreenShape): string {
+  return shape === "landscape" ? messages.tv : messages.shapes[shape];
+}
+
+const HORIZONTAL_CONSTRAINTS: readonly Readonly<{ value: MenuBoardHorizontalConstraint; name: keyof Messages["constraints"] }>[] = [
+  { value: "left", name: "left" },
+  { value: "right", name: "right" },
+  { value: "center", name: "centre" },
+  { value: "stretch", name: "stretch" },
+  { value: "scale", name: "scale" },
 ];
 
-const VERTICAL_CONSTRAINTS: readonly Readonly<{ value: MenuBoardVerticalConstraint; label: string }>[] = [
-  { value: "top", label: "Keep the top edge" },
-  { value: "bottom", label: "Keep the bottom edge" },
-  { value: "center", label: "Keep the middle" },
-  { value: "stretch", label: "Stretch with the screen" },
-  { value: "scale", label: "Scale with the screen" },
+const VERTICAL_CONSTRAINTS: readonly Readonly<{ value: MenuBoardVerticalConstraint; name: keyof Messages["constraints"] }>[] = [
+  { value: "top", name: "top" },
+  { value: "bottom", name: "bottom" },
+  { value: "center", name: "middle" },
+  { value: "stretch", name: "stretch" },
+  { value: "scale", name: "scale" },
 ];
 
 const NUDGE = 1;
@@ -172,6 +257,9 @@ export function CanvasEditor(props: Readonly<{
   /** A product dropped on the canvas (the Products panel). */
   drop?: React.ComponentProps<typeof BoardViewport>["drop"];
 }>): React.ReactNode {
+  const language = useLanguage();
+  const messages = MESSAGES[language];
+  const shared = MENU_BOARD_MESSAGES[language];
   const [drag, setDrag] = React.useState<Drag | null>(null);
   const [marquee, setMarquee] = React.useState<Marquee | null>(null);
   const [previewShape, setPreviewShape] = React.useState<MenuBoardScreenShape | null>(null);
@@ -205,7 +293,7 @@ export function CanvasEditor(props: Readonly<{
     props.client.current?.placeElements(placementsFor(elements, next));
   };
   const selectedRects = new Map([...rects].filter(([id]) => selected.has(id)));
-  const agentMarks = canvasAgentMarks(props.agents, elements, rects, ELEMENT_NAMES);
+  const agentMarks = canvasAgentMarks(props.agents, elements, rects, language);
   useAgentMotion(root, agentMarks, rects, local);
   // Slice 5 of phase 7: each actor's selection on the rulers, and the size
   // and spacing of each box that moves now.
@@ -476,19 +564,19 @@ export function CanvasEditor(props: Readonly<{
   const tools = props.editable && props.designTools && props.toolsHost !== null ? createPortal(<span
     className="menu-canvas-toolbar"
     role="group"
-    aria-label="Canvas tools"
+    aria-label={messages.canvasTools}
   >
-    <span className="menu-canvas-toolbar-group" role="group" aria-label="Align">
+    <span className="menu-canvas-toolbar-group" role="group" aria-label={messages.align}>
       {(["left", "center", "right", "top", "middle", "bottom"] as const).map((alignment) =>
-        tool(ALIGN_NAMES[alignment], ALIGN_ICONS[alignment], multiple < 2, () => place(align(selectedRects, alignment))))}
+        tool(shared.align[alignment], ALIGN_ICONS[alignment], multiple < 2, () => place(align(selectedRects, alignment))))}
     </span>
-    <span className="menu-canvas-toolbar-group" role="group" aria-label="Distribute">
-      {tool("Space across", AlignHorizontalSpaceAround, multiple < 3, () => place(distribute(selectedRects, "x")))}
-      {tool("Space down", AlignVerticalSpaceAround, multiple < 3, () => place(distribute(selectedRects, "y")))}
+    <span className="menu-canvas-toolbar-group" role="group" aria-label={messages.distribute}>
+      {tool(messages.spaceAcross, AlignHorizontalSpaceAround, multiple < 3, () => place(distribute(selectedRects, "x")))}
+      {tool(messages.spaceDown, AlignVerticalSpaceAround, multiple < 3, () => place(distribute(selectedRects, "y")))}
     </span>
-    <span className="menu-canvas-toolbar-group" role="group" aria-label="Auto layout">
-      {tool("Stack down", Rows3, !canStack, () => stack("vertical"))}
-      {tool("Stack across", Columns3, !canStack, () => stack("horizontal"))}
+    <span className="menu-canvas-toolbar-group" role="group" aria-label={messages.autoLayout}>
+      {tool(messages.stackDown, Rows3, !canStack, () => stack("vertical"))}
+      {tool(messages.stackAcross, Columns3, !canStack, () => stack("horizontal"))}
     </span>
   </span>, props.toolsHost) : null;
   const layers = props.layersHost === null ? null : createPortal(<LayersPanel
@@ -511,16 +599,16 @@ export function CanvasEditor(props: Readonly<{
   const shapeSwitch = props.shapeHost === null ? null : createPortal(<span
     className="menu-canvas-shape-switch"
     role="group"
-    aria-label="Show on"
+    aria-label={messages.showOn}
   >
     {[layout.shape, ...otherShapes(layout.shape)].map((shape) => <button
       key={shape}
       type="button"
       aria-pressed={shownShape === shape}
-      title={shape === layout.shape ? "This menu, where you edit it" : `As a ${SHAPE_NAMES[shape].toLowerCase()} shows this menu`}
+      title={shape === layout.shape ? messages.editHere : messages.shownAs(messages.shapes[shape])}
       onClick={() => setPreviewShape(shape === layout.shape ? null : shape)}
     >
-      {SHAPE_SWITCH_NAMES[shape]}
+      {switchName(messages, shape)}
     </button>)}
   </span>, props.shapeHost);
   const shownSize = previewShape === null ? design : MENU_BOARD_SCREEN_SIZES[previewShape];
@@ -532,31 +620,31 @@ export function CanvasEditor(props: Readonly<{
     onPointerDownCapture={personInput}
     onWheelCapture={personInput}
     onKeyDownCapture={personInput}
-    aria-label="Menu canvas. Drag on the menu to select an area. Arrow keys move the selection; Shift moves it further. Drag the empty area or hold Space to pan; Ctrl and the wheel zooms."
+    aria-label={messages.canvas}
   >
     <BoardViewport
       design={shownSize}
       fitKey={`${props.fitKey}:${previewShape ?? "design"}`}
       stageChildren={previewShape === null ? (width: number) => <>
         {props.stageChildren}
-        {props.designTools ? screenGuides(layout.shape, design, width, hiddenGuides) : null}
+        {props.designTools ? screenGuides(layout.shape, design, width, hiddenGuides, messages.shapes) : null}
         {props.designTools ? <CanvasRulers width={width} design={design} ranges={rulerRanges} /> : null}
       </> : null}
       stageRef={props.stageRef}
-      label={`${props.board.title} · ${SHAPE_NAMES[previewShape ?? layout.shape]}`}
+      label={`${props.board.title} · ${messages.shapes[previewShape ?? layout.shape]}`}
       onBackgroundClick={() => props.onSelect([])}
       follow={followed}
       {...(props.drop === undefined ? {} : { drop: props.drop })}
       {...(props.designTools ? { footer: <>
-        <span className="menu-canvas-guides" role="group" aria-label="Screen guides">
-          <span className="menu-canvas-guides-label">Guides</span>
+        <span className="menu-canvas-guides" role="group" aria-label={messages.screenGuides}>
+          <span className="menu-canvas-guides-label">{messages.guides}</span>
           {otherShapes(layout.shape).map((shape) => <button
             key={shape}
             type="button"
             className="menu-board-text-button"
             aria-pressed={!hiddenGuides.has(shape) && previewShape === null}
             disabled={previewShape !== null}
-            title={`Show where a ${SHAPE_NAMES[shape].toLowerCase()} cuts this menu`}
+            title={messages.showCut(messages.shapes[shape])}
             onClick={() => setHiddenGuides((before) => {
               const next = new Set(before);
               if (next.has(shape)) next.delete(shape);
@@ -565,7 +653,7 @@ export function CanvasEditor(props: Readonly<{
             })}
           >
             <span className="menu-canvas-guide-swatch" style={{ background: GUIDE_COLORS[shape] }} aria-hidden="true" />
-            {SHAPE_NAMES[shape]}
+            {messages.shapes[shape]}
           </button>)}
         </span>
       </> } : {})}
@@ -580,7 +668,7 @@ export function CanvasEditor(props: Readonly<{
       </div>}
     </BoardViewport>
     {previewShape === null ? null : <p className="menu-board-float menu-board-preview-note" role="status">
-      This is how a {SHAPE_NAMES[previewShape].toLowerCase()} shows the menu. Choose {SHAPE_SWITCH_NAMES[layout.shape]} to edit.
+      {messages.previewNote(messages.shapes[previewShape], switchName(messages, layout.shape))}
     </p>}
     <CanvasAgentStatus marks={agentMarks} />
     {previewShape === null ? <CanvasPresenceBar
@@ -598,15 +686,6 @@ export function CanvasEditor(props: Readonly<{
   </div>;
 }
 
-const ALIGN_NAMES: Readonly<Record<Alignment, string>> = {
-  left: "Left",
-  center: "Centre",
-  right: "Right",
-  top: "Top",
-  middle: "Middle",
-  bottom: "Bottom",
-};
-
 const GUIDE_COLORS: Readonly<Record<MenuBoardScreenShape, string>> = {
   landscape: "#2e86ab",
   portrait: "#e0782f",
@@ -617,7 +696,7 @@ const GUIDE_COLORS: Readonly<Record<MenuBoardScreenShape, string>> = {
 const GUIDE_ASPECT = { min: 0.4, max: 3 } as const;
 
 function otherShapes(shape: MenuBoardScreenShape): MenuBoardScreenShape[] {
-  return (Object.keys(SHAPE_NAMES) as MenuBoardScreenShape[]).filter((other) => other !== shape);
+  return SHAPES.filter((other) => other !== shape);
 }
 
 /**
@@ -631,6 +710,7 @@ function screenGuides(
   design: BoardSize,
   width: number,
   hidden: ReadonlySet<MenuBoardScreenShape>,
+  names: Messages["shapes"],
 ): React.ReactNode {
   const scale = width / design.width;
   return otherShapes(shape).filter((other) => !hidden.has(other)).map((other) => {
@@ -645,7 +725,7 @@ function screenGuides(
       style={{ left: (width - band) / 2, width: band, height: design.height * scale, "--guide": GUIDE_COLORS[other] } as React.CSSProperties}
       aria-hidden="true"
     >
-      <span>{SHAPE_NAMES[other]} {ratio}</span>
+      <span>{names[other]} {ratio}</span>
     </div>;
   });
 }
@@ -672,6 +752,8 @@ function LayersPanel(props: Readonly<{
   onSelect: (elementId: string, extend: boolean) => void;
   onRestack: (direction: "front" | "back" | "forward" | "backward") => void;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
   const layers = [...props.elements]
     .filter((element) => element.placement.frameId === "canvas")
     .sort((first, second) => second.placement.order - first.placement.order || second.id.localeCompare(first.id))
@@ -683,7 +765,7 @@ function LayersPanel(props: Readonly<{
         .sort((first, second) => first.placement.order - second.placement.order || first.id.localeCompare(second.id)),
     ]);
   // The Layers tab above names the list; the front element is at the top.
-  return <aside className="menu-canvas-layers" aria-label="Layers">
+  return <aside className="menu-canvas-layers" aria-label={shared.layers}>
     <ol>
       {layers.map((element) => {
         const editors = props.participants.filter((participant) =>
@@ -694,12 +776,12 @@ function LayersPanel(props: Readonly<{
             aria-pressed={props.selected.has(element.id)}
             onClick={(event) => props.onSelect(element.id, event.shiftKey || event.metaKey || event.ctrlKey)}
           >
-            <span className="menu-canvas-layer-name">{ELEMENT_NAMES[element.kind]}</span>
-            <span className="menu-canvas-layer-detail">{layerDetail(element, props.content, props.designTools)}</span>
+            <span className="menu-canvas-layer-name">{shared.elementNames[element.kind]}</span>
+            <span className="menu-canvas-layer-detail">{layerDetail(element, props.content, props.designTools, messages, shared)}</span>
             {editors.map((participant) => <span
               key={participant.sessionId}
               className="menu-canvas-layer-editor"
-              title={`${participant.displayName} has this selected`}
+              title={messages.hasSelected(participant.displayName)}
               style={{ "--participant": participantColor(participant.userId) } as React.CSSProperties}
             >
               {initials(participant.displayName)}
@@ -708,7 +790,7 @@ function LayersPanel(props: Readonly<{
               key={mark.key}
               className="menu-canvas-layer-agent"
               data-agent-color={mark.color}
-              title={`${mark.name}, an AI agent, is ${mark.label}`}
+              title={shared.agentActs(mark.name, mark.label)}
             >
               AI · {mark.name}
             </span>)}
@@ -717,10 +799,10 @@ function LayersPanel(props: Readonly<{
       })}
     </ol>
     {props.designTools ? <div className="menu-canvas-layer-actions">
-      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("front")}>To front</button>
-      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("forward")}>Forward</button>
-      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("backward")}>Backward</button>
-      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("back")}>To back</button>
+      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("front")}>{messages.toFront}</button>
+      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("forward")}>{messages.forward}</button>
+      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("backward")}>{messages.backward}</button>
+      <button type="button" className="secondary" disabled={!props.editable || props.selected.size === 0} onClick={() => props.onRestack("back")}>{messages.toBack}</button>
     </div> : null}
   </aside>;
 }
@@ -732,6 +814,10 @@ export function CanvasPlacementFields(props: Readonly<{
   editable: boolean;
   client: React.RefObject<MenuBoardClient | null>;
 }>): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(MENU_BOARD_MESSAGES);
+  const horizontal = HORIZONTAL_CONSTRAINTS.map((choice) => ({ value: choice.value, label: messages.constraints[choice.name] }));
+  const vertical = VERTICAL_CONSTRAINTS.map((choice) => ({ value: choice.value, label: messages.constraints[choice.name] }));
   const { placement } = props;
   const set = (next: Partial<MenuBoardCanvasPlacement>): void => {
     props.client.current?.moveElement(props.element.id, { ...placement, ...next });
@@ -753,13 +839,13 @@ export function CanvasPlacementFields(props: Readonly<{
     <div className="menu-canvas-fields-grid">
       {number("x", "X")}
       {number("y", "Y")}
-      {number("width", "Width")}
-      {number("height", "Height")}
+      {number("width", shared.width)}
+      {number("height", shared.height)}
     </div>
     <label>
-      <span>On a wider or narrower screen</span>
+      <span>{messages.wider}</span>
       <Select.Root
-        items={HORIZONTAL_CONSTRAINTS}
+        items={horizontal}
         value={placement.constraints.horizontal}
         disabled={!props.editable}
         onValueChange={(value) => {
@@ -767,13 +853,13 @@ export function CanvasPlacementFields(props: Readonly<{
         }}
       >
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{HORIZONTAL_CONSTRAINTS.map((choice) => <Select.Item key={choice.value} value={choice.value}>{choice.label}</Select.Item>)}</Select.Popup>
+        <Select.Popup>{horizontal.map((choice) => <Select.Item key={choice.value} value={choice.value}>{choice.label}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
     <label>
-      <span>On a taller or shorter screen</span>
+      <span>{messages.taller}</span>
       <Select.Root
-        items={VERTICAL_CONSTRAINTS}
+        items={vertical}
         value={placement.constraints.vertical}
         disabled={!props.editable}
         onValueChange={(value) => {
@@ -781,7 +867,7 @@ export function CanvasPlacementFields(props: Readonly<{
         }}
       >
         <Select.Trigger><Select.Value /></Select.Trigger>
-        <Select.Popup>{VERTICAL_CONSTRAINTS.map((choice) => <Select.Item key={choice.value} value={choice.value}>{choice.label}</Select.Item>)}</Select.Popup>
+        <Select.Popup>{vertical.map((choice) => <Select.Item key={choice.value} value={choice.value}>{choice.label}</Select.Item>)}</Select.Popup>
       </Select.Root>
     </label>
   </div>;
@@ -1061,7 +1147,13 @@ function handleStyle(rect: MenuBoardRect, handle: Handle, scale: number): React.
 }
 
 /** What a layer shows, in the words of the menu: its section, its product, its text. */
-function layerDetail(element: MenuBoardElement, content: BoardContent, designTools: boolean): string {
+function layerDetail(
+  element: MenuBoardElement,
+  content: BoardContent,
+  designTools: boolean,
+  messages: Messages,
+  shared: MenuBoardMessages,
+): string {
   switch (element.kind) {
     case "heading":
       return element.title;
@@ -1078,14 +1170,14 @@ function layerDetail(element: MenuBoardElement, content: BoardContent, designToo
     case "section": {
       const section = content.sections.find((candidate) => candidate.sectionId === element.sectionId);
       if (section === undefined) return element.note;
-      return `${section.title} · ${section.itemIds.length === 1 ? "1 product" : `${section.itemIds.length} products`}`;
+      return `${section.title} · ${shared.productCount(section.itemIds.length)}`;
     }
     case "image":
       return element.altText;
     case "stack":
       return designTools
-        ? `${element.direction === "vertical" ? "Down" : "Across"} · gap ${element.gap} · padding ${element.padding}`
-        : element.direction === "vertical" ? "Down" : "Across";
+        ? messages.stackDetail(shared.direction[element.direction], element.gap, element.padding)
+        : shared.direction[element.direction];
     default:
       return element satisfies never;
   }

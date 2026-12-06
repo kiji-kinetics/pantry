@@ -1,10 +1,4 @@
-import {
-  hasExactKeys,
-  isNonNegativeInteger,
-  isRecord,
-  sha256Hex,
-} from "@kiji-kinetics/std";
-import { normalizeQuantity } from "../quantity.ts";
+import { isNonNegativeInteger, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type {
   AdvanceResult,
@@ -36,7 +30,25 @@ import {
   readCellRecording,
   requireDenseOperationRecording,
 } from "./cell-recording.ts";
+import {
+  isStationFixture,
+  stationSpec,
+  type StationNamespace,
+} from "./station-registry.ts";
 import { parseStationReply } from "./station-replies.ts";
+import {
+  isCellFixture,
+  parseGantryStation,
+  parseGrinderModel,
+  parseLooseTinStation,
+  parsePourOverStation,
+  parseTwoArmStation,
+  type GantryStation,
+  type GrinderModel,
+  type LooseTinStation,
+  type PourOverStation,
+  type TwoArmStation,
+} from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 
 /**
  * The execution adapter over the shared Rust controller's cell protocol. A
@@ -47,33 +59,6 @@ import { parseStationReply } from "./station-replies.ts";
 
 export type CellTransport = Readonly<{
   send(command: Readonly<Record<string, unknown>>): Promise<unknown>;
-}>;
-
-export type GrinderModel =
-  | "option-o-lagom-casa"
-  | "timemore-bricks-01s"
-  | "fellow-opus-2"
-  | "miicoffee-df64-gen2";
-
-function parseGrinderModel(raw: unknown): GrinderModel {
-  if (
-    raw === "option-o-lagom-casa" ||
-    raw === "timemore-bricks-01s" ||
-    raw === "fellow-opus-2" ||
-    raw === "miicoffee-df64-gen2"
-  )
-    return raw;
-  throw new TypeError("Unsupported grinder model");
-}
-
-/** The prepared pour-over station a human set out before the robot starts. */
-export type PourOverStation = Readonly<{
-  kettleWaterG: number;
-  kettleWaterC: 93;
-  coffeeG: 27;
-  drainage: "nominal" | "reduced";
-  fault: "none" | "lost-grip";
-  grinder?: GrinderModel;
 }>;
 
 /** A cell world's definition as the controller pinned it to its own build. */
@@ -102,6 +87,27 @@ export type NativeCell = Readonly<{
         appliance?: never;
       }>
     | Readonly<{
+        fixture: "persistent-gantry-bake/1";
+        station: GantryStation;
+        visualGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
+        fixture: "persistent-two-arm-bake/1";
+        station: TwoArmStation;
+        robotGlbSha256: Sha256Hex;
+        ovenGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
+        fixture: "persistent-loose-tin/1";
+        robot: "fairino-fr10" | "universal-robots-ur5e" | "fanuc-crx10ial";
+        station: LooseTinStation;
+        robotGlbSha256: Sha256Hex;
+        ovenGlbSha256: Sha256Hex;
+        appliance?: never;
+      }>
+    | Readonly<{
         fixture:
           | "persistent-rack/1"
           | "persistent-oven-rack/1"
@@ -112,56 +118,14 @@ export type NativeCell = Readonly<{
       }>
   );
 
-/** Whether a cell is an espresso or pour-over station, not a robot cell. */
+/** Whether a cell is a station cell, not a floor-mounted robot cell. */
 function isStation(definition: NativeCell): boolean {
-  return (
-    definition.fixture === "persistent-espresso/1" ||
-    definition.fixture === "persistent-pour-over/1"
-  );
+  return isStationFixture(definition.fixture);
 }
 
-/** The station a pour-over definition prepares, parsed exactly. */
-export function parsePourOverStation(raw: unknown): PourOverStation {
-  if (
-    !isRecord(raw) ||
-    (!hasExactKeys(raw, [
-      "kettleWaterG",
-      "kettleWaterC",
-      "coffeeG",
-      "drainage",
-      "fault",
-    ]) &&
-      !hasExactKeys(raw, [
-        "kettleWaterG",
-        "kettleWaterC",
-        "coffeeG",
-        "drainage",
-        "fault",
-        "grinder",
-      ]))
-  )
-    throw new TypeError("A pour-over station names its preparation");
-  const { kettleWaterG, kettleWaterC, coffeeG, drainage, fault } = raw;
-  if (
-    !isNonNegativeInteger(kettleWaterG) ||
-    kettleWaterG < 420 ||
-    kettleWaterG > 700 ||
-    kettleWaterC !== 93 ||
-    coffeeG !== 27 ||
-    (drainage !== "nominal" && drainage !== "reduced") ||
-    (fault !== "none" && fault !== "lost-grip")
-  )
-    throw new TypeError("Unsupported pour-over station");
-  const grinder =
-    raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
-  return {
-    kettleWaterG,
-    kettleWaterC,
-    coffeeG,
-    drainage,
-    fault,
-    ...(grinder === undefined ? {} : { grinder }),
-  };
+function stationOrThrow<Station>(station: Station | null, message: string) {
+  if (station === null) throw new TypeError(message);
+  return station;
 }
 
 function digestAt(record: Record<string, unknown>, key: string): Sha256Hex {
@@ -199,14 +163,7 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
     if (!isRecord(raw)) throw new TypeError("A cell definition is an object");
     const execution = recordAt(raw, "execution");
     const fixture = raw.fixture;
-    if (
-      fixture !== "persistent-rack/1" &&
-      fixture !== "persistent-oven-rack/1" &&
-      fixture !== "persistent-spanner-oven-rack/1" &&
-      fixture !== "persistent-pan-staging/1" &&
-      fixture !== "persistent-espresso/1" &&
-      fixture !== "persistent-pour-over/1"
-    )
+    if (!isCellFixture(fixture))
       throw new TypeError("Unsupported persistent fixture");
     const cellId = parseId("cell", raw.cellId);
     if (!cellId.ok)
@@ -226,7 +183,12 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
       if (appliance !== "linea" && appliance !== "eagle-one")
         throw new TypeError("Unsupported espresso appliance");
       const grinder =
-        raw.grinder === undefined ? undefined : parseGrinderModel(raw.grinder);
+        raw.grinder === undefined
+          ? undefined
+          : stationOrThrow(
+              parseGrinderModel(raw.grinder),
+              "Unsupported grinder model",
+            );
       if ((grinder !== undefined) !== (raw.grinderModelHash !== undefined))
         throw new TypeError("Espresso grinder requires a matching model hash");
       return ok({
@@ -246,7 +208,10 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
     if (fixture === "persistent-pour-over/1") {
       if (raw.robot !== "fairino-fr10")
         throw new TypeError("The pour-over station uses the FR10");
-      const station = parsePourOverStation(raw.station);
+      const station = stationOrThrow(
+        parsePourOverStation(raw.station),
+        "Unsupported pour-over station",
+      );
       if (
         (station.grinder !== undefined) !==
         (raw.grinderModelHash !== undefined)
@@ -261,8 +226,56 @@ export function parseNativeCell(raw: unknown): Result<NativeCell, string> {
         ...common,
       });
     }
+    if (fixture === "persistent-gantry-bake/1") {
+      if (raw.robot !== "fairino-fr10")
+        throw new TypeError("The ceiling gantry station uses the FR10");
+      return ok({
+        fixture,
+        station: stationOrThrow(
+          parseGantryStation(raw.station),
+          "Unsupported ceiling gantry station",
+        ),
+        visualGlbSha256: digestAt(raw, "visualGlbSha256"),
+        ...common,
+      });
+    }
+    if (fixture === "persistent-two-arm-bake/1") {
+      if (raw.robot !== "fairino-fr10")
+        throw new TypeError("The coupled two-arm station uses the FR10");
+      return ok({
+        fixture,
+        station: stationOrThrow(
+          parseTwoArmStation(raw.station),
+          "Unsupported coupled two-arm station",
+        ),
+        robotGlbSha256: digestAt(raw, "robotGlbSha256"),
+        ovenGlbSha256: digestAt(raw, "ovenGlbSha256"),
+        ...common,
+      });
+    }
+    if (fixture === "persistent-loose-tin/1") {
+      if (
+        raw.robot !== "fairino-fr10" &&
+        raw.robot !== "universal-robots-ur5e" &&
+        raw.robot !== "fanuc-crx10ial"
+      )
+        throw new TypeError(
+          "The loose-tin station requires FR10, UR5e or CRX-10iA/L",
+        );
+      return ok({
+        fixture,
+        robot: raw.robot,
+        station: stationOrThrow(
+          parseLooseTinStation(raw.station),
+          "Unsupported loose-tin station",
+        ),
+        robotGlbSha256: digestAt(raw, "robotGlbSha256"),
+        ovenGlbSha256: digestAt(raw, "ovenGlbSha256"),
+        ...common,
+      });
+    }
     if (raw.station !== undefined)
-      throw new TypeError("Only a pour-over cell prepares a station");
+      throw new TypeError("Only a station cell prepares a station");
     return ok({ fixture, ...common });
   } catch (error) {
     return err(error instanceof Error ? error.message : "Invalid definition");
@@ -340,11 +353,9 @@ function nativeTask(
   skill: string,
   fixture: NativeCell["fixture"],
 ): string | null {
+  const station = stationSpec(fixture);
+  if (station !== null) return skill === station.skill ? station.task : null;
   switch (skill) {
-    case "espresso-cycle":
-      return fixture === "persistent-espresso/1" ? "espresso-cycle" : null;
-    case "pour-over-brew":
-      return fixture === "persistent-pour-over/1" ? "pour-over-brew" : null;
     case "rack-transfer":
       return "table-to-rack";
     case "oven-loading":
@@ -369,56 +380,6 @@ type Outcome =
       disposition: CarrierDisposition;
       reason: string;
     }>;
-
-/** The station material a pour-over completion measures, by native name. */
-const POUR_OVER_MEASUREMENTS = [
-  ["beverageMg", "beverage"],
-  ["spentBedMg", "spent-bed"],
-  ["kettleMg", "kettle-water"],
-  ["spillMg", "spill"],
-  ["evaporatedMg", "evaporation"],
-] as const;
-
-function pourOverOutcomeAt(record: Record<string, unknown>): Outcome {
-  const outcome = recordAt(record, "outcome");
-  switch (outcome.kind) {
-    case "completed": {
-      const native = recordAt(outcome, "measurements");
-      if (!hasExactKeys(native, POUR_OVER_MEASUREMENTS.map(nativeName)))
-        throw new TypeError("A pour-over completion measures every material");
-      const measurements: Measurement[] = [];
-      for (const [name, id] of POUR_OVER_MEASUREMENTS) {
-        const amount = native[name];
-        const measurement = parseId("measurement", id);
-        if (!isNonNegativeInteger(amount) || !measurement.ok)
-          throw new TypeError("Invalid pour-over measurement");
-        const quantity = normalizeQuantity({
-          amount,
-          scale: 3,
-          unit: "gram",
-        });
-        if (!quantity.ok) throw new TypeError("Invalid pour-over quantity");
-        measurements.push({
-          measurement: measurement.value,
-          quantity: quantity.value,
-        });
-      }
-      return { kind: "completed", measurements };
-    }
-    case "failed": {
-      const disposition = DISPOSITIONS[textAt(outcome, "disposition")];
-      if (disposition === undefined)
-        throw new TypeError("Unknown kettle disposition");
-      return { kind: "failed", disposition, reason: textAt(outcome, "reason") };
-    }
-    default:
-      throw new TypeError("Unknown pour-over outcome");
-  }
-}
-
-function nativeName(entry: (typeof POUR_OVER_MEASUREMENTS)[number]): string {
-  return entry[0];
-}
 
 function outcomeAt(record: Record<string, unknown>): Outcome {
   const outcome = recordAt(record, "outcome");
@@ -714,11 +675,12 @@ export function cellAdapter(
           throw new TypeError("A segment has a sequence");
         const end = stepsAt(raw, "endStep");
         const stop = textAt(advanced.value, "stop");
+        const station = stationSpec(state.value.definition.fixture);
         const outcome =
           stop !== "terminal"
             ? null
-            : state.value.definition.fixture === "persistent-pour-over/1"
-              ? pourOverOutcomeAt(advanced.value)
+            : station !== null
+              ? station.parseOutcome(advanced.value)
               : outcomeAt(advanced.value);
         const events: NativeEvent[] = [];
         const rawEvents = raw.events;
@@ -962,8 +924,15 @@ export function cellAdapter(
     },
 
     async dispose(cell) {
-      if (!cells.delete(cell)) return;
-      await exchange({ op: "dispose", cell }, "disposed", "unresponsive");
+      if (!cells.has(cell)) return ok(null);
+      const closed = await exchange(
+        { op: "dispose", cell },
+        "disposed",
+        "unresponsive",
+      );
+      if (!closed.ok) return closed;
+      cells.delete(cell);
+      return ok(null);
     },
   };
 }
@@ -975,13 +944,6 @@ function matchesCell(id: unknown, cell: NativeCell): boolean {
 /** Fixed fixtures answer through their own command namespace. */
 function commandNamespace(
   cell: NativeCell | undefined,
-): "espresso" | "pour-over" | null {
-  switch (cell?.fixture) {
-    case "persistent-espresso/1":
-      return "espresso";
-    case "persistent-pour-over/1":
-      return "pour-over";
-    default:
-      return null;
-  }
+): StationNamespace | null {
+  return stationSpec(cell?.fixture)?.namespace ?? null;
 }

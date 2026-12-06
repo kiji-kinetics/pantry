@@ -23,6 +23,10 @@ import {
 } from "./recipe-workflow-graph";
 import { useLive, useLiveEffect } from "./shared/live";
 import { sameItems, type LiveSource } from "./shared/live-value";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { RECIPE_MESSAGES } from "./recipe-messages";
+
+type StageWords = (typeof RECIPE_MESSAGES)["en"]["stage"];
 
 /** The simulation clock of a recipe run, and the latest time a seek can reach. */
 export type RecipeClock = Readonly<{ timeS: number; reachedS: number }>;
@@ -68,6 +72,7 @@ export function RecipeSurfaceSwitch(
 ): React.ReactNode {
   const anchor = React.useRef<HTMLSpanElement>(null);
   const compact = useCompactRecipeViewport(anchor);
+  const messages = useMessages(RECIPE_MESSAGES).surface;
   const canSplit = (props.allowSplit ?? true) && !compact;
 
   React.useEffect(() => {
@@ -80,29 +85,29 @@ export function RecipeSurfaceSwitch(
     ? [
         {
           value: "factory" as const,
-          label: "Factory",
+          label: messages.factory,
           onSelect: props.select.bind(null, "factory"),
         },
         {
           value: "workflow" as const,
-          label: "Workflow",
+          label: messages.workflow,
           onSelect: props.select.bind(null, "workflow"),
         },
         {
           value: "split" as const,
-          label: "Split",
+          label: messages.split,
           onSelect: props.select.bind(null, "split"),
         },
       ]
     : [
         {
           value: "factory" as const,
-          label: "Factory",
+          label: messages.factory,
           onSelect: props.select.bind(null, "factory"),
         },
         {
           value: "workflow" as const,
-          label: "Workflow",
+          label: messages.workflow,
           onSelect: props.select.bind(null, "workflow"),
         },
       ];
@@ -110,7 +115,7 @@ export function RecipeSurfaceSwitch(
   return (
     <span ref={anchor} style={{ display: "contents" }}>
       <SegmentedControl
-        ariaLabel="Surface view"
+        ariaLabel={messages.label}
         role="group"
         value={!canSplit && props.value === "split" ? "factory" : props.value}
         options={options}
@@ -124,6 +129,7 @@ export function RecipeSplitDivider(
   props: Readonly<{ surface: RecipeSurface }>,
 ): React.ReactNode {
   const ref = React.useRef<HTMLDivElement>(null);
+  const messages = useMessages(RECIPE_MESSAGES).surface;
   const [percent, setPercent] = React.useState<number>(readSplitPercent);
   const [dragging, setDragging] = React.useState(false);
 
@@ -133,7 +139,7 @@ export function RecipeSplitDivider(
       ".persistent-production",
     );
     if (workspace === null || workspace === undefined) return;
-    workspace.style.setProperty("--recipe-split-percent", `${percent}%`);
+    workspace.style.setProperty("--recipe-split-ratio", String(percent / 100));
   }, [props.surface, percent]);
 
   if (props.surface !== "split") return null;
@@ -157,8 +163,16 @@ export function RecipeSplitDivider(
       ".persistent-production",
     );
     const bounds = workspace?.getBoundingClientRect();
-    if (bounds === undefined || bounds.width <= 0) return;
-    applyPercent(((event.clientX - bounds.left) / bounds.width) * 100, false);
+    // The canvases end where the scene ends: a Details column takes the rest.
+    const end =
+      workspace
+        ?.querySelector(":scope > .factory-main-canvas")
+        ?.getBoundingClientRect().right ?? bounds?.right;
+    if (bounds === undefined || end === undefined || end <= bounds.left) return;
+    applyPercent(
+      ((event.clientX - bounds.left) / (end - bounds.left)) * 100,
+      false,
+    );
   }
 
   function finishResize(event: React.PointerEvent<HTMLDivElement>): void {
@@ -199,7 +213,7 @@ export function RecipeSplitDivider(
       data-dragging={dragging || undefined}
       role="separator"
       tabIndex={0}
-      aria-label="Resize workflow pane"
+      aria-label={messages.resize}
       aria-orientation="vertical"
       aria-valuemin={MIN_SPLIT_PERCENT}
       aria-valuemax={MAX_SPLIT_PERCENT}
@@ -280,20 +294,25 @@ function rememberSplitPercent(value: number): void {
   }
 }
 
-/** The way back to the recipe list, at the start of the workspace header. */
+/**
+ * The way back at the start of the workspace header: to the setup or the
+ * list that opened the recipe. In the header of the Simulator it is a button
+ * with the word "Back"; in a workspace with its own header it is the arrow.
+ */
 export function RecipeBackButton(
   props: Readonly<{ close: () => void }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES);
   return (
     <button
       type="button"
       className="factory-back"
-      aria-label="Back to recipes"
-      title="Back to recipes"
+      aria-label={messages.back}
+      title={messages.back}
       onClick={props.close}
     >
       <ArrowLeft size={18} aria-hidden="true" />
-      <span>Recipes</span>
+      <span>{messages.backWord}</span>
     </button>
   );
 }
@@ -316,10 +335,11 @@ export function RunIcon(
 export function TimelineLabel(
   props: Readonly<{ open: boolean }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES);
   return (
     <>
       <ChartGantt size={14} aria-hidden="true" />
-      <span>Timeline</span>
+      <span>{messages.timeline}</span>
       {props.open ? (
         <ChevronDown size={14} aria-hidden="true" />
       ) : (
@@ -331,6 +351,7 @@ export function TimelineLabel(
 
 /** Presentation only. The stage times and the simulation clock stay with the workspace. */
 export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
+  const words = useMessages(RECIPE_MESSAGES).stage;
   // A card changes at a stage boundary, not on each playback frame.
   const cards = useLive(
     props.clock,
@@ -340,14 +361,17 @@ export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
   const stages = props.stages.map((stage, index) =>
     stageView(props, stage, index, cards[index] ?? ""),
   );
+  const endS = props.stages.at(-1)?.endS ?? 0;
   return (
-    <section className="recipe-workflow" aria-label="Recipe workflow">
-      <h3>Workflow</h3>
-      <p>Select a stage that has run to move the simulation to its start.</p>
-      <ol>{stages.map(stageCard.bind(null, props))}</ol>
+    <section className="recipe-workflow" aria-label={words.list}>
+      <div className="recipe-workflow-heading">
+        <h3>{words.heading}</h3>
+        <span>{words.summary(props.stages.length, formatSeconds(endS))}</span>
+      </div>
+      <ol>{stages.map(stageCard.bind(null, props, words))}</ol>
       <RecipeWorkflowGraph
         source={props.graph}
-        stages={stages.map(graphStage.bind(null, props))}
+        stages={stages.map(graphStage.bind(null, props, words))}
         seek={props.seek}
         planned={props.planned}
       />
@@ -359,18 +383,19 @@ export function RecipeWorkflow(props: WorkflowProps): React.ReactNode {
 export function RecipeAnimationNotice(
   props: Readonly<{ plan: AnimationPlan; clock: LiveSource<RecipeClock> }>,
 ): React.ReactNode {
+  const words = useMessages(RECIPE_MESSAGES).stage;
   const hold = useLive(props.clock, (clock) =>
     props.plan.kind === "mismatch" ? null : holdAt(props.plan, clock.timeS),
   );
   if (props.plan.kind === "mismatch")
     return (
       <p className="recipe-animation-notice" role="status">
-        This animation shows the original recipe.
+        {words.original}
       </p>
     );
   return hold === null ? null : (
     <p className="recipe-animation-notice" role="status">
-      Added step, no animation: {hold}
+      {words.added(hold)}
     </p>
   );
 }
@@ -378,7 +403,6 @@ export function RecipeAnimationNotice(
 type StageView = Readonly<{
   stage: Stage;
   index: number;
-  last: boolean;
   state: StageState;
   reached: boolean;
 }>;
@@ -408,59 +432,64 @@ function stageView(
   return {
     stage,
     index,
-    last: index === props.stages.length - 1,
     state: state as StageState,
     reached: reached === "true",
   };
 }
 
-function graphStage(props: WorkflowProps, view: StageView): RecipeGraphStage {
+function graphStage(
+  props: WorkflowProps,
+  words: StageWords,
+  view: StageView,
+): RecipeGraphStage {
   return {
     id: view.stage.id,
     state: view.state,
-    stateLabel: stateLabel(view.state, props.running),
+    stateLabel: stateLabel(words, view.state, props.running),
     startS: view.stage.startS,
     endS: view.stage.endS,
     reached: view.reached,
   };
 }
 
-function stageCard(props: WorkflowProps, view: StageView): React.ReactNode {
-  const { stage, index, last, state } = view;
+/** One row of the stage list. A press goes to the start of a stage that has run. */
+function stageCard(
+  props: WorkflowProps,
+  words: StageWords,
+  view: StageView,
+): React.ReactNode {
+  const { stage, index, state } = view;
   return (
     <li key={stage.id} data-stage={stage.id} data-state={state}>
       <button
         type="button"
         aria-current={state === "current" ? "step" : undefined}
         disabled={!view.reached}
+        title={view.reached ? words.goTo : undefined}
         onClick={props.seek.bind(null, stage.startS)}
       >
-        <span className="recipe-workflow-meta">
-          <span>
-            Stage {index + 1} · {stage.startS.toFixed(0)}–
-            {stage.endS.toFixed(0)} s
-          </span>
-          <span className="recipe-workflow-state">
-            {stateIcon(state)}
-            {stateLabel(state, props.running)}
+        <span className="recipe-workflow-mark" aria-hidden="true">
+          {stateIcon(state)}
+        </span>
+        <span className="recipe-workflow-text">
+          <strong>{stage.label.replace(/^\d+ · /u, "")}</strong>
+          <span className="recipe-workflow-meta">
+            <span>
+              {words.meta(
+                index + 1,
+                stage.startS.toFixed(0),
+                stage.endS.toFixed(0),
+              )}
+            </span>
           </span>
         </span>
-        <strong>{stage.label.replace(/^\d+ · /u, "")}</strong>
+        <span className="recipe-workflow-state">
+          {stateLabel(words, state, props.running)}
+        </span>
         {state === "current" && (
           <StageProgress clock={props.clock} stage={stage} />
         )}
       </button>
-      {!last && (
-        <svg
-          className="recipe-workflow-arrow"
-          width="16"
-          height="28"
-          viewBox="0 0 16 28"
-          aria-hidden="true"
-        >
-          <path d="M 8 1 L 8 27" />
-        </svg>
-      )}
     </li>
   );
 }
@@ -470,13 +499,14 @@ function StageProgress(
   props: Readonly<{ clock: LiveSource<RecipeClock>; stage: Stage }>,
 ): React.ReactNode {
   const bar = React.useRef<HTMLProgressElement>(null);
+  const words = useMessages(RECIPE_MESSAGES).stage;
   useLiveEffect(props.clock, (clock) => {
     const { startS, endS } = props.stage;
     if (bar.current !== null)
       bar.current.value =
         (Math.min(clock.timeS, endS) - startS) / (endS - startS);
   });
-  return <progress ref={bar} aria-label="Stage progress" max={1} />;
+  return <progress ref={bar} aria-label={words.progress} max={1} />;
 }
 
 /** The last stage stays current until the simulation reports its outcome. */
@@ -494,28 +524,102 @@ function stageState(
   return props.prepared ? "not-started" : "current";
 }
 
-function stateLabel(state: StageState, running: boolean): string {
+function stateLabel(
+  words: StageWords,
+  state: StageState,
+  running: boolean,
+): string {
   switch (state) {
     case "not-started":
-      return "Not started";
+      return words.notStarted;
     case "current":
-      return running ? "Running" : "Current";
+      return running ? words.running : words.current;
     case "done":
-      return "Done";
+      return words.done;
     case "failed":
-      return "Failed";
+      return words.failed;
     case "not-reached":
-      return "Not reached";
+      return words.notReached;
   }
 }
 
 function stateIcon(state: StageState): React.ReactNode {
   switch (state) {
     case "done":
-      return <Check size={14} aria-hidden="true" />;
+      return <Check size={12} strokeWidth={3} aria-hidden="true" />;
     case "failed":
       return <CircleAlert size={14} aria-hidden="true" />;
     default:
       return null;
   }
+}
+
+/** A stage label is "2 · Name"; a label with no number takes its position. */
+export function stageName(
+  label: string,
+  index: number,
+): Readonly<{ number: string; name: string }> {
+  const match = /^(\d+) · (.+)$/u.exec(label);
+  return match === null
+    ? { number: String(index + 1), name: label }
+    : { number: match[1] ?? String(index + 1), name: match[2] ?? label };
+}
+
+/** Whole seconds with no decimals; other times keep one. */
+export function formatSeconds(valueS: number): string {
+  return Number.isInteger(valueS) ? String(valueS) : valueS.toFixed(1);
+}
+
+type StageNowProps = Readonly<{
+  stages: readonly Stage[];
+  clock: LiveSource<RecipeClock>;
+  /** The run has not started, or a seek returned it to its prepared state. */
+  prepared: boolean;
+  outcome: "completed" | "failed" | null;
+  /** One line for the scene; without it, a heading for the Details panel. */
+  line?: boolean;
+}>;
+
+/**
+ * The stage at the clock, in words: where the run is, and the name of the
+ * stage. It changes at a stage boundary, not on each playback frame.
+ */
+export function RecipeStageNow(props: StageNowProps): React.ReactNode {
+  const { stages } = props;
+  const words = useMessages(RECIPE_MESSAGES).stage;
+  const index = useLive(props.clock, (clock) =>
+    stages.reduce(
+      (current, stage, position) =>
+        clock.timeS >= stage.startS ? position : current,
+      0,
+    ),
+  );
+  const stage = stages[index];
+  if (stage === undefined) return null;
+  const { name } = stageName(stage.label, index);
+  const endS = stages.at(-1)?.endS ?? 0;
+  const [state, where, what] =
+    props.outcome === "completed"
+      ? ["done", words.completed, words.allDone(stages.length)]
+      : props.outcome === "failed"
+        ? ["failed", words.failedIn(index + 1, stages.length), name]
+        : props.prepared
+          ? [
+              "ready",
+              words.ready,
+              words.summary(stages.length, formatSeconds(endS)),
+            ]
+          : ["current", words.of(index + 1, stages.length), name];
+  return props.line === true ? (
+    <>
+      <span className="factory-stage-dot" data-state={state} />
+      <span>{where}</span>
+      <strong>{what}</strong>
+    </>
+  ) : (
+    <div className="factory-stage-now" data-state={state}>
+      <span>{where}</span>
+      <h3>{what}</h3>
+    </div>
+  );
 }

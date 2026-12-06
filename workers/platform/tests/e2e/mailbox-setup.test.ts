@@ -438,6 +438,7 @@ async function press(
     { kind: "automatic" },
     input.turnOn,
     input.accepted,
+    "en",
   ).then(
     () => true,
     () => false,

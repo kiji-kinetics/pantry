@@ -6,12 +6,88 @@ import type {
 import { assertNever } from "@kiji-kinetics/std";
 import type React from "react";
 import {
+  logisticsText,
   seconds,
   taskTime,
   SelectedOvenTask,
   type TaskSelection,
 } from "./oven-logistics";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_MESSAGES } from "./recipe-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    label: "Persistent task views",
+    workflowNote:
+      "Arrows show prerequisites. Each card shows the task’s current state. Select a task in either view to inspect it.",
+    timeline: "Task timeline",
+    timelineNote:
+      "Bars end at accepted boundaries or the committed time. Waiting bars show the current wait.",
+    scale: (horizon: string, time: string) =>
+      `Scale: 0–${horizon} seconds. Committed time: ${time} seconds.`,
+    notArrived: (task: string) => `${task} (has not arrived)`,
+    selectedPrerequisites: "Selected task prerequisites",
+    prerequisites: "Prerequisites",
+    noDependencies:
+      "This retained execution build does not expose task dependencies.",
+    graph: "Task dependency graph",
+    card: (task: string, state: string, risk: string | null, list: string) =>
+      `${task}: ${state}${risk !== null ? `, at risk (${risk})` : ""}. Prerequisites: ${list || "none"}.`,
+    cardTitle: (
+      task: string,
+      time: string,
+      risk: Readonly<{ appliance: string; reason: string }> | null,
+      list: string,
+    ) =>
+      `${task}\n${time}${risk !== null ? `\nAt risk (${risk.appliance}): ${risk.reason}` : ""}\nPrerequisites: ${list || "none"}`,
+    changeover: "Changeover",
+    trackTitle: (task: string, reason: string) =>
+      `${task} — At risk: ${reason}`,
+    phase: {
+      waiting: "waiting",
+      execution: "execution",
+      unresolved: "unresolved",
+      cancelled: "cancelled",
+    } satisfies Record<Span["phase"], string>,
+    span: (
+      task: string,
+      phase: string,
+      start: string,
+      end: string,
+      time: string,
+    ) => `${task}: ${phase} ${start}–${end} seconds. ${time}.`,
+  },
+  ja: {
+    label: "製造の作業ビュー",
+    workflowNote:
+      "矢印は前提の作業を表します。各カードは作業の現在の状態を表します。確認するには、どちらかの表示で作業を選んでください。",
+    timeline: "作業のタイムライン",
+    timelineNote:
+      "バーは、確定した区切りか確定時刻で終わります。待ちのバーは、現在の待ちを表します。",
+    scale: (horizon, time) => `目盛り: 0–${horizon} 秒。確定時刻: ${time} 秒。`,
+    notArrived: (task) => `${task} (未到着)`,
+    selectedPrerequisites: "選んだ作業の前提",
+    prerequisites: "前提の作業",
+    noDependencies: "この保持された実行ビルドは、作業の依存関係を出しません。",
+    graph: "作業の依存関係の図",
+    card: (task, state, risk, list) =>
+      `${task}: ${state}${risk !== null ? `、リスクあり (${risk})` : ""}。前提の作業: ${list || "なし"}。`,
+    cardTitle: (task, time, risk, list) =>
+      `${task}\n${time}${risk !== null ? `\nリスクあり (${risk.appliance}): ${risk.reason}` : ""}\n前提の作業: ${list || "なし"}`,
+    changeover: "段取り替え",
+    trackTitle: (task, reason) => `${task} — リスクあり: ${reason}`,
+    phase: {
+      waiting: "待ち",
+      execution: "実行",
+      unresolved: "未解決",
+      cancelled: "取り消し",
+    },
+    span: (task, phase, start, end, time) =>
+      `${task}: ${phase} ${start}–${end} 秒。${time}。`,
+  },
+});
 
 type Props = TaskSelection &
   Readonly<{
@@ -52,33 +128,26 @@ export function OvenTaskViews(props: Props): React.ReactNode {
   const selected = props.view.tasks.find(
     selectedTask.bind(null, props.selected),
   );
+  const language = portalLanguage();
+  const text = MESSAGES[language];
   return (
-    <section aria-label="Persistent task views" data-time={props.time}>
+    <section aria-label={text.label} data-time={props.time}>
       {props.mode === "workflow" && (
         <>
-          <h3>Workflow</h3>
-          <p>
-            Arrows show prerequisites. Each card shows the task’s current state.
-            Select a task in either view to inspect it.
-          </p>
+          <h3>{RECIPE_MESSAGES[language].surface.workflow}</h3>
+          <p>{text.workflowNote}</p>
           {taskGraph(available)}
         </>
       )}
       {props.mode === "timeline" && (
         <>
-          <h3>Task timeline</h3>
-          <p>
-            Bars end at accepted boundaries or the committed time. Waiting bars
-            show the current wait.
-          </p>
-          <p>
-            Scale: 0–{seconds(props.horizon)} seconds. Committed time:{" "}
-            {seconds(props.time)} seconds.
-          </p>
+          <h3>{text.timeline}</h3>
+          <p>{text.timelineNote}</p>
+          <p>{text.scale(seconds(props.horizon), seconds(props.time))}</p>
           <div
             className="oven-task-timeline oven-logistics-scroll"
             tabIndex={0}
-            aria-label="Task timeline"
+            aria-label={text.timeline}
           >
             {props.view.tasks.map(timelineRow.bind(null, available))}
           </div>
@@ -115,15 +184,20 @@ function selectedPrerequisites(
             {dependency.prerequisite}
           </button>
         ) : (
-          `${dependency.prerequisite} (has not arrived)`
+          MESSAGES[portalLanguage()].notArrived(dependency.prerequisite)
         )}
       </li>,
     );
   }
+  const text = MESSAGES[portalLanguage()];
   return (
-    <div aria-label="Selected task prerequisites">
-      <h4>Prerequisites</h4>
-      {prerequisites.length === 0 ? <p>None</p> : <ul>{prerequisites}</ul>}
+    <div aria-label={text.selectedPrerequisites}>
+      <h4>{text.prerequisites}</h4>
+      {prerequisites.length === 0 ? (
+        <p>{logisticsText().none}</p>
+      ) : (
+        <ul>{prerequisites}</ul>
+      )}
     </div>
   );
 }
@@ -166,10 +240,8 @@ function graphNodes(
 }
 
 function taskGraph(props: AvailableProps): React.ReactNode {
-  if (props.view.dependencies === null)
-    return (
-      <p>This retained execution build does not expose task dependencies.</p>
-    );
+  const text = MESSAGES[portalLanguage()];
+  if (props.view.dependencies === null) return <p>{text.noDependencies}</p>;
   const nodes = graphNodes(props.view.tasks, props.view.dependencies);
   const indexed = new Map<string, GraphNode>();
   let width = COLUMN;
@@ -183,7 +255,7 @@ function taskGraph(props: AvailableProps): React.ReactNode {
     <div
       className="oven-task-graph oven-logistics-scroll"
       tabIndex={0}
-      aria-label="Task dependency graph"
+      aria-label={text.graph}
     >
       <div className="oven-task-graph-content" style={{ width, height }}>
         <svg width={width} height={height} aria-hidden="true">
@@ -233,6 +305,9 @@ function graphCard(props: AvailableProps, node: GraphNode): React.ReactNode {
   for (const dependency of props.view.dependencies ?? [])
     if (dependency.task === task.id)
       prerequisites.push(dependency.prerequisite);
+  const text = MESSAGES[portalLanguage()];
+  const words = logisticsText();
+  const list = prerequisites.join(", ");
   return (
     <button
       key={task.id}
@@ -241,8 +316,13 @@ function graphCard(props: AvailableProps, node: GraphNode): React.ReactNode {
       data-kind={task.kind}
       data-at-risk={risk !== undefined ? "true" : undefined}
       aria-pressed={props.selected === task.id}
-      aria-label={`${task.id}: ${task.kind}${risk !== undefined ? `, at risk (${risk.reason})` : ""}. Prerequisites: ${prerequisites.join(", ") || "none"}.`}
-      title={`${task.id}\n${taskTime(task)}${risk !== undefined ? `\nAt risk (${risk.appliance}): ${risk.reason}` : ""}\nPrerequisites: ${prerequisites.join(", ") || "none"}`}
+      aria-label={text.card(
+        task.id,
+        words.taskState[task.kind],
+        risk?.reason ?? null,
+        list,
+      )}
+      title={text.cardTitle(task.id, taskTime(task), risk ?? null, list)}
       onClick={props.select.bind(null, task.id)}
       style={{
         left: node.rank * COLUMN,
@@ -257,15 +337,15 @@ function graphCard(props: AvailableProps, node: GraphNode): React.ReactNode {
           : task.subject.resource}
       </span>
       <strong>
-        {task.subject.kind === "workflow" ? task.subject.key : "Changeover"}
+        {task.subject.kind === "workflow" ? task.subject.key : text.changeover}
       </strong>
       <span>
-        {task.kind}
+        {words.taskState[task.kind]}
         {risk !== undefined && (
           <>
             {" "}
             <span className="appliance-risk-badge" data-risk="at-risk">
-              At risk
+              {words.atRisk}
             </span>
           </>
         )}
@@ -275,7 +355,7 @@ function graphCard(props: AvailableProps, node: GraphNode): React.ReactNode {
 }
 
 export type Span = Readonly<{
-  phase: "waiting" | "reserved" | "execution" | "unresolved" | "cancelled";
+  phase: "waiting" | "execution" | "unresolved" | "cancelled";
   start: number;
   end: number;
 }>;
@@ -285,8 +365,6 @@ export function taskSpans(task: TaskView, time: number): readonly Span[] {
   switch (task.kind) {
     case "waiting":
       return [{ phase: "waiting", start: task.since, end: time }];
-    case "reserved":
-      return [{ phase: "reserved", start: task.reservedAt, end: time }];
     case "skipped":
       return [];
     case "executing":
@@ -318,6 +396,7 @@ export function taskSpans(task: TaskView, time: number): readonly Span[] {
 
 function timelineRow(props: AvailableProps, task: TaskView): React.ReactNode {
   const risk = props.atRisk?.get(task.id);
+  const text = MESSAGES[portalLanguage()];
   return (
     <div
       key={task.id}
@@ -329,7 +408,7 @@ function timelineRow(props: AvailableProps, task: TaskView): React.ReactNode {
       <button
         aria-pressed={props.selected === task.id}
         title={
-          risk !== undefined ? `${task.id} — At risk: ${risk.reason}` : task.id
+          risk !== undefined ? text.trackTitle(task.id, risk.reason) : task.id
         }
         onClick={props.select.bind(null, task.id)}
       >
@@ -338,7 +417,7 @@ function timelineRow(props: AvailableProps, task: TaskView): React.ReactNode {
           <>
             {" "}
             <span className="appliance-risk-badge" data-risk="at-risk">
-              At risk
+              {logisticsText().atRisk}
             </span>
           </>
         )}
@@ -359,7 +438,14 @@ function timelineSpan(
   task: TaskView,
   span: Span,
 ): React.ReactNode {
-  const label = `${task.id}: ${span.phase} ${seconds(span.start)}–${seconds(span.end)} seconds. ${taskTime(task)}.`;
+  const text = MESSAGES[portalLanguage()];
+  const label = text.span(
+    task.id,
+    text.phase[span.phase],
+    seconds(span.start),
+    seconds(span.end),
+    taskTime(task),
+  );
   return (
     <button
       key={span.phase}
@@ -376,7 +462,7 @@ function timelineSpan(
         width: `${((span.end - span.start) / props.horizon) * 100}%`,
       }}
     >
-      {span.phase}
+      {text.phase[span.phase]}
     </button>
   );
 }

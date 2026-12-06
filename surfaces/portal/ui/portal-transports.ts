@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/control/portal/control-client";
 import type { BrainTransport } from "@kiji-kinetics/area-brain-contract/ui/features/brain/api";
 import { readMailboxSetup } from "@kiji-kinetics/area-inbox/ui/features/mail-setup/run";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { OrganisationActions } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import type {
@@ -80,6 +81,7 @@ function readMailboxSetupTransport(
     MAILBOX_SETUP_TRANSPORT,
     { organisationId, integrationAccountId },
     { kind: "automatic" },
+    portalLanguage(),
   );
 }
 

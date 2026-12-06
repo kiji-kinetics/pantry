@@ -7,8 +7,26 @@ import {
 } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 import { providerClient } from "./pi-sdk-effect-support";
 
-/** The café menu of a demo shop, published so that a buyer can order from it. */
-export async function publishCafeMenu(merchantId: string): Promise<void> {
+type CafeMenuValidity = Extract<
+  ReturnType<typeof planCafeMenu>,
+  { kind: "ready" }
+>["menu"]["validity"];
+
+/**
+ * The café menu of a demo shop, published so that a buyer can order from it.
+ * `validity` gives the menu serving hours; without it the menu serves all day.
+ */
+/** The two items of the journeys' café menu, by product title. */
+const CAFE_MENU_ITEMS = [
+  { id: "item_taro", title: "Taro Milk Tea" },
+  { id: "item_cookie", title: "Taro Cookie" },
+] as const;
+
+export async function publishCafeMenu(
+  merchantId: string,
+  validity?: CafeMenuValidity,
+  items: readonly Readonly<{ id: string; title: string }>[] = CAFE_MENU_ITEMS,
+): Promise<void> {
   const client = providerClient();
   const storefront = await client.readStorefront(
     merchantId,
@@ -39,10 +57,7 @@ export async function publishCafeMenu(merchantId: string): Promise<void> {
     {
       title: "Café menu",
       sections: [{ id: "section_main", title: "Main", order: 0 }],
-      items: [
-        item("item_taro", "Taro Milk Tea", 0),
-        item("item_cookie", "Taro Cookie", 1),
-      ],
+      items: items.map((entry, order) => item(entry.id, entry.title, order)),
     } as Parameters<typeof planCafeMenu>[0],
     stock.value,
     {
@@ -55,7 +70,7 @@ export async function publishCafeMenu(merchantId: string): Promise<void> {
     merchantId: merchantId,
     expectedMerchantRevision: stock.value.commerce.merchantRevision,
     idempotencyKey: `journey_menu_${crypto.randomUUID()}`,
-    menu: plan.menu,
+    menu: validity === undefined ? plan.menu : { ...plan.menu, validity },
   });
   if (!published.ok || published.value.outcome === "rejected")
     throw new Error(`Menu refused: ${JSON.stringify(published)}`);

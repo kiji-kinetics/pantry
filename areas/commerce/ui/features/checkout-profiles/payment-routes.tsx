@@ -8,14 +8,20 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 import {
   PAYMENT_METHODS,
-  PAYMENT_METHOD_LABELS,
-  checkoutPaymentBindingLabel,
   checkoutPaymentRouteProblems,
   checkoutPaymentRoutes,
   sortedPaymentRoutes,
   type CheckoutPaymentBinding,
   type CheckoutPaymentRouteProblem,
 } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { paymentMethodName } from "../payment-accounts/method-names";
+import {
+  CHECKOUT_MESSAGES,
+  checkoutText,
+  paymentBindingName,
+  type CheckoutText,
+} from "./checkout-messages";
 
 /**
  * The payment methods of a draft (Plan 98): each method is on or off, and
@@ -27,6 +33,8 @@ export function PaymentRoutesEditor(props: {
   readonly bindings: readonly CheckoutPaymentBinding[];
   readonly onChange: (routes: readonly CheckoutPaymentMethodRoute[]) => void;
 }): React.ReactNode {
+  const all = useMessages(CHECKOUT_MESSAGES);
+  const text = all.routes;
   const routes = checkoutPaymentRoutes(
     props.configuration.paymentPolicy,
     props.bindings,
@@ -38,12 +46,7 @@ export function PaymentRoutesEditor(props: {
       routes.some((route) => route.method === method),
   );
   if (methods.length === 0)
-    return (
-      <p className="checkout-payment-routes-empty">
-        No payment account takes payments yet. Connect Stripe or KOMOJU on the
-        Integrations page.
-      </p>
-    );
+    return <p className="checkout-payment-routes-empty">{text.noAccount}</p>;
   const change = (
     method: CommercePaymentMethodV1,
     bindingId: string | null,
@@ -58,7 +61,7 @@ export function PaymentRoutesEditor(props: {
     );
   };
   return (
-    <ul className="checkout-payment-routes" aria-label="Payment methods">
+    <ul className="checkout-payment-routes" aria-label={all.paymentMethods}>
       {methods.map((method) => {
         const route = routes.find((candidate) => candidate.method === method);
         const takers = props.bindings.filter((binding) =>
@@ -66,7 +69,7 @@ export function PaymentRoutesEditor(props: {
         );
         const items = takers.map((binding) => ({
           value: binding.paymentProviderBindingId,
-          label: checkoutPaymentBindingLabel(binding),
+          label: paymentBindingName(binding),
         }));
         if (
           route !== undefined &&
@@ -102,7 +105,7 @@ export function PaymentRoutesEditor(props: {
                   )
                 }
               />
-              <span>{PAYMENT_METHOD_LABELS[method]}</span>
+              <span>{paymentMethodName(method)}</span>
             </label>
             <Select.Root
               items={items}
@@ -113,9 +116,9 @@ export function PaymentRoutesEditor(props: {
               }}
             >
               <Select.Trigger
-                aria-label={`Payment account for ${PAYMENT_METHOD_LABELS[method]}`}
+                aria-label={text.accountFor(paymentMethodName(method))}
               >
-                <Select.Value placeholder="Off" />
+                <Select.Value placeholder={text.off} />
               </Select.Trigger>
               <Select.Popup>
                 {items.map((item) => (
@@ -127,7 +130,7 @@ export function PaymentRoutesEditor(props: {
             </Select.Root>
             {problem === undefined ? null : (
               <small className="checkout-blocked">
-                {problemLabel(problem)}
+                {problemLabel(text, problem)}
               </small>
             )}
           </li>
@@ -145,12 +148,13 @@ export function PaymentRoutesSummary(props: {
   readonly configuration: CheckoutProfileConfiguration;
   readonly bindings: readonly CheckoutPaymentBinding[];
 }): React.ReactNode {
+  const text = useMessages(CHECKOUT_MESSAGES).routes;
   const routes = sortedPaymentRoutes(
     checkoutPaymentRoutes(props.configuration.paymentPolicy, props.bindings),
   );
   const problems = checkoutPaymentRouteProblems(routes, props.bindings);
   if (routes.length === 0)
-    return <p className="checkout-blocked">No payment method is on.</p>;
+    return <p className="checkout-blocked">{text.noneOn}</p>;
   return (
     <ul className="checkout-payment-route-summary">
       {routes.map((route) => {
@@ -164,15 +168,15 @@ export function PaymentRoutesSummary(props: {
         );
         return (
           <li key={route.method}>
-            <span>{PAYMENT_METHOD_LABELS[route.method]}</span>
+            <span>{paymentMethodName(route.method)}</span>
             <span>
               {binding === undefined
                 ? route.paymentProviderBindingId
-                : checkoutPaymentBindingLabel(binding)}
+                : paymentBindingName(binding)}
             </span>
             {problem === undefined ? null : (
               <small className="checkout-blocked">
-                {problemLabel(problem)}
+                {problemLabel(text, problem)}
               </small>
             )}
           </li>
@@ -187,21 +191,25 @@ export function paymentMethodsText(
   configuration: CheckoutProfileConfiguration,
   bindings: readonly CheckoutPaymentBinding[],
 ): string {
+  const text = checkoutText();
   const routes = sortedPaymentRoutes(
     checkoutPaymentRoutes(configuration.paymentPolicy, bindings),
   );
   return routes.length === 0
-    ? "Not set"
-    : routes.map((route) => PAYMENT_METHOD_LABELS[route.method]).join(", ");
+    ? text.notSet
+    : text.list(routes.map((route) => paymentMethodName(route.method)));
 }
 
-function problemLabel(problem: CheckoutPaymentRouteProblem): string {
+function problemLabel(
+  text: CheckoutText["routes"],
+  problem: CheckoutPaymentRouteProblem,
+): string {
   switch (problem.reason) {
     case "binding_missing":
-      return "No such payment account";
+      return text.bindingMissing;
     case "binding_inactive":
-      return "Not taking payments now";
+      return text.bindingInactive;
     case "method_not_taken":
-      return "This account does not take this method";
+      return text.methodNotTaken;
   }
 }

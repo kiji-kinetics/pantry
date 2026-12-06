@@ -1,28 +1,14 @@
+import { changeView } from "@kiji-kinetics/ui/view-change";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   buildFinancierHandoffRecovery,
   type FinancierBakeOutcome,
-  type FinancierBakeRecipeConfig,
   type FinancierHandoffRecoveryPreset,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
-import type {
-  FinancierBatterOutcome,
-  FinancierBatterRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierPackOutcome,
-  FinancierPackRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import type {
-  CafeShiftOutcome,
-  CafeShiftRecipeConfig,
-} from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type { BlackSesameCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
-import type { GingerTeaCobotRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import type { LatteRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/latte/model";
-import type { PastryBenchRecipeConfig } from "../production-run/pastry-bench/pastry-bench-model";
+import type { FinancierBatterOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
+import type { FinancierPackOutcome } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
+import type { CafeShiftOutcome } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import { calibratedHandoffAssignments } from "./production-workspace-helpers";
-import type { SiphonRecipeConfig } from "@kiji-kinetics/production-simulation/recipes/siphon/model";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
 import {
   prepareOvenDefinition,
@@ -38,690 +24,685 @@ import {
   parseProductionScenario,
   productionDefinitionFingerprint,
 } from "@kiji-kinetics/bakery-model/bakery-production-scenario";
-import { attachProductionScenario } from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
-import { compileProductionDraft } from "./production-draft";
+import {
+  attachProductionScenario,
+  type ProductionWorkcells,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/production-workcells";
+import { compileProductionDraft, currentDraft } from "./production-draft";
 import { saveProductionScenario } from "./production-scenario-api";
 import { readProductionScenario } from "./production-scenario-api";
 import { openPersistentWorkspaceRun } from "./shared-production-run";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
-import { readyProduction } from "./scheduled-rehearsal";
-import { AUTHOR_ROUTES, renderItem } from "./production-workspace-choices";
+import { productionChoices, renderItem } from "./production-workspace-choices";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { ProductionWorkspace } from "./production-workspace";
-import {
-  currentDraft,
-  identityAfterSave,
-  message,
-  settingsMatch,
-} from "./production-workspace-queries";
+import type { PreparedRecipe } from "./recipe-views";
+import { message, settingsMatch } from "./production-workspace-queries";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
-/** A recipe or oven workspace takes the place of the production. */
-function leaveForWorkspace(workspace: ProductionWorkspace): void {
-  workspace.props.playback.pause();
-  workspace.props.stopSimulation();
-  workspace.props.persistentOvenVisible(true);
-  workspace.disposeScene();
+const FILES_TEXT = defineMessages({
+  en: {
+    cafeShift: (espresso: string, financiers: number, bakers: number) =>
+      `Applied the Combined Café Shift (${espresso} g espresso · ${financiers} packed financiers · ${bakers} worker${bakers > 1 ? "s" : ""}).`,
+    batter: (grams: string, cavities: number, stage: number, trays: number) =>
+      `Applied Financier Batter calibration (${grams} g · ${cavities} cavities): Stage ${stage} min · ${trays} trays/batch.`,
+    nominalHandoff: "Nominal cell 1 handoff",
+    bake: (
+      pieces: number,
+      piece: string,
+      grams: string,
+      portion: number,
+      bake: number,
+      cool: number,
+      perTray: number,
+      handoff: string,
+    ) =>
+      `Applied Financier Bake calibration (${pieces} pcs @ ${piece} g · ${grams} g): Portion ${portion} min · Bake ${bake} min · Cool ${cool} min · ${perTray} pcs/tray · ${handoff}.`,
+    handoffPreset: (preset: string, summary: string) =>
+      `Applied Tier 2 → Tier 3 cell handoff preset (${preset}): ${summary}.`,
+    pack: (
+      packed: number,
+      grams: string,
+      demould: number,
+      cooling: number,
+      pack: number,
+      perTray: number,
+    ) =>
+      `Applied Financier Pack calibration (${packed} packed · ${grams} g net): Demould ${demould} min · Crumb cool ${cooling} min · Pack ${pack} min · ${perTray} pcs/tray.`,
+    route: "Production route",
+    checkingRoute: "Checking the oven route file…",
+    opening: "Opening production scenario…",
+    opened: (name: string) =>
+      `Opened “${name}” for review. Apply the preview to start a fresh run; native evidence remains separate.`,
+    unchanged: (error: string) =>
+      `${error} Your current run and draft are unchanged.`,
+    inputsDiffer:
+      "The production inputs differ from the loaded procedure. Apply the procedure inputs before saving.",
+    saving: "Saving production scenario…",
+    openSource:
+      "Open the source scenario before saving edits to this production run.",
+    enterName:
+      "Enter a name and review the assigned trays, bakers and predecessors.",
+    savedNewer: (name: string, id: string) =>
+      `Saved “${name}” as ${id}. Current draft has newer changes.`,
+    verified: (name: string, id: string) =>
+      `Saved and verified “${name}”. Scenario ID: ${id}.`,
+    verifiedNewer: (name: string, id: string) =>
+      `Saved and verified “${name}”. Scenario ID: ${id}. Current draft has newer changes.`,
+  },
+  ja: {
+    cafeShift: (espresso, financiers, bakers) =>
+      `カフェの合同シフトを適用しました (エスプレッソ ${espresso} g · 包装したフィナンシェ${financiers}個 · 作業者${bakers}人)。`,
+    batter: (grams, cavities, stage, trays) =>
+      `フィナンシェ生地の校正を適用しました (${grams} g · 型${cavities}個): 準備 ${stage} min · 1バッチ${trays}天板。`,
+    nominalHandoff: "セル1の通常の引き渡し",
+    bake: (pieces, piece, grams, portion, bake, cool, perTray, handoff) =>
+      `フィナンシェの焼成の校正を適用しました (${pieces}個 @ ${piece} g · ${grams} g): 計量・分割 ${portion} min · 焼成 ${bake} min · 冷却 ${cool} min · 1天板${perTray}個 · ${handoff}。`,
+    handoffPreset: (preset, summary) =>
+      `Tier 2 → Tier 3 のセル引き渡しプリセットを適用しました (${preset}): ${summary}。`,
+    pack: (packed, grams, demould, cooling, pack, perTray) =>
+      `フィナンシェの包装の校正を適用しました (包装${packed}個 · 正味 ${grams} g): 型外し ${demould} min · 冷却 ${cooling} min · 包装 ${pack} min · 1天板${perTray}個。`,
+    route: "製造のルート",
+    checkingRoute: "オーブンのルートファイルを確認中…",
+    opening: "製造のシナリオを開いています…",
+    opened: (name) =>
+      `「${name}」を確認用に開きました。新しい実行を始めるにはプレビューを適用します。ネイティブ結果は別に残ります。`,
+    unchanged: (error) => `${error} 現在の実行と下書きは変わりません。`,
+    inputsDiffer:
+      "製造の条件が読み込んだ手順と違います。保存の前に手順の条件を適用してください。",
+    saving: "製造のシナリオを保存中…",
+    openSource:
+      "この製造の実行の変更を保存する前に、元のシナリオを開いてください。",
+    enterName:
+      "名前を入力し、割り当てた天板、作業者、前の作業を確認してください。",
+    savedNewer: (name, id) =>
+      `「${name}」を ${id} として保存しました。現在の下書きにはさらに新しい変更があります。`,
+    verified: (name, id) =>
+      `「${name}」を保存して確認しました。シナリオID: ${id}。`,
+    verifiedNewer: (name, id) =>
+      `「${name}」を保存して確認しました。シナリオID: ${id}。現在の下書きにはさらに新しい変更があります。`,
+  },
+});
+
+export function filesText(): (typeof FILES_TEXT)["en"] {
+  return FILES_TEXT[portalLanguage()];
 }
 
-export const productionRecipeViews = {
-  showOven(this: ProductionWorkspace, source: OvenRunSource): void {
-    leaveForWorkspace(this);
-    this.setState({ oven: source });
-  },
+// A save that did not verify: the reducer sets the identity from its own
+// session, as the props can lag behind it after an await.
+function reportSave(
+  workspace: ProductionWorkspace,
+  draftId: string,
+  unchanged: boolean,
+  notice: string,
+): void {
+  workspace.props.authored({
+    kind: "productionSaveReported",
+    draftId,
+    unchanged,
+    notice,
+  });
+}
 
-  async openSharedProduction(
-    this: ProductionWorkspace,
-    id: string,
-  ): Promise<void> {
-    const connection = this.props.connection;
-    if (connection.kind !== "workspace")
-      throw new Error("Open a workspace to read shared production runs.");
-    const generation = ++this.generation;
+/** A setup form or a file of this workspace prepared the recipe. */
+export function showRecipe(
+  workspace: ProductionWorkspace,
+  recipe: PreparedRecipe,
+): void {
+  changeView("forward", () => {
+    workspace.props.page({
+      kind: "recipeOpened",
+      recipe,
+      from: "production",
+      catalogSection: null,
+    });
+  });
+}
+
+export function showOven(
+  workspace: ProductionWorkspace,
+  source: OvenRunSource,
+): void {
+  showRecipe(workspace, { kind: "oven", value: source });
+}
+
+export async function openSharedProduction(
+  workspace: ProductionWorkspace,
+  id: string,
+): Promise<void> {
+  const connection = workspace.props.connection;
+  if (connection.kind !== "workspace")
+    throw new Error("Open a workspace to read shared production runs.");
+  const token = workspace.begin("opening");
+  try {
     const source = await openPersistentWorkspaceRun(
       connection.organisationId,
       id,
       controlRead,
     );
     if (
-      !this.mounted ||
-      generation !== this.generation ||
-      this.props.connection.kind !== "workspace" ||
-      this.props.connection.organisationId !== connection.organisationId
+      workspace.mounted &&
+      workspace.holds(token) &&
+      workspace.props.connection.kind === "workspace" &&
+      workspace.props.connection.organisationId === connection.organisationId
     )
-      return;
-    this.showOven(source);
-  },
+      showOven(workspace, source);
+  } finally {
+    workspace.settle(token);
+  }
+}
 
-  closeOven(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ oven: null });
-  },
+/** "Back" of a recipe view: to the panel that prepared the recipe. */
+export function closeRecipe(workspace: ProductionWorkspace): void {
+  changeView("back", () => {
+    workspace.props.page({ kind: "recipeClosed" });
+  });
+}
 
-  showSiphon(this: ProductionWorkspace, recipe: SiphonRecipeConfig): void {
-    leaveForWorkspace(this);
-    this.setState({ siphon: recipe });
-  },
+/** A recipe result goes to the schedule: the production shows. */
+function showProduction(workspace: ProductionWorkspace): void {
+  workspace.props.page({ kind: "recipeReleased" });
+}
 
-  closeSiphon(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ siphon: null });
-  },
-
-  showLatte(this: ProductionWorkspace, recipe: LatteRecipeConfig): void {
-    leaveForWorkspace(this);
-    this.setState({ latte: recipe });
-  },
-
-  closeLatte(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ latte: null });
-  },
-
-  showBlackSesame(
-    this: ProductionWorkspace,
-    recipe: BlackSesameCobotRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ blackSesame: recipe });
-  },
-
-  closeBlackSesame(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ blackSesame: null });
-  },
-
-  showGingerTea(
-    this: ProductionWorkspace,
-    recipe: GingerTeaCobotRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ gingerTea: recipe });
-  },
-
-  closeGingerTea(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ gingerTea: null });
-  },
-
-  showFinancierBatter(
-    this: ProductionWorkspace,
-    recipe: FinancierBatterRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierBatter: recipe });
-  },
-
-  closeFinancierBatter(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierBatter: null });
-  },
-
-  showFinancierBake(
-    this: ProductionWorkspace,
-    recipe: FinancierBakeRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierBake: recipe });
-  },
-
-  closeFinancierBake(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierBake: null });
-  },
-
-  showFinancierPack(
-    this: ProductionWorkspace,
-    recipe: FinancierPackRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ financierPack: recipe });
-  },
-
-  closeFinancierPack(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ financierPack: null });
-  },
-
-  showPastryBench(
-    this: ProductionWorkspace,
-    recipe: PastryBenchRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ pastryBench: recipe });
-  },
-
-  closePastryBench(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ pastryBench: null });
-  },
-
-  showCafeShift(
-    this: ProductionWorkspace,
-    recipe: CafeShiftRecipeConfig,
-  ): void {
-    leaveForWorkspace(this);
-    this.setState({ cafeShift: recipe });
-  },
-
-  closeCafeShift(this: ProductionWorkspace): void {
-    this.props.persistentOvenVisible(false);
-    this.setState({ cafeShift: null });
-  },
-
-  applyCafeShiftToSchedule(
-    this: ProductionWorkspace,
-    outcome: Variant<CafeShiftOutcome, "completed">,
-  ): void {
-    const currentSettings =
-      this.props.session.data.kind === "ready"
-        ? this.props.session.data.plan.settings
-        : this.props.settings;
-    const batches = outcome.financierLoads;
-    const bakers = outcome.staffing === "two-workers" ? 2 : 1;
-    const piecesPerTray = Math.max(7, outcome.packedFinanciers);
-    const parsed = parseSettings({
-      ...currentSettings,
-      batches,
-      bakers,
-      piecesPerTray,
-    });
-    this.props.persistentOvenVisible(false);
-    this.setState({
-      cafeShift: null,
-      menuHistory: [
-        {
-          panel: "workflow",
-          catalogOpen: false,
-          catalogSection: null,
-          activeBatchId: null,
-          authorRoute: this.state.authorRoute,
-        },
-      ],
-      catalogOpen: false,
-      catalogSection: "active-production",
-      activeBatchId: null,
-      panelHidden: false,
-      transitionDirection: "forward",
-    });
-    if (parsed.kind === "valid") {
-      void this.prepareDefinition(
-        parsed.settings,
-        defaultAssignments(parsed.settings),
-        `Applied the Combined Café Shift (${outcome.servedEspressoG.toFixed(1)} g espresso · ${outcome.packedFinanciers} packed financiers · ${bakers} worker${bakers > 1 ? "s" : ""}).`,
-      );
-    }
-  },
-
-  applyFinancierBatterToSchedule(
-    this: ProductionWorkspace,
-    outcome: Variant<FinancierBatterOutcome, "completed">,
-  ): void {
-    const currentSettings =
-      this.props.session.data.kind === "ready"
-        ? this.props.session.data.plan.settings
-        : this.props.settings;
-    const stage = outcome.emulsificationPct >= 95 ? 2 : 3;
-    const traysPerBatch = outcome.mouldCavitiesYield >= 24 ? 2 : 1;
-    const parsed = parseSettings({
-      ...currentSettings,
-      stage,
-      traysPerBatch,
-    });
-    this.props.persistentOvenVisible(false);
-    this.setState({
-      financierBatter: null,
-      calibratedBatter: outcome,
-      menuHistory: [
-        {
-          panel: "workflow",
-          catalogOpen: false,
-          catalogSection: null,
-          activeBatchId: null,
-          authorRoute: this.state.authorRoute,
-        },
-      ],
-      catalogOpen: false,
-      catalogSection: "active-production",
-      activeBatchId: null,
-      panelHidden: false,
-      transitionDirection: "forward",
-    });
-    if (parsed.kind === "valid") {
-      void this.prepareDefinition(
-        parsed.settings,
-        calibratedHandoffAssignments(
-          parsed.settings,
-          this.state.handoffRecoveryPreset,
-        ),
-        `Applied Financier Batter calibration (${outcome.totalBatterG.toFixed(1)} g · ${outcome.mouldCavitiesYield} cavities): Stage ${stage} min · ${traysPerBatch} trays/batch.`,
-      );
-    }
-  },
-
-  applyFinancierBakeToSchedule(
-    this: ProductionWorkspace,
-    outcome: Variant<FinancierBakeOutcome, "completed">,
-  ): void {
-    const currentSettings =
-      this.props.session.data.kind === "ready"
-        ? this.props.session.data.plan.settings
-        : this.props.settings;
-    const piecesPerTray = outcome.acceptedPieces;
-    const portion = Math.max(2, outcome.mouldCount * 2);
-    const bake = outcome.peakOvenTempC >= 178 ? 14 : 15;
-    const handoffPreset = outcome.handoffRecovery.preset;
-    const cool = outcome.handoffRecovery.coolingBufferMin;
-    const parsed = parseSettings({
-      ...currentSettings,
-      piecesPerTray,
-      portion,
-      bake,
-      cool,
-    });
-    this.props.persistentOvenVisible(false);
-    this.setState({
-      financierBake: null,
-      calibratedBake: outcome,
-      handoffRecoveryPreset: handoffPreset,
-      rackCase: handoffPreset === "nominal-handoff" ? "nominal" : "slip",
-      menuHistory: [
-        {
-          panel: "workflow",
-          catalogOpen: false,
-          catalogSection: null,
-          activeBatchId: null,
-          authorRoute: this.state.authorRoute,
-        },
-      ],
-      catalogOpen: false,
-      catalogSection: "active-production",
-      activeBatchId: null,
-      panelHidden: false,
-      transitionDirection: "forward",
-    });
-    if (parsed.kind === "valid") {
-      const handoffNote =
-        handoffPreset === "nominal-handoff"
-          ? "Nominal cell 1 handoff"
-          : `${outcome.handoffRecovery.summary}`;
-      void this.prepareDefinition(
-        parsed.settings,
-        calibratedHandoffAssignments(parsed.settings, handoffPreset),
-        `Applied Financier Bake calibration (${outcome.acceptedPieces} pcs @ ${outcome.pieceMassG.toFixed(1)} g · ${outcome.bakedFinanciersG.toFixed(1)} g): Portion ${portion} min · Bake ${bake} min · Cool ${cool} min · ${piecesPerTray} pcs/tray · ${handoffNote}.`,
-      );
-    }
-  },
-
-  applyHandoffRecoveryPreset(
-    this: ProductionWorkspace,
-    preset: FinancierHandoffRecoveryPreset,
-  ): void {
-    const currentSettings =
-      this.props.session.data.kind === "ready"
-        ? this.props.session.data.plan.settings
-        : this.props.settings;
-    const recovery = buildFinancierHandoffRecovery(preset);
-    const parsed = parseSettings({
-      ...currentSettings,
-      cool: recovery.coolingBufferMin,
-    });
-    this.setState({
-      handoffRecoveryPreset: preset,
-      rackCase: preset === "nominal-handoff" ? "nominal" : "slip",
-    });
-    if (parsed.kind === "valid") {
-      void this.prepareDefinition(
-        parsed.settings,
-        calibratedHandoffAssignments(parsed.settings, preset),
-        `Applied Tier 2 → Tier 3 cell handoff preset (${recovery.preset}): ${recovery.summary}.`,
-      );
-    }
-  },
-
-  applyFinancierPackToSchedule(
-    this: ProductionWorkspace,
-    outcome: Variant<FinancierPackOutcome, "completed">,
-  ): void {
-    const currentSettings =
-      this.props.session.data.kind === "ready"
-        ? this.props.session.data.plan.settings
-        : this.props.settings;
-    const piecesPerTray = outcome.packedPieces;
-    const demould = 2;
-    const finishCooling = 10;
-    const pack = outcome.packedPieces >= 15 ? 6 : 4;
-    const parsed = parseSettings({
-      ...currentSettings,
-      piecesPerTray,
-      demould,
-      finishCooling,
-      pack,
-    });
-    this.props.persistentOvenVisible(false);
-    this.setState({
-      financierPack: null,
-      calibratedPack: outcome,
-      menuHistory: [
-        {
-          panel: "workflow",
-          catalogOpen: false,
-          catalogSection: null,
-          activeBatchId: null,
-          authorRoute: this.state.authorRoute,
-        },
-      ],
-      catalogOpen: false,
-      catalogSection: "active-production",
-      activeBatchId: null,
-      panelHidden: false,
-      transitionDirection: "forward",
-    });
-    if (parsed.kind === "valid") {
-      void this.prepareDefinition(
-        parsed.settings,
-        calibratedHandoffAssignments(
-          parsed.settings,
-          this.state.handoffRecoveryPreset,
-        ),
-        `Applied Financier Pack calibration (${outcome.packedPieces} packed · ${outcome.packedNetMassG.toFixed(1)} g net): Demould ${demould} min · Crumb cool ${finishCooling} min · Pack ${pack} min · ${piecesPerTray} pcs/tray.`,
-      );
-    }
-  },
-
-  chooseAuthorRoute(
-    this: ProductionWorkspace,
-    authorRoute: string | null,
-  ): void {
-    if (
-      (authorRoute === "cold-racking" || authorRoute === "oven-rack") &&
-      authorRoute !== this.state.authorRoute
-    )
-      this.setState({
-        menuHistory: [...this.state.menuHistory, this.currentMenuSnapshot()],
-        authorRoute,
-        transitionDirection: "forward",
-      });
-  },
-
-  authorRouteChoice(this: ProductionWorkspace): React.ReactNode {
-    return (
-      <label>
-        Production route
-        <Select.Root
-          items={AUTHOR_ROUTES}
-          value={this.state.authorRoute}
-          onValueChange={this.chooseAuthorRoute.bind(this)}
-        >
-          <Select.Trigger>
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Popup>{AUTHOR_ROUTES.map(renderItem)}</Select.Popup>
-        </Select.Root>
-      </label>
+export function applyCafeShiftToSchedule(
+  workspace: ProductionWorkspace,
+  outcome: Variant<CafeShiftOutcome, "completed">,
+): void {
+  const currentSettings =
+    workspace.props.session.data.kind === "ready"
+      ? workspace.props.session.data.plan.settings
+      : workspace.props.settings;
+  const batches = outcome.financierLoads;
+  const bakers = outcome.staffing === "two-workers" ? 2 : 1;
+  const piecesPerTray = Math.max(7, outcome.packedFinanciers);
+  const parsed = parseSettings({
+    ...currentSettings,
+    batches,
+    bakers,
+    piecesPerTray,
+  });
+  showProduction(workspace);
+  workspace.setState({
+    menuHistory: [
+      {
+        panel: "workflow",
+        catalogOpen: false,
+        catalogSection: null,
+        activeBatchId: null,
+        authorRoute: workspace.state.authorRoute,
+      },
+    ],
+    catalogOpen: false,
+    catalogSection: "active-production",
+    activeBatchId: null,
+    panelHidden: false,
+    transitionDirection: "forward",
+  });
+  if (parsed.kind === "valid") {
+    void workspace.prepareDefinition(
+      parsed.settings,
+      defaultAssignments(parsed.settings),
+      filesText().cafeShift(
+        outcome.servedEspressoG.toFixed(1),
+        outcome.packedFinanciers,
+        bakers,
+      ),
     );
-  },
-};
+  }
+}
 
-export const productionDefinitionFiles = {
-  async openOvenFile(
-    this: ProductionWorkspace,
-    event: React.ChangeEvent<HTMLInputElement>,
-  ): Promise<void> {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = "";
-    if (file === undefined) return;
-    const generation = ++this.generation;
-    this.update({ notice: "Checking the oven route file…" });
-    try {
-      const source = await readOvenRunFile(file);
-      if (!this.mounted || generation !== this.generation) return;
-      if (source.ok) this.showOven(source.value);
-      else this.update({ notice: source.error });
-    } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({ notice: message(error) });
-    }
-  },
+export function applyFinancierBatterToSchedule(
+  workspace: ProductionWorkspace,
+  outcome: Variant<FinancierBatterOutcome, "completed">,
+): void {
+  const currentSettings =
+    workspace.props.session.data.kind === "ready"
+      ? workspace.props.session.data.plan.settings
+      : workspace.props.settings;
+  const stage = outcome.emulsificationPct >= 95 ? 2 : 3;
+  const traysPerBatch = outcome.mouldCavitiesYield >= 24 ? 2 : 1;
+  const parsed = parseSettings({
+    ...currentSettings,
+    stage,
+    traysPerBatch,
+  });
+  showProduction(workspace);
+  workspace.setState({
+    calibratedBatter: outcome,
+    menuHistory: [
+      {
+        panel: "workflow",
+        catalogOpen: false,
+        catalogSection: null,
+        activeBatchId: null,
+        authorRoute: workspace.state.authorRoute,
+      },
+    ],
+    catalogOpen: false,
+    catalogSection: "active-production",
+    activeBatchId: null,
+    panelHidden: false,
+    transitionDirection: "forward",
+  });
+  if (parsed.kind === "valid") {
+    void workspace.prepareDefinition(
+      parsed.settings,
+      calibratedHandoffAssignments(
+        parsed.settings,
+        workspace.state.handoffRecoveryPreset,
+      ),
+      filesText().batter(
+        outcome.totalBatterG.toFixed(1),
+        outcome.mouldCavitiesYield,
+        stage,
+        traysPerBatch,
+      ),
+    );
+  }
+}
 
-  async openDefinition(
-    this: ProductionWorkspace,
-    scenarioId: string,
-  ): Promise<void> {
-    const connection = this.props.connection;
-    if (
-      connection.kind !== "workspace" ||
-      this.props.session.openingDefinition ||
-      this.props.session.savingDefinition
-    )
-      return;
-    const id = scenarioId.trim();
-    if (id === "") return;
-    const generation = ++this.generation;
-    this.props.playback.pause();
-    this.update({
-      openingDefinition: true,
-      notice: "Opening production scenario…",
+export function applyFinancierBakeToSchedule(
+  workspace: ProductionWorkspace,
+  outcome: Variant<FinancierBakeOutcome, "completed">,
+): void {
+  const currentSettings =
+    workspace.props.session.data.kind === "ready"
+      ? workspace.props.session.data.plan.settings
+      : workspace.props.settings;
+  const piecesPerTray = outcome.acceptedPieces;
+  const portion = Math.max(2, outcome.mouldCount * 2);
+  const bake = outcome.peakOvenTempC >= 178 ? 14 : 15;
+  const handoffPreset = outcome.handoffRecovery.preset;
+  const cool = outcome.handoffRecovery.coolingBufferMin;
+  const parsed = parseSettings({
+    ...currentSettings,
+    piecesPerTray,
+    portion,
+    bake,
+    cool,
+  });
+  showProduction(workspace);
+  workspace.setState({
+    calibratedBake: outcome,
+    handoffRecoveryPreset: handoffPreset,
+    rackCase: handoffPreset === "nominal-handoff" ? "nominal" : "slip",
+    menuHistory: [
+      {
+        panel: "workflow",
+        catalogOpen: false,
+        catalogSection: null,
+        activeBatchId: null,
+        authorRoute: workspace.state.authorRoute,
+      },
+    ],
+    catalogOpen: false,
+    catalogSection: "active-production",
+    activeBatchId: null,
+    panelHidden: false,
+    transitionDirection: "forward",
+  });
+  if (parsed.kind === "valid") {
+    const handoffNote =
+      handoffPreset === "nominal-handoff"
+        ? filesText().nominalHandoff
+        : `${outcome.handoffRecovery.summary}`;
+    void workspace.prepareDefinition(
+      parsed.settings,
+      calibratedHandoffAssignments(parsed.settings, handoffPreset),
+      filesText().bake(
+        outcome.acceptedPieces,
+        outcome.pieceMassG.toFixed(1),
+        outcome.bakedFinanciersG.toFixed(1),
+        portion,
+        bake,
+        cool,
+        piecesPerTray,
+        handoffNote,
+      ),
+    );
+  }
+}
+
+export function applyHandoffRecoveryPreset(
+  workspace: ProductionWorkspace,
+  preset: FinancierHandoffRecoveryPreset,
+): void {
+  const currentSettings =
+    workspace.props.session.data.kind === "ready"
+      ? workspace.props.session.data.plan.settings
+      : workspace.props.settings;
+  const recovery = buildFinancierHandoffRecovery(preset);
+  const parsed = parseSettings({
+    ...currentSettings,
+    cool: recovery.coolingBufferMin,
+  });
+  workspace.setState({
+    handoffRecoveryPreset: preset,
+    rackCase: preset === "nominal-handoff" ? "nominal" : "slip",
+  });
+  if (parsed.kind === "valid") {
+    void workspace.prepareDefinition(
+      parsed.settings,
+      calibratedHandoffAssignments(parsed.settings, preset),
+      filesText().handoffPreset(recovery.preset, recovery.summary),
+    );
+  }
+}
+
+export function applyFinancierPackToSchedule(
+  workspace: ProductionWorkspace,
+  outcome: Variant<FinancierPackOutcome, "completed">,
+): void {
+  const currentSettings =
+    workspace.props.session.data.kind === "ready"
+      ? workspace.props.session.data.plan.settings
+      : workspace.props.settings;
+  const piecesPerTray = outcome.packedPieces;
+  const demould = 2;
+  const finishCooling = 10;
+  const pack = outcome.packedPieces >= 15 ? 6 : 4;
+  const parsed = parseSettings({
+    ...currentSettings,
+    piecesPerTray,
+    demould,
+    finishCooling,
+    pack,
+  });
+  showProduction(workspace);
+  workspace.setState({
+    calibratedPack: outcome,
+    menuHistory: [
+      {
+        panel: "workflow",
+        catalogOpen: false,
+        catalogSection: null,
+        activeBatchId: null,
+        authorRoute: workspace.state.authorRoute,
+      },
+    ],
+    catalogOpen: false,
+    catalogSection: "active-production",
+    activeBatchId: null,
+    panelHidden: false,
+    transitionDirection: "forward",
+  });
+  if (parsed.kind === "valid") {
+    void workspace.prepareDefinition(
+      parsed.settings,
+      calibratedHandoffAssignments(
+        parsed.settings,
+        workspace.state.handoffRecoveryPreset,
+      ),
+      filesText().pack(
+        outcome.packedPieces,
+        outcome.packedNetMassG.toFixed(1),
+        demould,
+        finishCooling,
+        pack,
+        piecesPerTray,
+      ),
+    );
+  }
+}
+
+function chooseAuthorRoute(
+  workspace: ProductionWorkspace,
+  authorRoute: string | null,
+): void {
+  if (
+    (authorRoute === "cold-racking" || authorRoute === "oven-rack") &&
+    authorRoute !== workspace.state.authorRoute
+  )
+    workspace.setState({
+      menuHistory: [
+        ...workspace.state.menuHistory,
+        workspace.currentMenuSnapshot(),
+      ],
+      authorRoute,
+      transitionDirection: "forward",
     });
-    try {
-      const opened = await readProductionScenario(
-        connection.organisationId,
-        id,
-      );
-      if (opened.kind !== "ready") throw new Error(opened.message);
-      const definition = opened.definition;
-      if (definition.route === "oven-rack") {
-        const source = await prepareOvenDefinition(definition);
-        if (!this.mounted || generation !== this.generation) return;
-        if (source.ok) this.showOven(source.value);
-        else this.update({ notice: source.error });
-        return;
-      }
-      const plan = await compileProductionDraft(
-        definition.settings,
-        definition.assignments,
-        definition.variant,
-        definition,
-        definition.manualTasks,
-        definition.sourceFingerprint,
-      );
-      if (!this.mounted || generation !== this.generation) return;
-      this.update({
-        draft: definition.assignments,
-        manualTasks: definition.manualTasks,
-        presentation: definition.presentation,
-        draftVariant: definition.variant,
-        draftName: definition.name,
-        draftNote: definition.note,
-        identity: { kind: "saved", definition },
-        sourceProcedure: opened.procedure,
-        preview: readyProduction(plan, this.props.layout),
-        notice: `Opened “${definition.name}” for review. Apply the preview to start a fresh run; native evidence remains separate.`,
-      });
-    } catch (error) {
-      if (this.mounted && generation === this.generation)
-        this.update({
-          notice: `${message(error)} Your current run and draft are unchanged.`,
-        });
-    } finally {
-      if (this.mounted && generation === this.generation)
-        this.update({ openingDefinition: false });
-    }
-  },
+}
 
-  async saveDefinition(this: ProductionWorkspace): Promise<void> {
-    const { connection } = this.props;
-    const procedure =
-      this.props.session.sourceProcedure ?? this.props.procedure;
-    const preview = this.props.session.preview;
-    const { identity, draftName, draftNote, draftVariant, draft } =
-      this.props.session;
-    if (
-      connection.kind !== "workspace" ||
-      !connection.canManage ||
-      procedure === null ||
-      this.props.session.savingDefinition ||
-      this.props.session.openingDefinition ||
-      identity.kind !== "new" ||
-      preview === null
-    )
-      return;
-    if (!settingsMatch(procedure.settings, preview.plan.settings)) {
-      this.update({
-        notice:
-          "The production inputs differ from the loaded procedure. Apply the procedure inputs before saving.",
-      });
+export function authorRouteChoice(
+  workspace: ProductionWorkspace,
+): React.ReactNode {
+  const routes = productionChoices().authorRoutes;
+  return (
+    <label>
+      {filesText().route}
+      <Select.Root
+        items={routes}
+        value={workspace.state.authorRoute}
+        onValueChange={chooseAuthorRoute.bind(null, workspace)}
+      >
+        <Select.Trigger>
+          <Select.Value />
+        </Select.Trigger>
+        <Select.Popup>{routes.map(renderItem)}</Select.Popup>
+      </Select.Root>
+    </label>
+  );
+}
+
+export async function openOvenFile(
+  workspace: ProductionWorkspace,
+  event: React.ChangeEvent<HTMLInputElement>,
+): Promise<void> {
+  const file = event.currentTarget.files?.[0];
+  event.currentTarget.value = "";
+  if (file === undefined) return;
+  const token = workspace.begin("reading", filesText().checkingRoute);
+  try {
+    const source = await readOvenRunFile(file);
+    if (!source.ok) workspace.settleNotice(token, source.error);
+    else {
+      if (workspace.mounted && workspace.holds(token))
+        showOven(workspace, source.value);
+      workspace.settle(token);
+    }
+  } catch (error) {
+    workspace.settleNotice(token, message(error));
+  }
+}
+
+export async function openDefinition(
+  workspace: ProductionWorkspace,
+  scenarioId: string,
+): Promise<void> {
+  const connection = workspace.props.connection;
+  if (
+    connection.kind !== "workspace" ||
+    workspace.props.session.activity.kind === "opening" ||
+    workspace.props.session.activity.kind === "saving"
+  )
+    return;
+  const id = scenarioId.trim();
+  if (id === "") return;
+  workspace.props.playback.pause();
+  const token = workspace.begin("opening", filesText().opening);
+  try {
+    const opened = await readProductionScenario(connection.organisationId, id);
+    if (opened.kind !== "ready") throw new Error(opened.message);
+    const definition = opened.definition;
+    if (definition.route === "oven-rack") {
+      const source = await prepareOvenDefinition(definition);
+      if (!source.ok) workspace.settleNotice(token, source.error);
+      else {
+        if (workspace.mounted && workspace.holds(token))
+          showOven(workspace, source.value);
+        workspace.settle(token);
+      }
       return;
     }
-    const generation = this.generation;
-    this.update({
-      savingDefinition: true,
-      notice: "Saving production scenario…",
+    const plan = await compileProductionDraft(
+      definition.settings,
+      definition.assignments,
+      definition.variant,
+      definition,
+      definition.manualTasks,
+      definition.sourceFingerprint,
+    );
+    workspace.settle(token, {
+      kind: "productionDefinitionOpened",
+      definition,
+      procedure: opened.procedure,
+      plan,
+      notice: filesText().opened(definition.name),
     });
-    try {
-      const sourceFingerprint = await bakeryFingerprint(procedure.revisionKey);
-      if (
-        this.props.session.sourceProcedure === null &&
-        this.props.session.data.kind === "ready" &&
-        this.props.session.data.plan.source.kind === "shared" &&
-        (procedure.reference.entityId !==
-          this.props.session.data.plan.source.definition.procedureId ||
-          sourceFingerprint !==
-            this.props.session.data.plan.source.definition.sourceFingerprint)
-      ) {
-        this.update({
-          notice:
-            "Open the source scenario before saving edits to this production run.",
-        });
-        return;
-      }
-      const definitionFingerprint = await productionDefinitionFingerprint(
-        sourceFingerprint,
-        preview.plan.settings,
-        draftVariant,
-        draft,
-        this.props.session.manualTasks,
-        { route: "cold-racking" },
-      );
-      const definition = parseProductionScenario({
-        id: identity.id,
-        name: draftName.trim(),
-        note: draftNote.trim(),
-        procedureId: procedure.reference.entityId,
-        sourceFingerprint,
-        definitionFingerprint,
-        settings: preview.plan.settings,
-        variant: draftVariant,
-        assignments: draft,
-        manualTasks: this.props.session.manualTasks,
-        presentation: this.props.session.presentation,
-      });
-      if (definition === null) {
-        this.update({
-          notice:
-            "Enter a name and review the assigned trays, bakers and predecessors.",
-        });
-        return;
-      }
-      if (generation !== this.generation) return;
-      const result = await saveProductionScenario(
-        connection.organisationId,
-        connection.mutate,
-        definition,
-      );
-      if (!this.mounted) return;
-      switch (result.kind) {
-        case "verified": {
+  } catch (error) {
+    workspace.settleNotice(token, filesText().unchanged(message(error)));
+  }
+}
+
+export async function saveDefinition(
+  workspace: ProductionWorkspace,
+): Promise<void> {
+  const { connection } = workspace.props;
+  const procedure =
+    workspace.props.session.sourceProcedure ?? workspace.props.procedure;
+  const preview = workspace.props.session.preview;
+  const { identity, draftName, draftNote, draftVariant, draft } =
+    workspace.props.session;
+  if (
+    connection.kind !== "workspace" ||
+    !connection.canManage ||
+    procedure === null ||
+    workspace.props.session.activity.kind === "saving" ||
+    workspace.props.session.activity.kind === "opening" ||
+    identity.kind !== "new" ||
+    preview === null
+  )
+    return;
+  if (!settingsMatch(procedure.settings, preview.plan.settings)) {
+    workspace.notify(filesText().inputsDiffer);
+    return;
+  }
+  const token = workspace.begin("saving", filesText().saving);
+  // The saved copy stays current while the draft and its preview stay the
+  // ones that it saves.
+  const saveCurrent = (): boolean =>
+    workspace.props.session.draft === draft &&
+    workspace.props.session.preview === preview;
+  try {
+    const sourceFingerprint = await bakeryFingerprint(procedure.revisionKey);
+    if (
+      workspace.props.session.sourceProcedure === null &&
+      workspace.props.session.data.kind === "ready" &&
+      workspace.props.session.data.plan.source.kind === "shared" &&
+      (procedure.reference.entityId !==
+        workspace.props.session.data.plan.source.definition.procedureId ||
+        sourceFingerprint !==
+          workspace.props.session.data.plan.source.definition.sourceFingerprint)
+    ) {
+      workspace.notify(filesText().openSource);
+      return;
+    }
+    const definitionFingerprint = await productionDefinitionFingerprint(
+      sourceFingerprint,
+      preview.plan.settings,
+      draftVariant,
+      draft,
+      workspace.props.session.manualTasks,
+      { route: "cold-racking" },
+    );
+    const definition = parseProductionScenario({
+      id: identity.id,
+      name: draftName.trim(),
+      note: draftNote.trim(),
+      procedureId: procedure.reference.entityId,
+      sourceFingerprint,
+      definitionFingerprint,
+      settings: preview.plan.settings,
+      variant: draftVariant,
+      assignments: draft,
+      manualTasks: workspace.props.session.manualTasks,
+      presentation: workspace.props.session.presentation,
+    });
+    if (definition === null) {
+      workspace.notify(filesText().enterName);
+      return;
+    }
+    if (!saveCurrent()) return;
+    const result = await saveProductionScenario(
+      connection.organisationId,
+      connection.mutate,
+      definition,
+    );
+    if (!workspace.mounted) return;
+    switch (result.kind) {
+      case "verified": {
+        if (
+          currentDraft(workspace.props.session.identity, identity.id) &&
+          saveCurrent()
+        ) {
+          const attached = await attachProductionScenario(
+            preview.plan,
+            result.definition,
+          );
+          if (attached.kind === "rejected") throw new Error(attached.message);
+          if (!workspace.mounted) break;
+          if (!saveCurrent()) {
+            reportSave(
+              workspace,
+              identity.id,
+              false,
+              filesText().savedNewer(definition.name, definition.id),
+            );
+            break;
+          }
+          const active = workspace.props.session.data;
+          let data: ProductionWorkcells | null = null;
           if (
-            currentDraft(this.props.session.identity, identity.id) &&
-            generation === this.generation
+            active.kind === "ready" &&
+            active.plan.fingerprint === preview.plan.fingerprint
           ) {
-            const attached = await attachProductionScenario(
-              preview.plan,
+            const current = await attachProductionScenario(
+              active.plan,
               result.definition,
             );
-            if (attached.kind === "rejected") throw new Error(attached.message);
-            if (!this.mounted) break;
-            if (generation !== this.generation) {
-              this.update({
-                identity: identityAfterSave(
-                  this.props.session.identity,
-                  identity.id,
-                  false,
-                ),
-                notice: `Saved “${definition.name}” as ${definition.id}. Current draft has newer changes.`,
-              });
-              break;
-            }
-            const active = this.props.session.data;
-            if (
-              active.kind === "ready" &&
-              active.plan.fingerprint === preview.plan.fingerprint
-            ) {
-              const current = await attachProductionScenario(
-                active.plan,
-                result.definition,
-              );
-              if (current.kind === "rejected") throw new Error(current.message);
-              if (!this.mounted) break;
-              if (generation !== this.generation) {
-                this.update({
-                  identity: identityAfterSave(
-                    this.props.session.identity,
-                    identity.id,
-                    false,
-                  ),
-                  notice: `Saved “${definition.name}” as ${definition.id}. Current draft has newer changes.`,
-                });
-                break;
-              }
-              this.update({
-                data: readyProduction(current.plan, this.props.layout),
-              });
-            }
-            this.update({
-              identity: { kind: "saved", definition: result.definition },
-              preview: readyProduction(attached.plan, this.props.layout),
-              notice: `Saved and verified “${definition.name}”. Scenario ID: ${definition.id}.`,
-            });
-          } else {
-            this.update({
-              identity: identityAfterSave(
-                this.props.session.identity,
+            if (current.kind === "rejected") throw new Error(current.message);
+            if (!workspace.mounted) break;
+            if (!saveCurrent()) {
+              reportSave(
+                workspace,
                 identity.id,
                 false,
-              ),
-              notice: `Saved and verified “${definition.name}”. Scenario ID: ${definition.id}. Current draft has newer changes.`,
-            });
+                filesText().savedNewer(definition.name, definition.id),
+              );
+              break;
+            }
+            data = current.plan;
           }
-          break;
-        }
-        case "saved-readback-failed":
-        case "outcome-unknown":
-          this.update({
-            identity: identityAfterSave(
-              this.props.session.identity,
-              identity.id,
-              generation === this.generation,
-            ),
-            notice: result.message,
+          workspace.props.authored({
+            kind: "productionSaveVerified",
+            definition: result.definition,
+            preview: attached.plan,
+            data,
+            notice: filesText().verified(definition.name, definition.id),
           });
-          break;
-        case "failed-before-save":
-          this.update({ notice: result.message });
-          break;
-      }
-    } catch (error) {
-      if (this.mounted)
-        this.update({
-          identity: identityAfterSave(
-            this.props.session.identity,
+        } else {
+          reportSave(
+            workspace,
             identity.id,
-            generation === this.generation,
-          ),
-          notice: message(error),
-        });
-    } finally {
-      if (this.mounted) this.update({ savingDefinition: false });
+            false,
+            filesText().verifiedNewer(definition.name, definition.id),
+          );
+        }
+        break;
+      }
+      case "saved-readback-failed":
+      case "outcome-unknown":
+        reportSave(workspace, identity.id, saveCurrent(), result.message);
+        break;
+      case "failed-before-save":
+        workspace.notify(result.message);
+        break;
     }
-  },
-};
+  } catch (error) {
+    if (workspace.mounted)
+      reportSave(workspace, identity.id, saveCurrent(), message(error));
+  } finally {
+    workspace.settle(token);
+  }
+}

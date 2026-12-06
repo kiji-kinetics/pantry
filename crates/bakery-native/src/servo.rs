@@ -1,12 +1,13 @@
 //! The six-joint arm of a robot world and its position servos. The transfer
-//! world and the pour-over station share this code; each gives its own
-//! carried load.
+//! world, the pour-over station and the ceiling gantry share this code; each
+//! gives its own gains and carried load.
 use anyhow::{Result, bail, ensure};
 
 use crate::mj::{self, Data, Model, Object, Stages};
 use crate::robot::Robot;
 
-/// The proportional gain of each arm servo, in N·m/rad.
+/// The proportional gain of each arm servo of the transfer and pour-over
+/// arms, in N·m/rad.
 pub const GAINS: [f64; 6] = [1500., 1500., 1000., 300., 200., 100.];
 
 /// Where the six arm joints are in the model.
@@ -25,6 +26,24 @@ impl Arm {
         robot: Robot,
         id: impl Fn(Object, &str) -> Result<usize>,
     ) -> Result<Self> {
+        Self::bind_names(
+            model,
+            |index| {
+                let joint = robot.joint(index);
+                let actuator = format!("{joint}__servo");
+                (joint, actuator)
+            },
+            id,
+        )
+    }
+
+    /// Binds six hinge joints and their position actuators; `names` gives
+    /// the joint and the actuator of each index.
+    pub fn bind_names(
+        model: &Model,
+        names: impl Fn(usize) -> (String, String),
+        id: impl Fn(Object, &str) -> Result<usize>,
+    ) -> Result<Self> {
         let mut arm = Self {
             positions: [0; 6],
             velocities: [0; 6],
@@ -32,7 +51,7 @@ impl Arm {
             limits: [(0., 0.); 6],
         };
         for index in 0..6 {
-            let name = robot.joint(index);
+            let (name, actuator) = names(index);
             let joint = id(Object::Joint, &name)?;
             ensure!(
                 model.jnt_type()[joint] == mj::JOINT_HINGE,
@@ -44,7 +63,7 @@ impl Arm {
                 model.jnt_range()[joint * 2],
                 model.jnt_range()[joint * 2 + 1],
             );
-            arm.actuators[index] = id(Object::Actuator, &format!("{name}__servo"))?;
+            arm.actuators[index] = id(Object::Actuator, &actuator)?;
         }
         Ok(arm)
     }
@@ -84,13 +103,16 @@ pub struct Payload {
     pub mass: f64,
 }
 
-/// Sets the servo targets that hold `angles`: model-based bias compensation,
-/// plus ideal known-payload compensation of `payload`.
+/// Sets the servo targets that hold `angles` with the proportional `gains`:
+/// model-based bias compensation, the joint torques `feed` (a velocity
+/// feed-forward), and ideal known-payload compensation of `payload`.
 pub fn command(
     model: &Model,
     data: &mut Data,
     arm: &Arm,
+    gains: &[f64; 6],
     angles: &[f64; 6],
+    feed: Option<&[f64; 6]>,
     payload: Option<Payload>,
 ) {
     let nv = model.nv();
@@ -103,12 +125,15 @@ pub fn command(
     for (index, target) in targets.iter_mut().enumerate() {
         let dof = arm.velocities[index];
         let mut feed_forward = data.qfrc_bias()[dof];
+        if let Some(feed) = feed {
+            feed_forward += feed[index];
+        }
         if let Some(payload) = &payload {
             for axis in 0..3 {
                 feed_forward -= jacobian[axis * nv + dof] * payload.mass * gravity[axis];
             }
         }
-        *target = angles[index] + feed_forward / GAINS[index];
+        *target = angles[index] + feed_forward / gains[index];
     }
     let ctrl = data.ctrl_mut();
     for (index, target) in targets.into_iter().enumerate() {

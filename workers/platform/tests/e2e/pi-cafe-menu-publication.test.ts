@@ -7,7 +7,7 @@
 // publication that the shop has since overtaken is refused at commit and
 // leaves the live menu alone. An agent's publication keeps the serving hours
 // that a person set.
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import { isRecord } from "@kiji-kinetics/std";
@@ -15,18 +15,20 @@ import { commerceActionTitle } from "@kiji-kinetics/area-commerce-contract/ui/fe
 import {
   parseCommerceActionRecordResponse,
 } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { googleConfig } from "@kiji-kinetics/control/worker/google-oidc-config";
-import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { enableCapability, mutationHeaders } from "./access-route-support";
-import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
+import {
+  approveAndExecute,
+  readMenuDraftAs,
+} from "./cafe-menu-journey-support";
+import {
+  menuDraftEditArgs,
+  toolOutput,
+} from "./menu-board-journey-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
   MERCHANT,
-  OWNER,
   installEffectAuthority,
-  lastListingToolText,
   listingNonce,
   postControl,
   providerClient,
@@ -66,18 +68,6 @@ type Script = {
   notSoldItemId: string;
   draftRevision: number;
 };
-
-function edit(fields: Record<string, unknown>): Record<string, unknown> {
-  return {
-    itemId: null,
-    sectionId: null,
-    productId: null,
-    title: null,
-    description: null,
-    order: null,
-    ...fields,
-  };
-}
 
 it("publishes an agent's menu only after an owner approves that exact menu", async ({
   task,
@@ -144,7 +134,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
     "<@U0PANTRY> Call the menu Autumn menu, put the sesame cookie on it and set it up to publish.",
   );
   await expect.poll(slack.visibleMessageCount, { timeout: 20_000 }).toBe(2);
-  const draft = await readDraft(session);
+  const draft = await readMenuDraftAs(BASE, session);
   expect(draft.draft.title).toBe("Autumn menu");
   expect(draft.draft.items.map((item) => item.displayName)).toEqual([
     "Sesame cookie",
@@ -164,7 +154,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
       })
     ).json(),
   );
-  expect(commerceActionTitle(card.verb)).toBe("Publish café menu");
+  expect(commerceActionTitle(card.verb, "en")).toBe("Publish café menu");
   if (card.details.kind !== "publish_cafe_menu")
     throw new Error(`Unexpected card ${card.details.kind}`);
   expect(card.details.menu.name).toBe("Autumn menu");
@@ -195,7 +185,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
     .poll(delivered.bind(null, slack), { timeout: 20_000 })
     .toContain("PI_MENU_LATTE_IN_DRAFT");
   expect(
-    (await readDraft(session)).draft.items.map((item) => item.displayName),
+    (await readMenuDraftAs(BASE, session)).draft.items.map((item) => item.displayName),
   ).toEqual(["Sesame cookie", "Hojicha latte"]);
 
   // The owner approves the first proposal: the live menu is what they saw.
@@ -240,7 +230,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
       method: "POST",
       headers: mutationHeaders(session),
       body: JSON.stringify({
-        documentRevision: (await readDraft(session)).revision,
+        documentRevision: (await readMenuDraftAs(BASE, session)).revision,
         hours: SERVING_HOURS,
       }),
     },
@@ -339,7 +329,7 @@ async function respondPrivate(
     case 2:
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({ kind: "rename_menu", title: "Secret menu" }),
+        menuDraftEditArgs({ kind: "rename_menu", title: "Secret menu" }),
         "pi_menu_private_edit",
       );
     default:
@@ -366,75 +356,12 @@ function delivered(slack: ReturnType<typeof slackSimulator>): string {
   return slack.messages.map((message) => message.text).join("\n");
 }
 
-async function readDraft(session: IssuedControlSession) {
-  const response = await exports.default.fetch(
-    `${BASE}/collaboration/menu-draft`,
-    { headers: mutationHeaders(session) },
-  );
-  expect(response.status).toBe(200);
-  const body = (await response.json()) as {
-    value: {
-      revision: number;
-      draft: { title: string; items: { id: string; displayName: string }[] };
-    };
-  };
-  return body.value;
-}
-
 async function liveMenu() {
   const stock = await providerClient().readStockSnapshot(MERCHANT);
   if (!stock.ok) throw new Error(JSON.stringify(stock.error));
   return stock.value.foodService.resources.menus.find(
     (menu) => menu.menuId === MENU_ID,
   );
-}
-
-async function approveAndExecute(
-  session: IssuedControlSession,
-  nonce: string,
-  name: string,
-  options: Readonly<{ expectedStatus: number }> = { expectedStatus: 200 },
-): Promise<unknown> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  const action = await organisation.getAction({
-    organisationId: ORGANISATION_ID,
-    nonce,
-    now: Date.now(),
-  });
-  if (!action.ok) throw new Error(action.error.code);
-  const config = googleConfig(env);
-  if (config === null) throw new Error("Missing approval configuration");
-  const grant = await completeCommerceApprovalFixture({
-    db: env.DB,
-    config,
-    action: action.value.action,
-    userId: OWNER,
-    subject: "e2e-slack-actor",
-    email: "e2e-slack-actor@example.invalid",
-    stepUpId: `pi-menu-${name}-step-up`,
-  });
-  const approved = await postControl(
-    session,
-    `/${nonce}/approval`,
-    {},
-    `pi-menu-${name}-approve`,
-    grant,
-  );
-  expect(approved.status, await approved.clone().text()).toBe(200);
-  const executed = await postControl(
-    session,
-    `/${nonce}/execute`,
-    {},
-    `pi-menu-${name}-execute`,
-  );
-  expect(executed.status, await executed.clone().text()).toBe(
-    options.expectedStatus,
-  );
-  return executed.json();
 }
 
 function revisionIn(toolText: string): number {
@@ -460,17 +387,6 @@ function itemIdNamed(toolText: string, displayName: string): string {
   throw new Error(`No item ${displayName} in ${toolText}`);
 }
 
-/** The text that the tool returned, without the model request's wrapper. */
-function toolOutput(body: Record<string, unknown>): string {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  if (!messages.some((item) => isRecord(item) && item.role === "tool"))
-    return "";
-  const wrapped: unknown = JSON.parse(lastListingToolText(body));
-  return isRecord(wrapped) && typeof wrapped.output === "string"
-    ? wrapped.output
-    : JSON.stringify(wrapped);
-}
-
 async function respond(
   requests: Record<string, unknown>[],
   script: Script,
@@ -491,13 +407,13 @@ async function respond(
     case 2:
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({ kind: "rename_menu", title: "Autumn menu" }),
+        menuDraftEditArgs({ kind: "rename_menu", title: "Autumn menu" }),
         "pi_menu_rename",
       );
     case 3:
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({
+        menuDraftEditArgs({
           kind: "add_item",
           productId: script.cookieId,
           title: "Sesame cookie",
@@ -510,7 +426,7 @@ async function respond(
       script.cookieItemId = itemIdNamed(last, "Sesame cookie");
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({
+        menuDraftEditArgs({
           kind: "add_item",
           productId: "product_not_sold_here",
           title: "Not sold here",
@@ -541,7 +457,7 @@ async function respond(
       expect(last).toContain("Not sold here");
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({ kind: "remove_item", itemId: script.notSoldItemId }),
+        menuDraftEditArgs({ kind: "remove_item", itemId: script.notSoldItemId }),
         "pi_menu_remove",
       );
     case 8:
@@ -563,7 +479,7 @@ async function respond(
     case 11:
       return openRouterToolCall(
         "menu_draft_edit",
-        edit({
+        menuDraftEditArgs({
           kind: "add_item",
           productId: script.latteId,
           title: "Hojicha latte",

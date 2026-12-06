@@ -36,6 +36,9 @@ import { seconds } from "./oven-logistics";
 import type { ProposalDecision } from "./recipe-workspace";
 import { wireRoute } from "./recipe-graph-wires";
 import type { PortKind } from "./recipe-graph-wires";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { GRAPH_MESSAGES } from "./recipe-graph-messages";
+import { RECIPE_MESSAGES } from "./recipe-messages";
 
 export type RecipeGraphStage = Readonly<{
   id: string;
@@ -64,7 +67,8 @@ export function buildPlan(
 export function taskTimeline(
   tasks: readonly TaskView[],
   end: number,
-  run: "Draft" | "Proposal",
+  /** The name of the run that the lanes show: the draft or the proposal. */
+  run: string,
   graph: RecipeGraph,
   diff: WorkflowDiff,
 ): React.ReactNode {
@@ -93,12 +97,13 @@ export function taskTimeline(
       </li>,
     );
   }
+  const messages = GRAPH_MESSAGES[portalLanguage()];
   return (
-    <section aria-label="Task timeline">
+    <section aria-label={messages.taskTimeline}>
       <header>
-        <h3>Task timeline</h3>
+        <h3>{messages.taskTimeline}</h3>
         <span>
-          {run} · 0–{Number(seconds(end)).toFixed(1)} s
+          {messages.timelineRange(run, Number(seconds(end)).toFixed(1))}
         </span>
       </header>
       <ol className="recipe-graph-timeline">{rows}</ol>
@@ -134,7 +139,9 @@ function timelineBar(
 }
 
 /** Steps that a decision skipped in every instance of the run. */
-export function skippedKeys(run: DraftComparison["draft"]): ReadonlySet<string> {
+export function skippedKeys(
+  run: DraftComparison["draft"],
+): ReadonlySet<string> {
   const skipped = new Set<string>();
   const ran = new Set<string>();
   if (run.logistics.kind === "available")
@@ -163,17 +170,18 @@ export function overviewEdge(
 export function ignoreFailure(): void {}
 
 export function decisionText(decision: ProposalDecision): string {
+  const words = GRAPH_MESSAGES[portalLanguage()].decision;
   switch (decision.kind) {
     case "approved":
-      return `Applied revision ${String(decision.revision)}. New runs use it.`;
+      return words.approved(decision.revision);
     case "declined":
-      return "You declined the proposal. Nothing changed.";
+      return words.declined;
     case "stale":
-      return "The recipe changed after this proposal, so it did not apply. Ask the agent again.";
+      return words.stale;
     case "human_intervention":
-      return "A person changed the same steps in the draft, so the proposal did not apply. Apply or undo that work, and ask the agent again.";
+      return words.human;
     case "closed":
-      return "This proposal is already closed.";
+      return words.closed;
   }
 }
 
@@ -182,18 +190,19 @@ export function findingItem(finding: RunFinding): React.ReactNode {
 }
 
 export function findingText(finding: RunFinding): string {
+  const words = GRAPH_MESSAGES[portalLanguage()].finding;
   switch (finding.kind) {
     case "late_order":
       return finding.waitSeconds === null
-        ? `${finding.subject} did not finish.`
-        : `${finding.subject} waited ${Math.round(finding.waitSeconds)} s.`;
+        ? words.notFinished(finding.subject)
+        : words.waited(finding.subject, Math.round(finding.waitSeconds));
     case "decision_rejected":
-      return `${finding.subject}: the decision rejected.`;
+      return words.rejected(finding.subject);
     case "task_failed":
     case "recovery_failed":
-      return `${finding.subject} failed at ${Math.round(finding.atSeconds)} s.`;
+      return words.failed(finding.subject, Math.round(finding.atSeconds));
     case "run_blocked":
-      return `The run stopped at ${Math.round(finding.atSeconds)} s. It needs ${finding.subject}.`;
+      return words.blocked(finding.subject, Math.round(finding.atSeconds));
   }
 }
 
@@ -207,15 +216,21 @@ export function changeItem(kind: string, label: string): React.ReactNode {
 
 export function simulatedText(comparison: DraftComparison): string {
   const { applied, draft } = comparison;
+  const messages = GRAPH_MESSAGES[portalLanguage()];
   const parts = [
-    `Simulated. End ${applied.endSeconds.toFixed(1)} s → ${draft.endSeconds.toFixed(1)} s.`,
+    messages.simulated(
+      applied.endSeconds.toFixed(1),
+      draft.endSeconds.toFixed(1),
+    ),
   ];
   if (applied.orders + draft.orders > 0)
-    parts.push(`Late orders ${applied.lateOrders} → ${draft.lateOrders}.`);
+    parts.push(messages.simulatedLate(applied.lateOrders, draft.lateOrders));
   return parts.join(" ");
 }
 
-export function workflowChoice(workflow: Readonly<{ id: string }>): GraphChoice {
+export function workflowChoice(
+  workflow: Readonly<{ id: string }>,
+): GraphChoice {
   return graphChoice(workflow.id);
 }
 
@@ -247,7 +262,10 @@ export function removedLabel(item: Readonly<{ label: string }>): string {
   return item.label;
 }
 
-export function problemItem(problem: DraftProblem, index: number): React.ReactNode {
+export function problemItem(
+  problem: DraftProblem,
+  index: number,
+): React.ReactNode {
   return <li key={index}>{problem.message}</li>;
 }
 
@@ -345,7 +363,10 @@ export function nodeState(
   const last = stages.at(-1);
   if (last === undefined) return { state: "not-started", stateLabel: "" };
   if (done.length === stages.length || done.length === 0) return last;
-  return { state: "current", stateLabel: "Current" };
+  return {
+    state: "current",
+    stateLabel: RECIPE_MESSAGES[portalLanguage()].stage.current,
+  };
 }
 
 function stageInState(state: string, stage: RecipeGraphStage): boolean {
@@ -375,20 +396,13 @@ export function secondsText(seconds: number): string {
 }
 
 export function roleLabel(role: RecipeGraphNode["role"]): string {
+  const messages = GRAPH_MESSAGES[portalLanguage()];
   switch (role) {
-    case "work":
-      return "Work";
-    case "process":
-      return "Process";
-    case "machine":
-      return "Machine";
-    case "robot":
-      return "Robot";
-    case "check":
-      return "Check";
     case "accept":
-      return "If accepted";
+      return messages.ifAccepted;
     case "reject":
-      return "If rejected";
+      return messages.ifRejected;
+    default:
+      return messages.role[role];
   }
 }

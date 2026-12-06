@@ -26,6 +26,7 @@ import {
   terminalPreviewMutation,
   terminalPreviewRead,
 } from "./cafe-preview-terminals";
+import { shopPhoto } from "../demo/shop-photo";
 
 /*
  * The Café pages with example data, in the Portal frame. The page answers
@@ -199,6 +200,13 @@ function menuPublication(): unknown {
       { productId: "product_scone", title: "Earl Grey scone", image: null },
     ],
     published: { revision: 5, entries: 8 },
+    // Plan 108 phase 3: the stock items that an option's stock change names.
+    stockItems: [
+      { id: "item_whole_milk", name: "Whole milk", unit: "milliliter" },
+      { id: "item_oat_milk", name: "Oat milk", unit: "milliliter" },
+      { id: "item_soy_milk", name: "Soy milk", unit: "milliliter" },
+      { id: "item_espresso_beans", name: "Espresso beans", unit: "gram" },
+    ],
     hours: null,
     shopUrl: "https://kissa-kiji.order.kiji.sh/",
     shopName: {
@@ -326,10 +334,7 @@ function soldOut(): unknown {
 /** A shop photo of the storefront's own files, for a Register key. */
 function registerPhoto(file: string, altText: string) {
   return {
-    url: new URL(
-      `../../../storefront/public/products/patisserie/${file}-320.webp`,
-      import.meta.url,
-    ).href,
+    url: shopPhoto(file),
     altText,
   };
 }

@@ -32,27 +32,92 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   top left has the way home and the workspace search; the console's tools (search,
   appearance, Ask and the account) are at the top right. On a narrow screen the
   Portal draws its own bar.
-- In the top bar of the shift, the name of the shift and the arrow beside it are the
-  workflow picker: they open the Workflow panel. The arrow is the button, and its
-  name for a screen reader is "Workflow". The top bar of a production has the same
-  picker.
+- The floor and the production workspace have one frame (`floor-frame.css`), as a
+  recipe view has: a header band, one panel at a time as a column beside the scene,
+  and a run bar. The scene takes the room that the panel leaves, and the camera
+  keeps the whole floor in view when the scene is narrow. On a phone a panel is a
+  sheet from the foot of the page, and the bars leave while it is open.
+- The header reads as a path: "Simulator / Recipes / <name>". "Recipes" opens the
+  Workflow panel on the catalog. The name of the shift opens the same panel; a
+  hidden button with the name "Workflow" does the same for a screen reader. The
+  header of a production has the same path, and there the arrow beside the name is
+  the "Workflow" button. The catalog page of a production has "← Back": it returns
+  to the page before it, and from the first page to the floor's Recipes panel. An
+  open panel shows the accent on its button.
+- The run bar of the floor has the play control, the clock, a rail with one stage
+  for each station of the followed batch (a click moves the time to that stage),
+  the speed, "Next event" and the timeline. The rail is the rail of a recipe view
+  (`production-run/shared/stage-rail.tsx`).
+- The panel of a production has one handle that changes its width.
 - A drink or bake row of the Workflow catalog shows the photo of the shop product
   that it makes, found by words of the product's name; a row with no such product
   shows its icon.
 - A production shows its times as a clock of the time since the run started
   ("12:05", "1:10:49"), not as raw seconds. The saved runs show each run by its
   name, not by its id.
-- The Workflow panel opens on the catalog (`workflow-catalog.tsx`): one row of
-  filters with counts ("All", "Drinks", "Bakes", "Robots", "Shifts"), then a
-  group for each kind under its name: a framed list with a row for each workflow.
-  A row has a picture, the name, one line that says what the workflow does, and at
-  its end the main equipment. "All" shows every group; a filter shows the group of
-  its kind. A row of "Shifts" has a tag in place of the equipment (Loop, Shift or
-  Saved), because the group holds more than one
-  kind. The floor plan's panel and the production workspace share the catalog. A row
-  opens its view. The production
-  workspace's top bar shows the name of the view that its panel shows (a recipe form,
-  the café shift or the saved runs), or the production's name.
+- The Workflow panel opens on the catalog (`workflow-catalog.tsx`): a search field
+  and one row of filters with counts ("All", "Drinks", "Bakes", "Robots",
+  "Shifts"), which stay in view, then a group for each kind under its name with a
+  row for each workflow. A row has a picture, the name and one line that says what
+  the workflow does. The search reads the name, that line and the main equipment;
+  with no match the panel says "No recipe matches this search." "All" shows every
+  group; a filter shows the group of its kind. The row of the workflow on screen
+  has the mark "Showing". A row of "Shifts" has a tag (Loop, Shift or Saved),
+  because the group holds more than one
+  kind. The floor plan's panel and the production workspace show one catalog with
+  the same rows in the same order (`catalogRows`). On a production's page, the row
+  of that production shows its batches, and the other production and "Financier
+  morning" open from the floor. The production workspace's top bar shows the name
+  of the view that its panel shows (a recipe form, the café shift or the saved
+  runs), or the production's name. A new page of a production's panel opens at its
+  top; the catalog opens at the place where the person left it.
+- A row of the catalog shows its setup in the panel (`recipe-setup.tsx`): the forms
+  of a recipe, the links of the appliance rehearsals or the saved runs. The floor,
+  the header and the run bar stay in view, and "← Back" returns to the list at the
+  place, the search and the filter that the person left. The setup of a financier
+  station moves the camera to that station. Only the two productions ("Robot tray
+  rehearsal" and "Financier batches with robot") open their own page from a row.
+- The page of a row starts with a head (`CatalogHead`): the picture of the row at
+  64px, the name, and one line with the main equipment, or with what the workflow
+  does when the row names no equipment. The setup page of a production's own panel
+  has the same head.
+- In a setup form, a choice of up to four options shows as cards (`ChoiceCards` in
+  `foundation/ui`): one card for each option, with the part of its label in brackets
+  as a second line, and a filled mark on the chosen card. Two options sit side by
+  side. A choice of more options stays a dropdown, as does each choice of a scenario
+  form in a recipe view. A journey chooses a card or a dropdown item with the same
+  `chooseOption` helper.
+- A number field of a recipe form (`RecipeNumber`) is a box with the value and the
+  unit as a quiet mark at its end. The unit is the part in brackets at the end of
+  the label ("Coffee dose (g)" shows "Coffee dose" and "g"), so a label of a time
+  or a mass names its unit there. The whole label stays the name of the field for
+  a screen reader and a journey. A count names the thing that it counts: "Milk tea
+  (batches)" shows "Milk tea" and "batches". A unit is one word of up to four
+  characters, or of up to seven plain letters; a longer note in brackets stays in
+  the label. Words after " · " in the brackets stay in the label too ("Earliest
+  task start (s · after 06:00)"). The bakery shift uses this field for its seven
+  counts, and the route forms of a production use it for each earliest start. In
+  the bakery shift and in a production's panel the box has the look of the fields
+  beside it. The cold-cell route and the spanner-oven forms have no number field.
+- The sections of the bakery shift form are one column, so a dropdown shows its
+  value in a narrow panel. A checkbox of a panel sits beside its words at its own
+  size.
+- The prepare button of a setup opens the recipe view. This is the one change of
+  page between the list and a prepared recipe. The header of the recipe view starts
+  with the button "← Back" (its name is "Back to recipes"), where the floor has its
+  "Recipes" button. It returns to the panel that prepared the recipe, and the setup
+  keeps the values that the person entered. A recipe that a production's own panel
+  prepared returns to that production.
+- Each change between the floor, a recipe view and a production is one cross-fade
+  of 220ms (`changeView` in `foundation/ui`, a view transition of the browser): the
+  old page stays on screen until the new page is ready. The page that a person
+  opens grows from 98.5% as it appears, and the page that a person leaves with
+  "Back" shrinks to 98.5% as it fades. The rest of the Portal does not move.
+  Reduced motion, a browser without view transitions and a page that draws no
+  frame for 200ms (a covered window) change the page with no fade.
+- The catalog of the floor ends with the file field "Open recipe, oven route or
+  saved production run" and with the results that a person kept to compare. The
+  results stay while the Simulator page is open, across recipe views.
 - Details › Inputs: the Scenario and Orders presets, the auto-scale switch, the four
   main fields, and two rows that open a side drawer each: "Order arrivals" (the order
   editor and its JSON) and "More settings" (the other fields of the shift).
@@ -85,7 +150,9 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   `route.tsx`). It settles no task and dispatches no work.
 - If the scene does not load, the page says "3D unavailable" and the workflow, the
   timeline and the inspector stay usable. The scene follows `prefers-reduced-motion`.
-  The camera has an angled view, a top view and a recenter control.
+  The camera control is one bar at the foot of the scene: "Whole floor", "Top view",
+  a button for each of the batter, oven and packing stations, the label detail, and
+  the tools of the room.
 - Each station, batch and worker has a one-line label above it (`scene-labels.ts`). Every
   label is an ink chip: black on the light theme and white on the dark theme. A click on
   a label selects its object without opening the Details panel. The selected label gets

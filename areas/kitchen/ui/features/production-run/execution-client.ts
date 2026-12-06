@@ -12,6 +12,7 @@ import { isRecord, sha256Hex } from "@kiji-kinetics/std";
 import { PRODUCTION_EXECUTION_MANIFEST } from "@kiji-kinetics/production-simulation/execution-manifest";
 import { MAX_ENCODED_ARTIFACT_BYTES } from "@kiji-kinetics/production-simulation/runs/run-artifact-file";
 import { MODEL_INDEX_FILE } from "@kiji-kinetics/production-simulation/native/model-packs";
+import { isBootedReply, type ExecutionRequest } from "./execution-protocol";
 
 /**
  * The Portal's side of a production execution. The Portal runs one engine:
@@ -27,7 +28,7 @@ export type ExecutionWorker = Readonly<{
   manifest: ExecutionManifest;
   artifacts: RunArtifactStore;
   /** Sends one protocol request and resolves with the worker's reply. */
-  request(request: Readonly<Record<string, unknown>>): Promise<unknown>;
+  request(request: ExecutionRequest): Promise<unknown>;
   /** Ends the worker at once. Every world it holds is lost. */
   terminate(): void;
 }>;
@@ -83,7 +84,11 @@ type WorkerLifetime =
   | Readonly<{ kind: "active"; error?: never }>
   | Readonly<{ kind: "closed"; error: Error }>;
 
-/** Serial delivery prevents asynchronous host commands from sharing a turn. */
+/**
+ * One request at a time to the worker. The host has its own queue; this one
+ * also orders the jobs, and keeps the artifact transfer of a host request
+ * next to it.
+ */
 class WorkerConnection implements ExecutionWorker {
   readonly manifest: ExecutionManifest;
   readonly artifacts: RunArtifactStore;
@@ -92,7 +97,6 @@ class WorkerConnection implements ExecutionWorker {
   private lifetime: WorkerLifetime = { kind: "active" };
   private sequence = 0;
   private tail: Promise<void> = Promise.resolve();
-  private admission: "empty" | "begun" = "empty";
 
   constructor(manifest: ExecutionManifest, artifacts: RunArtifactStore) {
     this.manifest = manifest;
@@ -163,14 +167,17 @@ class WorkerConnection implements ExecutionWorker {
     return new Promise(this.send.bind(this, request));
   }
 
-  request(request: Readonly<Record<string, unknown>>): Promise<unknown> {
+  request(request: ExecutionRequest): Promise<unknown> {
     const reply = this.tail.then(this.execute.bind(this, request));
     this.tail = reply.then(discardReply, discardReply);
     return reply;
   }
 
+  /**
+   * Stores each artifact that the host offers. The host answers in each state
+   * of its session (Refactor 18, step 3), so the client keeps no copy of it.
+   */
   private async drainArtifacts(): Promise<void> {
-    if (this.admission === "empty") return;
     let acknowledged: string | null = null;
     for (;;) {
       const reply = await this.exchange({ kind: "artifact", acknowledged });
@@ -186,10 +193,10 @@ class WorkerConnection implements ExecutionWorker {
   private async execute(
     request: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
+    // Before the boot no host answers.
+    if (request.kind === "boot") return this.exchange(request);
     await this.drainArtifacts();
     const reply = await this.exchange(request);
-    if (isRecord(reply) && reply.kind === "began") this.admission = "begun";
-    if (isRecord(reply) && reply.kind === "disposed") this.admission = "empty";
     if (isRecord(reply) && reply.kind === "refused") return reply;
     await this.drainArtifacts();
     return reply;
@@ -218,9 +225,12 @@ function readArtifactTransfer(raw: unknown) {
 
 /**
  * Starts the worker of the execution bundle that this Portal pins, after a
- * check of each of its files.
+ * check of each of its files. An abort ends the worker that the start made,
+ * for example one that does not answer its boot.
  */
-export async function openExecutionWorker(): Promise<Opened> {
+export async function openExecutionWorker(
+  signal?: AbortSignal,
+): Promise<Opened> {
   const pinned = await parseExecutionManifest(PRODUCTION_EXECUTION_MANIFEST);
   if (!pinned.ok) return pinned;
   const manifest = pinned.value;
@@ -253,13 +263,17 @@ export async function openExecutionWorker(): Promise<Opened> {
     };
   }
   const worker = new WorkerConnection(resolved.value, artifacts);
+  const abandon = worker.terminate.bind(worker);
+  if (signal?.aborted === true) abandon();
+  signal?.addEventListener("abort", abandon, { once: true });
   const booted = await worker.request({
     kind: "boot",
     manifest: resolved.value,
     runtimeUrl: `${ROOT}/bundles/${resolved.value.runtime.id}`,
     files: Object.fromEntries(kept),
   });
-  if (!isRecord(booted) || booted.kind !== "booted") {
+  signal?.removeEventListener("abort", abandon);
+  if (!isBootedReply(booted)) {
     worker.terminate();
     return { ok: false, error: { code: "worker_not_started", detail: booted } };
   }

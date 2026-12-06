@@ -63,10 +63,12 @@ export {
   COLLABORATION_AGENT_DRAFT_TEXT_LIMIT,
   COLLABORATION_AGENT_ACTION_ELEMENTS,
   COLLABORATION_AGENT_COLOR_KEYS,
+  COLLABORATION_AGENT_COLORS,
   isCollaborationAgentAction,
   type CollaborationAgent,
   type CollaborationAgentAction,
   type CollaborationAgentActivity,
+  type CollaborationAgentColor,
   type CollaborationAgentColorKey,
 } from "./agent-presence.ts";
 export {

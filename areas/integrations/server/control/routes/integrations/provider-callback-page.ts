@@ -211,16 +211,16 @@ const CALLBACK_TONE_ICONS: Readonly<Record<CallbackTone, string>> = {
 const PROVIDER_CALLBACK_PAGE_STYLES = `
   :root {
     color-scheme: light dark;
-    --ground: oklch(0.985 0.004 91);
-    --paper: oklch(0.985 0.004 91);
-    --surface: oklch(0.944 0.01 82);
+    --ground: oklch(0.997 0.001 106);
+    --paper: oklch(0.997 0.001 106);
+    --surface: oklch(0.961 0.004 91);
     --border: oklch(0.881 0.012 80);
     --ink: oklch(0.224 0.007 67);
     --ink-strong: oklch(0.224 0.007 67);
     --ink-2: oklch(0.464 0.015 75);
     --primary: oklch(0.224 0.007 67);
     --primary-hover: oklch(0.27 0.009 70);
-    --on-primary: oklch(0.985 0.004 91);
+    --on-primary: oklch(0.997 0.001 106);
     --focus: oklch(0.224 0.007 67);
     --ok-text: oklch(0.44 0.09 155);
     --ok-bg: oklch(0.95 0.03 150);
@@ -247,13 +247,13 @@ const PROVIDER_CALLBACK_PAGE_STYLES = `
       --paper: oklch(0.245 0.007 67);
       --surface: oklch(0.225 0.006 67);
       --border: oklch(0.33 0.008 72);
-      --ink: oklch(0.944 0.01 82);
-      --ink-strong: oklch(0.985 0.004 91);
+      --ink: oklch(0.961 0.004 91);
+      --ink-strong: oklch(0.997 0.001 106);
       --ink-2: oklch(0.838 0.014 78);
-      --primary: oklch(0.985 0.004 91);
+      --primary: oklch(0.997 0.001 106);
       --primary-hover: oklch(0.905 0.012 80);
       --on-primary: oklch(0.224 0.007 67);
-      --focus: oklch(0.985 0.004 91);
+      --focus: oklch(0.997 0.001 106);
       --ok-text: oklch(0.84 0.09 155);
       --ok-bg: oklch(0.33 0.04 155);
       --warn-text: oklch(0.88 0.09 80);

@@ -1,6 +1,8 @@
 import React from "react";
 import {
+  buyerMenuLanguages,
   commerceAddressNeedsState,
+  localizeBuyerMenu,
   type CommerceInternationalShippingCountry,
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
@@ -16,7 +18,7 @@ import {
 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
 import { patisserieProduct, type PatisserieProductId } from "./patisserie.tsx";
-import type { CafeLanguage } from "./checkout-errors.ts";
+import type { Language, MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   BuyerBasket,
   BuyerContactDraft,
@@ -184,10 +186,16 @@ export class QuantityStepper extends React.PureComponent<QuantityStepperProps> {
   }
 }
 
+/**
+ * The café's items. With a `language`, each menu shows its names in that
+ * language where it has them (Plan 103); without one, the source names.
+ */
 export function cafeSelection(
-  catalog: CommerceBuyerCatalogV1,
+  source: CommerceBuyerCatalogV1,
   config: CafeConfiguration,
+  language?: Language,
 ): CafeSelectionResult {
+  const catalog = language === undefined ? source : localizedCatalog(source, language);
   if (config.storefrontId !== catalog.storefront.storefrontId) {
     return {
       ok: false,
@@ -207,6 +215,34 @@ export function cafeSelection(
   if (first === undefined)
     return { ok: false, message: "The café menu is not serving now. Check the shop’s hours and try again." };
   return { ok: true, value: { products: [first, ...products.slice(1)] } };
+}
+
+/** The catalog with each menu's names in `language` (Plan 103 D6). */
+function localizedCatalog(
+  catalog: CommerceBuyerCatalogV1,
+  language: Language,
+): CommerceBuyerCatalogV1 {
+  return {
+    ...catalog,
+    menus: catalog.menus.map((menu) => localizeBuyerMenu(menu, language)),
+  };
+}
+
+/**
+ * The languages of the shop's menus, each source language first; empty
+ * when no menu names its language. The order page then offers every
+ * language of its own buttons.
+ */
+export function cafeMenuLanguages(
+  catalog: CommerceBuyerCatalogV1,
+): readonly MenuLanguage[] {
+  const languages: MenuLanguage[] = [];
+  for (const menu of catalog.menus) {
+    for (const language of buyerMenuLanguages(menu)) {
+      if (!languages.includes(language)) languages.push(language);
+    }
+  }
+  return languages;
 }
 
 type PublishedMenuSection = Readonly<{
@@ -254,8 +290,9 @@ export function publishedMenuSections(
 }
 
 /**
- * Every item of a shop's published menus, in menu order. An item shows its
- * listing's title, description and first image.
+ * Every item of a shop's published menus, in menu order. An item shows the
+ * menu's name and description of it (Plan 103 D4), or its listing's title
+ * and description on a menu that has none, and the listing's first image.
  */
 function publishedMenuProducts(
   catalog: CommerceBuyerCatalogV1,
@@ -280,7 +317,7 @@ function publishedMenuProducts(
 }
 
 function publishedMenuConfiguration(
-  entry: Readonly<{ menuEntryId: string }>,
+  entry: Readonly<{ menuEntryId: string; name?: string; description?: string }>,
   listing: CommerceBuyerCatalogListingV1,
 ): CafeProductConfiguration {
   const image = listing.media.find((item) => item.kind === "image");
@@ -292,8 +329,8 @@ function publishedMenuConfiguration(
     imageAlt: image?.altText ?? "",
     preparation: "unstated",
     copy: {
-      title: listing.title,
-      description: listing.description,
+      title: entry.name ?? listing.title,
+      description: entry.description ?? listing.description,
       allergens: "",
     },
   };
@@ -855,7 +892,7 @@ export function cafeCheckoutReviewLines(
   catalog: CommerceBuyerCatalogV1,
   config: StorefrontConfiguration,
   copy: CafeInterfaceCopy,
-  language: CafeLanguage,
+  language: Language,
 ): readonly CheckoutReviewLine[] {
   return quote.quote.lines.map((line) => {
     switch (line.kind) {
@@ -872,12 +909,7 @@ export function cafeCheckoutReviewLines(
         return {
           key: `menu:${line.menuId}:${line.menuEntryId}`,
           label: item.title,
-          detail: cafeReviewLineDetail(
-            line.modifierOptionIds,
-            item.preparation,
-            copy,
-            language,
-          ),
+          detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
           quantity: line.quantity,
           total: line.lineTotal,
           imageUrl: item.imageUrl,
@@ -898,37 +930,54 @@ export function cafeCheckoutReviewLines(
 }
 
 export function cafeReviewLineDetail(
-  modifierOptionIds: readonly string[],
+  modifiers: readonly string[],
   preparation: CafeProductConfiguration["preparation"],
   copy: CafeInterfaceCopy,
-  language: CafeLanguage,
 ): string {
-  const names = modifierOptionIds
-    .map((modifierOptionId) => cafeModifierName(language, modifierOptionId, ""))
-    .filter(hasText);
-  return [names.join(", "), cafeProductPreparation(copy, preparation).label]
+  return [modifiers.join(", "), cafeProductPreparation(copy, preparation).label]
     .filter(hasText)
     .join(" · ");
 }
 
 /**
  * What a quote's menu line shows. On a shop's order page it is the item's
- * listing; the demo shops show their own products' copy and art.
+ * listing; the demo shops show their own products' copy and art. The chosen
+ * options show by their names in `language` (Plan 103).
  */
 export function menuLineItem(
-  line: Readonly<{ menuEntryId: string; variantId: string }>,
+  line: Readonly<{
+    menuEntryId: string;
+    variantId: string;
+    modifierOptionIds: readonly string[];
+  }>,
   catalog: CommerceBuyerCatalogV1,
   config: StorefrontConfiguration,
-  language: CafeLanguage,
+  language: Language,
 ): Readonly<{
   title: string;
   imageUrl: string | undefined;
   preparation: CafeProductConfiguration["preparation"];
+  modifiers: readonly string[];
 }> {
-  const menuEntryId =
-    config.kind === "cafe" && config.presentation === "menu"
-      ? undefined
-      : cafeProductIdOfLine(line);
+  const entry = localizedCatalog(catalog, language)
+    .menus.flatMap((menu) => menu.entries)
+    .find((candidate) => candidate.menuEntryId === line.menuEntryId);
+  const options = (entry?.modifierGroups ?? []).flatMap(
+    (group) => group.options,
+  );
+  const ownMenu = config.kind === "cafe" && config.presentation === "menu";
+  const modifiers = line.modifierOptionIds
+    .map((modifierOptionId) =>
+      cafeModifierName(
+        language,
+        modifierOptionId,
+        options.find((option) => option.modifierOptionId === modifierOptionId)
+          ?.name ?? "",
+        !ownMenu,
+      ),
+    )
+    .filter(hasText);
+  const menuEntryId = ownMenu ? undefined : cafeProductIdOfLine(line);
   const demo =
     menuEntryId === undefined
       ? undefined
@@ -938,23 +987,29 @@ export function menuLineItem(
       title: cafeProductCopy(language, menuEntryId).title,
       imageUrl: demo.imageUrl,
       preparation: demo.preparation,
+      modifiers,
     };
   const listing = uniqueListing(catalog.listings, line.variantId);
   if (listing !== undefined) {
     const item = publishedMenuConfiguration(
-      { menuEntryId: line.menuEntryId },
+      {
+        menuEntryId: line.menuEntryId,
+        ...(entry?.name === undefined ? {} : { name: entry.name }),
+      },
       listing,
     );
     return {
-      title: listing.title,
+      title: item.copy?.title ?? listing.title,
       imageUrl: item.imageUrl,
       preparation: item.preparation,
+      modifiers,
     };
   }
   return {
     title: language === "ja" ? "メニュー商品" : "Menu item",
     imageUrl: undefined,
     preparation: "made_to_order",
+    modifiers,
   };
 }
 
@@ -969,7 +1024,7 @@ function cafeProductConfiguration(
 export function cafeBasketLines(
   basket: CafeBasket,
   selection: CafeSelection,
-  language: CafeLanguage,
+  language: Language,
   interfaceCopy: CafeInterfaceCopy,
   onDecrease: React.MouseEventHandler<HTMLButtonElement>,
   onIncrease: React.MouseEventHandler<HTMLButtonElement>,
@@ -1006,7 +1061,7 @@ export function cafeBasketLines(
 function cafeBasketItemDetail(
   item: CafeBasketItem,
   product: CafeProductSelection,
-  language: CafeLanguage,
+  language: Language,
 ): string | undefined {
   if (product.entry.modifierGroups.length === 0) return undefined;
   // The demo's one modifier is oat milk, so no choice means dairy milk.
@@ -1019,7 +1074,12 @@ function cafeBasketItemDetail(
     for (const option of group.options) {
       if (item.modifierOptionIds.includes(option.modifierOptionId)) {
         names.push(
-          cafeModifierName(language, option.modifierOptionId, option.name),
+          cafeModifierName(
+            language,
+            option.modifierOptionId,
+            option.name,
+            product.config.flavor !== "menu",
+          ),
         );
       }
     }
@@ -1029,7 +1089,7 @@ function cafeBasketItemDetail(
 
 /** A shop's own item has its listing's copy; a demo product has its own. */
 export function cafeItemCopy(
-  language: CafeLanguage,
+  language: Language,
   config: CafeProductConfiguration,
 ): CafeProductCopy {
   if (config.copy !== undefined) return config.copy;
@@ -1039,7 +1099,7 @@ export function cafeItemCopy(
 }
 
 function cafeProductCopy(
-  language: CafeLanguage,
+  language: Language,
   menuEntryId: CafeProductId,
 ): CafeProductCopy {
   if (isPatisserieProductId(menuEntryId)) {
@@ -1089,14 +1149,20 @@ export function cafeCategoryItemCount(
   return cafeMenuItemCount(copy, count);
 }
 
+/**
+ * The name of an option. The demo presentation names its oat milk with its
+ * own text; a shop's own menu shows the option's own name, in the guest's
+ * language (Plan 108 D6).
+ */
 export function cafeModifierName(
-  language: CafeLanguage,
+  language: Language,
   modifierOptionId: string,
-  fallback: string,
+  name: string,
+  demo: boolean,
 ): string {
-  return modifierOptionId === "modifier_option_oat_milk"
+  return demo && modifierOptionId === "modifier_option_oat_milk"
     ? cafeInterfaceCopy(language).oatMilk
-    : fallback;
+    : name;
 }
 
 function parseCafeProductId(
@@ -1342,7 +1408,7 @@ export function hasText(value: string | undefined): value is string {
   return value !== undefined && value.length > 0;
 }
 
-export function cafeInterfaceCopy(language: CafeLanguage): CafeInterfaceCopy {
+export function cafeInterfaceCopy(language: Language): CafeInterfaceCopy {
   return CAFE_INTERFACE_COPY[language];
 }
 

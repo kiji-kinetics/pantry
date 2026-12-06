@@ -189,6 +189,14 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 98     | A plan      | [plan-98-seams-checkout-joins-purin-checkout.md](../plan-98-seams-checkout-joins-purin-checkout.md)                       |        0 |
 | Plan 99     | A plan      | [plan-99-kiji-migration.md](../plan-99-kiji-migration.md)                                                                 |        7 |
 | Plan 100    | A plan      | [plan-100-kiji-rename.md](../plan-100-kiji-rename.md)                                                                     |        0 |
+| Plan 101    | A plan      | [plan-101-portal-languages.md](../plan-101-portal-languages.md)                                                           |        9 |
+| Plan 102    | A plan      | [plan-102-hours-and-roster.md](../plan-102-hours-and-roster.md)                                                           |        0 |
+| Plan 103    | A plan      | [plan-103-menu-languages.md](../plan-103-menu-languages.md)                                                               |       66 |
+| Plan 104    | A plan      | [plan-104-order-ahead.md](../plan-104-order-ahead.md)                                                                     |       22 |
+| Plan 105    | A plan      | [plan-105-google-maps-agent.md](../plan-105-google-maps-agent.md)                                                         |       19 |
+| Plan 106    | A plan      | [plan-106-sellout-demand.md](../plan-106-sellout-demand.md)                                                               |       38 |
+| Plan 107    | A plan      | [plan-107-customer-scenarios-and-analytics-simulation.md](../plan-107-customer-scenarios-and-analytics-simulation.md)     |        0 |
+| Plan 108    | A plan      | [plan-108-menu-options.md](../plan-108-menu-options.md)                                                                   |        7 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |
@@ -205,3 +213,4 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Refactor 15 | The archive | —                                                                                                                         |      163 |
 | Refactor 16 | A plan      | [refactor-16.md](../refactor-16.md)                                                                                       |       92 |
 | Refactor 17 | A plan      | [refactor-17.md](../refactor-17.md)                                                                                       |        0 |
+| Refactor 18 | A plan      | [refactor-18.md](../refactor-18.md)                                                                                       |        0 |

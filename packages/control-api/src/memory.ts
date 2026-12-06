@@ -5,6 +5,7 @@ import {
   isRecord,
   sameJson,
 } from "@kiji-kinetics/std";
+import { isTimeZoneName } from "@kiji-kinetics/contract-schema/time-zone";
 
 /** One exact Memory revision. Turns, evals and receipts cite this pair. */
 export type MemoryRevisionRef = Readonly<{
@@ -620,7 +621,7 @@ function parseValidity(
       "effectiveUntil",
       "dependsOn",
     ]) ||
-    !timezone(raw.timezone) ||
+    !isTimeZoneName(raw.timezone) ||
     !calendarDate(raw.effectiveFrom) ||
     (raw.effectiveUntil !== null &&
       (!calendarDate(raw.effectiveUntil) ||
@@ -765,17 +766,6 @@ function identifier(raw: unknown): raw is string {
   );
 }
 
-function timezone(raw: unknown): raw is string {
-  if (typeof raw !== "string" || raw.length === 0 || raw.length > 64)
-    return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: raw });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function calendarDate(raw: unknown): raw is string {
   if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(raw))
     return false;
@@ -791,6 +781,6 @@ function calendarDate(raw: unknown): raw is string {
  */
 export {
   identifier as isReviewedRecordId,
-  timezone as isIanaTimezone,
+  isTimeZoneName as isIanaTimezone,
   parseEvidenceList as parseMemoryEvidenceList,
 };

@@ -10,6 +10,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./saved-runs": {
+      "types": "./src/saved-runs.ts",
+      "default": "./src/saved-runs.ts"
     }
   },
   "scripts": {

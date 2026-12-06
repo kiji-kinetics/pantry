@@ -11,7 +11,11 @@ import {
   type ProviderAttemptDiagnostics,
 } from "../../provider-onboarding";
 import { providerLabel } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
-import { ConsentPoint } from "./connect-consent-dialog";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { CONSENT_MESSAGES, ConsentPoint } from "./connect-consent-dialog";
+import { INTEGRATIONS_MESSAGES } from "./integrations-messages";
 import { connectionNeedsAttention } from "./accounts";
 import {
   integrationAccountIsConnected,
@@ -20,6 +24,51 @@ import {
 } from "./settings-support";
 import type { IntegrationAccount, SupportDiagnostics } from "@kiji-kinetics/control-api/portal/settings";
 import type { IntegrationsPageActions, PendingProviderAuthorization, SettingsMutationFeedback } from "@kiji-kinetics/area-integrations-contract/ui/features/integrations/settings-types";
+
+const MESSAGES = defineMessages({
+  en: {
+    needAttention: (names: readonly string[]) =>
+      `${formatConnectionList(names)} need${names.length === 1 ? "s" : ""} attention.`,
+    noAccount: (service: string) => `No ${service} account is connected`,
+    adminConnects: (service: string) =>
+      `A workspace admin can connect ${service} so agents can use business files.`,
+    whatPantryAccesses: (service: string) =>
+      `What Kiji Pantry can access in ${service}`,
+    youChoose: "You choose what to share",
+    dropboxPick: "Agents see only the folders and files you pick.",
+    filesPick: "Agents see only the files you pick.",
+    readOnly: "Read only",
+    neverEdits: "Kiji Pantry never edits, moves or shares your files.",
+    passwordStays: (service: string) =>
+      `Your password stays with ${service}. Remove access at any time.`,
+    continueWith: (service: string) => `Continue with ${service}`,
+    finishSigningIn: (service: string) =>
+      `Finish signing in to ${service} in the window that opened. This page updates as soon as you approve.`,
+    opensInWindow: (service: string) =>
+      `Opens ${service} in a new window. Use a business account if you have one.`,
+  },
+  ja: {
+    needAttention: (names) => `${names.join("、")} の確認が必要です。`,
+    noAccount: (service) => `${service} アカウントは接続されていません`,
+    adminConnects: (service) =>
+      `ワークスペースの管理者が ${service} を接続すると、エージェントが業務のファイルを使えます。`,
+    whatPantryAccesses: (service) =>
+      `Kiji Pantry が ${service} でアクセスできるもの`,
+    youChoose: "共有するものはあなたが選びます",
+    dropboxPick: "エージェントは、選んだフォルダとファイルだけを見ます。",
+    filesPick: "エージェントは、選んだファイルだけを見ます。",
+    readOnly: "読み取り専用",
+    neverEdits:
+      "Kiji Pantry がファイルを編集、移動、共有することはありません。",
+    passwordStays: (service) =>
+      `パスワードは ${service} にだけ保存されます。アクセスはいつでも削除できます。`,
+    continueWith: (service) => `${service} で続ける`,
+    finishSigningIn: (service) =>
+      `開いた画面で ${service} へのログインを完了してください。承認すると、このページはすぐに更新されます。`,
+    opensInWindow: (service) =>
+      `${service} を新しい画面で開きます。ビジネス用のアカウントがあれば、それを使ってください。`,
+  },
+});
 
 /**
  * Connection health is not page furniture: a healthy strip says nothing, and
@@ -33,7 +82,7 @@ export function connectionAttentionMessage(
     .filter(connectionNeedsAttention)
     .map(accountProviderName);
   if (names.length === 0) return null;
-  return `${formatConnectionList(names)} need${names.length === 1 ? "s" : ""} attention.`;
+  return MESSAGES[portalLanguage()].needAttention(names);
 }
 
 function accountProviderName(account: IntegrationAccount): string {
@@ -67,7 +116,6 @@ export function IntegrationSetup(props: {
 
 export function ProviderConnectButton(props: {
   readonly provider: "airtable" | "notion";
-  readonly label: string;
   readonly onClick: () => Promise<void>;
   readonly busy: boolean;
   readonly feedback: SettingsMutationFeedback;
@@ -77,16 +125,18 @@ export function ProviderConnectButton(props: {
     provider: props.provider,
   });
   const errorId = `${props.provider}-connection-error`;
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const service = providerLabel(props.provider);
   return (
     <div className="provider-connect">
       <Button
         variant="primary"
-        aria-label={`${props.label} in a popup`}
+        aria-label={shared.connectAppInPopup(service)}
         onClick={props.onClick}
         disabled={props.busy}
         aria-describedby={error === null ? undefined : errorId}
       >
-        {props.label}
+        {shared.connectApp(service)}
       </Button>
       {error === null ? null : (
         <p id={errorId} className="error-text" role="alert">
@@ -134,6 +184,7 @@ type FileStorageIntegrationPanelProps = {
 export function FileStorageIntegrationPanel(
   props: FileStorageIntegrationPanelProps,
 ): React.ReactNode {
+  const messages = useMessages(MESSAGES);
   const service = providerLabel(props.provider);
   const connected = props.accounts.some(integrationAccountIsConnected);
   return (
@@ -141,8 +192,8 @@ export function FileStorageIntegrationPanel(
       {props.accountList(props.accounts)}
       {!connected && !props.canManage ? (
         <EmptyState
-          title={`No ${service} account is connected`}
-          detail={`A workspace admin can connect ${service} so agents can use business files.`}
+          title={messages.noAccount(service)}
+          detail={messages.adminConnects(service)}
         />
       ) : null}
       {props.canManage ? (
@@ -177,40 +228,39 @@ function FileStorageSetup(props: {
     provider,
   );
   const service = providerLabel(provider);
+  const messages = useMessages(MESSAGES);
+  const shared = useMessages(INTEGRATIONS_MESSAGES);
+  const language = useLanguage();
+  const consent = CONSENT_MESSAGES[language];
   return (
     <section
       className="provider-consent"
       aria-label={
         props.connected
-          ? `Connect another ${service} account`
-          : `Connect ${service}`
+          ? shared.connectAnotherAccount(service)
+          : shared.connectApp(service)
       }
     >
       <ul
         className="connect-consent-points"
-        aria-label={`What Kiji Pantry can access in ${service}`}
+        aria-label={messages.whatPantryAccesses(service)}
       >
         <ConsentPoint
-          title="You choose what to share"
+          title={messages.youChoose}
           detail={
-            provider === "dropbox"
-              ? "Agents see only the folders and files you pick."
-              : "Agents see only the files you pick."
+            provider === "dropbox" ? messages.dropboxPick : messages.filesPick
           }
         />
+        <ConsentPoint title={messages.readOnly} detail={messages.neverEdits} />
         <ConsentPoint
-          title="Read only"
-          detail="Kiji Pantry never edits, moves or shares your files."
-        />
-        <ConsentPoint
-          title="You stay in control"
-          detail={`Your password stays with ${service}. Remove access at any time.`}
+          title={consent.youStayInControl}
+          detail={messages.passwordStays(service)}
         />
       </ul>
       <ProviderConnectAction
         id="file-storage-setup"
         service={service}
-        label={`Continue with ${service}`}
+        label={messages.continueWith(service)}
         state={state}
         disabled={false}
         connect={
@@ -219,8 +269,9 @@ function FileStorageSetup(props: {
             : props.actions.connectGoogleDrive
         }
         cancel={props.actions.cancelProviderAuthorization}
-        help={fileStorageHelp(provider)}
-        waitingHint={`Finish signing in to ${service} in the window that opened. This page updates as soon as you approve.`}
+        help={messages.opensInWindow(service)}
+        waitingHint={messages.finishSigningIn(service)}
+        language={language}
       />
       {props.lastAttempt === null ? null : (
         <LastAttemptNotice
@@ -228,14 +279,11 @@ function FileStorageSetup(props: {
           copy={providerAttemptFailureCopy(
             providerLabel(props.lastAttempt.provider),
             props.lastAttempt.reasonCode,
+            language,
           )}
+          language={language}
         />
       )}
     </section>
   );
-}
-
-function fileStorageHelp(provider: FileContextProvider): string {
-  const service = providerLabel(provider);
-  return `Opens ${service} in a new window. Use a business account if you have one.`;
 }

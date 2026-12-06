@@ -165,6 +165,100 @@ impl Assets {
         })
     }
 
+    fn workcell_manifest(
+        &self,
+        folder: &str,
+        expected_manifest_hash: &str,
+        hash_prefix: &str,
+        label: &str,
+    ) -> Result<(PathBuf, PathBuf, String)> {
+        let dir = self.root.join(folder);
+        let manifest = dir.join("manifest.json");
+        let model = dir.join("native.xml");
+        let setup = dir.join("setup.json");
+        require(&manifest)?;
+        require(&setup)?;
+        require(&model)?;
+        let bytes = fs::read(&manifest)?;
+        ensure!(
+            digest(&bytes) == expected_manifest_hash,
+            "{label} asset build differs from this runner"
+        );
+        let files: BTreeMap<String, String> = read_json(&manifest)?;
+        for (path, expected) in &files {
+            if path.ends_with(".glb") {
+                continue;
+            }
+            let full = self.root.join(path);
+            require(&full)?;
+            #[cfg(not(target_os = "emscripten"))]
+            ensure!(
+                digest(&fs::read(&full)?) == *expected,
+                "{label} asset changed: {path}"
+            );
+            #[cfg(target_os = "emscripten")]
+            let _ = expected;
+        }
+        let hash = digest(format!("{hash_prefix}:{}", digest(&bytes)).as_bytes());
+        Ok((model, setup, hash))
+    }
+
+    /// The ceiling gantry workcell's compiled model, its setup and its identity.
+    pub fn gantry(&self) -> Result<(PathBuf, PathBuf, String)> {
+        self.workcell_manifest(
+            "assets/bakery-mujoco/gantry-workcell",
+            env!("BAKERY_GANTRY_ASSETS_HASH"),
+            "gantry-v1",
+            "Ceiling gantry",
+        )
+    }
+
+    /// The coupled two-arm FR10 + MBCO-4ME workcell's model, setup and identity.
+    pub fn two_arm(&self) -> Result<(PathBuf, PathBuf, String)> {
+        self.workcell_manifest(
+            "assets/bakery-mujoco/two-arm-workcell",
+            env!("BAKERY_TWO_ARM_ASSETS_HASH"),
+            "two-arm-v1",
+            "Coupled two-arm",
+        )
+    }
+
+    /// The loose-tin spanner-oven fixture's base XML, setup and identity.
+    pub fn loose_tin(
+        &self,
+        robot: Robot,
+        regime: crate::native::TinRegime,
+        tin_friction: f64,
+        speed_scale: f64,
+    ) -> Result<(PathBuf, PathBuf, String)> {
+        ensure!(
+            SPANNER_ROBOTS.contains(&robot),
+            "Loose-tin study requires FR10, UR5e or CRX-10iA/L"
+        );
+        let stem = self
+            .root
+            .join(DIRECTORY)
+            .join(robot.slug())
+            .join("spanner-oven-nominal");
+        let xml = stem.with_extension("xml");
+        let setup = stem.with_extension("json");
+        require(&xml)?;
+        require(&setup)?;
+        let regime_tag = match regime {
+            crate::native::TinRegime::Financier => "financier",
+            crate::native::TinRegime::TallMould => "tall-mould",
+        };
+        let hash = digest(
+            format!(
+                "loose-tin-v1:{}:{regime_tag}:{tin_friction:.3}:{speed_scale:.2}:{}",
+                robot.slug(),
+                self.manifest_hash
+            )
+            .as_bytes(),
+        );
+        Ok((xml, setup, hash))
+    }
+
     /// The pour-over station's compiled model, its setup and its identity.
     /// The station exists for the FR10 only.
     pub fn pour_over(&self) -> (PathBuf, PathBuf, String) {

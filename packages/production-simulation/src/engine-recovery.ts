@@ -1,16 +1,23 @@
+import { unsettledCell } from "./cell-settled.ts";
 import { setStorage } from "./engine-storage.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { rejectRecoveredBatchMember } from "./engine-batches.ts";
 import type { CommandRejection, ControlCommand } from "./commands.ts";
-import { claimResource, releaseTaskResources } from "./engine-resources.ts";
+import {
+  claimResource,
+  releaseResource,
+  releaseTaskResources,
+} from "./engine-resources.ts";
 import {
   emit,
   held,
   isWorkflowTask,
+  stepCell,
   taskDefinition,
   type Draft,
 } from "./engine-draft.ts";
-import { attemptId } from "./identity.ts";
+import { cellAttempt } from "./cell-phase.ts";
+import { nextAttemptId, type AttemptId } from "./identity.ts";
 import type { CellState, RunState, TaskState } from "./state.ts";
 import type { Terminal } from "./physics.ts";
 import { zeroQuantity } from "./quantity.ts";
@@ -23,6 +30,7 @@ import {
 import {
   activeWorkerRoutes,
   assignWorker,
+  cancelWorker,
   finishWorker,
   travelDurationFromRoutes,
 } from "./engine-workers.ts";
@@ -30,18 +38,33 @@ import {
 type Recover = Variant<ControlCommand, "recover">;
 type Recovering = Variant<TaskState, "recovering">;
 
+/**
+ * The failed attempt that a recovery starts from: the task's own attempt, or
+ * a recovery attempt that failed while the carrier was still in the cell
+ * (Refactor 18, D1). A recovery that failed after the human removed the
+ * carrier has none: the controller has no operation that returns an empty
+ * arm from a failure.
+ */
+function failedAttempt(task: TaskState): AttemptId | null {
+  if (task.kind === "recovery-required") return task.attempt;
+  if (task.kind === "recovery-failed" && task.recovery.phase === "handling")
+    return task.recovery.attempt;
+  return null;
+}
+
 /** Recovery starts only from a complete boundary with all capacity available. */
 export function recoveryRefusal(
   run: RunState,
   command: Recover,
 ): CommandRejection | null {
   const task = run.tasks.find(matchesTask.bind(null, command.task));
-  if (task?.kind !== "recovery-required" || task.subject.kind !== "workflow")
+  const failed = task === undefined ? null : failedAttempt(task);
+  if (task === undefined || failed === null || task.subject.kind !== "workflow")
     return "recovery_unavailable";
   const instance = run.instances.find(
     matchesTask.bind(null, task.subject.instance),
   );
-  const cell = run.cells.find(ownsAttempt.bind(null, task.attempt));
+  const cell = run.cells.find(ownsAttempt.bind(null, failed));
   if (
     instance === undefined ||
     cell === undefined ||
@@ -62,14 +85,7 @@ export function recoveryRefusal(
       other.kind !== "skipped"
     )
       return "recovery_unavailable";
-  for (const world of run.cells)
-    if (
-      world.prepared.length > 0 ||
-      world.committed.boundary > run.position.time ||
-      (world.hold.kind !== "settled" &&
-        world.committed.boundary !== run.position.time)
-    )
-      return "boundary_unsettled";
+  if (unsettledCell(run) !== null) return "boundary_unsettled";
   const resource = run.resources.find(matchesTask.bind(null, command.resource));
   if (resource === undefined) return "unknown_target";
   if (resource.batch !== null) return "recovery_unavailable";
@@ -142,7 +158,7 @@ function matchesTask(id: string, record: Readonly<{ id: string }>): boolean {
   return record.id === id;
 }
 function ownsAttempt(attempt: string, cell: CellState): boolean {
-  return cell.attempt?.id === attempt && cell.hold.kind === "unresolved";
+  return cell.phase.kind === "faulted" && cell.phase.attempt.id === attempt;
 }
 function withheldNow(
   time: LogicalTime,
@@ -153,7 +169,12 @@ function withheldNow(
 
 export function beginRecovery(draft: Draft, command: Recover): void {
   const task = held(draft.tasks, command.task, "failed task");
-  if (task.kind !== "recovery-required" || !isWorkflowTask(task))
+  const failed = failedAttempt(task);
+  if (
+    failed === null ||
+    (task.kind !== "recovery-required" && task.kind !== "recovery-failed") ||
+    !isWorkflowTask(task)
+  )
     throw new Error("Recovery requires a failed workflow task");
   const instance = held(draft.instances, task.subject.instance, "instance");
   const executor = taskDefinition(draft, instance, task.subject.key).executor;
@@ -162,7 +183,7 @@ export function beginRecovery(draft: Draft, command: Recover): void {
   const cell = held(draft.cells, executor.operation.cell, "cell");
   if (cell.slot.kind !== "active")
     throw new Error("Recovery requires a carrier");
-  const attempt = attemptId(task.id, 2);
+  const attempt = nextAttemptId(failed);
   let arrivesAt = draft.time;
   if (command.attendance.kind === "worker")
     arrivesAt = assignWorker(draft, draft.time, task.id, {
@@ -210,16 +231,14 @@ export function beginRecovery(draft: Draft, command: Recover): void {
       { task: task.id, carrier: cell.slot.carrier },
     ],
   });
-  draft.cells.set(cell.id, {
-    ...cell,
-    hold: { kind: "evolving" },
+  stepCell(draft, cell, {
+    kind: "dispatched",
     attempt: {
       id: attempt,
       task: task.id,
       dispatchedAt: draft.time,
       startingCheckpoint: cell.committed.checkpoint.digest,
       origin: { kind: "original" },
-      lifecycle: { kind: "dispatched" },
       steps: ZERO_STEPS,
       segments: [],
     },
@@ -291,11 +310,8 @@ export function removeRecoveredCarrier(
     });
   }
   for (const cell of draft.cells.values())
-    if (cell.attempt?.id === recovery.attempt)
-      draft.cells.set(cell.id, {
-        ...cell,
-        slot: { kind: "inactive", generation: cell.slot.generation },
-      });
+    if (cellAttempt(cell)?.id === recovery.attempt)
+      stepCell(draft, cell, { kind: "carrier-removed" });
   draft.tasks.set(task.id, {
     id: task.id,
     subject: task.subject,
@@ -311,6 +327,29 @@ export function removeRecoveredCarrier(
     carrier: carrier.id,
     task: task.id,
     to: recovery.storage,
+  });
+}
+/**
+ * What a failed recovery held: the human who recovers in place, a worker who
+ * has not finished, and the place on the destination. The failed workflow
+ * task keeps its own held claims, and the carrier stays where it is.
+ */
+function releaseRecovery(
+  draft: Draft,
+  time: LogicalTime,
+  task: Recovering,
+): void {
+  const recovery = task.recovery;
+  if (recovery.attendance.kind === "in-place")
+    releaseResource(draft, time, recovery.resource, task.id);
+  if (recovery.phase !== "handling") return;
+  if (recovery.attendance.kind === "worker") cancelWorker(draft, time, task.id);
+  const storage = held(draft.storages, recovery.storage, "reject storage");
+  setStorage(draft, time, {
+    ...storage,
+    reservations: storage.reservations.filter(
+      otherReservation.bind(null, task.id),
+    ),
   });
 }
 function different(excluded: string, id: string): boolean {
@@ -337,6 +376,7 @@ export function settleRecovery(
 ): void {
   const cell = held(draft.cells, terminal.cellId, "cell");
   if (terminal.outcome === "failed") {
+    releaseRecovery(draft, time, task);
     draft.tasks.set(task.id, {
       id: task.id,
       subject: task.subject,
@@ -347,10 +387,7 @@ export function settleRecovery(
       disposition: task.disposition,
       recovery: task.recovery,
     });
-    draft.cells.set(cell.id, {
-      ...cell,
-      hold: { kind: "unresolved", since: time },
-    });
+    stepCell(draft, cell, { kind: "settled", at: time });
     emit(draft, time, {
       kind: "recovery-failed",
       task: task.id,
@@ -404,7 +441,7 @@ export function settleRecovery(
     resolvedAt: time,
   };
   draft.tasks.set(task.id, failed);
-  draft.cells.set(cell.id, { ...cell, attempt: null });
+  stepCell(draft, cell, { kind: "settled", at: time });
   emit(draft, time, {
     kind: "carrier-released",
     carrier: carrier.id,

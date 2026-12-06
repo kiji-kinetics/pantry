@@ -32,6 +32,7 @@ import {
   type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import { readHandBakeYields } from "./bakes/hand-records";
+import { costProductOptions } from "./cost-options";
 import {
   emptyOrganisationCostPlan,
   readOrganisationCostPlan,
@@ -211,6 +212,7 @@ export async function readCostsOverview(
     currency,
     input.nowMs,
   );
+  const options = costProductOptions(snapshot);
 
   return {
     ok: true,
@@ -228,6 +230,7 @@ export async function readCostsOverview(
       costPlan,
       lots,
       actuals,
+      ...(options.length > 0 ? { options } : {}),
     },
   };
 }

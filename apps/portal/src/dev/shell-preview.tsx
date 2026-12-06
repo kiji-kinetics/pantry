@@ -83,7 +83,6 @@ function ShellPreview(): React.ReactNode {
           {
             organisationHandle: ORGANISATION,
             name: "Example Pâtisserie",
-            tile: { seed: "organisation_example", logoUrl: null },
             workspaces: [WORKSPACE_CHOICE],
           },
         ],

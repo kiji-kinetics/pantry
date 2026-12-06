@@ -1,11 +1,16 @@
-import { assertNever, isRecord, parseJsonOrNull, sha256Hex } from "@kiji-kinetics/std";
+import {
+  assertNever,
+  isRecord,
+  parseJsonOrNull,
+  sha256Hex,
+} from "@kiji-kinetics/std";
+import { parseRunSnapshot } from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
 import {
   MAX_RUN_SNAPSHOT_BYTES,
   isRunSnapshotId,
-  parseRunSnapshot,
   parseRunSnapshotSummary,
   type RunSnapshotSummary,
-} from "@kiji-kinetics/bakery-model/bakery-run-snapshot";
+} from "@kiji-kinetics/kitchen-control-api/saved-runs";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   SavedBakeryRunQuery,
@@ -18,6 +23,35 @@ export function bakeryRunSnapshotPrefix(
   organisationId: OrganisationId,
 ): string {
   return `bakery-runs/${encodeURIComponent(organisationId)}/`;
+}
+
+/** The prepared run of one person, before publication. */
+export function bakeryRunPreparedKey(
+  organisationId: OrganisationId,
+  userId: string,
+  id: string,
+): string {
+  return `bakery-run-prepared/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}`;
+}
+
+/** The staged artifacts of one person's prepared run. */
+export function bakeryRunStagedArtifactPrefix(
+  organisationId: OrganisationId,
+  userId: string,
+  id: string,
+): string {
+  return `bakery-run-artifacts/${encodeURIComponent(organisationId)}/${encodeURIComponent(userId)}/${id}/`;
+}
+
+/**
+ * The artifacts of a published run, which publication copies from the
+ * staging of the person who saved it (Refactor 18, step 19; D4).
+ */
+export function bakeryRunPublishedArtifactPrefix(
+  organisationId: OrganisationId,
+  id: string,
+): string {
+  return `bakery-run-published/${encodeURIComponent(organisationId)}/${id}/`;
 }
 
 export function bakeryRunSnapshotSummary(

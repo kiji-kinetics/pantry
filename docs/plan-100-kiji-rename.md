@@ -176,6 +176,9 @@ some days (Google verification, Meta review).
   - Item 9: no package is published. Nothing needs one.
   - Step 3, item 1: the Google brand verification was not sent again. Meta
     waits for its account, which is blocked.
+- N4: on 2 December 2026 the owner chose a new mark, the katakana キ turned
+  11 degrees to the left, in place of the cat. The Portal, the docs site and
+  the icons show it.
 - The three scripts in `scripts/rename/` stay (step 3, item 3). On
   2 December 2026, seven open branches do not hold the rename, and they need
   the scripts to cross it. Delete the scripts when no such branch is left.

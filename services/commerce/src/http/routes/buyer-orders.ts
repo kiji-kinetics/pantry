@@ -135,10 +135,8 @@ export async function openBuyerOrderBalanceRoute(
     return jsonResponse(400, { message: errorMessage(error) });
   }
   const order = ctx.authority
-    .readSnapshot(route.merchantId)
-    ?.resources.orders.find(
-      (candidate) => candidate.id === recovery.claims.orderId,
-    );
+    .readHistory(route.merchantId)
+    .order(recovery.claims.orderId);
   if (order === undefined)
     return jsonResponse(404, { message: "Order not found" });
   // One order revision is one buyer session, so every opening of the

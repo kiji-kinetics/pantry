@@ -16,15 +16,15 @@ import {
   StaffDesk,
   jpy,
   merchantId,
-  organisationId,
   rejectedWith,
   required,
   startBackend,
   writeEvidence,
   type Evidence,
 } from "./journey-support.ts";
+import { REGISTER_MENU, publishMenuRegister } from "./register-desk.ts";
 
-const MENU = "menu_cafe_main";
+const MENU = REGISTER_MENU;
 const COOKIE_VARIANT = "variant_sesame_cookie";
 const PASTRY_ITEM = "inventory_matcha_cookie";
 const OAT_MILK_ITEM = "inventory_oat_milk";
@@ -366,48 +366,7 @@ class RegisterCashDesk extends StaffDesk {
   publishPolicy(
     input: Readonly<{ expectedRevision: number | null; cashEnabled: boolean }>,
   ) {
-    return required(
-      this.admin.publishPointOfSaleConfiguration({
-        schemaVersion: "commerce.publish-point-of-sale-configuration.v1",
-        merchantId,
-        expectedRevision: input.expectedRevision,
-        publishedAt: NOW,
-        publishedBy: "operator_manager",
-        configuration: {
-          configurationId: "pos_configuration_register",
-          organisationId,
-          pantryLocationId: LOCATION,
-          salesChannelId: CHANNEL,
-          currency: "JPY",
-          supportedItems: [],
-          catalogScope: {
-            kind: "published_menu",
-            menuId: MENU,
-            maxQuantityPerLine: 20,
-          },
-          cashEnabled: input.cashEnabled,
-          quoteTtlSeconds: 900,
-          tax: {
-            kind: "percentage",
-            basisPoints: 1_000,
-            inclusion: "included",
-          },
-          pickupReadyLeadTimeSeconds: 0,
-          afterSalePolicy: {
-            cancellationPolicyId: "cancellation_counter",
-            refundPolicyId: "refund_counter",
-            refundGovernance: { kind: "approval_required" },
-          },
-          presentationPolicy: {
-            locale: "ja-JP",
-            merchantDisplayName: "Kiji Patisserie",
-            termsPolicyId: "terms_counter",
-            privacyPolicyId: "privacy_counter",
-            supportContact: "support@example.test",
-          },
-        },
-      }),
-    );
+    return publishMenuRegister(this.admin, { ...input, publishedAt: NOW });
   }
 
   async markSoldOutToday(variantId: string) {

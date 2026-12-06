@@ -111,17 +111,20 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       input.claims.merchantId,
       prepared.checkout.checkoutId,
     );
-    // It keeps the pickup time that the buyer chose; the planner checks it
-    // again.
-    const pickupAt = this.options.database
-      .prepare(
-        `SELECT pickup_at AS pickupAt FROM checkout_pickup_choice
-         WHERE merchant_id = ? AND checkout_id = ?`,
-      )
-      .get<Readonly<{ pickupAt: string }>>(
-        input.claims.merchantId,
-        prepared.checkout.checkoutId,
-      )?.pickupAt;
+    // It takes the pickup time that the refresh names, else it keeps the time
+    // that the buyer chose; the planner checks the time again.
+    const pickupAt =
+      input.command.pickupAt === undefined
+        ? this.options.database
+            .prepare(
+              `SELECT pickup_at AS pickupAt FROM checkout_pickup_choice
+               WHERE merchant_id = ? AND checkout_id = ?`,
+            )
+            .get<Readonly<{ pickupAt: string }>>(
+              input.claims.merchantId,
+              prepared.checkout.checkoutId,
+            )?.pickupAt
+        : (input.command.pickupAt ?? undefined);
     const command: CreateCommercePickupCheckoutV1 &
       Pick<
         BuyerPickupCheckoutCommand,

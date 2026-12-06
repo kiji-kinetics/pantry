@@ -1,8 +1,21 @@
 import React from "react";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { useConsoleDock } from "@kiji-kinetics/ui/console-tools";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { OverflowToolbar } from "@kiji-kinetics/ui/overflow-toolbar";
 import "@kiji-kinetics/ui/resize-handle.css";
+
+const DOCK_TEXT = defineMessages({
+  en: {
+    handle: "Drag to share the row",
+    moreTools: "More console tools",
+  },
+  ja: {
+    handle: "ドラッグして行の幅を分ける",
+    moreTools: "その他のコンソールツール",
+  },
+});
 
 const WIDTH_KEY = "pantry:inbox-console-dock-width";
 /** The dock's least width before a measure. */
@@ -30,6 +43,7 @@ export function MailConsoleDock(
   }>,
 ): React.ReactNode {
   const items = useConsoleDock();
+  const text = useMessages(DOCK_TEXT);
   const dock = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState<number | null>(storedWidth);
   React.useEffect(publishDockWidth.bind(null, dock), [items !== null]);
@@ -52,7 +66,7 @@ export function MailConsoleDock(
             className="mail-console-handle"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Drag to share the row"
+            aria-label={text.handle}
             aria-valuemin={Math.round(minWidth(dock.current))}
             aria-valuemax={maxWidth(dock.current)}
             aria-valuenow={Math.round(
@@ -68,7 +82,7 @@ export function MailConsoleDock(
         <OverflowToolbar
           className="mail-console-tools"
           items={items}
-          overflowLabel="More console tools"
+          overflowLabel={text.moreTools}
         />
       </div>
     </div>

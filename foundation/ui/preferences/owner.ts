@@ -23,7 +23,7 @@ type PendingEdit = Readonly<{
 type SaveState =
   | Readonly<{ kind: "idle" }>
   | Readonly<{ kind: "saving" }>
-  | Readonly<{ kind: "failed"; message: string }>;
+  | Readonly<{ kind: "failed" }>;
 
 export type PreferenceEntry = {
   accepted: UserPreferenceDocument | null;
@@ -60,7 +60,9 @@ export class UserPreferenceOwner {
       this.abort = new AbortController();
     }
     for (const area of this.entries.keys()) void this.load(area);
+    // The theme and the language paint the first screen.
     void this.load("appearance");
+    void this.load("language");
   }
   dispose(): void {
     this.generation++;
@@ -94,9 +96,9 @@ export class UserPreferenceOwner {
       document = applyPreferenceEdit(document, pending.edit);
     return document;
   }
-  failure(area: PreferenceArea): string | null {
-    const state = this.entries.get(area)?.save;
-    return state?.kind === "failed" ? state.message : null;
+  /** The preferences of the area did not sync; the choices stay in the tab. */
+  failed(area: PreferenceArea): boolean {
+    return this.entries.get(area)?.save.kind === "failed";
   }
   load(area: PreferenceArea): Promise<void> {
     const entry = this.entry(area);
@@ -125,11 +127,7 @@ export class UserPreferenceOwner {
       void this.drain(area, entry);
     } catch {
       if (!this.active || generation !== this.generation) return;
-      entry.save = {
-        kind: "failed",
-        message:
-          "Your preferences have not synced. Your choices remain available in this session.",
-      };
+      entry.save = { kind: "failed" };
       this.emit();
     } finally {
       entry.read = null;
@@ -199,11 +197,7 @@ export class UserPreferenceOwner {
       entry.save = { kind: "idle" };
     } catch {
       if (!this.active || generation !== this.generation) return;
-      entry.save = {
-        kind: "failed",
-        message:
-          "Your preferences have not synced. Your choices remain available in this session.",
-      };
+      entry.save = { kind: "failed" };
     }
     if (this.active) this.emit();
   }

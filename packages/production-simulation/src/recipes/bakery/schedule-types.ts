@@ -12,8 +12,8 @@ import type {
 import type {
   ProductionWorkcell,
   PlannedProductionWorkcell,
+  SettledProductionWorkcell,
 } from "./production-workcells.ts";
-import type { CompletedAttempt, HeldAttempt } from "./workcell-attempt.ts";
 import type {
   CellId,
   CellInstance,
@@ -89,8 +89,7 @@ export type FinancierRunInput = VariantBy<
 
 export type HumanId = `human-${number}`;
 type ProcessTaskId = `batch:${string}:process:${Operation}`;
-type TransferTaskId =
-  `batch:${string}:transfer:${StationId}:${StationId}`;
+type TransferTaskId = `batch:${string}:transfer:${StationId}:${StationId}`;
 export type BakeryTaskId =
   | ProcessTaskId
   | TransferTaskId
@@ -214,8 +213,7 @@ export type NativeBakeryTask = Span &
     kind: "native";
     attended: false;
     executor?: never;
-    operation: ProductionWorkcell &
-      Readonly<{ attempt: CompletedAttempt | HeldAttempt }>;
+    operation: SettledProductionWorkcell;
     recording: PhysicsReplay;
   }> &
   (

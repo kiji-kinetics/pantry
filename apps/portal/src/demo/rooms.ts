@@ -46,9 +46,22 @@ export function documentRoom<Update, Vector>(
     encode: (message: RoomMessage<Update, Vector>) => string;
     /** The frame that names who is in the room, after the first sync. */
     presence: () => string;
+    /** Sends the presence again at this interval, while a socket listens. */
+    presenceEveryMs?: number;
   }>,
 ): Room {
   let { revision } = room;
+  const listening = new Set<RoomSocket>();
+  let timer: ReturnType<typeof setInterval> | null = null;
+  const tick = (): void => {
+    for (const socket of listening)
+      if (socket.readyState === RoomSocket.CLOSED) listening.delete(socket);
+      else socket.deliver(room.presence());
+    if (listening.size === 0 && timer !== null) {
+      clearInterval(timer);
+      timer = null;
+    }
+  };
   return {
     receive(socket, frame) {
       if (frame === COLLABORATION_PING)
@@ -71,6 +84,10 @@ export function documentRoom<Update, Vector>(
           }),
         );
         socket.deliver(room.presence());
+        if (room.presenceEveryMs !== undefined) {
+          listening.add(socket);
+          timer ??= setInterval(tick, room.presenceEveryMs);
+        }
       } else if (
         message.kind === "submit_update" &&
         room.document.apply(message.update).ok

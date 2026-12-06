@@ -12,18 +12,16 @@ import {
 } from "@kiji-kinetics/ui/features/surface-observation";
 import { RunIcon } from "../recipe-workflow";
 import {
-  CRIMP_FORCE_ITEMS,
-  FAULT_CHECK_ITEMS,
-  PIE_TYPE_ITEMS,
-  THICKNESS_ITEMS,
   executePastryBenchRecipeInWorker,
   samplePastryBenchRunAtTime,
   type PastryBenchCompletedRun,
-  type PastryBenchFaultCheck,
   type PastryBenchFrame,
-  type PastryBenchRecipeConfig,
   type PastryBenchStage,
 } from "./pastry-bench-model";
+import type {
+  PastryBenchFaultCheck,
+  PastryBenchRecipeConfig,
+} from "./pastry-bench-recipe";
 import {
   PastryBenchScene,
   type PastryBenchCameraPreset,
@@ -39,12 +37,20 @@ import {
   type LiveSource,
 } from "../shared/live-value";
 import { RecipeChoice, RecipeScenarioForm } from "../shared/recipe-form";
-import { RecipeCameraBar } from "../shared/recipe-station";
+import { stepRecipeRun, type RecipeRunStatus } from "../shared/recipe-run";
+import { RecipeCameraBar, StationCard } from "../shared/recipe-station";
 import {
-  RECIPE_WORKSPACE_VIEW,
+  recipeWorkspaceView,
   RecipeWorkspaceLayout,
   type RecipeWorkspaceView,
 } from "../shared/recipe-workspace";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import { RECIPE_MESSAGES } from "../recipe-messages";
+import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
+import { namedStages, type StageNames } from "../stage-names";
+import { PASTRY_BENCH_WORDS, pastryBenchItems } from "./pastry-bench-words";
 
 /** The pastry frame at the playback cursor. */
 type PastryLive = Readonly<{ frame: PastryBenchFrame }>;
@@ -64,14 +70,254 @@ type ViewState = Readonly<{
   wireframe: boolean;
 }>;
 
-const CAMERAS: readonly (readonly [PastryBenchCameraPreset, string])[] = [
-  ["bench", "Bench view"],
-  ["dough-block", "3D dough block"],
-  ["tin-cavity", "12 cm tin cavity"],
-  ["roller", "Rolling pin"],
-  ["overhead", "Overhead sheet"],
-  ["oven", "Maruzen oven"],
-];
+const MESSAGES = defineMessages({
+  en: {
+    cameras: {
+      doughBlock: "3D dough block",
+      tinCavity: "12 cm tin cavity",
+      roller: "Rolling pin",
+      overhead: "Overhead sheet",
+      oven: "Maruzen oven",
+    },
+    unavailable: "The pastry bench visual is unavailable.",
+    label: "Accepted pastry bench deformable state",
+    mesh: "FEM mesh",
+    rejected:
+      "Unfloured marble bench: high roller shear rejects shortcrust sheeting before the 14 mm cavity gate. Dusting 14 g T55 flour before recovery.",
+    recovered:
+      "Unfloured bench fault verified and recovered: 14 g T55 flour restored shortcrust sheeting, puff-lid crimp seal, and Maruzen oven bake.",
+    stages: "Pastry bench stages",
+    solving: {
+      before: "Running MuJoCo 4.0.0 ",
+      after: " & Maruzen MBCO-5E solver in browser worker…",
+    },
+    activeStage: "Active stage",
+    doughBlock: "3D dough block",
+    doughText: (heightMm: string, spanMm: string) =>
+      `${heightMm} mm height · ${spanMm} mm span`,
+    drape: "Cavity drape",
+    drapeText: (drapeMm: string) => `${drapeMm} mm / 28.0 mm tin depth`,
+    rimSeal: "Rim seal",
+    sealText: (coverage: string, forceN: string) =>
+      `${coverage}% coverage · ${forceN} N crimp`,
+    ovenText: (chamberC: string, browning: string, puffMm: string) =>
+      `${chamberC} °C · ${browning}% Maillard · +${puffMm} mm puff`,
+    marble: "Marble & batch",
+    marbleText: (
+      benchC: string,
+      floured: boolean,
+      doughG: string,
+      doughC: string,
+    ) =>
+      `${benchC} °C slab (${floured ? "floured" : "unfloured"}) · ${doughG} g @ ${doughC} °C`,
+    flexTriangles: (vertices: number, triangles: number) =>
+      `${vertices} vertices · ${triangles} elastic2d triangles`,
+    rigid: "Rigid bodies",
+    noteTail:
+      " deformable butter shortcrust & puff-pastry lid over a 12 cm fluted tin into the Maruzen MBCO-5E convection oven.",
+    executing: "Executing MuJoCo 4.0.0 deformable flexcomp solver…",
+    verified: (samples: number, bundle: string) =>
+      `Verified ${samples} MuJoCo 4.0.0 flexcomp samples (bundle ${bundle}…).`,
+    solvingButton: "Solving flexcomp…",
+    pauseReplay: "Pause replay",
+    startReplay: "Start replay",
+    title: "Pie Pastry Bench · ",
+    titleFallback: "Deformable Shortcrust & Puff Lid",
+    summary: {
+      drape: " shortcrust drape · ",
+      seal: " crimp seal · ",
+      puff: " Maruzen puff",
+    },
+    waiting: "Waiting for MuJoCo 4.0.0 solver output…",
+    block: "3D shortcrust dough block (330 g · dim=3 tetrahedral flexcomp)",
+    slabHeight: "Pressed slab height",
+    fromMm: (valueMm: string, fromMm: string) =>
+      `${valueMm} mm (from ${fromMm} mm)`,
+    lateralSpan: "Poisson lateral span",
+    solidTopology: "3D solid topology",
+    boundaryTopology: (vertices: number, triangles: number) =>
+      `${vertices} vertices · ${triangles} boundary triangles`,
+    lining: "Shortcrust tin lining (330 g · 3 × 110 g shells)",
+    finalDrape: "Final cavity drape",
+    sheetGauge: "Rolled sheet gauge",
+    rimContact: "Rim contact coverage",
+    rollerWork: "Roller mechanical work",
+    lid: "Puff-pastry lid crimp (240 g · 3 × 80 g lids)",
+    lidDrape: "Lid drape depth",
+    crimpForce: "Fluted crimp force",
+    steamLock: "Steam-lock seal coverage",
+    meshTopology: "Flexcomp mesh topology",
+    meshTriangles: (vertices: number, triangles: number) =>
+      `${vertices} vertices · ${triangles} triangles`,
+    bake: "Maruzen MBCO-5E convection bake (200 °C · middle rack)",
+    peakChamber: "Peak convection chamber",
+    domeLift: "Puff-lamination dome lift",
+    eggWash: "Maillard egg-wash crust",
+    steamEvaporation: "Steam evaporation",
+    steamText: (steamG: string, heaterKJ: string) =>
+      `${steamG} g (${heaterKJ} kJ heater)`,
+    fault: "Injected unfloured fault & recovery",
+    unflouredDrape: "Unfloured attempt drape",
+    rejectedDrape: (drapeMm: string) =>
+      `${drapeMm} mm (rejected by 14 mm gate)`,
+    flouredDrape: "Recovered floured drape",
+    passedDrape: (drapeMm: string) => `${drapeMm} mm (passed)`,
+    runFlexcomp: "Run MuJoCo 4.0.0 flexcomp",
+    thickness: "Shortcrust target thickness",
+    crimpLabel: "Puff-pastry rim crimp force",
+  },
+  ja: {
+    cameras: {
+      doughBlock: "3D の生地の塊",
+      tinCavity: "12 cm の型のくぼみ",
+      roller: "めん棒",
+      overhead: "生地を真上から",
+      oven: "Maruzen オーブン",
+    },
+    unavailable: "パイの作業台を表示できません。",
+    label: "パイの作業台の変形の確定状態",
+    mesh: "FEM メッシュ",
+    rejected:
+      "打ち粉のない大理石の台: めん棒のせん断が強く、14 mm の型のゲートの前でショートクラストをのばせません。復旧の前に T55 粉 14 g を振ります。",
+    recovered:
+      "打ち粉なしの障害を確認して復旧しました: T55 粉 14 g でショートクラストのばし、パイ生地のふたの圧着、Maruzen オーブンでの焼成が戻りました。",
+    stages: "パイの作業台の工程",
+    solving: {
+      before: "ブラウザのワーカーで MuJoCo 4.0.0 ",
+      after: " と Maruzen MBCO-5E のソルバーを実行しています…",
+    },
+    activeStage: "現在の工程",
+    doughBlock: "3D の生地の塊",
+    doughText: (heightMm, spanMm) => `高さ ${heightMm} mm · 幅 ${spanMm} mm`,
+    drape: "型への垂れ",
+    drapeText: (drapeMm) => `${drapeMm} mm / 型の深さ 28.0 mm`,
+    rimSeal: "縁の圧着",
+    sealText: (coverage, forceN) =>
+      `覆った割合 ${coverage}% · ${forceN} N で圧着`,
+    ovenText: (chamberC, browning, puffMm) =>
+      `${chamberC} °C · 焼き色 ${browning}% · 膨らみ +${puffMm} mm`,
+    marble: "大理石の台とバッチ",
+    marbleText: (benchC, floured, doughG, doughC) =>
+      `台 ${benchC} °C（${floured ? "打ち粉あり" : "打ち粉なし"}）· ${doughG} g · ${doughC} °C`,
+    flexTriangles: (vertices, triangles) =>
+      `頂点 ${vertices} · elastic2d の三角形 ${triangles}`,
+    rigid: "剛体",
+    noteTail:
+      " で、バターのショートクラストとパイ生地のふたを 12 cm の菊型に合わせて変形させ、Maruzen MBCO-5E コンベクションオーブンに入れます。",
+    executing: "MuJoCo 4.0.0 の変形 flexcomp ソルバーを実行しています…",
+    verified: (samples, bundle) =>
+      `MuJoCo 4.0.0 flexcomp のサンプル ${samples}件を確認しました（バンドル ${bundle}…）。`,
+    solvingButton: "flexcomp を計算中…",
+    pauseReplay: "再生を一時停止",
+    startReplay: "再生を開始",
+    title: "パイの作業台 · ",
+    titleFallback: "変形するショートクラストとパイ生地のふた",
+    summary: {
+      drape: " ショートクラストの垂れ · ",
+      seal: " 縁の圧着 · ",
+      puff: " Maruzen での膨らみ",
+    },
+    waiting: "MuJoCo 4.0.0 のソルバーの結果を待っています…",
+    block: "3D のショートクラストの生地の塊（330 g · dim=3 の四面体 flexcomp）",
+    slabHeight: "押した生地の高さ",
+    fromMm: (valueMm, fromMm) => `${valueMm} mm（元は ${fromMm} mm）`,
+    lateralSpan: "ポアソン効果による横の幅",
+    solidTopology: "3D の立体の構成",
+    boundaryTopology: (vertices, triangles) =>
+      `頂点 ${vertices} · 境界の三角形 ${triangles}`,
+    lining: "ショートクラストを型に敷く（330 g · 3 × 110 g）",
+    finalDrape: "最後の型への垂れ",
+    sheetGauge: "のばした生地の厚さ",
+    rimContact: "縁に触れた割合",
+    rollerWork: "めん棒の機械的な仕事",
+    lid: "パイ生地のふたの圧着（240 g · 3 × 80 g）",
+    lidDrape: "ふたの垂れの深さ",
+    crimpForce: "菊型の圧着の力",
+    steamLock: "蒸気を閉じ込める圧着の割合",
+    meshTopology: "flexcomp のメッシュの構成",
+    meshTriangles: (vertices, triangles) =>
+      `頂点 ${vertices} · 三角形 ${triangles}`,
+    bake: "Maruzen MBCO-5E のコンベクション焼成（200 °C · 中段）",
+    peakChamber: "庫内の最高温度",
+    domeLift: "パイ生地の層の膨らみ",
+    eggWash: "卵を塗った表面の焼き色",
+    steamEvaporation: "蒸気の蒸発",
+    steamText: (steamG, heaterKJ) => `${steamG} g（ヒーター ${heaterKJ} kJ）`,
+    fault: "打ち粉なしの障害の注入と復旧",
+    unflouredDrape: "打ち粉なしの試みの垂れ",
+    rejectedDrape: (drapeMm) => `${drapeMm} mm（14 mm のゲートで不合格）`,
+    flouredDrape: "打ち粉をして復旧した垂れ",
+    passedDrape: (drapeMm) => `${drapeMm} mm（合格）`,
+    runFlexcomp: "MuJoCo 4.0.0 flexcomp を実行",
+    thickness: "ショートクラストの目標の厚さ",
+    crimpLabel: "パイ生地の縁を圧着する力",
+  },
+});
+
+type Messages = (typeof MESSAGES)["en"];
+
+/** The Japanese names of the stages, by stage id; the fault run names two apart. */
+const STAGE_NAMES: StageNames = {
+  "press-dough": "3D の生地の塊を押して折る",
+  "sheet-shortcrust": "ショートクラスト 330 g をのばして型に敷く",
+  "fill-shells": "冷たい煮込みのフィリングを入れる",
+  "drape-puff-lid": "パイ生地のふた 240 g をかぶせて圧着",
+  "bake-oven": "Maruzen MBCO-5E オーブンで焼成",
+};
+const FAULT_STAGE_NAMES: StageNames = {
+  ...STAGE_NAMES,
+  "flour-bench": "打ち粉なしの試み（張り付く障害）",
+  "sheet-shortcrust": "打ち粉をしてショートクラストを復旧",
+  "drape-puff-lid": "パイ生地のふたをかぶせて圧着",
+};
+const STAGE_TARGETS: StageNames = {
+  "press-dough": "31.6 → 22 mm の生地",
+  "flour-bench": "14 mm 未満で不合格",
+  "fill-shells": "1台 260 g",
+  "bake-oven": "200 °C · 黄金色に膨らむ",
+};
+
+/**
+ * The stages of a pastry run in the Portal's language. A run with the
+ * unfloured fault names its sheet and lid stages apart.
+ */
+function pastryStages(
+  stages: readonly PastryBenchStage[],
+  faulted: boolean,
+): readonly PastryBenchStage[] {
+  if (portalLanguage() === "en") return stages;
+  return namedStages(stages, faulted ? FAULT_STAGE_NAMES : STAGE_NAMES).map(
+    (stage) => ({
+      ...stage,
+      target:
+        STAGE_TARGETS[stage.id] ??
+        stage.target.replace(/^(\d+) N crimp$/u, "$1 N で圧着"),
+    }),
+  );
+}
+
+/** The name of the stage at a frame, in the Portal's language. */
+function frameStageName(frame: PastryBenchFrame, faulted: boolean): string {
+  if (portalLanguage() === "en") return frame.stageLabel;
+  return (
+    (faulted ? FAULT_STAGE_NAMES : STAGE_NAMES)[frame.stageId] ??
+    frame.stageLabel
+  );
+}
+
+function cameras(
+  m: Messages,
+  benchView: string,
+): readonly (readonly [PastryBenchCameraPreset, string])[] {
+  return [
+    ["bench", benchView],
+    ["dough-block", m.cameras.doughBlock],
+    ["tin-cavity", m.cameras.tinCavity],
+    ["roller", m.cameras.roller],
+    ["overhead", m.cameras.overhead],
+    ["oven", m.cameras.oven],
+  ];
+}
 
 /** Interactive Three.js MuJoCo 4.0.0 deformable pastry bench & Maruzen oven view. */
 class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
@@ -100,7 +346,7 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
     } catch (error) {
       if (this.visual === visual) {
         this.setState({
-          error: errorMessage(error, "The pastry bench visual is unavailable."),
+          error: errorMessage(error, MESSAGES[portalLanguage()].unavailable),
         });
       }
     }
@@ -154,19 +400,22 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
   }
 
   render(): React.ReactNode {
-    const { frames, stages, loading, faultHandled, camera } = this.props;
+    const { frames, loading, faultHandled, camera } = this.props;
+    const m = MESSAGES[portalLanguage()];
+    const words = RECIPE_VIEW_WORDS[portalLanguage()];
+    const stages = pastryStages(this.props.stages, faultHandled);
     return (
       <section
         ref={this.station}
-        aria-label="Accepted pastry bench deformable state"
+        aria-label={m.label}
         className="pastry-bench-station"
       >
         <div className="pastry-bench-canvas" ref={this.element} />
         <RecipeCameraBar
           className="pastry-bench-camera-bar"
-          label="Camera view"
+          label={RECIPE_MESSAGES[portalLanguage()].station.cameraView}
           camera={camera}
-          cameras={CAMERAS}
+          cameras={cameras(m, words.benchView)}
           select={this.selectCamera.bind(this)}
           target={(preset) => `pastry-bench:camera:${preset}`}
         >
@@ -175,11 +424,11 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
             aria-pressed={this.state.wireframe}
             onClick={this.toggleWireframe.bind(this)}
           >
-            FEM mesh
+            {m.mesh}
           </button>
         </RecipeCameraBar>
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
-        <div className="station-card">
+        <StationCard>
           <div className="pastry-bench-status">
             {frames === null ? null : (
               <Live source={frames} select={({ frame }) => frame.phase}>
@@ -191,8 +440,8 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
                         data-pastry-fault="pastry-bench-unfloured"
                       >
                         {phase === "rejected-unfloured"
-                          ? "Unfloured marble bench: high roller shear rejects shortcrust sheeting before the 14 mm cavity gate. Dusting 14 g T55 flour before recovery."
-                          : "Unfloured bench fault verified and recovered: 14 g T55 flour restored shortcrust sheeting, puff-lid crimp seal, and Maruzen oven bake."}
+                          ? m.rejected
+                          : m.recovered}
                       </p>
                     )}
                   </>
@@ -205,10 +454,7 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
               equal={sameItems}
             >
               {(states) => (
-                <div
-                  className="pastry-bench-steps"
-                  aria-label="Pastry bench stages"
-                >
+                <div className="pastry-bench-steps" aria-label={m.stages}>
                   {stages.map((stage, index) => {
                     const state = states[index] ?? "pending";
                     return (
@@ -227,39 +473,46 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
             </Live>
             {loading || frames === null ? (
               <p role="status">
-                Running MuJoCo 4.0.0 <code>flexcomp</code> &amp; Maruzen MBCO-5E
-                solver in browser worker…
+                {m.solving.before}
+                <code>flexcomp</code>
+                {m.solving.after}
               </p>
             ) : (
               <dl>
-                <dt>Active stage</dt>
+                <dt>{m.activeStage}</dt>
                 <LiveText
                   as="dd"
                   source={frames}
-                  text={({ frame }) => `${frame.stageLabel}`}
+                  text={({ frame }) => frameStageName(frame, faultHandled)}
                 />
-                <dt>3D dough block</dt>
+                <dt>{m.doughBlock}</dt>
                 <LiveText
                   as="dd"
                   source={frames}
                   text={({ frame }) =>
-                    `${frame.doughBlockHeightMm.toFixed(1)} mm height · ${frame.doughBlockSpanMm.toFixed(1)} mm span`
+                    m.doughText(
+                      frame.doughBlockHeightMm.toFixed(1),
+                      frame.doughBlockSpanMm.toFixed(1),
+                    )
                   }
                 />
-                <dt>Cavity drape</dt>
+                <dt>{m.drape}</dt>
                 <LiveText
                   as="dd"
                   source={frames}
                   text={({ frame }) =>
-                    `${frame.cavityDrapeMm.toFixed(2)} mm / 28.0 mm tin depth`
+                    m.drapeText(frame.cavityDrapeMm.toFixed(2))
                   }
                 />
-                <dt>Rim seal</dt>
+                <dt>{m.rimSeal}</dt>
                 <LiveText
                   as="dd"
                   source={frames}
                   text={({ frame }) =>
-                    `${frame.sealCoveragePct.toFixed(1)}% coverage · ${frame.rimCrimpForceN.toFixed(1)} N crimp`
+                    m.sealText(
+                      frame.sealCoveragePct.toFixed(1),
+                      frame.rimCrimpForceN.toFixed(1),
+                    )
                   }
                 />
                 <dt>Maruzen MBCO-5E</dt>
@@ -267,35 +520,46 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
                   as="dd"
                   source={frames}
                   text={({ frame }) =>
-                    `${frame.ovenChamberC.toFixed(0)} °C · ${(frame.crustBrowning * 100).toFixed(0)}% Maillard · +${frame.puffLiftMm.toFixed(1)} mm puff`
+                    m.ovenText(
+                      frame.ovenChamberC.toFixed(0),
+                      (frame.crustBrowning * 100).toFixed(0),
+                      frame.puffLiftMm.toFixed(1),
+                    )
                   }
                 />
-                <dt>Marble &amp; batch</dt>
+                <dt>{m.marble}</dt>
                 <LiveText
                   as="dd"
                   source={frames}
                   text={({ frame }) =>
-                    `${frame.benchC.toFixed(1)} °C slab (${frame.benchFloured ? "floured" : "unfloured"}) · ${frame.doughMassG.toFixed(0)} g @ ${frame.doughTempC.toFixed(1)} °C`
+                    m.marbleText(
+                      frame.benchC.toFixed(1),
+                      frame.benchFloured,
+                      frame.doughMassG.toFixed(0),
+                      frame.doughTempC.toFixed(1),
+                    )
                   }
                 />
                 <dt>MuJoCo 4.0.0 flex</dt>
-                <LiveText as="dd" source={frames} text={flexText} />
+                <LiveText
+                  as="dd"
+                  source={frames}
+                  text={(live) => flexText(m, live)}
+                />
               </dl>
             )}
           </div>
           <p className="pastry-bench-note">
             MuJoCo 4.0.0 <code>flexcomp</code> (
-            <code>elastic2d=&quot;both&quot;</code>) deformable butter
-            shortcrust &amp; puff-pastry lid over a 12 cm fluted tin into the
-            Maruzen MBCO-5E convection oven.
+            <code>elastic2d=&quot;both&quot;</code>){m.noteTail}
           </p>
-        </div>
+        </StationCard>
       </section>
     );
   }
 }
 
-function flexText({ frame }: PastryLive): string {
+function flexText(m: Messages, { frame }: PastryLive): string {
   const flexMesh = frame.flexMesh;
   const doughBlockMesh = frame.doughBlockMesh;
   const triangleCount =
@@ -305,8 +569,8 @@ function flexText({ frame }: PastryLive): string {
   return flexMesh !== null && doughBlockMesh !== null
     ? `3D ${doughBlockMesh.vertexCount}v/${doughBlockTriangleCount}t + 2D ${flexMesh.vertexCount}v/${triangleCount}t`
     : flexMesh !== null
-      ? `${flexMesh.vertexCount} vertices · ${triangleCount} elastic2d triangles`
-      : "Rigid bodies";
+      ? m.flexTriangles(flexMesh.vertexCount, triangleCount)
+      : m.rigid;
 }
 
 const NO_FRAME: LiveSource<PastryLive | null> = {
@@ -361,7 +625,8 @@ type WorkspaceState = RecipeWorkspaceView &
   Readonly<{
     recipe: PastryBenchRecipeConfig;
     camera: PastryBenchCameraPreset;
-    status: "loading" | "running" | "paused" | "completed" | "failed";
+    status: RecipeRunStatus;
+    /** The run of `recipe`. A new recipe always starts a new run. */
     run: PastryBenchCompletedRun | null;
     error: string | null;
     notice: string;
@@ -372,7 +637,7 @@ export class PastryBenchWorkspace extends React.Component<
   WorkspaceState
 > {
   state: WorkspaceState = {
-    ...RECIPE_WORKSPACE_VIEW,
+    ...recipeWorkspaceView(),
     recipe: this.props.recipe,
     camera: "bench",
     status: "loading",
@@ -569,12 +834,16 @@ export class PastryBenchWorkspace extends React.Component<
   ): Promise<SurfaceCommandOutcome> {
     const token = ++this.runToken;
     cancelAnimationFrame(this.rafId);
-    this.setState({
+    // The run of the last recipe goes: the page and the agent never read a
+    // recipe with the run of another one.
+    this.time.set(0);
+    this.setState((prev) => ({
       recipe,
-      status: "loading",
+      run: null,
+      status: stepRecipeRun(prev.status, { kind: "load" }),
       error: null,
-      notice: "Executing MuJoCo 4.0.0 deformable flexcomp solver…",
-    });
+      notice: MESSAGES[portalLanguage()].executing,
+    }));
     try {
       const completed = await executePastryBenchRecipeInWorker(recipe);
       if (token !== this.runToken) {
@@ -586,11 +855,17 @@ export class PastryBenchWorkspace extends React.Component<
       this.time.set(autoPlay ? 0 : completed.totalDurationS);
       await new Promise<void>((resolve) => {
         this.setState(
-          {
+          (prev) => ({
             run: completed,
-            status: autoPlay ? "running" : "completed",
-            notice: `Verified ${completed.frames.length} MuJoCo 4.0.0 flexcomp samples (bundle ${completed.executionBundleId.slice(0, 12)}…).`,
-          },
+            status: stepRecipeRun(prev.status, {
+              kind: "loaded",
+              play: autoPlay,
+            }),
+            notice: MESSAGES[portalLanguage()].verified(
+              completed.frames.length,
+              completed.executionBundleId.slice(0, 12),
+            ),
+          }),
           () => {
             if (autoPlay) this.startPlaybackLoop();
             resolve();
@@ -603,11 +878,11 @@ export class PastryBenchWorkspace extends React.Component<
       if (token === this.runToken) {
         await new Promise<void>((resolve) => {
           this.setState(
-            {
-              status: "failed",
+            (prev) => ({
+              status: stepRecipeRun(prev.status, { kind: "fail" }),
               error: message,
               notice: "",
-            },
+            }),
             resolve,
           );
         });
@@ -628,7 +903,12 @@ export class PastryBenchWorkspace extends React.Component<
       const nextTimeS = timeS + dtS;
       if (nextTimeS >= run.totalDurationS) {
         this.time.set(run.totalDurationS);
-        this.setState({ status: "completed" });
+        this.setState((prev) => ({
+          status: stepRecipeRun(prev.status, {
+            kind: "outcome",
+            completed: true,
+          }),
+        }));
         return;
       }
       this.time.set(nextTimeS);
@@ -639,9 +919,9 @@ export class PastryBenchWorkspace extends React.Component<
 
   private pausePlayback(): void {
     cancelAnimationFrame(this.rafId);
-    if (this.state.status === "running") {
-      this.setState({ status: "paused" });
-    }
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, { kind: "pause" }),
+    }));
   }
 
   private resumeOrRestart(): void {
@@ -651,9 +931,18 @@ export class PastryBenchWorkspace extends React.Component<
       void this.executeRun(this.state.recipe, true);
       return;
     }
-    const startFrom = timeS >= run.totalDurationS - 0.02 ? 0 : timeS;
-    this.time.set(startFrom);
-    this.setState({ status: "running" }, () => this.startPlaybackLoop());
+    // At the end, Run again replays the same run from its start.
+    const ended = timeS >= run.totalDurationS - 0.02;
+    if (ended) this.time.set(0);
+    this.setState(
+      (prev) => ({
+        status: stepRecipeRun(
+          ended ? stepRecipeRun(prev.status, { kind: "reset" }) : prev.status,
+          { kind: "start" },
+        ),
+      }),
+      () => this.startPlaybackLoop(),
+    );
   }
 
   private seekTo(targetS: number): void {
@@ -662,17 +951,23 @@ export class PastryBenchWorkspace extends React.Component<
     cancelAnimationFrame(this.rafId);
     const clamped = Math.max(0, Math.min(run.totalDurationS, targetS));
     this.time.set(clamped);
-    this.setState({
-      status: clamped >= run.totalDurationS ? "completed" : "paused",
-    });
+    this.setState((prev) => ({
+      status: stepRecipeRun(prev.status, {
+        kind: "seek",
+        rewinds: true,
+        ended: clamped >= run.totalDurationS ? "completed" : null,
+        atStart: clamped <= 0,
+      }),
+    }));
   }
 
   private primaryControl(): React.ReactNode {
     const { status } = this.state;
+    const m = MESSAGES[portalLanguage()];
     if (status === "loading") {
       return (
         <button type="button" className="factory-primary" disabled>
-          Solving flexcomp…
+          {m.solvingButton}
         </button>
       );
     }
@@ -684,7 +979,7 @@ export class PastryBenchWorkspace extends React.Component<
           onClick={this.pausePlayback.bind(this)}
         >
           <RunIcon action="pause" />
-          Pause replay
+          {m.pauseReplay}
         </button>
       );
     }
@@ -696,7 +991,7 @@ export class PastryBenchWorkspace extends React.Component<
           onClick={this.resumeOrRestart.bind(this)}
         >
           <RunIcon action="again" />
-          Run again
+          {RECIPE_MESSAGES[portalLanguage()].control.again}
         </button>
       );
     }
@@ -707,7 +1002,7 @@ export class PastryBenchWorkspace extends React.Component<
         onClick={this.resumeOrRestart.bind(this)}
       >
         <RunIcon action="start" />
-        Start replay
+        {m.startReplay}
       </button>
     );
   }
@@ -734,7 +1029,9 @@ export class PastryBenchWorkspace extends React.Component<
 
   render(): React.ReactNode {
     const { recipe, camera, status, run, error, notice } = this.state;
-    const stages = run?.stages ?? [];
+    const m = MESSAGES[portalLanguage()];
+    const faulted = run !== null && run.rejectedAttemptTelemetry !== null;
+    const stages = pastryStages(run?.stages ?? [], faulted);
     const maxS = run?.totalDurationS ?? 8.8;
     const live = this.liveRun(run);
     const clock = live?.clock ?? this.idleClock(maxS);
@@ -751,9 +1048,9 @@ export class PastryBenchWorkspace extends React.Component<
         scene={
           <PastryBenchPhysicsView
             frames={live?.frames ?? null}
-            stages={stages}
+            stages={run?.stages ?? []}
             loading={status === "loading"}
-            faultHandled={run !== null && run.rejectedAttemptTelemetry !== null}
+            faultHandled={faulted}
             camera={camera}
             onSelectCamera={(nextCamera) =>
               this.setState({ camera: nextCamera })
@@ -762,8 +1059,8 @@ export class PastryBenchWorkspace extends React.Component<
         }
         title={
           <>
-            Pie Pastry Bench ·{" "}
-            {run?.productTitle ?? "Deformable Shortcrust & Puff Lid"}
+            {m.title}
+            {run?.productTitle ?? m.titleFallback}
           </>
         }
         scenarioTarget="pastry-bench:controls"
@@ -772,14 +1069,14 @@ export class PastryBenchWorkspace extends React.Component<
             <>
               <strong>
                 {run.shortcrustTelemetry.cavityDrapeMm.toFixed(1)} mm
-              </strong>{" "}
-              shortcrust drape ·{" "}
+              </strong>
+              {m.summary.drape}
               <strong>
                 {run.puffLidTelemetry.sealCoveragePct.toFixed(0)}%
-              </strong>{" "}
-              crimp seal ·{" "}
-              <strong>+{run.ovenTelemetry.puffLiftMm.toFixed(1)} mm</strong>{" "}
-              Maruzen puff
+              </strong>
+              {m.summary.seal}
+              <strong>+{run.ovenTelemetry.puffLiftMm.toFixed(1)} mm</strong>
+              {m.summary.puff}
             </>
           ) : null
         }
@@ -800,84 +1097,93 @@ export class PastryBenchWorkspace extends React.Component<
         }
         results={
           run === null ? (
-            <p>Waiting for MuJoCo 4.0.0 solver output…</p>
+            <p>{m.waiting}</p>
           ) : (
             <>
-              <h4>
-                3D shortcrust dough block (330 g · dim=3 tetrahedral flexcomp)
-              </h4>
+              <h4>{m.block}</h4>
               <dl>
-                <dt>Pressed slab height</dt>
+                <dt>{m.slabHeight}</dt>
                 <dd>
-                  {run.doughBlockTelemetry.doughBlockHeightMm.toFixed(2)} mm
-                  (from 31.60 mm)
+                  {m.fromMm(
+                    run.doughBlockTelemetry.doughBlockHeightMm.toFixed(2),
+                    "31.60",
+                  )}
                 </dd>
-                <dt>Poisson lateral span</dt>
+                <dt>{m.lateralSpan}</dt>
                 <dd>
-                  {run.doughBlockTelemetry.doughBlockSpanMm.toFixed(2)} mm (from
-                  73.60 mm)
+                  {m.fromMm(
+                    run.doughBlockTelemetry.doughBlockSpanMm.toFixed(2),
+                    "73.60",
+                  )}
                 </dd>
-                <dt>3D solid topology</dt>
+                <dt>{m.solidTopology}</dt>
                 <dd>
-                  {run.doughBlockTelemetry.doughBlockVertexCount} vertices ·{" "}
-                  {run.doughBlockTelemetry.doughBlockTriangleCount} boundary
-                  triangles
+                  {m.boundaryTopology(
+                    run.doughBlockTelemetry.doughBlockVertexCount,
+                    run.doughBlockTelemetry.doughBlockTriangleCount,
+                  )}
                 </dd>
               </dl>
-              <h4>Shortcrust tin lining (330 g · 3 × 110 g shells)</h4>
+              <h4>{m.lining}</h4>
               <dl>
-                <dt>Final cavity drape</dt>
+                <dt>{m.finalDrape}</dt>
                 <dd>{run.shortcrustTelemetry.cavityDrapeMm.toFixed(2)} mm</dd>
-                <dt>Rolled sheet gauge</dt>
+                <dt>{m.sheetGauge}</dt>
                 <dd>
                   {run.shortcrustTelemetry.sheetThicknessMm.toFixed(2)} mm
                 </dd>
-                <dt>Rim contact coverage</dt>
+                <dt>{m.rimContact}</dt>
                 <dd>{run.shortcrustTelemetry.sealCoveragePct.toFixed(1)}%</dd>
-                <dt>Roller mechanical work</dt>
+                <dt>{m.rollerWork}</dt>
                 <dd>{run.shortcrustTelemetry.rollerWorkJoules.toFixed(2)} J</dd>
               </dl>
-              <h4>Puff-pastry lid crimp (240 g · 3 × 80 g lids)</h4>
+              <h4>{m.lid}</h4>
               <dl>
-                <dt>Lid drape depth</dt>
+                <dt>{m.lidDrape}</dt>
                 <dd>{run.puffLidTelemetry.cavityDrapeMm.toFixed(2)} mm</dd>
-                <dt>Fluted crimp force</dt>
+                <dt>{m.crimpForce}</dt>
                 <dd>{run.puffLidTelemetry.rimCrimpForceN.toFixed(1)} N</dd>
-                <dt>Steam-lock seal coverage</dt>
+                <dt>{m.steamLock}</dt>
                 <dd>{run.puffLidTelemetry.sealCoveragePct.toFixed(1)}%</dd>
-                <dt>Flexcomp mesh topology</dt>
+                <dt>{m.meshTopology}</dt>
                 <dd>
-                  {run.puffLidTelemetry.vertexCount} vertices ·{" "}
-                  {run.puffLidTelemetry.triangleCount} triangles
+                  {m.meshTriangles(
+                    run.puffLidTelemetry.vertexCount,
+                    run.puffLidTelemetry.triangleCount,
+                  )}
                 </dd>
               </dl>
-              <h4>Maruzen MBCO-5E convection bake (200 °C · middle rack)</h4>
+              <h4>{m.bake}</h4>
               <dl>
-                <dt>Peak convection chamber</dt>
+                <dt>{m.peakChamber}</dt>
                 <dd>{run.ovenTelemetry.peakChamberC.toFixed(1)} °C</dd>
-                <dt>Puff-lamination dome lift</dt>
+                <dt>{m.domeLift}</dt>
                 <dd>+{run.ovenTelemetry.puffLiftMm.toFixed(2)} mm</dd>
-                <dt>Maillard egg-wash crust</dt>
+                <dt>{m.eggWash}</dt>
                 <dd>{run.ovenTelemetry.finalBrowningPct.toFixed(1)}%</dd>
-                <dt>Steam evaporation</dt>
+                <dt>{m.steamEvaporation}</dt>
                 <dd>
-                  {run.ovenTelemetry.steamLossG.toFixed(1)} g (
-                  {run.ovenTelemetry.heaterInputKJ.toFixed(0)} kJ heater)
+                  {m.steamText(
+                    run.ovenTelemetry.steamLossG.toFixed(1),
+                    run.ovenTelemetry.heaterInputKJ.toFixed(0),
+                  )}
                 </dd>
               </dl>
               {run.rejectedAttemptTelemetry !== null && (
                 <>
-                  <h4>Injected unfloured fault &amp; recovery</h4>
+                  <h4>{m.fault}</h4>
                   <dl>
-                    <dt>Unfloured attempt drape</dt>
+                    <dt>{m.unflouredDrape}</dt>
                     <dd>
-                      {run.rejectedAttemptTelemetry.cavityDrapeMm.toFixed(2)} mm
-                      (rejected by 14 mm gate)
+                      {m.rejectedDrape(
+                        run.rejectedAttemptTelemetry.cavityDrapeMm.toFixed(2),
+                      )}
                     </dd>
-                    <dt>Recovered floured drape</dt>
+                    <dt>{m.flouredDrape}</dt>
                     <dd>
-                      {run.shortcrustTelemetry.cavityDrapeMm.toFixed(2)} mm
-                      (passed)
+                      {m.passedDrape(
+                        run.shortcrustTelemetry.cavityDrapeMm.toFixed(2),
+                      )}
                     </dd>
                   </dl>
                 </>
@@ -886,7 +1192,7 @@ export class PastryBenchWorkspace extends React.Component<
           )
         }
         graph={{ kind: "savoury-pies", pie: recipe.pieType }}
-        prepared={status === "paused" && this.time.get() === 0}
+        prepared={status === "review"}
         outcome={
           status === "failed"
             ? "failed"
@@ -901,20 +1207,6 @@ export class PastryBenchWorkspace extends React.Component<
               {this.primaryControl()}
             </div>
           ),
-          labels: {
-            title: "Task timeline",
-            scaleDigits: 1,
-            header: (
-              <>
-                Cursor:{" "}
-                <LiveText source={clock} text={(c) => c.timeS.toFixed(2)} /> s
-              </>
-            ),
-            clockNote: null,
-            span: (stage) =>
-              `${stage.startS.toFixed(1)}–${stage.endS.toFixed(1)} s`,
-            minSpanPct: 3,
-          },
         }}
       />
     );
@@ -936,11 +1228,15 @@ function PastryBenchScenarioForm(props: {
   const [faultCheck, setFaultCheck] = React.useState<PastryBenchFaultCheck>(
     props.recipe.faultCheck,
   );
+  const m = useMessages(MESSAGES);
+  const pastry = useMessages(PASTRY_BENCH_WORDS);
+  const processCheck = useMessages(RECIPE_VIEW_WORDS).processCheck;
+  const items = pastryBenchItems(pastry);
 
   return (
     <RecipeScenarioForm
       notice={props.notice}
-      submit="Run MuJoCo 4.0.0 flexcomp"
+      submit={m.runFlexcomp}
       apply={() =>
         props.apply({
           pieType,
@@ -951,8 +1247,8 @@ function PastryBenchScenarioForm(props: {
       }
     >
       <RecipeChoice
-        label="Savoury pie variety"
-        items={PIE_TYPE_ITEMS}
+        label={pastry.pieType}
+        items={items.pieTypes}
         value={pieType}
         choose={(v) => {
           if (v === "steak-and-pepper" || v === "beef-bourguignon") {
@@ -961,8 +1257,8 @@ function PastryBenchScenarioForm(props: {
         }}
       />
       <RecipeChoice
-        label="Shortcrust target thickness"
-        items={THICKNESS_ITEMS}
+        label={m.thickness}
+        items={items.thicknesses}
         value={thickness.toFixed(1)}
         choose={(v) => {
           if (v === "2.5") setThickness(2.5);
@@ -971,8 +1267,8 @@ function PastryBenchScenarioForm(props: {
         }}
       />
       <RecipeChoice
-        label="Puff-pastry rim crimp force"
-        items={CRIMP_FORCE_ITEMS}
+        label={m.crimpLabel}
+        items={items.crimpForces}
         value={String(crimpForce)}
         choose={(v) => {
           if (v === "36") setCrimpForce(36);
@@ -981,8 +1277,8 @@ function PastryBenchScenarioForm(props: {
         }}
       />
       <RecipeChoice
-        label="Process check"
-        items={FAULT_CHECK_ITEMS}
+        label={processCheck}
+        items={items.faultChecks}
         value={faultCheck}
         choose={(v) => {
           if (v === "none" || v === "unfloured-bench") setFaultCheck(v);

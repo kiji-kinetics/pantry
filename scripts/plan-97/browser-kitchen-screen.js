@@ -154,15 +154,14 @@ async (page) => {
   const size = { width: 1180, height: 820 };
   await page.setViewportSize(size);
   let screen = page;
-  const ticket = (code) =>
-    screen.locator(`.kitchen-ticket[data-code="${code}"]`);
+  const ticket = (code) => screen.locator(`.order-ticket[data-code="${code}"]`);
   const button = (name) =>
     screen
       .locator(".kitchen-dialog")
       .getByRole("button", { name, exact: true });
   const codes = () =>
     screen
-      .locator(".kitchen-ticket")
+      .locator(".order-ticket")
       .evaluateAll((nodes) => nodes.map((node) => node.dataset.code));
   const shot = async (name) => {
     for (const theme of ["light", "dark"]) {
@@ -179,7 +178,6 @@ async (page) => {
   };
   const open = async () => {
     await screen.goto(`${URL}?view=kitchen`);
-    await button("Start").click();
     await ticket("B-718").waitFor();
   };
   const settle = (ms) => screen.waitForTimeout(ms);
@@ -187,25 +185,54 @@ async (page) => {
   // 1. From the list to the tickets.
   reset();
   await page.goto(URL);
-  await page.getByText("To prepare").waitFor();
+  await page.getByText("To make").waitFor();
+  check(
+    (await codes()).slice(0, 7).join(" ") ===
+      "K-204 F-062 B-718 T-390 M-551 D-127 R-866" &&
+      (await ticket("K-204").innerText()).includes("9 min, late") &&
+      (await ticket("F-062").getAttribute("data-late")) === null,
+    "the page shows the orders as tickets, the oldest first, with the late mark",
+  );
+  check(
+    (await ticket("A-315").innerText()).includes("Latte") &&
+      (await ticket("A-315")
+        .getByRole("button", { name: "Hand over A-315" })
+        .count()) === 1,
+    "a ready order shows its items beside Hand over",
+  );
   await shot("list");
-  await page.getByRole("link", { name: "Kitchen screen" }).click();
-  await button("Start").waitFor();
-  await shot("start");
-  await button("5 minutes").click();
-  await button("Start").click();
+  await page.getByRole("link", { name: "Full screen" }).click();
   await ticket("K-204").waitFor();
+  check(
+    await page
+      .waitForFunction(
+        () => document.fullscreenElement?.className === "kitchen-screen",
+        null,
+        { timeout: 3_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      ),
+    "the tap on Full screen takes the full screen, with no second step",
+  );
+  await button("5 min").click();
   check(
     (await ticket("F-062").getAttribute("data-late")) !== null,
     "with 5 minutes, an order of 6 minutes is late",
   );
   await page.reload();
+  await ticket("K-204").waitFor();
   check(
-    (await button("5 minutes").getAttribute("aria-pressed")) === "true",
+    (await ticket("F-062").getAttribute("data-late")) !== null,
     "the late choice stays on the tablet",
   );
-  await button("8 minutes").click();
-  await button("Start").click();
+  check(
+    (await button("5 min").getAttribute("aria-pressed")) === "true",
+    "the header shows the late choice",
+  );
+  // A screen that opened from its address takes the full screen at a touch.
+  await button("8 min").click();
   await ticket("K-204").waitFor();
   check(
     (await codes()).join(" ") === "K-204 F-062 B-718 T-390 M-551 D-127 R-866",
@@ -225,8 +252,8 @@ async (page) => {
     const board = document
       .querySelector(".kitchen-tickets")
       .getBoundingClientRect();
-    const lists = [...document.querySelectorAll(".kitchen-lines")];
-    const tickets = [...document.querySelectorAll(".kitchen-ticket")];
+    const lists = [...document.querySelectorAll(".order-ticket-lines")];
+    const tickets = [...document.querySelectorAll(".order-ticket")];
     const buttons = [...document.querySelectorAll(".kitchen-screen button")];
     const texts = [
       ...document.querySelectorAll(
@@ -254,7 +281,7 @@ async (page) => {
         ...buttons.map((item) => item.getBoundingClientRect().height),
       ),
       ready: Math.min(
-        ...[...document.querySelectorAll(".kitchen-ticket button")].map(
+        ...[...document.querySelectorAll(".order-ticket button")].map(
           (item) => item.getBoundingClientRect().height,
         ),
       ),
@@ -275,7 +302,7 @@ async (page) => {
   );
   check(
     await page.evaluate(() => {
-      const ticketButton = document.querySelector(".kitchen-ticket button");
+      const ticketButton = document.querySelector(".order-ticket button");
       const box = ticketButton.getBoundingClientRect();
       const top = document.elementFromPoint(
         box.x + box.width / 2,
@@ -289,7 +316,7 @@ async (page) => {
     await page.evaluate(
       () => document.fullscreenElement?.className === "kitchen-screen",
     ),
-    "Start takes the full screen",
+    "the first touch takes the full screen",
   );
   check(moves.length === 0, "to look at the orders sends nothing");
 
@@ -407,7 +434,7 @@ async (page) => {
   );
   check(
     await ticket("L-015")
-      .locator(".kitchen-lines")
+      .locator(".order-ticket-lines")
       .evaluate((list) => list.scrollHeight <= list.clientHeight + 1),
     "a ticket with twelve lines shows each line",
   );
@@ -452,9 +479,8 @@ async (page) => {
   // 10. The way back sends a held move; a closed page sends nothing.
   await button("Close").click();
   await button("Ready, M-551").click();
-  await button("Set up").click();
-  await button("Back to the order queue").click();
-  await page.getByText("To prepare").waitFor();
+  await button("Exit").click();
+  await page.getByText("To make").waitFor();
   await settle(300);
   check(
     moves.at(-1) === "ready M-551",
@@ -470,12 +496,11 @@ async (page) => {
   );
   reset();
   await page.goto(URL);
-  await page.getByRole("link", { name: "Kitchen screen" }).click();
-  await button("Start").click();
+  await page.getByRole("link", { name: "Full screen" }).click();
   await button("Ready, K-204").click();
   await button("Undo").waitFor();
   await page.goBack();
-  await page.getByText("To prepare").waitFor();
+  await page.getByText("To make").waitFor();
   await settle(5_600);
   check(moves.length === 0, "the back button of the browser drops a held move");
   screen = await context.newPage();
@@ -492,7 +517,6 @@ async (page) => {
   // 11. No order.
   entries = [];
   await page.goto(`${URL}?view=kitchen`);
-  await button("Start").click();
   await page.getByText("No open orders").waitFor();
   await shot("empty");
   // 12. With the socket up, the page waits for a signal and does not poll.
@@ -500,7 +524,6 @@ async (page) => {
   socketMode = "open";
   await page.goto("about:blank");
   await page.goto(`${URL}?view=kitchen`);
-  await button("Start").click();
   await ticket("B-718").waitFor();
   await settle(1_500);
   let before2 = reads;
@@ -545,7 +568,7 @@ async (page) => {
       if (
         globalThis.journeyWatch !== undefined &&
         document.querySelector(
-          `.kitchen-ticket[data-code="${globalThis.journeyWatch}"]`,
+          `.order-ticket[data-code="${globalThis.journeyWatch}"]`,
         ) !== null
       )
         globalThis.journeyBack += 1;
@@ -634,9 +657,8 @@ async (page) => {
     .waitFor({ state: "hidden", timeout: 20_000 });
 
   // 17. A hidden list keeps no socket and reads nothing; it reads when it returns.
-  await button("Set up").click();
-  await button("Back to the order queue").click();
-  await page.getByText("To prepare").waitFor();
+  await button("Exit").click();
+  await page.getByText("To make").waitFor();
   await settle(1_500);
   before2 = reads;
   await hide(true);

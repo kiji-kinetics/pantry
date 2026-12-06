@@ -10,7 +10,7 @@ import { readStorageHistory } from "./storage-history-view.ts";
 import { type SchedulingHistoryView } from "./scheduling-history.ts";
 import { readSchedulingHistory } from "./scheduling-history-document.ts";
 import { isRecord } from "@kiji-kinetics/std";
-import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
+import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import * as d from "./document-values.ts";
 import { err, ok } from "./result.ts";
 import {
@@ -18,8 +18,9 @@ import {
   readLogisticsView,
   type LogisticsView,
 } from "./logistics-view.ts";
+import { cellAttempt, storedCell } from "./cell-phase.ts";
+import type { AttemptId } from "./identity.ts";
 import type { RunState } from "./state.ts";
-import type { TaskState } from "./state.ts";
 import { inspectionDecision, inspectionLots } from "./inspections.ts";
 import { runResults } from "./results.ts";
 import {
@@ -31,14 +32,18 @@ import {
 export type RecoveryView = Readonly<{ task: string; failedAt: number }> &
   StrictUnion<
     | Readonly<{ kind: "recovery-required"; contents: RecoveryContents }>
-    | Readonly<{
-        kind: "recovering" | "recovery-failed";
+    | (Readonly<{
         phase: "handling" | "returning";
         startedAt: number;
         handling: number;
         resource: string;
         storage: string;
-      }>
+      }> &
+        StrictUnion<
+          | Readonly<{ kind: "recovering" }>
+          /** `contents` is available when a person can start it again. */
+          | Readonly<{ kind: "recovery-failed"; contents: RecoveryContents }>
+        >)
   >;
 
 type RecoveryContents = StrictUnion<
@@ -53,12 +58,17 @@ type RecoveryContents = StrictUnion<
     }>
 >;
 
+/** The carrier in the cell that holds the failed attempt, and its contents. */
 function recoveryContents(
   run: RunState,
-  task: Variant<TaskState, "recovery-required">,
+  attempt: AttemptId | null,
 ): RecoveryContents {
   for (const cell of run.cells) {
-    if (cell.attempt?.id !== task.attempt || cell.slot.kind !== "active")
+    if (
+      attempt === null ||
+      cellAttempt(cell)?.id !== attempt ||
+      cell.slot.kind !== "active"
+    )
       continue;
     const products = new Set<string>();
     for (const lot of run.lots)
@@ -215,7 +225,7 @@ export type HostView = Readonly<{
 export function executionView(run: RunState): HostView {
   const results = runResults(run, { after: null, through: run.position.time });
   const cells: HostView["cells"][number][] = [];
-  for (const cell of run.cells)
+  for (const cell of run.cells.map(storedCell))
     cells.push({
       id: cell.id,
       carrier: cell.slot.kind === "active" ? cell.slot.carrier : null,
@@ -239,11 +249,10 @@ export function executionView(run: RunState): HostView {
         kind: task.kind,
         task: task.id,
         failedAt: task.failedAt,
-        contents: recoveryContents(run, task),
+        contents: recoveryContents(run, task.attempt),
       });
-    else if (task.kind === "recovering" || task.kind === "recovery-failed")
-      recoveries.push({
-        kind: task.kind,
+    else if (task.kind === "recovering" || task.kind === "recovery-failed") {
+      const recovery = {
         task: task.id,
         failedAt: task.failedAt,
         phase: task.recovery.phase,
@@ -251,7 +260,22 @@ export function executionView(run: RunState): HostView {
         handling: task.recovery.handling,
         resource: task.recovery.resource,
         storage: task.recovery.storage,
-      });
+      };
+      recoveries.push(
+        task.kind === "recovering"
+          ? { kind: task.kind, ...recovery }
+          : {
+              kind: task.kind,
+              ...recovery,
+              contents: recoveryContents(
+                run,
+                task.recovery.phase === "handling"
+                  ? task.recovery.attempt
+                  : null,
+              ),
+            },
+      );
+    }
   }
   return {
     production: productionView(run, results),
@@ -323,8 +347,7 @@ function readRecovery(raw: unknown): RecoveryView {
   );
   if (kind === "recovery-required")
     return { kind, task, failedAt, contents: readRecoveryContents(r.contents) };
-  return {
-    kind,
+  const recovery = {
     task,
     failedAt,
     phase: d.choice(r.phase, "handling", "returning"),
@@ -333,6 +356,10 @@ function readRecovery(raw: unknown): RecoveryView {
     resource: d.text(r.resource),
     storage: d.text(r.storage),
   };
+  // A bundle before Refactor 18 step 4 sends no contents: no retry.
+  return kind === "recovering"
+    ? { kind, ...recovery }
+    : { kind, ...recovery, contents: readRecoveryContents(r.contents) };
 }
 
 /** Decode once at the worker boundary; tolerate additive protocol fields. */
@@ -355,7 +382,6 @@ export function parseHostView(raw: unknown) {
         kind: d.choice(
           status.kind,
           "ready",
-          "pause-requested",
           "advancing",
           "awaiting-execution",
           "awaiting-inspection",

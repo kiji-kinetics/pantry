@@ -6,7 +6,7 @@ use crate::{
     appliance_services::{Dishwasher, RackPosition, Scale, WashPart, WashPhase},
     appliance_thermal::{Cooling, Hob, HobState, IceMaker, Oven, OvenState, Refrigerator},
     appliances::{
-        Contents, Hand, Name, Program, Vessel, apply_pose_wrench, load_engine, range,
+        Contents, Hand, HeldPart, Name, Program, Vessel, apply_pose_wrench, load_engine, range,
         rotation_error,
     },
     artifact::{ExecutionIdentity, digest},
@@ -39,20 +39,6 @@ impl MixerPart {
             (_, Self::Bowl) => "hl_bowl",
             (_, Self::Beater) => "hl_beater",
             (_, Self::Whip) => "hl_whip",
-        }
-    }
-}
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
-pub enum HeldPart {
-    Vessel,
-    Washer { part: WashPart },
-}
-impl HeldPart {
-    fn body(self, name: Name) -> &'static str {
-        match self {
-            Self::Vessel => name.port().body,
-            Self::Washer { part } => part.body(),
         }
     }
 }
@@ -109,7 +95,6 @@ pub struct Checkpoint {
     pub controller: Controller,
     pub contents: Contents,
     pub hand: Hand,
-    pub held_part: HeldPart,
     pub attachment_holds: BTreeMap<MixerPart, ([f64; 3], [f64; 4])>,
     pub state: Vec<f64>,
     pub parameters: ApplianceModelState,
@@ -354,7 +339,6 @@ pub(crate) struct Lab {
     controller: Controller,
     contents: Contents,
     hand: Hand,
-    held_part: HeldPart,
     attachment_holds: BTreeMap<MixerPart, ([f64; 3], [f64; 4])>,
     model_hash: String,
 }
@@ -434,7 +418,6 @@ impl Lab {
                     controller,
                     contents,
                     hand: Hand::Released,
-                    held_part: HeldPart::Vessel,
                     attachment_holds: BTreeMap::new(),
                     model_hash,
                 })
@@ -447,19 +430,16 @@ impl Lab {
                     "Continuation belongs to another model or controller build"
                 );
                 checkpoint.contents.validate(name)?;
-                validate_hand(&checkpoint.hand)?;
+                validate_controller(name, &checkpoint.controller)?;
+                validate_hand(name, &checkpoint.hand, &checkpoint.controller)?;
                 ensure!(
                     checkpoint.attachment_holds.is_empty()
                         || matches!(name, Name::Aicoh | Name::Hobart),
                     "Attachment holds require a mixer"
                 );
                 for (position, quaternion) in checkpoint.attachment_holds.values() {
-                    validate_hand(&Hand::Holding {
-                        position: *position,
-                        quaternion: *quaternion,
-                    })?;
+                    validate_pose(position, quaternion)?;
                 }
-                validate_controller(name, &checkpoint.controller)?;
                 engine.restore_model(&checkpoint.parameters)?;
                 engine.restore_state(&checkpoint.state)?;
                 Ok(Self {
@@ -468,7 +448,6 @@ impl Lab {
                     controller: checkpoint.controller,
                     contents: checkpoint.contents,
                     hand: checkpoint.hand,
-                    held_part: checkpoint.held_part,
                     attachment_holds: checkpoint.attachment_holds,
                     model_hash,
                 })
@@ -640,10 +619,15 @@ impl Lab {
                         && target[axis] + half[axis] > low[axis]),
                     "The selected storage slot is occupied"
                 );
-                self.hand = Hand::Holding {
-                    position: target,
-                    quaternion: [1., 0., 0., 0.],
-                };
+                if let Hand::Holding {
+                    position,
+                    quaternion,
+                    ..
+                } = &mut self.hand
+                {
+                    *position = target;
+                    *quaternion = [1., 0., 0., 0.];
+                }
             }
             Action::Advance { .. } => anyhow::bail!("Advance is executed by the step loop"),
             Action::Start { program } => {
@@ -863,10 +847,7 @@ impl Lab {
                     self.attachment_holds.contains_key(part),
                     "Grasp this attachment first"
                 );
-                validate_hand(&Hand::Holding {
-                    position: *position,
-                    quaternion: *quaternion,
-                })?;
+                validate_pose(position, quaternion)?;
                 self.attachment_holds
                     .insert(*part, (*position, *quaternion));
             }
@@ -949,62 +930,50 @@ impl Lab {
                     !matches!(self.name, Name::Aicoh | Name::Hobart),
                     "Select a planetary attachment"
                 );
-                self.held_part = HeldPart::Vessel;
+                ensure!(
+                    !matches!(
+                        self.hand,
+                        Hand::Holding {
+                            part: HeldPart::Washer { .. },
+                            ..
+                        }
+                    ),
+                    "Release the held part before grasping"
+                );
                 let (position, quaternion) = self.engine.body_pose(self.name.port().body)?;
-                if let Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. } =
-                    &mut self.controller
-                {
-                    vessel.coupled = false;
-                    vessel.hand = Hand::Holding {
-                        position,
-                        quaternion,
-                    };
-                } else {
-                    if let Controller::Espresso { espresso } = &mut self.controller {
-                        espresso.filters[0].target = PortafilterPosition::Locked;
+                match &mut self.controller {
+                    Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. } => {
+                        vessel.coupled = false
                     }
-                    self.hand = Hand::Holding {
-                        position,
-                        quaternion,
-                    };
+                    Controller::Espresso { espresso } => {
+                        espresso.filters[0].target = PortafilterPosition::Locked
+                    }
+                    _ => {}
                 }
+                self.hand = Hand::Holding {
+                    part: HeldPart::Vessel,
+                    position,
+                    quaternion,
+                };
             }
             Action::Move {
                 position,
                 quaternion,
             } => {
                 self.require_handling()?;
-                let target = Hand::Holding {
-                    position: *position,
-                    quaternion: *quaternion,
+                validate_pose(position, quaternion)?;
+                let Hand::Holding {
+                    position: held,
+                    quaternion: orientation,
+                    ..
+                } = &mut self.hand
+                else {
+                    anyhow::bail!("Grasp before moving the vessel")
                 };
-                validate_hand(&target)?;
-                let hand = match &mut self.controller {
-                    Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. }
-                        if !matches!(self.name, Name::Aicoh | Name::Hobart) =>
-                    {
-                        &mut vessel.hand
-                    }
-                    _ => &mut self.hand,
-                };
-                ensure!(
-                    matches!(hand, Hand::Holding { .. }),
-                    "Grasp before moving the vessel"
-                );
-                *hand = target;
+                *held = *position;
+                *orientation = *quaternion;
             }
-            Action::Release => {
-                let body = self.held_part.body(self.name);
-                match &mut self.controller {
-                    Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. }
-                        if !matches!(self.name, Name::Aicoh | Name::Hobart) =>
-                    {
-                        vessel.hand = Hand::Released
-                    }
-                    _ => self.hand = Hand::Released,
-                };
-                self.engine.apply_force(body, [0.; 6])?;
-            }
+            Action::Release => self.release()?,
             Action::Engage => {
                 self.require_handling()?;
                 let (Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. }) =
@@ -1031,7 +1000,7 @@ impl Lab {
                             >= self.engine.body_mass(self.name.port().body)? * 9.81 * 0.5,
                     "Align, support and settle the vessel before coupling"
                 );
-                vessel.hand = Hand::Released;
+                self.hand = Hand::Released;
                 vessel.coupled = true;
             }
             Action::Tare => {
@@ -1063,7 +1032,7 @@ impl Lab {
                     anyhow::bail!("Rack loading requires the dishwasher")
                 };
                 dishwasher.load(&self.engine, *part)?;
-                self.hand = Hand::Released;
+                self.release()?;
                 self.engine.apply_force(part.body(), [0.; 6])?;
             }
             Action::UnloadPart { part } => {
@@ -1082,8 +1051,8 @@ impl Lab {
                     "Release the held part and unload rack custody before grasping"
                 );
                 let (position, quaternion) = self.engine.body_pose(part.body())?;
-                self.held_part = HeldPart::Washer { part: *part };
                 self.hand = Hand::Holding {
+                    part: HeldPart::Washer { part: *part },
                     position,
                     quaternion,
                 };
@@ -1183,6 +1152,13 @@ impl Lab {
             self.engine.body_pose(&format!("{prefix}_tool_axis"))
         }
     }
+    /// Opens the hand; the part that it held keeps no force from it.
+    fn release(&mut self) -> Result<()> {
+        if let Hand::Holding { part, .. } = std::mem::replace(&mut self.hand, Hand::Released) {
+            self.engine.apply_force(part.body(self.name), [0.; 6])?;
+        }
+        Ok(())
+    }
     fn require_handling(&self) -> Result<()> {
         ensure!(!self.busy()?, "Stop heating and mixing before handling");
         match self.name {
@@ -1244,29 +1220,21 @@ impl Lab {
             Controller::Dishwasher { dishwasher } => dishwasher.move_rack(&mut self.engine)?,
             Controller::Pastry { pastry } => pastry.before_step(&mut self.engine)?,
             Controller::Motor { motor, vessel } | Controller::Milk { motor, vessel, .. } => {
-                if matches!(
-                    self.name,
-                    Name::Vitamix
-                        | Name::Waring
-                        | Name::Severin
-                        | Name::LagomCasa
-                        | Name::Bricks01s
-                        | Name::FellowOpus2
-                        | Name::Df64Gen2
-                ) {
-                    vessel.apply(self.name, &mut self.engine)?;
+                if has_socket_vessel(self.name) {
+                    vessel.apply(&self.hand, self.name, &mut self.engine)?;
                 }
                 motor.before_step(self.name, &mut self.engine, vessel, &self.contents)?;
             }
             _ => {}
         }
         if let Hand::Holding {
+            part,
             position,
             quaternion,
         } = self.hand
+            && !has_socket_vessel(self.name)
         {
-            let body = self.held_part.body(self.name);
-            apply_pose_wrench(&mut self.engine, body, position, quaternion)?;
+            apply_pose_wrench(&mut self.engine, part.body(self.name), position, quaternion)?;
         }
         for (part, (position, quaternion)) in &self.attachment_holds {
             apply_pose_wrench(
@@ -1380,7 +1348,6 @@ impl Lab {
             controller: self.controller.clone(),
             contents: self.contents.clone(),
             hand: self.hand.clone(),
-            held_part: self.held_part,
             attachment_holds: self.attachment_holds.clone(),
             state: self.engine.state(),
             parameters: self.engine.model_state(),
@@ -1643,18 +1610,55 @@ impl Lab {
     }
 }
 
-fn validate_hand(hand: &Hand) -> Result<()> {
-    if let Hand::Holding {
+/// The labs whose vessel sits on a drive socket: the blenders, the milk
+/// frother and the grinder cups. `Vessel::apply` moves their vessel; the hand
+/// of another lab moves its part with a pose wrench.
+fn has_socket_vessel(name: Name) -> bool {
+    matches!(
+        name,
+        Name::Vitamix
+            | Name::Waring
+            | Name::Severin
+            | Name::LagomCasa
+            | Name::Bricks01s
+            | Name::FellowOpus2
+            | Name::Df64Gen2
+    )
+}
+fn validate_pose(position: &[f64; 3], quaternion: &[f64; 4]) -> Result<()> {
+    ensure!(
+        position.iter().all(|x| x.is_finite() && x.abs() <= 5.)
+            && quaternion.iter().all(|x| x.is_finite())
+            && (quaternion.iter().map(|x| x * x).sum::<f64>() - 1.).abs() < 1e-6,
+        "Supply a bounded position and unit quaternion"
+    );
+    Ok(())
+}
+/// A restored hand holds a part of its lab at a bounded pose. A mixer holds
+/// only attachments, only the dishwasher holds a wash part, and a held vessel
+/// is not coupled to its drive.
+fn validate_hand(name: Name, hand: &Hand, controller: &Controller) -> Result<()> {
+    let Hand::Holding {
+        part,
         position,
         quaternion,
     } = hand
-    {
-        ensure!(
-            position.iter().all(|x| x.is_finite() && x.abs() <= 5.)
-                && quaternion.iter().all(|x| x.is_finite())
-                && (quaternion.iter().map(|x| x * x).sum::<f64>() - 1.).abs() < 1e-6,
-            "Supply a bounded position and unit quaternion"
-        );
+    else {
+        return Ok(());
+    };
+    validate_pose(position, quaternion)?;
+    match part {
+        HeldPart::Vessel => ensure!(
+            !matches!(name, Name::Aicoh | Name::Hobart),
+            "A mixer holds only its attachments"
+        ),
+        HeldPart::Washer { .. } => ensure!(
+            name == Name::Dishwasher,
+            "Only the dishwasher holds a wash part"
+        ),
+    }
+    if let Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. } = controller {
+        ensure!(!vessel.coupled, "A held vessel cannot be coupled");
     }
     Ok(())
 }
@@ -1695,13 +1699,6 @@ fn validate_controller(name: Name, controller: &Controller) -> Result<()> {
     );
     if let Controller::Pastry { pastry } = controller {
         pastry.validate()?;
-    }
-    if let Controller::Motor { vessel, .. } | Controller::Milk { vessel, .. } = controller {
-        validate_hand(&vessel.hand)?;
-        ensure!(
-            !vessel.coupled || matches!(vessel.hand, Hand::Released),
-            "A held vessel cannot be coupled"
-        );
     }
     if let Controller::Espresso { espresso } = controller {
         ensure!(

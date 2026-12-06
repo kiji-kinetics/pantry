@@ -32,6 +32,7 @@ import {
   wireCheckoutStoredValueSchema,
 } from "./api-stored-value.ts";
 import { commerceShippingCountrySchema } from "./api-international-addresses.ts";
+import { commerceShopHoursSchema } from "./api-shop-hours.ts";
 import {
   convertMarketAmount,
   marketCurrencySchema,
@@ -44,6 +45,12 @@ import {
   packagePlanSnapshotSchema,
   type CheckoutStoredValue,
 } from "./commerce-records.ts";
+import {
+  menuEntryTranslationsSchema,
+  menuLanguageSchema,
+  menuLanguagesSchema,
+  menuNameTranslationsSchema,
+} from "./menu-translations.ts";
 import {
   Absent,
   ImmutableArray,
@@ -127,8 +134,10 @@ const buyerModifierGroupSchema = ReadonlyOpenObject({
       modifierOptionId: text,
       name: displayText,
       priceDelta: money,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   ),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 
 const buyerMenuEntrySchema = ReadonlyOpenObject({
@@ -149,9 +158,24 @@ const buyerMenuEntrySchema = ReadonlyOpenObject({
   consumptionPlanId: text,
   consumptionPlanRevision: PositiveInteger,
   modifierGroups: ImmutableArray(buyerModifierGroupSchema),
+  /**
+   * Plan 103: the menu's name and description of the item, with their
+   * translations. An engine before Plan 103, or a menu published before it,
+   * sends none; a buyer then sees the product's title.
+   */
+  name: Type.Optional(displayText),
+  description: Type.Optional(displayText),
+  translations: Type.Optional(menuEntryTranslationsSchema),
 });
 
 const buyerMenuSchema = ReadonlyOpenObject({
+  /**
+   * `later`: the menu does not serve now, and the shop takes an order for a
+   * chosen time (Plan 104). An engine before Plan 104 sends no field.
+   */
+  serving: Type.Optional(
+    Type.Union([Type.Literal("now"), Type.Literal("later")]),
+  ),
   menuId: text,
   revision: PositiveInteger,
   name: displayText,
@@ -160,9 +184,14 @@ const buyerMenuSchema = ReadonlyOpenObject({
       sectionId: text,
       name: displayText,
       position: NonNegativeInteger,
+      translations: Type.Optional(menuNameTranslationsSchema),
     }),
   ),
   entries: ImmutableArray(buyerMenuEntrySchema),
+  /** Plan 103: absent for a menu in one language. */
+  sourceLanguage: Type.Optional(menuLanguageSchema),
+  languages: Type.Optional(menuLanguagesSchema),
+  translations: Type.Optional(menuNameTranslationsSchema),
 });
 
 const catalogStorefront = {
@@ -187,6 +216,8 @@ const commerceBuyerCatalogV1Schema = ReadonlyStrictObject({
   ]),
   listings: ImmutableArray(buyerCatalogListingSchema),
   menus: ImmutableArray(buyerMenuSchema),
+  /** The shop's opening hours (Plan 102); absent until the shop sets them. */
+  shopHours: Type.Optional(commerceShopHoursSchema),
 });
 
 const buyerCart = {

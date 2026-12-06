@@ -2,18 +2,23 @@
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import type { CommerceCommandInput } from "./command-input.ts";
 import {
+  parseAppInstallation,
+  parseMerchantClosure,
+  parseMigrationInventory,
+  shopHoursPath,
+  squarePath,
+  webhookSubscriptionPath,
+  type CommerceAppInstallationV1,
+} from "./admin-wire.ts";
+import {
   parseCommerceApiCredentialV1Record,
   parseCommerceApiCredentialsV1Record,
-  parseCommerceAppInstallationV1Record,
   parseCommerceIssuedApiKeyV1Record,
-  parseCommerceMerchantClosureV1Record,
   type CommerceApiCredentialsV1,
   type CommerceIssuedApiKeyV1,
   type CommerceMerchantClosureV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-access";
-import {
-  parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record,
-} from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
+import { parseCommerceInPersonCheckoutPaymentCollectionV1 as parseCommerceInPersonCheckoutPaymentCollectionV1Record } from "@kiji-kinetics/commerce-contracts/records/api-payment-session";
 import {
   commerceBearerToken,
   type CommerceApiScope,
@@ -53,7 +58,12 @@ import {
   parseStorefrontShopNameChange,
   parseStorefrontSiteOrigins,
   parseStorefrontSiteOriginsChange,
+  parseStorefrontPickupAhead,
+  parseStorefrontPickupAheadChange,
   storefrontSettingPath,
+  type CommerceStorefrontPickupAheadChangeV1,
+  type CommerceStorefrontPickupAheadV1,
+  type SetCommerceStorefrontPickupAheadV1,
   type CommerceStorefrontShopNameChangeV1,
   type CommerceStorefrontShopNameV1,
   type CommerceStorefrontSiteOriginsChangeV1,
@@ -61,34 +71,38 @@ import {
   type SetCommerceStorefrontSiteOriginsV1,
 } from "./storefront-settings.ts";
 import {
-  parseCommerceFailedPaymentsV1,
-  type CommerceFailedPaymentsV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-failed-payments";
-import {
-  parseCommercePaymentsV1,
-  type CommercePaymentsV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-payments";
-import {
-  parseCommerceOrderTimesV1,
-  type CommerceOrderTimesV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-order-times";
-import {
-  parseCommerceSalesTimelineV1,
-  type CommerceSalesTimelineV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-sales-timeline";
-import {
-  parseCommerceBankPayoutsV1,
+  parseBankPayouts,
+  parseFailedPayments,
+  parseOrderTimes,
+  parsePayments,
+  parsePickupQueue,
+  parseSalesTimeline,
+  parseSellOutReport,
+  parseSkuDemandTimeline,
+  sellOutReportPath,
+  skuDemandTimelinePath,
+  windowedReportPath,
   type CommerceBankPayoutsV1,
-} from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
-import {
-  parseCommercePickupQueue,
+  type CommerceFailedPaymentsV1,
+  type CommerceOrderTimesV1,
+  type CommercePaymentsV1,
   type CommercePickupQueueV2,
-} from "@kiji-kinetics/commerce-contracts/records/api-pickup-queue";
+  type CommerceSalesTimelineV1,
+  type CommerceSellOutReportV1,
+  type CommerceSkuDemandTimelineV1,
+  type ReportWindowInput,
+  type SellOutReportQueryInput,
+  type SkuDemandTimelineQueryInput,
+} from "./report-decoders.ts";
 import {
+  parseMerchantCatalog,
+  parseMerchantRevision,
   parseMerchantSnapshot,
   parsePointOfSaleConfiguration,
   parseStockSnapshot,
   parseStorefront,
+  type CommerceMerchantCatalogV1,
+  type CommerceMerchantRevisionV1,
   type CommerceMerchantSnapshotV1,
   type CommercePreparationTicketV1,
   type CommerceStockSnapshot,
@@ -105,8 +119,14 @@ import {
   type ManagePreparationTicketCommand,
   type PublishMenuCommand,
   parseSoldOutMarks,
+  parseShopHours,
+  parseShopHoursChange,
   type MarkSoldOutCommand,
+  type RecordSellOutAskCommand,
   type CommerceSoldOutMarksV1,
+  type CommerceShopHoursChangeV1,
+  type CommerceShopHoursV1,
+  type SetCommerceShopHoursV1,
   type CommerceFoodServiceSnapshotV1,
 } from "./food-service.ts";
 import {
@@ -274,9 +294,7 @@ import {
   type ExchangeCommerceOrderLinesV1,
   type CommerceOrderChangesV1,
 } from "./order-edits.ts";
-import {
-  type CommerceInPersonCollectionResultV1,
-} from "./payment-session.ts";
+import { type CommerceInPersonCollectionResultV1 } from "./payment-session.ts";
 import {
   parseProductSalesReport,
   type ProductSalesReport,
@@ -304,7 +322,6 @@ import {
   parseInventoryReconciliationChangeRecord,
   parseInventoryReconciliationTargetRecord,
   parseMerchantProvisioningResultRecord,
-  parseMigrationInventoryRecord,
   parseOfferPriceResultRecord,
   parseCommerceSquarePaymentAccountV1Record,
   parseCommerceStripePaymentAccountV1Record,
@@ -348,10 +365,8 @@ type ConnectCommerceSquareV1 = Readonly<{
       }>;
 }>;
 
-type CommerceStripePaymentAccountV1 =
-  WireAdmin.CommerceStripePaymentAccountV1;
-type CommerceStripeOnboardingV1 =
-  WireAdmin.CommerceStripeOnboardingV1;
+type CommerceStripePaymentAccountV1 = WireAdmin.CommerceStripePaymentAccountV1;
+type CommerceStripeOnboardingV1 = WireAdmin.CommerceStripeOnboardingV1;
 type CommercePaymentAccountsV1 = WireAdmin.CommercePaymentAccountsV1;
 /** The keys and methods of a merchant's own KOMOJU account (Plan 98). */
 export type ConnectCommerceKomojuAccountV1 = Readonly<{
@@ -386,7 +401,8 @@ function parseSquarePaymentAccount(
   return decodeRecord(parseCommerceSquarePaymentAccountV1Record, value);
 }
 
-export type CommercePaymentCaptureResultV1 = WireAdmin.CommercePaymentCaptureResultV1;
+export type CommercePaymentCaptureResultV1 =
+  WireAdmin.CommercePaymentCaptureResultV1;
 
 export type ProvisionCommerceMerchantV1 = WireAdmin.ProvisionCommerceMerchantV1;
 
@@ -394,17 +410,22 @@ export type CommerceDemoProfile = WireAdmin.CommerceDemoProfile;
 
 export type ProvisionCommerceDemoV1 = WireAdmin.ProvisionCommerceDemoV1;
 
-export type CommerceMerchantProvisioningResultV1 = WireAdmin.CommerceMerchantProvisioningResultV1;
+export type CommerceMerchantProvisioningResultV1 =
+  WireAdmin.CommerceMerchantProvisioningResultV1;
 
 export type CreateCommerceLocationV1 = WireAdmin.CreateCommerceLocationV1;
 
-export type PrepareCommerceCatalogListingV1 = WireAdmin.PrepareCommerceCatalogListingV1;
+export type PrepareCommerceCatalogListingV1 =
+  WireAdmin.PrepareCommerceCatalogListingV1;
 
-export type UpdateCommerceProductDescriptionV1 = WireAdmin.UpdateCommerceProductDescriptionV1;
+export type UpdateCommerceProductDescriptionV1 =
+  WireAdmin.UpdateCommerceProductDescriptionV1;
 
-export type ConfigureCommercePickupStorefrontV1 = WireAdmin.ConfigureCommercePickupStorefrontV1;
+export type ConfigureCommercePickupStorefrontV1 =
+  WireAdmin.ConfigureCommercePickupStorefrontV1;
 
-export type ConfigureCommerceShippingStorefrontV1 = WireAdmin.ConfigureCommerceShippingStorefrontV1;
+export type ConfigureCommerceShippingStorefrontV1 =
+  WireAdmin.ConfigureCommerceShippingStorefrontV1;
 
 export type AdjustCommerceOfferPriceV1 = WireAdmin.AdjustCommerceOfferPriceV1;
 
@@ -440,13 +461,17 @@ type DisableCommerceOfferPricePolicyV1 = Readonly<{
  */
 export type CommerceOfferPriceResultV1 = WireAdmin.CommerceOfferPriceResultV1;
 
-export type PlaceCommerceChannelListingV1 = WireAdmin.PlaceCommerceChannelListingV1;
+export type PlaceCommerceChannelListingV1 =
+  WireAdmin.PlaceCommerceChannelListingV1;
 
-export type CommercePickupCheckoutLineV1 = WireAdmin.CommercePickupCheckoutLineV1;
+export type CommercePickupCheckoutLineV1 =
+  WireAdmin.CommercePickupCheckoutLineV1;
 
-export type CommercePickupCheckoutSelectionV1 = WireAdmin.CommercePickupCheckoutSelectionV1;
+export type CommercePickupCheckoutSelectionV1 =
+  WireAdmin.CommercePickupCheckoutSelectionV1;
 
-export type CreateCommercePickupCheckoutV1 = WireAdmin.CreateCommercePickupCheckoutV1;
+export type CreateCommercePickupCheckoutV1 =
+  WireAdmin.CreateCommercePickupCheckoutV1;
 
 /**
  * Create a Checkout at a terminal.
@@ -456,7 +481,8 @@ export type CreateCommercePickupCheckoutV1 = WireAdmin.CreateCommercePickupCheck
  * Checkout is bound to the exact assignment that was active when it was rung
  * up, and the buyer may be anonymous.
  */
-export type CreateCommerceInPersonCheckoutV1 = WireAdmin.CreateCommerceInPersonCheckoutV1;
+export type CreateCommerceInPersonCheckoutV1 =
+  WireAdmin.CreateCommerceInPersonCheckoutV1;
 
 /**
  * One counter sale, read as the operator who rang it up.
@@ -478,13 +504,17 @@ function parseCounterSale(value: unknown): CommerceCounterSaleV1 {
  * so a caller cannot publish underneath a sale that has already pinned one.
  * `expectedRevision` is null when a counter has no published policy yet.
  */
-export type PublishCommercePointOfSaleConfigurationV1 = WireAdmin.PublishCommercePointOfSaleConfigurationV1;
+export type PublishCommercePointOfSaleConfigurationV1 =
+  WireAdmin.PublishCommercePointOfSaleConfigurationV1;
 
-export type BeginCommerceCheckoutPaymentV1 = WireAdmin.BeginCommerceCheckoutPaymentV1;
+export type BeginCommerceCheckoutPaymentV1 =
+  WireAdmin.BeginCommerceCheckoutPaymentV1;
 
-export type CollectCommerceInPersonCheckoutPaymentV1 = WireAdmin.CollectCommerceInPersonCheckoutPaymentV1;
+export type CollectCommerceInPersonCheckoutPaymentV1 =
+  WireAdmin.CollectCommerceInPersonCheckoutPaymentV1;
 
-export type RecordCommerceCounterCashPaymentV1 = WireAdmin.RecordCommerceCounterCashPaymentV1;
+export type RecordCommerceCounterCashPaymentV1 =
+  WireAdmin.RecordCommerceCounterCashPaymentV1;
 
 export type CommerceCounterCashTenderV1 = WireAdmin.CommerceCounterCashTenderV1;
 
@@ -495,10 +525,7 @@ export type CommerceInPersonCheckoutPaymentCollectionV1 =
       mutationOutcome: "applied" | "replayed";
       receipt: CommerceMutationReceiptV1;
       paymentAttemptId: string;
-      session: Variant<
-        CommerceInPersonCollectionResultV1,
-        "ready"
-      >["session"];
+      session: Variant<CommerceInPersonCollectionResultV1, "ready">["session"];
     }>
   | Readonly<{
       schemaVersion: "commerce.in-person-checkout-payment-collection.v1";
@@ -513,7 +540,8 @@ export type CommerceInPersonCheckoutPaymentCollectionV1 =
       error: CommerceMutationErrorV1;
     }>;
 
-export type RecordCommerceCheckoutPaymentCaptureV1 = WireAdmin.RecordCommerceCheckoutPaymentCaptureV1;
+export type RecordCommerceCheckoutPaymentCaptureV1 =
+  WireAdmin.RecordCommerceCheckoutPaymentCaptureV1;
 
 export type PlaceCommercePaidCheckoutV1 = WireAdmin.PlaceCommercePaidCheckoutV1;
 
@@ -521,25 +549,32 @@ export type MarkCommercePickupReadyV1 = WireAdmin.MarkCommercePickupReadyV1;
 
 export type CompleteCommercePickupV1 = WireAdmin.CompleteCommercePickupV1;
 
-export type ResolveCommerceCheckoutPaymentV1 = WireAdmin.ResolveCommerceCheckoutPaymentV1;
+export type ResolveCommerceCheckoutPaymentV1 =
+  WireAdmin.ResolveCommerceCheckoutPaymentV1;
 
 export type ExpireCommerceCheckoutV1 = WireAdmin.ExpireCommerceCheckoutV1;
 
-export type PublishCommerceCatalogListingV1 = WireAdmin.PublishCommerceCatalogListingV1;
+export type PublishCommerceCatalogListingV1 =
+  WireAdmin.PublishCommerceCatalogListingV1;
 
-export type CreateCommerceInventoryItemV1 = WireAdmin.CreateCommerceInventoryItemV1;
+export type CreateCommerceInventoryItemV1 =
+  WireAdmin.CreateCommerceInventoryItemV1;
 
-export type OpenCommerceInventoryPositionV1 = WireAdmin.OpenCommerceInventoryPositionV1;
+export type OpenCommerceInventoryPositionV1 =
+  WireAdmin.OpenCommerceInventoryPositionV1;
 
 export type ReceiveCommerceInventoryV3 = WireAdmin.ReceiveCommerceInventoryV3;
 
 export type CommerceInventoryLotInputV1 = WireAdmin.CommerceInventoryLotInputV1;
 
-export type ReconcileCommerceInventoryV1 = WireAdmin.ReconcileCommerceInventoryV1;
+export type ReconcileCommerceInventoryV1 =
+  WireAdmin.ReconcileCommerceInventoryV1;
 
-export type CommerceBuyerContactAuthorityV1 = WireAdmin.CommerceBuyerContactAuthorityV1;
+export type CommerceBuyerContactAuthorityV1 =
+  WireAdmin.CommerceBuyerContactAuthorityV1;
 
-export type CommerceCheckoutBuyerAuthorityV1 = WireAdmin.CommerceCheckoutBuyerAuthorityV1;
+export type CommerceCheckoutBuyerAuthorityV1 =
+  WireAdmin.CommerceCheckoutBuyerAuthorityV1;
 
 export type {
   CommerceApiCredentialsV1,
@@ -603,7 +638,9 @@ export class CommerceAdminClient {
   async revokeApiKey(
     merchantId: string,
     credentialId: string,
-  ): Promise<CommerceClientResult<CommerceApiCredentialsV1["credentials"][number]>> {
+  ): Promise<
+    CommerceClientResult<CommerceApiCredentialsV1["credentials"][number]>
+  > {
     return this.#request(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/api-keys/${encodeURIComponent(credentialId)}/revocation`,
       { method: "POST" },
@@ -798,6 +835,30 @@ export class CommerceAdminClient {
       storefrontSettingPath(merchantId, storefrontId, "site-origins"),
       { method: "PUT", body: JSON.stringify(input) },
       parseStorefrontSiteOriginsChange,
+    );
+  }
+
+  /** The order-ahead policy of a pickup storefront (Plan 104). */
+  async readStorefrontPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+  ): Promise<CommerceClientResult<CommerceStorefrontPickupAheadV1>> {
+    return this.#read(
+      storefrontSettingPath(merchantId, storefrontId, "pickup-ahead"),
+      parseStorefrontPickupAhead,
+    );
+  }
+
+  /** Replaces the policy; one read at an older revision answers `stale`. */
+  async setStorefrontPickupAhead(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontPickupAheadV1,
+  ): Promise<CommerceClientResult<CommerceStorefrontPickupAheadChangeV1>> {
+    return this.#request(
+      storefrontSettingPath(merchantId, storefrontId, "pickup-ahead"),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseStorefrontPickupAheadChange,
     );
   }
 
@@ -1333,19 +1394,37 @@ export class CommerceAdminClient {
         method: "GET",
         headers: {
           authorization: `Bearer ${token}`,
-          ...(this.#actor === undefined ? {} : { "commerce-actor": this.#actor }),
+          ...(this.#actor === undefined
+            ? {}
+            : { "commerce-actor": this.#actor }),
         },
       });
     } catch (error) {
-      return { ok: false, error: { kind: "network", message: errorMessage(error) } };
+      return {
+        ok: false,
+        error: { kind: "network", message: errorMessage(error) },
+      };
     }
     if (!response.ok) {
       const body = await readJsonResponse(response);
-      return { ok: false, error: { kind: "http", status: response.status, message: responseMessage(body) } };
+      return {
+        ok: false,
+        error: {
+          kind: "http",
+          status: response.status,
+          message: responseMessage(body),
+        },
+      };
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!(MEDIA_CONTENT_TYPES as readonly string[]).includes(contentType))
-      return { ok: false, error: { kind: "invalid_response", message: "The image has no image type" } };
+      return {
+        ok: false,
+        error: {
+          kind: "invalid_response",
+          message: "The image has no image type",
+        },
+      };
     return {
       ok: true,
       value: {
@@ -1422,9 +1501,7 @@ export class CommerceAdminClient {
 
   async listStoredValueAccounts(
     merchantId: string,
-  ): Promise<
-    CommerceClientResult<readonly CommerceStoredValueAccountV1[]>
-  > {
+  ): Promise<CommerceClientResult<readonly CommerceStoredValueAccountV1[]>> {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(merchantId)}/stored-value-accounts`,
       parseStoredValueAccounts,
@@ -1667,8 +1744,9 @@ export class CommerceAdminClient {
   async readSquareConnection(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceSquareConnectionV1 | null>> {
-    const read = await this.#read(`${squarePath(merchantId)}/connection`, (value) =>
-      decodeRecord(parseCommerceSquareConnectionV1Record, value),
+    const read = await this.#read(
+      `${squarePath(merchantId)}/connection`,
+      (value) => decodeRecord(parseCommerceSquareConnectionV1Record, value),
     );
     return !read.ok && read.error.kind === "http" && read.error.status === 404
       ? { ok: true, value: null }
@@ -1708,14 +1786,21 @@ export class CommerceAdminClient {
 
   async createSquareDeviceCode(
     merchantId: string,
-    input: Readonly<{ locationId: string; name: string; idempotencyKey: string }>,
+    input: Readonly<{
+      locationId: string;
+      name: string;
+      idempotencyKey: string;
+    }>,
   ): Promise<CommerceClientResult<CommerceSquareDeviceCodeV1>> {
     return this.#request(
       `${squarePath(merchantId)}/device-codes`,
       {
         method: "POST",
         idempotencyKey: input.idempotencyKey,
-        body: JSON.stringify({ locationId: input.locationId, name: input.name }),
+        body: JSON.stringify({
+          locationId: input.locationId,
+          name: input.name,
+        }),
       },
       (value) => decodeRecord(parseCommerceSquareDeviceCodeV1Record, value),
     );
@@ -2246,6 +2331,26 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The merchant revision for a command's `expectedMerchantRevision`. */
+  async readMerchantRevision(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceMerchantRevisionV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/revision`,
+      parseMerchantRevision,
+    );
+  }
+
+  /** The catalog of the snapshot, without the order history. */
+  async readMerchantCatalog(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceMerchantCatalogV1>> {
+    return this.#read(
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/catalog`,
+      parseMerchantCatalog,
+    );
+  }
+
   async readProductSales(
     merchantId: string,
     window: ProductSalesWindow,
@@ -2359,12 +2464,58 @@ export class CommerceAdminClient {
     );
   }
 
+  /** One customer asked for a product that is off sale, or the ask is taken back (Plan 106). */
+  async recordSellOutAsk(
+    command: CommerceCommandInput<RecordSellOutAskCommand>,
+  ): Promise<CommerceClientResult<CommerceMutationResultV1>> {
+    return this.#command(
+      `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/food-service/sell-out-asks`,
+      "POST",
+      command,
+      [],
+    );
+  }
+
+  /**
+   * The sell-outs of one location for a window of local days, with the asks,
+   * the waste and the order curve of each weekday (Plan 106), and with
+   * `productCurves: true` the curve of each product (D6).
+   */
+  async readSellOutReport(
+    merchantId: string,
+    query: SellOutReportQueryInput,
+  ): Promise<CommerceClientResult<CommerceSellOutReportV1>> {
+    return this.#read(sellOutReportPath(merchantId, query), parseSellOutReport);
+  }
+
   async readSoldOutMarks(
     merchantId: string,
   ): Promise<CommerceClientResult<CommerceSoldOutMarksV1>> {
     return this.#read(
       `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/sold-out-marks`,
       parseSoldOutMarks,
+    );
+  }
+
+  /** The shop's opening hours (Plan 102), with the special days from today on. */
+  async readShopHours(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceShopHoursV1>> {
+    return this.#read(shopHoursPath(merchantId), parseShopHours);
+  }
+
+  /**
+   * Replaces the shop's opening hours. The same hours again write nothing
+   * and answer `unchanged`, so a repeat is safe.
+   */
+  async setShopHours(
+    merchantId: string,
+    input: SetCommerceShopHoursV1,
+  ): Promise<CommerceClientResult<CommerceShopHoursChangeV1>> {
+    return this.#request(
+      shopHoursPath(merchantId),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseShopHoursChange,
     );
   }
 
@@ -2478,14 +2629,10 @@ export class CommerceAdminClient {
   /** The open pickups, oldest first: small enough to read on each signal. */
   async readFailedPayments(
     merchantId: string,
-    window: Readonly<{ start: string; end: string }>,
+    window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceFailedPaymentsV1>> {
-    const params = new URLSearchParams({
-      start: window.start,
-      end: window.end,
-    });
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/failed-payments?${params.toString()}`,
+      windowedReportPath(merchantId, "failed-payments", window),
       parseFailedPayments,
     );
   }
@@ -2493,28 +2640,20 @@ export class CommerceAdminClient {
   /** Every payment that the provider answered in a window, paid or declined. */
   async readPayments(
     merchantId: string,
-    window: Readonly<{ start: string; end: string }>,
+    window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommercePaymentsV1>> {
-    const params = new URLSearchParams({
-      start: window.start,
-      end: window.end,
-    });
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/payments?${params.toString()}`,
+      windowedReportPath(merchantId, "payments", window),
       parsePayments,
     );
   }
 
   async readOrderTimes(
     merchantId: string,
-    window: Readonly<{ start: string; end: string }>,
+    window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceOrderTimesV1>> {
-    const params = new URLSearchParams({
-      start: window.start,
-      end: window.end,
-    });
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/order-times?${params.toString()}`,
+      windowedReportPath(merchantId, "order-times", window),
       parseOrderTimes,
     );
   }
@@ -2522,29 +2661,32 @@ export class CommerceAdminClient {
   /** The sales of a window as totals for each half hour; it names no buyer. */
   async readSalesTimeline(
     merchantId: string,
-    window: Readonly<{ start: string; end: string }>,
+    window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceSalesTimelineV1>> {
-    const params = new URLSearchParams({
-      start: window.start,
-      end: window.end,
-    });
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/sales-timeline?${params.toString()}`,
+      windowedReportPath(merchantId, "sales-timeline", window),
       parseSalesTimeline,
+    );
+  }
+
+  /** Per-SKU demand timeline of one location (Plan 107 phase 1A); holds no orderId or buyer. */
+  async readSkuDemandTimeline(
+    merchantId: string,
+    query: SkuDemandTimelineQueryInput,
+  ): Promise<CommerceClientResult<CommerceSkuDemandTimelineV1>> {
+    return this.#read(
+      skuDemandTimelinePath(merchantId, query),
+      parseSkuDemandTimeline,
     );
   }
 
   /** `start` and `end` are calendar days; `end` is not part of the window. */
   async readBankPayouts(
     merchantId: string,
-    window: Readonly<{ start: string; end: string }>,
+    window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceBankPayoutsV1>> {
-    const params = new URLSearchParams({
-      start: window.start,
-      end: window.end,
-    });
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/bank-payouts?${params.toString()}`,
+      windowedReportPath(merchantId, "bank-payouts", window),
       parseBankPayouts,
     );
   }
@@ -2775,7 +2917,10 @@ export class CommerceAdminClient {
         // A copy gives fetch an ArrayBuffer-backed body.
         ...(init.body === undefined
           ? {}
-          : { body: typeof init.body === "string" ? init.body : init.body.slice() }),
+          : {
+              body:
+                typeof init.body === "string" ? init.body : init.body.slice(),
+            }),
       });
     } catch (error) {
       return {
@@ -2807,75 +2952,35 @@ export class CommerceAdminClient {
   }
 }
 
-function parseOrderTimes(value: unknown): CommerceOrderTimesV1 {
-  return decodeRecord(parseCommerceOrderTimesV1, value);
-}
-
-function parseSalesTimeline(value: unknown): CommerceSalesTimelineV1 {
-  return decodeRecord(parseCommerceSalesTimelineV1, value);
-}
-
-function parseBankPayouts(value: unknown): CommerceBankPayoutsV1 {
-  return decodeRecord(parseCommerceBankPayoutsV1, value);
-}
-
-function parseFailedPayments(value: unknown): CommerceFailedPaymentsV1 {
-  return decodeRecord(parseCommerceFailedPaymentsV1, value);
-}
-
-function parsePayments(value: unknown): CommercePaymentsV1 {
-  return decodeRecord(parseCommercePaymentsV1, value);
-}
-
-function parsePickupQueue(value: unknown): CommercePickupQueueV2 {
-  return decodeRecord(parseCommercePickupQueue, value);
-}
-
 export function parseCommerceDemoProfile(value: unknown): CommerceDemoProfile {
   return decodeRecord(parseDemoProfileRecord, value);
 }
 
-type CommerceAppInstallationV1 = Readonly<{
-  credentialId: string;
-  appId: string;
-  scopes: readonly CommerceApiScope[];
-  token: string;
-}>;
-
-function parseMerchantClosure(value: unknown): CommerceMerchantClosureV1 {
-  return decodeRecord(parseCommerceMerchantClosureV1Record, value);
-}
-
-function parseAppInstallation(value: unknown): CommerceAppInstallationV1 {
-  return decodeRecord(parseCommerceAppInstallationV1Record, value);
-}
-
-function parseMerchantProvisioningResult(value: unknown): CommerceMerchantProvisioningResultV1 {
+function parseMerchantProvisioningResult(
+  value: unknown,
+): CommerceMerchantProvisioningResultV1 {
   return decodeRecord(parseMerchantProvisioningResultRecord, value);
 }
 
 function parseInPersonCheckoutPaymentCollection(
   value: unknown,
 ): CommerceInPersonCheckoutPaymentCollectionV1 {
-  return decodeRecord(parseCommerceInPersonCheckoutPaymentCollectionV1Record, value);
+  return decodeRecord(
+    parseCommerceInPersonCheckoutPaymentCollectionV1Record,
+    value,
+  );
 }
 
-export function parseInventoryReconciliationTarget(value: unknown): ReconcileCommerceInventoryV1["target"] {
+export function parseInventoryReconciliationTarget(
+  value: unknown,
+): ReconcileCommerceInventoryV1["target"] {
   return decodeRecord(parseInventoryReconciliationTargetRecord, value);
 }
 
-export function parseInventoryReconciliationChange(value: unknown): ReconcileCommerceInventoryV1["change"] {
+export function parseInventoryReconciliationChange(
+  value: unknown,
+): ReconcileCommerceInventoryV1["change"] {
   return decodeRecord(parseInventoryReconciliationChangeRecord, value);
-}
-
-function webhookSubscriptionPath(
-  command: Readonly<{ merchantId: string; subscriptionId: string }>,
-): string {
-  return `/v1/admin/merchants/${encodeURIComponent(command.merchantId)}/webhook-subscriptions/${encodeURIComponent(command.subscriptionId)}`;
-}
-
-function parseMigrationInventory(value: unknown): CommerceMigrationInventoryV2 {
-  return decodeRecord(parseMigrationInventoryRecord, value);
 }
 
 /**
@@ -2886,8 +2991,4 @@ function parseMigrationInventory(value: unknown): CommerceMigrationInventoryV2 {
  */
 function parseOfferPriceResult(body: unknown): CommerceOfferPriceResultV1 {
   return decodeRecord(parseOfferPriceResultRecord, body);
-}
-
-function squarePath(merchantId: string): string {
-  return `/v1/admin/merchants/${encodeURIComponent(merchantId)}/square`;
 }

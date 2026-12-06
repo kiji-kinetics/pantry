@@ -1,0 +1,205 @@
+{
+  "schemaVersion": 1,
+  "name": "rinnai-rsb-150pj",
+  "title": "Rinnai RSB-150PJ commercial gas stove physics lab",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "6"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "ih_bench", "size": [2.0, 2.0, 0.05], "pos": [0.0, 0.0, -0.001], "type": "plane", "rgba": [0.28, 0.32, 0.35, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "rsb_stove",
+      "target_mass_kg": 1.31,
+      "geoms": [
+        {"name": "rsb_foot_fl_col", "size": [0.0145, 0.009], "pos": [-0.1205, -0.113, 0.009], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "rsb_foot_fr_col", "size": [0.0145, 0.009], "pos": [0.1205, -0.113, 0.009], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "rsb_foot_rl_col", "size": [0.0145, 0.009], "pos": [-0.1205, 0.108, 0.009], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "rsb_foot_rr_col", "size": [0.0145, 0.009], "pos": [0.1205, 0.108, 0.009], "type": "cylinder", "group": "3", "friction": [0.85], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "ih_housing", "size": [0.147, 0.1385, 0.017], "pos": [0.0, 0.0, 0.035], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "rsb_top_deck_col", "size": [0.1495, 0.1395, 0.0085], "pos": [0.0, 0.0, 0.0605], "type": "box", "group": "3", "friction": [0.45], "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "ih_plate", "size": [0.095, 0.0015], "pos": [-0.01, 0.0, 0.1045], "type": "cylinder", "group": "3", "friction": [0.5], "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "ih_zone", "size": [0.004], "pos": [-0.01, 0.0, 0.106], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "rsb_pan_touch_site", "size": [0.135, 0.0025], "pos": [-0.01, 0.0, 0.106], "type": "cylinder", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "rsb_trivet",
+          "target_mass_kg": 0.42,
+          "joints": [
+            {"name": "rsb_trivet_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.06], "armature": "0.02", "damping": "6", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "rsb_trivet_fin_0", "size": [0.0605, 0.0036, 0.005], "pos": [0.0804997, 0.05225, 0.1005], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_0", "size": [0.017, 0.0036, 0.0125], "pos": [0.0740045, 0.0485, 0.086], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_0", "size": [0.0098, 0.0036, 0.0035], "pos": [0.126659, 0.0789, 0.1075], "quat": [0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_0", "size": [0.066, 0.012, 0.005], "pos": [0.04475, 0.0948298, 0.07325], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_fin_1", "size": [0.0605, 0.0036, 0.005], "pos": [-0.01, 0.1045, 0.1005], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_1", "size": [0.017, 0.0036, 0.0125], "pos": [-0.01, 0.097, 0.086], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_1", "size": [0.0098, 0.0036, 0.0035], "pos": [-0.01, 0.1578, 0.1075], "quat": [0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_1", "size": [0.066, 0.012, 0.005], "pos": [-0.06475, 0.0948298, 0.07325], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_fin_2", "size": [0.0605, 0.0036, 0.005], "pos": [-0.1005, 0.05225, 0.1005], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_2", "size": [0.017, 0.0036, 0.0125], "pos": [-0.0940045, 0.0485, 0.086], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_2", "size": [0.0098, 0.0036, 0.0035], "pos": [-0.146659, 0.0789, 0.1075], "quat": [0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_2", "size": [0.066, 0.012, 0.005], "pos": [-0.1195, 0.0, 0.07325], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_fin_3", "size": [0.0605, 0.0036, 0.005], "pos": [-0.1005, -0.05225, 0.1005], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_3", "size": [0.017, 0.0036, 0.0125], "pos": [-0.0940045, -0.0485, 0.086], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_3", "size": [0.0098, 0.0036, 0.0035], "pos": [-0.146659, -0.0789, 0.1075], "quat": [-0.258819, 0.0, 0.0, 0.965926], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_3", "size": [0.066, 0.012, 0.005], "pos": [-0.06475, -0.0948298, 0.07325], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_fin_4", "size": [0.0605, 0.0036, 0.005], "pos": [-0.01, -0.1045, 0.1005], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_4", "size": [0.017, 0.0036, 0.0125], "pos": [-0.01, -0.097, 0.086], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_4", "size": [0.0098, 0.0036, 0.0035], "pos": [-0.01, -0.1578, 0.1075], "quat": [-0.707107, 0.0, 0.0, 0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_4", "size": [0.066, 0.012, 0.005], "pos": [0.04475, -0.0948298, 0.07325], "quat": [-0.965926, 0.0, 0.0, -0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_fin_5", "size": [0.0605, 0.0036, 0.005], "pos": [0.0804997, -0.05225, 0.1005], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_leg_5", "size": [0.017, 0.0036, 0.0125], "pos": [0.0740045, -0.0485, 0.086], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_lip_5", "size": [0.0098, 0.0036, 0.0035], "pos": [0.126659, -0.0789, 0.1075], "quat": [-0.965926, 0.0, 0.0, 0.258819], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]},
+            {"name": "rsb_trivet_ring_5", "size": [0.066, 0.012, 0.005], "pos": [0.0995, 0.0, 0.07325], "quat": [-0.707107, 0.0, 0.0, -0.707107], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "rsb_burner_cap",
+          "target_mass_kg": 0.28,
+          "joints": [
+            {"name": "rsb_burner_cap_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.04], "armature": "0.02", "damping": "4", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "rsb_burner_cap_col", "size": [0.0372, 0.0055], "pos": [-0.01, 0.0, 0.07], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "rsb_control_knob",
+          "pos": [0.1035, -0.1395, 0.035],
+          "target_mass_kg": 0.032,
+          "joints": [
+            {"name": "rsb_knob_push", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "stiffness": "25", "range": [0.0, 0.004], "armature": "0.01", "damping": "2.5", "axis": [0.0, 1.0, 0.0], "limited": "true"},
+            {"name": "rsb_knob_turn", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 1.5708], "armature": "0.005", "damping": "0.4", "axis": [0.0, -1.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "rsb_control_knob_col", "size": [0.0205, 0.015], "pos": [0.0, -0.015, 0.0], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "rsb_hose_end",
+          "pos": [0.166, -0.025, 0.035],
+          "target_mass_kg": 0.056,
+          "joints": [
+            {"name": "rsb_hose_swivel", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.523599, 0.523599], "armature": "0.005", "damping": "0.35", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "rsb_hose_end_col", "size": [0.0075, 0.0266833], "pos": [-0.006, 0.026, 0.0], "quat": [0.707107, 0.688999, -0.159, 0.0], "type": "capsule", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "rsb_flame_crown",
+          "pos": [-0.01, 0.0, 0.073],
+          "target_mass_kg": 0.002,
+          "joints": [
+            {"name": "rsb_flame_lift", "type": "slide", "solreflimit": "0.005", "solreffriction": "0.004", "range": [-0.014, 0.004], "armature": "0.01", "damping": "1.5", "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "rsb_flame_crown_col", "size": [0.0425, 0.0062], "pos": [0.0, 0.0, 0.0025], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "live_setting",
+          "pos": [-0.055, -0.1402, 0.035],
+          "quat": [0.707107, 0.707107, 0.0, 0.0],
+          "geoms": [
+            {"name": "live_setting_back", "size": [0.021, 0.007, 0.0003], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.08, 0.09, 0.11, 1.0], "mass": "0"},
+            {"name": "live_setting_0_a", "size": [0.00448, 0.00077, 0.00015], "pos": [-0.014, 0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_b", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.00924, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_c", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.00924, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_d", "size": [0.00448, 0.00077, 0.00015], "pos": [-0.014, -0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_e", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.01876, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_f", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.01876, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_g", "size": [0.00448, 0.00077, 0.00015], "pos": [-0.014, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_h", "size": [0.00077, 0.00077, 0.00015], "pos": [-0.014, -0.0042, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_0_i", "size": [0.00077, 0.00077, 0.00015], "pos": [-0.014, 0.0035, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_a", "size": [0.00448, 0.00077, 0.00015], "pos": [0.0, 0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_b", "size": [0.00077, 0.00252, 0.00015], "pos": [0.00476, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_c", "size": [0.00077, 0.00252, 0.00015], "pos": [0.00476, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_d", "size": [0.00448, 0.00077, 0.00015], "pos": [0.0, -0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_e", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.00476, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_f", "size": [0.00077, 0.00252, 0.00015], "pos": [-0.00476, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_g", "size": [0.00448, 0.00077, 0.00015], "pos": [0.0, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_h", "size": [0.00077, 0.00077, 0.00015], "pos": [0.0, -0.0042, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_1_i", "size": [0.00077, 0.00077, 0.00015], "pos": [0.0, 0.0035, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_a", "size": [0.00448, 0.00077, 0.00015], "pos": [0.014, 0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_b", "size": [0.00077, 0.00252, 0.00015], "pos": [0.01876, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_c", "size": [0.00077, 0.00252, 0.00015], "pos": [0.01876, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_d", "size": [0.00448, 0.00077, 0.00015], "pos": [0.014, -0.0056, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_e", "size": [0.00077, 0.00252, 0.00015], "pos": [0.00924, -0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_f", "size": [0.00077, 0.00252, 0.00015], "pos": [0.00924, 0.00294, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_g", "size": [0.00448, 0.00077, 0.00015], "pos": [0.014, 0.0, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_h", "size": [0.00077, 0.00077, 0.00015], "pos": [0.014, -0.0042, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_setting_2_i", "size": [0.00077, 0.00077, 0.00015], "pos": [0.014, 0.0035, 0.0007], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.12, 0.14, 0.16, 1.0], "mass": "0"},
+            {"name": "live_temperature_mode", "size": [0.002], "pos": [0.018, 0.0, 0.0007], "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.14, 0.52, 0.98, 1.0], "mass": "0"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ih_pan",
+      "pos": [-0.01, 0.0, 0.11],
+      "target_mass_kg": 1.0,
+      "freejoint": "ih_pan_free",
+      "geoms": [
+        {"name": "ih_pan_base", "size": [0.1, 0.003], "pos": [0.0, 0.0, 0.003], "type": "cylinder", "group": "3", "friction": [0.5, 0.005, 0.0001]},
+        {"name": "ih_pan_handle", "size": [0.012, 0.0785016], "pos": [0.1875, 0.0, 0.0725], "quat": [0.64837, 0.0, -0.761325, 0.0], "type": "capsule", "group": "3", "friction": [0.5, 0.005, 0.0001]}
+      ],
+      "sites": [
+        {"name": "ih_pan_bottom", "size": [0.002], "group": "3"}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.094, 0.001], "pos": [0.0, 0.0, 0.006], "type": "cylinder", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.75, 0.58, 0.3, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "world_extras": [
+    {
+      "tag": "light",
+      "attrs": {"pos": "-0.5 -0.6 1", "dir": "0.276172 0.276172 -0.920575", "diffuse": "0.8 0.8 0.8"}
+    },
+    {
+      "tag": "light",
+      "attrs": {"castshadow": "false", "pos": "0.4 0.3 0.7", "dir": "-0.276172 -0.276172 -0.920575", "diffuse": "0.5 0.5 0.5"}
+    }
+  ],
+  "excludes": [
+    ["exclude_stove_trivet", "rsb_stove", "rsb_trivet"],
+    ["exclude_stove_burner_cap", "rsb_stove", "rsb_burner_cap"],
+    ["exclude_stove_control_knob", "rsb_stove", "rsb_control_knob"],
+    ["exclude_stove_hose_end", "rsb_stove", "rsb_hose_end"],
+    ["exclude_stove_flame_crown", "rsb_stove", "rsb_flame_crown"],
+    ["exclude_trivet_burner_cap", "rsb_trivet", "rsb_burner_cap"],
+    ["exclude_trivet_flame_crown", "rsb_trivet", "rsb_flame_crown"],
+    ["exclude_burner_cap_flame_crown", "rsb_burner_cap", "rsb_flame_crown"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "rsb_knob_push_actuator", "joint": "rsb_knob_push", "ctrlrange": "0 0.004", "forcerange": "0 12", "input": "pos", "biastype": "affine", "gainprm": "220", "biasprm": "0 -220"},
+    {"kind": "general", "name": "rsb_knob_turn_actuator", "joint": "rsb_knob_turn", "ctrlrange": "0 1.5708", "forcerange": "-4 4", "input": "pos", "biastype": "affine", "gainprm": "18", "biasprm": "0 -18"},
+    {"kind": "general", "name": "rsb_hose_swivel_actuator", "joint": "rsb_hose_swivel", "ctrlrange": "-0.523599 0.523599", "forcerange": "-4 4", "input": "pos", "biastype": "affine", "gainprm": "14", "biasprm": "0 -14"},
+    {"kind": "general", "name": "rsb_flame_lift_actuator", "joint": "rsb_flame_lift", "ctrlrange": "-0.014 0.004", "forcerange": "-5 5", "input": "pos", "biastype": "affine", "gainprm": "60", "biasprm": "0 -60"},
+    {"kind": "general", "name": "rsb_trivet_lift_actuator", "joint": "rsb_trivet_lift", "ctrlrange": "0 0.06", "forcerange": "-40 40", "input": "pos", "biastype": "affine", "gainprm": "2500", "biasprm": "0 -2500"},
+    {"kind": "general", "name": "rsb_burner_cap_lift_actuator", "joint": "rsb_burner_cap_lift", "ctrlrange": "0 0.04", "forcerange": "-25 25", "input": "pos", "biastype": "affine", "gainprm": "2000", "biasprm": "0 -2000"}
+  ],
+  "sensors": [
+    {"kind": "touch", "site": "rsb_pan_touch_site", "name": "rsb_pan_touch"},
+    {"kind": "jointpos", "joint": "rsb_knob_push", "name": "rsb_knob_push_pos"},
+    {"kind": "jointpos", "joint": "rsb_knob_turn", "name": "rsb_knob_turn_pos"},
+    {"kind": "jointpos", "joint": "rsb_hose_swivel", "name": "rsb_hose_swivel_pos"},
+    {"kind": "jointpos", "joint": "rsb_flame_lift", "name": "rsb_flame_lift_pos"},
+    {"kind": "jointpos", "joint": "rsb_trivet_lift", "name": "rsb_trivet_lift_pos"},
+    {"kind": "jointpos", "joint": "rsb_burner_cap_lift", "name": "rsb_burner_cap_lift_pos"},
+    {"kind": "framepos", "objtype": "site", "objname": "ih_pan_bottom", "reftype": "site", "refname": "ih_zone", "name": "rsb_pan_sense"}
+  ]
+}

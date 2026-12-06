@@ -18,7 +18,8 @@ const counterSaleMocks = vi.hoisted(() => ({
   resolveOrganisationCommerceMerchantBinding: vi.fn(),
   readControlMutationReplay: vi.fn(),
   recordCommerceMutationReceipt: vi.fn(),
-  readSnapshot: vi.fn(),
+  readMerchantRevision: vi.fn(),
+  readOrderRecord: vi.fn(),
   readCounterSale: vi.fn(),
   readPointOfSaleConfiguration: vi.fn(),
   createInPersonCheckout: vi.fn(),
@@ -26,50 +27,81 @@ const counterSaleMocks = vi.hoisted(() => ({
   reconcileCounterSaleRefund: vi.fn(),
 }));
 
-vi.mock("@kiji-kinetics/control/worker/authorization", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@kiji-kinetics/control/worker/authorization")>()),
-  authorizeOrganisationRequest: counterSaleMocks.authorizeOrganisationRequest,
-}));
-vi.mock("@kiji-kinetics/agent/control/organisation-runtime", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@kiji-kinetics/agent/control/organisation-runtime")
-  >()),
-  readOrganisationEnvironment: counterSaleMocks.readOrganisationEnvironment,
-}));
-vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
-  >()),
-  resolveOrganisationCommerceMerchantBinding:
-    counterSaleMocks.resolveOrganisationCommerceMerchantBinding,
-}));
-vi.mock("@kiji-kinetics/tenancy/data/control-plane", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-plane")>()),
-  resolveUser: counterSaleMocks.resolveUser,
-}));
-vi.mock("@kiji-kinetics/tenancy/data/control-mutation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@kiji-kinetics/tenancy/data/control-mutation")>()),
-  readControlMutationReplay: counterSaleMocks.readControlMutationReplay,
-}));
+vi.mock(
+  "@kiji-kinetics/control/worker/authorization",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/control/worker/authorization")
+    >()),
+    authorizeOrganisationRequest: counterSaleMocks.authorizeOrganisationRequest,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/agent/control/organisation-runtime",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/agent/control/organisation-runtime")
+    >()),
+    readOrganisationEnvironment: counterSaleMocks.readOrganisationEnvironment,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/connections/data/commerce-merchant-binding",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/connections/data/commerce-merchant-binding")
+    >()),
+    resolveOrganisationCommerceMerchantBinding:
+      counterSaleMocks.resolveOrganisationCommerceMerchantBinding,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/tenancy/data/control-plane",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/tenancy/data/control-plane")
+    >()),
+    resolveUser: counterSaleMocks.resolveUser,
+  }),
+);
+vi.mock(
+  "@kiji-kinetics/tenancy/data/control-mutation",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/tenancy/data/control-mutation")
+    >()),
+    readControlMutationReplay: counterSaleMocks.readControlMutationReplay,
+  }),
+);
 vi.mock("@kiji-kinetics/control/worker/mutation-receipt", () => ({
   recordCommerceMutationReceipt: counterSaleMocks.recordCommerceMutationReceipt,
 }));
-vi.mock("@kiji-kinetics/area-commerce-contract/server/client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@kiji-kinetics/area-commerce-contract/server/client")>()),
-  createCommerceClient: vi.fn(() => ({
-    readSnapshot: counterSaleMocks.readSnapshot,
-    readCounterSale: counterSaleMocks.readCounterSale,
-    readPointOfSaleConfiguration: counterSaleMocks.readPointOfSaleConfiguration,
-    createInPersonCheckout: counterSaleMocks.createInPersonCheckout,
-    collectInPersonCheckoutPayment:
-      counterSaleMocks.collectInPersonCheckoutPayment,
-    reconcileCounterSaleRefund: counterSaleMocks.reconcileCounterSaleRefund,
-  })),
-}));
+vi.mock(
+  "@kiji-kinetics/area-commerce-contract/server/client",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@kiji-kinetics/area-commerce-contract/server/client")
+    >()),
+    createCommerceClient: vi.fn(() => ({
+      readMerchantRevision: counterSaleMocks.readMerchantRevision,
+      readOrderRecord: counterSaleMocks.readOrderRecord,
+      readCounterSale: counterSaleMocks.readCounterSale,
+      readPointOfSaleConfiguration:
+        counterSaleMocks.readPointOfSaleConfiguration,
+      createInPersonCheckout: counterSaleMocks.createInPersonCheckout,
+      collectInPersonCheckoutPayment:
+        counterSaleMocks.collectInPersonCheckoutPayment,
+      reconcileCounterSaleRefund: counterSaleMocks.reconcileCounterSaleRefund,
+    })),
+  }),
+);
 
 import { handleControlRequest } from "../src/control-router";
 import { activateTerminalAssignment } from "@kiji-kinetics/area-cafe/server/data/terminal-assignment-store";
-import { parseOrganisationId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseOrganisationId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import { d1Database } from "./sqlite-d1";
 import { platformEnv, type UnitTestEnv } from "./worker-fakes";
 
@@ -140,8 +172,7 @@ function counterRequest(url: string, body: Record<string, unknown>): Request {
     method: "POST",
     headers: {
       origin: "https://pantry.example",
-      cookie:
-        "pantry_session=session-counter; pantry_csrf=csrf-counter",
+      cookie: "pantry_session=session-counter; pantry_csrf=csrf-counter",
       "x-pantry-csrf": "csrf-counter",
       "idempotency-key": "counter-sale-test",
       "content-type": "application/json",
@@ -186,46 +217,41 @@ function placedCounterSale(): Record<string, unknown> {
   };
 }
 
-function placedSnapshot(
+function placedOrderRecord(
   refundStatus: "pending" | "completed",
 ): Record<string, unknown> {
   return {
-    merchantRevision: refundStatus === "pending" ? 12 : 13,
-    resources: {
-      orders: [
-        {
-          id: "order_counter_1",
-          revision: refundStatus === "pending" ? 2 : 3,
-          lineItems: [],
-          totals: {
-            shipping: { amountMinor: 0, currency: "JPY" },
-          },
-          adjustments: [{ kind: "refund", status: refundStatus }],
-          lifecycle: { state: "fulfilled" },
-        },
-      ],
-      payments: [
-        {
-          id: "payment_counter_1",
-          revision: refundStatus === "pending" ? 1 : 2,
-          orderId: "order_counter_1",
-          amount: { amountMinor: 1200, currency: "JPY" },
-          lifecycle:
-            refundStatus === "pending"
-              ? { state: "captured" }
-              : { state: "refunded" },
-        },
-      ],
-      fulfillments: [
-        {
-          kind: "pickup",
-          id: "fulfillment_counter_1",
-          revision: 3,
-          orderId: "order_counter_1",
-          lifecycle: { state: "completed" },
-        },
-      ],
+    order: {
+      id: "order_counter_1",
+      revision: refundStatus === "pending" ? 2 : 3,
+      lineItems: [],
+      totals: {
+        shipping: { amountMinor: 0, currency: "JPY" },
+      },
+      adjustments: [{ kind: "refund", status: refundStatus }],
+      lifecycle: { state: "fulfilled" },
     },
+    payments: [
+      {
+        id: "payment_counter_1",
+        revision: refundStatus === "pending" ? 1 : 2,
+        orderId: "order_counter_1",
+        amount: { amountMinor: 1200, currency: "JPY" },
+        lifecycle:
+          refundStatus === "pending"
+            ? { state: "captured" }
+            : { state: "refunded" },
+      },
+    ],
+    fulfillments: [
+      {
+        kind: "pickup",
+        id: "fulfillment_counter_1",
+        revision: 3,
+        orderId: "order_counter_1",
+        lifecycle: { state: "completed" },
+      },
+    ],
   };
 }
 
@@ -293,7 +319,7 @@ describe("counter sale control routes", function counterSaleSuite() {
       ok: true,
       value: null,
     });
-    counterSaleMocks.readSnapshot.mockResolvedValue({
+    counterSaleMocks.readMerchantRevision.mockResolvedValue({
       ok: true,
       value: { merchantRevision: 11 },
     });
@@ -561,9 +587,12 @@ describe("counter sale control routes", function counterSaleSuite() {
       ok: true,
       value: placedCounterSale(),
     });
-    counterSaleMocks.readSnapshot
-      .mockResolvedValueOnce({ ok: true, value: placedSnapshot("pending") })
-      .mockResolvedValueOnce({ ok: true, value: placedSnapshot("completed") });
+    counterSaleMocks.readOrderRecord
+      .mockResolvedValueOnce({ ok: true, value: placedOrderRecord("pending") })
+      .mockResolvedValueOnce({
+        ok: true,
+        value: placedOrderRecord("completed"),
+      });
 
     const response = await handleControlRequest(
       counterRequest(`${BASE}/checkout_counter_1/refund`, {}),

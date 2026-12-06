@@ -64,6 +64,10 @@ import { isRecord } from "@kiji-kinetics/std";
 import type { CommerceAuthorityOptions } from "./commerce-authority/authority-options.ts";
 import { invalidCommand } from "./commerce-authority/command-guards.ts";
 import { BuyerFamily } from "./commerce-authority/families/buyer.ts";
+import {
+  commandHistory,
+  readHistory,
+} from "./commerce-authority/command-history.ts";
 
 export type { CommerceSigner } from "./commerce-authority/contracts.ts";
 
@@ -234,9 +238,7 @@ export class CommerceAuthority extends BuyerFamily {
             ? this.storedValue.creditStoreCredit(command)
             : rejected(invalidCommand(new Error("Unknown plugin command"))),
       readOrderBuyer: (merchantId, orderId) => {
-        const order = this.readSnapshot(merchantId)?.resources.orders.find(
-          (item) => item.id === orderId,
-        );
+        const order = readHistory(this.database, merchantId).order(orderId);
         const customerId = this.customers.customerIdFor(
           merchantId,
           "order",
@@ -247,16 +249,17 @@ export class CommerceAuthority extends BuyerFamily {
           : { customerId, currency: order.totals.total.currency };
       },
       readOrder: (merchantId, id) => {
-        const resources = this.readSnapshot(merchantId)?.resources;
-        const orderId =
-          resources?.fulfillments.find((item) => item.id === id)?.orderId ?? id;
-        const order = resources?.orders.find((item) => item.id === orderId);
-        if (resources === undefined || order === undefined) return undefined;
+        const resources = this.readCommandSnapshot(merchantId)?.resources;
+        if (resources === undefined) return undefined;
+        const history = commandHistory(resources);
+        const orderId = history.fulfillment(id)?.orderId ?? id;
+        const order = history.order(orderId);
+        if (order === undefined) return undefined;
         const placed = buyerOrderCount(this.database, merchantId, orderId);
         return {
           ...orderSubject(
             order,
-            resources.fulfillments.find((item) => item.orderId === orderId),
+            history.fulfillmentsOf(orderId)[0],
             resources.variants,
           ),
           buyer:
@@ -294,14 +297,14 @@ export class CommerceAuthority extends BuyerFamily {
       now: this.now,
       readMenus: (merchantId) =>
         this.commerceSnapshots.readFoodServiceResources(merchantId).menus,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       commit: this.commitCatalogMutation.bind(this),
     });
     this.inventoryCommands = new InventoryCommandAuthority({
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       commit: this.commitInventoryMutation.bind(this),
       checkReceiptPurchase: purchasingExtension.checkReceiptPurchase,
     });
@@ -315,7 +318,7 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceSnapshot: this.readFoodServiceSnapshot.bind(this),
       commit: this.commitCheckoutMutation.bind(this),
       shipping: regionalShipping,
@@ -325,7 +328,7 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       now: this.now,
       readMerchant: this.ledger.readMerchant.bind(this.ledger),
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceResources:
         this.commerceSnapshots.readFoodServiceResources.bind(
           this.commerceSnapshots,
@@ -349,7 +352,7 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       commit: this.commitDraftOrder.bind(this),
       buyers: {
         sealsBuyers: this.customers.sealsBuyers,
@@ -393,7 +396,7 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceResources:
         this.commerceSnapshots.readFoodServiceResources.bind(
           this.commerceSnapshots,
@@ -408,7 +411,7 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       commit: this.commitReturn.bind(this),
       readSettings: (merchantId) =>
         builtInPluginSettings(
@@ -421,7 +424,7 @@ export class CommerceAuthority extends BuyerFamily {
       ...this.ledger.commandPorts,
       paymentGateway: this.paymentGateway,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       commandDigest,
       reserveCancellation: this.reserveCancellation.bind(this),
       resolveCancellation: this.resolveCancellation.bind(this),
@@ -434,7 +437,7 @@ export class CommerceAuthority extends BuyerFamily {
     this.fulfillmentCommands = new FulfillmentCommandAuthority({
       database: this.database,
       ...this.ledger.commandPorts,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceResources:
         this.commerceSnapshots.readFoodServiceResources.bind(
           this.commerceSnapshots,
@@ -453,14 +456,14 @@ export class CommerceAuthority extends BuyerFamily {
       database: this.database,
       ...this.ledger.commandPorts,
       now: this.now,
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceSnapshot: this.readFoodServiceSnapshot.bind(this),
       commit: this.commitExtensionMutation.bind(this),
     });
     this.provisioning = new ProvisioningAuthority({
       database: this.database,
       readMerchant: this.ledger.readMerchant.bind(this.ledger),
-      readSnapshot: this.readSnapshot.bind(this),
+      readSnapshot: this.readCommandSnapshot.bind(this),
       readFoodServiceSnapshot: this.readFoodServiceSnapshot.bind(this),
       readFoodServiceResources:
         this.commerceSnapshots.readFoodServiceResources.bind(

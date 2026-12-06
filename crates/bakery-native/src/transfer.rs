@@ -210,7 +210,7 @@ fn validate_completed(
     let mut observed = events.iter().filter_map(phase_event);
     for phase in phases {
         ensure!(
-            observed.next() == Some((expected_step, phase.name)),
+            observed.next() == Some((expected_step, phase.kind.label())),
             "Handoff phase history differs from operation"
         );
         expected_step += (phase.seconds / engine.timestep()).round() as usize;
@@ -237,15 +237,24 @@ fn phase_event(event: &Event) -> Option<(usize, &str)> {
 fn spanner_place_and_release(dest_grip: Point, place_seconds: f64) -> [Phase; 3] {
     let seated = dest_grip + Point::new(0., 0., 0.004);
     [
-        Phase::new("place", seated, place_seconds, true, true),
-        Phase::new("release", seated, 1.0, false, false),
+        Phase::new(PhaseKind::Place, seated, place_seconds, Grip::Carrying),
+        Phase::new(PhaseKind::Release, seated, 1.0, Grip::Open),
         Phase::new(
-            "clear_rear",
+            PhaseKind::ClearRear,
             seated + Point::new(0., 0.004, 0.),
             0.8,
-            false,
-            false,
+            Grip::Open,
         ),
+    ]
+}
+
+/// The jaw seats on the handle at `source_grasp`, closes and holds before
+/// the lift.
+fn spanner_seat_and_grasp(source_grasp: Point, seat_seconds: f64) -> [Phase; 3] {
+    [
+        Phase::new(PhaseKind::Seat, source_grasp, seat_seconds, Grip::Open),
+        Phase::new(PhaseKind::Grasp, source_grasp, 1.0, Grip::Closed),
+        Phase::new(PhaseKind::HoldGrasp, source_grasp, 0.5, Grip::Closed),
     ]
 }
 
@@ -260,76 +269,66 @@ fn spanner_loading_phases_from(
     let dest_grip = dest_site + Point::from(SPANNER_GRASP_OFFSET);
     let slide_z = (dest_site.z + 0.042).max(source_site.z + 0.30);
     let mouth_out = Point::new(dest_grip.x, dest_grip.y - 0.48, dest_grip.z + 0.049);
-    let mut phases = vec![Phase::new("settle", initial, 0.5, false, false)];
+    let mut phases = vec![Phase::new(PhaseKind::Settle, initial, 0.5, Grip::Open)];
     if retreated {
         phases.extend([
             Phase::new(
-                "return_lift",
+                PhaseKind::ReturnLift,
                 Point::new(initial.x, initial.y, slide_z),
                 1.5,
-                false,
-                false,
+                Grip::Open,
             ),
             Phase::new(
-                "return_traverse",
+                PhaseKind::ReturnTraverse,
                 Point::new(source_site.x, source_site.y, slide_z),
                 2.5,
-                false,
-                false,
+                Grip::Open,
             ),
         ]);
     }
+    phases.extend([Phase::new(
+        PhaseKind::Approach,
+        source_site + Point::new(0., 0., 0.16),
+        2.5,
+        Grip::Open,
+    )]);
+    phases.extend(spanner_seat_and_grasp(source_grasp, 2.5));
     phases.extend([
         Phase::new(
-            "approach",
-            source_site + Point::new(0., 0., 0.16),
-            2.5,
-            false,
-            false,
-        ),
-        Phase::new("seat", source_grasp, 2.5, false, false),
-        Phase::new("grasp", source_grasp, 1.0, true, false),
-        Phase::new("hold_grasp", source_grasp, 0.5, true, false),
-        Phase::new(
-            "lift",
+            PhaseKind::Lift,
             Point::new(source_grasp.x, source_grasp.y, slide_z),
             2.5,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "transfer",
+            PhaseKind::Transfer,
             Point::new(0.04, -0.48, slide_z),
             2.5,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "align_oven",
+            PhaseKind::AlignOven,
             Point::new(dest_grip.x, dest_grip.y - 0.48, slide_z),
             2.5,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "insert_oven",
+            PhaseKind::InsertOven,
             Point::new(dest_grip.x, dest_grip.y, slide_z),
             3.0,
-            true,
-            true,
+            Grip::Carrying,
         ),
     ]);
     phases.extend(spanner_place_and_release(dest_grip, 1.5));
     phases.extend([
         Phase::new(
-            "lift_clear",
+            PhaseKind::LiftClear,
             dest_grip + Point::new(0., 0.004, 0.049),
             1.2,
-            false,
-            false,
+            Grip::Open,
         ),
-        Phase::new("clear_oven_front", mouth_out, 2.5, false, false),
-        Phase::new("settled", mouth_out, 2.0, false, false),
+        Phase::new(PhaseKind::ClearOvenFront, mouth_out, 2.5, Grip::Open),
+        Phase::new(PhaseKind::Settled, mouth_out, 2.0, Grip::Open),
     ]);
     Ok(phases)
 }
@@ -345,36 +344,33 @@ fn spanner_racking_phases(
     let clear_z = source_site.z.max(dest_site.z) + 0.16;
     let retract = dest_grip + Point::new(0., 0.004, 0.16);
     let mut phases = vec![
-        Phase::new("settle", initial, 0.5, false, false),
+        Phase::new(PhaseKind::Settle, initial, 0.5, Grip::Open),
         Phase::new(
-            "approach",
+            PhaseKind::Approach,
             source_site + Point::new(0., 0., 0.16),
             1.0,
-            false,
-            false,
-        ),
-        Phase::new("seat", source_grasp, 2.0, false, false),
-        Phase::new("grasp", source_grasp, 1.0, true, false),
-        Phase::new("hold_grasp", source_grasp, 0.5, true, false),
-        Phase::new(
-            "lift",
-            Point::new(source_grasp.x, source_grasp.y, clear_z),
-            2.0,
-            true,
-            true,
-        ),
-        Phase::new(
-            "transfer",
-            Point::new(dest_grip.x, dest_grip.y, clear_z),
-            3.0,
-            true,
-            true,
+            Grip::Open,
         ),
     ];
+    phases.extend(spanner_seat_and_grasp(source_grasp, 2.0));
+    phases.extend([
+        Phase::new(
+            PhaseKind::Lift,
+            Point::new(source_grasp.x, source_grasp.y, clear_z),
+            2.0,
+            Grip::Carrying,
+        ),
+        Phase::new(
+            PhaseKind::Transfer,
+            Point::new(dest_grip.x, dest_grip.y, clear_z),
+            3.0,
+            Grip::Carrying,
+        ),
+    ]);
     phases.extend(spanner_place_and_release(dest_grip, 2.0));
     phases.extend([
-        Phase::new("retract", retract, 2.0, false, false),
-        Phase::new("settled", retract, 2.0, false, false),
+        Phase::new(PhaseKind::Retract, retract, 2.0, Grip::Open),
+        Phase::new(PhaseKind::Settled, retract, 2.0, Grip::Open),
     ]);
     Ok(phases)
 }
@@ -392,57 +388,56 @@ fn spanner_unloading_phases(
     let slide_z = tray_pos.z + 0.042;
     let retract = dest_grip + Point::new(0., 0.004, 0.16);
     let mut phases = vec![
-        Phase::new("settle", Point::from(previous_target), 0.5, false, false),
         Phase::new(
-            "align_oven",
+            PhaseKind::Settle,
+            Point::from(previous_target),
+            0.5,
+            Grip::Open,
+        ),
+        Phase::new(
+            PhaseKind::AlignOven,
             Point::new(tray_pos.x, tray_pos.y - 0.48, enter_z),
             1.0,
-            false,
-            false,
+            Grip::Open,
         ),
         Phase::new(
-            "enter_oven",
+            PhaseKind::EnterOven,
             Point::new(tray_pos.x, tray_pos.y, enter_z),
             2.5,
-            false,
-            false,
-        ),
-        Phase::new("seat", source_grasp, 1.5, false, false),
-        Phase::new("grasp", source_grasp, 1.0, true, false),
-        Phase::new("hold_grasp", source_grasp, 0.5, true, false),
-        Phase::new(
-            "lift",
-            Point::new(tray_pos.x, tray_pos.y, slide_z),
-            1.5,
-            true,
-            true,
-        ),
-        Phase::new(
-            "extract_oven",
-            Point::new(tray_pos.x, tray_pos.y - 0.48, slide_z),
-            3.0,
-            true,
-            true,
-        ),
-        Phase::new(
-            "clear_oven_front",
-            Point::new(0.04, -0.48, slide_z),
-            2.5,
-            true,
-            true,
-        ),
-        Phase::new(
-            "transfer",
-            Point::new(dest_grip.x, dest_grip.y, slide_z),
-            3.0,
-            true,
-            true,
+            Grip::Open,
         ),
     ];
+    phases.extend(spanner_seat_and_grasp(source_grasp, 1.5));
+    phases.extend([
+        Phase::new(
+            PhaseKind::Lift,
+            Point::new(tray_pos.x, tray_pos.y, slide_z),
+            1.5,
+            Grip::Carrying,
+        ),
+        Phase::new(
+            PhaseKind::ExtractOven,
+            Point::new(tray_pos.x, tray_pos.y - 0.48, slide_z),
+            3.0,
+            Grip::Carrying,
+        ),
+        Phase::new(
+            PhaseKind::ClearOvenFront,
+            Point::new(0.04, -0.48, slide_z),
+            2.5,
+            Grip::Carrying,
+        ),
+        Phase::new(
+            PhaseKind::Transfer,
+            Point::new(dest_grip.x, dest_grip.y, slide_z),
+            3.0,
+            Grip::Carrying,
+        ),
+    ]);
     phases.extend(spanner_place_and_release(dest_grip, 3.0));
     phases.extend([
-        Phase::new("retract", retract, 2.0, false, false),
-        Phase::new("settled", retract, 2.0, false, false),
+        Phase::new(PhaseKind::Retract, retract, 2.0, Grip::Open),
+        Phase::new(PhaseKind::Settled, retract, 2.0, Grip::Open),
     ]);
     Ok(phases)
 }
@@ -460,95 +455,185 @@ fn unloading_phases(
     let outside = Point::new(destination.x - 0.37, source.y, source.z);
     let retreat = destination + Point::new(-0.30, 0., -0.006);
     Ok(vec![
-        Phase::new("settle", Point::from(previous_target), 0.5, false, false),
         Phase::new(
-            "align_oven",
+            PhaseKind::Settle,
+            Point::from(previous_target),
+            0.5,
+            Grip::Open,
+        ),
+        Phase::new(
+            PhaseKind::AlignOven,
             outside + Point::new(0., 0., -0.006),
             1.,
-            false,
-            false,
+            Grip::Open,
         ),
         Phase::new(
-            "insert_forks",
+            PhaseKind::InsertForks,
             source + Point::new(0., 0., -0.006),
             5.,
-            false,
-            false,
+            Grip::Open,
         ),
-        Phase::new("seat", source, 1.5, false, false),
-        Phase::new("grasp", source, 1., true, false),
-        Phase::new("lift", source + Point::new(0., 0., 0.012), 1.5, true, true),
+        Phase::new(PhaseKind::Seat, source, 1.5, Grip::Open),
+        Phase::new(PhaseKind::Grasp, source, 1., Grip::Closed),
         Phase::new(
-            "extract_oven",
+            PhaseKind::Lift,
+            source + Point::new(0., 0., 0.012),
+            1.5,
+            Grip::Carrying,
+        ),
+        Phase::new(
+            PhaseKind::ExtractOven,
             outside + Point::new(0., 0., 0.012),
             5.,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "clear_oven",
+            PhaseKind::ClearOven,
             outside + Point::new(0., 0., 0.50),
             2.,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "clear_oven_front",
+            PhaseKind::ClearOvenFront,
             Point::new(destination.x - 0.25, source.y, source.z + 0.50),
             2.,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "transfer",
+            PhaseKind::Transfer,
             destination + Point::new(-0.25, 0., 0.50),
             7.,
-            true,
-            true,
+            Grip::Carrying,
         ),
         Phase::new(
-            "align_table",
+            PhaseKind::AlignTable,
             destination + Point::new(0., 0., 0.32),
             2.,
-            true,
-            true,
+            Grip::Carrying,
         ),
-        Phase::new("place", destination, 4., true, true),
-        Phase::new("release", destination, 1., false, false),
+        Phase::new(PhaseKind::Place, destination, 4., Grip::Carrying),
+        Phase::new(PhaseKind::Release, destination, 1., Grip::Open),
         Phase::new(
-            "clear_forks",
+            PhaseKind::ClearForks,
             destination + Point::new(0., 0., -0.006),
             1.5,
-            false,
-            false,
+            Grip::Open,
         ),
-        Phase::new("retract", retreat, 3., false, false),
-        Phase::new("settled", retreat, 2., false, false),
+        Phase::new(PhaseKind::Retract, retreat, 3., Grip::Open),
+        Phase::new(PhaseKind::Settled, retreat, 2., Grip::Open),
     ])
 }
 
+/// The kind of a transfer phase (Refactor 18, step 11; F7). The control loop
+/// selects a rule by the kind, so a renamed phase keeps its rule. The wire
+/// label of a phase, in events and in the phase plan, is `label`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PhaseKind {
+    AlignOven,
+    AlignTable,
+    Approach,
+    ClearForks,
+    ClearOven,
+    ClearOvenFront,
+    ClearRear,
+    ClearSource,
+    EnterOven,
+    ExtractOven,
+    Grasp,
+    HoldGrasp,
+    HumanHandling,
+    Insert,
+    InsertForks,
+    InsertOven,
+    Lift,
+    LiftClear,
+    Place,
+    RecoveryLift,
+    RecoveryLower,
+    RecoverySettled,
+    RecoveryTraverse,
+    Release,
+    Retract,
+    ReturnLift,
+    ReturnTraverse,
+    Seat,
+    Settle,
+    Settled,
+    Transfer,
+}
+
+impl PhaseKind {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::AlignOven => "align_oven",
+            Self::AlignTable => "align_table",
+            Self::Approach => "approach",
+            Self::ClearForks => "clear_forks",
+            Self::ClearOven => "clear_oven",
+            Self::ClearOvenFront => "clear_oven_front",
+            Self::ClearRear => "clear_rear",
+            Self::ClearSource => "clear_source",
+            Self::EnterOven => "enter_oven",
+            Self::ExtractOven => "extract_oven",
+            Self::Grasp => "grasp",
+            Self::HoldGrasp => "hold_grasp",
+            Self::HumanHandling => "human_handling",
+            Self::Insert => "insert",
+            Self::InsertForks => "insert_forks",
+            Self::InsertOven => "insert_oven",
+            Self::Lift => "lift",
+            Self::LiftClear => "lift_clear",
+            Self::Place => "place",
+            Self::RecoveryLift => "recovery_lift",
+            Self::RecoveryLower => "recovery_lower",
+            Self::RecoverySettled => "recovery_settled",
+            Self::RecoveryTraverse => "recovery_traverse",
+            Self::Release => "release",
+            Self::Retract => "retract",
+            Self::ReturnLift => "return_lift",
+            Self::ReturnTraverse => "return_traverse",
+            Self::Seat => "seat",
+            Self::Settle => "settle",
+            Self::Settled => "settled",
+            Self::Transfer => "transfer",
+        }
+    }
+}
+
+/// What the gripper does in a phase: open, closed on nothing it carries, or
+/// closed on the load it carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Grip {
+    Open,
+    Closed,
+    Carrying,
+}
+
+impl Grip {
+    pub const fn closed(self) -> bool {
+        !matches!(self, Self::Open)
+    }
+
+    pub const fn carrying(self) -> bool {
+        matches!(self, Self::Carrying)
+    }
+}
+
+#[derive(Clone)]
 pub struct Phase {
-    name: &'static str,
+    kind: PhaseKind,
     position: Point,
     seconds: f64,
-    closed: bool,
-    carrying: bool,
+    grip: Grip,
 }
 
 impl Phase {
-    fn new(
-        name: &'static str,
-        position: Point,
-        seconds: f64,
-        closed: bool,
-        carrying: bool,
-    ) -> Self {
+    fn new(kind: PhaseKind, position: Point, seconds: f64, grip: Grip) -> Self {
         Self {
-            name,
+            kind,
             position,
             seconds,
-            closed,
-            carrying,
+            grip,
         }
     }
 }
@@ -581,102 +666,91 @@ fn transfer_phases(
     let destination = engine.site(task.destination())? + Point::from(GRASP_OFFSET);
     let retreat = destination + Point::new(-retreat_distance, 0., -0.006);
     let mut phases = vec![
-        Phase::new("settle", initial, 0.5, false, false),
+        Phase::new(PhaseKind::Settle, initial, 0.5, Grip::Open),
         Phase::new(
-            "approach",
+            PhaseKind::Approach,
             source + Point::new(-0.25, 0., -0.003),
             1.5,
-            false,
-            false,
+            Grip::Open,
         ),
         Phase::new(
-            "insert",
+            PhaseKind::Insert,
             source + Point::new(0., 0., -0.003),
             3.,
-            false,
-            false,
+            Grip::Open,
         ),
-        Phase::new("seat", source, 1., false, false),
-        Phase::new("grasp", source, 1., true, false),
+        Phase::new(PhaseKind::Seat, source, 1., Grip::Open),
+        Phase::new(PhaseKind::Grasp, source, 1., Grip::Closed),
         Phase::new(
-            "lift",
+            PhaseKind::Lift,
             source + Point::new(0., 0., clearance),
             4.,
-            true,
-            true,
+            Grip::Carrying,
         ),
     ];
     let retreat = if task == BakeryTask::Oven {
         let approach = Point::new(source.x - 0.37, destination.y, destination.z);
         phases.extend([
             Phase::new(
-                "clear_source",
+                PhaseKind::ClearSource,
                 source + Point::new(-0.25, 0., clearance),
                 2.,
-                true,
-                true,
+                Grip::Carrying,
             ),
             Phase::new(
-                "transfer",
+                PhaseKind::Transfer,
                 Point::new(source.x - 0.25, destination.y, destination.z + clearance),
                 7.,
-                true,
-                true,
+                Grip::Carrying,
             ),
             Phase::new(
-                "clear_oven_front",
+                PhaseKind::ClearOvenFront,
                 approach + Point::new(0., 0., clearance),
                 2.,
-                true,
-                true,
+                Grip::Carrying,
             ),
             Phase::new(
-                "align_oven",
+                PhaseKind::AlignOven,
                 approach + Point::new(0., 0., 0.012),
                 2.,
-                true,
-                true,
+                Grip::Carrying,
             ),
             Phase::new(
-                "insert_oven",
+                PhaseKind::InsertOven,
                 destination + Point::new(0., 0., 0.012),
                 5.,
-                true,
-                true,
+                Grip::Carrying,
             ),
-            Phase::new("place", destination, 1., true, true),
+            Phase::new(PhaseKind::Place, destination, 1., Grip::Carrying),
         ]);
         approach + Point::new(0., 0., -0.006)
     } else {
         phases.extend([
             Phase::new(
-                "transfer",
+                PhaseKind::Transfer,
                 destination + Point::new(0., 0., clearance),
                 7.,
-                true,
-                true,
+                Grip::Carrying,
             ),
-            Phase::new("place", destination, 4., true, true),
+            Phase::new(PhaseKind::Place, destination, 4., Grip::Carrying),
         ]);
         retreat
     };
     phases.extend([
-        Phase::new("release", destination, 1., false, false),
+        Phase::new(PhaseKind::Release, destination, 1., Grip::Open),
         Phase::new(
-            "clear_forks",
+            PhaseKind::ClearForks,
             destination + Point::new(0., 0., -0.006),
             1.5,
-            false,
-            false,
+            Grip::Open,
         ),
         Phase::new(
-            "retract",
+            PhaseKind::Retract,
             retreat,
             if task == BakeryTask::Oven { 4. } else { 3. },
-            false,
-            false,
+            Grip::Open,
         ),
-        Phase::new("settled", retreat, 2., false, false),
+        Phase::new(PhaseKind::Settled, retreat, 2., Grip::Open),
     ]);
     Ok(phases)
 }
@@ -851,11 +925,11 @@ fn walk(
                 continue;
             }
             if let Err(reason) =
-                check_contacts(&engine.probe_contacts(&angles, phase.closed), false)
+                check_contacts(&engine.probe_contacts(&angles, phase.grip.closed()), false)
             {
                 return Ok(Err(reason));
             }
-            if !engine.probe_supports_load(phase.carrying) {
+            if !engine.probe_supports_load(phase.grip.carrying()) {
                 return Ok(Err(Failure::ActuatorLimit));
             }
         }
@@ -998,7 +1072,7 @@ fn validate_prefix(
     let mut expected_phases = Vec::new();
     let mut phase_step = 0;
     for phase in &phases[..progress.next_phase] {
-        expected_phases.push((phase_step, phase.name));
+        expected_phases.push((phase_step, phase.kind.label()));
         phase_step += (phase.seconds / timestep).round() as usize;
     }
     let mut observed = Vec::new();
@@ -1060,6 +1134,7 @@ pub enum Stop {
 
 /// One transfer, advanced in bounded calls. Its state between calls is
 /// complete: the next call continues the same phase, targets and counters.
+#[derive(Clone)]
 pub struct Operation {
     binding: Binding,
     phases: Vec<Phase>,
@@ -1099,28 +1174,25 @@ fn plan(engine: &Engine, task: BakeryTask, start: &Start) -> Result<Vec<Phase>> 
                 .max(ready.z + if engine.is_spanner() { 0.16 } else { 0.32 });
             Ok(vec![
                 Phase::new(
-                    "human_handling",
+                    PhaseKind::HumanHandling,
                     from,
                     *handling_steps as f64 * engine.timestep(),
-                    false,
-                    false,
+                    Grip::Open,
                 ),
                 Phase::new(
-                    "recovery_lift",
+                    PhaseKind::RecoveryLift,
                     Point::new(from.x, from.y, height),
                     2.,
-                    false,
-                    false,
+                    Grip::Open,
                 ),
                 Phase::new(
-                    "recovery_traverse",
+                    PhaseKind::RecoveryTraverse,
                     Point::new(ready.x, ready.y, height),
                     5.,
-                    false,
-                    false,
+                    Grip::Open,
                 ),
-                Phase::new("recovery_lower", ready, 3., false, false),
-                Phase::new("recovery_settled", ready, 2., false, false),
+                Phase::new(PhaseKind::RecoveryLower, ready, 3., Grip::Open),
+                Phase::new(PhaseKind::RecoverySettled, ready, 2., Grip::Open),
             ])
         }
         Start::Prepared => {
@@ -1196,18 +1268,16 @@ fn plan(engine: &Engine, task: BakeryTask, start: &Start) -> Result<Vec<Phase>> 
                     1..1,
                     [
                         Phase::new(
-                            "return_lift",
+                            PhaseKind::ReturnLift,
                             from + Point::new(0., 0., 0.32),
                             2.,
-                            false,
-                            false,
+                            Grip::Open,
                         ),
                         Phase::new(
-                            "return_traverse",
+                            PhaseKind::ReturnTraverse,
                             approach + Point::new(0., 0., 0.32),
                             5.,
-                            false,
-                            false,
+                            Grip::Open,
                         ),
                     ],
                 );
@@ -1327,13 +1397,14 @@ fn validate_within(
         !progress.pickup
             || phases[..=progress.next_phase]
                 .iter()
-                .any(|phase| phase.carrying),
+                .any(|phase| phase.grip.carrying()),
         "Pickup precedes the first carrying phase"
     );
     ensure!(
         within.release_offset.is_finite()
             && within.settled_steps <= within.step
-            && (within.settled_steps == 0 || matches!(phase.name, "settled" | "recovery_settled"))
+            && (within.settled_steps == 0
+                || matches!(phase.kind, PhaseKind::Settled | PhaseKind::RecoverySettled))
             && (within.step > 0 || within.release_offset == 0.),
         "Invalid progress inside the phase"
     );
@@ -1518,7 +1589,7 @@ impl Operation {
             .find(|(index, phase)| {
                 *index >= self.progress.next_phase
                     && *index < self.phases.len() - 1
-                    && phase.name == name
+                    && phase.kind.label() == name
             })
             .context("Choose a remaining nonterminal pause phase")?
             .0)
@@ -1614,13 +1685,13 @@ impl Operation {
                 return Ok(Stop::Allowance);
             }
             let phase_index = self.progress.next_phase;
-            let name = self.phases[phase_index].name;
+            let kind = self.phases[phase_index].kind;
             let position = self.phases[phase_index].position;
-            let closed = self.phases[phase_index].closed;
-            let carrying = self.phases[phase_index].carrying;
+            let closed = self.phases[phase_index].grip.closed();
+            let carrying = self.phases[phase_index].grip.carrying();
             let steps = phase_steps(&self.phases[phase_index], dt);
             let previous = Point::from(self.progress.previous_target);
-            let previous_jaw = if self.phases[phase_index.saturating_sub(1)].closed {
+            let previous_jaw = if self.phases[phase_index.saturating_sub(1)].grip.closed() {
                 closed_jaw
             } else {
                 open_jaw
@@ -1632,7 +1703,7 @@ impl Operation {
                 capture(engine, self.progress.step, &mut self.samples);
                 self.events.push(Event::Phase {
                     step: self.progress.step,
-                    label: name.into(),
+                    label: kind.label().into(),
                 });
             }
             let release_offset = self.within.release_offset;
@@ -1650,24 +1721,24 @@ impl Operation {
                 );
                 let fraction = (index + 1) as f64 / steps as f64;
                 let blend = fraction.powi(3) * (10. - 15. * fraction + 6. * fraction.powi(2));
-                if name != "human_handling" && index.is_multiple_of(control_stride) {
+                if kind != PhaseKind::HumanHandling && index.is_multiple_of(control_stride) {
                     let mut target = previous + blend * (position - previous);
                     // Compensate both tray movement within the clamp and arm tracking
                     // error at the narrow opening. Keep physical contacts and bound
                     // the correction to 15 mm.
                     if task == BakeryTask::Oven {
-                        let (offset, fraction) = match name {
-                            "align_oven" => (
+                        let (offset, fraction) = match kind {
+                            PhaseKind::AlignOven => (
                                 engine.sample(self.progress.step).tray[lateral]
                                     - engine.grasp_site()[lateral],
                                 blend,
                             ),
-                            "insert_oven" | "place" => (
+                            PhaseKind::InsertOven | PhaseKind::Place => (
                                 engine.sample(self.progress.step).tray[lateral]
                                     - engine.grasp_site()[lateral],
                                 1.,
                             ),
-                            "release" => (release_offset, 1. - blend),
+                            PhaseKind::Release => (release_offset, 1. - blend),
                             _ => (0., 0.),
                         };
                         let tracking = if closed {
@@ -1680,12 +1751,13 @@ impl Operation {
                         target[lateral] -= fraction
                             * (offset + tracking)
                                 .clamp(-OVEN_CENTERING_LIMIT_M, OVEN_CENTERING_LIMIT_M);
-                    } else if task == BakeryTask::Unload && matches!(name, "lift" | "extract_oven")
+                    } else if task == BakeryTask::Unload
+                        && matches!(kind, PhaseKind::Lift | PhaseKind::ExtractOven)
                     {
                         let tray_lat = engine.sample(self.progress.step).tray[lateral];
                         let oven_lat = engine.site(BakeryTask::Oven.destination())?[lateral];
                         let offset = tray_lat - engine.grasp_site()[lateral];
-                        let fraction = if name == "lift" { blend } else { 1. };
+                        let fraction = if kind == PhaseKind::Lift { blend } else { 1. };
                         target[lateral] += fraction
                             * (oven_lat
                                 - position[lateral]
@@ -1703,7 +1775,7 @@ impl Operation {
                     };
                     self.progress.angles = angles;
                 }
-                if case == Case::Slip && name == "transfer" && index as f64 * dt > 0.2 {
+                if case == Case::Slip && kind == PhaseKind::Transfer && index as f64 * dt > 0.2 {
                     engine.disable_grip();
                     self.progress.grip_disabled = true;
                 }
@@ -1781,11 +1853,12 @@ impl Operation {
                 }
                 let (accepted, observation) = placement_with(engine, &carried, destination, task);
                 self.evidence = observation;
-                let returned = name == "recovery_settled"
+                let returned = kind == PhaseKind::RecoverySettled
                     && (engine.grasp_site() - position).norm() < 0.01
                     && engine.arm_speed() < 1e-4
                     && engine.jaw_opening() > 0.02;
-                self.within.settled_steps = if (name == "settled" && accepted) || returned {
+                self.within.settled_steps = if (kind == PhaseKind::Settled && accepted) || returned
+                {
                     self.within.settled_steps + 1
                 } else {
                     0
@@ -1799,7 +1872,7 @@ impl Operation {
                 self.progress.previous_target = position.into();
                 self.within.step = 0;
                 self.within.release_offset = 0.;
-                if name == "human_handling" {
+                if kind == PhaseKind::HumanHandling {
                     let arm = engine.joints();
                     let reference = engine
                         .reference()
@@ -1898,11 +1971,11 @@ fn plan_of(phases: &[Phase]) -> Vec<PhasePlan> {
     phases
         .iter()
         .map(|phase| PhasePlan {
-            name: phase.name.into(),
+            name: phase.kind.label().into(),
             position: phase.position.into(),
             seconds: phase.seconds,
-            closed: phase.closed,
-            carrying: phase.carrying,
+            closed: phase.grip.closed(),
+            carrying: phase.grip.carrying(),
         })
         .collect()
 }

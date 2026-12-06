@@ -107,7 +107,8 @@ export const relationshipDefinitionRecordWireSchema = Type.Union([
   systemRelationshipDefinitionRecordWireSchema,
   customRelationshipDefinitionRecordWireSchema,
 ]);
-const endpointTypes = {
+/** The source and target type of each system relationship. */
+export const SYSTEM_RELATIONSHIP_ENDPOINTS = {
   order_shipment: { source: "order", target: "shipment" },
   order_fulfillment: { source: "order", target: "fulfillment" },
   fulfillment_shipment: { source: "fulfillment", target: "shipment" },
@@ -390,7 +391,7 @@ function finishRelationship(
   if (validation.kind === "defined") {
     const definition = validation.definition;
     if (definition.origin === "system") {
-      const expected = endpointTypes[definition.definitionId];
+      const expected = SYSTEM_RELATIONSHIP_ENDPOINTS[definition.definitionId];
       if (
         source.origin !== "system" ||
         source.typeId !== expected.source ||
@@ -415,7 +416,7 @@ function finishRelationship(
       return cursorRefusal("relationship_definition_mismatch");
     if (raw.revision === 0) return invalidRevision("RelationshipRevision");
   } else if (raw.origin === "system") {
-    const expected = endpointTypes[raw.definition.definitionId];
+    const expected = SYSTEM_RELATIONSHIP_ENDPOINTS[raw.definition.definitionId];
     if (source.typeId !== expected.source || target.typeId !== expected.target)
       return cursorRefusal("invalid_relationship_endpoint");
   }

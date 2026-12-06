@@ -1,5 +1,6 @@
 import { readBlocker } from "./blocker-document.ts";
 import type { AdmittedScenario } from "./admission.ts";
+import { cellFromStored } from "./cell-phase.ts";
 import type {
   CommandReceipt,
   ControlCommand,
@@ -174,15 +175,6 @@ function task(raw: unknown): S.TaskState {
         blockers: d.array(r.blockers, readBlocker),
       };
     }
-    case "reserved": {
-      const r = d.record(raw, ["id", "subject", "kind", "reservedAt"]);
-      return {
-        id: d.id("task", r.id),
-        subject: readTaskSubject(r.subject),
-        kind,
-        reservedAt: d.time(r.reservedAt),
-      };
-    }
     case "executing": {
       const r = d.record(raw, [
         "id",
@@ -307,7 +299,7 @@ function allocation(raw: unknown): S.Allocation {
   return {
     task: d.id("task", r.task),
     units: d.positive(r.units),
-    kind: d.choice(r.kind, "reserved", "occupied", "held"),
+    kind: d.choice(r.kind, "occupied", "held"),
     since: d.time(r.since),
   };
 }
@@ -609,7 +601,7 @@ function arrival(raw: unknown): S.ArrivalSourceState {
     };
   return { id, next, kind: d.choice(kind, "open", "exhausted") };
 }
-function attempt(raw: unknown): NonNullable<S.CellState["attempt"]> {
+function attempt(raw: unknown): NonNullable<S.StoredCellState["attempt"]> {
   const r = d.record(raw, [
     "id",
     "task",
@@ -646,7 +638,7 @@ function cell(raw: unknown): S.CellState {
   );
   const committed = d.record(r.committed, ["checkpoint", "boundary", "clock"]);
   const clock = d.record(committed.clock, ["origin", "steps", "held"]);
-  return {
+  const read = cellFromStored({
     id: d.id("cell", r.id),
     slot: p.slot(r.slot),
     committed: {
@@ -662,7 +654,9 @@ function cell(raw: unknown): S.CellState {
     hold: p.hold(r.hold),
     attempt: d.nullable(r.attempt, attempt),
     prepared: [],
-  };
+  });
+  d.requireValue(read.ok);
+  return read.value;
 }
 function scheduled(raw: unknown): S.ScheduledEvent {
   const kind = d.kind(raw);

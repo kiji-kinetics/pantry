@@ -19,6 +19,11 @@ import {
   type WorkflowChangeCommand,
 } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
+import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
+import {
+  parseShopHoursChange,
+  type ShopHoursChange,
+} from "@kiji-kinetics/control-api";
 import {
   parseBakeStockLevelInput,
   parseHandBakeDraft,
@@ -555,6 +560,18 @@ async function applyClaimedDraft(
       boundary,
     );
   }
+  if (stored.command.family === "shop_hours") {
+    return applyClaimedShopHours(
+      env,
+      execution.value,
+      organisationId,
+      stored,
+      stored.command.change,
+      now,
+      scope,
+      boundary,
+    );
+  }
   if (stored.command.family === "jev_feature") {
     return applyClaimedJevFeature(
       env,
@@ -1075,6 +1092,48 @@ async function applyClaimedHandBake(
   );
 }
 
+/**
+ * Applies one confirmed change of the shop hours (Plan 102) through the save
+ * of the Hours & roster page, so the order page gets the hours too. The person
+ * who asked confirms; an operator may, as on the page.
+ */
+async function applyClaimedShopHours(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  organisationId: OrganisationId,
+  stored: OperatorConfigurationDraft,
+  change: ShopHoursChange,
+  now: number,
+  scope: ControlMutationReceiptScope,
+  boundary: DraftReceiptBoundary,
+): Promise<
+  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
+> {
+  const saved = await shopHours.use().saveChange({
+    env,
+    scope: execution,
+    change,
+    userId: stored.actorUserId,
+    now,
+  });
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    saved.ok
+      ? { ok: true, value: true }
+      : saved.error === "shop_hours_not_set"
+        ? { ok: false, error: { code: saved.error } }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          },
+    now,
+    scope,
+    boundary,
+  );
+}
+
 /** Records the receipt and the settlement of a change that a draft applied. */
 async function settleClaimedChange(
   execution: OrganisationExecutionScope,
@@ -1204,6 +1263,8 @@ function draftMutationScope(
               ? "kitchen.bake_level.set"
               : stored.command.family === "hand_bake"
                 ? "kitchen.bake_hand_record.record"
+                : stored.command.family === "shop_hours"
+                ? "shop_hours.change"
                 : stored.command.family === "offer_price_allowance"
                 ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
                 : `agent.operations.${stored.command.operation.kind}`,
@@ -1421,6 +1482,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "bake" },
           }
         : { ok: true, value: { family: "hand_bake", bake } };
+    }
+    if (body.family === "shop_hours") {
+      const change = parseShopHoursChange(body.change);
+      return change === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          }
+        : { ok: true, value: { family: "shop_hours", change } };
     }
     if (body.family === "jev_feature") {
       const command = parseJevDraftCommand(body.command);

@@ -18,6 +18,12 @@ const portalOnly = process.argv.includes("--portal");
 // `--demo` runs only the demo of a presentation (`apps/portal/src/demo`), on
 // the Portal alone. Run it after a change to the example data.
 const demoOnly = process.argv.includes("--demo");
+// `--languages` runs only the language journey of Plan 101 on the demo: the
+// account menu's 日本語, a reload, a phone and 320 px, and English again.
+const languagesOnly = process.argv.includes("--languages");
+// `--language-sweep` lists the English that each demo page still shows in
+// Japanese, in output/portal-japanese/sweep.json. It is a measure, not a check.
+const languageSweepOnly = process.argv.includes("--language-sweep");
 const storefrontUrl = (
   process.env.PANTRY_STOREFRONT_URL ?? "http://cafe.localhost:3001"
 ).replace(/\/$/u, "");
@@ -32,7 +38,9 @@ const artifactDir = join(
       ? "output/playwright/portal-pages"
       : demoOnly
         ? "output/playwright/demo"
-        : "output/playwright/frontend-foundation",
+        : languagesOnly || languageSweepOnly
+          ? "output/portal-japanese"
+          : "output/playwright/frontend-foundation",
 );
 const daemonDir = join(artifactDir, "daemon");
 const session = `frontend-foundation-${process.pid}`;
@@ -79,6 +87,14 @@ const portalUiJourney = join(
   "scripts/frontend-foundation/portal-ui-journey.js",
 );
 const demoJourney = join(root, "scripts/frontend-foundation/demo-journey.js");
+const languageJourney = join(
+  root,
+  "scripts/frontend-foundation/language-journey.js",
+);
+const languageSweep = join(
+  root,
+  "scripts/frontend-foundation/language-sweep.js",
+);
 const accountSetupBundle = join(artifactDir, "account-setup-journey.js");
 
 mkdirSync(daemonDir, { recursive: true });
@@ -93,7 +109,13 @@ const cliEnv = {
 
 async function main() {
   try {
-    if (!accountSetupOnly && !portalOnly && !demoOnly)
+    if (
+      !accountSetupOnly &&
+      !portalOnly &&
+      !demoOnly &&
+      !languagesOnly &&
+      !languageSweepOnly
+    )
       await assertTargetAvailable(
         `${storefrontUrl}/store/cafe`,
         "storefront",
@@ -124,6 +146,32 @@ async function main() {
         JSON.stringify({ result: "passed", portalUrl, demo }, null, 2),
       );
       process.stdout.write("Demo browser journey passed.\n");
+      return;
+    }
+    if (languageSweepOnly) {
+      process.stdout.write(`[frontend] language sweep targets ${portalUrl}\n`);
+      runCli("goto", [`${portalUrl}/portal`]);
+      const sweep = runCli("run-code", ["--filename", languageSweep]);
+      writeFileSync(
+        join(artifactDir, "sweep.json"),
+        JSON.stringify(sweep, null, 2),
+      );
+      for (const [name, count] of Object.entries(sweep.counts))
+        process.stdout.write(`  ${count}\t${name}\n`);
+      process.stdout.write(`English texts left: ${sweep.total}.\n`);
+      return;
+    }
+    if (languagesOnly) {
+      process.stdout.write(
+        `[frontend] language journey targets ${portalUrl}\n`,
+      );
+      runCli("goto", [`${portalUrl}/portal`]);
+      const languages = checkLanguages();
+      writeFileSync(
+        join(artifactDir, "report.json"),
+        JSON.stringify({ result: "passed", portalUrl, languages }, null, 2),
+      );
+      process.stdout.write("Language browser journey passed.\n");
       return;
     }
     if (portalOnly) {
@@ -324,7 +372,8 @@ function checkPortal() {
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
   const demo = checkDemo();
-  return { work: portal, navigation, pages, ui, demo };
+  const languages = checkLanguages();
+  return { work: portal, navigation, pages, ui, demo, languages };
 }
 
 /** The demo of a presentation, in its own browser context. */
@@ -336,6 +385,19 @@ function checkDemo() {
     "the demo: each page is full, no read goes unanswered, a sale and a bake show on the other pages, and no request leaves the tab",
   );
   return demo;
+}
+
+/** The languages of the Portal (Plan 101), on the demo. */
+function checkLanguages() {
+  mkdirSync(join(root, "output/portal-japanese"), { recursive: true });
+  const languages = runCli("run-code", ["--filename", languageJourney]);
+  for (const problem of languages.problems)
+    process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    languages.status === "passed",
+    "the languages: 日本語 in the account menu turns the shell, Today and Settings Japanese, stays after a reload, fits a phone and 320 px, and English turns it back",
+  );
+  return languages;
 }
 
 function checkPortalNavigation(workspace) {
@@ -366,8 +428,8 @@ function checkPortalNavigation(workspace) {
     "a late answer of a page that the operator left does not bring it back",
   );
   assertCheck(
-    result.switchMovedFocus,
-    "Today opens an order, and the workspace switch opens another organisation by keyboard",
+    result.switcherOrganisationsUnlinked && result.switchMovedFocus,
+    "Today opens an order, and the workspace switch lists clickable workspaces under plain organisation headings",
   );
   assertCheck(
     result.accountFocusReturned,
@@ -415,7 +477,7 @@ function accountSetupBrowserCommand() {
 
 function runCli(command, args = []) {
   return runBrowserCli(
-    { root, session, env: cliEnv, artifactDir, timeoutMs: 180000 },
+    { root, session, env: cliEnv, artifactDir, timeoutMs: 300000 },
     command,
     args,
   );

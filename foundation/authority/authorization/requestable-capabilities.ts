@@ -23,6 +23,7 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.commerceProductionPlanEdit,
   CAPABILITY_KEYS.commerceOrderQueueAdvance,
   CAPABILITY_KEYS.commerceSoldOutMark,
+  CAPABILITY_KEYS.commerceOrderAheadManage,
   CAPABILITY_KEYS.commerceRecipeSave,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,
@@ -39,6 +40,14 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.bakePropose,
   CAPABILITY_KEYS.bakeRunPause,
   CAPABILITY_KEYS.kitchenScheduleRun,
+  CAPABILITY_KEYS.shopHoursRead,
+  CAPABILITY_KEYS.shopHoursPropose,
+  CAPABILITY_KEYS.rosterRead,
+  CAPABILITY_KEYS.rosterSave,
+  CAPABILITY_KEYS.kitchenScenarioRead,
+  CAPABILITY_KEYS.kitchenProductWorkflowEdit,
+  CAPABILITY_KEYS.kitchenScenarioRun,
+  CAPABILITY_KEYS.kitchenScenarioEdit,
 ] as const;
 
 export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];

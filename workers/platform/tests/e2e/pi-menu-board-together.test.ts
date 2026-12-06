@@ -17,10 +17,10 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
-  BASE,
-  BoardPeer,
   actionState,
+  BASE,
   boardIdOf,
+  BoardPeer,
   click,
   delivered,
   draftItemId,
@@ -28,6 +28,7 @@ import {
   entryOf,
   feed,
   installBoardJourney,
+  menuDraftEditArgs,
   menuRevision,
   offer,
   pairScreen,
@@ -434,15 +435,13 @@ async function respond(
 }
 
 function addItem(script: Script, title: string): Record<string, unknown> {
-  return {
+  return menuDraftEditArgs({
     kind: "add_item",
-    itemId: null,
     sectionId: SECTION,
     productId: script.productIds[title],
     title,
     description: "",
-    order: null,
-  };
+  });
 }
 
 function boardEdit(

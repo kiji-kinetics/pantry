@@ -25,7 +25,7 @@ async function verifySixHourShiftBrowser(page) {
     waves: await selectValue(page.getByLabel("Financier production waves")),
     cadence: await selectValue(page.getByLabel("Wave cadence (minutes)")),
     reorderThreshold: await page
-      .getByLabel("Financier reorder threshold (units per flavour)")
+      .getByLabel("Financier reorder threshold (units · per flavour)")
       .inputValue(),
     grids: await selectValue(page.getByLabel("Cooling rack grids")),
     demand: await selectValue(page.getByLabel("Customer demand pattern")),
@@ -83,7 +83,7 @@ async function verifySixHourShiftBrowser(page) {
   });
   if (
     (await page
-      .getByLabel("Milk tea batches", { exact: true })
+      .getByLabel("Milk tea (batches)", { exact: true })
       .inputValue()) !== "2"
   )
     throw new Error("Morning preset retained six-hour tea quantities");

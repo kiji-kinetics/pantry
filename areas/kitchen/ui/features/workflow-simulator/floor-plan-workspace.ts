@@ -1,22 +1,21 @@
 import { isRecord } from "@kiji-kinetics/std";
-import {
-  restoreVitrineDemandSnapshot,
-  subscribeVitrineDemandHistory,
-} from "@kiji-kinetics/production-simulation/recipes/bakery/schedule";
+
 import {
   BAKERY_FLOOR_PLANS,
   BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
-  APPLIANCE_FOOTPRINTS,
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
   REHEARSAL_APPLIANCE_IDS,
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
-import { getApplianceBox, type Box2D } from "@kiji-kinetics/production-simulation/floor/collisions";
+import {
+  getApplianceBox,
+  type Box2D,
+} from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
   findFloorPlanOpening,
   maxUnobstructedDoorProgress,
@@ -27,9 +26,17 @@ import {
   SimulatorHistoryStore,
   useSimulatorHistoryStore,
   type SimulatorHistoryActionFeedback,
+  type PageHistoryEntry,
   type SimulatorHistoryEntry,
   type SimulatorHistorySnapshot,
 } from "./simulator-history-store";
+import type { PageHistoryAction } from "./page-history";
+import { floorPlanText } from "./spatial/floor-plan-messages";
+import { applianceName } from "./station-names";
+import {
+  restoreVitrineDemandSnapshot,
+  subscribeVitrineDemandHistory,
+} from "./vitrine-demand-store";
 
 export type {
   SimulatorHistoryActionFeedback,
@@ -38,6 +45,7 @@ export type {
 };
 
 const FLOOR_PLAN_WORKSPACE_STORAGE_KEY = "pantry:floor-plan-workspace:v1";
+const FLOOR_PLAN_ORG_STORAGE_PREFIX = "pantry:floor-plan-workspace:v2:";
 
 function isFloorPlanId(value: unknown): value is BakeryFloorPlanId {
   for (const id of BAKERY_FLOOR_PLAN_ORDER) {
@@ -58,6 +66,7 @@ type Animation =
 
 /** Owns shared room geometry, appliance placements and door openings for the Portal workspace. */
 export class FloorPlanWorkspace {
+  private organisationId: string | null = null;
   private activePlan: BakeryFloorPlanId;
   private readonly planListeners = new Set<
     (planId: BakeryFloorPlanId) => void
@@ -74,7 +83,7 @@ export class FloorPlanWorkspace {
   private readonly placementListeners = new Set<() => void>();
   private placementVersion = 0;
   private openingVersion = 0;
-  readonly history: SimulatorHistoryStore;
+  readonly history: SimulatorHistoryStore<PageHistoryAction>;
 
   readonly canUndo: () => boolean;
   readonly canRedo: () => boolean;
@@ -84,6 +93,12 @@ export class FloorPlanWorkspace {
   readonly getHistorySnapshot: () => SimulatorHistorySnapshot;
   readonly subscribeHistory: (listener: () => void) => () => void;
   readonly recordHistory: (entry: SimulatorHistoryEntry) => void;
+  readonly recordPageHistory: (
+    entry: PageHistoryEntry<PageHistoryAction>,
+  ) => void;
+  readonly attachPageHistory: (
+    apply: (action: PageHistoryAction) => void,
+  ) => () => void;
   readonly undo: () => boolean;
   readonly redo: () => boolean;
   readonly jumpToHistory: (targetIndex: number) => number;
@@ -92,7 +107,7 @@ export class FloorPlanWorkspace {
 
   constructor(planId: BakeryFloorPlanId, preserveActivePlan = false) {
     this.activePlan = planId;
-    this.history = new SimulatorHistoryStore({
+    this.history = new SimulatorHistoryStore<PageHistoryAction>({
       hasCustomLayout: () => this.hasCustomPlacements(),
       clearCustomLayout: () => this.clearActivePlanPlacements(),
     });
@@ -104,6 +119,8 @@ export class FloorPlanWorkspace {
     this.getHistorySnapshot = this.history.getSnapshot;
     this.subscribeHistory = this.history.subscribe;
     this.recordHistory = this.history.record;
+    this.recordPageHistory = this.history.recordPage;
+    this.attachPageHistory = this.history.attachPage;
     this.undo = this.history.undo;
     this.redo = this.history.redo;
     this.jumpToHistory = this.history.jumpTo;
@@ -120,6 +137,26 @@ export class FloorPlanWorkspace {
         redo: () => restoreVitrineDemandSnapshot(event.after),
       });
     });
+  }
+
+  readonly setOrganisationId = (organisationId: string | null): void => {
+    const normalized =
+      organisationId !== null && organisationId.trim().length > 0
+        ? organisationId.trim()
+        : null;
+    if (this.organisationId === normalized) return;
+    this.organisationId = normalized;
+    this.placements.clear();
+    this.openings.clear();
+    this.reloadFromStorage(false);
+    this.notifyPlacements();
+    for (const listener of this.planListeners) listener(this.activePlan);
+  };
+
+  private storageKey(): string {
+    return this.organisationId === null
+      ? FLOOR_PLAN_WORKSPACE_STORAGE_KEY
+      : `${FLOOR_PLAN_ORG_STORAGE_PREFIX}${encodeURIComponent(this.organisationId)}`;
   }
 
   private clearActivePlanPlacements(): void {
@@ -139,7 +176,7 @@ export class FloorPlanWorkspace {
     this.saveToStorage();
     for (const listener of this.planListeners) listener(id);
     this.recordHistory({
-      label: `Floor plan: ${BAKERY_FLOOR_PLANS[id].shortLabel}`,
+      label: floorPlanText().history.plan(BAKERY_FLOOR_PLANS[id].shortLabel),
       undo: () => this.setActivePlan(prevPlan),
       redo: () => this.setActivePlan(id),
     });
@@ -195,13 +232,16 @@ export class FloorPlanWorkspace {
     const before = new Map(this.placements.get(planId));
     const first = poses[0]!;
     const prevFirst = this.getPose(planId, first.id);
-    const fpLabel = APPLIANCE_FOOTPRINTS[first.id]?.label ?? first.id;
+    const fpLabel = isApplianceId(first.id)
+      ? applianceName(first.id)
+      : first.id;
     const isRotationOnly =
       Math.abs(first.rotY - prevFirst.rotY) > 1e-4 &&
       Math.hypot(first.x - prevFirst.x, first.z - prevFirst.z) < 1e-4;
+    const history = floorPlanText().history;
     const label =
       options?.label ??
-      (isRotationOnly ? `Rotate ${fpLabel}` : `Move ${fpLabel}`);
+      (isRotationOnly ? history.rotate(fpLabel) : history.move(fpLabel));
     let placements = this.placements.get(planId);
     if (placements === undefined) {
       placements = new Map();
@@ -230,7 +270,7 @@ export class FloorPlanWorkspace {
     this.notifyPlacements();
     this.reconcileOpenings(planId);
     this.recordHistory({
-      label: "Reset appliance layout",
+      label: floorPlanText().history.reset,
       undo: () => this.applyPlanPlacementsSnapshot(planId, before),
       redo: () => this.applyPlanPlacementsSnapshot(planId, new Map()),
     });
@@ -336,7 +376,7 @@ export class FloorPlanWorkspace {
     this.notifyOpenings(opening.planId);
     if (prevTarget !== target) {
       this.recordHistory({
-        label: target === 1 ? `Open ${opening.kind}` : `Close ${opening.kind}`,
+        label: openingHistoryLabel(opening, target),
         undo: () => this.setOpeningTarget(opening, prevTarget),
         redo: () => this.setOpeningTarget(opening, target),
       });
@@ -360,7 +400,7 @@ export class FloorPlanWorkspace {
         : target;
     this.openings.set(key, { opening, target, limit, progress });
     this.recordHistory({
-      label: target === 1 ? `Open ${opening.kind}` : `Close ${opening.kind}`,
+      label: openingHistoryLabel(opening, target),
       undo: () => this.setOpeningTarget(opening, prevTarget),
       redo: () => this.setOpeningTarget(opening, target),
     });
@@ -386,7 +426,7 @@ export class FloorPlanWorkspace {
     if (typeof window === "undefined") return;
     let raw: string | null = null;
     try {
-      raw = window.localStorage.getItem(FLOOR_PLAN_WORKSPACE_STORAGE_KEY);
+      raw = window.localStorage.getItem(this.storageKey());
     } catch {
       return;
     }
@@ -495,7 +535,7 @@ export class FloorPlanWorkspace {
         };
       }
       window.localStorage.setItem(
-        FLOOR_PLAN_WORKSPACE_STORAGE_KEY,
+        this.storageKey(),
         JSON.stringify({
           version: 1,
           activePlan: this.activePlan,
@@ -563,6 +603,14 @@ function urlFloorPlan(): BakeryFloorPlanId | null {
     if (isFloorPlanId(value)) return value;
   }
   return null;
+}
+
+/** The edit history's name for opening or closing a door or a window. */
+function openingHistoryLabel(opening: FloorPlanOpening, target: 0 | 1): string {
+  const history = floorPlanText().history;
+  return target === 1
+    ? history.open(opening.kind)
+    : history.close(opening.kind);
 }
 
 const initialUrlPlan = urlFloorPlan();

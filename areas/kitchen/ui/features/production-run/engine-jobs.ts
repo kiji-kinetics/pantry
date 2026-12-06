@@ -16,7 +16,6 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/native-continuation";
 import { applianceRuntime } from "@kiji-kinetics/production-simulation/simulator/appliance-runtime";
 import type {
-  BrowserPhysicsMode,
   BrowserPhysicsOutcome,
   BrowserPhysicsTask,
 } from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
@@ -27,7 +26,6 @@ import type { JobProgress } from "./job-progress";
 export type { JobProgress } from "./job-progress";
 
 export type {
-  BrowserPhysicsMode,
   BrowserPhysicsOutcome,
   BrowserPhysicsTask,
 } from "@kiji-kinetics/production-simulation/simulator/browser-physics-task";
@@ -39,7 +37,15 @@ export type {
  * for the next job, so a second job fetches and compiles nothing. A job runs
  * as a host program in bounded calls: it reports its step, and Stop ends it
  * at the next step boundary and keeps the worker.
+ *
+ * The page runs one job at a time. Each job names the view that started it
+ * (its owner), and only that view stops it: a view that a person closes or
+ * replaces gives its job back (Refactor 18, step 5A). A job that runs past
+ * its limit ends its worker, so the next job starts on a new worker (F21).
  */
+
+/** The view that started a job: the component or the page. */
+export type JobOwner = object;
 
 type BrowserPhysicsHandlers = Readonly<{
   prepared(request: PhysicsRequest): Promise<boolean>;
@@ -57,46 +63,71 @@ type AppliancePhysicsHandlers = Readonly<{
 
 type Active = Readonly<{
   id: string;
+  owner: JobOwner;
   watchdog: number;
   failed(message: string): void;
-}> & { worker: ExecutionWorker | null };
+}> & {
+  /** The page's engine worker, once the job holds it. */
+  worker: ExecutionWorker | null;
+  /** Ends the worker of an older appliance bundle (Plan 70B) while it runs. */
+  endRetained: (() => void) | null;
+};
 
 const MAX_WALL_MS = 125_000;
 /** About 40–80 ms of a transfer in Wasm: progress and Stop stay prompt. */
 const STEPS_PER_CALL = 2000;
 
-let shared: Promise<ExecutionWorker> | null = null;
+type Opening = {
+  readonly worker: Promise<ExecutionWorker>;
+  readonly abort: AbortController;
+  /** The worker, once it started. */
+  opened: ExecutionWorker | null;
+};
+
+let shared: Opening | null = null;
 
 /** The page's engine worker, started by the first job. */
 function engineWorker(): Promise<ExecutionWorker> {
-  if (shared === null) {
-    const opening = openExecutionWorker().then((opened) => {
+  if (shared !== null) return shared.worker;
+  const abort = new AbortController();
+  const opening: Opening = {
+    abort,
+    opened: null,
+    worker: openExecutionWorker(abort.signal).then((opened) => {
       if (!opened.ok)
         throw new Error(
           `The browser engine did not start (${opened.error.code}).`,
         );
+      opening.opened = opened.value;
       return opened.value;
-    });
-    shared = opening;
-    // A failed start is tried again by the next job.
-    opening.catch(forget.bind(null, opening));
-  }
-  return shared;
+    }),
+  };
+  shared = opening;
+  // A failed start is tried again by the next job.
+  opening.worker.catch(forget.bind(null, opening));
+  return opening.worker;
 }
 
-function forget(opening: Promise<ExecutionWorker>): void {
+function forget(opening: Opening): void {
   if (shared === opening) shared = null;
 }
 
 /** A worker that failed is not used again; the next job starts a new one. */
 function drop(worker: ExecutionWorker): void {
-  void shared?.then((current) => {
-    if (current === worker) shared = null;
-  });
+  if (shared?.opened === worker) shared = null;
   worker.terminate();
 }
 
+/** A start that did not end in time: the next job starts a new worker. */
+function abandonOpening(): void {
+  if (shared === null || shared.opened !== null) return;
+  shared.abort.abort();
+  shared = null;
+}
+
 const JOB_FAILED = "The browser simulation failed.";
+const JOB_STOPPED =
+  "Browser simulation stopped. Completed tasks are preserved.";
 
 class JobFailed extends Error {}
 
@@ -115,66 +146,78 @@ function expect(reply: unknown, kind: string): Record<string, unknown> {
 export class EngineJobs {
   private active: Active | null = null;
 
+  /** A job of any view runs. The page runs one job at a time. */
   get running(): boolean {
     return this.active !== null;
   }
 
-  start(
-    request: PhysicsRequest,
-    mode: BrowserPhysicsMode,
-    handlers: BrowserPhysicsHandlers,
-  ): void {
-    this.begin({ kind: "request", request, mode }, handlers);
-  }
-
   execute(
+    owner: JobOwner,
     task: BrowserPhysicsTask,
     prepared: BrowserPhysicsHandlers["prepared"],
     progress: BrowserPhysicsHandlers["progress"],
   ): Promise<BrowserPhysicsOutcome> {
     return new Promise(
-      startAsyncJob.bind(null, this, task, prepared, progress),
+      startAsyncJob.bind(null, this, owner, task, prepared, progress),
     );
   }
 
-  begin(task: BrowserPhysicsTask, handlers: BrowserPhysicsHandlers): void {
+  begin(
+    owner: JobOwner,
+    task: BrowserPhysicsTask,
+    handlers: BrowserPhysicsHandlers,
+  ): void {
     if (
       (task.kind === "request" || task.kind === "prepared-request") &&
       new TextEncoder().encode(JSON.stringify(task.request)).length >
         MAX_REQUEST_BYTES
     )
       throw new Error("The selected request exceeds the browser limit.");
-    const job = this.open(handlers.failed);
+    const job = this.open(owner, handlers.failed);
     handlers.progress({ stage: "loading" });
     void this.runWorkcell(job, task, handlers);
   }
 
   beginAppliance(
+    owner: JobOwner,
     request: ApplianceRequest,
     handlers: AppliancePhysicsHandlers,
   ): void {
-    const job = this.open(handlers.failed);
+    const job = this.open(owner, handlers.failed);
     handlers.progress({ stage: "loading" });
     void this.runAppliance(job, request, handlers);
   }
 
-  /** Ends the job at its next step boundary. The engine worker stays. */
-  stop(): void {
+  /**
+   * Ends the owner's job at its next step boundary. The engine worker stays,
+   * and the job of another view goes on.
+   */
+  stop(owner: JobOwner): void {
     const job = this.active;
-    if (job === null) return;
-    this.finish(job);
-    void job.worker?.request({ kind: "job-close", job: job.id });
-    job.failed("Browser simulation stopped. Completed tasks are preserved.");
+    if (job !== null && job.owner === owner) this.halt(job);
   }
 
-  private open(failed: (message: string) => void): Active {
+  /** Ends the job of any view: the page that holds these jobs closes. */
+  dispose(): void {
+    if (this.active !== null) this.halt(this.active);
+  }
+
+  private halt(job: Active): void {
+    this.finish(job);
+    void job.worker?.request({ kind: "job-close", job: job.id });
+    job.failed(JOB_STOPPED);
+  }
+
+  private open(owner: JobOwner, failed: (message: string) => void): Active {
     if (this.active !== null)
       throw new Error("A browser physics job is already active.");
     const id = `job-${crypto.randomUUID()}`;
     const job: Active = {
       id,
+      owner,
       failed,
       worker: null,
+      endRetained: null,
       watchdog: window.setTimeout(this.expired.bind(this, id), MAX_WALL_MS),
     };
     this.active = job;
@@ -285,7 +328,7 @@ export class EngineJobs {
                 "appliance-result",
               ).file,
             )
-          : await retainedAppliance(bundle, request.file);
+          : await retainedAppliance(job, bundle, request.file);
       if (this.active !== job) return;
       if (new TextEncoder().encode(file).length > MAX_RECORDING_BYTES)
         throw new JobFailed("Invalid appliance result summary.");
@@ -307,14 +350,21 @@ export class EngineJobs {
     if (!isRecord(reset) || reset.kind !== "reset") drop(worker);
   }
 
+  /**
+   * A job past its limit can wait on a worker that no longer answers. Its
+   * worker ends, so the next job starts on a new one (Refactor 18, F21): the
+   * engine worker, the start of one, or the worker of an older appliance
+   * bundle, which `finish` ends.
+   */
   private expired(id: string): void {
     const job = this.active;
     if (job === null || job.id !== id) return;
-    void job.worker?.request({ kind: "job-close", job: job.id });
-    this.fail(
-      job,
-      new JobFailed("The browser simulation exceeded its 125-second limit."),
-    );
+    if (job.endRetained === null) {
+      if (job.worker === null) abandonOpening();
+      else drop(job.worker);
+    }
+    this.finish(job);
+    job.failed("The browser simulation exceeded its 125-second limit.");
   }
 
   private fail(job: Active, error: unknown): void {
@@ -327,6 +377,7 @@ export class EngineJobs {
 
   private finish(job: Active): void {
     window.clearTimeout(job.watchdog);
+    job.endRetained?.();
     if (this.active === job) this.active = null;
   }
 }
@@ -396,8 +447,12 @@ function workerReplay(value: unknown): PhysicsReplay {
   return value as unknown as PhysicsReplay;
 }
 
-/** One request on an older retained bundle, in a worker of its own. */
+/**
+ * One request on an older retained bundle, in a worker of its own. The job
+ * ends the worker when it stops or runs past its limit.
+ */
 function retainedAppliance(
+  job: Active,
   bundle: ReturnType<typeof applianceRuntime>,
   file: string,
 ): Promise<string> {
@@ -406,8 +461,16 @@ function retainedAppliance(
       new URL("./retained-appliance-worker.ts", import.meta.url),
       { type: "module" },
     );
-    worker.onmessage = (event: MessageEvent<unknown>) => {
+    const settle = (): void => {
       worker.terminate();
+      job.endRetained = null;
+    };
+    job.endRetained = () => {
+      settle();
+      reject(new JobFailed("The appliance job ended."));
+    };
+    worker.onmessage = (event: MessageEvent<unknown>) => {
+      settle();
       const reply = event.data;
       if (
         isRecord(reply) &&
@@ -426,7 +489,7 @@ function retainedAppliance(
     };
     worker.onerror = (event) => {
       event.preventDefault();
-      worker.terminate();
+      settle();
       reject(new JobFailed("The browser simulation worker crashed."));
     };
     worker.postMessage({ bundle, file });
@@ -435,13 +498,14 @@ function retainedAppliance(
 
 function startAsyncJob(
   jobs: EngineJobs,
+  owner: JobOwner,
   task: BrowserPhysicsTask,
   prepared: BrowserPhysicsHandlers["prepared"],
   progress: BrowserPhysicsHandlers["progress"],
   resolve: (outcome: BrowserPhysicsOutcome) => void,
   reject: (error: Error) => void,
 ): void {
-  jobs.begin(task, {
+  jobs.begin(owner, task, {
     prepared,
     progress,
     completed: resolve,

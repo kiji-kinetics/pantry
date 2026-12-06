@@ -30,6 +30,7 @@ pub enum Object {
     Actuator,
     Equality,
     Flex,
+    Sensor,
 }
 
 impl Object {
@@ -42,6 +43,7 @@ impl Object {
             Self::Actuator => ffi::mjtObj_mjOBJ_ACTUATOR,
             Self::Equality => ffi::mjtObj_mjOBJ_EQUALITY,
             Self::Flex => ffi::mjtObj_mjOBJ_FLEX,
+            Self::Sensor => ffi::mjtObj_mjOBJ_SENSOR,
         }
     }
 }
@@ -140,6 +142,7 @@ model_arrays! {
     qpos0: f64 = |m| size(m.nq);
     body_jntnum: i32 = |m| size(m.nbody);
     body_jntadr: i32 = |m| size(m.nbody);
+    body_mocapid: i32 = |m| size(m.nbody);
     body_mass, body_mass_mut: f64 = |m| size(m.nbody);
     body_subtreemass: f64 = |m| size(m.nbody);
     body_inertia, body_inertia_mut: f64 = |m| size(m.nbody) * 3;
@@ -152,6 +155,7 @@ model_arrays! {
     dof_damping, dof_damping_mut: f64 = |m| size(m.nv);
     dof_frictionloss, dof_frictionloss_mut: f64 = |m| size(m.nv);
     geom_bodyid: i32 = |m| size(m.ngeom);
+    site_bodyid: i32 = |m| size(m.nsite);
     geom_contype, geom_contype_mut: i32 = |m| size(m.ngeom);
     geom_conaffinity, geom_conaffinity_mut: i32 = |m| size(m.ngeom);
     geom_size, geom_size_mut: f64 = |m| size(m.ngeom) * 3;
@@ -169,6 +173,7 @@ model_arrays! {
     flex_elemdataadr: i32 = |m| size(m.nflex);
     flex_vertbodyid: i32 = |m| size(m.nflexvert);
     flex_elem: i32 = |m| size(m.nflexelemdata);
+    sensor_adr: i32 = |m| size(m.nsensor);
 }
 
 impl Model {
@@ -219,6 +224,7 @@ impl Model {
             neq: size(m.neq),
             nmocap: size(m.nmocap),
             nflexvert: size(m.nflexvert),
+            nsensordata: size(m.nsensordata),
         })
     }
 
@@ -381,6 +387,23 @@ impl Model {
         force
     }
 
+    /// Exact distance between two geometries up to `distmax` metres (`mj_geomDistance`).
+    /// Negative values indicate penetration depth.
+    pub fn geom_distance(&self, data: &Data, geom1: usize, geom2: usize, distmax: f64) -> f64 {
+        self.check(data);
+        assert!(geom1 < data.ngeom && geom2 < data.ngeom);
+        unsafe {
+            ffi::mj_geomDistance(
+                self.raw,
+                data.raw,
+                geom1 as i32,
+                geom2 as i32,
+                distmax,
+                ptr::null_mut(),
+            )
+        }
+    }
+
     /// `mj_step`, without the position and velocity stages when `stages`
     /// says that the last forward computed them at this state. The calls are
     /// the calls of `mj_step` in MuJoCo 4.0.0 (`engine_forward.c`), with
@@ -438,6 +461,7 @@ pub struct Data {
     neq: usize,
     nmocap: usize,
     nflexvert: usize,
+    nsensordata: usize,
 }
 
 impl Drop for Data {
@@ -471,7 +495,7 @@ data_arrays! {
     qvel, qvel_mut: f64 = |d| d.nv;
     act: f64 = |d| d.na;
     ctrl, ctrl_mut: f64 = |d| d.nu;
-    mocap_pos: f64 = |d| d.nmocap * 3;
+    mocap_pos, mocap_pos_mut: f64 = |d| d.nmocap * 3;
     mocap_quat: f64 = |d| d.nmocap * 4;
     eq_active, eq_active_mut: bool = |d| d.neq;
     xpos: f64 = |d| d.nbody * 3;
@@ -487,6 +511,7 @@ data_arrays! {
     qfrc_bias: f64 = |d| d.nv;
     actuator_force: f64 = |d| d.nu;
     flexvert_xpos: f64 = |d| d.nflexvert * 3;
+    sensordata: f64 = |d| d.nsensordata;
 }
 
 impl Data {
@@ -624,6 +649,14 @@ impl SpecGeom<'_> {
         geom.solref = solref;
         geom.solimp = solimp;
     }
+    /// Sets the sliding, torsional, and rolling friction of a geometry.
+    pub fn set_friction(&mut self, friction: [f64; 3]) {
+        self.get().friction = friction;
+    }
+    /// Sets the contact priority of a geometry.
+    pub fn set_priority(&mut self, priority: i32) {
+        self.get().priority = priority;
+    }
 }
 
 impl Spec {
@@ -670,15 +703,25 @@ impl Spec {
         })
     }
 
-    /// Adds a free box body below `parent`: the body, its free joint and its
-    /// box geometry, each by name.
-    pub fn add_free_box(
+    /// Removes a named geometry from the spec before compilation.
+    pub fn delete_geom(&mut self, name: &CStr) -> Result<()> {
+        let element =
+            unsafe { ffi::mjs_findElement(self.raw, ffi::mjtObj_mjOBJ_GEOM, name.as_ptr()) };
+        ensure!(!element.is_null(), "Spec has no named geometry to delete");
+        let rc = unsafe { ffi::mjs_delete(self.raw, element) };
+        ensure!(rc == 0, "Cannot delete geometry from spec");
+        Ok(())
+    }
+
+    fn add_free_geom(
         &mut self,
         parent: &CStr,
         names: [&CStr; 3],
         position: [f64; 3],
-        half_size: [f64; 3],
+        geom_type: ffi::mjtGeom,
+        size: [f64; 3],
         mass: f64,
+        contact: Option<[f64; 3]>,
     ) -> Result<()> {
         let parent = self.body(parent).context("Spec has no parent body")?;
         let [body_name, joint_name, geom_name] = names;
@@ -690,11 +733,69 @@ impl Spec {
             ffi::mjs_setName((*joint).element, joint_name.as_ptr());
             let geom = ffi::mjs_addGeom(body, ptr::null());
             ffi::mjs_setName((*geom).element, geom_name.as_ptr());
-            (*geom).type_ = ffi::mjtGeom_mjGEOM_BOX;
-            (*geom).size = half_size;
+            (*geom).type_ = geom_type;
+            (*geom).size = size;
             (*geom).mass = mass;
+            if let Some(friction) = contact {
+                (*geom).contype = 1;
+                (*geom).conaffinity = 1;
+                (*geom).condim = 4;
+                (*geom).friction = friction;
+                (*geom).solref = [0.004, 1.0];
+                (*geom).solimp = [0.95, 0.99, 0.001, 0.5, 2.0];
+            }
         }
         Ok(())
+    }
+
+    /// Adds a free box body below `parent`: the body, its free joint and its
+    /// box geometry, each by name.
+    pub fn add_free_box(
+        &mut self,
+        parent: &CStr,
+        names: [&CStr; 3],
+        position: [f64; 3],
+        half_size: [f64; 3],
+        mass: f64,
+    ) -> Result<()> {
+        self.add_free_geom(
+            parent,
+            names,
+            position,
+            ffi::mjtGeom_mjGEOM_BOX,
+            half_size,
+            mass,
+            None,
+        )
+    }
+
+    /// Adds a free pastry tin or mould body below `parent` with explicit contact
+    /// parameters matching `loose_tin_tray.py` (box or cylinder).
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_free_tin(
+        &mut self,
+        parent: &CStr,
+        names: [&CStr; 3],
+        position: [f64; 3],
+        cylinder: bool,
+        size: [f64; 3],
+        mass: f64,
+        friction: [f64; 3],
+    ) -> Result<()> {
+        let geom_type = if cylinder {
+            ffi::mjtGeom_mjGEOM_CYLINDER
+        } else {
+            ffi::mjtGeom_mjGEOM_BOX
+        };
+        self.add_free_geom(
+            parent,
+            names,
+            position,
+            geom_type,
+            size,
+            mass,
+            Some(friction),
+        )
     }
 
     pub fn compile(self) -> Result<Model> {

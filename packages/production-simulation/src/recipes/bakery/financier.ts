@@ -23,11 +23,6 @@ import { normalizeQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import { parseNativeCell, type NativeCell } from "../../native/cell-adapter.ts";
 import {
-  bindFinancierCells,
-  type NativeFinancierProblem,
-} from "./financier-native.ts";
-import type { ProductionWorkcells } from "./production-workcells.ts";
-import {
   DISPATCH_POLICY,
   MAX_EVENT_CAP,
   SCENARIO_SCHEMA_VERSION,
@@ -43,8 +38,10 @@ import {
   type TaskDefinition,
   type TaskExecutor,
   type TravelRoute,
+  type WorkerPreference,
   type WorkflowDefinition,
 } from "../../scenario.ts";
+import { bakerScore } from "./schedule-rules.ts";
 import {
   durationFromSeconds,
   interval,
@@ -54,17 +51,26 @@ import {
 import {
   station,
   stations,
-  resolveProductionRun,
-  resolveSavedOvenFinancierRun,
   transferTiming,
   travelSeconds,
+  type ResolvedScheduleLayout,
+} from "./schedule-layout.ts";
+import { resolveSavedOvenFinancierRun } from "./schedule.ts";
+import {
   type Batch,
   type HumanResource,
   type ResolvedRunInput,
   type FinancierRunInput,
-  type ResolvedScheduleLayout,
-  type ScheduleSpatialLayout,
-} from "./schedule.ts";
+} from "./schedule-types.ts";
+
+type NativeFinancierProblem = Readonly<{
+  code:
+    | "unsupported_recipe"
+    | "unsupported_operation"
+    | "incompatible_cell"
+    | "invalid_definition";
+  subject: string;
+}>;
 
 const GROUP = authoredId("carrier-role", "tray-group");
 const CONTENTS = authoredId("lot-key", "financiers");
@@ -183,11 +189,54 @@ function attended(
   return {
     kind: "attended",
     workers,
+    ...(input.layout === undefined || rest.length === 0
+      ? {}
+      : { preference: bakerPreference(input.resources, to, input.layout) }),
     start: authoredId("location", from),
     finish: authoredId("location", to),
     duration: duration(seconds),
     evidence: "assumed",
   };
+}
+
+/**
+ * The planner's baker choice on an edited floor plan, as engine policy: each
+ * baker at each place where a baker can wait, best score first.
+ */
+function bakerPreference(
+  resources: readonly HumanResource[],
+  target: StationId,
+  layout: ResolvedScheduleLayout,
+): readonly WorkerPreference[] {
+  const scored: { entry: WorkerPreference; score: number; order: number }[] =
+    [];
+  for (const [order, resource] of resources.entries()) {
+    const worker = resourceId(resource);
+    scored.push({
+      entry: { worker, at: authoredId("location", `${resource.id}-start`) },
+      score: bakerScore(resource.id, resource.start, target, layout),
+      order,
+    });
+    for (const item of stations) {
+      const place = station(item.id, layout);
+      scored.push({
+        entry: { worker, at: authoredId("location", place.id) },
+        score: bakerScore(resource.id, place.handoff, target, layout),
+        order,
+      });
+    }
+  }
+  scored.sort(byScore);
+  return scored.map(scoredEntry);
+}
+function byScore(
+  a: Readonly<{ score: number; order: number }>,
+  b: Readonly<{ score: number; order: number }>,
+): number {
+  return b.score - a.score || a.order - b.order;
+}
+function scoredEntry(item: Readonly<{ entry: WorkerPreference }>) {
+  return item.entry;
 }
 
 function resourceId(resource: HumanResource) {
@@ -680,22 +729,6 @@ export async function compileFinancier(
   input: FinancierRunInput,
 ): Promise<CompiledScenario> {
   return compileRecipe(input, { kind: "station", cells: new Map() });
-}
-
-/** Compile supported authored native work without accepting recorded durations as physics. */
-export async function compileProductionFinancier(
-  plan: ProductionWorkcells,
-  definitions: readonly unknown[],
-  layout: ScheduleSpatialLayout | null,
-): Promise<Result<CompiledScenario, NativeFinancierProblem>> {
-  const cells = bindFinancierCells(plan, definitions);
-  if (!cells.ok) return cells;
-  return ok(
-    await compileRecipe(resolveProductionRun(plan, layout), {
-      kind: "station",
-      cells: cells.value,
-    }),
-  );
 }
 
 /** Explicit full route: worker staging, native loading/retrieval/racking, cooling, packing. */

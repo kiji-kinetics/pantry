@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { SceneHost } from "../scene-host";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import kpl9000sUrl from "../../../../../../assets/bakery-mujoco/aicohsha-kpl9000s/aicohsha-kpl9000s.glb?url";
 import kpl9000sBeaterUrl from "../../../../../../assets/bakery-mujoco/hobart-hl200/hobart-hl200-beater.glb?url";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
@@ -16,9 +15,10 @@ import {
   enableSceneShadows as enableShadows,
   inductionHobUrl,
   lerpVec3,
-  playSampleBatch,
   ScalePan,
   studioLights,
+  FINANCIER_ORBIT,
+  financierStationHost,
 } from "../appliance-sample-three";
 import {
   buildPaddedGripper,
@@ -283,10 +283,24 @@ function drawFinancierBatterCanvas(
   }
 }
 
-export class FinancierBatterScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(35, 1, 0.02, 20);
+const PLAYBACK: StationPlayback<FinancierBatterSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+};
+
+type FinancierBatterParts = Readonly<{
+  scale: THREE.Group;
+  hob: THREE.Group;
+  mixer: THREE.Group;
+  beater: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class FinancierBatterScene extends StationScene<
+  FinancierBatterSample,
+  FinancierBatterCameraPreset,
+  FinancierBatterParts
+> {
   private readonly zUpRoot = new THREE.Group();
   private readonly model = new THREE.Group();
   private readonly robot = new THREE.Group();
@@ -371,33 +385,13 @@ export class FinancierBatterScene {
     THREE.MeshPhysicalMaterial
   >;
 
-  private readonly loadAbort = new AbortController();
-  private batchSamples: readonly FinancierBatterSample[] = [];
-  private displayedFrame: FinancierBatterSample | null = null;
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-
   constructor(
     view: HTMLElement,
     private readonly hobModel: FinancierHobModel,
     private readonly mixerTool: FinancierMixerTool,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, powerPreference: "high-performance" },
-      look: { exposure: 0.94, background: 0xded9d0, environmentIntensity: 0.5 },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
-
-    this.host.startAt(CAMERA_PRESETS.station, {
-      minDistance: 0.25,
-      maxDistance: 4.5,
-      maxPolarAngle: Math.PI * 0.49,
-    });
+    super(financierStationHost(view), PLAYBACK);
+    this.host.startAt(CAMERA_PRESETS.station, FINANCIER_ORBIT);
 
     const [hemi, keyLight, rimLight] = studioLights({
       hemi: 1.25,
@@ -420,14 +414,18 @@ export class FinancierBatterScene {
     this.butterCanvas.height = 512;
     const bCtx = this.butterCanvas.getContext("2d");
     if (bCtx) drawBeurreNoisetteCanvas(bCtx, 0, 0, false);
-    this.butterTexture = new THREE.CanvasTexture(this.butterCanvas);
+    this.butterTexture = this.texture(
+      new THREE.CanvasTexture(this.butterCanvas),
+    );
     this.butterTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.batterCanvas.width = 512;
     this.batterCanvas.height = 512;
     const mCtx = this.batterCanvas.getContext("2d");
     if (mCtx) drawFinancierBatterCanvas(mCtx, 0, false, 0);
-    this.batterTexture = new THREE.CanvasTexture(this.batterCanvas);
+    this.batterTexture = this.texture(
+      new THREE.CanvasTexture(this.batterCanvas),
+    );
     this.batterTexture.colorSpace = THREE.SRGBColorSpace;
 
     // 1.32 m wide brushed stainless patisserie worktable (`Z = 0` top surface)
@@ -729,62 +727,63 @@ export class FinancierBatterScene {
     return whitesMesh;
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(
+    signal: AbortSignal,
+  ): Promise<FinancierBatterParts> {
     const loader = new GLTFLoader();
     const hobAssetUrl = inductionHobUrl(this.hobModel);
-
     const [scaleGltf, hobGltf, mixerGltf, beaterGltf, loadedRobot] =
       await Promise.all([
         loader.loadAsync(ohausScaleUrl),
         loader.loadAsync(hobAssetUrl),
         loader.loadAsync(kpl9000sUrl),
         loader.loadAsync(kpl9000sBeaterUrl),
-        loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+        loadRobotVisual("fairino-fr10", signal),
       ]);
+    return {
+      scale: scaleGltf.scene,
+      hob: hobGltf.scene,
+      mixer: mixerGltf.scene,
+      beater: beaterGltf.scene,
+      robot: loadedRobot,
+    };
+  }
 
-    if (this.lifecycle === "disposed") {
-      scaleGltf.scene.traverse(disposePhysicsObject);
-      hobGltf.scene.traverse(disposePhysicsObject);
-      mixerGltf.scene.traverse(disposePhysicsObject);
-      beaterGltf.scene.traverse(disposePhysicsObject);
-      loadedRobot.traverse(disposePhysicsObject);
-      return;
-    }
+  protected attach(parts: FinancierBatterParts): void {
+    enableShadows(parts.scale);
+    this.scalePan.bind(parts.scale);
+    this.scaleRoot.add(parts.scale);
 
-    enableShadows(scaleGltf.scene);
-    this.scalePan.bind(scaleGltf.scene);
-    this.scaleRoot.add(scaleGltf.scene);
+    enableShadows(parts.hob);
+    this.hobRoot.add(parts.hob);
 
-    enableShadows(hobGltf.scene);
-    this.hobRoot.add(hobGltf.scene);
-
-    enableShadows(mixerGltf.scene);
+    enableShadows(parts.mixer);
     this.hlBowlLiftNode =
-      mixerGltf.scene.getObjectByName("kpl_bowl") ??
-      mixerGltf.scene.getObjectByName("hl_bowl_lift") ??
+      parts.mixer.getObjectByName("kpl_bowl") ??
+      parts.mixer.getObjectByName("hl_bowl_lift") ??
       null;
     if (this.hlBowlLiftNode) {
       this.hlBowlBaseY = this.hlBowlLiftNode.position.y;
     }
     this.hlGuardNode =
-      mixerGltf.scene.getObjectByName("kpl_finger_guard") ??
-      mixerGltf.scene.getObjectByName("hl_guard") ??
+      parts.mixer.getObjectByName("kpl_finger_guard") ??
+      parts.mixer.getObjectByName("hl_guard") ??
       null;
     this.hlPlanetaryNode =
-      mixerGltf.scene.getObjectByName("kpl_planetary") ??
-      mixerGltf.scene.getObjectByName("hl_planetary") ??
+      parts.mixer.getObjectByName("kpl_planetary") ??
+      parts.mixer.getObjectByName("hl_planetary") ??
       null;
     this.hlLiftLeverNode =
-      mixerGltf.scene.getObjectByName("kpl_speed_dial") ??
-      mixerGltf.scene.getObjectByName("hl_lift_lever") ??
+      parts.mixer.getObjectByName("kpl_speed_dial") ??
+      parts.mixer.getObjectByName("hl_lift_lever") ??
       null;
     this.hlWhipNode =
-      mixerGltf.scene.getObjectByName("kpl_whip") ??
-      mixerGltf.scene.getObjectByName("hl_whip") ??
+      parts.mixer.getObjectByName("kpl_whip") ??
+      parts.mixer.getObjectByName("hl_whip") ??
       null;
 
-    enableShadows(beaterGltf.scene);
-    this.hlBeaterNode = beaterGltf.scene;
+    enableShadows(parts.beater);
+    this.hlBeaterNode = parts.beater;
     this.hlBeaterNode.scale.setScalar(0.425);
     if (this.hlWhipNode) {
       this.hlBeaterNode.position.copy(this.hlWhipNode.position);
@@ -802,39 +801,20 @@ export class FinancierBatterScene {
     if (this.hlWhipNode) {
       this.hlWhipNode.visible = this.mixerTool === "whip";
     }
-    this.mixerRoot.add(mixerGltf.scene);
+    this.mixerRoot.add(parts.mixer);
 
-    this.pivots = mountFr10Visual(this.robot, loadedRobot);
-    this.lifecycle = "ready";
-
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, performance.now());
-    }
-    this.host.requestFrame();
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: FinancierBatterCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: FinancierBatterSample): void {
-    this.batchSamples = [sample];
-    this.transitionStartedAt = performance.now();
-    this.applySample(sample, this.transitionStartedAt);
-    this.host.requestFrame();
+  protected animate(now: number, playing: boolean): void {
+    if (!playing && this.shown !== null) this.show(this.shown, now);
   }
 
-  setSamples(samples: readonly FinancierBatterSample[]): void {
-    if (samples.length === 0) return;
-    const first = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [first, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: FinancierBatterSample, now: number): void {
-    this.displayedFrame = sample;
-
+  protected show(sample: FinancierBatterSample, now: number): void {
     // 1. Ohaus Ranger 3000 scale weighing pan deflection
     this.scalePan.deflect(sample.scale.panDeflectionM);
 
@@ -998,31 +978,5 @@ export class FinancierBatterScene {
       this.rightFinger,
       sample.cobot.fingerOpeningM,
     );
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      this.batchSamples = playSampleBatch(
-        this.batchSamples,
-        this.transitionStartedAt,
-        now,
-        INTERPOLATION_MS,
-        interpolateSample,
-        (sample) => this.applySample(sample, now),
-      );
-    } else if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, now);
-    }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.butterTexture.dispose();
-    this.batterTexture.dispose();
-    this.host.dispose();
   }
 }

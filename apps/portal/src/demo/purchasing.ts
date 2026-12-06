@@ -1,9 +1,18 @@
 import type { DatedSupplierPayout } from "@kiji-kinetics/control-api/portal/payouts";
 import type { InventoryDelivery } from "@kiji-kinetics/kitchen-control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
-import { LOCATIONS, SUPPLIERS, SUPPLIES, type DemoSupply } from "./catalogue";
-import { DAY, HOUR, iso } from "./clock";
+import {
+  LOCATIONS,
+  SUPPLIERS,
+  SUPPLIES,
+  supplierName,
+  type DemoSupply,
+  type SupplierId,
+} from "./catalogue";
+import { DAY, HOUR, MINUTE, iso } from "./clock";
 import { quantity as amountText } from "./generate/stock";
+import { demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 import { ORGANISATION_ID } from "./workspace";
 
@@ -11,6 +20,93 @@ import { ORGANISATION_ID } from "./workspace";
  * The supplier directory, the replenishment board and the supplier payouts
  * of the demo shop.
  */
+
+/*
+ * The names of the published lists. In a real shop the purchasing preset
+ * publishes them in English; the demo shop names them in its own language.
+ */
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      suppliers: "Supplier Directory",
+      queue: "Replenishment Queue",
+      orderDesk: "Order desk",
+      legalName: (name: string) => `${name} (example)`,
+      fields: {
+        contact_name: "Contact",
+        email: "Email",
+        phone: "Phone",
+        lead_time_days: "Lead time (days)",
+        minimum_order_quantity: "Minimum order",
+        minimum_order_unit: "Minimum order unit",
+        purchasing_notes: "Purchasing notes",
+        status: "Status",
+        supplier_id: "Supplier",
+        owner: "Owner",
+        inventory_item_id: "Inventory item",
+        location_id: "Location",
+        opened_at: "Opened",
+        available_quantity: "Available",
+        reorder_point: "Reorder point",
+        target_quantity: "Target",
+        required_quantity: "Required",
+        received_quantity: "Received quantity",
+        quantity_unit: "Unit",
+        purchase_request_id: "Purchase request",
+        expected_delivery_at: "Expected delivery",
+        closed_at: "Closed",
+        notes: "Notes",
+      },
+      statuses: {
+        needs_review: "Needs review",
+        requested: "Requested",
+        expected: "Expected",
+        partial: "Partial",
+        late: "Late",
+        received: "Received",
+      },
+    },
+    ja: {
+      suppliers: "仕入れ先一覧",
+      queue: "補充リスト",
+      orderDesk: "受注窓口",
+      legalName: (name) => `${name}（見本）`,
+      fields: {
+        contact_name: "担当者",
+        email: "メール",
+        phone: "電話",
+        lead_time_days: "リードタイム（日）",
+        minimum_order_quantity: "最小発注量",
+        minimum_order_unit: "最小発注の単位",
+        purchasing_notes: "仕入れのメモ",
+        status: "状態",
+        supplier_id: "仕入れ先",
+        owner: "担当者",
+        inventory_item_id: "在庫品目",
+        location_id: "場所",
+        opened_at: "開始",
+        available_quantity: "利用可能",
+        reorder_point: "発注点",
+        target_quantity: "目標",
+        required_quantity: "必要数",
+        received_quantity: "入荷数",
+        quantity_unit: "単位",
+        purchase_request_id: "発注依頼",
+        expected_delivery_at: "納品予定",
+        closed_at: "完了",
+        notes: "メモ",
+      },
+      statuses: {
+        needs_review: "要確認",
+        requested: "依頼済み",
+        expected: "納品待ち",
+        partial: "一部入荷",
+        late: "遅延",
+        received: "入荷済み",
+      },
+    },
+  }),
+);
 
 const SUPPLIER_LIST = "supplier_directory";
 const QUEUE_LIST = "replenishment_queue";
@@ -41,19 +137,18 @@ const long: AttributeKind = { kind: "long_text", maxLength: 1_000 };
 const time: AttributeKind = { kind: "timestamp" };
 
 type Field = readonly [
-  attributeId: string,
-  label: string,
+  attributeId: keyof typeof TEXT.fields,
   kind: AttributeKind,
   required: boolean,
 ];
 
 function definitions(scope: object, fields: readonly Field[]): object[] {
-  return fields.map(([attributeId, label, kind, required]) => ({
+  return fields.map(([attributeId, kind, required]) => ({
     attributeId,
     definition: {
       id: attributeId,
       scope,
-      label,
+      label: TEXT.fields[attributeId],
       helpText: null,
       required,
       sensitivity: "internal",
@@ -64,66 +159,60 @@ function definitions(scope: object, fields: readonly Field[]): object[] {
 }
 
 const STATUSES = [
-  ["needs_review", "Needs review"],
-  ["requested", "Requested"],
-  ["expected", "Expected"],
-  ["partial", "Partial"],
-  ["late", "Late"],
-  ["received", "Received"],
+  "needs_review",
+  "requested",
+  "expected",
+  "partial",
+  "late",
+  "received",
 ] as const;
 
 const LISTS = [
   {
     listId: SUPPLIER_LIST,
     entityTypeId: { origin: "custom", typeId: "trade_partner" },
-    name: "Supplier Directory",
+    name: TEXT.suppliers,
     membership: "unique_entity",
     entryAttributeDefinitions: definitions(supplierScope, [
-      ["contact_name", "Contact", text(160), false],
-      ["email", "Email", text(254), false],
-      ["phone", "Phone", text(80), false],
-      [
-        "lead_time_days",
-        "Lead time (days)",
-        { kind: "integer", minimum: 0, maximum: 365 },
-        true,
-      ],
-      ["minimum_order_quantity", "Minimum order", decimal(3), false],
-      ["minimum_order_unit", "Minimum order unit", text(40), false],
-      ["purchasing_notes", "Purchasing notes", long, false],
+      ["contact_name", text(160), false],
+      ["email", text(254), false],
+      ["phone", text(80), false],
+      ["lead_time_days", { kind: "integer", minimum: 0, maximum: 365 }, true],
+      ["minimum_order_quantity", decimal(3), false],
+      ["minimum_order_unit", text(40), false],
+      ["purchasing_notes", long, false],
     ]),
     publishedRevision: 1,
   },
   {
     listId: QUEUE_LIST,
     entityTypeId: { origin: "system", typeId: "stock_policy" },
-    name: "Replenishment Queue",
+    name: TEXT.queue,
     membership: "unique_entity",
     entryAttributeDefinitions: definitions(queueScope, [
       [
         "status",
-        "Status",
         {
           kind: "status",
-          options: STATUSES.map(([id, label]) => ({ id, label })),
+          options: STATUSES.map((id) => ({ id, label: TEXT.statuses[id] })),
         },
         true,
       ],
-      ["supplier_id", "Supplier", text(256), true],
-      ["owner", "Owner", text(160), true],
-      ["inventory_item_id", "Inventory item", text(256), true],
-      ["location_id", "Location", text(256), true],
-      ["opened_at", "Opened", time, true],
-      ["available_quantity", "Available", decimal(6), true],
-      ["reorder_point", "Reorder point", decimal(6), true],
-      ["target_quantity", "Target", decimal(6), true],
-      ["required_quantity", "Required", decimal(6), true],
-      ["received_quantity", "Received quantity", decimal(6), true],
-      ["quantity_unit", "Unit", text(40), true],
-      ["purchase_request_id", "Purchase request", text(256), false],
-      ["expected_delivery_at", "Expected delivery", time, false],
-      ["closed_at", "Closed", time, false],
-      ["notes", "Notes", long, false],
+      ["supplier_id", text(256), true],
+      ["owner", text(160), true],
+      ["inventory_item_id", text(256), true],
+      ["location_id", text(256), true],
+      ["opened_at", time, true],
+      ["available_quantity", decimal(6), true],
+      ["reorder_point", decimal(6), true],
+      ["target_quantity", decimal(6), true],
+      ["required_quantity", decimal(6), true],
+      ["received_quantity", decimal(6), true],
+      ["quantity_unit", text(40), true],
+      ["purchase_request_id", text(256), false],
+      ["expected_delivery_at", time, false],
+      ["closed_at", time, false],
+      ["notes", long, false],
     ]),
     publishedRevision: 1,
   },
@@ -140,7 +229,7 @@ const CARD = [
 
 const VIEW = {
   viewId: QUEUE_LIST,
-  name: "Replenishment Queue",
+  name: TEXT.queue,
   source: { kind: "commerce_list", listId: QUEUE_LIST },
   filter: {
     kind: "attribute",
@@ -208,7 +297,7 @@ function supplierEntities(): object[] {
     revision: 1,
     displayName: name,
     attributes: attributes(supplierScope, {
-      legal_name: shortText(`${name} (example)`),
+      legal_name: shortText(TEXT.legalName(name)),
       country_code: shortText("JP"),
     }),
     typeRevision: 1,
@@ -224,7 +313,7 @@ function supplierEntries(): object[] {
     listRevision: 1,
     entityRef: { origin: "custom", typeId: "trade_partner", entityId: id },
     attributeValues: attributes(supplierScope, {
-      contact_name: shortText("Order desk"),
+      contact_name: shortText(TEXT.orderDesk),
       email: shortText(`orders@${id.replaceAll("_", "-")}.example`),
       lead_time_days: { kind: "integer", value: LEAD_DAYS[index] ?? 3 },
     }),
@@ -235,7 +324,7 @@ function supplierEntries(): object[] {
 /** The supplies on the board: the low ones, and what is on its way. */
 const ON_BOARD: readonly (readonly [
   item: string,
-  status: (typeof STATUSES)[number][0],
+  status: (typeof STATUSES)[number],
   daysToDelivery: number | null,
 ])[] = [
   ["inventory_cultured_butter", "needs_review", null],
@@ -272,7 +361,7 @@ function queueEntities(): object[] {
       entityId: policyId(supply),
     },
     revision: 1,
-    displayName: supply.supply.name,
+    displayName: supply.name,
     attributes: [],
     provenance: {
       organisationId: ORGANISATION_ID,
@@ -332,9 +421,7 @@ export function openDeliveries(): readonly InventoryDelivery[] {
             id: `request_${String(index + 1)}`,
             inventoryItemId: entry.supply.inventoryItemId,
             locationId: LOCATIONS.shop.id,
-            supplier:
-              SUPPLIERS.find((supplier) => supplier.id === entry.supplierId)
-                ?.name ?? entry.supplierId,
+            supplier: supplierName(entry.supplierId),
             status,
             required: amountText(
               entry.target - entry.available,
@@ -372,7 +459,7 @@ const PAYOUTS = [
   ["komorebi_mills", 88_400, "returned", 17, 380],
   ["asagiri_tea", 39_800, "settled", 22, 500],
 ] as const satisfies readonly (readonly [
-  (typeof SUPPLIERS)[number]["id"],
+  SupplierId,
   number,
   DatedSupplierPayout["state"],
   number,
@@ -382,8 +469,7 @@ const PAYOUTS = [
 function payouts(): readonly DatedSupplierPayout[] {
   const now = Date.now();
   return PAYOUTS.map(([supplierId, amount, state, days, hours], index) => {
-    const supplier =
-      SUPPLIERS.find((found) => found.id === supplierId)?.name ?? supplierId;
+    const supplier = supplierName(supplierId);
     const createdAt = now - days * DAY;
     return {
       payoutId: `payout_demo_${String(index + 1)}`,
@@ -404,11 +490,49 @@ function payouts(): readonly DatedSupplierPayout[] {
   });
 }
 
+/**
+ * The bank records that contradict a settled payout: the bank reports that
+ * one transfer came back, and it reports another amount for a second one.
+ */
+const CONFLICTS = [
+  ["minato_roasters", "returned", 128_000, 30],
+  ["tsubame_produce", "settled", 39_700, 52],
+] as const satisfies readonly (readonly [
+  (typeof PAYOUTS)[number][0],
+  string,
+  number,
+  number,
+])[];
+
+function payoutConflicts(): readonly object[] {
+  const now = Date.now();
+  return CONFLICTS.map(([supplierId, kind, amountMinor, hours], index) => {
+    const occurredAt = now - hours * HOUR;
+    const serial = String(4_180 + index * 37);
+    return {
+      cursor: index + 1,
+      providerEventId: `ga-event-${serial}`,
+      rail: "gmo_aozora_private",
+      integrationAccountId: "account_demo_bank",
+      environment: "production",
+      targetKind: "transfer",
+      targetId: `GA-${supplierId.split("_")[0]?.toUpperCase() ?? ""}-${serial}`,
+      payloadDigest: String(index + 1).repeat(64),
+      amountMinor,
+      currency: "JPY",
+      observation: { kind },
+      occurredAt,
+      receivedAt: occurredAt + 2 * MINUTE,
+      status: "conflict",
+    };
+  });
+}
+
 /** The answer to a read of the supplier payouts, for each of its views. */
 export function supplierPayouts(query: URLSearchParams): object {
   switch (query.get("view")) {
     case "exceptions":
-      return { events: [], nextCursor: null };
+      return { events: payoutConflicts(), nextCursor: null };
     case "timeline": {
       const from = Number(query.get("from"));
       const to = Number(query.get("to"));

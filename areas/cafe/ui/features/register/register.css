@@ -277,6 +277,28 @@
   font-weight: 600;
 }
 
+/* Plan 106: a sold-out key opens the ask popover; it reads as sold out. */
+.register-tile-sold-out {
+  opacity: 0.72;
+}
+
+.register-ask-popup {
+  display: grid;
+  gap: 10px;
+  max-width: 280px;
+}
+
+.register-ask-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.register-ask-notice {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
 .register-sold-out-badge {
   font-size: 0.74rem;
   padding: 2px 7px;

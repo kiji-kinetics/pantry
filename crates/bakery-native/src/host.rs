@@ -23,6 +23,9 @@ pub enum Defined {
     Robot(CellDefinition),
     Espresso(crate::espresso_cell::Definition),
     PourOver(crate::pour_over_cell::Definition),
+    Gantry(crate::gantry_cell::Definition),
+    TwoArm(crate::two_arm_cell::Definition),
+    LooseTin(crate::loose_tin_cell::Definition),
 }
 
 /// A new cell definition, pinned to this runner. The host names its run.
@@ -63,6 +66,25 @@ pub enum Definition {
         fault: crate::pour_over_cell::Fault,
         #[serde(default)]
         grinder: Option<crate::appliances::Grinder>,
+    },
+    Gantry {
+        cell: String,
+        mount: crate::gantry_control::Mount,
+        mode: crate::gantry_control::Mode,
+        fault: crate::gantry_control::Fault,
+        #[serde(default)]
+        tray_count: Option<u8>,
+    },
+    TwoArm {
+        cell: String,
+        mode: crate::two_arm_cell::TwoArmMode,
+    },
+    LooseTin {
+        cell: String,
+        robot: Robot,
+        regime: crate::native::TinRegime,
+        tin_friction: f64,
+        speed_scale: f64,
     },
 }
 
@@ -118,6 +140,15 @@ pub enum Command {
     },
     PourOver {
         command: crate::pour_over_cell::Command,
+    },
+    Gantry {
+        command: crate::gantry_cell::Command,
+    },
+    TwoArm {
+        command: crate::two_arm_cell::Command,
+    },
+    LooseTin {
+        command: crate::loose_tin_cell::Command,
     },
     Open {
         cell: String,
@@ -223,6 +254,18 @@ pub enum Reply {
         #[serde(serialize_with = "crate::station_reply::sorted")]
         reply: crate::pour_over_cell::Reply,
     },
+    Gantry {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::gantry_cell::Reply,
+    },
+    TwoArm {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::two_arm_cell::Reply,
+    },
+    LooseTin {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::loose_tin_cell::Reply,
+    },
     Opened {
         checkpoint: CheckpointRef,
         slot: Slot,
@@ -271,6 +314,14 @@ pub enum Reply {
         observation: Observation,
     },
     Disposed,
+    /// The command failed and changed nothing. A missing model file names its
+    /// path, so that the browser worker can mount its pack and send the
+    /// command again.
+    Failed {
+        message: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        missing: Option<String>,
+    },
 }
 
 struct Prepared {
@@ -284,8 +335,7 @@ struct Live {
 }
 
 pub struct Host {
-    espresso: crate::espresso_cell::Host,
-    pour_over: crate::pour_over_cell::Host,
+    stations: crate::station_reply::StationRegistry,
     programs: Programs,
     assets: Assets,
     cells: BTreeMap<String, Live>,
@@ -303,8 +353,7 @@ fn reference(cell: &mut Cell) -> Result<CheckpointRef> {
 impl Host {
     pub fn new(assets: Assets) -> Self {
         Self {
-            espresso: crate::espresso_cell::Host::new(assets.root()),
-            pour_over: crate::pour_over_cell::Host::default(),
+            stations: crate::station_reply::StationRegistry::default(),
             programs: Programs::default(),
             assets,
             cells: BTreeMap::new(),
@@ -361,6 +410,10 @@ impl Host {
     fn prepare(&mut self, id: &str, boundary: String, change: Change) -> Result<Reply> {
         let before = self.settled(id)?.checkpoint()?;
         let live = self.cells.get_mut(id).context("Unknown cell")?;
+        let sequence = live
+            .cell
+            .in_progress()
+            .map_or(0, |operation| operation.sequence);
         let before_sample = live.cell.sample();
         let before_slot = live.cell.slot().clone();
         let changed = match &change {
@@ -371,9 +424,14 @@ impl Host {
             Ok(ActionResult::Admitted { observation, .. })
             | Ok(ActionResult::Removed { observation, .. }) => observation,
             Ok(_) => bail!("A boundary change reported another action"),
-            // A change can be refused after it wrote the carrier body.
+            // A change can be refused after it wrote the carrier body: the
+            // state before it returns, with the segment number of its
+            // operation. A refusal that wrote nothing, such as the refusal of
+            // a busy cell, leaves the cell as it is (Refactor 18, step 12).
             Err(error) => {
-                live.cell = Cell::restore(&self.assets, before, 0)?;
+                if live.cell.checkpoint()?.digest != before.digest {
+                    live.cell = Cell::restore(&self.assets, before, sequence)?;
+                }
                 return Err(error);
             }
         };
@@ -429,22 +487,14 @@ impl Host {
     /// leaves its cell unchanged and replies with the reason, so every
     /// transport carries the same exchange.
     pub fn answer(&mut self, input: &[u8]) -> Result<Vec<u8>> {
-        let handled = serde_json::from_slice::<Command>(input)
+        let reply = serde_json::from_slice::<Command>(input)
             .map_err(anyhow::Error::from)
-            .and_then(|command| self.handle(command));
-        Ok(match handled {
-            Ok(reply) => serde_json::to_vec(&reply)?,
-            // A missing model file names its path, so that the browser
-            // worker can mount its pack and send the command again.
-            Err(error) => serde_json::to_vec(&match crate::assets::missing(&error) {
-                Some(path) => serde_json::json!({
-                    "kind": "failed",
-                    "message": error.to_string(),
-                    "missing": path,
-                }),
-                None => serde_json::json!({ "kind": "failed", "message": error.to_string() }),
-            })?,
-        })
+            .and_then(|command| self.handle(command))
+            .unwrap_or_else(|error| Reply::Failed {
+                missing: crate::assets::missing(&error).map(str::to_owned),
+                message: error.to_string(),
+            });
+        Ok(serde_json::to_vec(&reply)?)
     }
 
     fn define(&self, definition: Definition) -> Result<Defined> {
@@ -502,6 +552,46 @@ impl Host {
                     grinder,
                 },
             )?)),
+            Definition::Gantry {
+                cell,
+                mount,
+                mode,
+                fault,
+                tray_count,
+            } => Ok(Defined::Gantry(crate::gantry_cell::Definition::new(
+                &self.assets,
+                "gantry-bake-service".into(),
+                cell,
+                crate::gantry_cell::GantryStation {
+                    mount,
+                    mode,
+                    fault,
+                    tray_count: tray_count.unwrap_or(1),
+                },
+            )?)),
+            Definition::TwoArm { cell, mode } => Ok(Defined::TwoArm(crate::two_arm_cell::define(
+                &self.assets,
+                "two-arm-bake-service".into(),
+                cell,
+                crate::two_arm_cell::TwoArmStation { mode },
+            )?)),
+            Definition::LooseTin {
+                cell,
+                robot,
+                regime,
+                tin_friction,
+                speed_scale,
+            } => Ok(Defined::LooseTin(crate::loose_tin_cell::define(
+                &self.assets,
+                "loose-tin-service".into(),
+                cell,
+                robot,
+                crate::loose_tin_cell::LooseTinStation {
+                    regime,
+                    tin_friction,
+                    speed_scale,
+                },
+            )?)),
         }
     }
 
@@ -523,10 +613,19 @@ impl Host {
                 })
             }
             Command::Espresso { command } => Ok(Reply::Espresso {
-                reply: self.espresso.handle(command)?,
+                reply: self.stations.espresso.handle(&self.assets, command)?,
             }),
             Command::PourOver { command } => Ok(Reply::PourOver {
-                reply: self.pour_over.handle(&self.assets, command)?,
+                reply: self.stations.pour_over.handle(&self.assets, command)?,
+            }),
+            Command::Gantry { command } => Ok(Reply::Gantry {
+                reply: self.stations.gantry.handle(&self.assets, command)?,
+            }),
+            Command::TwoArm { command } => Ok(Reply::TwoArm {
+                reply: self.stations.two_arm.handle(&self.assets, command)?,
+            }),
+            Command::LooseTin { command } => Ok(Reply::LooseTin {
+                reply: self.stations.loose_tin.handle(&self.assets, command)?,
             }),
             Command::Open { cell, opening } => self.open(cell, opening),
             Command::Prepare {

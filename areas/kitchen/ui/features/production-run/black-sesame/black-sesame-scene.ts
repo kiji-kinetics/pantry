@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { SceneHost } from "../scene-host";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import waringWsg60Url from "../../../../../../assets/bakery-mujoco/waring-wsg60/waring-wsg60.glb?url";
 import vitamixQuietOneUrl from "../../../../../../assets/bakery-mujoco/vitamix-quiet-one/vitamix-quiet-one.glb?url";
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
@@ -18,7 +18,6 @@ import {
   inductionCoilGlow,
   inductionHobUrl,
   lerpVec3,
-  playSampleBatch,
   ScalePan,
 } from "../appliance-sample-three";
 import {
@@ -172,10 +171,26 @@ function interpolateSample(
   };
 }
 
-export class BlackSesameScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
+const PLAYBACK: StationPlayback<BlackSesameCobotSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateSample,
+};
+
+type BlackSesameParts = Readonly<{
+  wsg: THREE.Group;
+  hob: THREE.Group;
+  tqo: THREE.Group;
+  scale: THREE.Group;
+  hoshizaki: THREE.Group;
+  severin: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class BlackSesameScene extends StationScene<
+  BlackSesameCobotSample,
+  BlackSesameCameraPreset,
+  BlackSesameParts
+> {
   private readonly robot = new THREE.Group();
   private readonly gripper = new THREE.Group();
   private readonly leftFinger = new THREE.Mesh();
@@ -233,31 +248,27 @@ export class BlackSesameScene {
     THREE.MeshStandardMaterial
   >;
 
-  private displayedFrame: BlackSesameCobotSample | null = null;
-  private batchSamples: readonly BlackSesameCobotSample[] = [];
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-  private readonly loadAbort = new AbortController();
-
   constructor(
     view: HTMLElement,
     private readonly hobModel: BlackSesameHobModel,
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      renderer: { antialias: true, powerPreference: "high-performance" },
-      look: {
-        exposure: 1.12,
-        background: 0x161412,
-        environmentIntensity: null,
-        outputColorSpace: THREE.SRGBColorSpace,
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.04, 18);
+    super(
+      {
+        view,
+        camera,
+        renderer: { antialias: true, powerPreference: "high-performance" },
+        look: {
+          exposure: 1.12,
+          background: 0x161412,
+          environmentIntensity: null,
+          outputColorSpace: THREE.SRGBColorSpace,
+        },
+        attach: "replace",
+        size: { minHeight: 560 },
       },
-      attach: "replace",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.3,
@@ -472,10 +483,9 @@ export class BlackSesameScene {
     this.host.requestFrame();
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(signal: AbortSignal): Promise<BlackSesameParts> {
     const loader = new GLTFLoader();
     const hobUrl = inductionHobUrl(this.hobModel);
-
     const [
       wsgGltf,
       hobGltf,
@@ -491,12 +501,22 @@ export class BlackSesameScene {
       loader.loadAsync(ohausScaleUrl),
       loader.loadAsync(hoshizakiUrl),
       loader.loadAsync(severinSm3587Url),
-      loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+      loadRobotVisual("fairino-fr10", signal),
     ]);
-    if (this.loadAbort.signal.aborted || this.lifecycle === "disposed") return;
+    return {
+      wsg: wsgGltf.scene,
+      hob: hobGltf.scene,
+      tqo: tqoGltf.scene,
+      scale: scaleGltf.scene,
+      hoshizaki: hoshizakiGltf.scene,
+      severin: severinGltf.scene,
+      robot: loadedRobot,
+    };
+  }
 
+  protected attach(parts: BlackSesameParts): void {
     // 1. Waring WSG60 spice grinder at left (X = -0.52, Z = +0.18)
-    const wsgRoot = wsgGltf.scene;
+    const wsgRoot = parts.wsg;
     wsgRoot.position.set(-0.52, 0, 0.18);
     enableShadows(wsgRoot);
     this.wsgCoverNode = wsgRoot.getObjectByName("wsg_cover") ?? null;
@@ -507,13 +527,13 @@ export class BlackSesameScene {
     this.scene.add(wsgRoot);
 
     // 2. Maruzen MIH-02C / Vollrath 59500P induction hob (X = -0.22, Z = +0.18)
-    const hobRoot = hobGltf.scene;
+    const hobRoot = parts.hob;
     hobRoot.position.set(-0.22, 0, 0.18);
     enableShadows(hobRoot);
     this.scene.add(hobRoot);
 
     // 3. Vitamix The Quiet One blender at center (X = +0.08, Z = +0.20)
-    const tqoRoot = tqoGltf.scene;
+    const tqoRoot = parts.tqo;
     tqoRoot.position.set(0.08, 0, 0.2);
     enableShadows(tqoRoot);
     this.tqoDoorNode = tqoRoot.getObjectByName("tqo_enclosure_door") ?? null;
@@ -521,14 +541,14 @@ export class BlackSesameScene {
     this.scene.add(tqoRoot);
 
     // 4. Ohaus Ranger 3000 bench scale (X = +0.36, Z = +0.18)
-    const scaleRoot = scaleGltf.scene;
+    const scaleRoot = parts.scale;
     scaleRoot.position.set(0.36, 0, 0.18);
     enableShadows(scaleRoot);
     this.scalePan.bind(scaleRoot);
     this.scene.add(scaleRoot);
 
     // 5. Hoshizaki RT-120SNJ refrigerated worktop mounted under the bench (Y = -0.82, X = +0.05, Z = +0.12)
-    const hoshizakiRoot = hoshizakiGltf.scene;
+    const hoshizakiRoot = parts.hoshizaki;
     hoshizakiRoot.position.set(0.05, -0.82, 0.12);
     enableShadows(hoshizakiRoot);
     this.hoshizakiRightDoorNode =
@@ -536,7 +556,7 @@ export class BlackSesameScene {
     this.scene.add(hoshizakiRoot);
 
     // 6. Severin SM 3587 Spuma 700 Plus milk mixer at right (X = +0.58, Z = +0.18)
-    const severinRoot = severinGltf.scene;
+    const severinRoot = parts.severin;
     severinRoot.position.set(0.58, 0, 0.18);
     enableShadows(severinRoot);
     const jugNode = severinRoot.getObjectByName("sm3587_jug");
@@ -549,37 +569,18 @@ export class BlackSesameScene {
     this.scene.add(severinRoot);
 
     // 7. FAIRINO FR10 Cobot
-    this.pivots = mountFr10Visual(this.robot, loadedRobot);
-    this.lifecycle = "ready";
-
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, performance.now());
-    }
-    this.host.requestFrame();
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: BlackSesameCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: BlackSesameCobotSample): void {
-    this.batchSamples = [sample];
-    this.transitionStartedAt = performance.now();
-    this.applySample(sample, this.transitionStartedAt);
-    this.host.requestFrame();
+  protected animate(now: number, playing: boolean): void {
+    if (!playing && this.shown !== null) this.show(this.shown, now);
   }
 
-  setSamples(samples: readonly BlackSesameCobotSample[]): void {
-    if (samples.length === 0) return;
-    const first = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [first, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: BlackSesameCobotSample, now: number): void {
-    this.displayedFrame = sample;
-
+  protected show(sample: BlackSesameCobotSample, now: number): void {
     // 1. Waring WSG60 spice grinder cover & blade
     if (this.wsgCoverNode) {
       this.wsgCoverNode.position.y = sample.grinder.coverSeated
@@ -688,29 +689,5 @@ export class BlackSesameScene {
       this.rightFinger,
       sample.cobot.fingerOpeningM,
     );
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      this.batchSamples = playSampleBatch(
-        this.batchSamples,
-        this.transitionStartedAt,
-        now,
-        INTERPOLATION_MS,
-        interpolateSample,
-        (sample) => this.applySample(sample, now),
-      );
-    } else if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, now);
-    }
-
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.host.dispose();
   }
 }

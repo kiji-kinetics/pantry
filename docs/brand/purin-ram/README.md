@@ -11,6 +11,44 @@ caramel custard pudding. The owner chose these three images on 24 November 2026.
 | `ram-paths.json`                  | The traced parts of the logo pose, in the 1024 box of the image                                         |
 | `ram-hug.json`, `ram-eat.json`    | The traced parts of the two croissant poses                                                             |
 
+Gemini made four more croissant poses on 24 November 2026, from the owner's
+picture of a black ram with dark horns. They are references, not traced:
+
+| File                                     | What it is                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------- |
+| `reference/black-ram-croissant-gift.jpg` | The ram holds a croissant low, in front of its tummy             |
+| `reference/black-ram-croissant-hug.jpg`  | The ram hugs a big croissant                                     |
+| `reference/black-ram-croissant-bite.jpg` | The ram takes a bite, with crumbs on its muzzle                  |
+| `reference/black-ram-croissant-up.jpg`   | The ram holds the croissant up to its mouth; it hides the muzzle |
+
+`reference/croissant-colours/` holds each of these poses in every palette that
+the script knows. The script makes it again, so it is not in git. The owner kept five palettes on 24 November 2026. They are in
+`variants/`: one folder for each palette with one image for each pose,
+`variants/sheet.jpg` (one row for each palette, one column for each pose) and
+`variants/palettes.json` (the horn and fur colours).
+
+| Palette                    | Horn                         | Fur                                       | Kept |
+| -------------------------- | ---------------------------- | ----------------------------------------- | ---- |
+| `original`                 | Dark grey (the Gemini image) | Lighter grey                              | Yes  |
+| `brown-horns-beige-fur`    | `#AE8461`, light brown       | `#E6D3B3`, beige, lighter than horn       | Yes  |
+| `espresso-horns-latte-fur` | `#7D5C47`, light espresso    | `#B39478`, latte                          | Yes  |
+| `charcoal-horns-oat-fur`   | `#8C8986`, light grey        | `#D6CEC2`, oatmeal                        | Yes  |
+| `bone-horns-mocha-fur`     | `#E2D5BC`, light bone        | `#9C7A5E`, mocha (the traced ram drawing) | Yes  |
+| `bone-horns-coffee-fur`    | `#E2D5BC`, light bone        | `#A47B5C`, light coffee brown             | No   |
+| `grey-horns-slate-fur`     | `#C2C6CC`, light grey        | `#5D6876`, slate grey                     | No   |
+
+Gemini drew each closed eye as two overlapping strokes, which read as two
+lines. The script first redraws each eye as one line with round ends, as in
+the owner's drawing. Then it changes only the horn and fur fills. The other
+lines, the white muzzle, the croissant and the background stay as Gemini drew
+them. The third path is optional and writes `variants/`:
+
+```bash
+python3 scripts/brand/recolour-purin-ram.py \
+  docs/brand/purin-ram/reference docs/brand/purin-ram/reference/croissant-colours \
+  docs/brand/purin-ram/variants
+```
+
 The owner prefers the croissant for a pose where the ram lifts its food. A
 pudding stays on the floor.
 

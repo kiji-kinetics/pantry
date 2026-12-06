@@ -97,6 +97,8 @@ export type CounterStockWrite = Readonly<{
   key: string;
   reason: string;
   changedBy: string;
+  /** The stock movement's reason: a correction, or waste at close (Plan 106). */
+  movement?: "correction" | "waste";
 }>;
 
 export type BakeRunAction =
@@ -301,6 +303,7 @@ async function checkCounterStock(
     db,
     organisationId,
     changes.map((change) => change.inventoryItemId),
+    now,
   );
   const opened: BakeProposal[] = [];
   for (const level of levels.filter(isRobotLevel)) {
@@ -411,6 +414,7 @@ async function proposeBake(
     db,
     organisationId,
     command.inventoryItemId,
+    now,
   );
   if (level === null)
     return refuse(

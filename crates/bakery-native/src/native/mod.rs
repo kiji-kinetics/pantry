@@ -9,14 +9,22 @@ use crate::artifact::{ContactPair, ContactShape};
 use crate::mj::{Data, Model, Object};
 
 mod appliance;
+mod gantry;
+mod loose_tin;
 mod station;
-mod transfer;
+pub(crate) mod transfer;
+mod two_arm;
 
 pub use appliance::{ApplianceEngine, ApplianceModelState, FlexMeshSample};
+pub use gantry::{GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS, RACK_SLOT_NUMBERS};
+pub use loose_tin::{
+    LooseTinControl, LooseTinEngine, LooseTinMeasurement, LooseTinStepStats, TIN_COUNT, TinRegime,
+};
 pub use station::{
     BodyLoad, StationBody, StationContact, StationEngine, StationModelState, StationSite,
 };
 pub use transfer::{Contact, Engine, OPEN_JAW_M, PARKED_TRAY};
+pub use two_arm::{TwoArmAudit, TwoArmControl, TwoArmEngine, TwoArmMeasurement};
 
 pub type Point = Vector3<f64>;
 
@@ -39,6 +47,114 @@ fn pose(data: &Data, body: usize) -> [f64; 7] {
     pose[..3].copy_from_slice(&data.xpos()[body * 3..body * 3 + 3]);
     pose[3..].copy_from_slice(&data.xquat()[body * 4..body * 4 + 4]);
     pose
+}
+
+/// Shared compiled MuJoCo world storage for single- and multi-arm station engines.
+pub struct WorldCore {
+    pub model: Model,
+    pub live: Data,
+    pub ik: Data,
+    pub names: GeomNames,
+    pub stages: crate::mj::Stages,
+}
+
+/// Engines backed by a `WorldCore` for generic checkpoint state export and restore.
+pub trait HasWorldCore {
+    fn world_core(&self) -> &WorldCore;
+    fn world_core_mut(&mut self) -> &mut WorldCore;
+}
+
+impl WorldCore {
+    pub fn from_model(model: Model) -> Result<Self> {
+        let names = GeomNames::read(&model);
+        let (live, ik) = (model.make_data()?, model.make_data()?);
+        Ok(Self {
+            model,
+            live,
+            ik,
+            names,
+            stages: crate::mj::Stages::default(),
+        })
+    }
+
+    pub fn timestep(&self) -> f64 {
+        self.model.timestep()
+    }
+
+    pub fn state(&self) -> Vec<f64> {
+        self.model.state(&self.live)
+    }
+
+    pub fn restore(&mut self, state: &[f64], label: &str) -> Result<()> {
+        self.stages.clear();
+        restore_state(&self.model, &mut self.live, state, label, |_| Ok(()))
+    }
+
+    pub fn fk_site(&mut self, arm: &crate::servo::Arm, site: usize, q: [f64; 6]) -> [f64; 3] {
+        arm.set_joints(&mut self.ik, &q);
+        self.model.kinematics(&mut self.ik);
+        let p = point(self.ik.site_xpos(), site);
+        [p.x, p.y, p.z]
+    }
+
+    pub fn contact_pairs(&self) -> Result<Vec<ContactPair>> {
+        self.names.pairs(&self.model, &self.live)
+    }
+}
+
+/// Carried tray payload in world coordinates, shared by spanner workcells.
+pub(crate) fn carried_tray_payload(
+    data: &Data,
+    grasp_site: usize,
+    tool_body: usize,
+    offset: [f64; 3],
+    mass: f64,
+) -> crate::servo::Payload {
+    let site = &data.site_xpos()[grasp_site * 3..grasp_site * 3 + 3];
+    let rot = &data.site_xmat()[grasp_site * 9..grasp_site * 9 + 9];
+    crate::servo::Payload {
+        body: tool_body,
+        point: [
+            site[0] + rot[0] * offset[0] + rot[1] * offset[1] + rot[2] * offset[2],
+            site[1] + rot[3] * offset[0] + rot[4] * offset[1] + rot[5] * offset[2],
+            site[2] + rot[6] * offset[0] + rot[7] * offset[1] + rot[8] * offset[2],
+        ],
+        mass,
+    }
+}
+
+/// Solves world-orientation 6-DOF IK for one site on a shared IK data buffer.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn solve_world_ik(
+    model: &Model,
+    ik: &mut Data,
+    arm: &crate::servo::Arm,
+    site: usize,
+    target: [f64; 3],
+    seed: [f64; 6],
+    limits: &crate::ik::Limits,
+    label: &str,
+) -> Result<[f64; 6]> {
+    let mut iters = 0u64;
+    crate::ik::solve(
+        model,
+        ik,
+        arm,
+        site,
+        Vector3::new(target[0], target[1], target[2]),
+        crate::ik::Orientation::World,
+        seed,
+        limits,
+        &mut iters,
+    )
+    .ok_or_else(|| {
+        anyhow::anyhow!(
+            "{label} IK failed for target [{:.4}, {:.4}, {:.4}]",
+            target[0],
+            target[1],
+            target[2]
+        )
+    })
 }
 
 /// Writes an integration state, refreshes the derived fields, then writes
@@ -69,7 +185,7 @@ fn restore_state(
 /// The name of every geometry and its contact shape, read once from the
 /// compiled model. Names never change after compilation, so a contact scan
 /// borrows them and allocates no name.
-struct GeomNames {
+pub struct GeomNames {
     geometry: Vec<String>,
     shapes: Vec<Result<ContactShape, &'static str>>,
 }

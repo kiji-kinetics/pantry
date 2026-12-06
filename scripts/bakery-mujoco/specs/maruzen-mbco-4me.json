@@ -1,0 +1,159 @@
+{
+  "schemaVersion": 1,
+  "name": "maruzen-mbco-4me",
+  "title": "maruzen-mbco-4me \u2014 Baker Chef M-series compact convection oven",
+  "inertiaMode": "density-from-geometry",
+  "option": {"integrator": "implicitfast"},
+  "size": {"nuserdata": "8"},
+  "defaults": {"condim": "4", "friction": "0.6 0.015 0.003", "solref": "0.004", "solimp": "0.95 0.99"},
+  "world_geoms": [
+    {"name": "floor", "size": [1.6, 1.6, 0.05], "type": "plane", "rgba": [0.28, 0.3, 0.33, 1.0]}
+  ],
+  "bodies": [
+    {
+      "name": "mbco4_oven",
+      "target_mass_kg": 63.6,
+      "geoms": [
+        {"name": "mbco4_foot_fl_col", "size": [0.021, 0.025], "pos": [-0.295, -0.25, 0.025], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_foot_fr_col", "size": [0.021, 0.025], "pos": [0.295, -0.25, 0.025], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_foot_rl_col", "size": [0.021, 0.025], "pos": [-0.295, 0.29, 0.025], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_foot_rr_col", "size": [0.021, 0.025], "pos": [0.295, 0.29, 0.025], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_exhaust_collar_col", "size": [0.0305, 0.0025], "pos": [0.275, 0.305, 0.5825], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_exhaust_flue_col", "size": [0.0235, 0.0565], "pos": [0.275, 0.298, 0.6405], "quat": [0.997888, 0.0649542, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_rear_water_inlet_col", "size": [0.014, 0.013], "pos": [0.215, 0.363, 0.115], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_rear_drain_stub_col", "size": [0.0135, 0.014], "pos": [-0.055, 0.364, 0.095], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_rear_power_gland_col", "size": [0.0115, 0.011], "pos": [0.215, 0.361, 0.15], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_left_wall_col", "size": [0.0175, 0.334, 0.265], "pos": [-0.3325, 0.016, 0.315], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_right_cabinet_col", "size": [0.1075, 0.334, 0.265], "pos": [0.2425, 0.016, 0.315], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_chamber_floor_col", "size": [0.226, 0.334, 0.045], "pos": [-0.09, 0.016, 0.095], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_chamber_roof_col", "size": [0.226, 0.334, 0.045], "pos": [-0.09, 0.016, 0.535], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_rear_plenum_col", "size": [0.226, 0.13, 0.176], "pos": [-0.09, 0.22, 0.315], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_top_front_cap_col", "size": [0.35, 0.017, 0.0035], "pos": [0.0, -0.333, 0.5765], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_front_fascia_col", "size": [0.0675, 0.01525, 0.254], "pos": [0.2795, -0.33325, 0.319], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_strike_jamb_col", "size": [0.037, 0.01, 0.254], "pos": [0.175, -0.327, 0.319], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_front_drip_gutter_col", "size": [0.275, 0.0169, 0.00725], "pos": [-0.073, -0.3329, 0.05725], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_front_right_plinth_col", "size": [0.073, 0.014, 0.0075], "pos": [0.275, -0.33, 0.0575], "type": "box", "group": "3", "rgba": [0.2, 0.75, 0.35, 0.45]},
+        {"name": "mbco4_baffle_stop_col", "size": [0.21, 0.002, 0.168], "pos": [-0.09, 0.0265, 0.315], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_1_left_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [-0.289, -0.14, 0.183], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_1_right_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [0.109, -0.14, 0.183], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_1_left_guide_col", "size": [0.003, 0.151, 0.011], "pos": [-0.3005, -0.14, 0.196], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_1_right_guide_col", "size": [0.003, 0.151, 0.011], "pos": [0.1205, -0.14, 0.196], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_2_left_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [-0.289, -0.14, 0.263], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_2_right_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [0.109, -0.14, 0.263], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_2_left_guide_col", "size": [0.003, 0.151, 0.011], "pos": [-0.3005, -0.14, 0.276], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_2_right_guide_col", "size": [0.003, 0.151, 0.011], "pos": [0.1205, -0.14, 0.276], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_3_left_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [-0.289, -0.14, 0.343], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_3_right_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [0.109, -0.14, 0.343], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_3_left_guide_col", "size": [0.003, 0.151, 0.011], "pos": [-0.3005, -0.14, 0.356], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_3_right_guide_col", "size": [0.003, 0.151, 0.011], "pos": [0.1205, -0.14, 0.356], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_4_left_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [-0.289, -0.14, 0.423], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_4_right_ledge_col", "size": [0.013, 0.153, 0.002], "pos": [0.109, -0.14, 0.423], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_4_left_guide_col", "size": [0.003, 0.151, 0.011], "pos": [-0.3005, -0.14, 0.436], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]},
+        {"name": "mbco4_rail_4_right_guide_col", "size": [0.003, 0.151, 0.011], "pos": [0.1205, -0.14, 0.436], "type": "box", "group": "3", "rgba": [0.25, 0.55, 0.9, 0.45]}
+      ],
+      "sites": [
+        {"name": "mbco4_rail1_site", "size": [0.008], "pos": [-0.09, -0.14, 0.185], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mbco4_rail2_site", "size": [0.008], "pos": [-0.09, -0.14, 0.265], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mbco4_rail3_site", "size": [0.008], "pos": [-0.09, -0.14, 0.345], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mbco4_rail4_site", "size": [0.008], "pos": [-0.09, -0.14, 0.425], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mbco4_rail2_touch_site", "size": [0.205, 0.152, 0.0035], "pos": [-0.09, -0.14, 0.265], "type": "box", "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]},
+        {"name": "mbco4_chamber_center", "size": [0.01], "pos": [-0.09, -0.14, 0.315], "group": "4", "rgba": [0.15, 0.8, 0.85, 0.35]}
+      ],
+      "children": [
+        {
+          "name": "mbco4_door",
+          "pos": [-0.34, -0.338, 0.316],
+          "target_mass_kg": 5.45,
+          "joints": [
+            {"name": "mbco4_door_hinge", "solreflimit": "0.005", "range": [0.0, 1.92], "armature": "0.025", "damping": "2.2", "axis": [0.0, 0.0, -1.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "mbco4_door_col", "size": [0.27, 0.014, 0.244], "pos": [0.268, 0.0025, 0.0], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ],
+          "children": [
+            {
+              "name": "mbco4_handle",
+              "pos": [0.486, -0.012, -0.00999999],
+              "target_mass_kg": 0.32,
+              "joints": [
+                {"name": "mbco4_handle_latch", "solreflimit": "0.005", "stiffness": "1.2", "range": [-0.52, 0.52], "armature": "0.001", "damping": "0.18", "axis": [0.0, 1.0, 0.0], "limited": "true"}
+              ],
+              "geoms": [
+                {"name": "mbco4_handle_col", "size": [0.015, 0.013, 0.07], "pos": [0.0, -0.029, -0.062], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+              ]
+            }
+          ]
+        },
+        {
+          "name": "mbco4_fan",
+          "pos": [-0.09, 0.05, 0.315],
+          "target_mass_kg": 0.45,
+          "joints": [
+            {"name": "mbco4_fan_spin", "armature": "0.002", "damping": "0.012", "axis": [0.0, 1.0, 0.0], "limited": "false"}
+          ],
+          "geoms": [
+            {"name": "mbco4_fan_col", "size": [0.102, 0.015], "pos": [0.0, 0.001, 0.0], "quat": [0.707107, 0.707107, 0.0, 0.0], "type": "cylinder", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        },
+        {
+          "name": "mbco4_damper",
+          "pos": [-0.075, 0.275, 0.567],
+          "target_mass_kg": 0.18,
+          "joints": [
+            {"name": "mbco4_damper_hinge", "solreflimit": "0.005", "solreffriction": "0.004", "range": [0.0, 0.785], "armature": "0.001", "damping": "0.25", "frictionloss": "0.06", "axis": [1.0, 0.0, 0.0], "limited": "true"}
+          ],
+          "geoms": [
+            {"name": "mbco4_damper_col", "size": [0.036, 0.027, 0.0035], "pos": [0.0, 0.022, 0.0055], "type": "box", "group": "3", "rgba": [0.95, 0.55, 0.15, 0.5]}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mbco4_tray",
+      "pos": [-0.09, -0.14, 0.265],
+      "target_mass_kg": 0.85,
+      "freejoint": "mbco4_tray_free",
+      "geoms": [
+        {"name": "mbco4_tray_deck_col", "size": [0.2, 0.15, 0.0015], "pos": [0.0, 0.0, 0.0015], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "mbco4_tray_front_rim_col", "size": [0.2, 0.002, 0.0085], "pos": [0.0, -0.148, 0.0115], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "mbco4_tray_rear_rim_col", "size": [0.2, 0.002, 0.0085], "pos": [0.0, 0.148, 0.0115], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "mbco4_tray_left_rim_col", "size": [0.002, 0.146, 0.0085], "pos": [-0.198, 0.0, 0.0115], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]},
+        {"name": "mbco4_tray_right_rim_col", "size": [0.002, 0.146, 0.0085], "pos": [0.198, 0.0, 0.0115], "type": "box", "group": "3", "rgba": [0.9, 0.8, 0.15, 0.5]}
+      ],
+      "sites": [
+        {"name": "vessel_socket", "size": [0.006], "pos": [0.0, -0.145, 0.016], "group": "4", "rgba": [0.95, 0.25, 0.25, 0.4]}
+      ],
+      "children": [
+        {
+          "name": "ingredient_payload",
+          "target_mass_kg": 1e-09,
+          "geoms": [
+            {"name": "ingredient_surface", "size": [0.18, 0.13, 0.002], "pos": [0.0, 0.0, 0.005], "type": "box", "contype": "0", "conaffinity": "0", "group": "2", "rgba": [0.86, 0.64, 0.34, 0.0], "mass": "0"}
+          ]
+        }
+      ]
+    }
+  ],
+  "excludes": [
+    ["exclude_oven_door", "mbco4_oven", "mbco4_door"],
+    ["exclude_door_handle", "mbco4_door", "mbco4_handle"],
+    ["exclude_oven_handle", "mbco4_oven", "mbco4_handle"],
+    ["exclude_oven_fan", "mbco4_oven", "mbco4_fan"],
+    ["exclude_oven_damper", "mbco4_oven", "mbco4_damper"]
+  ],
+  "actuators": [
+    {"kind": "general", "name": "mbco4_door_actuator", "joint": "mbco4_door_hinge", "ctrlrange": "0 1.92", "forcerange": "-85 85", "biastype": "affine", "gainprm": "180", "biasprm": "0 -180 -14"},
+    {"kind": "general", "name": "mbco4_handle_actuator", "joint": "mbco4_handle_latch", "ctrlrange": "-0.52 0.52", "forcerange": "-12 12", "biastype": "affine", "gainprm": "25", "biasprm": "0 -25 -1.8"},
+    {"kind": "general", "name": "mbco4_fan_actuator", "joint": "mbco4_fan_spin", "ctrlrange": "-190 190", "forcerange": "-18 18", "biastype": "affine", "gainprm": "0.45", "biasprm": "0 0 -0.45"},
+    {"kind": "general", "name": "mbco4_damper_actuator", "joint": "mbco4_damper_hinge", "ctrlrange": "0 0.785", "forcerange": "-10 10", "biastype": "affine", "gainprm": "22", "biasprm": "0 -22 -2"}
+  ],
+  "sensors": [
+    {"kind": "jointpos", "joint": "mbco4_door_hinge", "name": "mbco4_door_pos"},
+    {"kind": "jointpos", "joint": "mbco4_handle_latch", "name": "mbco4_handle_pos"},
+    {"kind": "jointpos", "joint": "mbco4_fan_spin", "name": "mbco4_fan_pos"},
+    {"kind": "jointvel", "joint": "mbco4_fan_spin", "name": "mbco4_fan_vel"},
+    {"kind": "jointpos", "joint": "mbco4_damper_hinge", "name": "mbco4_damper_pos"},
+    {"kind": "touch", "site": "mbco4_rail2_touch_site", "name": "mbco4_rail2_touch"},
+    {"kind": "framepos", "objtype": "site", "objname": "vessel_socket", "reftype": "site", "refname": "mbco4_rail2_site", "name": "mbco4_tray_sense"}
+  ]
+}

@@ -18,11 +18,8 @@ import {
   menuScreenSocketToken,
   parseMenuScreenToken,
 } from "../../actors/menu-screens";
-import {
-  CAFE_MENU_ID,
-  CAFE_STOREFRONT_ID,
-  orderPageUrl,
-} from "./commerce-menu-publication";
+import { CAFE_MENU_ID, CAFE_STOREFRONT_ID } from "./commerce-menu-publication";
+import { orderPageUrl } from "@kiji-kinetics/area-cafe-contract/server/shop-facts";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";

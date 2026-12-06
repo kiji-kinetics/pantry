@@ -1,8 +1,6 @@
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
-import { parsePersistentCell } from "@kiji-kinetics/bakery-model/bakery-physics";
 import * as d from "../../document-values.ts";
 import { authoredId, type Sha256Hex } from "../../identity.ts";
-import { normalizeQuantity, type MaterialQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import {
   DISPATCH_POLICY,
@@ -12,15 +10,29 @@ import {
   type CompiledScenario,
   type MaterialInput,
   type MaterialOutput,
-  type LotHolder,
   type TaskDefinition,
 } from "../../scenario.ts";
+import { timeFromSeconds, ZERO_DURATION } from "../../time.ts";
 import {
-  durationFromSeconds,
-  modelTimestep,
-  timeFromSeconds,
-  ZERO_DURATION,
-} from "../../time.ts";
+  acquire,
+  attendedExecutor,
+  buildTask,
+  carrierHolder as vessel,
+  claim as resourceClaim,
+  count,
+  declaredExecutor,
+  exitOutput as exit,
+  input,
+  lotOutput as lot,
+  mass,
+  move,
+  pool,
+  readColdCell,
+  release,
+  seconds,
+  storageHolder as storage,
+  taskKey,
+} from "./scenario-builder.ts";
 
 type ColdRackCell = CompiledScenario["cells"][number];
 
@@ -78,15 +90,6 @@ type BlackSesameProblem = Readonly<{
 const BOTTLES = ["bottle-a", "bottle-b"] as const;
 const BOTTLE_MG = 380_000;
 
-function mass(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 3, unit: "gram" }));
-}
-function count(amount: number): MaterialQuantity {
-  return d.value(normalizeQuantity({ amount, scale: 0, unit: "each" }));
-}
-function seconds(value: number) {
-  return d.value(durationFromSeconds(value));
-}
 function arrival(raw: unknown): number {
   const value = d.natural(raw);
   d.requireValue(value < 21_600);
@@ -175,74 +178,6 @@ function read(raw: unknown): Recipe {
   };
 }
 
-function pool(product: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "pool", product: authoredId("product", product), quantity };
-}
-function input(lot: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "lot", lot: authoredId("lot-key", lot), quantity };
-}
-function lot(
-  key: string,
-  product: string,
-  quantity: MaterialQuantity,
-  holder: LotHolder,
-  disposition: "held" | "released",
-): MaterialOutput {
-  return {
-    kind: "lot",
-    lot: authoredId("lot-key", key),
-    product: authoredId("product", product),
-    quantity,
-    holder,
-    disposition,
-    report: null,
-  };
-}
-function vessel(role: string) {
-  return {
-    kind: "carrier" as const,
-    carrier: authoredId("carrier-role", role),
-  };
-}
-function storage(id: string) {
-  return { kind: "storage" as const, storage: authoredId("storage", id) };
-}
-function exit(product: string, quantity: MaterialQuantity): MaterialOutput {
-  return {
-    kind: "exit",
-    product: authoredId("product", product),
-    quantity,
-    destination: authoredId("destination", product),
-  };
-}
-function move(
-  role: string,
-  from: string,
-  to: string,
-  duration: number,
-): CarrierStep {
-  return {
-    kind: "move",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-    to: authoredId("storage", to),
-    timing: {
-      kind: "declared",
-      pickupAfter: ZERO_DURATION,
-      placementAfter: seconds(duration),
-    },
-  };
-}
-function acquire(role: string, from: string): CarrierStep {
-  return {
-    kind: "acquire",
-    role: authoredId("carrier-role", role),
-    from: authoredId("storage", from),
-  };
-}
-function release(role: string): CarrierStep {
-  return { kind: "release", role: authoredId("carrier-role", role) };
-}
 function task(
   key: string,
   previous: readonly string[],
@@ -254,60 +189,19 @@ function task(
   carriers: readonly CarrierStep[],
   releases: readonly string[] = [],
 ): TaskDefinition {
-  return {
-    key: authoredId("task-key", key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous.map(taskKey),
+  return buildTask({
+    key,
+    previous,
     executor:
       work === "declared"
-        ? { kind: "declared", duration: seconds(duration), evidence: "assumed" }
-        : {
-            kind: "attended",
-            duration: seconds(duration),
-            evidence: "assumed",
-            workers: [authoredId("resource", "baker")],
-            start: authoredId("location", "sesame-station"),
-            finish: authoredId("location", "sesame-station"),
-          },
-    claims: resources.map(resourceClaim),
+        ? declaredExecutor(seconds(duration))
+        : attendedExecutor(seconds(duration), "baker", "sesame-station"),
+    resources,
     inputs,
     outputs,
     carriers,
-    releases: releases.map(lotKey),
-  };
-}
-function taskKey(key: string) {
-  return authoredId("task-key", key);
-}
-function lotKey(key: string) {
-  return authoredId("lot-key", key);
-}
-function resourceClaim(id: string) {
-  return {
-    resource: authoredId("resource", id),
-    units: 1,
-    configuration: null,
-  };
-}
-function readColdCell(rawCell: unknown): ColdRackCell {
-  const definition = parsePersistentCell(rawCell);
-  d.requireValue(
-    definition !== null &&
-      definition.fixture === "persistent-rack/1" &&
-      definition.ingredients.massKg === 1 &&
-      definition.ingredients.forwardMm === 0 &&
-      definition.ingredients.lateralMm === 0 &&
-      definition.clampForceN === 100,
-  );
-  return {
-    id: authoredId("cell", definition.cellId),
-    modelHash: d.digest(definition.modelHash),
-    controllerSourceHash: d.digest(definition.execution.controllerSourceHash),
-    timestepMicroseconds: d.value(modelTimestep(definition.timestep)),
-    carrierSlots: 1,
-    holdModel: authoredId("hold-model", "cold-cell-rest.1"),
-  };
+    releases,
+  });
 }
 
 function batchTasks(

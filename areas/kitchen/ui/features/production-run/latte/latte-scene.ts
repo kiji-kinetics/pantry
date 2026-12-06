@@ -3,11 +3,10 @@ import {
   LINEA_GLB_SHA256,
   EAGLE_GLB_SHA256,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
-import { loadVisual } from "../../workflow-simulator/spatial/physics-asset-loader";
-import { disposePhysicsObject } from "../../workflow-simulator/spatial/physics-model";
-import { loadRobotVisual } from "../../workflow-simulator/spatial/physics-robot-visual";
+import { loadVisual } from "../../scene/asset-loader";
+import { loadRobotVisual } from "../../scene/robot-visual";
 import { preloadEspressoVisual } from "../linea/espresso-scene";
-import { SceneHost } from "../scene-host";
+import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import modelUrl from "../../../../../../assets/bakery-mujoco/la-marzocco-linea-classic-s-2g/la-marzocco-linea-classic-s-2g.glb?url";
 import eagleUrl from "../../../../../../assets/bakery-mujoco/victoria-arduino-eagle-one-2g/victoria-arduino-eagle-one-2g.glb?url";
 import type { LatteSample } from "@kiji-kinetics/production-simulation/recipes/latte/model";
@@ -15,7 +14,6 @@ import { fr10PlanarIk } from "@kiji-kinetics/production-simulation/kinematics/fr
 import {
   baristaCounter,
   enableSceneShadows as enableShadows,
-  playSampleBatch,
   studioFloor,
   studioLights,
 } from "../appliance-sample-three";
@@ -269,10 +267,22 @@ function interpolateLatteSample(
  * La Marzocco Linea Classic S / Eagle One + FAIRINO FR10 Cobot + 600 mL stainless
  * milk pitcher + 240 mL porcelain latte bowl + dynamic Rosetta latte art.
  */
-export class LatteScene {
-  private readonly host: SceneHost;
-  private readonly scene: THREE.Scene;
-  private readonly camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+
+const PLAYBACK: StationPlayback<LatteSample> = {
+  durationMs: INTERPOLATION_MS,
+  interpolate: interpolateLatteSample,
+};
+
+type LatteParts = Readonly<{
+  machine: THREE.Group;
+  robot: THREE.Group;
+}>;
+
+export class LatteScene extends StationScene<
+  LatteSample,
+  LatteCameraPreset,
+  LatteParts
+> {
   private readonly model = new THREE.Group();
   private readonly zUpRoot = new THREE.Group();
   private readonly robot = new THREE.Group();
@@ -334,29 +344,25 @@ export class LatteScene {
     THREE.MeshPhysicalMaterial
   >;
 
-  private readonly loadAbort = new AbortController();
-  private batchSamples: readonly LatteSample[] = [];
-  private displayedFrame: LatteSample | null = null;
-  private transitionStartedAt = 0;
-  private lifecycle: "loading" | "ready" | "disposed" = "loading";
-
   constructor(
     view: HTMLElement,
     private readonly appliance: "linea" | "eagle-one",
   ) {
-    this.host = new SceneHost({
-      view,
-      camera: this.camera,
-      look: {
-        exposure: 0.92,
-        background: 0xded9d0,
-        environmentIntensity: 0.48,
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+    super(
+      {
+        view,
+        camera,
+        look: {
+          exposure: 0.92,
+          background: 0xded9d0,
+          environmentIntensity: 0.48,
+        },
+        pointer: "pan",
+        size: { minHeight: 560 },
       },
-      pointer: "pan",
-      size: { minHeight: 560 },
-      step: this.step.bind(this),
-    });
-    this.scene = this.host.scene;
+      PLAYBACK,
+    );
 
     this.host.startAt(CAMERA_PRESETS.station, {
       minDistance: 0.24,
@@ -385,7 +391,7 @@ export class LatteScene {
     this.artCanvas.height = 512;
     const ctx = this.artCanvas.getContext("2d");
     if (ctx) drawLatteArtCanvas(ctx, 0);
-    this.artTexture = new THREE.CanvasTexture(this.artCanvas);
+    this.artTexture = this.texture(new THREE.CanvasTexture(this.artCanvas));
     this.artTexture.colorSpace = THREE.SRGBColorSpace;
 
     this.buildBaristaStation();
@@ -895,24 +901,24 @@ export class LatteScene {
     return { milkBody, milkTop };
   }
 
-  async load(): Promise<void> {
+  protected async loadParts(signal: AbortSignal): Promise<LatteParts> {
     preloadEspressoVisual(this.appliance);
     const reference =
       this.appliance === "linea"
         ? { url: modelUrl, sha256: LINEA_GLB_SHA256 }
         : { url: eagleUrl, sha256: EAGLE_GLB_SHA256 };
-
     const [loadedMachine, loadedRobot] = await Promise.all([
-      loadVisual(reference.url, reference.sha256, this.loadAbort.signal),
-      loadRobotVisual("fairino-fr10", this.loadAbort.signal),
+      loadVisual(reference.url, reference.sha256, signal),
+      loadRobotVisual("fairino-fr10", signal),
     ]);
-    if (this.lifecycle === "disposed") {
-      loadedMachine.traverse(disposePhysicsObject);
-      loadedRobot.traverse(disposePhysicsObject);
-      return;
-    }
+    return {
+      machine: loadedMachine,
+      robot: loadedRobot,
+    };
+  }
 
-    loadedMachine.traverse((node) => {
+  protected attach(parts: LatteParts): void {
+    parts.machine.traverse((node) => {
       if (
         node.name.endsWith("_cup") ||
         node.name.startsWith("Inactive_shot_timer") ||
@@ -921,39 +927,21 @@ export class LatteScene {
         node.visible = false;
       }
     });
-    enableShadows(loadedMachine);
-    this.model.add(loadedMachine);
+    enableShadows(parts.machine);
+    this.model.add(parts.machine);
 
-    this.pivots = mountFr10Visual(this.robot, loadedRobot);
-    this.lifecycle = "ready";
-
-    if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, performance.now());
-    }
-    this.host.requestFrame();
+    this.pivots = mountFr10Visual(this.robot, parts.robot);
   }
 
   setCameraPreset(preset: LatteCameraPreset): void {
     this.host.moveCameraTo(CAMERA_PRESETS[preset]);
   }
 
-  setFrame(sample: LatteSample): void {
-    this.batchSamples = [sample];
-    this.transitionStartedAt = performance.now();
-    this.applySample(sample, this.transitionStartedAt);
-    this.host.requestFrame();
+  protected animate(now: number, playing: boolean): void {
+    if (!playing && this.shown !== null) this.show(this.shown, now);
   }
 
-  setSamples(samples: readonly LatteSample[]): void {
-    if (samples.length === 0) return;
-    const first = this.displayedFrame ?? samples[0]!;
-    this.batchSamples = [first, ...samples];
-    this.transitionStartedAt = performance.now();
-    this.host.requestFrame();
-  }
-
-  private applySample(sample: LatteSample, now: number): void {
-    this.displayedFrame = sample;
+  protected show(sample: LatteSample, now: number): void {
     const prefix = this.appliance === "linea" ? "lcs" : "eo";
 
     // 1. Actuate steam wand & steam knob on the Espresso machine `.glb`
@@ -1107,29 +1095,5 @@ export class LatteScene {
       this.rightFinger,
       sample.cobot.fingerOpeningM,
     );
-  }
-
-  /** Plays a batch of samples between two ticks; true while it plays. */
-  private step(now: number): boolean {
-    if (this.batchSamples.length > 1) {
-      this.batchSamples = playSampleBatch(
-        this.batchSamples,
-        this.transitionStartedAt,
-        now,
-        INTERPOLATION_MS,
-        interpolateLatteSample,
-        (sample) => this.applySample(sample, now),
-      );
-    } else if (this.displayedFrame !== null) {
-      this.applySample(this.displayedFrame, now);
-    }
-    return this.batchSamples.length > 1;
-  }
-
-  dispose(): void {
-    this.lifecycle = "disposed";
-    this.loadAbort.abort();
-    this.artTexture.dispose();
-    this.host.dispose();
   }
 }

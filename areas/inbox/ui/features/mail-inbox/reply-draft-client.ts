@@ -12,6 +12,8 @@ import type {
   TextSelectionDirection,
 } from "@kiji-kinetics/collaboration";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { TextCollaborationClient, type TextCollaborationClientMessage, type TextCollaborationView, type TextDocumentAdapter, type TextProtocolAdapter } from "@kiji-kinetics/collaboration/portal/text-client";
 import type { DraftPresenceView } from "@kiji-kinetics/collaboration/portal/draft-presence";
 import {
@@ -232,7 +234,7 @@ function notifyReplyView(
           ...base,
           kind: "failed",
           message: view.message,
-          closed: view.message === replyFailureMessage("draft_closed"),
+          closed: isClosedMessage(view.message),
         }
       : { ...base, kind: view.kind },
   );
@@ -253,30 +255,70 @@ function replyParticipant(
   };
 }
 
+const FAILURE_TEXT = defineMessages({
+  en: {
+    closed:
+      "This reply closed. It was sent, rejected or replaced, or the shared changes were reloaded from Gmail.",
+    revoked:
+      "Your access to this reply has ended. Copy any unsaved text before leaving.",
+    tooLong: "The reply exceeds 20,000 characters. Shorten it before you save.",
+    limit:
+      "This reply draft has reached its collaboration limit. Your text remains available to copy.",
+    source: "Gmail could not be read for this reply. Try again in a moment.",
+    full: "This reply already has 20 connected sessions. Try again after a session closes.",
+    storage:
+      "The reply draft could not sync. Copy any unsaved text before you reload.",
+    invalid:
+      "This reply draft could not be synchronized safely. Copy any unsaved text before you open it again.",
+  },
+  ja: {
+    closed:
+      "この返信は閉じられました。送信、却下、置き換えのいずれかが行われたか、共有の変更が Gmail から読み込み直されました。",
+    revoked:
+      "この返信へのアクセスは終了しました。移動する前に、保存していないテキストをコピーしてください。",
+    tooLong: "返信が20,000文字を超えています。保存する前に短くしてください。",
+    limit:
+      "この返信の下書きは、共同編集の上限に達しました。テキストはコピーできます。",
+    source:
+      "この返信のために Gmail を読み込めませんでした。少し待ってから、もう一度お試しください。",
+    full: "この返信には、すでに20のセッションが接続しています。セッションが閉じてから、もう一度お試しください。",
+    storage:
+      "返信の下書きを同期できませんでした。再読み込みする前に、保存していないテキストをコピーしてください。",
+    invalid:
+      "この返信の下書きを安全に同期できませんでした。もう一度開く前に、保存していないテキストをコピーしてください。",
+  },
+});
+
+/** The closed draft's message, in the language that it was written in. */
+function isClosedMessage(message: string): boolean {
+  return Object.values(FAILURE_TEXT).some((text) => text.closed === message);
+}
+
 function replyFailureMessage(code: DraftFailureCode): string {
+  const text = FAILURE_TEXT[portalLanguage()];
   switch (code) {
     case "draft_closed":
-      return "This reply closed. It was sent, rejected or replaced, or the shared changes were reloaded from Gmail.";
+      return text.closed;
     case "access_revoked":
-      return "Your access to this reply has ended. Copy any unsaved text before leaving.";
+      return text.revoked;
     case "body_too_long":
-      return "The reply exceeds 20,000 characters. Shorten it before you save.";
+      return text.tooLong;
     case "state_too_large":
     case "update_too_large":
     case "state_vector_too_large":
-      return "This reply draft has reached its collaboration limit. Your text remains available to copy.";
+      return text.limit;
     case "source_unavailable":
-      return "Gmail could not be read for this reply. Try again in a moment.";
+      return text.source;
     case "room_full":
-      return "This reply already has 20 connected sessions. Try again after a session closes.";
+      return text.full;
     case "storage_unavailable":
-      return "The reply draft could not sync. Copy any unsaved text before you reload.";
+      return text.storage;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
     case "invalid_document_shape":
     case "invalid_message":
-      return "This reply draft could not be synchronized safely. Copy any unsaved text before you open it again.";
+      return text.invalid;
     default:
       return assertNever(code, "Unexpected reply draft branch");
   }

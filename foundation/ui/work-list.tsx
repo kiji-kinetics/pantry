@@ -1,7 +1,21 @@
 import React from "react";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
 import { Button, ButtonLink } from "./button";
+import { useMessages } from "./language";
 import "./work-list.css";
+
+const MESSAGES = defineMessages({
+  en: {
+    loading: "Loading…",
+    /** The one row of a source whose read failed. */
+    couldNotBeRead: (name: string) => `${name} could not be read.`,
+  },
+  ja: {
+    loading: "読み込み中…",
+    couldNotBeRead: (name) => `${name}を読み込めませんでした。`,
+  },
+});
 
 /**
  * The one action of a row. `write` changes a record from this page, and
@@ -62,6 +76,7 @@ export function WorkList(
   }>,
 ): React.ReactNode {
   const titleId = React.useId();
+  const messages = useMessages(MESSAGES);
   const [counts, setCounts] = React.useState<ReadonlyMap<string, SourceCount>>(
     () => new Map(),
   );
@@ -101,7 +116,7 @@ export function WorkList(
       </ul>
       {rows > 0 ? null : (
         <p className="work-list-line" role={settled ? undefined : "status"}>
-          {settled ? props.empty : "Loading…"}
+          {settled ? props.empty : messages.loading}
         </p>
       )}
     </section>
@@ -125,6 +140,7 @@ export function WorkRows(
 ): React.ReactNode {
   const source = React.useId();
   const report = React.useContext(WorkListCounts);
+  const messages = useMessages(MESSAGES);
   const { content } = props;
   const rows =
     content.kind === "ready" ? content.rows.filter((row) => !row.quiet) : [];
@@ -139,7 +155,7 @@ export function WorkRows(
       <li>
         <span className="work-list-kind">{props.kind}</span>
         <div className="work-list-main">
-          <strong role="status">{props.name} could not be read.</strong>
+          <strong role="status">{messages.couldNotBeRead(props.name)}</strong>
         </div>
       </li>
     );

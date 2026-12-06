@@ -1,9 +1,6 @@
 import type { BakeryRunSummary } from "@kiji-kinetics/bakery-model/bakery-surface";
-import {
-  metrics,
-  type Run,
-  type TaskEvent,
-} from "../recipes/bakery/schedule.ts";
+import { metrics } from "../recipes/bakery/schedule-queries.ts";
+import { type Run, type TaskEvent } from "../recipes/bakery/schedule-types.ts";
 
 // A pinned baseline keeps only the measures a later run is compared against.
 export type RunSummary = BakeryRunSummary;

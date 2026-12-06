@@ -1,7 +1,17 @@
 import React from "react";
-import { TimelineLabel, type RecipeClock } from "./recipe-workflow";
-import { LiveText, useLive, useLiveEffect } from "./shared/live";
-import { sameItems, type LiveSource } from "./shared/live-value";
+import { formatSeconds, stageName, type RecipeClock } from "./recipe-workflow";
+import { LiveText } from "./shared/live";
+import type { LiveSource } from "./shared/live-value";
+import { StageRail, type RailStage } from "./shared/stage-rail";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { RECIPE_MESSAGES } from "./recipe-messages";
+import type { HostView } from "@kiji-kinetics/production-simulation";
+import type { RecipeRunStatus } from "./shared/recipe-run";
+import type { RunSession } from "./run-session";
+
+/** The status in a run bar: of a recipe run, of the engine or of a run session. */
+export type RunStatusWord =
+  RecipeRunStatus | HostView["status"]["kind"] | RunSession["kind"];
 
 type Stage = Readonly<{
   id: string;
@@ -13,145 +23,70 @@ type Stage = Readonly<{
 type Props = Readonly<{
   clock: LiveSource<RecipeClock>;
   stages: readonly Stage[];
-  /** The planned end of the run; the scale grows past it when the run does. */
+  /** The planned end of the run, in seconds, after the clock. */
   horizonS: number;
   completed: boolean;
-  status: string;
+  status: RunStatusWord;
   /** The run control: start, pause, resume or run again. */
   control: React.ReactNode;
-  /** More actions before the Timeline toggle, for example a schedule handoff. */
+  /** More actions at the end of the bar, for example a schedule handoff. */
   actions?: React.ReactNode;
   /** A note after the playback row. */
   after?: React.ReactNode;
   /** The result of the run, beside the status. It opens the results. */
   summary?: React.ReactNode;
-  /** The labels of a workspace that names its timeline and clocks itself. */
-  labels?: Readonly<{
-    title: string;
-    scaleDigits: number;
-    /** Replaces "Committed: <time> s" in the timeline header. */
-    header: React.ReactNode;
-    /** Follows "Simulation seconds" under the clock. */
-    clockNote: React.ReactNode;
-    span(stage: Stage): string;
-    /** The smallest span width in percent of the scale. */
-    minSpanPct: number;
-  }>;
-  timeline: boolean;
-  toggleTimeline(): void;
+  /** Follows the seconds, in place of the planned end, for a second clock. */
+  clockNote?: React.ReactNode;
   seek(timeS: number): void;
 }>;
 
 /**
- * The footer of a recipe workspace: the task timeline, the simulation clock
- * and the run control. The clock text and the timeline cursor follow the
- * playback clock by DOM writes; a stage span renders again only when its
- * phase changes.
+ * The run bar of a recipe workspace: the run control, the simulation clock
+ * and the stage rail. The clock text follows the playback clock by DOM
+ * writes.
  */
 export function RecipeRunFooter(props: Props): React.ReactNode {
-  const { clock, stages, timeline, labels } = props;
-  const scaleS = useLive(clock, (value) =>
-    Math.max(props.horizonS, value.reachedS),
-  );
-  const phases = useLive(
-    clock,
-    (value) => stages.map(stagePhase.bind(null, props.completed, value.timeS)),
-    sameItems,
-  );
+  const { clock, stages } = props;
+  const messages = useMessages(RECIPE_MESSAGES).bar;
+  const rail = React.useMemo(() => stages.map(railStage), [stages]);
   return (
-    <footer className="factory-bottom" data-timeline-open={timeline}>
-      <div
-        className="factory-timeline-shell"
-        data-open={timeline}
-        inert={!timeline}
-      >
-        <div className="factory-timeline-inner">
-          <section
-            className="factory-timeline-panel"
-            aria-label="Factory timeline"
-          >
-            <div className="production-timeline-header">
-              <h3>{labels?.title ?? "Task timeline"}</h3>
-              <span>
-                Scale: 0–{scaleS.toFixed(labels?.scaleDigits ?? 0)} s ·{" "}
-                {labels?.header ?? (
-                  <>
-                    Committed: <LiveText source={clock} text={committedText} />{" "}
-                    s
-                  </>
-                )}
-              </span>
-            </div>
-            <div
-              className="oven-task-timeline oven-logistics-scroll"
-              tabIndex={0}
-              aria-label="Task timeline"
-            >
-              {stages.map((stage, index) => {
-                const [phase, active] = (phases[index] ?? "reserved:").split(
-                  ":",
-                );
-                const leftPct = (stage.startS / scaleS) * 100;
-                const widthPct = Math.max(
-                  labels?.minSpanPct ?? 1.5,
-                  ((stage.endS - stage.startS) / scaleS) * 100,
-                );
-                return (
-                  <div key={stage.id} className="oven-task-track">
-                    <button
-                      type="button"
-                      aria-pressed={active === "active"}
-                      onClick={props.seek.bind(null, stage.startS)}
-                    >
-                      {stage.label}
-                    </button>
-                    <div className="oven-task-lane">
-                      <button
-                        type="button"
-                        className="oven-task-span"
-                        data-phase={phase}
-                        style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        onClick={props.seek.bind(null, stage.startS)}
-                      >
-                        {labels?.span(stage) ??
-                          `${stage.startS}–${stage.endS} s`}
-                      </button>
-                      <TimelineCursor clock={clock} scaleS={scaleS} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        </div>
-      </div>
+    <footer className="factory-bottom">
       <div className="factory-playback">
         {props.control}
         <RunStatus
           time={
             <LiveText
               as="output"
-              aria-label="Simulation seconds"
+              aria-label={messages.seconds}
               source={clock}
               text={committedText}
             />
           }
           status={props.status}
-          note={labels?.clockNote}
+          note={
+            props.clockNote === undefined ? (
+              <span className="factory-clock-end">
+                / {formatSeconds(props.horizonS)} s
+              </span>
+            ) : (
+              props.clockNote
+            )
+          }
           summary={props.summary}
         />
-        <RunStages stages={stages} phases={phases} seek={props.seek} />
-        <div className="factory-playback-actions">
-          {props.actions}
-          <button
-            type="button"
-            className="production-timeline-toggle"
-            aria-expanded={timeline}
-            onClick={props.toggleTimeline}
-          >
-            <TimelineLabel open={timeline} />
-          </button>
-        </div>
+        <StageRail
+          source={clock}
+          seconds={clockSeconds}
+          stages={rail}
+          completed={props.completed}
+          label={messages.stages}
+          seek={props.seek}
+        />
+        {props.actions !== undefined &&
+          props.actions !== null &&
+          props.actions !== false && (
+            <div className="factory-playback-actions">{props.actions}</div>
+          )}
       </div>
       {props.after}
     </footer>
@@ -167,21 +102,25 @@ export function RunStatus(
   props: Readonly<{
     /** The output with the label "Simulation seconds". */
     time: React.ReactNode;
-    status: string;
+    status: RunStatusWord;
     /** Follows the seconds, for a workspace that names its clock. */
     note?: React.ReactNode;
     summary?: React.ReactNode;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES);
+  const english = useLanguage() === "en";
   return (
     <div className="factory-clock">
-      <output aria-label="Execution status">
-        {props.status.split("-").map((word, index) => (
-          <React.Fragment key={index}>
-            {index > 0 && <span className="factory-status-join">-</span>}
-            {word}
-          </React.Fragment>
-        ))}
+      <output aria-label={messages.bar.status}>
+        {english
+          ? props.status.split("-").map((word, index) => (
+              <React.Fragment key={index}>
+                {index > 0 && <span className="factory-status-join">-</span>}
+                {word}
+              </React.Fragment>
+            ))
+          : messages.status(props.status)}
       </output>
       <span>
         {props.time}
@@ -192,96 +131,23 @@ export function RunStatus(
   );
 }
 
-/**
- * The stages of the run as one row of bars in the run bar. A bar shows how
- * much of the run its stage takes, and a press seeks to its start.
- */
-function RunStages(
-  props: Readonly<{
-    stages: readonly Stage[];
-    phases: readonly string[];
-    seek(timeS: number): void;
-  }>,
-): React.ReactNode {
-  if (props.stages.length === 0) return <span className="factory-stages" />;
-  return (
-    <div className="factory-stages" role="group" aria-label="Stages of the run">
-      {props.stages.map((stage, index) => {
-        const [phase] = (props.phases[index] ?? "reserved:").split(":");
-        return (
-          <button
-            key={stage.id}
-            type="button"
-            data-phase={phase}
-            style={{ flexGrow: Math.max(1, stage.endS - stage.startS) }}
-            onClick={props.seek.bind(null, stage.startS)}
-          >
-            <span>{stage.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+function clockSeconds(clock: RecipeClock): number {
+  return clock.timeS;
+}
+
+/** A stage of the recipe on the rail, with its time span under the pointer. */
+function railStage(stage: Stage, index: number): RailStage {
+  const { number, name } = stageName(stage.label, index);
+  return {
+    id: stage.id,
+    number,
+    name,
+    startS: stage.startS,
+    endS: stage.endS,
+    title: `${name} · ${formatSeconds(stage.startS)}–${formatSeconds(stage.endS)} s`,
+  };
 }
 
 function committedText(clock: RecipeClock): string {
   return clock.timeS.toFixed(2);
-}
-
-/** The span phase and the pressed state of a stage, as one comparable key. */
-function stagePhase(completed: boolean, timeS: number, stage: Stage): string {
-  const active = timeS >= stage.startS && timeS < stage.endS;
-  const phase =
-    completed || timeS >= stage.endS
-      ? "completed"
-      : active
-        ? "active"
-        : "reserved";
-  return `${phase}:${active ? "active" : ""}`;
-}
-
-/** The playback cursor of one timeline lane, moved by a style write. */
-function TimelineCursor(
-  props: Readonly<{ clock: LiveSource<RecipeClock>; scaleS: number }>,
-): React.ReactNode {
-  const cursor = React.useRef<HTMLDivElement>(null);
-  useLiveEffect(props.clock, (clock) => {
-    if (cursor.current !== null)
-      cursor.current.style.left = `${Math.min(100, (clock.timeS / props.scaleS) * 100)}%`;
-  });
-  return <div ref={cursor} className="oven-task-cursor" />;
-}
-
-/**
- * A range input on the playback clock. The thumb and the reachable end follow
- * the clock by DOM writes; a person's input seeks.
- */
-export function RecipeScrubber<T>(
-  props: Readonly<{
-    source: LiveSource<T>;
-    label: string;
-    value: (value: T) => number;
-    max: (value: T) => number;
-    step: string;
-    seek(timeS: number): void;
-  }>,
-): React.ReactNode {
-  const input = React.useRef<HTMLInputElement>(null);
-  useLiveEffect(props.source, (value) => {
-    const node = input.current;
-    if (node === null) return;
-    const max = String(props.max(value));
-    if (node.max !== max) node.max = max;
-    node.value = String(props.value(value));
-  });
-  return (
-    <input
-      ref={input}
-      type="range"
-      aria-label={props.label}
-      min="0"
-      step={props.step}
-      onChange={(event) => props.seek(Number(event.currentTarget.value))}
-    />
-  );
 }

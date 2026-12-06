@@ -1,13 +1,31 @@
 import type { CommerceWebhookSubscriptionV1 } from "@kiji-kinetics/commerce-client";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
 import type { JevFeaturesView } from "@kiji-kinetics/control-api/portal/jev-features";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import { isRead, ok, type DemoArea } from "./answers";
+import { LOCATIONS } from "./catalogue";
 import { checkoutProfiles } from "./checkout";
 import { DAY, HOUR, iso, MINUTE } from "./clock";
-import { ORGANISATION_ID } from "./workspace";
+import { demoText } from "./language";
+import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
 /* The Settings pages of the demo shop. */
+
+const TEXT = demoText(
+  defineMessages({
+    en: {
+      onlineShop: "Online shop",
+      accounting: "Accounting",
+      testPayment: "Successful payment",
+    },
+    ja: {
+      onlineShop: "オンラインショップ",
+      accounting: "会計",
+      testPayment: "決済の成功",
+    },
+  }),
+);
 
 const MONTH_FREE = 1_000_000;
 
@@ -189,11 +207,11 @@ function terminalOperations(): object {
         {
           integrationAccountId: "account_demo_square",
           providerAccountId: "square_demo",
-          displayName: "Demo Pâtisserie",
+          displayName: ORGANISATION_NAME,
           locations: [
             {
               providerLocationId: "location_demo",
-              displayName: "Shop",
+              displayName: LOCATIONS.shop.name,
               country: "JP",
               currency: "JPY",
             },
@@ -203,7 +221,7 @@ function terminalOperations(): object {
       testDevices: [
         {
           testDeviceId: "sandbox_success",
-          label: "Successful payment",
+          label: TEXT.testPayment,
           expectedOutcome: "success",
         },
       ],
@@ -223,11 +241,11 @@ export const settingsArea: DemoArea = (request) => {
         apiKeys: [
           apiKey(
             "key_site",
-            "Online shop",
+            TEXT.onlineShop,
             ["catalog:read", "inventory:read", "orders:write"],
             90,
           ),
-          apiKey("key_books", "Accounting", ["orders:read"], 34),
+          apiKey("key_books", TEXT.accounting, ["orders:read"], 34),
         ],
       });
     case "/commerce/webhooks":

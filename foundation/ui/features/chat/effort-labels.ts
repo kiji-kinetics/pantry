@@ -1,15 +1,27 @@
 import type { ChatEffort } from "@kiji-kinetics/control-api";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "../../language-state";
+
+const MESSAGES = defineMessages({
+  en: {
+    label: { low: "Fast", medium: "Balanced", high: "Deep reasoning" },
+    low: "Use less time for simple tasks.",
+    mediumChat: "The default for most tasks.",
+    mediumSlack: "A balanced speed and depth.",
+    high: "Spend more time on complex work.",
+  },
+  ja: {
+    label: { low: "高速", medium: "バランス", high: "じっくり考える" },
+    low: "簡単な作業に時間をかけません。",
+    mediumChat: "ほとんどの作業に合う標準の設定です。",
+    mediumSlack: "速さと深さのバランスを取ります。",
+    high: "複雑な作業に時間をかけます。",
+  },
+});
 
 /** The names of the reasoning efforts in Portal chat and for Slack answers. */
 export function effortLabel(effort: ChatEffort): string {
-  switch (effort) {
-    case "low":
-      return "Fast";
-    case "medium":
-      return "Balanced";
-    case "high":
-      return "Deep reasoning";
-  }
+  return MESSAGES[portalLanguage()].label[effort];
 }
 
 /**
@@ -21,14 +33,13 @@ export function effortDescription(
   effort: ChatEffort,
   surface: "chat" | "slack",
 ): string {
+  const messages = MESSAGES[portalLanguage()];
   switch (effort) {
     case "low":
-      return "Use less time for simple tasks.";
+      return messages.low;
     case "medium":
-      return surface === "chat"
-        ? "The default for most tasks."
-        : "A balanced speed and depth.";
+      return surface === "chat" ? messages.mediumChat : messages.mediumSlack;
     case "high":
-      return "Spend more time on complex work.";
+      return messages.high;
   }
 }

@@ -8,6 +8,7 @@ import {
   readWorkerEnvironment,
   requireLocalWorkerSecrets,
   requireReleaseTarget,
+  validateContainersRolloutOption,
   validateWorkerOrigins,
   workerDeployArguments,
   workerDirectory,
@@ -34,6 +35,7 @@ if (operation === "deploy") requireReleaseTarget(config);
 if (operation !== "dev" && extra.some(isContainerOption)) {
   throw new Error("Container availability is a local development option");
 }
+validateContainersRolloutOption(operation, config, extra);
 if (extra.some(isResourceCreationOption)) {
   throw new Error(
     "Automatic resource creation is forbidden; create the resource and name it in the Wrangler profile",

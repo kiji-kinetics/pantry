@@ -1,9 +1,11 @@
 import React from "react";
-import { X } from "lucide-react";
+import { PanelRight, X } from "lucide-react";
+import { SegmentedControl } from "../../workflow-simulator/docks/shared";
 import {
   RecipeAnimationNotice,
   RecipeBackButton,
   RecipeSplitDivider,
+  RecipeStageNow,
   RecipeSurfaceSwitch,
   RecipeWorkflow,
   RunIcon,
@@ -24,24 +26,39 @@ import {
   type RecipeFrames,
   type RecipeRunSample,
   type RecipeRunState,
-  type RecipeRunStatus,
 } from "./playback-controller";
+import { stepRecipeRun, type RecipeRunStatus } from "./recipe-run";
 import type { LiveSource } from "./live-value";
+import { RecipeLiveSlot } from "./recipe-station";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { SIMULATOR_WORDS } from "../../shared/simulator-words";
+import { RECIPE_MESSAGES } from "../recipe-messages";
+import "./recipe-workspace.css";
 
-type RecipePanel = "scenario" | "results";
+/** The tabs of the Details panel: the live readings, the scenario, the results. */
+type RecipePanel = "live" | "scenario" | "results";
 
-/** What a person changes in a workspace: the surface, the open panel and the timeline. */
+const RECIPE_PANELS: readonly RecipePanel[] = ["live", "scenario", "results"];
+
+/** A workspace this wide gives the Details panel a column beside the scene. */
+const DOCK_MIN_WIDTH = 1000;
+
+/** What a person changes in a workspace: the surface and the Details tab. */
 export type RecipeWorkspaceView = Readonly<{
   surface: RecipeSurface;
+  /** The open tab of the Details panel; null when the panel is closed. */
   panel: RecipePanel | null;
-  timeline: boolean;
 }>;
 
-export const RECIPE_WORKSPACE_VIEW: RecipeWorkspaceView = {
-  surface: "factory",
-  panel: null,
-  timeline: false,
-};
+/**
+ * The view of a new workspace. The Details panel starts open on the live
+ * readings where the window has room for its column, and closed on a phone.
+ */
+export function recipeWorkspaceView(): RecipeWorkspaceView {
+  const roomy =
+    typeof window === "undefined" || window.innerWidth >= DOCK_MIN_WIDTH;
+  return { surface: "factory", panel: roomy ? "live" : null };
+}
 
 type FooterProps = React.ComponentProps<typeof RecipeRunFooter>;
 
@@ -49,7 +66,7 @@ type LayoutProps = Readonly<{
   view: RecipeWorkspaceView;
   change(view: RecipeWorkspaceView): void;
   close(): void;
-  status: string;
+  status: RecipeRunStatus;
   clock: LiveSource<RecipeClock>;
   stages: FooterProps["stages"];
   seek(timeS: number): void;
@@ -57,9 +74,9 @@ type LayoutProps = Readonly<{
   animation?: AnimationPlan;
   scene: React.ReactNode;
   title: React.ReactNode;
-  /** More buttons after Scenario and Results. */
+  /** More buttons after the Details button. */
   pills?: React.ReactNode;
-  /** The agent's name for the Scenario button (`data-surface-target`). */
+  /** The agent's name for the Scenario tab (`data-surface-target`). */
   scenarioTarget?: string;
   /** The result of the run; it opens the results. Null before a result. */
   summary: React.ReactNode | null;
@@ -75,27 +92,57 @@ type LayoutProps = Readonly<{
   outcome: "completed" | "failed" | null;
   footer: Pick<
     FooterProps,
-    "horizonS" | "control" | "actions" | "after" | "labels"
+    "horizonS" | "control" | "actions" | "after" | "clockNote"
   >;
 }>;
 
 /**
- * The shell of a recipe workspace: the scene and the workflow surfaces, the
- * toolbar, the detail drawer and the run footer.
+ * The shell of a recipe workspace: the header, the scene and the workflow
+ * surfaces, the Details panel and the run bar. The Details panel holds what
+ * a person reads beside the scene: the live readings of the station, the
+ * scenario and the results. Nothing but the camera control and one line on
+ * the current stage stands over the scene.
  */
 export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
   const { view, change, status } = props;
   const { surface, panel } = view;
+  const words = useMessages(SIMULATOR_WORDS);
+  const messages = useMessages(RECIPE_MESSAGES).workspace;
+  const workspace = React.useRef<HTMLElement>(null);
+  const docked = useDockedDetails(workspace);
+  const details = React.useRef<HTMLElement>(null);
+  useDrawerCover(workspace, details, panel !== null && !docked);
+  // The station of the scene shows its readings in the Live tab.
+  const [live, setLive] = React.useState<HTMLElement | null>(null);
+  const slot = React.useMemo(() => ({ element: live }), [live]);
+  const stage = {
+    stages: props.stages,
+    clock: props.clock,
+    prepared: props.prepared,
+    outcome: props.outcome,
+  };
 
-  function togglePanel(next: RecipePanel): void {
-    change({ ...view, panel: panel === next ? null : next });
+  function show(next: RecipePanel | null): void {
+    change({ ...view, panel: next });
   }
+
+  // A run that starts from the Scenario tab shows its readings and its faults.
+  const busy = status === "running" || status === "loading";
+  const showLive = React.useRef(() => {});
+  showLive.current = () => {
+    if (panel === "scenario") show("live");
+  };
+  React.useEffect(() => {
+    if (busy) showLive.current();
+  }, [busy]);
 
   return (
     <section
+      ref={workspace}
       className="production-workspace persistent-production"
       data-surface={surface}
-      aria-label="Persistent production"
+      data-details={panel === null ? "closed" : docked ? "docked" : "drawer"}
+      aria-label={messages.label}
       data-lifecycle={
         status === "running" || status === "loading" ? "running" : "settled"
       }
@@ -104,7 +151,19 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         {props.animation !== undefined && (
           <RecipeAnimationNotice plan={props.animation} clock={props.clock} />
         )}
-        {props.scene}
+        <RecipeLiveSlot.Provider value={slot}>
+          {props.scene}
+        </RecipeLiveSlot.Provider>
+        {panel === null && (
+          <button
+            type="button"
+            className="factory-stage-caption"
+            title={messages.openDetails}
+            onClick={() => show("live")}
+          >
+            <RecipeStageNow {...stage} line />
+          </button>
+        )}
       </div>
       <FactoryToolbar
         close={props.close}
@@ -112,25 +171,56 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         surface={surface}
         select={(next) => change({ ...view, surface: next })}
         panels={[
-          { id: "scenario", label: "Scenario", target: props.scenarioTarget },
-          { id: "results", label: "Results" },
+          {
+            id: "details",
+            label: words.details,
+            icon: <PanelRight size={16} aria-hidden="true" />,
+            // The agent's label stands on the button while the tab is closed.
+            target: panel === null ? props.scenarioTarget : undefined,
+          },
         ]}
-        open={panel}
-        toggle={togglePanel}
+        open={panel === null ? null : "details"}
+        toggle={() => show(panel === null ? "live" : null)}
         pills={props.pills}
       />
       {props.alert}
       <aside
-        className="production-panel factory-drawer"
-        aria-label="Factory details"
+        ref={details}
+        className="production-panel factory-drawer factory-details"
+        aria-label={messages.detailsLabel}
         hidden={panel === null}
       >
-        <FactoryDrawerHeading
-          title={panel === "results" ? "Results" : "Scenario"}
-          close={() => change({ ...view, panel: null })}
-        />
-        <div hidden={panel !== "scenario"}>{props.scenario}</div>
-        <div hidden={panel !== "results"}>{props.results}</div>
+        <div className="factory-details-heading">
+          <SegmentedControl
+            ariaLabel={words.details}
+            role="group"
+            value={panel ?? "live"}
+            options={RECIPE_PANELS.map((id) => ({
+              value: id,
+              label: words[id],
+              onSelect: () => show(id),
+            }))}
+          />
+          <button
+            type="button"
+            className="factory-drawer-close"
+            aria-label={words.closeDetails}
+            onClick={() => show(null)}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div
+          className="factory-details-body"
+          data-surface-target={props.scenarioTarget}
+        >
+          <div className="factory-details-live" hidden={panel !== "live"}>
+            <RecipeStageNow {...stage} />
+            <div ref={setLive} className="factory-details-readings" />
+          </div>
+          <div hidden={panel !== "scenario"}>{props.scenario}</div>
+          <div hidden={panel !== "results"}>{props.results}</div>
+        </div>
       </aside>
       <div className="factory-workflow-canvas" hidden={surface === "factory"}>
         <RecipeWorkflow
@@ -154,29 +244,85 @@ export function RecipeWorkspaceLayout(props: LayoutProps): React.ReactNode {
         control={props.footer.control}
         actions={props.footer.actions}
         after={props.footer.after}
-        labels={props.footer.labels}
+        clockNote={props.footer.clockNote}
         summary={
           props.summary === null ? null : (
             <button
               type={props.summaryType}
               className="factory-summary"
-              onClick={() => togglePanel("results")}
+              onClick={() => show(panel === "results" ? null : "results")}
             >
               {props.summary}
             </button>
           )
         }
-        timeline={view.timeline}
-        toggleTimeline={() => change({ ...view, timeline: !view.timeline })}
         seek={props.seek}
       />
     </section>
   );
 }
 
+/**
+ * True when the workspace is wide enough for a Details column. A narrower
+ * workspace shows the panel as a drawer over the scene.
+ */
+function useDockedDetails(
+  workspace: React.RefObject<HTMLElement | null>,
+): boolean {
+  const [docked, setDocked] = React.useState(true);
+  React.useLayoutEffect(() => {
+    const element = workspace.current;
+    if (element === null) return;
+    const update = (): void => {
+      // A hidden workspace has no width: it keeps its last layout.
+      if (element.offsetWidth > 0)
+        setDocked(element.offsetWidth >= DOCK_MIN_WIDTH);
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [workspace]);
+  return docked;
+}
+
+/**
+ * A drawer stands over the end of the scene. The workspace gets the width
+ * that it covers as `--details-cover`, so the camera control keeps to the
+ * free part of the scene.
+ */
+function useDrawerCover(
+  workspace: React.RefObject<HTMLElement | null>,
+  drawer: React.RefObject<HTMLElement | null>,
+  open: boolean,
+): void {
+  React.useLayoutEffect(() => {
+    const element = workspace.current;
+    const panel = drawer.current;
+    if (element === null || panel === null || !open) return;
+    const update = (): void => {
+      const cover =
+        element.getBoundingClientRect().right -
+        panel.getBoundingClientRect().left;
+      element.style.setProperty("--details-cover", `${Math.max(0, cover)}px`);
+    };
+    update();
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      element.style.removeProperty("--details-cover");
+    };
+  }, [workspace, drawer, open]);
+}
+
 type ToolbarPanel<Panel extends string> = Readonly<{
   id: Panel;
   label: string;
+  /** An icon before the label. */
+  icon?: React.ReactNode;
   /** The agent's name for the button (`data-surface-target`). */
   target?: string;
 }>;
@@ -204,6 +350,7 @@ export function FactoryToolbar<Panel extends string>(
   }>,
 ): React.ReactNode {
   const { save } = props;
+  const messages = useMessages(RECIPE_MESSAGES).workspace;
   return (
     <header className="factory-toolbar">
       <div className="factory-toolbar-start">
@@ -212,7 +359,7 @@ export function FactoryToolbar<Panel extends string>(
           <h2>{props.title}</h2>
         </div>
       </div>
-      <nav aria-label="Factory workspace">
+      <nav aria-label={messages.toolbar}>
         <RecipeSurfaceSwitch
           value={props.surface}
           allowSplit={props.allowSplit}
@@ -222,7 +369,7 @@ export function FactoryToolbar<Panel extends string>(
       <div
         className="factory-panel-pills"
         role="group"
-        aria-label="Detail panels"
+        aria-label={messages.panels}
       >
         {props.panels.map((panel) => (
           <button
@@ -232,6 +379,7 @@ export function FactoryToolbar<Panel extends string>(
             aria-expanded={props.open === panel.id}
             onClick={() => props.toggle(panel.id)}
           >
+            {panel.icon}
             {panel.label}
           </button>
         ))}
@@ -241,15 +389,11 @@ export function FactoryToolbar<Panel extends string>(
             type="button"
             className="factory-save"
             data-saved={save.verified}
-            title={
-              save.verified
-                ? "Last shared save verified"
-                : "Save before leaving this page"
-            }
+            title={save.verified ? messages.saveVerified : messages.saveBefore}
             aria-expanded={props.open === save.id}
             onClick={() => props.toggle(save.id)}
           >
-            Save
+            {messages.save}
           </button>
         )}
       </div>
@@ -261,13 +405,14 @@ export function FactoryToolbar<Panel extends string>(
 export function FactoryDrawerHeading(
   props: Readonly<{ title: string; close(): void }>,
 ): React.ReactNode {
+  const words = useMessages(SIMULATOR_WORDS);
   return (
     <div className="factory-drawer-heading">
       <h3>{props.title}</h3>
       <button
         type="button"
         className="factory-drawer-close"
-        aria-label="Close details"
+        aria-label={words.closeDetails}
         onClick={props.close}
       >
         <X size={18} aria-hidden="true" />
@@ -279,26 +424,27 @@ export function FactoryDrawerHeading(
 /** The run control: start, pause, resume or run again. */
 export function RecipeRunControl(
   props: Readonly<{
-    status: string;
+    status: RecipeRunStatus;
     start(): void;
     pause(): void;
     restart(): void;
     pauseLabel?: string;
   }>,
 ): React.ReactNode {
+  const messages = useMessages(RECIPE_MESSAGES).control;
   switch (props.status) {
     case "running":
       return (
         <button className="factory-primary" onClick={props.pause}>
           <RunIcon action="pause" />
-          {props.pauseLabel ?? "Pause production run"}
+          {props.pauseLabel ?? messages.pause}
         </button>
       );
     case "paused":
       return (
         <button className="factory-primary" onClick={props.start}>
           <RunIcon action="start" />
-          Resume production run
+          {messages.resume}
         </button>
       );
     case "completed":
@@ -306,14 +452,14 @@ export function RecipeRunControl(
       return (
         <button className="factory-primary" onClick={props.restart}>
           <RunIcon action="again" />
-          Run again
+          {messages.again}
         </button>
       );
     default:
       return (
         <button className="factory-primary" onClick={props.start}>
           <RunIcon action="start" />
-          Start production
+          {messages.start}
         </button>
       );
   }
@@ -392,7 +538,7 @@ export class RecipePlaybackWorkspace<
       props.recipe,
     );
     this.state = {
-      ...RECIPE_WORKSPACE_VIEW,
+      ...recipeWorkspaceView(),
       recipe: props.recipe,
       status: "review",
       notice: run.notice,
@@ -405,8 +551,15 @@ export class RecipePlaybackWorkspace<
 
   private apply(next: Recipe, notice: string, start = false): void {
     this.playback.applyScenario(next);
+    // The scenario is set: the panel returns to the readings of its run.
+    // A new recipe always starts a new run.
     this.setState(
-      { recipe: next, status: "review", panel: null, notice },
+      (state) => ({
+        recipe: next,
+        status: stepRecipeRun(state.status, { kind: "reset" }),
+        panel: state.panel === null ? null : "live",
+        notice,
+      }),
       start ? () => this.playback.start() : undefined,
     );
   }

@@ -1,14 +1,8 @@
-import React, { useId } from "react";
+import React from "react";
 import { joinClasses } from "./class-name";
 import { KIJI_MARK } from "./kiji-mark-paths";
-import "./kiji-mark.css";
 
 export type KijiMarkProps = {
-  /**
-   * The cat sways and the ears flick, one then the
-   * other. The less-motion setting of the device stops the motion.
-   */
-  animated?: boolean;
   /** The accessible name. Without one, the mark is decoration. */
   label?: string;
   /** The width and the height in pixels. Without one, CSS sets the size. */
@@ -16,117 +10,8 @@ export type KijiMarkProps = {
   className?: string;
 };
 
-const { paths, colours, box } = KIJI_MARK;
-
-/** A group that turns about `pivot`, so that CSS needs no origin in user units. */
-function About({
-  pivot,
-  className,
-  children,
-}: {
-  pivot: readonly [number, number];
-  className: string;
-  children: React.ReactNode;
-}): React.ReactNode {
-  return (
-    <g transform={`translate(${pivot[0]} ${pivot[1]})`}>
-      <g className={className}>
-        <g transform={`translate(${-pivot[0]} ${-pivot[1]})`}>{children}</g>
-      </g>
-    </g>
-  );
-}
-
-/**
- * The cat that moves: one shape that is drawn three times. The body stays,
- * and each ear is in a group that leans about the base of the ear.
- */
-function CatWithEars({ id }: { id: string }): React.ReactNode {
-  const { ears, earClips } = KIJI_MARK;
-  const shape = `${id}-shape`;
-  const part = (name: keyof typeof earClips): React.ReactNode => (
-    <use href={`#${shape}`} clipPath={`url(#${id}-clip-${name})`} />
-  );
-  return (
-    <g fill={colours.cat}>
-      <defs>
-        <path id={shape} d={paths.cat} />
-        <clipPath id={`${id}-clip-body`}>
-          <path clipRule="evenodd" d={earClips.body} />
-        </clipPath>
-        <clipPath id={`${id}-clip-left`}>
-          <path d={earClips.left} />
-        </clipPath>
-        <clipPath id={`${id}-clip-right`}>
-          <path d={earClips.right} />
-        </clipPath>
-      </defs>
-      {part("body")}
-      <About pivot={[ears.left, ears.base]} className="kiji-mark-ear-left">
-        {part("left")}
-      </About>
-      <About pivot={[ears.right, ears.base]} className="kiji-mark-ear-right">
-        {part("right")}
-      </About>
-    </g>
-  );
-}
-
-/**
- * The drawing. The curves of the pudding are empty in the cat mark (Plan 100,
- * N4), so only the cat shows. The mark that does not move draws the cat as
- * one shape.
- */
-function Artwork({ animated }: { animated: boolean }): React.ReactNode {
-  const id = useId();
-  const gap = `${id}-gap`;
-  const rim = `${id}-rim`;
-  return (
-    <>
-      <defs>
-        <mask
-          id={gap}
-          maskUnits="userSpaceOnUse"
-          x="0"
-          y="0"
-          width={box}
-          height={box}
-        >
-          <rect width={box} height={box} fill="#fff" />
-          <About pivot={KIJI_MARK.puddingPivot} className="kiji-mark-pudding">
-            <path d={paths.gap} fill="#000" />
-          </About>
-        </mask>
-        <clipPath id={rim}>
-          <path d={paths.pudding} />
-        </clipPath>
-      </defs>
-      <g mask={`url(#${gap})`}>
-        <About pivot={KIJI_MARK.catPivot} className="kiji-mark-cat">
-          {animated ? (
-            <CatWithEars id={id} />
-          ) : (
-            <path d={paths.cat} fill={colours.cat} />
-          )}
-          <path d={paths.face} fill={colours.cream} />
-        </About>
-      </g>
-      <About pivot={KIJI_MARK.puddingPivot} className="kiji-mark-pudding">
-        <path d={paths.pudding} fill={colours.custard} />
-        <path
-          d={paths.caramel}
-          fill={colours.caramel}
-          fillRule="evenodd"
-          clipPath={`url(#${rim})`}
-        />
-      </About>
-    </>
-  );
-}
-
 function Frame({
   viewBox,
-  animated = false,
   label,
   size,
   className,
@@ -144,7 +29,7 @@ function Frame({
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      data-animated={animated ? "" : undefined}
+      focusable="false"
     >
       {children}
     </svg>
@@ -152,33 +37,35 @@ function Frame({
 }
 
 /**
- * The Kiji cat mark on a transparent ground. The cat is dark, so use it on a
- * light surface. On a dark surface, use `KijiIcon`.
+ * The Kiji mark, the turned キ, on a transparent ground. It takes the colour
+ * of the text, so it reads on a light surface and on a dark surface.
  */
 export function KijiMark(props: KijiMarkProps): React.ReactNode {
   return (
     <Frame viewBox={KIJI_MARK.markViewBox} {...props}>
-      <Artwork animated={props.animated ?? false} />
+      <path d={KIJI_MARK.path} fill="currentColor" />
     </Frame>
   );
 }
 
 /**
- * The Kiji cat mark on its cream tile. The tile carries its own ground, so
- * the icon reads on a light surface and on a dark surface.
+ * The Kiji mark in white on its black tile. The tile carries its own ground,
+ * so the icon reads on a light surface and on a dark surface.
  */
 export function KijiIcon(props: KijiMarkProps): React.ReactNode {
   return (
     <Frame viewBox={KIJI_MARK.iconViewBox} {...props}>
       <rect
-        width={box}
-        height={box}
+        width={KIJI_MARK.box}
+        height={KIJI_MARK.box}
         rx={KIJI_MARK.iconRadius}
-        fill={colours.cream}
+        fill={KIJI_MARK.colours.ink}
       />
-      <g transform={KIJI_MARK.iconTransform}>
-        <Artwork animated={props.animated ?? false} />
-      </g>
+      <path
+        transform={KIJI_MARK.iconTransform}
+        d={KIJI_MARK.path}
+        fill={KIJI_MARK.colours.paper}
+      />
     </Frame>
   );
 }

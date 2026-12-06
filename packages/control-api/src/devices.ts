@@ -287,6 +287,58 @@ const deviceActivitySchema = Type.Object(
 );
 export type DeviceActivity = Static<typeof deviceActivitySchema>;
 
+const deviceHistorySchema = Type.Object(
+  {
+    ok: Type.Literal(true),
+    /** The period of the spans, as two times in milliseconds. */
+    from: timestamp,
+    to: timestamp,
+    devices: Type.Array(
+      Type.Object(
+        {
+          deviceId: text,
+          /** In the order of time, with no gap and no overlap. */
+          spans: Type.Array(
+            Type.Object(
+              {
+                state: Type.Union([
+                  Type.Literal("ok"),
+                  Type.Literal("fault"),
+                  Type.Literal("paused"),
+                  Type.Literal("offline"),
+                ]),
+                from: timestamp,
+                to: timestamp,
+              },
+              strict,
+            ),
+          ),
+          /** One measure of the last hour, oldest first; null with no sample. */
+          reading: Type.Union([
+            Type.Null(),
+            Type.Object(
+              {
+                name: text,
+                unit: text,
+                points: Type.Array(
+                  Type.Object({ at: timestamp, value: Type.Number() }, strict),
+                ),
+              },
+              strict,
+            ),
+          ]),
+        },
+        strict,
+      ),
+    ),
+  },
+  strict,
+);
+export type DeviceHistory = Static<typeof deviceHistorySchema>;
+export type DeviceHistoryEntry = DeviceHistory["devices"][number];
+/** What a device did in one span of the last 24 hours. */
+export type DeviceHistoryState = DeviceHistoryEntry["spans"][number]["state"];
+
 const deviceGatewayStartSchema = Type.Object(
   {
     ok: Type.Literal(true),
@@ -299,11 +351,9 @@ const deviceGatewayStartSchema = Type.Object(
 );
 export type DeviceGatewayStart = Static<typeof deviceGatewayStartSchema>;
 
+/** The shop hours of an offline alert are the shop hours (`shop-hours.ts`). */
 const deviceAlertSettingSchema = Type.Object(
   {
-    timeZone: text,
-    opensAtMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
-    closesAtMinute: Type.Integer({ minimum: 0, maximum: 1439 }),
     offlineDelayMinutes: Type.Integer({ minimum: 1, maximum: 120 }),
   },
   strict,
@@ -345,6 +395,10 @@ export function parseDeviceList(raw: unknown): DeviceList | null {
 
 export function parseDeviceActivity(raw: unknown): DeviceActivity | null {
   return Value.Check(deviceActivitySchema, raw) ? raw : null;
+}
+
+export function parseDeviceHistory(raw: unknown): DeviceHistory | null {
+  return Value.Check(deviceHistorySchema, raw) ? raw : null;
 }
 
 export function parseDeviceGatewayStart(

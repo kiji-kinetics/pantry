@@ -1,4 +1,23 @@
 import React from "react";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
+
+const MESSAGES = defineMessages({
+  en: {
+    archiveWorkspace: "Archive workspace",
+    confirmation: "Archive workspace confirmation",
+    /** The text around the Organisation name that the person types. */
+    typeName: { before: "Type ", after: " to confirm" },
+    confirmArchive: "Confirm archive",
+    cancel: "Cancel",
+  },
+  ja: {
+    archiveWorkspace: "ワークスペースをアーカイブ",
+    confirmation: "ワークスペースのアーカイブの確認",
+    typeName: { before: "確認のため、", after: " と入力してください" },
+    confirmArchive: "アーカイブを確定",
+    cancel: "キャンセル",
+  },
+});
 
 /**
  * The "Archive workspace" button and its typed confirmation: the person types
@@ -10,7 +29,13 @@ export function ArchiveConfirm(props: {
   readonly onArchive: () => Promise<void>;
   /** The text of the button that archives. Default: "Confirm archive". */
   readonly confirmLabel?: string;
+  /**
+   * The language of the text: the caller passes `useLanguage()`. A contract
+   * reads no Portal state, so the component does not read it itself.
+   */
+  readonly language: Language;
 }): React.ReactNode {
+  const messages = MESSAGES[props.language];
   const [open, setOpen] = React.useState(false);
   const [typed, setTyped] = React.useState("");
   const trigger = React.useRef<HTMLButtonElement>(null);
@@ -25,7 +50,7 @@ export function ArchiveConfirm(props: {
         aria-controls={panelId}
         onClick={setArchiveConfirmOpen.bind(null, setOpen)}
       >
-        Archive workspace
+        {messages.archiveWorkspace}
       </button>
     );
   }
@@ -35,11 +60,13 @@ export function ArchiveConfirm(props: {
       className="archive-confirm"
       id={panelId}
       role="group"
-      aria-label="Archive workspace confirmation"
+      aria-label={messages.confirmation}
     >
       <label>
         <span>
-          Type <strong>{props.organisationName}</strong> to confirm
+          {messages.typeName.before}
+          <strong>{props.organisationName}</strong>
+          {messages.typeName.after}
         </span>
         <input
           value={typed}
@@ -55,13 +82,13 @@ export function ArchiveConfirm(props: {
           disabled={!matches || props.busy}
           onClick={runArchive.bind(null, props.onArchive)}
         >
-          {props.confirmLabel ?? "Confirm archive"}
+          {props.confirmLabel ?? messages.confirmArchive}
         </button>
         <button
           type="button"
           onClick={closeArchiveConfirm.bind(null, setOpen, setTyped, trigger)}
         >
-          Cancel
+          {messages.cancel}
         </button>
       </div>
     </div>

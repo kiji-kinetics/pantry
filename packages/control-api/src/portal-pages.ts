@@ -12,6 +12,7 @@ export const PORTAL_PAGE_LABELS = {
   menus: "Menus",
   "order-queue": "Order queue",
   register: "Register",
+  "shop-hours": "Hours & roster",
   terminals: "Counters & payments",
   recipes: "Recipes",
   costs: "Costs & margins",

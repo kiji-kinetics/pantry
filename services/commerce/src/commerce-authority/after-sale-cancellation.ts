@@ -111,6 +111,7 @@ import {
   type AcceptedOrder,
   type RefundCeilings,
 } from "./order-changes.ts";
+import { commandHistory } from "./command-history.ts";
 
 export type CancellationReservationPlan = Readonly<{
   order: CommerceOrderV1;
@@ -330,12 +331,9 @@ export class AfterSaleCommandAuthority {
     const { database } = this.#options;
     const first = this.#options.readSnapshot(command.merchantId);
     if (first === undefined) return;
-    const paymentIds = first.resources.payments
-      .filter(
-        (payment) =>
-          payment.orderId === command.orderId &&
-          payment.id !== command.paymentId,
-      )
+    const paymentIds = commandHistory(first.resources)
+      .paymentsOf(command.orderId)
+      .filter((payment) => payment.id !== command.paymentId)
       .map((payment) => payment.id);
     for (const paymentId of paymentIds) {
       const refundAttemptId = `${command.refundAttemptId}_${sha256(paymentId).slice(0, 16)}`;
@@ -346,11 +344,11 @@ export class AfterSaleCommandAuthority {
       const order =
         snapshot === undefined
           ? undefined
-          : findResource(snapshot.resources.orders, command.orderId);
+          : commandHistory(snapshot.resources).order(command.orderId);
       const payment =
         snapshot === undefined
           ? undefined
-          : findResource(snapshot.resources.payments, paymentId);
+          : commandHistory(snapshot.resources).payment(paymentId);
       if (
         merchant === undefined ||
         order?.lifecycle.state !== "cancelled" ||
@@ -604,7 +602,7 @@ export class AfterSaleCommandAuthority {
     const order =
       snapshot === undefined
         ? undefined
-        : findResource(snapshot.resources.orders, command.orderId);
+        : commandHistory(snapshot.resources).order(command.orderId);
     if (snapshot === undefined || order === undefined)
       return refused({
         code: "resource_not_found",
@@ -615,7 +613,7 @@ export class AfterSaleCommandAuthority {
       database,
       command.merchantId,
       order,
-      snapshot.resources.payments,
+      commandHistory(snapshot.resources).paymentsOf(order.id),
       command,
     );
     if (plan.kind === "rejected") return refused(plan.error);
@@ -655,11 +653,11 @@ export class AfterSaleCommandAuthority {
     const order =
       resources === undefined
         ? undefined
-        : findResource(resources.orders, command.orderId);
+        : commandHistory(resources).order(command.orderId);
     const payment =
       resources === undefined
         ? undefined
-        : findResource(resources.payments, part.paymentId);
+        : commandHistory(resources).payment(part.paymentId);
     if (merchant === undefined || order === undefined || payment === undefined)
       return undefined;
     return {
@@ -925,8 +923,8 @@ function refundReconciliationCommand(
   resources: CommerceResourcesV1,
 ): RefundCommerceOrderV1 | undefined {
   if (attempt.reason.kind !== "order_refund") return undefined;
-  const order = findResource(resources.orders, attempt.orderId);
-  const payment = findResource(resources.payments, attempt.paymentId);
+  const order = commandHistory(resources).order(attempt.orderId);
+  const payment = commandHistory(resources).payment(attempt.paymentId);
   if (order === undefined || payment === undefined) return undefined;
   return {
     schemaVersion: "commerce.refund-order.v1",
@@ -951,10 +949,9 @@ function planCancellationReservation(
   command: CancelCommerceOrderV1,
   resources: CommerceResourcesV1,
 ): CancellationPlanResult<CancellationReservationPlan> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
-  const fulfillment = findResource(
-    resources.fulfillments,
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
+  const fulfillment = commandHistory(resources).fulfillment(
     command.fulfillmentId,
   );
   const revisionError = firstRevisionError(
@@ -1082,8 +1079,8 @@ function planCancellationRefundRequest(
   attempt: RefundAttempt,
   resources: CommerceResourcesV1,
 ): CancellationPlanResult<MerchantPaymentRefundCommand> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
   if (order === undefined) {
     return cancellationMissing("commerce_order", command.orderId);
   }
@@ -1139,8 +1136,8 @@ function planRefundReservation(
   command: RefundCommand,
   resources: CommerceResourcesV1,
 ): CancellationPlanResult<RefundReservationPlan> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
   const revisionError = firstRefundRevisionError(command, order, payment);
   if (revisionError !== undefined)
     return { kind: "rejected", error: revisionError };
@@ -1253,8 +1250,8 @@ function planRefundRequest(
   attempt: RefundAttempt,
   resources: CommerceResourcesV1,
 ): CancellationPlanResult<MerchantPaymentRefundCommand> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
   if (order === undefined)
     return cancellationMissing("commerce_order", command.orderId);
   if (payment === undefined)
@@ -1318,8 +1315,8 @@ function planRefundResolution(
   resources: CommerceResourcesV1,
   resolvedAt: string,
 ): CancellationPlanResult<RefundResolutionPlan> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
   if (order === undefined)
     return cancellationMissing("commerce_order", command.orderId);
   if (payment === undefined)
@@ -1410,8 +1407,8 @@ function planCancellationResolution(
   resources: CommerceResourcesV1,
   resolvedAt: string,
 ): CancellationPlanResult<CancellationResolutionPlan> {
-  const order = findResource(resources.orders, command.orderId);
-  const payment = findResource(resources.payments, command.paymentId);
+  const order = commandHistory(resources).order(command.orderId);
+  const payment = commandHistory(resources).payment(command.paymentId);
   if (order === undefined)
     return cancellationMissing("commerce_order", command.orderId);
   if (payment === undefined)

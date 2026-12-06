@@ -29,7 +29,7 @@ const NOT_CONTROL = new Set([
   "areas/kitchen/ui/features/production-run/retained-appliance-worker.ts",
   "surfaces/voice/ui/features/voice/model-cache.ts",
   "areas/kitchen/ui/features/workflow-simulator/rehearsal-examples.ts",
-  "areas/kitchen/ui/features/workflow-simulator/spatial/physics-asset-loader.ts",
+  "areas/kitchen/ui/features/scene/asset-loader.ts",
   // The voice transport's other calls go to the shop Mac's own origin.
   "surfaces/voice/ui/features/voice/transport.ts",
   // The identity link page calls /v1/identity-links, outside the control API.

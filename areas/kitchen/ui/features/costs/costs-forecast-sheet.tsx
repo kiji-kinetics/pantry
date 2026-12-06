@@ -15,8 +15,16 @@ import {
   forecastReadonlySelectionKey,
   forecastWeekIndexCellKey,
 } from "@kiji-kinetics/costs-sheet-crdt";
-import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { CrmTable, Select, type CrmColumn } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+import {
+  formatMoneyMinor,
+  formatMoneyMinorCompact,
+  formatSignedMoneyRounded as fmtSignedIfNegative,
+} from "@kiji-kinetics/ui/formatting";
+import { COSTS_MESSAGES, type CostsText } from "./costs-messages";
+import { CostsSimulationOverlay } from "./costs-simulation-overlay";
 import { minorToMajorString } from "./costs-sheet-draft";
 import {
   handleCellBoxMouseDown,
@@ -34,47 +42,19 @@ type FocusedCell = Readonly<{
   seed: string;
 }>;
 
-const DEMAND_CURVE_LABELS: Readonly<Record<ForecastDemandCurve, string>> = {
-  seasonal_holiday: "Seasonal & holiday peak",
-  steady: "Steady baseline (100%)",
-  growth_ramp: "Organic growth (+3%/wk)",
-  winter_dip: "Winter foot-traffic dip",
-  custom: "Custom weekly curve",
-};
-
-const DEMAND_CURVE_SHORT: Readonly<Record<ForecastDemandCurve, string>> = {
-  seasonal_holiday: "Holiday curve",
-  steady: "Steady 100%",
-  growth_ramp: "Growth ramp",
-  winter_dip: "Winter dip",
-  custom: "Custom curve",
-};
-
-const DEMAND_CURVE_SELECT_ITEMS: readonly Readonly<{
-  value: ForecastDemandCurve;
-  label: string;
-}>[] = [
-  {
-    value: "seasonal_holiday",
-    label: DEMAND_CURVE_LABELS.seasonal_holiday,
-  },
-  { value: "steady", label: DEMAND_CURVE_LABELS.steady },
-  { value: "growth_ramp", label: DEMAND_CURVE_LABELS.growth_ramp },
-  { value: "winter_dip", label: DEMAND_CURVE_LABELS.winter_dip },
-  { value: "custom", label: DEMAND_CURVE_LABELS.custom },
+const DEMAND_CURVES: readonly ForecastDemandCurve[] = [
+  "seasonal_holiday",
+  "steady",
+  "growth_ramp",
+  "winter_dip",
+  "custom",
 ];
 
-const SUPPLIER_TERMS_LABELS: Readonly<Record<ForecastSupplierTerms, string>> = {
-  net_30: "Net-30 month-end",
-  net_15: "Net-15 bi-weekly",
-  cod: "COD (weekly cash)",
-};
-
-const SUPPLIER_TERMS_SHORT: Readonly<Record<ForecastSupplierTerms, string>> = {
-  net_30: "Net-30",
-  net_15: "Net-15",
-  cod: "COD",
-};
+const SUPPLIER_TERMS: readonly ForecastSupplierTerms[] = [
+  "net_30",
+  "net_15",
+  "cod",
+];
 
 function formatMajorGrouped(minor: number, digits: number): string {
   const factor = 10 ** digits;
@@ -85,22 +65,15 @@ function formatMajorGrouped(minor: number, digits: number): string {
   });
 }
 
-const SUPPLIER_TERMS_SELECT_ITEMS: readonly Readonly<{
-  value: ForecastSupplierTerms;
-  label: string;
-}>[] = [
-  { value: "net_30", label: SUPPLIER_TERMS_LABELS.net_30 },
-  { value: "net_15", label: SUPPLIER_TERMS_LABELS.net_15 },
-  { value: "cod", label: SUPPLIER_TERMS_LABELS.cod },
-];
-
 export function CostsForecastKpiStrip(
   props: Readonly<{
     forecast: Bakery12WeekForecastCalculation;
+    organisationId?: string;
   }>,
 ): React.ReactNode {
   const { summary } = props.forecast;
   const { currency } = summary;
+  const words = useMessages(COSTS_MESSAGES).forecast;
   const fmtMoney = (minor: number) =>
     formatMoneyMinor(Math.round(minor), currency);
   const fmtSigned = (minor: number) =>
@@ -145,18 +118,18 @@ export function CostsForecastKpiStrip(
   const endingNote =
     summary.capexMinor > 0
       ? summary.capexPaybackWeeks !== null
-        ? `Capex payback ~${summary.capexPaybackWeeks}w`
-        : "Capex payback > 12w"
-      : "net cash build";
+        ? words.payback(summary.capexPaybackWeeks)
+        : words.paybackOver
+      : words.netBuild;
 
   return (
     <div
       className="costs-kpi-strip costs-forecast-kpi-strip"
       role="region"
-      aria-label="12-week P&L and cash runway summary"
+      aria-label={words.summary}
     >
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">Opening bank cash</span>
+        <span className="costs-kpi-label">{words.opening}</span>
         <span className="costs-kpi-value">
           {fmtMoney(summary.openingCashMinor)}
         </span>
@@ -164,34 +137,42 @@ export function CostsForecastKpiStrip(
           {summary.openPayablesIncludedMinor > 0 ? (
             <>
               <span className="costs-actuals-pill is-warn">
-                Open AP {formatCompactMoney(summary.openPayablesIncludedMinor, currency)}
+                {words.openAp(
+                  formatCompactMoney(
+                    summary.openPayablesIncludedMinor,
+                    currency,
+                  ),
+                )}
               </span>
-              <span>queued in payables</span>
+              <span>{words.queued}</span>
             </>
           ) : (
-            <span>Starting cash reserve · {SUPPLIER_TERMS_LABELS[summary.supplierTerms]}</span>
+            <span>{words.reserve(words.terms[summary.supplierTerms])}</span>
           )}
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">12-week projected sales</span>
+        <span className="costs-kpi-label">{words.sales}</span>
         <span className="costs-kpi-value">
           {fmtMoney(summary.totalGrossSalesMinor)}
         </span>
         <span className="costs-kpi-sub">
           <span className="costs-actuals-pill is-info">
-            {DEMAND_CURVE_SHORT[summary.demandCurve]}
+            {words.curveShort[summary.demandCurve]}
           </span>
           <span>
-            Peak {summary.peakDemandWeekCode} ({summary.peakDemandIndexPct}%) ·{" "}
-            {summary.totalPlannedUnits.toLocaleString("en-US")} units
+            {words.peak(
+              summary.peakDemandWeekCode,
+              summary.peakDemandIndexPct,
+              summary.totalPlannedUnits.toLocaleString("en-US"),
+            )}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">12-week operating profit</span>
+        <span className="costs-kpi-label">{words.profit}</span>
         <span className={`costs-kpi-value ${profitClass}`}>
           {fmtSigned(summary.totalOperatingProfitMinor)}
         </span>
@@ -201,14 +182,14 @@ export function CostsForecastKpiStrip(
           </span>
           <span>
             {summary.extraShiftWeeksCount > 0
-              ? `incl. ${summary.extraShiftWeeksCount} extra-shift wk${summary.extraShiftWeeksCount === 1 ? "" : "s"}`
-              : "Base shift staffing"}
+              ? words.extraShifts(summary.extraShiftWeeksCount)
+              : words.baseShift}
           </span>
         </span>
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">Lowest cash trough</span>
+        <span className="costs-kpi-label">{words.trough}</span>
         <span
           className={`costs-kpi-value${summary.hasCashShortfall ? " is-negative" : ""}`}
         >
@@ -223,7 +204,7 @@ export function CostsForecastKpiStrip(
       </div>
 
       <div className="costs-kpi-cell">
-        <span className="costs-kpi-label">Ending bank cash (W12)</span>
+        <span className="costs-kpi-label">{words.ending}</span>
         <span className={`costs-kpi-value ${endingClass}`}>
           {fmtSignedIfNegative(summary.endingCashMinor, currency)}
         </span>
@@ -234,6 +215,9 @@ export function CostsForecastKpiStrip(
           <span>{endingNote}</span>
         </span>
       </div>
+      {props.organisationId !== undefined && (
+        <CostsSimulationOverlay organisationId={props.organisationId} />
+      )}
     </div>
   );
 }
@@ -272,6 +256,15 @@ export function CostsForecastControlsBar(
     presence,
   } = props;
 
+  const words = useMessages(COSTS_MESSAGES).forecast;
+  const curveItems = DEMAND_CURVES.map((value) => ({
+    value,
+    label: words.curve[value],
+  }));
+  const termsItems = SUPPLIER_TERMS.map((value) => ({
+    value,
+    label: words.terms[value],
+  }));
   const openingRaw = minorToMajorString(plan.openingCashMinor, digits);
   const openingDisplay = formatMajorGrouped(plan.openingCashMinor, digits);
   const shiftThresholdFormatted = String(plan.extraShiftThresholdPct);
@@ -296,16 +289,16 @@ export function CostsForecastControlsBar(
     <div
       className="costs-forecast-controls-bar"
       role="region"
-      aria-label="12-week forecast scenario and cash levers"
+      aria-label={words.controls}
     >
       <div className="costs-forecast-control-group">
         <span className="costs-forecast-control-label">
           <CalendarRange size={13} aria-hidden="true" />
-          <span>Seasonality</span>
+          <span>{words.seasonality}</span>
         </span>
         <Select.Root
           name="forecastDemandCurve"
-          items={DEMAND_CURVE_SELECT_ITEMS}
+          items={curveItems}
           disabled={!canEdit}
           value={plan.demandCurve}
           onValueChange={(next) => {
@@ -322,7 +315,7 @@ export function CostsForecastControlsBar(
           <Select.Trigger
             size="sm"
             className="costs-forecast-select"
-            aria-label="12-week demand curve"
+            aria-label={words.curveCell}
           >
             <Select.Value />
           </Select.Trigger>
@@ -336,12 +329,12 @@ export function CostsForecastControlsBar(
               ] as const
             ).map((curve) => (
               <Select.Item key={curve} value={curve}>
-                {DEMAND_CURVE_LABELS[curve]}
+                {words.curve[curve]}
               </Select.Item>
             ))}
             {plan.demandCurve === "custom" && (
               <Select.Item value="custom" disabled>
-                {DEMAND_CURVE_LABELS.custom}
+                {words.curve.custom}
               </Select.Item>
             )}
           </Select.Popup>
@@ -351,11 +344,11 @@ export function CostsForecastControlsBar(
       <div className="costs-forecast-control-group">
         <span className="costs-forecast-control-label">
           <Landmark size={13} aria-hidden="true" />
-          <span>Payables</span>
+          <span>{words.payables}</span>
         </span>
         <Select.Root
           name="forecastSupplierTerms"
-          items={SUPPLIER_TERMS_SELECT_ITEMS}
+          items={termsItems}
           disabled={!canEdit}
           value={plan.supplierTerms}
           onValueChange={(next) => {
@@ -367,14 +360,14 @@ export function CostsForecastControlsBar(
           <Select.Trigger
             size="sm"
             className="costs-forecast-select"
-            aria-label="Supplier payment terms"
+            aria-label={words.termsCell}
           >
             <Select.Value />
           </Select.Trigger>
           <Select.Popup align="start" alignItemWithTrigger={false}>
-            {(["net_30", "net_15", "cod"] as const).map((terms) => (
-              <Select.Item key={terms} value={terms}>
-                {SUPPLIER_TERMS_LABELS[terms]}
+            {termsItems.map((terms) => (
+              <Select.Item key={terms.value} value={terms.value}>
+                {terms.label}
               </Select.Item>
             ))}
           </Select.Popup>
@@ -386,13 +379,13 @@ export function CostsForecastControlsBar(
         style={peerCellStyle(openingPeers)}
       >
         <CellPeerOutline peers={openingPeers} />
-        <span className="costs-forecast-field-tag">Opening cash</span>
+        <span className="costs-forecast-field-tag">{words.openingCash}</span>
         <span className="costs-forecast-field-affix">{currencySymbol}</span>
         <input
           type="text"
           inputMode="decimal"
           disabled={!canEdit}
-          aria-label="Opening bank cash"
+          aria-label={words.opening}
           value={resolveInputValue(
             focusedCell,
             FORECAST_OPENING_CASH_CELL_KEY,
@@ -416,14 +409,14 @@ export function CostsForecastControlsBar(
           style={peerCellStyle(thresholdPeers)}
         >
           <CellPeerOutline peers={thresholdPeers} />
-          <span className="costs-forecast-field-tag">Extra shift ≥</span>
+          <span className="costs-forecast-field-tag">{words.extraShift}</span>
           <input
             type="number"
             min={101}
             max={400}
             step={5}
             disabled={!canEdit}
-            aria-label="Extra shift demand threshold percent"
+            aria-label={words.extraShiftCell}
             value={resolveInputValue(
               focusedCell,
               FORECAST_EXTRA_SHIFT_THRESHOLD_PCT_CELL_KEY,
@@ -451,13 +444,13 @@ export function CostsForecastControlsBar(
           style={peerCellStyle(shiftCostPeers)}
         >
           <CellPeerOutline peers={shiftCostPeers} />
-          <span className="costs-forecast-field-tag">+Shift / wk</span>
+          <span className="costs-forecast-field-tag">{words.shiftCost}</span>
           <span className="costs-forecast-field-affix">{currencySymbol}</span>
           <input
             type="text"
             inputMode="decimal"
             disabled={!canEdit}
-            aria-label="Extra shift weekly labor cost"
+            aria-label={words.shiftCostCell}
             value={resolveInputValue(
               focusedCell,
               FORECAST_EXTRA_SHIFT_WEEKLY_MINOR_CELL_KEY,
@@ -487,14 +480,14 @@ export function CostsForecastControlsBar(
         <CellPeerOutline peers={capexPeers} />
         <span className="costs-forecast-field-tag">
           <Sparkles size={11} aria-hidden="true" />
-          <span>W1 Capex</span>
+          <span>{words.capex}</span>
         </span>
         <span className="costs-forecast-field-affix">{currencySymbol}</span>
         <input
           type="text"
           inputMode="decimal"
           disabled={!canEdit}
-          aria-label="Week 1 equipment capex"
+          aria-label={words.capexCell}
           value={resolveInputValue(
             focusedCell,
             FORECAST_CAPEX_MINOR_CELL_KEY,
@@ -522,6 +515,7 @@ export function CostsForecastTrajectoryChart(
   }>,
 ): React.ReactNode {
   const { weeks, summary } = props.forecast;
+  const words = useMessages(COSTS_MESSAGES).forecast;
   const baselineY = 92;
   const topY = 14;
   const chartSpan = baselineY - topY;
@@ -562,35 +556,30 @@ export function CostsForecastTrajectoryChart(
     <div
       className="costs-forecast-chart-card"
       role="region"
-      aria-label="12-week operating profit and bank cash trajectory"
+      aria-label={words.chart}
     >
       <div className="costs-forecast-chart-head">
         <div className="costs-forecast-chart-title">
           <TrendingUp size={14} aria-hidden="true" />
-          <strong>
-            12-Week Operating Profit &amp; Bank Cash Trajectory (
-            {props.currencySymbol})
-          </strong>
+          <strong>{words.chartTitle(props.currencySymbol)}</strong>
           {summary.peakExtraBulkTiersUnlocked > 0 && (
             <span className="costs-actuals-pill is-pos">
-              +{summary.peakExtraBulkTiersUnlocked} peak bulk tier
-              {summary.peakExtraBulkTiersUnlocked === 1 ? "" : "s"}
+              {words.peakTiers(summary.peakExtraBulkTiersUnlocked)}
             </span>
           )}
         </div>
         <div className="costs-forecast-chart-legend">
           <span>
             <i className="costs-legend-swatch is-profit" aria-hidden="true" />
-            Weekly operating profit
+            {words.weeklyProfit}
           </span>
           <span>
             <i className="costs-legend-swatch is-lump" aria-hidden="true" />
-            Rent, {SUPPLIER_TERMS_SHORT[summary.supplierTerms]} &amp; capex
-            outflows
+            {words.outflows(words.termsShort[summary.supplierTerms])}
           </span>
           <span>
             <i className="costs-legend-swatch is-cash" aria-hidden="true" />
-            Ending bank cash
+            {words.endingCash}
           </span>
         </div>
       </div>
@@ -600,7 +589,7 @@ export function CostsForecastTrajectoryChart(
         width="100%"
         height="116"
         className="costs-forecast-svg"
-        aria-label="12-week cash and operating profit chart"
+        aria-label={words.svg}
       >
         <line
           x1="28"
@@ -656,15 +645,18 @@ export function CostsForecastTrajectoryChart(
                 rx={3}
                 fill={
                   isNeg
-                    ? "#e11d48"
+                    ? "var(--pantry-state-bad)"
                     : isPeak
-                      ? "#059669"
-                      : "#10b981"
+                      ? "var(--pantry-state-ok-line)"
+                      : "var(--pantry-state-ok)"
                 }
                 opacity={isPeak ? 0.96 : 0.84}
               >
                 <title>
-                  {`${wk.shortLabel}: Profit ${formatMoneyMinor(wk.operatingProfitMinor, summary.currency)}`}
+                  {words.barProfit(
+                    wk.shortLabel,
+                    formatMoneyMinor(wk.operatingProfitMinor, summary.currency),
+                  )}
                 </title>
               </rect>
               {lumpHeight > 0 && (
@@ -677,7 +669,10 @@ export function CostsForecastTrajectoryChart(
                   fill="#fbbf24"
                 >
                   <title>
-                    {`${wk.shortLabel}: Lump outflow ${formatMoneyMinor(wk.lumpOutflowMinor, summary.currency)}`}
+                    {words.barLump(
+                      wk.shortLabel,
+                      formatMoneyMinor(wk.lumpOutflowMinor, summary.currency),
+                    )}
                   </title>
                 </rect>
               )}
@@ -687,7 +682,7 @@ export function CostsForecastTrajectoryChart(
 
         <polyline
           fill="none"
-          stroke="#2563eb"
+          stroke="var(--pantry-state-busy-line)"
           strokeWidth="2.5"
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -701,12 +696,12 @@ export function CostsForecastTrajectoryChart(
           if (!isTrough && !isEnding && !isPeak) return null;
           const fill =
             isTrough && summary.hasCashShortfall
-              ? "#dc2626"
+              ? "var(--pantry-state-bad-line)"
               : isTrough
-                ? "#f59e0b"
+                ? "var(--pantry-state-warn-line)"
                 : isEnding
-                  ? "#059669"
-                  : "#2563eb";
+                  ? "var(--pantry-state-ok-line)"
+                  : "var(--pantry-state-busy-line)";
           return (
             <circle
               key={`dot-${wk.weekCode}`}
@@ -718,7 +713,10 @@ export function CostsForecastTrajectoryChart(
               strokeWidth="1.6"
             >
               <title>
-                {`${wk.shortLabel} ending cash: ${formatMoneyMinor(wk.endingCashMinor, summary.currency)}`}
+                {words.dotCash(
+                  wk.shortLabel,
+                  formatMoneyMinor(wk.endingCashMinor, summary.currency),
+                )}
               </title>
             </circle>
           );
@@ -756,7 +754,7 @@ export function CostsForecastTrajectoryChart(
   );
 }
 
-type ForecastSheetRow = Readonly<{
+type ForecastRowSpec = Readonly<{
   id:
     | "demand_index"
     | "gross_sales"
@@ -768,59 +766,50 @@ type ForecastSheetRow = Readonly<{
     | "operating_profit"
     | "cash_outflows"
     | "ending_cash";
-  label: string;
   emphasis: "bold" | "section" | "muted" | "normal";
 }>;
 
-const FORECAST_ROWS: readonly ForecastSheetRow[] = [
+type ForecastSheetRow = ForecastRowSpec & Readonly<{ label: string }>;
+
+const FORECAST_ROWS: readonly ForecastRowSpec[] = [
   {
     id: "demand_index",
-    label: "Seasonality demand index",
     emphasis: "bold",
   },
   {
     id: "gross_sales",
-    label: "Gross revenue (counter + online)",
     emphasis: "normal",
   },
   {
     id: "cogs",
-    label: "− Ingredient & packaging COGS",
     emphasis: "muted",
   },
   {
     id: "waste_tax_fees",
-    label: "− Bake waste, tax & card fees",
     emphasis: "muted",
   },
   {
     id: "gross_contrib",
-    label: "= Gross contribution",
     emphasis: "section",
   },
   {
     id: "labor",
-    label: "− Baker & barista labor (shift step)",
     emphasis: "muted",
   },
   {
     id: "rent",
-    label: "− Shop rent & occupancy (accrual)",
     emphasis: "muted",
   },
   {
     id: "operating_profit",
-    label: "= Weekly operating profit",
     emphasis: "section",
   },
   {
     id: "cash_outflows",
-    label: "Cash bills paid (suppliers, rent, capex)",
     emphasis: "muted",
   },
   {
     id: "ending_cash",
-    label: "Ending bank cash",
     emphasis: "bold",
   },
 ];
@@ -843,6 +832,12 @@ export function CostsForecastSheet(
   const { forecast, canEdit, focusedCell, presence } = props;
   const { weeks, summary } = forecast;
   const { currency } = summary;
+  const text = useMessages(COSTS_MESSAGES);
+  const words = text.forecast;
+  const rows: readonly ForecastSheetRow[] = FORECAST_ROWS.map((row) => ({
+    ...row,
+    label: words.row[row.id],
+  }));
 
   const weekColumns: readonly CrmColumn<ForecastSheetRow>[] = weeks.map(
     (wk, wIdx) => ({
@@ -879,7 +874,7 @@ export function CostsForecastSheet(
                 disabled={!canEdit}
                 data-sheet-row={rowIndex}
                 data-sheet-col={`w_${wIdx}`}
-                aria-label={`${wk.shortLabel} seasonality demand index percent`}
+                aria-label={words.demandCell(wk.shortLabel)}
                 value={resolveInputValue(focusedCell, cellKey, formatted)}
                 onFocus={(e) =>
                   props.onFocusCell(cellKey, formatted, e.currentTarget)
@@ -902,6 +897,7 @@ export function CostsForecastSheet(
           wk,
           wIdx === summary.lowestCashWeekIndex,
           currency,
+          words,
         );
 
         return (
@@ -928,7 +924,7 @@ export function CostsForecastSheet(
   const columns: readonly CrmColumn<ForecastSheetRow>[] = [
     {
       id: "line",
-      label: "Weekly P&L & cash line",
+      label: words.line,
       kind: "text",
       width: 248,
       minWidth: 214,
@@ -944,7 +940,7 @@ export function CostsForecastSheet(
     ...weekColumns,
     {
       id: "total",
-      label: "12w Total",
+      label: words.total,
       kind: "number",
       width: 112,
       minWidth: 98,
@@ -955,7 +951,7 @@ export function CostsForecastSheet(
       render: (row, rowIndex) => {
         const selKey = forecastReadonlySelectionKey(row.id, "total");
         const peers = presence.peersByCell.get(selKey);
-        const rendered = renderForecastTotalValue(row.id, forecast);
+        const rendered = renderForecastTotalValue(row.id, forecast, words);
         return (
           <div
             className={`costs-cell-box is-readonly is-forecast-total${row.emphasis === "section" ? " is-forecast-section" : ""}${peers?.length ? " has-peer" : ""}`}
@@ -964,7 +960,7 @@ export function CostsForecastSheet(
             data-sheet-row={rowIndex}
             data-sheet-col="total"
             title={rendered.tooltip}
-            aria-label={`${row.label} 12-week total`}
+            aria-label={words.totalCell(row.label)}
             onFocus={() => props.onFocusCell(selKey, rendered.plainText)}
             onBlur={() => props.onBlurCell(selKey)}
             onKeyDown={(e) => handleSheetKeyDown(e, rowIndex, "total")}
@@ -981,15 +977,15 @@ export function CostsForecastSheet(
     <CrmTable
       key="forecast"
       className="costs-crm-sheet costs-forecast-crm-sheet"
-      label="12-week rolling P&L and cash runway forecast spreadsheet"
-      rows={FORECAST_ROWS}
+      label={words.sheet}
+      rows={rows}
       columns={columns}
       rowId={(row) => row.id}
       rowLabel={(row) => row.label}
       rowSurfaceTarget={(row) => `forecast:${row.id}`}
       initialPinned={["line"]}
-      emptyTitle="No forecast rows"
-      emptyDescription="Configure weekly products and supplier costs to project 12-week cash."
+      emptyTitle={words.noRows}
+      emptyDescription={words.noRowsHint}
     />
   );
 }
@@ -1065,6 +1061,7 @@ function renderForecastWeekValue(
   wk: ForecastWeekColumn,
   isLowestTrough: boolean,
   currency: string,
+  words: CostsText["forecast"],
 ): Readonly<{
   node: React.ReactNode;
   plainText: string;
@@ -1083,7 +1080,10 @@ function renderForecastWeekValue(
       return {
         node: <span>{txt}</span>,
         plainText: txt,
-        tooltip: `${exact(wk.grossSalesMinor)} · ${wk.plannedUnits.toLocaleString("en-US")} units`,
+        tooltip: words.unitsTip(
+          exact(wk.grossSalesMinor),
+          wk.plannedUnits.toLocaleString("en-US"),
+        ),
       };
     }
     case "cogs": {
@@ -1093,14 +1093,18 @@ function renderForecastWeekValue(
         node: hasBulkGain ? (
           <span className="costs-forecast-tagged-val is-pos">
             <span>{txt}</span>
-            <span className="costs-forecast-mini-tag is-pos">bulk</span>
+            <span className="costs-forecast-mini-tag is-pos">{words.bulk}</span>
           </span>
         ) : (
           <span className="costs-cell-muted">{txt}</span>
         ),
-        plainText: hasBulkGain ? `${txt} (bulk)` : txt,
+        plainText: hasBulkGain ? words.withBulk(txt) : txt,
         tooltip: hasBulkGain
-          ? `${exact(wk.cogsMinor)} · +${wk.extraBulkTiersUnlocked} bulk tier unlocked (saves ${exact(wk.weeklyTierSavingsMinor)}/wk)`
+          ? words.bulkTip(
+              exact(wk.cogsMinor),
+              wk.extraBulkTiersUnlocked,
+              exact(wk.weeklyTierSavingsMinor),
+            )
           : exact(wk.cogsMinor),
       };
     }
@@ -1109,7 +1113,11 @@ function renderForecastWeekValue(
       return {
         node: <span className="costs-cell-muted">{txt}</span>,
         plainText: txt,
-        tooltip: `Waste ${exact(wk.wasteMinor)} + Tax ${exact(wk.includedTaxMinor)} + Fees ${exact(wk.channelFeeMinor)}`,
+        tooltip: words.wasteTip(
+          exact(wk.wasteMinor),
+          exact(wk.includedTaxMinor),
+          exact(wk.channelFeeMinor),
+        ),
       };
     }
     case "gross_contrib": {
@@ -1126,14 +1134,16 @@ function renderForecastWeekValue(
         node: wk.extraShiftActive ? (
           <span className="costs-forecast-tagged-val is-warn">
             <span>{txt}</span>
-            <span className="costs-forecast-mini-tag is-warn">+shift</span>
+            <span className="costs-forecast-mini-tag is-warn">
+              {words.shift}
+            </span>
           </span>
         ) : (
           <span className="costs-cell-muted">{txt}</span>
         ),
-        plainText: wk.extraShiftActive ? `${txt} (+shift)` : txt,
+        plainText: wk.extraShiftActive ? words.withShift(txt) : txt,
         tooltip: wk.extraShiftActive
-          ? `${exact(wk.laborMinor)} · Includes peak extra baker/barista shift`
+          ? words.shiftTip(exact(wk.laborMinor))
           : exact(wk.laborMinor),
       };
     }
@@ -1142,7 +1152,7 @@ function renderForecastWeekValue(
       return {
         node: <span className="costs-cell-muted">{txt}</span>,
         plainText: txt,
-        tooltip: `${exact(wk.accrualRentMinor)} weekly accrual`,
+        tooltip: words.accrual(exact(wk.accrualRentMinor)),
       };
     }
     case "operating_profit": {
@@ -1161,9 +1171,9 @@ function renderForecastWeekValue(
       const txt = totalOut === 0 ? "—" : compact(totalOut);
       const tag =
         wk.capexCashOutMinor > 0
-          ? "capex"
+          ? words.capexTag
           : wk.rentCashOutMinor > 0
-            ? "rent"
+            ? words.rentTag
             : null;
       return {
         node:
@@ -1176,7 +1186,11 @@ function renderForecastWeekValue(
             <span className="costs-cell-muted">{txt}</span>
           ),
         plainText: txt,
-        tooltip: `Suppliers ${exact(wk.supplierCashOutMinor)} · Rent paid ${exact(wk.rentCashOutMinor)}${wk.capexCashOutMinor > 0 ? ` · Capex ${exact(wk.capexCashOutMinor)}` : ""}`,
+        tooltip: words.outflowTip(
+          exact(wk.supplierCashOutMinor),
+          exact(wk.rentCashOutMinor),
+          wk.capexCashOutMinor > 0 ? exact(wk.capexCashOutMinor) : null,
+        ),
       };
     }
     case "ending_cash": {
@@ -1190,7 +1204,10 @@ function renderForecastWeekValue(
       return {
         node: <strong className={cls}>{txt}</strong>,
         plainText: txt,
-        tooltip: `${exact(wk.endingCashMinor)} (net wk cash ${formatCompactSignedMoney(wk.netCashFlowMinor, currency)})`,
+        tooltip: words.endingTip(
+          exact(wk.endingCashMinor),
+          formatCompactSignedMoney(wk.netCashFlowMinor, currency),
+        ),
       };
     }
   }
@@ -1199,6 +1216,7 @@ function renderForecastWeekValue(
 function renderForecastTotalValue(
   rowId: ForecastSheetRow["id"],
   forecast: Bakery12WeekForecastCalculation,
+  words: CostsText["forecast"],
 ): Readonly<{
   node: React.ReactNode;
   plainText: string;
@@ -1211,11 +1229,11 @@ function renderForecastTotalValue(
 
   switch (rowId) {
     case "demand_index": {
-      const txt = `Avg ${Math.round(s.averageDemandIndexPct)}%`;
+      const txt = words.average(Math.round(s.averageDemandIndexPct));
       return {
         node: <span className="costs-cell-muted">{txt}</span>,
         plainText: txt,
-        tooltip: `12-week average demand index ${s.averageDemandIndexPct.toFixed(1)}%`,
+        tooltip: words.averageTip(s.averageDemandIndexPct.toFixed(1)),
       };
     }
     case "gross_sales": {
@@ -1233,7 +1251,10 @@ function renderForecastTotalValue(
         plainText: txt,
         tooltip:
           s.totalBulkTierSavingsMinor > 0
-            ? `${exact(s.totalCogsMinor)} (total bulk savings ${exact(s.totalBulkTierSavingsMinor)})`
+            ? words.bulkSavings(
+                exact(s.totalCogsMinor),
+                exact(s.totalBulkTierSavingsMinor),
+              )
             : exact(s.totalCogsMinor),
       };
     }
@@ -1285,7 +1306,7 @@ function renderForecastTotalValue(
       return {
         node: <span>{txt}</span>,
         plainText: txt,
-        tooltip: `${exact(totalOut)}${s.endingPayablesBalanceMinor > 0 ? ` · Unsettled net payables at W12: ${exact(s.endingPayablesBalanceMinor)}` : ""}`,
+        tooltip: `${exact(totalOut)}${s.endingPayablesBalanceMinor > 0 ? words.unsettled(exact(s.endingPayablesBalanceMinor)) : ""}`,
       };
     }
     case "ending_cash": {
@@ -1294,7 +1315,10 @@ function renderForecastTotalValue(
       return {
         node: <strong className={cls}>{txt}</strong>,
         plainText: txt,
-        tooltip: `Ending bank cash ${exact(s.endingCashMinor)} (12w build ${formatCompactSignedMoney(s.netCashBuildMinor, currency)})`,
+        tooltip: words.endingTotalTip(
+          exact(s.endingCashMinor),
+          formatCompactSignedMoney(s.netCashBuildMinor, currency),
+        ),
       };
     }
   }
@@ -1308,15 +1332,10 @@ function resolveInputValue(
   return focused?.cellKey === cellKey ? focused.raw : formatted;
 }
 
-function fmtSignedIfNegative(amountMinor: number, currency: string): string {
-  if (amountMinor < 0) {
-    return `−${formatMoneyMinor(Math.abs(Math.round(amountMinor)), currency)}`;
-  }
-  return formatMoneyMinor(Math.round(amountMinor), currency);
-}
-
 function formatCompactMoney(amountMinor: number, currency: string): string {
   const abs = Math.abs(Math.round(amountMinor));
+  // Japanese counts large amounts in 万, as `Intl` does for `ja-JP`.
+  if (portalLanguage() === "ja") return formatMoneyMinorCompact(abs, currency);
   const upper = currency.toUpperCase();
   if (upper === "JPY") {
     if (abs >= 1_000_000) {

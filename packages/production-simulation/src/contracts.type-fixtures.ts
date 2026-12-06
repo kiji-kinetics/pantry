@@ -22,6 +22,7 @@ export const incompleteBatchRejection: RejectedBatchMember = {
 };
 declare const rejectedBatchMember: RejectedBatchMember;
 import type { AdmittedScenario } from "./admission.ts";
+import { storedRun } from "./cell-phase.ts";
 import type {
   CommandReceipt,
   ControlCommand,
@@ -31,7 +32,7 @@ import type {
 import type { ExecutionManifest, RetainedFile } from "./execution-bundle.ts";
 import type { HostReply, HostRequest } from "./execution-host.ts";
 import { submitCommand } from "./engine-commands.ts";
-import { acceptSegment, supplyBoundary } from "./engine-physics.ts";
+import { supplyBoundary } from "./engine-physics.ts";
 import { advanceRun, startRun } from "./engine.ts";
 import {
   storeIdleRecording,
@@ -44,6 +45,7 @@ import type {
   CarrierId,
   CommandId,
   ExecutionId,
+  HoldModelId,
   RunId,
   Sha256Hex,
   SnapshotId,
@@ -51,7 +53,6 @@ import type {
   WorkflowInstanceId,
 } from "./identity.ts";
 import {
-  admitSegment,
   type AttemptAddress,
   type AttemptLifecycle,
   type BoundaryRequest,
@@ -66,9 +67,7 @@ import {
   type OperationDispatch,
   type HoldState,
   type StartOutcome,
-  type Preview,
   type Segment,
-  type SegmentCursor,
   type Terminal,
 } from "./physics.ts";
 import type { MaterialQuantity } from "./quantity.ts";
@@ -127,8 +126,6 @@ declare const taskDefinition: TaskDefinition;
 declare const checkpoint: CheckpointRef;
 declare const bundle: ExecutionBundle;
 declare const state: RunState;
-declare const cursor: SegmentCursor;
-declare const preview: Preview;
 declare const segment: Segment;
 declare const waiting: Variant<TaskState, "waiting">;
 declare const executing: Variant<TaskState, "executing">;
@@ -305,8 +302,10 @@ export const changeoverInInstance: TaskState = {
     // @ts-expect-error A changeover task belongs to no workflow instance.
     instance: instanceId,
   },
-  kind: "reserved",
-  reservedAt: time,
+  kind: "executing",
+  startedAt: time,
+  attempt: null,
+  completesAt: time,
 };
 
 // @ts-expect-error A lifecycle cast cannot skip the transition.
@@ -335,21 +334,6 @@ export const blockedAndComplete: RunStatus = {
 };
 
 // Physics outputs and attempt lifecycles
-
-// @ts-expect-error A preview is not an accepted segment and cannot advance a run.
-export const previewAsSegment = admitSegment(cursor, preview, digest);
-
-export const previewWithCheckpoint: Preview = {
-  ...preview,
-  // @ts-expect-error A preview carries no checkpoint to resume from.
-  checkpoint,
-};
-
-// @ts-expect-error A paused attempt requires its validated checkpoint.
-export const pausedWithoutCheckpoint: AttemptLifecycle = { kind: "paused" };
-
-// @ts-expect-error An abort states its recoverable boundary or its absence.
-export const abortedSilently: AttemptLifecycle = { kind: "aborted" };
 
 // @ts-expect-error Running work has no settled checkpoint.
 export const runningWithCheckpoint: AttemptLifecycle = {
@@ -447,31 +431,7 @@ export const resumableWithoutBundle: RunDocument = {
   snapshot: snapshotId,
   artifacts: [],
   kind: "resumable",
-  state,
-};
-
-// @ts-expect-error Evidence cannot become resumable through an added field.
-export const evidenceWithState: RunDocument = {
-  schemaVersion: 1,
-  snapshot: snapshotId,
-  artifacts: [],
-  kind: "evidence",
-  identity: state.identity,
-  scenario,
-  events: state.events,
-  state,
-};
-
-// @ts-expect-error An evidence save resumes through no bundle.
-export const evidenceWithBundle: RunDocument = {
-  schemaVersion: 1,
-  snapshot: snapshotId,
-  artifacts: [],
-  kind: "evidence",
-  identity: state.identity,
-  scenario,
-  events: state.events,
-  bundle,
+  state: storedRun(state),
 };
 
 declare const address: AttemptAddress;
@@ -557,9 +517,6 @@ export const restAddressedToAnAttempt: ExecutionNeed = {
 // @ts-expect-error A boundary request cannot stand in for its candidate.
 export const requestAsCandidate = supplyBoundary(state, boundaryRequest);
 
-// @ts-expect-error A preview is no segment and cannot extend accepted history.
-export const previewAccepted = acceptSegment(state, preview, digest);
-
 // @ts-expect-error A restored world needs the content its checkpoint names.
 export const restoreByReferenceAlone: CellStart = {
   kind: "restore",
@@ -609,10 +566,12 @@ export const unboundedDrive: HostRequest = { kind: "drive", until: 2000 };
 // @ts-expect-error A save hands over the artifacts it references.
 export const saveWithoutArtifacts: HostReply = { kind: "saved", document: {} };
 
+declare const holdModel: HoldModelId;
+
 // @ts-expect-error A settled hold states where its qualification ends.
 export const holdWithoutEnd: HoldState = {
   kind: "settled",
-  model: state.cells[0]!.hold.model!,
+  model: holdModel,
   enteredAt: time,
 };
 

@@ -1,5 +1,9 @@
 # Purin logo
 
+This folder is a record. Since 2 December 2026 the brand mark is the turned
+キ of [`docs/brand/kiji-mark`](../kiji-mark), and no build makes these files
+again.
+
 The Purin mark is a dark cat that looks at a custard pudding. The owner chose
 this image on 19 November 2026. The mark has four flat colours:
 

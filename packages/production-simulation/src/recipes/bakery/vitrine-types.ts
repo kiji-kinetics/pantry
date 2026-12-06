@@ -1,4 +1,4 @@
-import type { HumanId } from "./schedule.ts";
+import type { HumanId } from "./schedule-types.ts";
 
 // The types of the vitrine demand of the simulated café: the customer orders
 // and their channels, the refill waves, the stock snapshot, the rush presets

@@ -441,10 +441,13 @@ async function checkLiveRecordingBoundaries(evidence) {
     await import(
       sourceUrl("packages/production-simulation/src/runs/oven-live-physics.ts")
     );
-  const { PhysicsModel, disposePhysicsObject, samplePhysics } = await import(
+  const { PhysicsModel, samplePhysics } = await import(
     sourceUrl(
       "areas/kitchen/ui/features/workflow-simulator/spatial/physics-model.ts",
     )
+  );
+  const { disposeObject } = await import(
+    sourceUrl("areas/kitchen/ui/features/scene/dispose.ts")
   );
   const { ROBOTS } = await import(
     sourceUrl("packages/bakery-model/src/bakery-robots.ts")
@@ -501,7 +504,7 @@ async function checkLiveRecordingBoundaries(evidence) {
     for (const endpoint of endpoints) {
       const motion = ovenFrameMotion(frame, endpoint);
       if (previousScene !== scene) {
-        model?.root.traverse(disposePhysicsObject);
+        model?.root.traverse(disposeObject);
         model = new PhysicsModel(motion);
         previousScene = scene;
       } else model.setPersistentMotion(motion);
@@ -549,7 +552,7 @@ async function checkLiveRecordingBoundaries(evidence) {
     }
     if (!refused) throw new Error("An edited live recording was accepted.");
   }
-  model?.root.traverse(disposePhysicsObject);
+  model?.root.traverse(disposeObject);
   if (records.length !== 13 || recoveries !== 2 || idle !== 1 || handoffs !== 4)
     throw new Error("Live operation and recovery coverage is incomplete.");
   return {
@@ -1186,10 +1189,13 @@ async function checkOvenPhysicsSample({ path, task, endpoint }) {
     const { readOvenScene } = await import(
       sourceUrl("packages/production-simulation/src/runs/oven-live-physics.ts")
     );
-    const { PhysicsModel, disposePhysicsObject, samplePhysics } = await import(
+    const { PhysicsModel, samplePhysics } = await import(
       sourceUrl(
         "areas/kitchen/ui/features/workflow-simulator/spatial/physics-model.ts",
       )
+    );
+    const { disposeObject } = await import(
+      sourceUrl("areas/kitchen/ui/features/scene/dispose.ts")
     );
     const { ROBOTS } = await import(
       sourceUrl("packages/bakery-model/src/bakery-robots.ts")
@@ -1238,7 +1244,7 @@ async function checkOvenPhysicsSample({ path, task, endpoint }) {
           `Rendered ${body} transform differs from its solver sample.`,
         );
     }
-    model.root.traverse(disposePhysicsObject);
+    model.root.traverse(disposeObject);
     let refusedVisual = false;
     try {
       await recordings.operation(
@@ -1597,7 +1603,7 @@ async function checkIndexedRecordingAccess(paths) {
   content.digest = digest;
   packEntry.digest = digest;
   packEntry.byteLength = bytes.byteLength;
-  edited.document = await engine.resumableDocument(
+  edited.document = await engine.storedDocument(
     edited.document.state,
     edited.document.bundle,
     edited.document.artifacts,
@@ -1692,7 +1698,9 @@ async function exerciseFinancierOperator(page) {
   });
   if ((await confirm.count()) > 0 && (await confirm.isEnabled()))
     throw new Error("An uncertain save permits another submission.");
-  await shared.getByRole("button", { name: "Check the saved run", exact: true }).click();
+  await shared
+    .getByRole("button", { name: "Check the saved run", exact: true })
+    .click();
   await shared
     .getByRole("status")
     .filter({ hasText: "verified by exact readback" })

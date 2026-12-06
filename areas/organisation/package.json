@@ -50,6 +50,7 @@
     "@kiji-kinetics/ui": "workspace:*",
     "@kiji-kinetics/area-commerce-contract": "workspace:*",
     "@kiji-kinetics/area-inbox-contract": "workspace:*",
+    "@kiji-kinetics/area-cafe-contract": "workspace:*",
     "@kiji-kinetics/area-devices-contract": "workspace:*",
     "@kiji-kinetics/area-kitchen-contract": "workspace:*",
     "@kiji-kinetics/area-brain-contract": "workspace:*",

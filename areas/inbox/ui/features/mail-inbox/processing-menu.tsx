@@ -20,7 +20,84 @@ import {
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
 import { GlideHighlight } from "@kiji-kinetics/ui/glide-highlight";
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import "@kiji-kinetics/ui/action-menu.css";
+import { INBOX_TEXT } from "./inbox-messages";
+
+const PROCESSING_TEXT = defineMessages({
+  en: {
+    inboxOptions: "Inbox options",
+    show: "Show",
+    automaticProcessing: "Automatic mailbox processing",
+    jevApplies: "JEV applies published rules to new emails.",
+    unavailable: "Unavailable",
+    checking: "Checking…",
+    updating: "Updating…",
+    on: "On",
+    off: "Off",
+    privacy: "Email processing and privacy",
+    reviewRules: "Review Inbox rules",
+    privacyParagraphs: [
+      "JEV receives email evidence through TypeSafe to categorize and prioritize new mail using your published rules. Resuming starts with future arrivals. Saved rules and classifications remain when you pause; older mail is classified only when you request it.",
+      "Matching reply rules can delegate work to the assigned mailbox agent. That work uses the model provider selected in Integrations, such as OpenAI through your ChatGPT connection. Prepared replies require your approval before sending.",
+      "Email evidence sent to TypeSafe or your agent’s model provider is subject to that provider’s terms, data settings and service providers. Training settings and retention are separate controls; disabling training does not establish a deletion period.",
+      "A fixed retention period and complete downstream-provider list for the current ChatGPT Pro/Codex pilot have not been verified. This disclosure records that uncertainty; your processing choices remain under your control.",
+      "This toggle controls JEV rules. General mailbox-agent processing is managed separately in Integrations. Gmail browsing remains available while JEV is off.",
+    ],
+    manageIntegrations: "Manage integrations",
+    note: {
+      loading: "Loading processing settings…",
+      unavailable:
+        "Processing status is unavailable. Refresh the Inbox to retry.",
+      updating: "Updating processing settings…",
+      notManager: "A mailbox administrator manages automatic processing.",
+      empty: "Publish Inbox rules to start automatic processing.",
+      published: "Turn off to pause JEV classification and rule follow-up.",
+      typesafe: "Connect TypeSafe in Integrations to resume.",
+      eligibility:
+        "Review and publish rules for the current mailbox connection.",
+      paused: "Turn on to resume the saved rules for future arrivals.",
+    },
+  },
+  ja: {
+    inboxOptions: "受信トレイのオプション",
+    show: "表示",
+    automaticProcessing: "メールボックスの自動処理",
+    jevApplies: "JEV は、公開したルールを新しいメールに適用します。",
+    unavailable: "利用不可",
+    checking: "確認中…",
+    updating: "更新中…",
+    on: "オン",
+    off: "オフ",
+    privacy: "メールの処理とプライバシー",
+    reviewRules: "受信トレイのルールを確認",
+    privacyParagraphs: [
+      "JEV は、公開したルールで新しいメールを分類して優先度を付けるため、TypeSafe を通してメールの内容を受け取ります。再開すると、それ以降に届くメールから処理します。一時停止しても、保存したルールと分類は残ります。以前のメールは、リクエストしたときにだけ分類します。",
+      "条件に合う返信のルールは、割り当てたメールボックスのエージェントに作業を任せられます。その作業には、連携で選んだモデルプロバイダー（ChatGPT の接続を通した OpenAI など）を使います。用意された返信は、送信の前にあなたの承認が必要です。",
+      "TypeSafe やエージェントのモデルプロバイダーに送るメールの内容には、そのプロバイダーの利用規約、データ設定、委託先が適用されます。学習の設定と保存期間は別の設定です。学習をオフにしても、削除までの期間は決まりません。",
+      "現在の ChatGPT Pro/Codex の試験運用について、決まった保存期間と、すべての委託先の一覧はまだ確認できていません。この説明は、その不確かさを記録するものです。処理の選択は、引き続きあなたが管理できます。",
+      "このスイッチは JEV のルールを切り替えます。メールボックスのエージェントによる一般的な処理は、連携で別に管理します。JEV がオフの間も、Gmail のメールは閲覧できます。",
+    ],
+    manageIntegrations: "連携を管理",
+    note: {
+      loading: "処理の設定を読み込み中…",
+      unavailable:
+        "処理の状態を表示できません。受信トレイを更新して再試行してください。",
+      updating: "処理の設定を更新中…",
+      notManager: "自動処理は、メールボックスの管理者が管理します。",
+      empty: "自動処理を始めるには、受信トレイのルールを公開してください。",
+      published: "オフにすると、JEV の分類とルールによる対応を一時停止します。",
+      typesafe: "再開するには、連携で TypeSafe を接続してください。",
+      eligibility:
+        "現在のメールボックスの接続に合わせて、ルールを確認して公開してください。",
+      paused:
+        "オンにすると、保存したルールをこれから届くメールに再び適用します。",
+    },
+  },
+});
+
+type ProcessingText = (typeof PROCESSING_TEXT)["en"];
 
 type Props = Readonly<{
   processing: MailProcessingState;
@@ -36,6 +113,9 @@ type Props = Readonly<{
 }>;
 
 export function MailProcessingMenu(props: Props): React.ReactNode {
+  const language = useLanguage();
+  const text = PROCESSING_TEXT[language];
+  const words = INBOX_TEXT[language];
   const [infoOpen, setInfoOpen] = React.useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
   const trigger = React.useRef<HTMLButtonElement>(null);
@@ -59,7 +139,7 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
             ref={trigger}
             type="button"
             className="mail-icon-button"
-            aria-label="Inbox options"
+            aria-label={text.inboxOptions}
           >
             <MoreHorizontal size={18} aria-hidden="true" />
           </button>
@@ -67,7 +147,7 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
         <Menu.Portal>
           <Menu.Content
             className="action-menu mail-processing-menu"
-            aria-label="Inbox options"
+            aria-label={text.inboxOptions}
             align="end"
             sideOffset={6}
             collisionPadding={12}
@@ -81,31 +161,35 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
           >
             <GlideHighlight target="[data-highlighted]" />
             <Menu.Group className="action-menu-section">
-              <Menu.Label className="action-menu-heading">Show</Menu.Label>
+              <Menu.Label className="action-menu-heading">
+                {text.show}
+              </Menu.Label>
               <Menu.Item
                 className="action-menu-item"
                 onSelect={choose.bind(null, selected, "all")}
               >
-                <Mails size={16} aria-hidden="true" /> All mail
+                <Mails size={16} aria-hidden="true" /> {words.allMail}
               </Menu.Item>
               <Menu.Item
                 className="action-menu-item"
                 onSelect={choose.bind(null, selected, "spam")}
               >
-                <OctagonAlert size={16} aria-hidden="true" /> Spam
+                <OctagonAlert size={16} aria-hidden="true" /> {words.spam}
               </Menu.Item>
             </Menu.Group>
-            <Menu.Label className="action-menu-heading">Inbox</Menu.Label>
+            <Menu.Label className="action-menu-heading">
+              {words.inbox}
+            </Menu.Label>
             {view === null ? (
               <Menu.Item className="action-menu-item" disabled>
                 <span className="action-menu-copy">
-                  <span>Automatic mailbox processing</span>
-                  <small>JEV applies published rules to new emails.</small>
+                  <span>{text.automaticProcessing}</span>
+                  <small>{text.jevApplies}</small>
                 </span>
                 <span className="mail-processing-state">
                   {props.processing.kind === "unavailable"
-                    ? "Unavailable"
-                    : "Checking…"}
+                    ? text.unavailable
+                    : text.checking}
                 </span>
               </Menu.Item>
             ) : (
@@ -129,37 +213,38 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
                   </Menu.ItemIndicator>
                 </span>
                 <span className="action-menu-copy">
-                  <span>Automatic mailbox processing</span>
-                  <small>JEV applies published rules to new emails.</small>
+                  <span>{text.automaticProcessing}</span>
+                  <small>{text.jevApplies}</small>
                 </span>
                 <span className="mail-processing-state">
                   {props.processing.kind === "updating"
-                    ? "Updating…"
+                    ? text.updating
                     : enabled
-                      ? "On"
-                      : "Off"}
+                      ? text.on
+                      : text.off}
                 </span>
               </Menu.CheckboxItem>
             )}
             <p id="mail-processing-menu-note" className="action-menu-heading">
-              {processingNote(props)}
+              {processingNote(props, text)}
             </p>
             <Menu.Item
               className="action-menu-item"
               onSelect={setInfoOpen.bind(null, true)}
             >
-              <Info size={16} aria-hidden="true" /> Email processing and privacy
+              <Info size={16} aria-hidden="true" /> {text.privacy}
             </Menu.Item>
             <Menu.Item
               className="action-menu-item"
               onSelect={choose.bind(null, selected, "rules")}
             >
-              <Settings2 size={16} aria-hidden="true" /> Review Inbox rules
+              <Settings2 size={16} aria-hidden="true" /> {text.reviewRules}
             </Menu.Item>
             {props.settingsHref === null ? null : (
               <Menu.Item className="action-menu-item" asChild>
                 <a href={props.settingsHref}>
-                  <Settings size={16} aria-hidden="true" /> Mailbox settings
+                  <Settings size={16} aria-hidden="true" />{" "}
+                  {words.mailboxSettings}
                 </a>
               </Menu.Item>
             )}
@@ -174,43 +259,15 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
       >
         <DialogHeading
           id="mail-processing-dialog-title"
-          title="Email processing and privacy"
+          title={text.privacy}
           close={close}
         />
         <div className="connection-dialog-content">
-          <p>
-            JEV receives email evidence through TypeSafe to categorize and
-            prioritize new mail using your published rules. Resuming starts with
-            future arrivals. Saved rules and classifications remain when you
-            pause; older mail is classified only when you request it.
-          </p>
-          <p>
-            Matching reply rules can delegate work to the assigned mailbox
-            agent. That work uses the model provider selected in Integrations,
-            such as OpenAI through your ChatGPT connection. Prepared replies
-            require your approval before sending.
-          </p>
-          <p>
-            Email evidence sent to TypeSafe or your agent’s model provider is
-            subject to that provider’s terms, data settings and service
-            providers. Training settings and retention are separate controls;
-            disabling training does not establish a deletion period.
-          </p>
-          <p>
-            A fixed retention period and complete downstream-provider list for
-            the current ChatGPT Pro/Codex pilot have not been verified. This
-            disclosure records that uncertainty; your processing choices remain
-            under your control.
-          </p>
-          <p>
-            This toggle controls JEV rules. General mailbox-agent processing is
-            managed separately in Integrations. Gmail browsing remains available
-            while JEV is off.
-          </p>
+          {text.privacyParagraphs.map(renderParagraph)}
           <div className="mail-processing-dialog-actions">
-            <a href={props.integrationsPath}>Manage integrations</a>
+            <a href={props.integrationsPath}>{text.manageIntegrations}</a>
             <button type="button" onClick={close}>
-              Close
+              {words.close}
             </button>
           </div>
         </div>
@@ -219,25 +276,22 @@ export function MailProcessingMenu(props: Props): React.ReactNode {
   );
 }
 
-function processingNote(props: Props): string {
-  if (props.processing.kind === "loading")
-    return "Loading processing settings…";
-  if (props.processing.kind === "unavailable")
-    return "Processing status is unavailable. Refresh the Inbox to retry.";
-  if (props.processing.kind === "updating")
-    return "Updating processing settings…";
-  if (!props.canManage)
-    return "A mailbox administrator manages automatic processing.";
+function renderParagraph(text: string): React.ReactNode {
+  return <p key={text}>{text}</p>;
+}
+
+function processingNote(props: Props, text: ProcessingText): string {
+  const note = text.note;
+  if (props.processing.kind === "loading") return note.loading;
+  if (props.processing.kind === "unavailable") return note.unavailable;
+  if (props.processing.kind === "updating") return note.updating;
+  if (!props.canManage) return note.notManager;
   const view: MailOrganizationView = props.processing.view;
-  if (view.rules.kind === "empty")
-    return "Publish Inbox rules to start automatic processing.";
-  if (view.rules.kind === "published")
-    return "Turn off to pause JEV classification and rule follow-up.";
-  if (view.readiness === "typesafe_unavailable")
-    return "Connect TypeSafe in Integrations to resume.";
-  if (view.readiness === "eligibility_required")
-    return "Review and publish rules for the current mailbox connection.";
-  return "Turn on to resume the saved rules for future arrivals.";
+  if (view.rules.kind === "empty") return note.empty;
+  if (view.rules.kind === "published") return note.published;
+  if (view.readiness === "typesafe_unavailable") return note.typesafe;
+  if (view.readiness === "eligibility_required") return note.eligibility;
+  return note.paused;
 }
 
 function changeProcessing(

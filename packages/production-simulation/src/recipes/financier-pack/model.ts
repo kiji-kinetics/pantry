@@ -1,3 +1,22 @@
+import {
+  RecipePlayback,
+  clamp,
+  smoothstep,
+  lerp,
+  lerpVec3,
+  stageAt,
+  stageSpan,
+  recipeStages,
+} from "../recipe-playback";
+
+/** The stages of the playback (Refactor 18, step 16B). */
+const FINANCIER_PACK_STAGES = recipeStages([
+  ["cool-demould", 14],
+  ["crumb-check", 12],
+  ["pack-giftbox", 18],
+  ["seal-release", 12],
+]);
+
 export type FinancierPackLoadPreset = "single-load-8" | "two-accepted-16";
 export type FinancierBoxStyle = "patisserie-8" | "atelier-15";
 export type FinancierPackCheck = "none" | "warm-demould" | "underweight-box";
@@ -107,49 +126,24 @@ export function financierPackTimelineStages(): readonly FinancierPackTimelineSta
     {
       id: "cool-demould",
       label: "1 · Wire-Grid Cool & Matsunaga 8P Demould",
-      startS: 0,
-      endS: 14,
+      ...stageSpan(FINANCIER_PACK_STAGES, "cool-demould", "cool-demould"),
     },
     {
       id: "crumb-check",
       label: "2 · 10-Min Crumb Check & Ohaus Check-Weigh",
-      startS: 14,
-      endS: 26,
+      ...stageSpan(FINANCIER_PACK_STAGES, "crumb-check", "crumb-check"),
     },
     {
       id: "pack-giftbox",
       label: "3 · Patisserie Gift-Box Array & Net Weigh",
-      startS: 26,
-      endS: 44,
+      ...stageSpan(FINANCIER_PACK_STAGES, "pack-giftbox", "pack-giftbox"),
     },
     {
       id: "seal-release",
       label: "4 · Lid Closure, Gold Satin Ribbon & Release",
-      startS: 44,
-      endS: 56,
+      ...stageSpan(FINANCIER_PACK_STAGES, "seal-release", "seal-release"),
     },
   ];
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function smoothstep(u: number): number {
-  const c = clamp(u, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
-
-function lerpVec3(
-  a: readonly [number, number, number],
-  b: readonly [number, number, number],
-  t: number,
-): readonly [number, number, number] {
-  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
 /**
@@ -158,6 +152,9 @@ function lerpVec3(
  */
 export class FinancierPackSimulationEngine {
   private stepCount = 0;
+  private readonly playback = new RecipePlayback<FinancierPackSample>(
+    this.sampleAt.bind(this),
+  );
   private readonly dt = 0.04;
 
   constructor(private readonly recipe: FinancierPackRecipeConfig) {}
@@ -167,47 +164,29 @@ export class FinancierPackSimulationEngine {
   }
 
   stepBatch(steps: number): readonly FinancierPackSample[] {
-    const out: FinancierPackSample[] = [];
-    for (let i = 0; i < steps; i++) {
-      this.stepCount += 1;
-      const sample = this.computeSample(this.stepCount * this.dt);
-      out.push(sample);
-      if (sample.outcome !== null) break;
-    }
-    return out;
+    return this.playback.stepBatch(steps);
+  }
+
+  private sampleAt(step: number): FinancierPackSample {
+    this.stepCount = step;
+    return this.computeSample(step * this.dt);
   }
 
   private computeSample(t: number): FinancierPackSample {
     // Z-up coordinates on the stainless patisserie packing table (Z = 0 is bench top)
     // Wire cooling grid with Matsunaga 8P mould on left: [-0.46, -0.14, 0.032]
     const gridMouldZUp: readonly [number, number, number] = [
-      -0.46,
-      -0.14,
-      0.036,
+      -0.46, -0.14, 0.036,
     ];
     // Manual-care wash tray in rear-left: [-0.52, 0.22, 0.028]
-    const washTrayZUp: readonly [number, number, number] = [
-      -0.52,
-      0.22,
-      0.028,
-    ];
+    const washTrayZUp: readonly [number, number, number] = [-0.52, 0.22, 0.028];
     // Crumb inspection plate at front-center: [-0.06, -0.22, 0.018]
     const crumbPlateZUp: readonly [number, number, number] = [
-      -0.06,
-      -0.22,
-      0.018,
+      -0.06, -0.22, 0.018,
     ];
     // Ohaus Ranger 3000 check-weighing & gift-box packing scale on right: [0.36, -0.14, 0.118]
-    const scalePanZUp: readonly [number, number, number] = [
-      0.36,
-      -0.14,
-      0.118,
-    ];
-    const homeParkZUp: readonly [number, number, number] = [
-      -0.12,
-      0.12,
-      0.38,
-    ];
+    const scalePanZUp: readonly [number, number, number] = [0.36, -0.14, 0.118];
+    const homeParkZUp: readonly [number, number, number] = [-0.12, 0.12, 0.38];
 
     const pieceMassG = 23.5;
     const isTwoLoad = this.recipe.loadPreset === "two-accepted-16";
@@ -262,12 +241,13 @@ export class FinancierPackSimulationEngine {
       | "none" = "none";
     let outcome: FinancierPackOutcome | null = null;
 
+    const at = stageAt(FINANCIER_PACK_STAGES, t);
     if (t <= 0.0001) {
       // Initial review state at t = 0
-    } else if (t < 14.0) {
+    } else if (at.id === "cool-demould") {
       // STAGE 1: 2–3 Min In-Mould Cooling, Invert Demould onto Wire Grid & Release Mould to Manual Wash (0..14 s)
       phase = "cool-demould";
-      const uStage = t / 14.0;
+      const uStage = at.progress;
       coreTempC =
         this.recipe.check === "warm-demould"
           ? lerp(82.4, 71.0, uStage)
@@ -276,7 +256,11 @@ export class FinancierPackSimulationEngine {
       if (t < 4.5) {
         // Approach Matsunaga 8P mould after 2–3 min in-mould set
         const u = smoothstep(t / 4.5);
-        toolZUp = lerpVec3(homeParkZUp, [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.055], u);
+        toolZUp = lerpVec3(
+          homeParkZUp,
+          [gridMouldZUp[0], gridMouldZUp[1], gridMouldZUp[2] + 0.055],
+          u,
+        );
         fingerOpeningM = lerp(0.03, 0.018, u);
         stage = `2–3 min in-mould cooling on wire grid (core ${coreTempC.toFixed(1)} °C) · FR10 gripping Matsunaga 8P flange`;
       } else if (t < 9.5) {
@@ -312,18 +296,22 @@ export class FinancierPackSimulationEngine {
           washTrayZUp,
           u,
         );
-        mouldPosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.08];
+        mouldPosZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(u * Math.PI) * 0.08,
+        ];
         mouldInWashTray = u >= 0.85;
         toolZUp = [mouldPosZUp[0], mouldPosZUp[1], mouldPosZUp[2] + 0.05];
         stage = `Demould complete · staging ${mouldsReleasedToWash} × Matsunaga 8P mould in manual-care wash basin for reuse`;
       }
-    } else if (t < 26.0) {
+    } else if (at.id === "crumb-check") {
       // STAGE 2: 10-Minute Crumb Check & Ohaus Ranger 3000 Piece Verification (14..26 s)
       phase = "crumb-check";
       mouldDemoulded = true;
       mouldInWashTray = true;
       mouldPosZUp = washTrayZUp;
-      const cT = t - 14.0;
+      const cT = at.elapsedS;
       coreTempC = lerp(42.0, 28.5, smoothstep(cT / 12.0));
 
       if (crumbSamplePieces === 0) {
@@ -335,7 +323,11 @@ export class FinancierPackSimulationEngine {
         holding = "crumb-piece";
         fingerOpeningM = 0.016;
         const base = lerpVec3(gridMouldZUp, scalePanZUp, u);
-        samplePosZUp = [base[0], base[1], base[2] + Math.sin(u * Math.PI) * 0.09];
+        samplePosZUp = [
+          base[0],
+          base[1],
+          base[2] + Math.sin(u * Math.PI) * 0.09,
+        ];
         toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
         gridPiecesRemaining = demouldedPieces - 1;
         stage =
@@ -358,7 +350,11 @@ export class FinancierPackSimulationEngine {
           const s = smoothstep((u - 0.55) / 0.45);
           holding = "crumb-piece";
           const base = lerpVec3(scalePanZUp, crumbPlateZUp, s);
-          samplePosZUp = [base[0], base[1], base[2] + Math.sin(s * Math.PI) * 0.06];
+          samplePosZUp = [
+            base[0],
+            base[1],
+            base[2] + Math.sin(s * Math.PI) * 0.06,
+          ];
           toolZUp = [samplePosZUp[0], samplePosZUp[1], samplePosZUp[2] + 0.045];
           stage =
             "Moving 23.5 g verification piece to inspection plate for 10-minute internal crumb check";
@@ -378,7 +374,7 @@ export class FinancierPackSimulationEngine {
         ];
         stage = `10-minute crumb check accepted · moist honeycombed hazelnut-butter interior at ${coreTempC.toFixed(1)} °C (${targetPackedPieces} pcs released for packing)`;
       }
-    } else if (t < 44.0) {
+    } else if (at.id === "pack-giftbox") {
       // STAGE 3: Patisserie Gift-Box Array & Net Weigh on Ohaus Scale (26..44 s)
       phase = "pack-giftbox";
       mouldDemoulded = true;
@@ -392,7 +388,7 @@ export class FinancierPackSimulationEngine {
       itemOnScale = "gift-box";
       tared = true;
 
-      const packElapsed = t - 26.0;
+      const packElapsed = at.elapsedS;
       const visualSlots = 8;
       const slotDuration = 18.0 / visualSlots;
       const slotIdx = Math.min(
@@ -446,7 +442,7 @@ export class FinancierPackSimulationEngine {
       stage = `FR10 arraying financier ${packedCount} / ${targetPackedPieces} into fluted gold ballotin on Ohaus scale (${packedNetG.toFixed(1)} g / ${targetPackedNetG.toFixed(1)} g)`;
     } else {
       // STAGE 4: Lid Closure, Gold Satin Ribbon Band & Final Release Check (44..56 s)
-      const endT = clamp(t - 44.0, 0, 12.0);
+      const endT = clamp(at.elapsedS, 0, at.seconds);
       mouldDemoulded = true;
       mouldInWashTray = true;
       mouldPosZUp = washTrayZUp;
@@ -477,11 +473,7 @@ export class FinancierPackSimulationEngine {
         lidClosedProgress = u;
         holding = "box-lid";
         fingerOpeningM = 0.022;
-        const lidStart: readonly [number, number, number] = [
-          0.36,
-          0.18,
-          0.16,
-        ];
+        const lidStart: readonly [number, number, number] = [0.36, 0.18, 0.16];
         const lidEnd: readonly [number, number, number] = [
           scalePanZUp[0],
           scalePanZUp[1],
@@ -517,7 +509,7 @@ export class FinancierPackSimulationEngine {
           u,
         );
 
-        if (t >= 56.0 - 1e-6) {
+        if (t >= FINANCIER_PACK_STAGES.endS - 1e-6) {
           phase = "completed";
           stage = `Packaging release complete · ${packedCount} financiers (${packedNetG.toFixed(1)} g net) sealed in gift box, ${crumbSampleG.toFixed(1)} g crumb sample, ${mouldsReleasedToWash} mould(s) in wash`;
           outcome = {

@@ -20,7 +20,39 @@ import {
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
 
+import { defineMessages } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
+
 const SYNC_RETRY_LIMIT = 3;
+
+/** Why the shared plan stopped, as the plan's page says it. */
+const FAILURE_MESSAGES = defineMessages({
+  en: {
+    accessEnded: "Your access to this plan has ended.",
+    full: "This location's plan is full. Accept or clear lines before adding more.",
+    notApplied:
+      "That plan change could not be applied. Reload the page and try again.",
+    roomFull: "This plan already has 20 connected sessions.",
+    unavailable:
+      "The plan is temporarily unavailable. Your changes remain on this page. Retry the connection.",
+    notSynchronized:
+      "The shared plan could not be synchronized. Your changes remain on this page. Retry the connection.",
+    tooLarge: "The shared plan could not be synchronized. Reload the page.",
+  },
+  ja: {
+    accessEnded: "この計画へのアクセスは終了しました。",
+    full: "この場所の計画はいっぱいです。追加する前に、行を受け付けるか消去してください。",
+    notApplied:
+      "計画の変更を適用できませんでした。ページを再読み込みして、もう一度お試しください。",
+    roomFull: "この計画にはすでに20のセッションが接続しています。",
+    unavailable:
+      "計画は一時的に利用できません。変更はこのページに残っています。接続を再試行してください。",
+    notSynchronized:
+      "共有の計画を同期できませんでした。変更はこのページに残っています。接続を再試行してください。",
+    tooLarge:
+      "共有の計画を同期できませんでした。ページを再読み込みしてください。",
+  },
+});
 
 type ProductionPlanPresence = DocumentParticipant<ProductionPlanSelection>;
 
@@ -168,28 +200,29 @@ function failureRecovery(code: PlanFailureCode): "retry" | "none" {
 }
 
 function failureMessage(code: PlanFailureCode): string {
+  const text = FAILURE_MESSAGES[portalLanguage()];
   switch (code) {
     case "access_revoked":
-      return "Your access to this plan has ended.";
+      return text.accessEnded;
     case "collection_limit":
-      return "This location's plan is full. Accept or clear lines before adding more.";
+      return text.full;
     case "quantity_invalid":
     case "record_conflict":
-      return "That plan change could not be applied. Reload the page and try again.";
+      return text.notApplied;
     case "room_full":
-      return "This plan already has 20 connected sessions.";
+      return text.roomFull;
     case "storage_unavailable":
-      return "The plan is temporarily unavailable. Your changes remain on this page. Retry the connection.";
+      return text.unavailable;
     case "invalid_state":
     case "invalid_update":
     case "invalid_state_vector":
     case "invalid_document_shape":
     case "invalid_message":
-      return "The shared plan could not be synchronized. Your changes remain on this page. Retry the connection.";
+      return text.notSynchronized;
     case "update_too_large":
     case "state_too_large":
     case "state_vector_too_large":
-      return "The shared plan could not be synchronized. Reload the page.";
+      return text.tooLarge;
     default:
       return assertNever(code, "Unexpected production plan branch");
   }

@@ -1,7 +1,7 @@
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import * as d from "../../document-values.ts";
 import { authoredId, type Sha256Hex } from "../../identity.ts";
-import { normalizeQuantity, type MaterialQuantity } from "../../quantity.ts";
+import type { MaterialQuantity } from "../../quantity.ts";
 import { err, ok, type Result } from "../../result.ts";
 import {
   DISPATCH_POLICY,
@@ -14,12 +14,21 @@ import {
   type TaskDefinition,
 } from "../../scenario.ts";
 import {
-  ZERO_DURATION,
-  durationFromSeconds,
   timeFromSeconds,
   type LogicalTime,
   type TickDuration,
 } from "../../time.ts";
+import {
+  attendedExecutor,
+  buildTask,
+  carrierHolder,
+  input,
+  lotOutput,
+  moveDuration as move,
+  pushExit,
+  readMass as mass,
+  readPositiveDuration as duration,
+} from "./scenario-builder.ts";
 
 import {
   FINANCIER_FLAVOURS,
@@ -70,25 +79,10 @@ export type FinancierPreparationProblem = Readonly<{
   code: "invalid_preparation" | "browning_mass_balance" | "mixing_mass_balance";
 }>;
 
-function mass(raw: unknown): MaterialQuantity {
-  return d.value(
-    normalizeQuantity({
-      amount: d.natural(raw),
-      scale: 3,
-      unit: "gram",
-    }),
-  );
-}
-
 function positiveMass(raw: unknown): MaterialQuantity {
   const value = mass(raw);
   d.requireValue(value.amount > 0);
   return value;
-}
-
-function duration(raw: unknown): TickDuration {
-  d.requireValue(typeof raw === "number" && raw > 0);
-  return d.value(durationFromSeconds(raw));
 }
 
 function arrival(raw: unknown): LogicalTime {
@@ -178,19 +172,7 @@ function lot(
   quantity: MaterialQuantity,
   vessel: Vessel,
 ): MaterialOutput {
-  return {
-    kind: "lot",
-    lot: authoredId("lot-key", key),
-    product: authoredId("product", product),
-    quantity,
-    holder: { kind: "carrier", carrier: authoredId("carrier-role", vessel) },
-    disposition: "released",
-    report: null,
-  };
-}
-
-function input(key: string, quantity: MaterialQuantity): MaterialInput {
-  return { kind: "lot", lot: authoredId("lot-key", key), quantity };
+  return lotOutput(key, product, quantity, carrierHolder(vessel));
 }
 
 function loss(
@@ -199,28 +181,7 @@ function loss(
   destination: string,
   quantity: MaterialQuantity,
 ): void {
-  if (quantity.amount === 0) return;
-  outputs.push({
-    kind: "exit",
-    product: authoredId("product", product),
-    quantity,
-    destination: authoredId("destination", destination),
-  });
-}
-
-function move(
-  vessel: Vessel,
-  from: string,
-  to: string,
-  placementAfter: TickDuration,
-): CarrierStep {
-  return {
-    kind: "move",
-    role: authoredId("carrier-role", vessel),
-    from: authoredId("storage", from),
-    to: authoredId("storage", to),
-    timing: { kind: "declared", pickupAfter: ZERO_DURATION, placementAfter },
-  };
+  pushExit(outputs, product, quantity, destination);
 }
 
 function task(
@@ -234,34 +195,15 @@ function task(
   outputs: readonly MaterialOutput[],
   carriers: readonly CarrierStep[],
 ): TaskDefinition {
-  return {
-    key: authoredId("task-key", key),
-    priority: 0,
-    releaseAfter: ZERO_DURATION,
-    prerequisites: previous === null ? [] : [authoredId("task-key", previous)],
-    claims:
-      resource === null
-        ? []
-        : [
-            {
-              resource: authoredId("resource", resource),
-              units: 1,
-              configuration: null,
-            },
-          ],
-    executor: {
-      kind: "attended",
-      duration,
-      evidence: "assumed",
-      workers: [authoredId("resource", "baker")],
-      start: authoredId("location", start),
-      finish: authoredId("location", finish),
-    },
+  return buildTask({
+    key,
+    previous: previous === null ? [] : [previous],
+    executor: attendedExecutor(duration, "baker", start, finish),
+    resources: resource === null ? [] : [resource],
     inputs,
     outputs,
-    releases: [],
     carriers,
-  };
+  });
 }
 
 function compile(

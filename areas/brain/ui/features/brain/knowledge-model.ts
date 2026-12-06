@@ -1,10 +1,13 @@
 import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import { defineMessages } from "@kiji-kinetics/std/language";
 
 import type {
   AgentDefinition,
 } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
+import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
 import {
@@ -22,6 +25,43 @@ import {
   openCandidate,
   revisionChangedAt,
 } from "./model";
+import { brainMessages } from "./brain-messages";
+
+const MESSAGES = defineMessages({
+  en: {
+    kind: {
+      memory: "Memory",
+      evals: "Evals",
+      // Playbooks are the skills of the agents: one name, as on the Skills tab.
+      playbooks: "Skills",
+      agents: "Agents",
+    },
+    evalScope: (scenarios: number) =>
+      `Replies of one mailbox, ${scenarios === 1 ? "1 scenario" : `${scenarios} scenarios`}`,
+    sensitiveSkill: "A skill for sensitive work",
+    skill: "A skill that agents load",
+    anAgent: "An agent",
+    all: "All",
+  },
+  ja: {
+    kind: {
+      memory: "メモリー",
+      evals: "テスト",
+      playbooks: "スキル",
+      agents: "エージェント",
+    },
+    evalScope: (scenarios) =>
+      `1つのメールボックスの返信、シナリオ${scenarios}件`,
+    sensitiveSkill: "機密性の高い作業用のスキル",
+    skill: "エージェントが読み込むスキル",
+    anAgent: "エージェント",
+    all: "すべて",
+  },
+});
+
+function messages(): (typeof MESSAGES)["en"] {
+  return MESSAGES[portalLanguage()];
+}
 
 /** The kinds of record that the Knowledge view lists, in the rail's order. */
 export type KnowledgeKind = "memory" | "evals" | "playbooks" | "agents";
@@ -34,19 +74,7 @@ export const KNOWLEDGE_KINDS: readonly KnowledgeKind[] = [
 ];
 
 export function knowledgeKindLabel(kind: KnowledgeKind): string {
-  switch (kind) {
-    case "memory":
-      return "Memory";
-    case "evals":
-      return "Evals";
-    // Playbooks are the skills of the agents: one name, as on the Skills tab.
-    case "playbooks":
-      return "Skills";
-    case "agents":
-      return "Agents";
-    default:
-      return assertNever(kind, "Unexpected value");
-  }
+  return messages().kind[kind];
 }
 
 /** One record of the Knowledge list, whatever its kind. */
@@ -108,7 +136,7 @@ export function evalRow(view: EvalView): KnowledgeRow | null {
     kind: "evals",
     id: view.evalId,
     title: lead.title,
-    scope: `Replies of one mailbox, ${scenarios === 1 ? "1 scenario" : `${scenarios} scenarios`}`,
+    scope: messages().evalScope(scenarios),
     changedAt: evalChangedAt(view),
     statuses: evalStatuses(view),
     states: reviewedStates(
@@ -126,11 +154,13 @@ export function playbookRow(skill: Skill): KnowledgeRow {
     title: skill.title,
     scope:
       skill.sensitivity === "sensitive"
-        ? "A skill for sensitive work"
-        : "A skill that agents load",
+        ? messages().sensitiveSkill
+        : messages().skill,
     changedAt: null,
     // A published skill is the normal state, as on the Skills tab.
-    statuses: published ? [] : [{ kind: "neutral", label: "Archived" }],
+    statuses: published
+      ? []
+      : [{ kind: "neutral", label: formatLifecycle("archived") }],
     states: [published ? "in_use" : "not_in_use"],
   };
 }
@@ -141,10 +171,12 @@ export function agentRow(agent: AgentDefinition): KnowledgeRow {
     kind: "agents",
     id: agent.agentDefinitionId,
     title: agent.displayName,
-    scope: agent.purpose.length > 0 ? agent.purpose : "An agent",
+    scope: agent.purpose.length > 0 ? agent.purpose : messages().anAgent,
     changedAt: null,
     // An active agent is the normal state, as on the Agents page.
-    statuses: active ? [] : [{ kind: "neutral", label: "Archived" }],
+    statuses: active
+      ? []
+      : [{ kind: "neutral", label: formatLifecycle("archived") }],
     states: [active ? "in_use" : "not_in_use"],
   };
 }
@@ -183,15 +215,16 @@ export function filterRows(
 }
 
 export function stateFilterLabel(state: KnowledgeState | null): string {
+  const shared = brainMessages();
   switch (state) {
     case null:
-      return "All";
+      return messages().all;
     case "review":
-      return "Needs review";
+      return shared.needsReview;
     case "in_use":
-      return "In use";
+      return shared.inUse;
     case "not_in_use":
-      return "Not in use";
+      return shared.notInUse;
     default:
       return assertNever(state, "Unexpected value");
   }

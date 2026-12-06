@@ -24,6 +24,7 @@ const SOURCES = [
   "packages/checkout/src",
   "packages/std/src",
   "packages/type-utils/src",
+  "packages/contract-schema/src",
 ];
 
 export type CommerceWorkerOptions = Readonly<{

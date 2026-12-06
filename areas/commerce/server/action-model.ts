@@ -77,8 +77,6 @@ import {
   parseChangeMenuPriceRequest,
   parseMenuPriceActionPath,
 } from "./menu-price-action";
-import { hashOpaqueSecret } from "@kiji-kinetics/tenancy/data/control-plane";
-import type { UnversionedControlMutationBoundary } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   reconcileActionExecution,
   type ActionLedgerEntry,
@@ -120,16 +118,6 @@ export type {
   CommerceActionRequest,
   CommerceCancellationAuthority,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
-
-export async function commerceActionMutationDigest(
-  boundary: UnversionedControlMutationBoundary,
-): Promise<string> {
-  return (
-    await hashOpaqueSecret(
-      `${boundary.idempotencyKey}\u0000${boundary.requestHash}`,
-    )
-  ).slice(0, 32);
-}
 
 /**
  * Whether the provider of a projection runs an action of this kind. Shopify

@@ -2,14 +2,18 @@ import React from "react";
 
 /**
  * What the kitchen screen needs from its tablet: the full screen, a screen that
- * does not sleep, and a sound. A browser gives them only after a touch, so
- * `start` runs in the tap on Start.
+ * does not sleep, and a sound. A browser gives the full screen and the sound
+ * only after a touch. `start` runs when the screen opens, which a tap does. A
+ * screen that opened from its address gets them at its first touch.
  */
 type KitchenDevice = Readonly<{
   start: (screen: HTMLElement | null) => void;
   /** One sound for the new orders of one read. */
   chime: () => void;
-  /** A touch lets a sound play again after the tablet slept. */
+  /**
+   * A touch lets a sound play again after the tablet slept, and it gives the
+   * full screen if the browser refused it before.
+   */
   touched: () => void;
 }>;
 
@@ -25,6 +29,25 @@ export function useKitchenDevice(): KitchenDevice {
   const audio = React.useRef<AudioContext | null>(null);
   const lock = React.useRef<WakeLockSentinel | null>(null);
   const started = React.useRef(false);
+  // The element that still waits for the full screen. After one success it
+  // waits no more: a person who leaves the full screen stays out of it.
+  const waits = React.useRef<HTMLElement | null>(null);
+
+  const fill = React.useCallback((): void => {
+    const screen = waits.current;
+    if (screen === null || document.fullscreenElement !== null) return;
+    // An iPhone has no full screen for a page.
+    if (screen.requestFullscreen === undefined) {
+      waits.current = null;
+      return;
+    }
+    void screen
+      .requestFullscreen()
+      .then(() => {
+        waits.current = null;
+      })
+      .catch(ignore);
+  }, []);
 
   const keepAwake = React.useCallback(async (): Promise<void> => {
     if (!started.current || document.hidden || !("wakeLock" in navigator))
@@ -45,6 +68,7 @@ export function useKitchenDevice(): KitchenDevice {
     return () => {
       document.removeEventListener("visibilitychange", shown);
       started.current = false;
+      waits.current = null;
       void lock.current?.release().catch(ignore);
       void audio.current?.close().catch(ignore);
       audio.current = null;
@@ -60,9 +84,8 @@ export function useKitchenDevice(): KitchenDevice {
         audio.current ??= new AudioContext();
         void audio.current.resume().catch(ignore);
         void keepAwake();
-        // An iPhone has no full screen for a page.
-        if (document.fullscreenElement === null)
-          void screen?.requestFullscreen?.().catch(ignore);
+        waits.current = screen;
+        fill();
       },
       chime: () => {
         if (audio.current !== null) void play(audio.current).catch(ignore);
@@ -70,9 +93,10 @@ export function useKitchenDevice(): KitchenDevice {
       touched: () => {
         if (audio.current !== null && audio.current.state !== "running")
           void audio.current.resume().catch(ignore);
+        fill();
       },
     }),
-    [keepAwake],
+    [fill, keepAwake],
   );
 }
 

@@ -5,7 +5,14 @@
 //
 // Deliveries up to the slowest consumer's cursor count as delivered: the
 // archive and the wake-up alarm read that status, as they did when Platform
-// acknowledged each delivery.
+// acknowledged each delivery. While Pantry is installed and has not moved its
+// cursor yet, Pantry is the slowest consumer: no other cursor decides where
+// Pantry starts.
+import {
+  PANTRY_COMMERCE_APP_ID,
+  PANTRY_FEED_CONSUMER_ID,
+} from "@kiji-kinetics/commerce-contracts/records/pantry-app";
+
 import { merchantExists, type CommerceDatabase } from "./database.ts";
 import { formatCursor, parseCursor } from "./event-feed.ts";
 
@@ -114,6 +121,7 @@ export class FeedConsumers {
 
   // Every delivery up to the slowest consumer's cursor is delivered.
   #markDelivered(merchantId: string, at: string): void {
+    if (this.#pantryStartsLater(merchantId)) return;
     const cursors = this.#database
       .prepare("SELECT cursor FROM feed_consumer WHERE merchant_id = ?")
       .all<Readonly<{ cursor: string }>>(merchantId)
@@ -138,6 +146,22 @@ export class FeedConsumers {
         slowest.revision,
         slowest.deliveryId,
       );
+  }
+
+  /** Whether Pantry is installed and has not moved its cursor yet. */
+  #pantryStartsLater(merchantId: string): boolean {
+    return (
+      this.#row(merchantId, PANTRY_FEED_CONSUMER_ID) === undefined &&
+      this.#database
+        .prepare(
+          `SELECT 1 AS present FROM api_credential
+           WHERE merchant_id = ? AND app_id = ? AND state = 'active'`,
+        )
+        .get<Readonly<{ present: number }>>(
+          merchantId,
+          PANTRY_COMMERCE_APP_ID,
+        ) !== undefined
+    );
   }
 
   #startCursor(merchantId: string): string {

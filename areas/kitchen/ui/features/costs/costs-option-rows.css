@@ -1,0 +1,45 @@
+/* Plan 108 phase 3: the options of a product in its drawer. */
+
+.costs-bom-options {
+  margin-top: 16px;
+}
+
+.costs-bom-option {
+  display: grid;
+  gap: 4px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--costs-border-soft);
+}
+
+.costs-bom-option-head,
+.costs-bom-option-lines li,
+.costs-bom-option-totals {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.costs-bom-option-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--costs-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.costs-bom-option-totals {
+  font-size: 12px;
+  color: var(--costs-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.costs-bom-option-totals strong {
+  font-weight: 500;
+  color: var(--costs-ink);
+}
+
+.costs-bom-option-totals strong.is-neg {
+  color: var(--costs-warn-ink);
+}

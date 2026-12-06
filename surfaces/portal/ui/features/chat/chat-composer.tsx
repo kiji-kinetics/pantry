@@ -116,7 +116,7 @@ export const chatComposerMethods = {
         return;
       }
       this.setState({
-        error: errorMessage(error, "Something went wrong. Try again."),
+        error: errorMessage(error, this.text.somethingWentWrong),
       });
     }
   },
@@ -208,7 +208,7 @@ export const chatComposerMethods = {
       // A new chat has no goal to edit yet. `/goal <objective>` starts the chat
       // with the message as its goal; the server sets it before the turn runs.
       if (objective === null) {
-        this.setState({ error: "Type /goal followed by what you want done." });
+        this.setState({ error: this.text.composer.goalCommand });
         return;
       }
       this.draftDirty = true;
@@ -304,7 +304,7 @@ export const chatComposerMethods = {
         restoreQueuedDraft.bind(
           null,
           text,
-          errorMessage(error, "Something went wrong. Try again."),
+          errorMessage(error, this.text.somethingWentWrong),
         ),
       );
     } finally {
@@ -347,7 +347,7 @@ export const chatComposerMethods = {
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
         });
     }
   },
@@ -373,7 +373,7 @@ export const chatComposerMethods = {
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
         });
     } finally {
       if (this.mounted && selectionVersion === this.selectionVersion)
@@ -436,7 +436,7 @@ export const chatComposerMethods = {
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion) {
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
         });
         await this.refresh();
       }
@@ -520,7 +520,7 @@ export const chatComposerMethods = {
         }
         if (this.state.draft.trim() === text.trim()) this.draftDirty = true;
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
         });
       }
     } finally {
@@ -544,17 +544,14 @@ export const chatComposerMethods = {
       if (!this.mounted || selectionVersion !== this.selectionVersion) return;
       const draft = `${this.state.draft}\nAttached Kitchen file: ${JSON.stringify(attached.name)}; SHA-256: ${attached.digest}; bytes: ${attached.bytes}. Prepare this file for review.`;
       if (draft.length > 8000)
-        throw new Error("Shorten the message before attaching a file.");
+        throw new Error(this.text.composer.shortenMessage);
       this.draftDirty = true;
       this.setState({ draft, error: null });
       this.scheduleDraftSave();
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.setState({
-          error: errorMessage(
-            error,
-            "Unable to attach the Kitchen file.",
-          ),
+          error: errorMessage(error, this.text.composer.kitchenFileFailed),
         });
     }
   },
@@ -651,13 +648,13 @@ export const chatComposerMethods = {
   ): Promise<void> {
     await this.flushDraftSave();
     if (!this.mounted || selectionVersion !== this.selectionVersion)
-      throw new Error("The selected conversation changed.");
+      throw new Error(this.text.composer.conversationChanged);
     if (
       this.state.page.kind === "ready" &&
       this.state.page.data.conversation !== null &&
       this.draftDirty
     )
-      throw new Error("Your draft could not be saved. Try again.");
+      throw new Error(this.text.composer.draftNotSaved);
     // Navigation must not autosave accepted text back into the composer.
     if (this.state.draft.trim() === text.trim()) {
       this.cancelDraftSave();
@@ -692,7 +689,7 @@ export const chatComposerMethods = {
       (conversation.sharing?.visibility === "shared" &&
         conversation.sharing.role === "viewer")
     )
-      return { kind: "closed", message: "This conversation is read-only." };
+      return { kind: "closed", message: this.text.composer.readOnly };
     const selected = conversation.timeline.find(
       timelineEventHasId.bind(null, eventId),
     );
@@ -703,13 +700,13 @@ export const chatComposerMethods = {
     )
       return {
         kind: "closed",
-        message: "Inherited question from the source chat.",
+        message: this.text.composer.inheritedQuestion,
       };
     const latestMessage = latestConversationMessage(conversation.timeline);
     if (latestMessage?.eventId !== eventId)
       return {
         kind: "closed",
-        message: "Continued below in the conversation.",
+        message: this.text.composer.continuedBelow,
       };
     if (
       this.isWorking() ||
@@ -718,7 +715,7 @@ export const chatComposerMethods = {
     )
       return {
         kind: "paused",
-        message: "Wait until the assistant is ready to receive your answer.",
+        message: this.text.composer.assistantBusy,
       };
     return undefined;
   },
@@ -736,7 +733,7 @@ export const chatComposerMethods = {
       this.state.sending ||
       this.state.page.kind !== "ready"
     ) {
-      const message = "Wait for the current message to finish sending.";
+      const message = this.text.composer.stillSending;
       if (text.trim().length > 0) this.setState({ error: message });
       return { kind: "failed", message };
     }
@@ -747,7 +744,7 @@ export const chatComposerMethods = {
     if (model === null)
       return {
         kind: "failed",
-        message: "Connect an AI before sending your answer.",
+        message: this.text.composer.connectAi,
       };
     const effort = selectedEffortFromState(
       this.state.selectedEffort,
@@ -776,7 +773,7 @@ export const chatComposerMethods = {
         if (!this.mounted || selectionVersion !== this.selectionVersion)
           return {
             kind: "failed",
-            message: "The selected conversation changed.",
+            message: this.text.composer.conversationChanged,
           };
         this.pending = {
           requestId: crypto.randomUUID(),
@@ -820,7 +817,7 @@ export const chatComposerMethods = {
       this.setState({ outgoing: null });
       return { kind: "accepted" };
     } catch (error) {
-      const message = errorMessage(error, "Something went wrong. Try again.");
+      const message = errorMessage(error, this.text.somethingWentWrong);
       if (this.mounted && selectionVersion === this.selectionVersion) {
         // A failed message goes back to the composer, unless the person
         // typed a new one while it was sending.
@@ -862,24 +859,22 @@ export const chatComposerMethods = {
     card: ChatSideCaseView,
   ): Promise<void> {
     if (this.isArchived())
-      throw new Error("Restore this chat to do the work here.");
+      throw new Error(this.text.composer.restoreToWork);
     if (this.isWorking())
-      throw new Error(
-        "Wait for the current answer to finish, then choose Do it here.",
-      );
+      throw new Error(this.text.composer.finishFirst);
     if (
       this.submissions.sending(this.conversationId) ||
       this.state.sending ||
       this.state.page.kind !== "ready" ||
       this.conversationId === null
     )
-      throw new Error("Wait for the current message to finish sending.");
+      throw new Error(this.text.composer.stillSending);
     const model = selectedModelFromState(
       this.state.selectedModel,
       this.state.page.data,
     );
     if (model === null)
-      throw new Error("Connect an AI before sending your answer.");
+      throw new Error(this.text.composer.connectAi);
     const selectionVersion = this.selectionVersion;
     const ticket = this.submissions.begin(
       this.conversationId,
@@ -951,7 +946,7 @@ export const chatComposerMethods = {
     } catch (error) {
       if (this.mounted && selectionVersion === this.selectionVersion)
         this.setState({
-          error: errorMessage(error, "Something went wrong. Try again."),
+          error: errorMessage(error, this.text.somethingWentWrong),
         });
     } finally {
       if (this.mounted && selectionVersion === this.selectionVersion)

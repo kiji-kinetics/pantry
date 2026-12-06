@@ -5,7 +5,9 @@ import type {
 } from "@kiji-kinetics/control-api";
 import { formatMoneyMinorEnglish } from "@kiji-kinetics/ui/formatting";
 import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { QuantityStepper } from "./quantity-stepper";
+import { REGISTER_MESSAGES } from "./register-messages";
 
 export type ModifierDrawerSelection = Readonly<{
   entry: CounterRegisterMenuEntry;
@@ -24,6 +26,7 @@ export function RegisterModifierDrawer(
 ): React.ReactNode {
   const [selected, setSelected] = React.useState<Record<string, readonly string[]>>({});
   const [quantity, setQuantity] = React.useState(1);
+  const messages = useMessages(REGISTER_MESSAGES).drawer;
 
   React.useEffect(() => {
     if (props.entry === null) return;
@@ -106,7 +109,7 @@ export function RegisterModifierDrawer(
   return (
     <SideDrawer
       open={entry !== null}
-      title={entry?.title ?? "Customize item"}
+      title={entry?.title ?? messages.customize}
       close={props.close}
       footer={
         entry === null ? undefined : (
@@ -124,7 +127,10 @@ export function RegisterModifierDrawer(
               props.close();
             }}
           >
-            Add {quantity} · {formatMoneyMinorEnglish(lineTotalMinor, entry.unitPrice.currency)}
+            {messages.add(
+              quantity,
+              formatMoneyMinorEnglish(lineTotalMinor, entry.unitPrice.currency),
+            )}
           </Button>
         )
       }
@@ -142,7 +148,7 @@ export function RegisterModifierDrawer(
               >
                 <h3>
                   {group.name}
-                  {group.minimumSelections > 0 ? " (Required)" : ""}
+                  {group.minimumSelections > 0 ? messages.required : ""}
                 </h3>
                 {group.options.map((opt) => {
                   const checked = picked.includes(opt.modifierOptionId);
@@ -165,7 +171,7 @@ export function RegisterModifierDrawer(
                       <span>
                         {opt.priceDeltaMinor > 0
                           ? `+${formatMoneyMinorEnglish(opt.priceDeltaMinor, opt.currency)}`
-                          : "Included"}
+                          : messages.included}
                       </span>
                     </label>
                   );
@@ -174,7 +180,7 @@ export function RegisterModifierDrawer(
             );
           })}
           <div className="register-basket-line">
-            <span>Quantity</span>
+            <span>{messages.quantity}</span>
             <QuantityStepper
               of={entry.title}
               quantity={quantity}
