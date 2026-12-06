@@ -353,10 +353,29 @@ async function scene(state: Booted, cellId: unknown): Promise<unknown> {
       modelHash: cell.modelHash,
       visualGlbSha256: cell.visualGlbSha256,
     };
+  if (cell.fixture === "persistent-two-arm-bake/1") {
+    const setup: unknown = JSON.parse(
+      state.runtime.FS.readFile(
+        "/assets/bakery-mujoco/two-arm-workcell/setup.json",
+        { encoding: "utf8" },
+      ),
+    );
+    return {
+      kind: "scene",
+      version: 1,
+      cell: cell.cellId,
+      modelHash: cell.modelHash,
+      robotGlbSha256: cell.robotGlbSha256,
+      ovenGlbSha256: cell.ovenGlbSha256,
+      setup,
+    };
+  }
   const stem =
     cell.fixture === "persistent-pour-over/1"
       ? "pour-over-station"
-      : `${sceneStem(cell.fixture)}-nominal`;
+      : cell.fixture === "persistent-loose-tin/1"
+        ? "spanner-oven-nominal"
+        : `${sceneStem(cell.fixture)}-nominal`;
   const setup: unknown = JSON.parse(
     state.runtime.FS.readFile(
       `/assets/bakery-mujoco/fr10-workcell/native/${cell.robot}/${stem}.json`,
@@ -387,22 +406,25 @@ async function exportCell(
 ): Promise<unknown> {
   const robot = await transport.send({ op: "export", cell });
   if (isRecord(robot) && robot.kind === "exported") return robot;
-  const station = await transport.send({
-    op: "pour-over",
-    command: { op: "export", cell },
-  });
-  if (
-    isRecord(station) &&
-    station.kind === "pour-over" &&
-    isRecord(station.reply) &&
-    station.reply.kind === "exported"
-  )
-    return station.reply;
-  const gantry = await transport.send({
-    op: "gantry",
-    command: { op: "export", cell },
-  });
-  return isRecord(gantry) && gantry.kind === "gantry" ? gantry.reply : gantry;
+  for (const namespace of [
+    "pour-over",
+    "gantry",
+    "two-arm",
+    "loose-tin",
+  ] as const) {
+    const reply = await transport.send({
+      op: namespace,
+      command: { op: "export", cell },
+    });
+    if (
+      isRecord(reply) &&
+      reply.kind === namespace &&
+      isRecord(reply.reply) &&
+      reply.reply.kind === "exported"
+    )
+      return reply.reply;
+  }
+  return robot;
 }
 
 function sceneStem(
@@ -411,6 +433,8 @@ function sceneStem(
     | "persistent-espresso/1"
     | "persistent-pour-over/1"
     | "persistent-gantry-bake/1"
+    | "persistent-two-arm-bake/1"
+    | "persistent-loose-tin/1"
   >,
 ): string {
   switch (fixture) {
@@ -446,17 +470,32 @@ async function define(state: Booted, request: DefineRequest) {
             ? {}
             : { trayCount: station.trayCount }),
         }
-      : fixture === "pour-over"
+      : fixture === "two-arm"
         ? {
             fixture,
             cell,
-            kettleWaterG: station.kettleWaterG,
-            drainage: station.drainage,
-            fault: station.fault,
+            mode: station.mode,
           }
-        : fixture === "espresso"
-          ? { fixture, cell, appliance: request.appliance }
-          : { fixture, cell, robot: request.robot ?? "fairino-fr10" },
+        : fixture === "loose-tin"
+          ? {
+              fixture,
+              cell,
+              robot: request.robot ?? "fairino-fr10",
+              regime: station.regime,
+              tinFriction: station.tinFriction,
+              speedScale: station.speedScale,
+            }
+          : fixture === "pour-over"
+            ? {
+                fixture,
+                cell,
+                kettleWaterG: station.kettleWaterG,
+                drainage: station.drainage,
+                fault: station.fault,
+              }
+            : fixture === "espresso"
+              ? { fixture, cell, appliance: request.appliance }
+              : { fixture, cell, robot: request.robot ?? "fairino-fr10" },
   );
   if (!configuration.ok)
     return refused("invalid_cell_configuration", configuration.error);
@@ -512,7 +551,7 @@ function job(state: Booted, request: JobRequest) {
 /** A station cell observed in its own namespace. */
 async function observe(
   state: Booted,
-  namespace: "gantry" | "pour-over" | "espresso",
+  namespace: "gantry" | "two-arm" | "loose-tin" | "pour-over" | "espresso",
   cell: string,
 ) {
   const reply = await state.transport.send({
@@ -542,6 +581,10 @@ function answerWorker(state: Booted, request: WorkerRequest): Promise<unknown> {
       return job(state, request);
     case "gantry-observation":
       return observe(state, "gantry", request.cell);
+    case "two-arm-observation":
+      return observe(state, "two-arm", request.cell);
+    case "loose-tin-observation":
+      return observe(state, "loose-tin", request.cell);
     case "pour-over-observation":
       return observe(state, "pour-over", request.cell);
     case "appliance-observation":

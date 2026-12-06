@@ -25,6 +25,8 @@ const CELL_FIXTURES = {
   "persistent-espresso/1": { configuration: "espresso", station: true },
   "persistent-pour-over/1": { configuration: "pour-over", station: true },
   "persistent-gantry-bake/1": { configuration: "gantry", station: true },
+  "persistent-two-arm-bake/1": { configuration: "two-arm", station: true },
+  "persistent-loose-tin/1": { configuration: "loose-tin", station: true },
 } as const;
 
 type CellFixture = keyof typeof CELL_FIXTURES;
@@ -95,6 +97,44 @@ const PourOverStationSchema = Type.Object(
 );
 export type PourOverStation = Readonly<Static<typeof PourOverStationSchema>>;
 
+const TWO_ARM_FIELDS = {
+  mode: Type.Union([
+    Type.Literal("overlapped"),
+    Type.Literal("sequential"),
+    Type.Literal("conflict"),
+  ]),
+};
+const TwoArmStationSchema = Type.Object(TWO_ARM_FIELDS, {
+  additionalProperties: false,
+});
+export type TwoArmStation = Readonly<Static<typeof TwoArmStationSchema>>;
+
+const LOOSE_TIN_FIELDS = {
+  regime: Type.Union([Type.Literal("financier"), Type.Literal("tall-mould")]),
+  tinFriction: Type.Number({ minimum: 0.1, maximum: 0.6 }),
+  speedScale: Type.Number({ minimum: 1, maximum: 4 }),
+};
+const LooseTinStationSchema = Type.Object(LOOSE_TIN_FIELDS, {
+  additionalProperties: false,
+});
+export type LooseTinStation = Readonly<Static<typeof LooseTinStationSchema>>;
+
+export function parseTwoArmStation(value: unknown): TwoArmStation | null {
+  if (!Value.Check(TwoArmStationSchema, value)) return null;
+  return Object.freeze({ mode: value.mode });
+}
+
+export function parseLooseTinStation(value: unknown): LooseTinStation | null {
+  if (!Value.Check(LooseTinStationSchema, value)) return null;
+  if (!Number.isFinite(value.tinFriction) || !Number.isFinite(value.speedScale))
+    return null;
+  return Object.freeze({
+    regime: value.regime,
+    tinFriction: value.tinFriction,
+    speedScale: value.speedScale,
+  });
+}
+
 export function parseGrinderModel(value: unknown): GrinderModel | null {
   return Value.Check(GrinderModelSchema, value) ? value : null;
 }
@@ -163,6 +203,27 @@ const CellConfigurationSchema = Type.Union([
       fixture: Type.Literal("gantry"),
       cell: CellNameSchema,
       ...GANTRY_FIELDS,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      fixture: Type.Literal("two-arm"),
+      cell: CellNameSchema,
+      ...TWO_ARM_FIELDS,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      fixture: Type.Literal("loose-tin"),
+      cell: CellNameSchema,
+      robot: Type.Union([
+        Type.Literal("fairino-fr10"),
+        Type.Literal("universal-robots-ur5e"),
+        Type.Literal("fanuc-crx10ial"),
+      ]),
+      ...LOOSE_TIN_FIELDS,
     },
     { additionalProperties: false },
   ),
@@ -246,6 +307,21 @@ export function storedCellConfiguration(
       drainage: prepared.drainage,
       fault: prepared.fault,
       ...(prepared.grinder === undefined ? {} : { grinder: prepared.grinder }),
+    });
+  if (configuration === "two-arm")
+    return parseCellConfiguration({
+      fixture: configuration,
+      cell,
+      mode: prepared.mode,
+    });
+  if (configuration === "loose-tin")
+    return parseCellConfiguration({
+      fixture: configuration,
+      cell,
+      robot: definition.robot,
+      regime: prepared.regime,
+      tinFriction: prepared.tinFriction,
+      speedScale: prepared.speedScale,
     });
   return parseCellConfiguration({
     fixture: configuration,

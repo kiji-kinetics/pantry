@@ -68,6 +68,8 @@ const JobCloseRequest = Type.Object({
   job: Job,
 });
 const GantryObservationRequest = cellRequest("gantry-observation");
+const TwoArmObservationRequest = cellRequest("two-arm-observation");
+const LooseTinObservationRequest = cellRequest("loose-tin-observation");
 const PourOverObservationRequest = cellRequest("pour-over-observation");
 const ApplianceObservationRequest = cellRequest("appliance-observation");
 
@@ -87,6 +89,14 @@ const WORKER_REQUESTS = {
   "job-close": { schema: JobCloseRequest, refusal: "invalid_job" },
   "gantry-observation": {
     schema: GantryObservationRequest,
+    refusal: "invalid_cell",
+  },
+  "two-arm-observation": {
+    schema: TwoArmObservationRequest,
+    refusal: "invalid_cell",
+  },
+  "loose-tin-observation": {
+    schema: LooseTinObservationRequest,
     refusal: "invalid_cell",
   },
   "pour-over-observation": {

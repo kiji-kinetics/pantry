@@ -13,6 +13,8 @@ import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/fina
 import { FinancierBatterRecipeAuthor } from "../production-run/financier-batter/financier-batter-recipe-author";
 import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/financier-pack-recipe-author";
 import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
+import { LooseTinRecipeAuthor } from "../production-run/loose-tin/loose-tin-recipe-author";
+import { TwoArmRecipeAuthor } from "../production-run/two-arm/two-arm-recipe-author";
 import { GingerMilkTeaRecipeAuthor } from "../production-run/ginger-milk-tea-recipe-author";
 import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-tea-cobot-recipe-author";
 import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
@@ -122,6 +124,10 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
           preparedOven={oven}
         />
       );
+    case "two-arm-bake":
+      return <TwoArmRecipeAuthor prepared={oven} />;
+    case "loose-tin":
+      return <LooseTinRecipeAuthor prepared={oven} />;
     case "espresso":
       return <EspressoRecipeAuthor prepared={oven} />;
     case "latte":

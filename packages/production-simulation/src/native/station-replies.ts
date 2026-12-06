@@ -226,6 +226,75 @@ const GantryOutcome = Type.Union([
   StationFailedOutcome,
 ]);
 
+const TwoArmSample = Type.Object({
+  step: Count,
+  cobot1Joints: Vector(6),
+  cobot2Joints: Vector(6),
+  cobot1ClampM: Finite,
+  cobot2ClampM: Finite,
+  cobot1Tool: Pose,
+  cobot1Jaw: Pose,
+  cobot2Tool: Pose,
+  cobot2Jaw: Pose,
+  trayFresh: Pose,
+  trayBaked: Pose,
+  mouthFree: Type.Boolean(),
+  c1InterlockWaitS: Finite,
+  c2ClearedMouthS: Nullable(Finite),
+  minArmToArmMm: Finite,
+  minCobot1ToDoorMm: Finite,
+  minCobot2ToDoorMm: Finite,
+  minTrayToTrayMm: Finite,
+  armToArmContacts: Count,
+  trayToTrayContacts: Count,
+  doorContacts: Count,
+  maxInterArmContactN: Finite,
+  control: Type.Object({
+    cobot1Phase: Type.String(),
+    cobot2Phase: Type.String(),
+    elapsedS: Nullable(Finite),
+  }),
+  report: Type.Optional(Type.Object({ outcome: Type.Object({}) })),
+});
+const TwoArmRecording = denseIdleRecording(
+  "two-arm-physics-recording",
+  TwoArmSample,
+);
+const TwoArmSegment = denseSegment("two-arm-physics-recording", TwoArmSample);
+
+const LooseTinSample = Type.Object({
+  step: Count,
+  joints: Vector(6),
+  clampM: Finite,
+  tool: Pose,
+  jaw: Pose,
+  tray: Pose,
+  tins: Type.Array(Pose, { minItems: 8, maxItems: 8 }),
+  maxTinSlipMm: Finite,
+  finalMaxSlipMm: Finite,
+  maxTinTiltDeg: Finite,
+  maxTrayTiltDeg: Finite,
+  maxTrayAccelMps2: Finite,
+  rimImpactSteps: Count,
+  tippedCount: Count,
+  ejectedCount: Count,
+  trayPlacedErrMm: Finite,
+  safeCarry: Type.Boolean(),
+  control: Type.Object({
+    phase: Type.String(),
+    elapsedS: Nullable(Finite),
+  }),
+  report: Type.Optional(Type.Object({ outcome: Type.Object({}) })),
+});
+const LooseTinRecording = denseIdleRecording(
+  "loose-tin-physics-recording",
+  LooseTinSample,
+);
+const LooseTinSegment = denseSegment(
+  "loose-tin-physics-recording",
+  LooseTinSample,
+);
+
 /** The reply union of one station, by its segment, recording, outcome and sample. */
 function stationReply(
   segment: TSchema,
@@ -299,10 +368,24 @@ const GantryReply = stationReply(
   GantryOutcome,
   GantrySample,
 );
+const TwoArmReply = stationReply(
+  TwoArmSegment,
+  TwoArmRecording,
+  GantryOutcome,
+  TwoArmSample,
+);
+const LooseTinReply = stationReply(
+  LooseTinSegment,
+  LooseTinRecording,
+  GantryOutcome,
+  LooseTinSample,
+);
 
 export type EspressoReply = Static<typeof EspressoReply>;
 export type PourOverReply = Static<typeof PourOverReply>;
 export type GantryReply = Static<typeof GantryReply>;
+export type TwoArmReply = Static<typeof TwoArmReply>;
+export type LooseTinReply = Static<typeof LooseTinReply>;
 
 /** The variant of a reply union that `raw` claims by its kind and stop. */
 function variantOf(union: TSchema, raw: unknown): TSchema {
@@ -324,12 +407,17 @@ function variantOf(union: TSchema, raw: unknown): TSchema {
  * names the first field of the claimed reply kind that differs.
  */
 export function parseStationReply(
-  namespace: "espresso" | "pour-over" | "gantry",
+  namespace: "espresso" | "pour-over" | "gantry" | "two-arm" | "loose-tin",
   raw: unknown,
 ):
   | Readonly<{
       ok: true;
-      value: EspressoReply | PourOverReply | GantryReply;
+      value:
+        | EspressoReply
+        | PourOverReply
+        | GantryReply
+        | TwoArmReply
+        | LooseTinReply;
       error?: never;
     }>
   | Readonly<{ ok: false; error: string; value?: never }> {
@@ -338,7 +426,11 @@ export function parseStationReply(
       ? EspressoReply
       : namespace === "pour-over"
         ? PourOverReply
-        : GantryReply;
+        : namespace === "two-arm"
+          ? TwoArmReply
+          : namespace === "loose-tin"
+            ? LooseTinReply
+            : GantryReply;
   if (Value.Check(schema, raw)) return { ok: true, value: raw };
   const [first] = Value.Errors(variantOf(schema, raw), raw);
   return {

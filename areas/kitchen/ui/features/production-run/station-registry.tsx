@@ -4,7 +4,9 @@ import type {
   PersistentCell,
   PersistentEspressoCell,
   PersistentGantryCell,
+  PersistentLooseTinCell,
   PersistentPourOverCell,
+  PersistentTwoArmCell,
 } from "@kiji-kinetics/bakery-model/bakery-physics";
 import type { PhysicsView } from "@kiji-kinetics/production-simulation";
 import {
@@ -13,10 +15,20 @@ import {
   type GantrySample,
 } from "@kiji-kinetics/production-simulation/recipes/gantry/sample";
 import {
+  readLooseTinObservation,
+  readLooseTinSamples,
+  type LooseTinSample,
+} from "@kiji-kinetics/production-simulation/recipes/loose-tin/sample";
+import {
   readPourOverObservation,
   readPourOverSamples,
   type PourOverSample,
 } from "@kiji-kinetics/production-simulation/recipes/pour-over/sample";
+import {
+  readTwoArmObservation,
+  readTwoArmSamples,
+  type TwoArmSample,
+} from "@kiji-kinetics/production-simulation/recipes/two-arm/sample";
 import { GantryPhysicsView } from "./gantry/gantry-physics-view";
 import {
   initialGantrySample,
@@ -29,6 +41,13 @@ import {
   readEspressoSamples,
 } from "./linea/espresso-physics-view";
 import { initialEspressoSample } from "./linea/espresso-scene";
+import { LooseTinPhysicsView } from "./loose-tin/loose-tin-physics-view";
+import {
+  initialLooseTinSample,
+  initialLooseTinSetup,
+  readLooseTinScene,
+  type LooseTinSceneSetup,
+} from "./loose-tin/loose-tin-scene";
 import { ovenText } from "./oven-messages";
 import { PourOverPhysicsView } from "./pour-over/pour-over-physics-view";
 import {
@@ -37,9 +56,20 @@ import {
   readPourOverScene,
   type PourOverSetup,
 } from "./pour-over/pour-over-scene";
+import { TwoArmPhysicsView } from "./two-arm/two-arm-physics-view";
+import {
+  initialTwoArmSample,
+  initialTwoArmSetup,
+  readTwoArmScene,
+  type TwoArmSceneSetup,
+} from "./two-arm/two-arm-scene";
 
 export type PersistentStationCell =
-  PersistentEspressoCell | PersistentPourOverCell | PersistentGantryCell;
+  | PersistentEspressoCell
+  | PersistentPourOverCell
+  | PersistentGantryCell
+  | PersistentTwoArmCell
+  | PersistentLooseTinCell;
 
 type StationFixture = PersistentStationCell["fixture"];
 
@@ -218,6 +248,82 @@ const PORTAL_STATIONS: Readonly<
       ovenText().source.gantry(
         cell.station.mount === "option-a1",
         cell.station.trayCount,
+      ),
+  }),
+
+  "persistent-two-arm-bake/1": registerStation<
+    PersistentTwoArmCell,
+    TwoArmSceneSetup,
+    TwoArmSample
+  >({
+    fixture: "persistent-two-arm-bake/1",
+    throttlePreview: true,
+    initial: (cell) => ({
+      setup: initialTwoArmSetup(cell),
+      sample: initialTwoArmSample(cell),
+    }),
+    async open(worker, cell) {
+      const setup = readTwoArmScene(
+        cell,
+        await worker.request({ kind: "scene", cell: cell.cellId }),
+      );
+      const sample = readTwoArmObservation(
+        await worker.request({
+          kind: "two-arm-observation",
+          cell: cell.cellId,
+        }),
+        cell,
+      );
+      return { setup, sample };
+    },
+    readSamples: (observation, cell) => readTwoArmSamples(observation, cell),
+    sampleKey: (sample) => sample.step,
+    driveTurns: () => 4,
+    minBatchMs: () => 0,
+    render: (_cell, setup, sample, samples) => (
+      <TwoArmPhysicsView setup={setup} sample={sample} samples={samples} />
+    ),
+    describeSource: (cell) => ovenText().source.twoArm(cell.station.mode),
+  }),
+
+  "persistent-loose-tin/1": registerStation<
+    PersistentLooseTinCell,
+    LooseTinSceneSetup,
+    LooseTinSample
+  >({
+    fixture: "persistent-loose-tin/1",
+    throttlePreview: true,
+    initial: (cell) => ({
+      setup: initialLooseTinSetup(cell),
+      sample: initialLooseTinSample(),
+    }),
+    async open(worker, cell) {
+      const setup = readLooseTinScene(
+        cell,
+        await worker.request({ kind: "scene", cell: cell.cellId }),
+      );
+      const sample = readLooseTinObservation(
+        await worker.request({
+          kind: "loose-tin-observation",
+          cell: cell.cellId,
+        }),
+        cell,
+      );
+      return { setup, sample };
+    },
+    readSamples: (observation, cell) => readLooseTinSamples(observation, cell),
+    sampleKey: (sample) => sample.step,
+    driveTurns: () => 4,
+    minBatchMs: () => 0,
+    render: (_cell, setup, sample, samples) => (
+      <LooseTinPhysicsView setup={setup} sample={sample} samples={samples} />
+    ),
+    describeSource: (cell) =>
+      ovenText().source.looseTin(
+        cell.robot,
+        cell.station.regime,
+        cell.station.tinFriction,
+        cell.station.speedScale,
       ),
   }),
 };

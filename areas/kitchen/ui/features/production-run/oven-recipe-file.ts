@@ -16,6 +16,14 @@ import {
   compileGantryBake,
   parseGantryBakeRecipe,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/gantry-bake";
+import {
+  compileTwoArmBake,
+  parseTwoArmBakeRecipe,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/two-arm-bake";
+import {
+  compileLooseTin,
+  parseLooseTinRecipe,
+} from "@kiji-kinetics/production-simulation/recipes/bakery/loose-tin";
 import { parseNativeCell } from "@kiji-kinetics/production-simulation/native/cell-adapter";
 import {
   MAX_DOCUMENT_BYTES,
@@ -127,6 +135,10 @@ export async function readOvenRunFile(
     return preparePourOverRecipe(raw.recipe);
   if (isRecord(raw) && raw.kind === "gantry-bake-recipe")
     return prepareGantryBakeRecipe(raw.recipe);
+  if (isRecord(raw) && raw.kind === "two-arm-bake-recipe")
+    return prepareTwoArmBakeRecipe(raw.recipe);
+  if (isRecord(raw) && raw.kind === "loose-tin-recipe")
+    return prepareLooseTinRecipe(raw.recipe);
   if (isRecord(raw) && raw.kind === "financier-native-recipe")
     return prepareNativeRecipe({ kind: "financier", input: raw.recipe });
   if (isRecord(raw) && raw.kind === "financier-recipe")
@@ -364,6 +376,109 @@ export async function prepareGantryBakeRecipe(
   } catch (error) {
     return err(
       error instanceof Error ? error.message : "Invalid ceiling gantry recipe.",
+    );
+  } finally {
+    worker.terminate();
+  }
+}
+
+export async function prepareTwoArmBakeRecipe(
+  input: unknown,
+): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {
+  const opened = await openExecutionWorker();
+  if (!opened.ok) return err(text().cannotPrepare(opened.error.code));
+  const worker = opened.value;
+  try {
+    const recipe = parseTwoArmBakeRecipe(input);
+    const reply = await worker.request({
+      kind: "define",
+      cell: "two-arm-bake-cell",
+      fixture: "two-arm",
+      station: { mode: recipe.mode },
+    });
+    const cell =
+      isRecord(reply) && reply.kind === "defined"
+        ? parsePersistentCell(reply.definition)
+        : null;
+    if (
+      !isRecord(reply) ||
+      reply.kind !== "defined" ||
+      cell === null ||
+      cell.fixture !== "persistent-two-arm-bake/1"
+    )
+      return err("The prepared two-arm cell is invalid.");
+    const native = parseNativeCell(reply.definition);
+    if (!native.ok) return err(native.error);
+    const modeTag =
+      recipe.mode === "overlapped"
+        ? "Overlapped swap"
+        : recipe.mode === "sequential"
+          ? "Sequential baseline"
+          : "Interlock off (conflict)";
+    return ok({
+      kind: "native-recipe",
+      name: `Two-arm MBCO-4ME cell · ${modeTag}`,
+      scenario: await compileTwoArmBake(recipe, native.value),
+      cell,
+    });
+  } catch (error) {
+    return err(
+      error instanceof Error ? error.message : "Invalid two-arm bake recipe.",
+    );
+  } finally {
+    worker.terminate();
+  }
+}
+
+export async function prepareLooseTinRecipe(
+  input: unknown,
+): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {
+  const opened = await openExecutionWorker();
+  if (!opened.ok) return err(text().cannotPrepare(opened.error.code));
+  const worker = opened.value;
+  try {
+    const recipe = parseLooseTinRecipe(input);
+    const reply = await worker.request({
+      kind: "define",
+      cell: "loose-tin-cell",
+      fixture: "loose-tin",
+      robot: recipe.robot,
+      station: {
+        regime: recipe.regime,
+        tinFriction: recipe.tinFriction,
+        speedScale: recipe.speedScale,
+      },
+    });
+    const cell =
+      isRecord(reply) && reply.kind === "defined"
+        ? parsePersistentCell(reply.definition)
+        : null;
+    if (
+      !isRecord(reply) ||
+      reply.kind !== "defined" ||
+      cell === null ||
+      cell.fixture !== "persistent-loose-tin/1"
+    )
+      return err("The prepared loose-tin cell is invalid.");
+    const native = parseNativeCell(reply.definition);
+    if (!native.ok) return err(native.error);
+    const robotTag =
+      recipe.robot === "fairino-fr10"
+        ? "FR10"
+        : recipe.robot === "universal-robots-ur5e"
+          ? "UR5e"
+          : "CRX-10iA/L";
+    const regimeTag =
+      recipe.regime === "financier" ? "8× financier tins" : "8× tall moulds";
+    return ok({
+      kind: "native-recipe",
+      name: `Loose-tin limits · ${robotTag} · ${regimeTag} · μ=${recipe.tinFriction.toFixed(2)} · ${recipe.speedScale.toFixed(1)}×`,
+      scenario: await compileLooseTin(recipe, native.value),
+      cell,
+    });
+  } catch (error) {
+    return err(
+      error instanceof Error ? error.message : "Invalid loose-tin recipe.",
     );
   } finally {
     worker.terminate();

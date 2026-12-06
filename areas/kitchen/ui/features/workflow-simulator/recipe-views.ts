@@ -18,6 +18,8 @@ export type CatalogSection =
   | "rehearsal-production"
   | "ceiling-gantry"
   | "spanner-oven-cobot"
+  | "two-arm-bake"
+  | "loose-tin"
   | "cafe-shift"
   | "espresso"
   | "latte"

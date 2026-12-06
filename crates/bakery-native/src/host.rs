@@ -24,6 +24,8 @@ pub enum Defined {
     Espresso(crate::espresso_cell::Definition),
     PourOver(crate::pour_over_cell::Definition),
     Gantry(crate::gantry_cell::Definition),
+    TwoArm(crate::two_arm_cell::Definition),
+    LooseTin(crate::loose_tin_cell::Definition),
 }
 
 /// A new cell definition, pinned to this runner. The host names its run.
@@ -72,6 +74,17 @@ pub enum Definition {
         fault: crate::gantry_control::Fault,
         #[serde(default)]
         tray_count: Option<u8>,
+    },
+    TwoArm {
+        cell: String,
+        mode: crate::two_arm_cell::TwoArmMode,
+    },
+    LooseTin {
+        cell: String,
+        robot: Robot,
+        regime: crate::native::TinRegime,
+        tin_friction: f64,
+        speed_scale: f64,
     },
 }
 
@@ -130,6 +143,12 @@ pub enum Command {
     },
     Gantry {
         command: crate::gantry_cell::Command,
+    },
+    TwoArm {
+        command: crate::two_arm_cell::Command,
+    },
+    LooseTin {
+        command: crate::loose_tin_cell::Command,
     },
     Open {
         cell: String,
@@ -238,6 +257,14 @@ pub enum Reply {
     Gantry {
         #[serde(serialize_with = "crate::station_reply::sorted")]
         reply: crate::gantry_cell::Reply,
+    },
+    TwoArm {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::two_arm_cell::Reply,
+    },
+    LooseTin {
+        #[serde(serialize_with = "crate::station_reply::sorted")]
+        reply: crate::loose_tin_cell::Reply,
     },
     Opened {
         checkpoint: CheckpointRef,
@@ -542,6 +569,29 @@ impl Host {
                     tray_count: tray_count.unwrap_or(1),
                 },
             )?)),
+            Definition::TwoArm { cell, mode } => Ok(Defined::TwoArm(crate::two_arm_cell::define(
+                &self.assets,
+                "two-arm-bake-service".into(),
+                cell,
+                crate::two_arm_cell::TwoArmStation { mode },
+            )?)),
+            Definition::LooseTin {
+                cell,
+                robot,
+                regime,
+                tin_friction,
+                speed_scale,
+            } => Ok(Defined::LooseTin(crate::loose_tin_cell::define(
+                &self.assets,
+                "loose-tin-service".into(),
+                cell,
+                robot,
+                crate::loose_tin_cell::LooseTinStation {
+                    regime,
+                    tin_friction,
+                    speed_scale,
+                },
+            )?)),
         }
     }
 
@@ -570,6 +620,12 @@ impl Host {
             }),
             Command::Gantry { command } => Ok(Reply::Gantry {
                 reply: self.stations.gantry.handle(&self.assets, command)?,
+            }),
+            Command::TwoArm { command } => Ok(Reply::TwoArm {
+                reply: self.stations.two_arm.handle(&self.assets, command)?,
+            }),
+            Command::LooseTin { command } => Ok(Reply::LooseTin {
+                reply: self.stations.loose_tin.handle(&self.assets, command)?,
             }),
             Command::Open { cell, opening } => self.open(cell, opening),
             Command::Prepare {
