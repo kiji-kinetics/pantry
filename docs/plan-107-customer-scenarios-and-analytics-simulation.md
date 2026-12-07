@@ -881,6 +881,20 @@ else.
    proves the container on Cloudflare and gives the speed of `standard-2`,
    which no local run can measure.
 
+**Dry run (7 December 2026, the branch at `e30750f4a`, the Kiji account).**
+The build passes (install, R2 files, Portal build, physics files of the
+build, simulation image staged; the backfill SQL holds `kitchen.physics.run`).
+The schema gate reads production: the global database matches (53 objects),
+and the regional database lacks exactly the 5 objects of the patch
+(`kitchen_simulation_job`, `kitchen_simulation_quota`,
+`kitchen_simulation_quota_usage` and their 2 indexes). `wrangler deploy
+--dry-run` passes: 10,941.94 KiB (gzip 2,630.56 KiB), with the bindings
+`SIMULATION_JOB` and `BAKERY_SIMULATION` and the container
+`pantry-bakery-simulation`; a dry run builds and sends no image. On a SQLite
+replica, the live regional baseline (393 objects) with the patch equals the
+new baseline (398 objects), and a second run of the patch changes nothing. An
+upload dry run of the two bundle folders sends 6 of 21 files, 9.3 MiB.
+
 **No engine and no shop change.** `pantry-commerce` and `kiji-shop` stay.
 
 **Rollback.** `wrangler rollback 3a1a43d9-a5b5-4970-ab3d-6f75a8ef1f64 --name
