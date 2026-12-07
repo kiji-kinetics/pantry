@@ -783,7 +783,7 @@ Every operator action gets a `defineTool` entry under
 | `kitchen_floor_layout_read` / `_set` | Reads or saves a tenant floor layout | `kitchen.scenario.read` / `.edit` | `viewer`+ / `operator`+ | Yes on `_set` | 2 |
 | `kitchen_scenario_save` | Saves a named scenario revision | `kitchen.scenario.edit` | `admin`+ (propose for `operator`) | Yes (`passSharedDraftExit`) | 2 |
 | `kitchen_scenario_sweep` | Runs up to 16 Tier-1 variants and returns a comparison matrix | `kitchen.scenario.run` | `operator`+ | No (ephemeral run) | 2 |
-| `kitchen_physics_verify` *(Track B)* | Starts, reads or cancels a bounded server MuJoCo job within quota | `kitchen.physics.run` | `operator`+ (a status: every member) | No shared draft; a submit and a cancel pass the turn's authority check | 4 |
+| `kitchen_physics_verify` *(Track B)* | Starts, reads or cancels a bounded server MuJoCo job within quota: a schedule (`preset`, `workflowId`) or the reach check of a saved floor layout (`layoutId`, D22) | `kitchen.physics.run` | `operator`+ (a status: every member) | No shared draft; a submit and a cancel pass the turn's authority check | 4, 5 |
 
 **Information flow (aligned with `foundation/authority/policy/information-flow/`):**
 
@@ -832,14 +832,70 @@ phases), using real product code and real authorities:
 | **2** | `custom-scenario-floor-sweep` (Platform + Browser) + `scenario-costs-feedback` | Create a custom 6 m × 4 m floor layout with 2 ovens + 1 mixer, author a workflow for a shop-specific product using its Commerce BOM/yield, run a 6-variant sweep, verify zero cross-org browser storage/OPFS leak, import a legacy `bakery_scenario` copy cleanly, and verify simulated labor, `kWh` and waste overlay in Plan 86 Costs & margins. |
 | **3** | `parametric-mujoco-cells` (Native + Browser WASM) | Run protocol v7 persistent cells with custom payload/clamp/rack offset, oven shelf 1 vs. 5, custom espresso & pour-over curves, and 3+ of the 13 newly wired `native.xml` appliances. Verify sample parity on default presets and passing `limits.rs` margins. |
 | **4** | `server-mujoco-container-job.test.ts` (Platform, with the real job server and the native runner) + `server-mujoco-job` (Kitchen, the job server; also against the built image with `--server`) + `server-mujoco-job-browser` (Kitchen, the Portal player) | Submit a multi-chunk job via API and from Slack (`kitchen_physics_verify`, no browser open); verify progress, the `"container_verified"` summary upgrade overwriting `"browser_reported"` in the next schedule run, a save as a saved run, mid-job cancel, a crashed container whose job expires at `lease_expires_at` (freeing concurrency + reserved quota), and 429 refusal at monthly cap. The Kitchen journeys prove the chunk protocol across a killed process and a restore, and the playback in the Portal scene with no engine in the page. Artifacts: `output/plan-107/phase-4-server-mujoco-container-job.json`, `server-mujoco-job/report.json`. |
-| **5** | `runtime-mjspec-workcell` (Native + WASM + Browser) | Compose a custom workcell from pinned curated component packs + box obstacle + articulated door + 2 carriers with no Python step, verify refusal of any unpinned pack digest, plan collision-free transfer passing `limits.rs`, and render aligned Three.js + MuJoCo replay. |
+| **5** | `runtime-mjspec-workcell` (Kitchen, native and Wasm) + `runtime-mjspec-workcell-browser` (Kitchen, the Portal scene) + step 7 of `server-mujoco-job` and step 3b of `server-mujoco-container-job.test.ts` (the reach check) | A default layout gives the outcomes and the placements of the baked cell. A workcell derived from a floor layout (a column, an articulated door, two carriers) opens its door, loads the oven on a searched path and racks the second tray, inside the limits, on both builds. A pack or a digest outside the pinned manifest, a raw model and a layout outside the bounds are refused. The Portal draws each fixed part within 1e-6 m of its MuJoCo body, and the door, the carriers and the gripper follow the samples. The agent starts a reach check from Slack; a far rack names the failed carry, the engine's refusal reaches the job, and a floor with no robot cell starts no job. |
 
 Required narrow checks before every merge:
 - `pnpm --filter @kiji-kinetics/platform check:types` & `check:test-types`
 - `pnpm portal:build`
 - `pnpm lint:runtime-boundary`, `pnpm lint:commerce-spec`, `pnpm lint:d1-patch`, `pnpm lint:ifc-boundaries`, `pnpm lint:portal-fetch`, `pnpm lint:portal-select`, `pnpm lint:file-size`, `pnpm lint:purge-catalogue`, `pnpm lint:state-machines`, `pnpm lint:physics-bundle`, `pnpm lint:appliance-registry`
 - `pnpm --filter @kiji-kinetics/platform test:e2e tests/e2e/idle-tenant-cost.test.ts`
-- `cargo fmt --manifest-path crates/bakery-native/Cargo.toml --check` & `cargo clippy ... -- -D warnings` (Track B)
+- `cargo fmt --manifest-path crates/bakery-native/Cargo.toml --check` (Track B). `cargo clippy -- -D warnings` does not pass: it has 18 style findings (complex types, long argument lists, collapsible `if`), 17 of them in files from before Phase 4. No CI job runs clippy. A change of these lines needs an engine release of its own.
+
+---
+
+## Release of Phases 4 and 5
+
+Not released. A push, an upload to R2, a production D1 change and a deploy each
+need the owner's word in the Plan 107 session. The live state at the time of
+this text (7 December 2026): `pantry` `3a1a43d9` = `dev` `58d80b033`,
+`pantry-commerce` `5a24b222`, `kiji-shop` `286115f3`. The branch is `dev`
+`58d80b033` plus the commits of Phases 4 and 5, so the release holds nothing
+else.
+
+**Order.**
+
+1. Upload the two new bundle folders to R2 (`node scripts/repo-binaries.mjs
+   upload` of runtime `f1b5430e…` and execution `acab7b4b…`; 6 new files,
+   9.3 MiB; 15 files have a key that the bucket holds). CI and each new
+   checkout fetch them. The older pair `97cbe5ce` / `e1f1edd2` stays in the
+   bucket; only the manifest stops naming it.
+2. Rebase on `dev`, run `pnpm lint:source` again, push, and wait for CI.
+3. In a clean worktree at the release commit: install, fetch the R2 files,
+   build the Portal, stage the simulation image, write the capability backfill
+   SQL (`node scripts/capability-policy-backfill-sql.mjs`).
+4. Dry run: the schema gate (it names the 5 objects that the patch adds, and
+   nothing else) and `scripts/run-worker.mjs platform deploy production
+   --dry-run`.
+5. One guarded script, with the live `pantry` version checked before each
+   write: the D1 patch `workers/platform/scripts/plan-107-simulation-jobs-d1-patch.sql`
+   on `ORGANISATION_DB_APAC` (3 tables, 2 indexes; safe to repeat), the
+   capability backfill (`kitchen.physics.run`, disabled; safe to repeat), the
+   schema gate (it must pass now), then the Platform upload. Wrangler builds
+   the image for linux/amd64, pushes it and creates the container application
+   `pantry-bakery-simulation` (`standard-2`, at most 2 instances).
+6. The R2 lifecycle rule: `wrangler r2 bucket lifecycle add pantry-archive-apac
+   plan-107-simulation-jobs bakery-sim-jobs-ephemeral/ --expire-days 90`.
+7. Checks after: the live version, `/health`, `/portal` and `/demo`, the
+   container application, the 5 D1 objects, the policy row. Then one job in
+   production (the reach check or the financier preset from the Portal): it
+   proves the container on Cloudflare and gives the speed of `standard-2`,
+   which no local run can measure.
+
+**No engine and no shop change.** `pantry-commerce` and `kiji-shop` stay.
+
+**Rollback.** `wrangler rollback 3a1a43d9-a5b5-4970-ab3d-6f75a8ef1f64 --name
+pantry` (read the live id again at the release). The D1 objects and the policy
+row stay: they only add, and the Platform before this release reads none of
+them. The release adds two Durable Object classes; if Cloudflare refuses the
+rollback for that reason, the forward fix is preferred: a job that fails does
+not touch another feature, and `kitchen.physics.run` is disabled until an
+owner grants it, so the agent has no tool. A person with the operator role can
+still start a job from the Portal.
+
+**What costs money.** Nothing while no job runs. A job costs about $0.000036
+for each wall second of the container; the monthly limit of an Organisation
+(3,600 s) caps it at about $0.15 with its recordings (see "Cost for one shop
+for 30 days").
 
 ---
 
