@@ -3,7 +3,7 @@ async (page) => {
   // local Worker with its own D1 (the Plan 74 harness).
   //
   // A shop with no board opens on the start, with the Menu items and Screens
-  // buttons and no Cancel. The shop floor shows the four places in the order
+  // buttons and no Close button. The shop floor shows the four places in the order
   // of a visit, with the menu screen chosen. The order kiosk with no order
   // page address sends the owner to Menu items; with an address, its step
   // shows the address in kiosk mode and its QR code, and the table tablet and
@@ -13,7 +13,7 @@ async (page) => {
   // with no rulers and no layout select; the Design tools switch brings them,
   // and the choice stays after a reload. The screen switch shows the board as
   // a tablet shows it. The Pickup codes style makes a pickup board. A blank
-  // canvas has no element, and a Cancel leaves the boards as they were.
+  // canvas has no element, and the Close button leaves the boards as they were.
   //
   // Run: python3 scripts/plan-74/run-browser.py --journey scripts/plan-40b/browser-start-board.js \
   //   --entry /menus-preview.html --artifacts output/playwright/plan-40b-start
@@ -89,7 +89,7 @@ async (page) => {
 
   // 1. No board yet: the start screen opens by itself.
   await start.waitFor({ timeout: 15_000 });
-  check("a shop with no board has no Cancel", (await start.getByRole("button", { name: "Cancel", exact: true }).count()) === 0);
+  check("a shop with no board has no Close button", (await start.getByRole("button", { name: "Close", exact: true }).count()) === 0);
   check("the start screen keeps the Menu items and Screens buttons",
     await start.getByRole("button", { name: "Menu items", exact: true }).isVisible() &&
       await start.getByRole("button", { name: "Screens", exact: true }).isVisible());
@@ -98,7 +98,7 @@ async (page) => {
   check("the shop floor has the four places in the order of a visit", (await places()).join() === "kiosk,tv,table,qr", await places());
   check("the menu screen is the first choice", await place("tv").isChecked());
   check("the start shows no style before the owner opens a place", (await styles()).length === 0, await styles());
-  check("the menu screen draws a board", (await start.locator('.shop-floor-place[data-place="tv"] .menu-board').count()) === 1);
+  check("the menu screen draws the menu in three columns", (await start.locator('.shop-floor-place[data-place="tv"] .shop-screen-column').count()) === 3);
   check("the kiosk draws six tiles", (await start.locator('.shop-floor-place[data-place="kiosk"] .shop-screen-tile').count()) === 6);
   await until("the menu screen says that no screen plays a board", () => placeBar.locator(".menu-board-start-status").innerText(), "No screen yet");
   await capture("01-start");
@@ -119,10 +119,14 @@ async (page) => {
   await start.waitFor({ timeout: 15_000 });
   await place("kiosk").check();
   await until("the kiosk opens the order page", () => placeBar.locator(".menu-board-start-status").innerText(), "Opens the order page");
+  check("the kiosk links to the order page as a customer sees it",
+    (await placeBar.getByRole("link", { name: "See it as a customer", exact: true }).getAttribute("href")) === `${ORDER_PAGE}?kiosk=1`);
   await openPlace("Set up the order kiosk");
   await until("the kiosk opens the order page in kiosk mode", address, `${ORDER_PAGE}?kiosk=1`);
   check("the kiosk step has three steps", (await start.locator(".order-page-setup ol li").count()) === 3);
-  check("the kiosk step draws the QR code", await start.getByRole("img", { name: "QR code for the order page", exact: true }).isVisible());
+  check("the kiosk step draws the QR code", await start.locator(".order-page-setup").getByRole("img", { name: "QR code for the order page", exact: true }).isVisible());
+  check("the kiosk step draws the kiosk", (await start.locator('.shop-floor-single .shop-floor-place[data-place="kiosk"] .shop-screen-tile').count()) === 6);
+  check("the kiosk step offers no download", (await start.getByRole("button", { name: "Download the code", exact: true }).count()) === 0);
   await capture("03-kiosk");
   await allPlaces();
   check("All places keeps the kiosk chosen", await place("kiosk").isChecked());
@@ -135,6 +139,7 @@ async (page) => {
   await until("the QR order page is on", () => placeBar.locator(".menu-board-start-status").innerText(), "On");
   await openPlace("Show the QR code");
   await until("the QR order page shows the order page itself", address, ORDER_PAGE);
+  check("the QR order page offers its code as a picture", await start.getByRole("button", { name: "Download the code", exact: true }).isVisible());
   await capture("04-qr");
   await allPlaces();
 
@@ -153,6 +158,11 @@ async (page) => {
     async () => (await card.locator(".menu-board-start-picture").evaluate((node) => node.textContent ?? "")).includes("Window"), true);
   const pictured = await card.locator(".menu-board-start-picture .menu-board").evaluate((node) => getComputedStyle(node).backgroundColor);
   check("the style card has the Price list background", pictured === "rgb(243, 243, 242)", pictured);
+  const device = start.locator(".shop-floor-single .shop-device-board");
+  await until("the menu screen device draws the board with its name",
+    async () => (await device.evaluate((node) => node.textContent ?? "")).includes("Window"), true);
+  const shown = await device.locator(".menu-board").evaluate((node) => getComputedStyle(node).backgroundColor);
+  check("the menu screen device has the Price list background", shown === "rgb(243, 243, 242)", shown);
   await capture("05-price-list");
   await start.getByRole("button", { name: "Create menu", exact: true }).click();
   await start.waitFor({ state: "detached", timeout: 15_000 });
@@ -186,7 +196,7 @@ async (page) => {
   // 8. New board: the plain pickup board, a style of the menu screen.
   await page.getByRole("button", { name: "New menu", exact: true }).click();
   await start.waitFor();
-  check("New menu offers Cancel", await start.getByRole("button", { name: "Cancel", exact: true }).isVisible());
+  check("New menu offers the Close button", await start.getByRole("button", { name: "Close", exact: true }).isVisible());
   await openPlace("Design a menu screen");
   await start.locator('input[value="pickup_board:template"]').check();
   await start.getByLabel("Name", { exact: true }).fill("Pickup");
@@ -208,9 +218,9 @@ async (page) => {
   await until("the blank board is a canvas", () => page.locator(".menu-canvas").count(), 1);
   await until("the blank canvas has no element", () => page.locator(".menu-canvas-hit").count(), 0);
 
-  // 10. Cancel leaves the boards as they were.
+  // 10. The Close button leaves the boards as they were.
   await page.getByRole("button", { name: "New menu", exact: true }).click();
-  await start.getByRole("button", { name: "Cancel", exact: true }).click();
+  await start.getByRole("button", { name: "Close", exact: true }).click();
   await start.waitFor({ state: "detached" });
   const boards = await page.locator(".menu-boards-chips button").count();
   check("three boards, and no fourth", boards === 3, boards);

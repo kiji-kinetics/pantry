@@ -153,15 +153,18 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 - The Portal start screen asks **How do customers order in your shop?** A shop floor
   draws the four places where a customer meets the menu, each device with the menu
   draft, the first photos and the live prices: the **Order kiosk** at the door, the
-  **Menu screen** at the counter (the board of the Price list design), the **Table
+  **Menu screen** at the counter (the first three sections as columns), the **Table
   tablet** and the **QR order page** on the customer's phone. The chosen place shows
   what it does and a status: the menu screen counts the paired screens that play a
   board; the QR order page is on when the shop has an order page address; the kiosk
-  and the table tablet need that address. A press on the place's action opens its step:
+  and the table tablet need that address. With an address, **See it as a customer**
+  opens the address of the place. A shop with a board closes the start with the button
+  at its corner. A press on the place's action opens its step, which shows the device
+  of the place alone beside what the person does:
   - **Menu screen**: the styles of a new board, Poster, Catalogue, Gallery, Price list,
-    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). Each
-    style card draws the board that the choice makes, with the typed name, the menu
-    draft and the live prices, from the same template as the server. **Start from a
+    Leaflet, Night market and the plain `pickup_board` layout (**Pickup codes**). The
+    device and each style row draw the board that the choice makes, with the typed name,
+    the menu draft and the live prices, from the same template as the server. **Start from a
     blank canvas** stays as one choice. The screen does not offer the `template` start
     of the other fixed layouts; the API and `menu_board_create` keep them, and the
     design tools change a layout later.
@@ -169,7 +172,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
     address in kiosk mode (`?kiosk=1`), its QR code to open it with the tablet's
     camera, and the steps to lock the tablet to its browser.
   - **QR order page**: no board. The step shows the order page address and its QR code
-    for table cards and the window.
+    for table cards and the window. **Download the code** saves the code as a PNG
+    picture of 1,200 pixels with a quiet edge, which the browser makes.
 
   A step with no order page address sends the person to Menu items. The agent needs no
   new tool for a step that makes no board: `google_profile_read` gives the order page

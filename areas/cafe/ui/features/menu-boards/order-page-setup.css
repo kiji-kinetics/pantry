@@ -7,33 +7,32 @@
   gap: 20px;
 }
 
+/* The code beside its steps; the address and its actions below them. */
 .order-page-setup-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 28px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 18px 24px;
   padding: 22px;
   border-radius: 14px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--surface);
 }
 
 .order-page-setup-code .menu-board-qr {
-  width: 176px;
-  height: 176px;
-  padding: 12px;
+  display: block;
+  width: 148px;
+  height: 148px;
+  padding: 10px;
   border-radius: 12px;
+  background: #ffffff;
 }
 
-.order-page-setup-text {
-  display: flex;
-  flex: 1 1 320px;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
+.order-page-setup-address,
+.order-page-setup-actions {
+  grid-column: 1 / -1;
 }
 
-.order-page-setup-text ol {
+.order-page-setup-body ol {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -88,8 +87,7 @@
   margin: 0;
   padding: 18px 20px;
   border-radius: 12px;
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--border);
+  background: var(--surface);
   color: var(--ink-2);
   font-size: 14px;
 }
@@ -99,4 +97,10 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .order-page-setup-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

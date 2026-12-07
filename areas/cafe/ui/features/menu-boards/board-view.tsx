@@ -651,7 +651,8 @@ export function OrderQr(props: Readonly<{ url: string }>): React.ReactNode {
   </svg>;
 }
 
-function qrCells(url: string): Readonly<{ size: number; dark: readonly (readonly [number, number])[] }> {
+/** The dark cells of the QR code of an address, and the number of cells on a side. */
+export function qrCells(url: string): Readonly<{ size: number; dark: readonly (readonly [number, number])[] }> {
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();

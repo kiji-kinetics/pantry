@@ -2,7 +2,7 @@ import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { OrderQr } from "./board-view";
+import { OrderQr, qrCells } from "./board-view";
 import "./order-page-setup.css";
 
 /**
@@ -11,7 +11,8 @@ import "./order-page-setup.css";
  * table tablet, which are shop tablets that open it in kiosk mode
  * (`?kiosk=1`). Kiosk mode keeps no "usual" order and lets each customer
  * clear the screen for the next one; `?kiosk=0` ends it on a tablet. A
- * tablet opens the address once: the order page remembers the mode.
+ * tablet opens the address once: the order page remembers the mode. The QR
+ * order page offers its code as a picture, for table cards and the window.
  */
 
 export type OrderPagePlace = "kiosk" | "table" | "qr";
@@ -46,6 +47,7 @@ const MESSAGES = defineMessages({
       },
     } satisfies Record<OrderPagePlace, SetupText>,
     copy: "Copy address",
+    download: "Download the code",
     copied: "Copied.",
     copyFailed: "Select the address and copy it.",
     open: "Open",
@@ -81,6 +83,7 @@ const MESSAGES = defineMessages({
       },
     },
     copy: "アドレスをコピー",
+    download: "コードをダウンロード",
     copied: "コピーしました。",
     copyFailed: "アドレスを選択してコピーしてください。",
     open: "開く",
@@ -97,6 +100,8 @@ export function OrderPageSetup(props: Readonly<{
   place: OrderPagePlace;
   /** The shop's order page; null while the shop has no address. */
   orderUrl: string | null;
+  /** The device of the place, drawn beside the setup. */
+  picture: React.ReactNode;
   onMenuItems?: () => void;
   onDone: () => void;
 }>): React.ReactNode {
@@ -111,12 +116,13 @@ export function OrderPageSetup(props: Readonly<{
       () => setCopy("failed"),
     );
   };
-  return <div className="order-page-setup">
-    {address === null
-      ? <p className="order-page-setup-missing">{messages.noAddress}</p>
-      : <div className="order-page-setup-body">
-        <div className="order-page-setup-code"><OrderQr url={address} /></div>
-        <div className="order-page-setup-text">
+  return <div className="menu-board-start-step">
+    {props.picture}
+    <div className="order-page-setup">
+      {address === null
+        ? <p className="order-page-setup-missing">{messages.noAddress}</p>
+        : <div className="order-page-setup-body">
+          <div className="order-page-setup-code"><OrderQr url={address} /></div>
           <ol>
             {text.steps.map((step) => <li key={step}>{step}</li>)}
           </ol>
@@ -126,20 +132,48 @@ export function OrderPageSetup(props: Readonly<{
           </label>
           <div className="order-page-setup-actions">
             <Button onClick={copyAddress}>{messages.copy}</Button>
+            {props.place === "qr" ? <Button onClick={() => downloadCode(address)}>{messages.download}</Button> : null}
             <a href={address} target="_blank" rel="noopener noreferrer">{messages.open}</a>
             {copy === "idle" ? null : <span role="status">{copy === "copied" ? messages.copied : messages.copyFailed}</span>}
           </div>
-        </div>
-      </div>}
-    <footer className="order-page-setup-footer">
-      {props.onMenuItems === undefined ? null : <Button onClick={props.onMenuItems}>{messages.menuItems}</Button>}
-      <Button variant="primary" onClick={props.onDone}>{messages.done}</Button>
-    </footer>
+        </div>}
+      <footer className="order-page-setup-footer">
+        {props.onMenuItems === undefined ? null : <Button onClick={props.onMenuItems}>{messages.menuItems}</Button>}
+        <Button variant="primary" onClick={props.onDone}>{messages.done}</Button>
+      </footer>
+    </div>
   </div>;
 }
 
+/** The side of the downloaded picture, and the quiet cells around the code. */
+const CODE_PIXELS = 1200;
+const CODE_QUIET_CELLS = 4;
+
+/** Saves the QR code of an address as a PNG picture that prints sharp. */
+function downloadCode(address: string): void {
+  const cells = qrCells(address);
+  const scale = Math.floor(CODE_PIXELS / (cells.size + 2 * CODE_QUIET_CELLS));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = (cells.size + 2 * CODE_QUIET_CELLS) * scale;
+  const context = canvas.getContext("2d");
+  if (context === null) return;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#000000";
+  for (const [column, row] of cells.dark)
+    context.fillRect((column + CODE_QUIET_CELLS) * scale, (row + CODE_QUIET_CELLS) * scale, scale, scale);
+  canvas.toBlob((blob) => {
+    if (blob === null) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "order-page-qr-code.png";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }, "image/png");
+}
+
 /** The address that a place opens: the order page, in kiosk mode on a shop tablet. */
-function placeAddress(orderUrl: string, place: OrderPagePlace): string {
+export function placeAddress(orderUrl: string, place: OrderPagePlace): string {
   if (place === "qr") return orderUrl;
   try {
     const url = new URL(orderUrl);

@@ -10,15 +10,15 @@ import {
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { isRecord } from "@kiji-kinetics/std";
 import { Button } from "@kiji-kinetics/ui/index";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { controlAnswer, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { MENU_BOARD_MESSAGES } from "./menu-board-messages";
-import { OrderPageSetup } from "./order-page-setup";
-import { SHOP_PLACE_MESSAGES, ShopFloor, type ShopPlace } from "./shop-floor";
+import { OrderPageSetup, placeAddress } from "./order-page-setup";
+import { SHOP_PLACE_MESSAGES, ShopFloor, ShopPlaceStage, type ShopPlace } from "./shop-floor";
 import { StylePicture } from "./style-picture";
 import "./start-board.css";
 
@@ -26,13 +26,13 @@ import "./start-board.css";
  * The start of Menu Designer (Plan 40B): "How do customers order in your
  * shop?". The shop floor shows the four places where a customer meets the
  * menu, each drawn with the shop's own menu. The person picks a place, reads
- * what it does and opens it:
+ * what it does and opens it. Each step shows the device of its place:
  *
- * - The menu screen picks a style and names a new board. Each style card
- *   draws the board that the choice makes, from the shop's own menu and live
- *   prices: the card and the server use the same template, so the agent's
- *   menu_board_create makes the same board. The pickup board is a style of
- *   the menu screen, and a blank canvas stays as one quiet choice.
+ * - The menu screen picks a style and names a new board. The device and each
+ *   style row draw the board that the choice makes, from the shop's own menu
+ *   and live prices: they and the server use the same template, so the
+ *   agent's menu_board_create makes the same board. The pickup board is a
+ *   style of the menu screen, and a blank canvas stays as one quiet choice.
  * - The order kiosk and the table tablet are shop tablets that open the
  *   order page in its kiosk mode; the QR order page is the same page on the
  *   customer's phone. They make no board: they show the address to open.
@@ -53,6 +53,8 @@ const MESSAGES = defineMessages({
     lead: "Choose a place in the shop. Then design how your menu looks there.",
     oneMenu: (items: number, sections: number) =>
       `One menu for every place: ${items === 1 ? "1 product" : `${items} products`} in ${sections === 1 ? "1 section" : `${sections} sections`}`,
+    emptyMenu: "Your menu has no items yet. Add them in Menu items.",
+    asCustomer: "See it as a customer",
     allPlaces: "All places",
     status: {
       screens: (count: number) => (count === 1 ? "1 screen" : `${count} screens`),
@@ -83,6 +85,8 @@ const MESSAGES = defineMessages({
     lead: "お店の場所を選び、そこでのメニューの見え方をデザインします。",
     oneMenu: (items, sections) =>
       `すべての場所で1つのメニュー：商品${items}件、セクション${sections}件`,
+    emptyMenu: "メニューにはまだ商品がありません。「メニュー項目」で追加してください。",
+    asCustomer: "お客様の画面で見る",
     allPlaces: "すべての場所",
     status: {
       screens: (count) => `画面${count}台`,
@@ -183,8 +187,18 @@ export function StartBoard(props: Readonly<{
   const [open, setOpen] = React.useState(false);
   const text = places.places[place];
   const status = placeStatus(place, props.facts, props.screens, messages);
+  const orderUrl = props.facts?.orderUrl ?? null;
+  const items = props.menu.items.length;
   return <div className="menu-board-start-layer">
-    <section className="menu-board-start" aria-label={messages.designMenu}>
+    <section className="menu-board-start" aria-label={messages.designMenu} data-closable={props.onCancel !== null}>
+      {props.onCancel === null ? null : <button
+        type="button"
+        className="menu-board-icon-button menu-board-start-close"
+        aria-label={common.close}
+        onClick={props.onCancel}
+      >
+        <X size={18} aria-hidden="true" />
+      </button>}
       <header>
         <div>
           {open ? <button type="button" className="menu-board-text-button menu-board-start-back" onClick={() => setOpen(false)}>
@@ -195,7 +209,7 @@ export function StartBoard(props: Readonly<{
           <p>{open ? text.line : messages.lead}</p>
         </div>
         <div className="menu-board-start-aside">
-          <span>{messages.oneMenu(props.menu.items.length, props.menu.sections.length)}</span>
+          <span>{items === 0 ? messages.emptyMenu : messages.oneMenu(items, props.menu.sections.length)}</span>
           {props.menuLinks === undefined ? null : <div className="menu-board-start-tabs">{props.menuLinks}</div>}
         </div>
       </header>
@@ -210,7 +224,16 @@ export function StartBoard(props: Readonly<{
             <p>{text.line}</p>
           </div>
           <div className="menu-board-start-place-actions">
-            {props.onCancel === null ? null : <Button onClick={props.onCancel}>{common.cancel}</Button>}
+            {place === "tv" || orderUrl === null ? null : <a
+              className="pantry-button"
+              data-variant="secondary"
+              data-size="md"
+              href={placeAddress(orderUrl, place)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {messages.asCustomer}
+            </a>}
             <Button variant="primary" onClick={() => setOpen(true)}>{text.action}</Button>
           </div>
         </div>
@@ -219,12 +242,12 @@ export function StartBoard(props: Readonly<{
           organisationId={props.organisationId}
           menu={props.menu}
           facts={props.facts}
-          onCancel={props.onCancel}
           onCreated={props.onCreated}
         />
         : <OrderPageSetup
           place={place}
-          orderUrl={props.facts?.orderUrl ?? null}
+          orderUrl={orderUrl}
+          picture={<ShopPlaceStage place={place} menu={props.menu} facts={props.facts} />}
           {...(props.onMenuItems === undefined ? {} : { onMenuItems: props.onMenuItems })}
           onDone={props.onCancel ?? (() => setOpen(false))}
         />}
@@ -243,12 +266,10 @@ function MenuScreenStart(props: Readonly<{
   organisationId: string;
   menu: MenuDraftSnapshot;
   facts: MenuScreenFacts | null;
-  onCancel: (() => void) | null;
   onCreated: (boardId: string) => Promise<void>;
 }>): React.ReactNode {
   const messages = useMessages(MESSAGES);
   const shared = useMessages(MENU_BOARD_MESSAGES);
-  const common = useMessages(COMMON_MESSAGES);
   const [chosen, setChosen] = React.useState<string>(keyOf(STYLES[0] ?? BLANK));
   const [title, setTitle] = React.useState(shared.exampleMenuName);
   const [busy, setBusy] = React.useState(false);
@@ -279,28 +300,45 @@ function MenuScreenStart(props: Readonly<{
   };
   const shownTitle = title.trim().length === 0 ? "Menu" : title.trim();
   return <form className="menu-board-start-form" onSubmit={(event) => void submit(event)}>
-    <fieldset className="menu-board-start-grid">
-      <legend>{messages.pickStyle}</legend>
-      {STYLES.map((candidate) => <label key={keyOf(candidate)} className="menu-board-start-card">
-        <input
-          type="radio"
-          name="menu-board-start"
-          value={keyOf(candidate)}
-          data-layout={candidate.layout}
-          checked={keyOf(candidate) === chosen}
-          onChange={() => setChosen(keyOf(candidate))}
-        />
-        <StylePicture
-          layout={candidate.layout}
-          start={candidate.start}
+    <div className="menu-board-start-step">
+      <ShopPlaceStage
+        place="tv"
+        menu={props.menu}
+        facts={props.facts}
+        screen={option === undefined ? undefined : <StylePicture
+          className="shop-device-board"
+          layout={option.layout}
+          start={option.start}
           title={shownTitle}
           menu={props.menu}
           facts={props.facts}
-        />
-        <span className="menu-board-start-name">{optionText(candidate, messages).name}</span>
-        <span className="menu-board-start-detail">{optionText(candidate, messages).detail}</span>
-      </label>)}
-    </fieldset>
+        />}
+      />
+      <fieldset className="menu-board-start-grid">
+        <legend>{messages.pickStyle}</legend>
+        {STYLES.map((candidate) => <label key={keyOf(candidate)} className="menu-board-start-card">
+          <input
+            type="radio"
+            name="menu-board-start"
+            value={keyOf(candidate)}
+            data-layout={candidate.layout}
+            checked={keyOf(candidate) === chosen}
+            onChange={() => setChosen(keyOf(candidate))}
+          />
+          <StylePicture
+            layout={candidate.layout}
+            start={candidate.start}
+            title={shownTitle}
+            menu={props.menu}
+            facts={props.facts}
+          />
+          <span className="menu-board-start-card-text">
+            <span className="menu-board-start-name">{optionText(candidate, messages).name}</span>
+            <span className="menu-board-start-detail">{optionText(candidate, messages).detail}</span>
+          </span>
+        </label>)}
+      </fieldset>
+    </div>
     <footer>
       <label className="menu-board-start-title">
         <span>{shared.name}</span>
@@ -317,7 +355,6 @@ function MenuScreenStart(props: Readonly<{
         />
         {messages.startBlank}
       </label>
-      {props.onCancel === null ? null : <Button onClick={props.onCancel}>{common.cancel}</Button>}
       <Button type="submit" variant="primary" disabled={busy || title.trim().length === 0 || option === undefined}>
         {busy ? messages.creating : messages.create}
       </Button>

@@ -3,18 +3,17 @@ import type { MenuScreenFacts } from "@kiji-kinetics/cafe-control-api";
 import type { MenuDraftSnapshot } from "@kiji-kinetics/menu-draft-crdt";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
-import { money } from "./board-view";
-import { StylePicture } from "./style-picture";
+import { OrderQr, money } from "./board-view";
 import "./shop-floor.css";
 
 /**
  * The shop floor of the Menu Designer start: the four places where a
  * customer meets the shop's menu, from the door to the customer's own phone.
- * Each device draws the shop's own menu, photos and live prices, so the
- * picture is what a customer sees there. The menu screen draws the board
- * that the Price list design makes; the kiosk, the table tablet and the
- * phone draw the order page, which they open (the kiosk and the table tablet
- * in its kiosk mode).
+ * Each device draws the shop's own menu, photos and live prices at a size
+ * that a person can read: the menu screen as a board of sections, and the
+ * kiosk, the table tablet and the phone as the order page, which they open
+ * (the kiosk and the table tablet in its kiosk mode). A step of the start
+ * shows one of the devices alone, on the same wall and floor.
  */
 
 /** A place in the shop where a customer meets the menu. */
@@ -104,6 +103,7 @@ type Messages = (typeof SHOP_PLACE_MESSAGES)["en"];
 /** One item as a device draws it: the menu's name, the live price and the first photo. */
 type PreviewItem = Readonly<{
   id: string;
+  sectionId: string;
   name: string;
   price: string | null;
   photo: string | null;
@@ -116,23 +116,6 @@ export function ShopFloor(props: Readonly<{
   onPlace: (place: ShopPlace) => void;
 }>): React.ReactNode {
   const messages = useMessages(SHOP_PLACE_MESSAGES);
-  const items = React.useMemo(() => previewItems(props.menu, props.facts), [props.menu, props.facts]);
-  const sections = [...props.menu.sections]
-    .sort((left, right) => left.order - right.order)
-    .map((section) => section.title);
-  const screens: Readonly<Record<ShopPlace, React.ReactNode>> = {
-    kiosk: <KioskScreen title={props.menu.title} sections={sections} items={items} messages={messages} />,
-    tv: <StylePicture
-      className="shop-device-board"
-      layout="canvas_landscape"
-      start="price_list"
-      title={props.menu.title}
-      menu={props.menu}
-      facts={props.facts}
-    />,
-    table: <TableScreen items={items} messages={messages} />,
-    qr: <PhoneScreen title={props.menu.title} items={items} messages={messages} />,
-  };
   return <fieldset className="shop-floor">
     <legend>{messages.legend}</legend>
     <div className="shop-floor-row">
@@ -145,14 +128,69 @@ export function ShopFloor(props: Readonly<{
           onChange={() => props.onPlace(place)}
         />
         <span className="shop-floor-name">{messages.places[place].name}</span>
-        <span className="shop-device" aria-hidden="true" inert>
-          <span className="shop-device-screen">{screens[place]}</span>
-        </span>
-        <span className="shop-device-stand" aria-hidden="true" />
+        <Device><PlaceScreen place={place} menu={props.menu} facts={props.facts} /></Device>
         <span className="shop-floor-where">{messages.places[place].where}</span>
       </label>)}
     </div>
   </fieldset>;
+}
+
+/**
+ * One device alone on the wall and the floor, for the step of its place.
+ * `screen` replaces what the place's screen draws: the menu screen step
+ * draws the board of the chosen style there.
+ */
+export function ShopPlaceStage(props: Readonly<{
+  place: ShopPlace;
+  menu: MenuDraftSnapshot;
+  facts: MenuScreenFacts | null;
+  screen?: React.ReactNode;
+}>): React.ReactNode {
+  return <div className="shop-floor shop-floor-single" aria-hidden="true">
+    <div className="shop-floor-row">
+      <span className="shop-floor-place" data-place={props.place}>
+        <Device>
+          {props.screen ?? <PlaceScreen place={props.place} menu={props.menu} facts={props.facts} />}
+        </Device>
+        <span className="shop-floor-where" />
+      </span>
+    </div>
+  </div>;
+}
+
+/** A device and its stand; the screen is a picture, so it takes no focus. */
+function Device(props: Readonly<{ children: React.ReactNode }>): React.ReactNode {
+  return <>
+    <span className="shop-device" aria-hidden="true" inert>
+      <span className="shop-device-screen">{props.children}</span>
+    </span>
+    <span className="shop-device-stand" aria-hidden="true" />
+  </>;
+}
+
+/** What the screen of a place draws, from the shop's menu. */
+function PlaceScreen(props: Readonly<{
+  place: ShopPlace;
+  menu: MenuDraftSnapshot;
+  facts: MenuScreenFacts | null;
+}>): React.ReactNode {
+  const messages = useMessages(SHOP_PLACE_MESSAGES);
+  const { menu, facts } = props;
+  const items = React.useMemo(() => previewItems(menu, facts), [menu, facts]);
+  const sections = React.useMemo(
+    () => [...menu.sections].sort((left, right) => left.order - right.order),
+    [menu.sections],
+  );
+  switch (props.place) {
+    case "kiosk":
+      return <KioskScreen title={menu.title} sections={sections.map((section) => section.title)} items={items} messages={messages} />;
+    case "tv":
+      return <MenuScreen title={menu.title} sections={sections} items={items} orderUrl={facts?.orderUrl ?? null} />;
+    case "table":
+      return <TableScreen items={items} messages={messages} />;
+    case "qr":
+      return <PhoneScreen title={menu.title} items={items} messages={messages} />;
+  }
 }
 
 /** The menu's items in menu order, with their live price and photo when the shop shows them. */
@@ -167,6 +205,7 @@ function previewItems(menu: MenuDraftSnapshot, facts: MenuScreenFacts | null): P
       const entry = entries.get(item.id);
       return {
         id: item.id,
+        sectionId: item.placement.sectionId,
         name: item.displayName,
         price: entry === undefined ? null : money(entry.price),
         photo: entry?.image?.url ?? null,
@@ -191,6 +230,41 @@ function Tile(props: Readonly<{ item: PreviewItem | null }>): React.ReactNode {
     <Photo item={props.item} className="shop-screen-photo" />
     <span className="shop-screen-name">{props.item?.name ?? ""}</span>
     <span className="shop-screen-price">{props.item?.price ?? ""}</span>
+  </span>;
+}
+
+/** The menu screen: the first sections of the menu as columns of photo rows. */
+function MenuScreen(props: Readonly<{
+  title: string;
+  sections: readonly Readonly<{ id: string; title: string }>[];
+  items: readonly PreviewItem[];
+  orderUrl: string | null;
+}>): React.ReactNode {
+  const filled = props.sections
+    .map((section) => ({ ...section, items: props.items.filter((item) => item.sectionId === section.id) }))
+    .filter((section) => section.items.length > 0)
+    .slice(0, 3);
+  // A menu with no item yet shows the shape of the board.
+  const columns = filled.length > 0
+    ? filled
+    : [0, 1, 2].map((index) => ({ id: String(index), title: "", items: [] as readonly PreviewItem[] }));
+  return <span className="shop-screen shop-screen-tv">
+    <span className="shop-screen-head">
+      <span className="shop-screen-title">{props.title}</span>
+      {props.orderUrl === null ? null : <OrderQr url={props.orderUrl} />}
+    </span>
+    <span className="shop-screen-columns">
+      {columns.map((section) => <span key={section.id} className="shop-screen-column">
+        <span className="shop-screen-section">{section.title}</span>
+        {firstItems(section.items, filled.length > 0 ? Math.min(4, section.items.length) : 3).map((item, index) => <span key={item?.id ?? index} className="shop-screen-row">
+          <Photo item={item} className="shop-screen-photo" />
+          <span className="shop-screen-row-text">
+            <span className="shop-screen-name">{item?.name ?? ""}</span>
+            <span className="shop-screen-price">{item?.price ?? ""}</span>
+          </span>
+        </span>)}
+      </span>)}
+    </span>
   </span>;
 }
 
