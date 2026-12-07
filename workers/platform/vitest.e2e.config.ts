@@ -23,8 +23,6 @@ const TEST_SECRET_BINDINGS = {
   OPENROUTER_API_KEY: "openrouter-e2e-key",
   TYPESAFE_API_KEY: "typesafe-pantry-e2e-key-0000000000",
   SESSION_TOKEN_SECRET: "session-token-e2e-secret",
-  SHOPIFY_CLIENT_ID: "shopify-e2e-client",
-  SHOPIFY_CLIENT_SECRET: "shopify-e2e-secret",
   SLACK_CLIENT_ID: "slack-e2e-client",
   SLACK_CLIENT_SECRET: "slack-e2e-secret",
   SLACK_OAUTH_STATE_SECRET: "slack-oauth-state-e2e-secret",

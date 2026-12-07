@@ -3,8 +3,6 @@
 // pulls in no implementation.
 import type { RequestId } from "@kiji-kinetics/kernel/ids";
 
-export type { CommerceActionPath } from "./action-requests";
-
 /** The price change that the agent proposes for a menu item. */
 export type MenuPriceProposalRequest = Readonly<{
   itemId: string;

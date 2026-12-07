@@ -9,7 +9,6 @@ export type IntegrationRouteId =
   | "google_drive"
   | "notion"
   | "onepassword"
-  | "shopify"
   | "slack"
   | "square"
   | "stripe"

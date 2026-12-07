@@ -159,7 +159,7 @@ in that area.
 | Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                          | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                     |
 | Inbox        | `areas/inbox`: email and WhatsApp conversations                                   | [INB-01](docs/specs/areas/inbox/01-one-inbox.md)                                                           |
 | Brain        | `areas/brain`: Memory, Evals, Case execution                                      | [BRN-01](docs/specs/areas/brain/01-brain.md)                                                               |
-| Integrations | `areas/integrations`: providers, custom connectors, Shopify                       | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |
+| Integrations | `areas/integrations`: providers, custom connectors                                | [INT-01](docs/specs/areas/integrations/01-integrations-and-connectors.md)                                  |
 | Devices      | `areas/devices`: the device fleet, the shop gateway                               | [DEV-01](docs/specs/areas/devices/01-devices.md)                                                           |
 | Organisation | `areas/organisation`: onboarding, access, billing, Jev                            | [ORG-01](docs/specs/areas/organisation/01-onboarding-and-lifecycle.md), ORG-02                             |
 | Surfaces     | `surfaces/*`: Slack, email, WhatsApp, voice, the Portal (`apps/portal` builds it) | [PRT-01](docs/specs/surfaces/portal/01-portal.md), [VOX-01](docs/specs/surfaces/voice/01-voice-control.md) |

@@ -618,11 +618,7 @@ async function installDraftScenario(label: string): Promise<DraftScenario> {
       ),
     fixtureDatabase()
       .prepare(
-        `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
       )
       .bind(
         organisation.organisationId,

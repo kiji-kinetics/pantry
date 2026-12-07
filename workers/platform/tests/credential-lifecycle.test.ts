@@ -66,7 +66,6 @@ async function listsInventoryForEveryProvider(): Promise<void> {
     gmo_aozora: true,
     google_drive: true,
     notion: true,
-    shopify: true,
     slack: true,
     square: true,
     stripe: true,

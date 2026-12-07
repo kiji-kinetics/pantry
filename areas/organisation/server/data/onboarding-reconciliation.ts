@@ -934,7 +934,7 @@ async function reconcileWebhookHealth(
     db,
     organisation,
     `integration_account.is_default_for_provider = 1
-     AND integration_account.provider IN ('shopify', 'stripe')
+     AND integration_account.provider = 'stripe'
      AND NOT EXISTS (
        SELECT 1 FROM provider_webhook AS webhook
        WHERE webhook.integration_account_id = integration_account.integration_account_id

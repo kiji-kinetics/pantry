@@ -1,9 +1,6 @@
 import type { CommerceSystem } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type { ActionAuthority } from "@kiji-kinetics/authority/actors/action-ledger";
-import {
-  parseCommerceSystemRevision,
-  parseShopifyShopDomain,
-} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import { parseCommerceSystemRevision } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import {
   parseCommerceBindingId,
   parseCommerceEngineMerchantId,
@@ -24,10 +21,7 @@ const merchantId = requireParsed(
   parseCommerceEngineMerchantId("merchant_type_fixture"),
 );
 const integrationAccountId = requireParsed(
-  parseIntegrationAccountId("integration_shopify_type_fixture"),
-);
-const shopDomain = requireParsed(
-  parseShopifyShopDomain("fixture.myshopify.com"),
+  parseIntegrationAccountId("integration_commerce_type_fixture"),
 );
 
 // @ts-expect-error Commerce action authority requires the exact system identity.
@@ -50,21 +44,12 @@ const mixedCommerceAuthority: CommerceSystem = {
   bindingId,
   merchantId,
   revision,
-  // @ts-expect-error A commerce system cannot carry authority from both branches.
+  // @ts-expect-error A commerce system carries no integration account.
   integrationAccountId,
-};
-
-// @ts-expect-error Shopify requires its exact integration-account authority.
-const incompleteShopify: CommerceSystem = {
-  kind: "shopify",
-  organisationId,
-  shopDomain,
-  revision,
 };
 
 void incompletePantryCommerce;
 void mixedCommerceAuthority;
-void incompleteShopify;
 void incompleteActionAuthority;
 
 function requireParsed<TValue>(

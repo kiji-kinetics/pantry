@@ -17,10 +17,8 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 import {
-  isEngineRecordKind,
+  readCommerceProviderReceipt,
   type CommerceProviderReceipt,
-  type CommerceShopifyProviderReceipt,
-  type CommerceEngineProviderReceipt,
 } from "@kiji-kinetics/control-api";
 import {
   parseMenuPriceDetails,
@@ -1133,189 +1131,11 @@ function parseCommerceProviderReceipt(
   raw: unknown,
 ): CommerceProviderReceipt | null {
   if (raw === null || typeof raw !== "string") return null;
-  let decoded: unknown;
   try {
-    decoded = JSON.parse(raw);
+    return readCommerceProviderReceipt(JSON.parse(raw));
   } catch {
     return null;
   }
-  if (
-    !isRecord(decoded) ||
-    decoded.kind !== "commerce_provider_receipt" ||
-    typeof decoded.provider !== "string" ||
-    typeof decoded.receiptId !== "string" ||
-    typeof decoded.effectId !== "string" ||
-    typeof decoded.actionNonce !== "string" ||
-    typeof decoded.resourceId !== "string" ||
-    typeof decoded.revision !== "number" ||
-    !Number.isSafeInteger(decoded.revision) ||
-    decoded.revision < 1 ||
-    typeof decoded.observedAt !== "string" ||
-    typeof decoded.flowBindingDigest !== "string" ||
-    !/^[0-9a-f]{64}$/u.test(decoded.flowBindingDigest) ||
-    typeof decoded.decisionDigest !== "string" ||
-    !/^[0-9a-f]{64}$/u.test(decoded.decisionDigest)
-  ) {
-    return null;
-  }
-  if (
-    decoded.provider === "shopify" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "jobId",
-      "jobDone",
-      "errors",
-      "observedAt",
-    ]) &&
-    decoded.eventId === null &&
-    decoded.projectionKind === "commerce_order" &&
-    (decoded.status === "accepted" ||
-      decoded.status === "failed" ||
-      decoded.status === "indeterminate") &&
-    (typeof decoded.jobId === "string" || decoded.jobId === null) &&
-    (typeof decoded.jobDone === "boolean" || decoded.jobDone === null) &&
-    Array.isArray(decoded.errors) &&
-    decoded.errors.every(isCommerceProviderError)
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "shopify",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: null,
-      resourceId: decoded.resourceId,
-      projectionKind: "commerce_order",
-      revision: decoded.revision,
-      status: decoded.status,
-      jobId: decoded.jobId,
-      jobDone: decoded.jobDone,
-      errors: decoded.errors,
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
-    decoded.provider === "commerce" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "merchantId",
-      "merchantRevision",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    (decoded.projectionKind === "offer" ||
-      decoded.projectionKind === "fulfillment" ||
-      isEngineRecordKind(decoded.projectionKind)) &&
-    decoded.status === "accepted" &&
-    typeof decoded.merchantId === "string" &&
-    typeof decoded.merchantRevision === "number" &&
-    Number.isSafeInteger(decoded.merchantRevision) &&
-    decoded.merchantRevision > 0
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "commerce",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: decoded.projectionKind,
-      revision: decoded.revision,
-      status: "accepted",
-      merchantId: decoded.merchantId,
-      merchantRevision: decoded.merchantRevision,
-      observedAt: decoded.observedAt,
-    };
-  }
-  if (
-    decoded.provider === "commerce" &&
-    hasExactKeys(decoded, [
-      "kind",
-      "provider",
-      "receiptId",
-      "effectId",
-      "actionNonce",
-      "flowBindingDigest",
-      "decisionDigest",
-      "eventId",
-      "resourceId",
-      "projectionKind",
-      "revision",
-      "status",
-      "merchantId",
-      "merchantRevision",
-      "providerResource",
-      "observedAt",
-    ]) &&
-    typeof decoded.eventId === "string" &&
-    decoded.projectionKind === "commerce_order" &&
-    decoded.status === "accepted" &&
-    typeof decoded.merchantId === "string" &&
-    typeof decoded.merchantRevision === "number" &&
-    Number.isSafeInteger(decoded.merchantRevision) &&
-    decoded.merchantRevision > 0 &&
-    isCommerceProviderResource(decoded.providerResource)
-  ) {
-    return {
-      kind: "commerce_provider_receipt",
-      provider: "commerce",
-      receiptId: decoded.receiptId,
-      effectId: decoded.effectId,
-      actionNonce: decoded.actionNonce,
-      flowBindingDigest: decoded.flowBindingDigest,
-      decisionDigest: decoded.decisionDigest,
-      eventId: decoded.eventId,
-      resourceId: decoded.resourceId,
-      projectionKind: "commerce_order",
-      revision: decoded.revision,
-      status: "accepted",
-      merchantId: decoded.merchantId,
-      merchantRevision: decoded.merchantRevision,
-      providerResource: decoded.providerResource,
-      observedAt: decoded.observedAt,
-    };
-  }
-  return null;
-}
-
-function isCommerceProviderResource(
-  raw: unknown,
-): raw is NonNullable<CommerceEngineProviderReceipt["providerResource"]> {
-  return (
-    isRecord(raw) &&
-    hasExactKeys(raw, ["kind", "id", "revision"]) &&
-    raw.kind === "refund_attempt" &&
-    typeof raw.id === "string" &&
-    raw.id.length > 0 &&
-    isPositiveInteger(raw.revision)
-  );
 }
 
 function isCommerceActionState(
@@ -1335,15 +1155,4 @@ function isCommerceActionState(
     default:
       return false;
   }
-}
-
-function isCommerceProviderError(
-  raw: unknown,
-): raw is CommerceShopifyProviderReceipt["errors"][number] {
-  if (!isRecord(raw)) return false;
-  return (
-    (raw.field === null || typeof raw.field === "string") &&
-    (raw.code === null || typeof raw.code === "string") &&
-    typeof raw.message === "string"
-  );
 }

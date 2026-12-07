@@ -195,7 +195,6 @@ export function parseProjectedIntegrationAccount(
 
 const ONBOARDING_PROVIDERS = exhaustiveList<OnboardingProvider>()([
   "slack",
-  "shopify",
   "square",
   "stripe",
   "discord",

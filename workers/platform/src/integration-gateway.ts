@@ -76,7 +76,6 @@ import {
   EVENT_QUEUE_RETRY_DELAY_SECONDS,
   type HealthBody,
 } from "@kiji-kinetics/surface-webhooks/server/gateway/support";
-import { SHOPIFY_GATEWAY_ROUTES } from "@kiji-kinetics/area-integrations/shopify/gateway-routes";
 import { handleSlackEvents } from "@kiji-kinetics/surface-slack/server/slack-ingress/events";
 import {
   handleSlackInstall,
@@ -247,27 +246,10 @@ async function handleRequest(
         return handleTriggerStripeTestFailure(request, env);
       case "cueStatus":
         return handleCueStatus(request, env);
-      case "configureShopifyCredential":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyCredential(
-          request,
-          env,
-        );
       case "configureExternalRecordsCredential":
         return handleConfigureExternalRecordsCredential(request, env);
       case "readExternalRecords":
         return handleReadExternalRecords(request, env);
-      case "configureShopifyConnector":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyConnector(
-          request,
-          env,
-        );
-      case "configureShopifyCues":
-        return SHOPIFY_GATEWAY_ROUTES.admin.configureShopifyCues(request, env);
-      case "triggerShopifyTestOrder":
-        return SHOPIFY_GATEWAY_ROUTES.admin.triggerShopifyTestOrder(
-          request,
-          env,
-        );
       case "configureStripeConnector":
         return handleConfigureStripeConnector(request, env);
       case "configureStripeFailureCues":
@@ -284,12 +266,6 @@ async function handleRequest(
         return handleStripeWebhook(request, env, route.organisationIdRaw);
       case "stripeBillingWebhook":
         return handleStripeBillingWebhook(request, env);
-      case "shopifyWebhook":
-        return SHOPIFY_GATEWAY_ROUTES.webhooks.shopifyWebhook(
-          request,
-          env,
-          route.organisationIdRaw,
-        );
       case "dropboxWebhook":
         return handleDropboxWebhook(request, env);
       case "discordInteraction":

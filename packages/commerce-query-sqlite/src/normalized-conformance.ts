@@ -4,7 +4,7 @@
 // The two suites share this module so the corpus cannot drift (Plan 76
 // phase 1 split the former single parity test along the runtime boundary).
 
-export type NormalizedConformanceRow = Readonly<{
+type NormalizedConformanceRow = Readonly<{
   entityType: "order" | "shipment" | "production_batch";
   entityId: string;
   displayName: string;
@@ -47,7 +47,7 @@ export const NORMALIZED_CONFORMANCE_EDGES: readonly (readonly [string, string])[
 export const NORMALIZED_CONFORMANCE_LIFECYCLE_IDS: readonly string[] = ["order_tie_a", "order_tie_b", "order_export"];
 
 /** The order page in the default order: newest first, then UTF-8 id order. */
-export const NORMALIZED_CONFORMANCE_ORDER_PAGE_IDS: readonly string[] = [
+const NORMALIZED_CONFORMANCE_ORDER_PAGE_IDS: readonly string[] = [
   "order_tie_a",
   "order_tie_b",
   "order_export",

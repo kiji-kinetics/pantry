@@ -33,7 +33,7 @@ type CueStatusEntry = {
   at: number;
 };
 
-type CueStatusSource = "stripe" | "shopify" | "slack";
+type CueStatusSource = "stripe" | "slack";
 
 export async function handleCueStatus(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
@@ -153,5 +153,5 @@ function isCueAcceptanceDecision(
 }
 
 function isCueStatusSource(raw: string): raw is CueStatusSource {
-  return raw === "stripe" || raw === "shopify" || raw === "slack";
+  return raw === "stripe" || raw === "slack";
 }

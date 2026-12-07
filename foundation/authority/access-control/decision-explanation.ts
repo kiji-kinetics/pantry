@@ -28,10 +28,7 @@ import {
 import { listAccessGrants } from "../data/access-grants";
 import { readOrganisationCapabilityPolicies } from "../data/capability-policy";
 import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  resolveActiveProviderAccountContext,
-  resolveIntegrationAccount,
-} from "@kiji-kinetics/connections/data/integration-account";
+import { resolveIntegrationAccount } from "@kiji-kinetics/connections/data/integration-account";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { resolveCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -1271,30 +1268,12 @@ async function credentialIsAdmissible(
         organisationId,
       });
       if (!commerce.ok) return credentialUnavailable();
-      switch (commerce.value.provider) {
-        case "shopify": {
-          const account = await resolveActiveProviderAccountContext({
-            db,
-            organisationId,
-            integrationAccountId: commerce.value.integrationAccountId,
-          });
-          return account.ok && account.value.account.provider === "shopify"
-            ? { ok: true, value: true }
-            : credentialUnavailable();
-        }
-        case "commerce": {
-          const binding = await resolveCommerceMerchantBinding({
-            db,
-            organisationId,
-            integrationAccountId: commerce.value.integrationAccountId,
-          });
-          return binding.ok
-            ? { ok: true, value: true }
-            : credentialUnavailable();
-        }
-        default:
-          return assertNever(commerce.value.provider);
-      }
+      const binding = await resolveCommerceMerchantBinding({
+        db,
+        organisationId,
+        integrationAccountId: commerce.value.integrationAccountId,
+      });
+      return binding.ok ? { ok: true, value: true } : credentialUnavailable();
     }
     default:
       return assertNever(target);

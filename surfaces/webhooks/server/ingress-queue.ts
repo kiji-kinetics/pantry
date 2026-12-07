@@ -33,31 +33,18 @@ import {
   parseAgentScheduleDispatchQueuePayload,
   type AgentScheduleDispatchQueueMessage,
 } from "@kiji-kinetics/agent/schedules/queue-messages";
-import {
-  providerModules,
-  type ProviderQueueMessage,
-  type ProviderQueueWork,
-} from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 
 export type IngressQueueMessage =
   | CommerceDeliveryQueueMessage
-  | ProviderQueueMessage
   | CommerceOutboxReconcileQueueMessage
   | AgentScheduleDispatchQueueMessage
   | EmailChangeQueueMessage
   | FileProjectionCommand
   | ContextProjectionCommand;
 
-/**
- * A message of the event queue, read. A message of a provider module comes
- * with its handler from the module.
- */
-type ParsedIngressQueueMessage =
-  Exclude<IngressQueueMessage, ProviderQueueMessage> | ProviderQueueWork;
-
 export function parseIngressQueueMessage(
   body: unknown,
-): Result<ParsedIngressQueueMessage, IngressQueueMessageError> {
+): Result<IngressQueueMessage, IngressQueueMessageError> {
   if (!isRecord(body)) {
     return { ok: false, error: { code: "object_required" } };
   }
@@ -82,20 +69,8 @@ export function parseIngressQueueMessage(
     case FILE_PROJECTION_COMMAND_TYPE:
       return parseFileProjectionQueuePayload(body);
     default:
-      return parseProviderQueueMessage(messageType.value, body);
+      return { ok: false, error: { code: "invalid_field", field: "type" } };
   }
-}
-
-/** A message of a provider module, which the module reads. */
-function parseProviderQueueMessage(
-  type: string,
-  body: JsonObject,
-): Result<ProviderQueueWork, IngressQueueMessageError> {
-  for (const module of Object.values(providerModules.use())) {
-    const parsed = module.queueMessages.parse(type, body);
-    if (parsed !== null) return parsed;
-  }
-  return { ok: false, error: { code: "invalid_field", field: "type" } };
 }
 
 function parseFileProjectionQueuePayload(

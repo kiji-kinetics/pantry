@@ -99,7 +99,6 @@ const DISCOVERY_PROVIDERS: Readonly<
   gmail: true,
   google_drive: true,
   notion: true,
-  shopify: true,
   slack: true,
   square: true,
   stripe: true,
@@ -442,7 +441,6 @@ function discoveryProvider(
     case "gmail":
     case "google_drive":
     case "notion":
-    case "shopify":
     case "slack":
     case "square":
     case "stripe":
@@ -609,15 +607,7 @@ function commerceReadable(
     state.commerceSystem === null
   )
     return false;
-  if (candidate.kind === "builtin_commerce") {
-    return state.commerceSystem.kind === "builtin_commerce";
-  }
-  return (
-    candidate.provider === "shopify" &&
-    state.commerceSystem.kind === "shopify" &&
-    state.commerceSystem.integrationAccountId ===
-      candidate.sourceIntegrationAccountId
-  );
+  return candidate.kind === "builtin_commerce";
 }
 
 function hasSelectedGrant(
@@ -801,8 +791,6 @@ function discoveryProviderDisplayName(
       return "Google Drive";
     case "notion":
       return "Notion";
-    case "shopify":
-      return "Shopify";
     case "slack":
       return "Slack";
     case "square":

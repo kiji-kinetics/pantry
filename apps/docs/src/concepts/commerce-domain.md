@@ -34,7 +34,7 @@ flowchart TB
     Inventory["Inventory, receiving, and production"] --> Selling
     Selling --> Order["Order and payment"]
     Order --> Fulfillment["Pickup, shipping, and tracking"]
-    Authority["Commerce engine or Shopify authority"] --> Observations["Signed observations"]
+    Authority["Commerce engine"] --> Observations["Signed observations"]
     Observations --> Projections["Pantry projections"]
     Projections --> Cases["Cases and governed actions"]
     Cases --> Authority

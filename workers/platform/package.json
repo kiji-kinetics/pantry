@@ -5,10 +5,8 @@
   "type": "module",
   "description": "Cloudflare-native Pantry platform and control plane.",
   "scripts": {
-    "check:types": "pnpm contracts:media && pnpm actions:check && tsrs --noEmit",
+    "check:types": "pnpm contracts:media && tsrs --noEmit",
     "check:test-types": "tsrs -p tsconfig.tests.json && tsrs -p tsconfig.e2e.json",
-    "actions:generate": "node --experimental-strip-types scripts/generate-actions.ts",
-    "actions:check": "node --experimental-strip-types scripts/generate-actions.ts --check",
     "test": "vitest run",
     "test:e2e": "pnpm contracts:media && vitest run --config vitest.e2e.config.ts",
     "test:migrations": "vitest run tests/d1-schema.test.ts",

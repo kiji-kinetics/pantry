@@ -14,7 +14,6 @@ export type MutationProvider =
   | "slack"
   | "square"
   | "stripe"
-  | "shopify"
   | "whatsapp";
 
 export type OrganisationMutation =

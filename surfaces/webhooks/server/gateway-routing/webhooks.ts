@@ -34,8 +34,6 @@ export function matchWebhookRoute(
         return { kind: "stripeConnectWebhook" };
       }
       return { kind: "stripeWebhook", organisationIdRaw: parameter };
-    case "shopify":
-      return { kind: "shopifyWebhook", organisationIdRaw: parameter };
     case "commerce":
       return { kind: "commerceWebhook", organisationIdRaw: parameter };
     case "discord":

@@ -114,7 +114,6 @@ const productOptionSchema = OpenObject({
   name: Type.String(),
   value: Type.String(),
 });
-export type ProductOption = Static<typeof productOptionSchema>;
 
 export const productMediaKindSchema = Type.Union([
   Type.Literal("image"),
@@ -127,7 +126,6 @@ const productMediaSchema = OpenObject({
   url: Type.String(),
   altText: Type.String(),
 });
-export type ProductMedia = Static<typeof productMediaSchema>;
 
 const sellableVariantSchema = OpenObject({
   provenance: sourceProvenanceSchema,
@@ -183,7 +181,6 @@ export const locationKindSchema = Type.Union([
   Type.Literal("fulfillment_center"),
   Type.Literal("pickup_point"),
 ]);
-export type LocationKind = Static<typeof locationKindSchema>;
 
 const locationLifecycleSchema = Type.Union([
   OpenObject({
@@ -195,7 +192,6 @@ const locationLifecycleSchema = Type.Union([
     inactiveAt: commerceTimestampSchema,
   }),
 ]);
-export type LocationLifecycle = Static<typeof locationLifecycleSchema>;
 
 const locationSchema = OpenObject({
   provenance: sourceProvenanceSchema,
@@ -210,7 +206,6 @@ export const salesChannelKindSchema = Type.Union([
   Type.Literal("marketplace"),
   Type.Literal("agent"),
 ]);
-export type SalesChannelKind = Static<typeof salesChannelKindSchema>;
 
 const salesChannelLifecycleSchema = Type.Union([
   OpenObject({
@@ -222,7 +217,6 @@ const salesChannelLifecycleSchema = Type.Union([
     inactiveAt: commerceTimestampSchema,
   }),
 ]);
-export type SalesChannelLifecycle = Static<typeof salesChannelLifecycleSchema>;
 
 const salesChannelSchema = OpenObject({
   provenance: sourceProvenanceSchema,
@@ -239,9 +233,6 @@ const sellableVariantAvailabilitySchema = Type.Union([
     expectedAt: commerceTimestampSchema,
   }),
 ]);
-export type SellableVariantAvailability = Static<
-  typeof sellableVariantAvailabilitySchema
->;
 
 const offerLifecycleSchema = Type.Union([
   OpenObject({
@@ -257,7 +248,6 @@ const offerLifecycleSchema = Type.Union([
     archivedAt: commerceTimestampSchema,
   }),
 ]);
-export type OfferLifecycle = Static<typeof offerLifecycleSchema>;
 
 const offerSchema = OpenObject({
   provenance: sourceProvenanceSchema,
@@ -563,7 +553,6 @@ const orderLineItemSchema = OpenObject({
   discount: moneySchema,
   lineTotal: moneySchema,
 });
-export type OrderLineItem = Static<typeof orderLineItemSchema>;
 
 const orderTotalsSchema = OpenObject({
   subtotal: moneySchema,
@@ -578,7 +567,6 @@ const orderTotalsSchema = OpenObject({
   /** The listed prices include the tax, so the total does not add it. */
   taxIncluded: Type.Optional(Type.Literal(true)),
 });
-export type OrderTotals = Static<typeof orderTotalsSchema>;
 
 export const orderAdjustmentKindSchema = Type.Union([
   Type.Literal("refund"),
@@ -687,7 +675,6 @@ const fulfillmentLineItemSchema = OpenObject({
   lineItemId: resourceIdSchema,
   quantity: SafeInteger,
 });
-export type FulfillmentLineItem = Static<typeof fulfillmentLineItemSchema>;
 
 const internationalDutyIncotermSchema = Type.Union([
   Type.Literal("ddp"),
@@ -1188,7 +1175,6 @@ const trackingEventKindSchema = Type.Union([
   OpenObject({ kind: Type.Literal("delivered") }),
   OpenObject({ kind: Type.Literal("returned") }),
 ]);
-export type TrackingEventKind = Static<typeof trackingEventKindSchema>;
 
 const trackingEventSchema = OpenObject({
   eventId: resourceIdSchema,
@@ -1196,7 +1182,6 @@ const trackingEventSchema = OpenObject({
   kind: trackingEventKindSchema,
   location: Type.String(),
 });
-export type TrackingEvent = Static<typeof trackingEventSchema>;
 
 export const externalShipmentLifecycleSchema = Type.Union([
   OpenObject({
@@ -1222,9 +1207,6 @@ export const externalShipmentLifecycleSchema = Type.Union([
     reason: recordTextSchema,
   }),
 ]);
-export type ExternalShipmentLifecycle = Static<
-  typeof externalShipmentLifecycleSchema
->;
 
 const shipmentSchema = Type.Union([
   OpenObject({

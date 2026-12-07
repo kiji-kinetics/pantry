@@ -136,7 +136,7 @@ The helpers follow the Rust and serde rules that their comments name. For exampl
   views. `attachment-preparation.ts`, `goal.ts` and `access-control.ts` hold their
   parsers.
 - **Commerce.** `commerce-contracts` holds the graph query parser and planner, the query
-  plan, cursors, authority checks, observations, the Shopify and lab normalizers, cue
+  plan, cursors, authority checks, observations, cue
   facts and supplier payouts.
 - The 23 commerce state machines (`commerce-machines.ts`) and the 13 built-in plugins
   (`commerce-plugins.ts`) are TypeScript data. `commerce-data:check` checks them.

@@ -94,9 +94,7 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     chatGptDisconnected: "ChatGPT disconnected.",
     chatGptCancelled: "ChatGPT connection cancelled.",
     chatGptConnected: "ChatGPT connected.",
-    enterShopifyDomain: "Enter the myshopify.com domain.",
     slackDmOrganisation: "New Slack DM Cases will use this organisation.",
-    shopifySelected: "Shopify is now the selected commerce system.",
     integrationDisabled: "Integration disabled.",
     newKeyActive: "The new key is active.",
     connectionBusy:
@@ -158,10 +156,8 @@ export const INTEGRATIONS_ROUTE_MESSAGES = defineMessages({
     chatGptDisconnected: "ChatGPT の接続を解除しました。",
     chatGptCancelled: "ChatGPT の接続をキャンセルしました。",
     chatGptConnected: "ChatGPT を接続しました。",
-    enterShopifyDomain: "myshopify.com のドメインを入力してください。",
     slackDmOrganisation:
       "Slack の DM から作る新しいケースは、この組織を使います。",
-    shopifySelected: "Shopify を販売システムに選びました。",
     integrationDisabled: "連携を無効にしました。",
     newKeyActive: "新しいキーが有効になりました。",
     connectionBusy:

@@ -2077,7 +2077,6 @@ const INTEGRATION_PROVIDERS: Readonly<Record<IntegrationProvider, true>> = {
   gmail: true,
   google_drive: true,
   notion: true,
-  shopify: true,
   slack: true,
   square: true,
   stripe: true,
@@ -2669,7 +2668,6 @@ function surfaceAuthMode(provider: IntegrationProvider): ProviderAuthMode {
       return "shared_pantry_app";
     case "stripe":
     case "square":
-    case "shopify":
     case "airtable":
     case "notion":
     // Both payout rails authenticate with a purpose-bound secret rather than
@@ -2700,8 +2698,6 @@ function surfaceAccountKind(provider: IntegrationProvider): string {
     case "gmo_aozora":
     case "wise":
       return "account";
-    case "shopify":
-      return "shop";
     case "gmail":
       return "mailbox";
     case "whatsapp":

@@ -1,5 +1,4 @@
 import { parseCommerceEntityShape } from "./entity-record.ts";
-import { parseCommerceRelationshipShape } from "./relationships.ts";
 import {
   jsonSafeInteger,
   UnsafeJsonIntegerError,
@@ -76,7 +75,4 @@ function validated<T>(
 
 export function validateCommerceEntityShape<T>(value: unknown): T {
   return validated(parseCommerceEntityShape, value);
-}
-export function validateCommerceRelationshipShape<T>(value: unknown): T {
-  return validated(parseCommerceRelationshipShape, value);
 }

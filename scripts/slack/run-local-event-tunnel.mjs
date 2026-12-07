@@ -19,7 +19,6 @@ const LOCAL_INGRESS_HOST = "127.0.0.1";
 const LOCAL_INGRESS_PORT = 3111;
 const MAX_EVENT_BYTES = 1_048_576;
 const TUNNEL_URL_PATTERN = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/iu;
-const SHOPIFY_WEBHOOK_PATH_PATTERN = /^\/hook\/shopify\/[^/]+$/u;
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 
 if (process.argv[1] === SCRIPT_PATH) await main();
@@ -160,10 +159,7 @@ async function forwardProviderRequest(platformOrigin, request, response) {
   const body = await readRequestBody(request);
   const upstream = await fetch(`${platformOrigin}${route.path}`, {
     method: "POST",
-    headers:
-      route.kind === "slack"
-        ? forwardedSlackHeaders(request.headers)
-        : forwardedShopifyHeaders(request.headers),
+    headers: forwardedSlackHeaders(request.headers),
     body,
   });
   response.writeHead(upstream.status, {
@@ -180,12 +176,6 @@ export function providerRoute(request) {
     request.url === "/slack/interactions"
   ) {
     return { kind: "slack", path: request.url };
-  }
-  if (
-    request.url !== undefined &&
-    SHOPIFY_WEBHOOK_PATH_PATTERN.test(request.url)
-  ) {
-    return { kind: "shopify", path: request.url };
   }
   return null;
 }
@@ -208,22 +198,6 @@ function forwardedSlackHeaders(headers) {
   };
   copyOptionalHeader(headers, forwarded, "x-slack-retry-num");
   copyOptionalHeader(headers, forwarded, "x-slack-retry-reason");
-  return forwarded;
-}
-
-export function forwardedShopifyHeaders(headers) {
-  const forwarded = {
-    "content-type":
-      typeof headers["content-type"] === "string"
-        ? headers["content-type"]
-        : "application/json",
-  };
-  copyOptionalHeader(headers, forwarded, "x-shopify-api-version");
-  copyOptionalHeader(headers, forwarded, "x-shopify-hmac-sha256");
-  copyOptionalHeader(headers, forwarded, "x-shopify-shop-domain");
-  copyOptionalHeader(headers, forwarded, "x-shopify-topic");
-  copyOptionalHeader(headers, forwarded, "x-shopify-triggered-at");
-  copyOptionalHeader(headers, forwarded, "x-shopify-webhook-id");
   return forwarded;
 }
 

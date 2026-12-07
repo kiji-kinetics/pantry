@@ -189,12 +189,7 @@ export async function handleRevokeAccountCredential(
   );
 }
 
-const CREDENTIAL_ROTATION_PROVIDERS = [
-  "airtable",
-  "notion",
-  "stripe",
-  "shopify",
-] as const;
+const CREDENTIAL_ROTATION_PROVIDERS = ["airtable", "notion", "stripe"] as const;
 
 export async function handleRotateAccountCredentialSupplied(
   request: Request,
@@ -306,16 +301,7 @@ export async function handleRotateAccountCredentialSupplied(
       keys: env,
       organisationId: authorized.organisationId,
       handle: rotation.value.replacementHandle,
-      secret:
-        provider === "stripe" ||
-        provider === "airtable" ||
-        provider === "notion"
-          ? { kind: "bearer", value: replacementSecret }
-          : {
-              kind: "header",
-              header: "X-Shopify-Access-Token",
-              value: replacementSecret,
-            },
+      secret: { kind: "bearer", value: replacementSecret },
       now: Date.now(),
     });
     if (!stored.ok) {

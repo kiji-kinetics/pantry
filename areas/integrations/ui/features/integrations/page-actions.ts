@@ -116,8 +116,6 @@ export function createIntegrationsPageActions(
       { kind: "provision_commerce" },
       messages.exportToolsReady,
     ),
-    selectShopifyCommerce: selectShopifyCommerce.bind(null, context),
-    connectShopify: connectShopify.bind(null, context),
     connectAirtable: connectAirtable.bind(null, context),
     connectDropbox: connectDropbox.bind(null, context),
     connectGmail: connectGmail.bind(null, context),
@@ -309,26 +307,6 @@ export async function executeIntegrationsCommand(
       command,
     );
   }
-}
-
-async function connectShopify(
-  context: IntegrationsRouteMutationContext,
-  event: React.FormEvent<HTMLFormElement>,
-): Promise<void> {
-  event.preventDefault();
-  const shopDomain = new FormData(event.currentTarget).get("shopDomain");
-  if (typeof shopDomain !== "string" || shopDomain.trim().length === 0) {
-    context.setFeedback({
-      mutation: { kind: "connect_provider", provider: "shopify" },
-      message: integrationsRouteMessages().enterShopifyDomain,
-    });
-    return;
-  }
-  await runProviderConnection(
-    context,
-    { kind: "connect_shopify", shopDomain: shopDomain.trim() },
-    { kind: "connect_provider", provider: "shopify" },
-  );
 }
 
 async function runCodexConnection(
@@ -552,25 +530,6 @@ export async function startProviderConnection(
     completeSettingsMutation(context.setMutations, mutation);
     context.setFeedback({ mutation, message: settingsMutationProblem(error) });
   }
-}
-
-async function selectShopifyCommerce(
-  context: IntegrationsRouteMutationContext,
-  event: React.MouseEvent<HTMLButtonElement>,
-): Promise<void> {
-  const data = readyIntegrationsData(context.content);
-  const integrationAccountId = event.currentTarget.dataset.accountId;
-  if (data === null || integrationAccountId === undefined) return;
-  await runIntegrationsCommand(
-    context,
-    {
-      kind: "select_shopify",
-      integrationAccountId,
-      expectedRevision: data.commerceSystem?.revision ?? 0,
-    },
-    { kind: "select_commerce", integrationAccountId },
-    integrationsRouteMessages().shopifySelected,
-  );
 }
 
 async function disableIntegrationAccount(

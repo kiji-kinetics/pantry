@@ -24,7 +24,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | ---------------------------------------------------------- | ---------------------------------------------------- | ------------------- | -------------- |
 | `publish_catalog_listing`                                  | The control route, `commerce_propose_action`         | Engine              | Yes            |
 | `update_product_description`                               | Portal (FND-10), `commerce_propose_action`           | Engine              | Yes            |
-| `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine or Shopify   | No             |
+| `cancel_order`                                             | Portal, `commerce_propose_action`                    | Engine              | No             |
 | `attach_tracking`                                          | Portal (a tracking batch), `commerce_propose_action` | Engine              | Yes            |
 | `adjust_offer_price`                                       | The control route, `commerce_propose_action`         | Engine              | Yes            |
 | `install_merchant_plugin`                                  | `commerce_propose_plugin`                            | Engine (COM-02)     | Yes            |
@@ -41,10 +41,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 Portal page sends `publish_catalog_listing`, `adjust_offer_price` or a payout kind;
 the Portal only shows them. The route refuses the other kinds with
 `commerce_action_path_invalid`, so only an agent proposes them. No agent tool proposes
-a payout. "Engine" is the commerce engine of Kiji Checkout. The lab runs only
-`publish_catalog_listing`, `attach_tracking` and `cancel_order` (COM-03), and it
-refuses each other kind with `commerce_action_path_invalid`. Shopify runs only
-`cancel_order`. A `stock_operation` is a delivery, a count, a new production request,
+a payout. "Engine" is the commerce engine of Kiji Checkout. A `stock_operation` is a delivery, a count, a new production request,
 the advance of a production request or a purchase request update. The tool kind
 `adjust_stock` becomes a count (`kitchen/contract/stock-action-plan.ts`).
 

@@ -75,7 +75,6 @@ import {
   type ProviderStartContext,
   type ProviderStartContextByProvider,
 } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
-import { providerModules } from "../contract/provider-modules";
 import {
   PROVIDER_DATA_CLASSES,
   type ActiveIntegrationProvider,
@@ -144,10 +143,6 @@ export const PROVIDER_ADAPTERS = {
     observe: observeUnsupportedConnection,
     remove: notionCleanupAdapter.remove,
     manualActionInstruction: notionCleanupAdapter.manualActionInstruction,
-  },
-  // The Shopify module gives its entry, and the Worker registers it.
-  get shopify() {
-    return providerModules.use().shopify.adapter;
   },
   slack: {
     provider: "slack",
@@ -255,8 +250,6 @@ export function parseProviderStartContext(
       return PROVIDER_ADAPTERS.google_drive.onboarding.parseStartContext(raw);
     case "notion":
       return PROVIDER_ADAPTERS.notion.onboarding.parseStartContext(raw);
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.onboarding.parseStartContext(raw);
     case "slack":
       return PROVIDER_ADAPTERS.slack.onboarding.parseStartContext(raw);
     case "square":
@@ -321,12 +314,6 @@ export function providerAuthorizationUrl(
           ),
         }),
       );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.onboarding.authorizationUrl(
-        providerAuthorizationInput(input, input.context, {
-          clientId: requiredProviderConfiguration(input.env.SHOPIFY_CLIENT_ID),
-        }),
-      );
     case "slack":
       return PROVIDER_ADAPTERS.slack.onboarding.authorizationUrl(
         providerAuthorizationInput(input, input.context, {
@@ -388,10 +375,6 @@ export async function removeProviderConnection(
       return PROVIDER_ADAPTERS.notion.remove(
         adapterInput(input, input.cleanup),
       );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.remove(
-        adapterInput(input, input.cleanup),
-      );
     case "slack":
       return PROVIDER_ADAPTERS.slack.remove(adapterInput(input, input.cleanup));
     case "square":
@@ -436,7 +419,6 @@ export function readProviderCleanupContext(
     case "gmail":
     case "google_drive":
     case "notion":
-    case "shopify":
     case "slack":
     case "square":
     case "stripe":
@@ -494,12 +476,6 @@ export function parseProviderCleanup(
         cleanupBase("notion", input),
         input.rawContext,
       );
-    case "shopify":
-      return parseProviderOnlyCleanup(
-        "shopify",
-        cleanupBase("shopify", input),
-        input.rawContext,
-      );
     case "slack":
       return parseProviderOnlyCleanup(
         "slack",
@@ -554,13 +530,6 @@ export function completeProviderConnection(
       );
     case "google_drive":
       return PROVIDER_ADAPTERS.google_drive.completeConnection(
-        input,
-        authorization,
-        provisioning,
-        code,
-      );
-    case "shopify":
-      return PROVIDER_ADAPTERS.shopify.completeConnection(
         input,
         authorization,
         provisioning,

@@ -2,13 +2,11 @@
 
 This spec covers how commerce facts come into Kiji Pantry and how people and Sous Chef
 agents read them. A provider adapter turns the facts of one source into canonical
-deliveries. The sources are the commerce engine of Kiji Checkout and Shopify.
+deliveries. The source is the commerce engine of Kiji Checkout.
 `OrganisationActor` keeps the read copy (the projections) in its SQLite,
-with receipts, tombstones and commerce cues. The graph reader answers queries: from the
-engine for Kiji Checkout, and from the read copy and the engine for Shopify. The
-Products and Ingredients & supplies pages show one stock snapshot of the engine in two
-views. The Shopify module has its own folder, so that a removal is one piece of work.
-Refactor 19 removed the commerce lab.
+with receipts, tombstones and commerce cues. The graph reader answers queries from the
+engine. The Products and Ingredients & supplies pages show one stock snapshot of the
+engine in two views. Refactor 19 removed the commerce lab and Shopify.
 
 ## What it does
 
@@ -17,7 +15,6 @@ Refactor 19 removed the commerce lab.
 | Source                              | `source` value | Path into the read copy                                                                                        |
 | ----------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
 | The commerce engine (Kiji Checkout) | `commerce`     | The Platform reads the signed feed of the engine (COM-01) and applies each delivery                            |
-| Shopify                             | `shopify`      | OAuth, signed webhooks, an initial snapshot and an order refresh, through `EVENT_Q`                            |
 | Stripe                              | `stripe`       | None. The gateway refuses it (`commerce_delivery_provider_unsupported`). Stripe makes cue events only (COM-04) |
 
 ### The read copy
@@ -55,20 +52,17 @@ Refactor 19 removed the commerce lab.
   account of its feed message. A cue in `commerce_cue_settlement` does not go again.
 - An engine feed delivery carries no cue facts. For Kiji Checkout, only the low-stock
   rule of the actor makes cues. No delivery carries cue facts since the commerce lab
-  went (Refactor 19): the cue-fact path of a delivery has no producer. Each Shopify
-  delivery carries none: the webhook sends its Shopify cue event (`orders/create`,
-  `inventory_levels/update`) to `CUE_Q` directly, not through `commerce_cue_outbox`.
+  went (Refactor 19): the cue-fact path of a delivery has no producer.
 
 ### Graph reads and queries
 
-- The provider port gives a graph source. Kiji Checkout is `commerce_engine`: the
-  graph reader reads the engine only. Shopify is `provider_backed`: the reader reads the
-  read copy (`BlotterSource`) and the engine. The engine gives the entity-plane records,
-  for example lists and saved views.
+- The graph reader reads the engine only (`createCommerceGraphReader`). The engine
+  gives the entity-plane records, for example lists and saved views. The read watermark
+  is the merchant revision of the engine (`commerce_native`). Refactor 19 removed the
+  second source over the read copy, which only Shopify used.
 - The reader plans each query with the TypeScript planner
-  (`@kiji-kinetics/commerce-contracts/query-planner`). The actor plans it again and refuses
-  a plan that is different (`commerce_query_plan_invalid`). A plan with an old sequence
-  is `commerce_query_plan_stale`.
+  (`@kiji-kinetics/commerce-contracts/query-planner`). The engine checks the plan and
+  its watermark; a plan with an older merchant revision is `cursor_stale`.
 - `@kiji-kinetics/commerce-query-sqlite` compiles a plan to SQLite with bound values, over
   the views `commerce_entity`, `commerce_relationship_relation` and
   `commerce_entity_attribute_relation`.
@@ -78,15 +72,14 @@ Refactor 19 removed the commerce lab.
   attribute, with the last key `entity_id_ascending`; `created_at` is not an order key.
   A traversal step takes only the `all` predicate, and a list read or a list count
   refuses `search`. Another choice is `commerce_query_plan_unsupported`.
-- The actor reads each row again and checks its revision and time. A difference is
-  `commerce_query_relation_corrupt`. A cursor is `v1_` and hex text, at most 16 KiB.
+- A cursor is `v1_` and hex text, at most 16 KiB.
 - The result has the merchant revision, the entities, relationships, list entries,
   aggregations, the next cursor, a provenance and a freshness for each record. The
   freshness is `current`, `stale` (15 minutes after the later of `observedAt` and
   `validatedAt`) or `unavailable`.
 - An order record has `total` (money) and `lifecycle`. The engine also gives
   `placed_at`: the order's `placedAt`, or for an older order the time that its checkout
-  was accepted. A Shopify order has no `placed_at` and has `buyer`.
+  was accepted.
 - The Orders page (`entity-attribute-columns.tsx`) shows one column for each attribute,
   with `lifecycle` last, in the 920 px reading width. A money column in one currency
   sorts and sums by its amount. A time column sorts by the time, not by its text.
@@ -159,85 +152,6 @@ The stock operations:
   `partial` when some quantity is received, and otherwise `late` after its delivery
   date.
 
-### The Shopify module
-
-The Shopify module is in `areas/integrations/shopify/`.
-[REMOVE.md](../../../../areas/integrations/shopify/REMOVE.md) lists the steps of a
-removal. Some Shopify code is outside the folder: the order refresh consumer in
-`gateway/support.ts`, the Shopify cue event types and their parsers in
-`cues/engine.ts`, and the onboarding Shopify cue subscription in
-`actors/organisation/activation.ts`. REMOVE.md does not list the last two files.
-
-Connection:
-
-1. An admin starts the connection with a shop domain that matches
-   `^[a-z0-9][a-z0-9-]*\.myshopify\.com$`. Pantry uses the authorization-code flow
-   ("legacy install flow" at Shopify), with no PKCE. The state ends after 10 minutes.
-2. The callback checks the `hmac` parameter with `SHOPIFY_CLIENT_SECRET`. Pantry then
-   gets the token and reads the shop identity. A partner development shop is
-   `development`. If the shop environment or the myshopify domain differs from the
-   attempt, Pantry refuses it (`provider_environment_mismatch`). A reconnect must name
-   the same account, environment and shop (`provider_account_ineligible`).
-3. Pantry stores the token in the Vault of the Organisation as a bearer secret. It
-   registers the webhooks, and then stores `SHOPIFY_CLIENT_SECRET` as the `header`
-   secret of `x-shopify-hmac-sha256`. A reconnect marks the old credential generation
-   `superseded` and adds the next generation.
-4. Pantry reads the initial snapshot and ends the attempt as `connected`.
-
-- The requested scopes are `read_inventory`, `read_orders`, `read_products`,
-  `read_publications`, `write_inventory` and `write_orders` (`SHOPIFY_SCOPES`). A write
-  scope also grants its read scope. A missing scope is `provider_scope_missing`.
-- Pantry registers each topic of the table below except `app/uninstalled`
-  (`SHOPIFY_WEBHOOK_TOPICS`). If Shopify refuses an order topic (no protected
-  customer data), the topic is `unavailable`. Another refusal stops the connection.
-- `x-shopify-hmac-sha256` signs each body. A body over 10 MiB
-  (`SHOPIFY_WEBHOOK_BODY_LIMIT`) gets 413 `shopify_event_too_large` before Pantry reads
-  it or checks its signature. A REST number id becomes a GraphQL GID
-  (`gid://shopify/<Type>/<n>`) at the boundary.
-
-| Topic                                | Result                                                                                                                                                                  |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `orders/create`, `orders/updated`    | Queues `shopify.commerce_refresh.v1` with the Order GID. The consumer reads the full order and maps it with the snapshot mapper. `orders/create` also makes a cue event |
-| `products/create`, `products/update` | Product, SellableVariant and InventoryItem observations. A variant with no SKU is left out                                                                              |
-| `products/delete`                    | A canonical Product `delete`                                                                                                                                            |
-| `inventory_levels/update`            | An `inventory_position` with an `available_only` balance, and a cue event                                                                                               |
-| `app/uninstalled`                    | Revokes the account when the shop domains agree                                                                                                                         |
-
-Initial snapshot:
-
-- Pantry reads the catalog, the stock, the locations, the publications and the orders,
-  in that order, in pages of 100 records and at most 100 pages.
-- The locations need `read_locations` or `read_markets_home`, and the publications
-  need `read_publications`. Without the scope, the read is `skipped_scope`.
-- A failure logs `shopify.initial_sync_failed` with the resource and a reason code:
-  `shopify_initial_sync_transport_failed`, `_http_failed` or `_response_invalid`.
-- An order line with no SKU, an order with no line, or a fulfillment with no line
-  stops the whole snapshot.
-
-Mapping:
-
-- A Publication GID is a `SalesChannel` of kind `online`. Pantry keeps only a
-  publication that supports future publishing and has exactly one channel.
-- An Offer id is `shopify:offer:<variantGid>:<publicationGid>`. Its price is the
-  default variant price of the shop. It is `listed` when published, else `prepared`.
-- A Fulfillment needs its GID, a Location GID, an estimated delivery time, lines and a
-  state that maps. A Shipment needs exactly one tracking entry and a full event history
-  that maps. Its id is `<fulfillmentId>/shipment/<encoded tracking number>`. Pantry
-  makes no placeholder record when a fact is missing.
-- A Shopify location goes to `shopify_location_observation` with the classification
-  `pending` (`provider_location_kind_unmapped`). Only an `assigned` classification, with
-  a `LocationKind`, makes a canonical `Location`. The canonical mapper refuses
-  `pending` with `location_classification_required`.
-
-Actions and health:
-
-- Shopify executes only `cancel_order` (GraphQL `orderCancel`). Each other action kind
-  is `commerce_action_provider_unsupported`. Its reconciliation is `settled` only when
-  the order is cancelled with the same reason.
-- A health check registers the webhooks again. It is degraded when `orders/create` or
-  `orders/updated` is unavailable, and names each one that is. The health view reads only
-  the webhooks of the current credential generation.
-
 ### Agents
 
 The tools are in `areas/commerce/server/agent-tools/commerce/`. A turn offers a tool when
@@ -261,27 +175,23 @@ and the description draft).
     `commerce_delivery_receipt`, `commerce_projection_watermark` and
     `commerce_projection_relation_text`;
   - `commerce_projection_sync` and `commerce_cue_settlement` (version 17);
-  - `commerce_cue_outbox`, and `commerce_lab_state`, which no code reads since
-    Refactor 19;
+  - `commerce_cue_outbox`, and `commerce_lab_state` and
+    `shopify_location_observation`, which no code reads since Refactor 19;
   - `commerce_relationship_relation_index` and `commerce_entity_attribute_relation_index`,
     with the views `commerce_entity`, `commerce_relationship_relation` and
     `commerce_entity_attribute_relation` (`actors/commerce-query-schema.ts`);
-  - `shopify_location_observation` (`shopify/location-observation.ts`).
-- Regional D1: the Shopify account, its credential generations and its webhook rows are integration records
-  (INT-01).
-- Queue messages on `EVENT_Q`: `commerce.delivery.v1`,
-  `commerce.outbox_reconcile.v1` and `shopify.commerce_refresh.v1`.
+- Queue messages on `EVENT_Q`: `commerce.delivery.v1` and
+  `commerce.outbox_reconcile.v1`.
 - Ports: `CommerceProvider` (`commerce/contract/commerce-provider.ts`) with `kind`,
-  `wire`, `graphSource`, `resolveActionCredential`, `executeAction` and
-  `reconcileAction`; `commerceDeliveryIntake` (`commerce/contract/delivery-intake.ts`);
-  `providerModules` (`integrations/contract/provider-modules.ts`). `worker-ports.ts`
-  registers `shopifyCommerceProvider` and `SHOPIFY_PROVIDER_MODULE`.
-- Packages: `@kiji-kinetics/commerce-contracts` (`shopify-normalizer.ts`,
-  `inventory-overview.ts`, the query plan, cursor and result
-  schemas), `@kiji-kinetics/commerce-query-sqlite` and `@kiji-kinetics/commerce-client`.
+  `wire`, `resolveActionCredential`, `executeAction` and `reconcileAction`; the one
+  provider is the built-in engine (`commerce-providers.ts`); `commerceDeliveryIntake`
+  (`commerce/contract/delivery-intake.ts`).
+- Packages: `@kiji-kinetics/commerce-contracts` (`inventory-overview.ts`, the query
+  plan, cursor and result schemas), `@kiji-kinetics/commerce-query-sqlite` and
+  `@kiji-kinetics/commerce-client`.
 - Main files: `actors/commerce-projection.ts` and its folder,
-  `actors/organisation/commerce-query.ts` and `organisation-commerce.ts`,
-  `commerce/entity-plane/graph-reader.ts` and `blotter-source.ts`,
+  `actors/organisation/organisation-commerce.ts`,
+  `commerce/entity-plane/graph-reader.ts`,
   `commerce/outbox-worker.ts` and `areas/commerce/ui/features/commerce/inventory*.tsx`.
 
 The control routes are under `/v1/control/organisations/:id/`:
@@ -295,11 +205,6 @@ The control routes are under `/v1/control/organisations/:id/`:
 | `POST commerce/inventory/receipts`, `/reconciliations`               | Operator                         | Receive, count or adjust stock                            |
 | `GET commerce/inventory/production-requests`                         | Viewer                           | The requests, 100 for each page                           |
 | `POST commerce/inventory/production-requests`                        | Operator; `setup` needs an admin | `setup`, `create`, `accept`, `schedule`, `link_recipe`    |
-| `POST providers/shopify/start`                                       | Admin                            | Start the Shopify connection                              |
-
-Other routes: `/v1/control/providers/shopify/callback` (the OAuth callback) and
-`POST /hook/shopify/:organisationId` (the webhooks). The operator routes `/v1/admin/shopify-credential`, `shopify-connector`, `shopify-cues` and
-`shopify-test-order` need `ORGANISATION_ADMIN_TOKEN`.
 
 ## Rules and limits
 
@@ -309,22 +214,18 @@ Other routes: `/v1/control/providers/shopify/callback` (the OAuth callback) and
 | Read the inventory views (no sensitivity level)                      | Yes                            | Yes                  | Yes                  | Read tools    |
 | Receive, count or adjust stock; create, accept or schedule a request | No                             | Yes                  | Yes                  | Proposal only |
 | Set up the production request list                                   | No                             | No                   | Yes                  | No            |
-| Connect Shopify                                                      | No                             | No                   | Yes                  | No            |
 
 An insufficient role on an inventory route gives 404. The one exception is a
 production request `setup` from an operator: it gives 403 `forbidden`.
 
-| Limit                              | Value                  | Constant                                                                    |
-| ---------------------------------- | ---------------------- | --------------------------------------------------------------------------- |
-| Read copy is stale                 | 15 minutes             | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                        |
-| Cue resend                         | 20 minutes             | `COMMERCE_CUE_RESEND_AFTER_MS` (`CUE_CLAIM_ABANDONED_AFTER_MS` + 5 minutes) |
-| Query page, traversal depth, seeds | 1 to 500, 0 to 8, 64   | `commerceQueryLimitSchema`, `query-limits.ts`, `graph-query-schema.ts`      |
-| Cursor length                      | 16 KiB                 | `MAX_COMMERCE_CURSOR_LENGTH`                                                |
-| Control read authority             | 60 s                   | A literal in `control/commerce-graph.ts`                                    |
-| Expiring soon                      | 7 days                 | A literal in `inventory.tsx`                                                |
-| Shopify OAuth state                | 10 minutes             | `SHORT_PROVIDER_STATE_TTL_MS`                                               |
-| Shopify snapshot                   | 100 records, 100 pages | `SHOPIFY_INITIAL_SYNC_PAGE_SIZE`, `SHOPIFY_INITIAL_SYNC_MAX_PAGES`          |
-| Shopify Admin API version          | `2026-07`              | `SHOPIFY_ADMIN_API_VERSION`                                                 |
+| Limit                              | Value                | Constant                                                                    |
+| ---------------------------------- | -------------------- | --------------------------------------------------------------------------- |
+| Read copy is stale                 | 15 minutes           | `COMMERCE_PROJECTION_STALE_AFTER_MS`                                        |
+| Cue resend                         | 20 minutes           | `COMMERCE_CUE_RESEND_AFTER_MS` (`CUE_CLAIM_ABANDONED_AFTER_MS` + 5 minutes) |
+| Query page, traversal depth, seeds | 1 to 500, 0 to 8, 64 | `commerceQueryLimitSchema`, `query-limits.ts`, `graph-query-schema.ts`      |
+| Cursor length                      | 16 KiB               | `MAX_COMMERCE_CURSOR_LENGTH`                                                |
+| Control read authority             | 60 s                 | A literal in `control/commerce-graph.ts`                                    |
+| Expiring soon                      | 7 days               | A literal in `inventory.tsx`                                                |
 
 The read copy has no retention limit. A newer delivery changes or deletes a record.
 
@@ -333,7 +234,7 @@ The read copy has no retention limit. A newer delivery changes or deletes a reco
 - **Information flow.** An agent read enters the turn through
   `admitCommerceReadObservation` as an `integration_resource` observation (FND-07).
 - **Out of scope:** a desktop or file workspace; a rebuild of the read copy from the
-  receipts; Shopify markets and contextual prices.
+  receipts; a connected store (Refactor 19 removed Shopify).
 
 Neighbours:
 
@@ -346,13 +247,6 @@ Neighbours:
 
 ## Open work
 
-- No route, tool or page assigns a Shopify location classification. Pantry never
-  requests `read_locations`, so the location read is always `skipped_scope`. No
-  canonical Shopify `Location` exists.
-- Location updates, non-Online publications and market prices from Shopify are not
-  built. Payments, fulfillment and shipments change only through the order refresh.
-- The Shopify provider module lists capabilities for publish, tracking and list
-  changes, but Shopify executes only `cancel_order`.
 - No code builds the read copy again from the receipts. No Stripe delivery reaches the
   read copy. The provider-neutral actions
   `publish_offer`, `receive_inventory`, `purchase_shipping_label` and
@@ -363,10 +257,9 @@ Neighbours:
 ## Sources
 
 - [Plan 9](../../../history/plan-9-commerce-lifecycle-lab.md),
-  [Plan 47](../../../history/plan-47-connected-inventory-views.md) and the
-  [Shopify integration runbook](../../../integrations/shopify.md). Where they differ from
-  the code, this spec follows the code. The Shopify failure codes are in
-  [onboarding operations](../../../runbooks/onboarding-operations.md).
+  [Plan 47](../../../history/plan-47-connected-inventory-views.md) and
+  [Refactor 19](../../../refactor-19.md). Where they differ from the code, this spec
+  follows the code.
 - The evidence of Plan 9 in the archive:
   [local loop](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-9-16-local-commerce-loop-2026-08-04.md),
   [NF9, MC0 and CK4](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/evidence/plan-14-nf9-mc0-ck4-local-2026-08-06.md),
@@ -382,7 +275,6 @@ Neighbours:
 - E2E journeys in `workers/platform/tests/e2e/`: `commerce-feed-catch-up.test.ts`, `commerce-webhook-catch-up.test.ts`,
   `inventory-operations.test.ts`, `chat-agent-stock-report.test.ts`,
   `pi-stock-actions.test.ts`, `chat-agent-order-read.test.ts`,
-  `chat-agent-order-lifecycle.test.ts`, `providers-connection.test.ts`,
-  `providers-webhooks.test.ts` and `provider-removed-access.test.ts`.
+  `chat-agent-order-lifecycle.test.ts`.
 - Journeys in `services/commerce/tests/`: `expired-lot-journey.test.ts`,
   `purchasing-replenishment.test.ts` and `food-service-entity-plane-journey.test.ts`.

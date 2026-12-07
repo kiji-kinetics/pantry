@@ -23,27 +23,19 @@ import {
 } from "@kiji-kinetics/authority/credential-vault/index";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
-import { assertNever, bytesToHex, encodeBase64 } from "@kiji-kinetics/std";
+import { bytesToHex, encodeBase64 } from "@kiji-kinetics/std";
 import { requireVaultHandle } from "../test-ids";
 import { requiredPlacement } from "./slack-journey-support";
 
 const PUBLIC_ORIGIN = "https://localhost";
 
-type WebhookCase =
-  | Readonly<{
-      provider: "stripe";
-      providerAccountId: "acct_webhook_e2e";
-      signingSecret: "whsec_webhook_e2e";
-      credential: "sk_test_webhook_e2e_credential";
-      expectedInvalidError: "stripe_signature_invalid";
-    }>
-  | Readonly<{
-      provider: "shopify";
-      providerAccountId: "webhook-e2e.myshopify.com";
-      signingSecret: "shopify-webhook-e2e-secret";
-      credential: "shpat_webhook_e2e_credential";
-      expectedInvalidError: "shopify_signature_invalid";
-    }>;
+type WebhookCase = Readonly<{
+  provider: "stripe";
+  providerAccountId: "acct_webhook_e2e";
+  signingSecret: "whsec_webhook_e2e";
+  credential: "sk_test_webhook_e2e_credential";
+  expectedInvalidError: "stripe_signature_invalid";
+}>;
 
 type WebhookScenario = Readonly<{
   organisationId: OrganisationId;
@@ -66,13 +58,6 @@ const WEBHOOK_CASES: readonly WebhookCase[] = [
     credential: "sk_test_webhook_e2e_credential",
     expectedInvalidError: "stripe_signature_invalid",
   },
-  {
-    provider: "shopify",
-    providerAccountId: "webhook-e2e.myshopify.com",
-    signingSecret: "shopify-webhook-e2e-secret",
-    credential: "shpat_webhook_e2e_credential",
-    expectedInvalidError: "shopify_signature_invalid",
-  },
 ];
 
 const TEST_PLACEMENT = requiredPlacement();
@@ -81,46 +66,6 @@ it.each(WEBHOOK_CASES)(
   "$provider verifies and admits its signed public webhook",
   signedWebhookContract,
 );
-
-it(
-  "shopify refuses a body larger than any Shopify event before it reads or verifies it",
-  oversizedShopifyBody,
-);
-
-/**
- * An outside sender who knows the Organisation and its shop domain posts a
- * body of more than 10 MiB with a forged signature. Pantry refuses it with
- * 413 before it reads the body or checks the signature, and a real signed
- * order event of the shop is still admitted.
- */
-async function oversizedShopifyBody(): Promise<void> {
-  const row = WEBHOOK_CASES.find(
-    (candidate): candidate is VariantBy<WebhookCase, "provider", "shopify"> =>
-      candidate.provider === "shopify",
-  );
-  if (row === undefined) throw new Error("The Shopify case is missing");
-  const scenario = await seedActiveWebhookScenario(row);
-  const webhook = await signedWebhook(row, scenario.organisationId);
-  const padding = "x".repeat(10 * 1_024 * 1_024);
-  const oversized = await postWebhook(
-    webhook.url,
-    JSON.stringify({ id: 43, name: "#1043", note: padding }),
-    webhook.invalidHeaders,
-  );
-  expect(oversized.status).toBe(413);
-  await expect(oversized.json()).resolves.toMatchObject({
-    ok: false,
-    error: { code: "shopify_event_too_large" },
-  });
-
-  const accepted = await postWebhook(
-    webhook.url,
-    webhook.body,
-    webhook.headers,
-  );
-  expect(accepted.status).toBe(200);
-  await assertWebhookAuthorityUnchanged(row, scenario);
-}
 
 async function signedWebhookContract(row: WebhookCase): Promise<void> {
   const scenario = await seedActiveWebhookScenario(row);
@@ -200,17 +145,11 @@ async function seedActiveWebhookScenario(
   await storeTestSecret(
     organisation.organisationId,
     signingSecretRef,
-    row.provider === "stripe"
-      ? {
-          kind: "header",
-          header: "stripe-signing-secret",
-          value: row.signingSecret,
-        }
-      : {
-          kind: "header",
-          header: "x-shopify-hmac-sha256",
-          value: row.signingSecret,
-        },
+    {
+      kind: "header",
+      header: "stripe-signing-secret",
+      value: row.signingSecret,
+    },
     now,
   );
 
@@ -323,14 +262,7 @@ async function signedWebhook(
   row: WebhookCase,
   organisationId: OrganisationId,
 ): Promise<SignedWebhook> {
-  switch (row.provider) {
-    case "stripe":
-      return signedStripeWebhook(row, organisationId);
-    case "shopify":
-      return signedShopifyWebhook(row, organisationId);
-    default:
-      return assertNever(row, "unexpected webhook row");
-  }
+  return signedStripeWebhook(row, organisationId);
 }
 
 async function signedStripeWebhook(
@@ -363,36 +295,6 @@ async function signedStripeWebhook(
     headers: { "stripe-signature": `t=${timestamp},v1=${signature}` },
     invalidHeaders: {
       "stripe-signature": `t=${timestamp},v1=${"0".repeat(64)}`,
-    },
-  };
-}
-
-async function signedShopifyWebhook(
-  row: VariantBy<WebhookCase, "provider", "shopify">,
-  organisationId: OrganisationId,
-): Promise<SignedWebhook> {
-  const body = JSON.stringify({
-    id: 42,
-    name: "#1042",
-    total_price: "125.50",
-    currency: "USD",
-    financial_status: "paid",
-  });
-  const signature = await hmac(row.signingSecret, body, "base64");
-  const common = {
-    "x-shopify-api-version": "2026-07",
-    "x-shopify-shop-domain": row.providerAccountId,
-    "x-shopify-topic": "orders/create",
-    "x-shopify-triggered-at": "2026-08-24T00:00:00.000Z",
-    "x-shopify-webhook-id": "wh_webhook_e2e",
-  };
-  return {
-    url: `${PUBLIC_ORIGIN}/hook/shopify/${organisationId}`,
-    body,
-    headers: { ...common, "x-shopify-hmac-sha256": signature },
-    invalidHeaders: {
-      ...common,
-      "x-shopify-hmac-sha256": btoa("invalid-shopify-signature"),
     },
   };
 }

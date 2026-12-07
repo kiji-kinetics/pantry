@@ -131,13 +131,13 @@ async function rejectsProviderMismatch(): Promise<void> {
         fixture.connection,
         fixture.sessionId,
       ),
-      expectedProvider: "shopify",
+      expectedProvider: "slack",
     }),
   ).resolves.toEqual({
     ok: false,
     error: {
       code: "provider_scope_mismatch",
-      expected: "shopify",
+      expected: "slack",
       actual: "stripe",
     },
   });

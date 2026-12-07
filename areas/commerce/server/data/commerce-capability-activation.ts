@@ -750,8 +750,7 @@ function parsePersistedAuthority(
       ? parseIntegrationAccountId(row.integrationAccountId)
       : null;
   if (
-    (row.authorityKind !== "builtin_commerce" &&
-      row.authorityKind !== "shopify") ||
+    row.authorityKind !== "builtin_commerce" ||
     integrationAccountId === null ||
     !integrationAccountId.ok ||
     !isPositiveInteger(row.commerceSystemRevision)

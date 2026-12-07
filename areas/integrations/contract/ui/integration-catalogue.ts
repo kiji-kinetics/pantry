@@ -12,7 +12,6 @@ export type Provider = Extract<
   | "slack"
   | "stripe"
   | "square"
-  | "shopify"
   | "whatsapp"
 >;
 
@@ -61,11 +60,6 @@ const PROVIDER_TEXT = defineMessages<
       description: "Let agents search your Notion pages.",
       disconnectedConsequence:
         "Kiji Pantry can no longer search this source for operational context.",
-    },
-    shopify: {
-      description: "Bring in products, stock and orders from your store.",
-      disconnectedConsequence:
-        "Products, inventory, and customer orders have stopped updating.",
     },
     slack: {
       description: "Get alerts and talk to your agents in Slack.",
@@ -116,11 +110,6 @@ const PROVIDER_TEXT = defineMessages<
       disconnectedConsequence:
         "Kiji Pantry はこの情報源から業務の情報を検索できません。",
     },
-    shopify: {
-      description: "ストアの商品、在庫、注文を取り込みます。",
-      disconnectedConsequence:
-        "商品、在庫、お客様の注文の更新が止まっています。",
-    },
     slack: {
       description: "Slack で通知を受け取り、エージェントと話します。",
       disconnectedConsequence:
@@ -170,11 +159,6 @@ export const PROVIDER_PRESENTATION = {
     label: "Notion",
     searchAliases: ["wiki", "documents", "docs", "knowledge"],
     tile: "notion",
-  },
-  shopify: {
-    label: "Shopify",
-    searchAliases: ["store", "commerce", "products", "inventory", "orders"],
-    tile: "shopify",
   },
   slack: {
     label: "Slack",

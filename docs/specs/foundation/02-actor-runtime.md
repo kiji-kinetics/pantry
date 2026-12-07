@@ -74,8 +74,8 @@ ConnectorActor -> CaseActor -> AgentSessionActor -> executor
   no module of a product area, and `pnpm lint:layers` checks it. They still hold records
   with area names: the Case holds commerce proposals, and the Session holds Kitchen
   page effects. `actors/organisation/organisation-actor-base.ts` is in the layer
-  `workers/platform`, and it imports modules of the areas, for example `mail-inbox/`,
-  `evals/` and `shopify/`.
+  `workers/platform`, and it imports modules of the areas, for example `mail-inbox/`
+  and `evals/`.
 - `WorkspaceExecutorContainer` has one method, `inspectAttachment`. It gets one request
   and the bytes of one attachment, it has no internet access, and it destroys its
   container after each call. No registry row names a container.

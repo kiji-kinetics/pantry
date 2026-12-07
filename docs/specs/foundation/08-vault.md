@@ -119,8 +119,8 @@ apart from the Slack resolvers.
   batch, so that its change and the revocation commit together.
 - An admin has three credential commands. The inventory gives metadata: accounts,
   generations, the state and the key version of each Vault row, rotations and
-  revocations. A rotation takes a replacement secret for `airtable`, `notion`, `stripe`
-  or `shopify`, validates it and activates a new generation. A revoke of an `active`
+  revocations. A rotation takes a replacement secret for `airtable`, `notion` or
+  `stripe`, validates it and activates a new generation. A revoke of an `active`
   default account of a provider needs a replacement account
   (`default_account_replacement_required`), apart from a mailbox account. For each
   other account, a replacement in the request gets

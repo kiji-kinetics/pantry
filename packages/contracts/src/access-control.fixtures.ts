@@ -91,7 +91,7 @@ export const invalidProviderDependency = {
 
 export const commerceSystemDependency = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
+  systems: ["builtin_commerce"],
 } satisfies CapabilityProviderDependency;
 
 export const invalidCommerceSystemDependency = {

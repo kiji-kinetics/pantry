@@ -10,12 +10,7 @@ import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 const accountMocks = vi.hoisted(() => ({
   resolveActiveProviderAccountContext: vi.fn(),
 }));
-const shopifyMocks = vi.hoisted(() => ({
-  reconcileShopifyOrderCancellation: vi.fn(),
-  resolveShopifyWriteCredential: vi.fn(),
-  resolveShopifyWriteCredentialForAction: vi.fn(),
-  executeShopifyAction: vi.fn(),
-}));
+
 const commerceEngineMocks = vi.hoisted(() => ({
   resolveCommerceMerchantBinding: vi.fn(),
   createCommerceClient: vi.fn(),
@@ -35,20 +30,6 @@ vi.mock(
     >()),
     resolveActiveProviderAccountContext:
       accountMocks.resolveActiveProviderAccountContext,
-  }),
-);
-vi.mock(
-  "@kiji-kinetics/area-integrations/shopify/action-execution",
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import("@kiji-kinetics/area-integrations/shopify/action-execution")
-    >()),
-    reconcileShopifyOrderCancellation:
-      shopifyMocks.reconcileShopifyOrderCancellation,
-    resolveShopifyWriteCredential: shopifyMocks.resolveShopifyWriteCredential,
-    resolveShopifyWriteCredentialForAction:
-      shopifyMocks.resolveShopifyWriteCredentialForAction,
-    executeShopifyAction: shopifyMocks.executeShopifyAction,
   }),
 );
 vi.mock("@kiji-kinetics/connections/data/commerce-merchant-binding", () => ({
@@ -131,83 +112,8 @@ describe("commerce provider dispatch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     commerceSystemMocks.resolveOrganisationCommerceSystemAuthority.mockResolvedValue(
-      commerceAuthority("shopify", "integration_shopify_dispatch"),
+      commerceAuthority("commerce", "integration_commerce_dispatch"),
     );
-  });
-
-  it("keeps OAC independent from the capability to cancel an order", async () => {
-    accountMocks.resolveActiveProviderAccountContext.mockResolvedValue({
-      ok: true,
-      value: {
-        account: {
-          provider: "shopify",
-          providerAccountId: "fixture.myshopify.com",
-        },
-        connection: { lifecycle: { kind: "active" } },
-      },
-    });
-    shopifyMocks.resolveShopifyWriteCredentialForAction.mockResolvedValue({
-      ok: true,
-      value: {
-        shopDomain: "fixture.myshopify.com",
-        accessToken: "shopify-test-token-42",
-        expiresAt: NOW + 60_000,
-        scopes: ["write_orders"],
-        webhookSigningSecret: "shopify-secret",
-      },
-    });
-    shopifyMocks.executeShopifyAction.mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "confirmed",
-        actionKind: "shopify_order_cancel",
-        provider: "shopify",
-        statusCode: 200,
-        orderId: "gid://shopify/Order/42",
-        jobId: null,
-        jobDone: true,
-      },
-    });
-    const action = await executingAction();
-    const flowBinding = await organisationFlowBinding(action);
-    const result = await executeCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action: { ...action, action: { ...action.action, flowBinding } },
-      current: orderProjection(),
-      now: NOW,
-      fetcher: fetch,
-    });
-
-    expect(result).toMatchObject({
-      ok: true,
-      value: { kind: "provider_receipt" },
-    });
-  });
-
-  it("keeps unsupported provider projections out of the Shopify adapter", async () => {
-    const action = await executingAction();
-    const result = await executeCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action,
-      current: {
-        ...orderProjection(),
-        projection: {
-          ...orderProjection().projection,
-          provenance: {
-            ...orderProjection().projection.provenance,
-            source: "stripe",
-          },
-        },
-      },
-      now: NOW,
-      fetcher: fetch,
-    });
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: "commerce_action_authority_rebase_required" },
-    });
-    expect(shopifyMocks.executeShopifyAction).not.toHaveBeenCalled();
   });
 
   it("reports a refused price change as a failed execution rather than a receipt", async () => {
@@ -259,7 +165,7 @@ describe("commerce provider dispatch", () => {
       error: { code: "commerce_action_projection_missing" },
     });
     expect(fetcher).not.toHaveBeenCalled();
-    expect(shopifyMocks.executeShopifyAction).not.toHaveBeenCalled();
+    expect(commerceEngineMocks.createCommerceClient).not.toHaveBeenCalled();
   });
 
   it("does not dispatch after the projection integration identity changes", async () => {
@@ -310,44 +216,10 @@ describe("commerce provider dispatch", () => {
       error: { code: "commerce_action_authority_superseded" },
     });
     expect(
-      shopifyMocks.resolveShopifyWriteCredentialForAction,
+      commerceEngineMocks.resolveCommerceMerchantBinding,
     ).not.toHaveBeenCalled();
-    expect(shopifyMocks.executeShopifyAction).not.toHaveBeenCalled();
+    expect(commerceEngineMocks.createCommerceClient).not.toHaveBeenCalled();
     expect(fetcher).not.toHaveBeenCalled();
-  });
-
-  it("denies a Shopify effect when its destination cannot receive the observed orders", async () => {
-    const action = await executingAction();
-    const flowBinding = await providerFlowBinding(
-      action.action.organisationId,
-      action.action.sessionId,
-      action.action.requestAuthority,
-      action.action.authorityPartition.digest,
-      action.action.integrationAccountId,
-      [
-        {
-          kind: "conversation",
-          integrationAccountId: action.action.integrationAccountId,
-          conversationId: "conversation_unrelated",
-        },
-      ],
-    );
-    const result = await executeCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action: { ...action, action: { ...action.action, flowBinding } },
-      current: orderProjection(),
-      now: NOW,
-      fetcher: fetch,
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: { code: "commerce_action_flow_denied" },
-    });
-    expect(
-      shopifyMocks.resolveShopifyWriteCredentialForAction,
-    ).not.toHaveBeenCalled();
-    expect(shopifyMocks.executeShopifyAction).not.toHaveBeenCalled();
   });
 
   it("does not admit the Commerce service credential before the flow gate", async () => {
@@ -427,69 +299,6 @@ describe("commerce provider dispatch", () => {
       },
     });
   });
-
-  it("settles Shopify from cancellation evidence and never retries an active order", async () => {
-    accountMocks.resolveActiveProviderAccountContext.mockResolvedValue({
-      ok: true,
-      value: {
-        account: {
-          provider: "shopify",
-          providerAccountId: "fixture.myshopify.com",
-        },
-        connection: { lifecycle: { kind: "active" } },
-      },
-    });
-    shopifyMocks.resolveShopifyWriteCredential.mockResolvedValue({
-      ok: true,
-      value: {
-        shopDomain: "fixture.myshopify.com",
-        accessToken: "shopify-test-token-42",
-      },
-    });
-    shopifyMocks.reconcileShopifyOrderCancellation.mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "cancelled",
-        provider: "shopify",
-        orderId: "gid://shopify/Order/42",
-        cancelledAt: "2026-08-04T00:00:01.000Z",
-        cancelReason: "CUSTOMER",
-      },
-    });
-    const action = indeterminateAction(await executingAction());
-    const settled = await reconcileCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action,
-      current: orderProjection(),
-      now: NOW + 1_000,
-      fetcher: fetch,
-    });
-    expect(settled).toMatchObject({
-      ok: true,
-      value: {
-        kind: "settled",
-        receipt: { provider: "shopify", status: "accepted" },
-      },
-    });
-
-    shopifyMocks.reconcileShopifyOrderCancellation.mockResolvedValue({
-      ok: true,
-      value: {
-        kind: "not_cancelled",
-        provider: "shopify",
-        orderId: "gid://shopify/Order/42",
-      },
-    });
-    const unresolved = await reconcileCommerceProviderAction({
-      ...(await providerFixture(action.action.integrationAccountId)),
-      action,
-      current: orderProjection(),
-      now: NOW + 2_000,
-      fetcher: fetch,
-    });
-    expect(unresolved).toEqual({ ok: true, value: { kind: "unresolved" } });
-    expect(shopifyMocks.executeShopifyAction).not.toHaveBeenCalled();
-  });
 });
 
 function indeterminateAction(
@@ -511,7 +320,7 @@ function indeterminateAction(
 async function executingAction(): Promise<ExecutingActionLedgerEntry> {
   const organisationId = parseOrganisationId("organisation_provider_dispatch");
   const integrationAccountId = parseIntegrationAccountId(
-    "integration_shopify_dispatch",
+    "integration_commerce_dispatch",
   );
   const sessionId = parseSessionId("session_provider_dispatch");
   const caseId = parseCaseId("case_provider_dispatch");
@@ -525,7 +334,7 @@ async function executingAction(): Promise<ExecutingActionLedgerEntry> {
   const authority = realProviderActionAuthority({
     organisationId: organisationId.value,
     integrationAccountId: integrationAccountId.value,
-    providerResourceScope: "commerce:cancel_order:order_shopify_42",
+    providerResourceScope: "commerce:cancel_order:order_42",
   });
   const flowBinding = await providerFlowBinding(
     organisationId.value,
@@ -543,19 +352,19 @@ async function executingAction(): Promise<ExecutingActionLedgerEntry> {
       authorityPartition: authority.authorityPartition,
       authority: {
         kind: "commerce_system",
-        system: "shopify",
+        system: "builtin_commerce",
         revision: requiredCommerceSystemRevision(),
       },
       sessionId: sessionId.value,
       threadId: "case_provider_dispatch",
       host: "pantry.commerce",
       verb: "commerce.order.cancel",
-      path: "/orders/order_shopify_42/cancel?expected_revision=3&reason=customer_requested&refund=full&restock=true&notify_customer=true&note=Customer%20requested%20cancellation.",
+      path: "/orders/order_42/cancel?expected_revision=3&reason=customer_requested&refund=full&restock=true&notify_customer=true&note=Customer%20requested%20cancellation.",
       argsHash: "commerce-args-hash",
       amount: null,
       nonce: { value: "98ed03e0-f1bd-4f5e-9dd5-b7334332fbac" },
       exp: NOW + 60_000,
-      resourceKey: "commerce:cancel_order:order_shopify_42",
+      resourceKey: "commerce:cancel_order:order_42",
       flowBinding,
     },
     caseId: caseId.value,
@@ -573,7 +382,7 @@ async function executingAction(): Promise<ExecutingActionLedgerEntry> {
 }
 
 function commerceAuthority(
-  provider: "commerce" | "shopify",
+  provider: "commerce",
   integrationAccountIdRaw: string,
 ) {
   const organisationId = parseOrganisationId("organisation_provider_dispatch");
@@ -586,22 +395,13 @@ function commerceAuthority(
   return {
     ok: true,
     value: {
-      commerceSystem:
-        provider === "commerce"
-          ? {
-              kind: "builtin_commerce",
-              organisationId: organisationId.value,
-              bindingId: "commerce_binding_dispatch",
-              merchantId: "merchant_cafe",
-              revision,
-            }
-          : {
-              kind: "shopify",
-              organisationId: organisationId.value,
-              integrationAccountId: integrationAccountId.value,
-              shopDomain: "fixture.myshopify.com",
-              revision,
-            },
+      commerceSystem: {
+        kind: "builtin_commerce",
+        organisationId: organisationId.value,
+        bindingId: "commerce_binding_dispatch",
+        merchantId: "merchant_cafe",
+        revision,
+      },
       provider,
       integrationAccountId: integrationAccountId.value,
     },
@@ -727,34 +527,6 @@ async function providerFlowBinding(
   return flowBindingForContext(context.value, "turn_provider_flow").toJSON();
 }
 
-async function organisationFlowBinding(
-  action: ExecutingActionLedgerEntry,
-): Promise<SerializedFlowBinding> {
-  const label = await FlowLabel.create([
-    {
-      owner: {
-        kind: "organisation",
-        organisationId: action.action.organisationId,
-      },
-      readers: audiencesForDestination(action.action.requestAuthority),
-    },
-  ]);
-  if (!label.ok) throw new Error(label.error.code);
-  const context = await InformationFlowContext.fromState({
-    organisationId: action.action.organisationId,
-    sessionId: action.action.sessionId,
-    authorityPartitionDigest: action.action.authorityPartition.digest,
-    workLabel: label.value,
-    observationDigests: [],
-    revision: 0,
-  });
-  if (!context.ok) throw new Error(context.error.code);
-  return flowBindingForContext(
-    context.value,
-    "turn_organisation_flow",
-  ).toJSON();
-}
-
 function approvalEvidence(): ApprovalEvidence {
   const userId = parseUserId("user_e6efaaf9-70d3-5996-ad3e-86392019f2be");
   const controlSessionId = parseControlSessionId(
@@ -803,19 +575,19 @@ function orderProjection(): Variant<CommerceProjection, "commerce_order"> {
     projection: {
       provenance: {
         organisationId: "organisation_provider_dispatch",
-        integrationAccountId: "integration_shopify_dispatch",
-        source: "shopify",
+        integrationAccountId: "integration_commerce_dispatch",
+        source: "commerce",
         resourceType: "commerce_order",
-        resourceId: "gid://shopify/Order/42",
+        resourceId: "order_42",
         revision: 3,
         occurredAt: "2026-08-03T00:00:00.000Z",
         observedAt: "2026-08-03T00:00:00.000Z",
       },
       origin: {
         kind: "online",
-        salesChannelId: "channel_shopify",
-        storefrontId: "store_shopify",
-        checkoutId: "gid://shopify/Checkout/42",
+        salesChannelId: "channel_online",
+        storefrontId: "store_online",
+        checkoutId: "checkout_42",
         configuration: { kind: "external_authority" },
       },
       buyer: { kind: "identified", customerReference: "customer-42" },

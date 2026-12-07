@@ -169,8 +169,6 @@ export type IntegrationsPageActions = EmailReviewActions & {
   readonly syncCommerceSystemQuietly: () => Promise<void>;
   readonly setupBuiltInCommerce: () => Promise<void>;
   readonly publishExportCoordination: () => Promise<void>;
-  readonly selectShopifyCommerce: SettingsMouseHandler;
-  readonly connectShopify: SettingsFormHandler;
   readonly connectAirtable: () => Promise<void>;
   readonly connectDropbox: () => Promise<void>;
   readonly connectGmail: () => Promise<void>;
@@ -244,15 +242,9 @@ export type IntegrationsCommand =
   | { readonly kind: "sync_commerce" }
   | { readonly kind: "provision_commerce" }
   | { readonly kind: "publish_export_coordination" }
-  | {
-      readonly kind: "select_shopify";
-      readonly integrationAccountId: string;
-      readonly expectedRevision: number;
-    }
   | { readonly kind: "connect_slack" }
   | { readonly kind: "connect_stripe" }
   | { readonly kind: "connect_square" }
-  | { readonly kind: "connect_shopify"; readonly shopDomain: string }
   | { readonly kind: "connect_airtable" }
   | { readonly kind: "connect_dropbox" }
   | { readonly kind: "connect_gmail" }
@@ -699,7 +691,6 @@ export type ProviderConnectionCommand = Variant<
   | "connect_slack"
   | "connect_stripe"
   | "connect_square"
-  | "connect_shopify"
   | "connect_airtable"
   | "connect_dropbox"
   | "connect_gmail"

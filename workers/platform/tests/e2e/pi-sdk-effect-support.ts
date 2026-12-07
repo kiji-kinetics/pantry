@@ -109,10 +109,7 @@ export async function installEffectAuthority(
       .bind(ORGANISATION_ID, ACCOUNT, MERCHANT, now, now),
     fixtureDatabase()
       .prepare(
-        `INSERT INTO organisation_commerce_system (
-      organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id,
-      revision, selected_at, selected_by_user_id
-    ) VALUES (?, 'builtin_commerce', 'commerce_binding_pi_effect', NULL, 1, ?, ?)`,
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', 'commerce_binding_pi_effect', 1, ?, ?)`,
       )
       .bind(ORGANISATION_ID, now, OWNER),
   ]);

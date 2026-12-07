@@ -112,7 +112,6 @@ export type { VerifiedSessionCheckpoint } from "./types/VerifiedSessionCheckpoin
 export type { WorkspaceRevision } from "./types/WorkspaceRevision";
 export type { WorkspaceRevisionReceipt } from "./types/WorkspaceRevisionReceipt";
 export type { WorkspaceExecutorUsage } from "./types/WorkspaceExecutorUsage";
-export type { ActionDef } from "./types/ActionDef";
 export type { ActionState } from "./types/ActionState";
 export type { AgentEvent } from "./types/AgentEvent";
 export type { AgentEventEnvelope } from "./types/AgentEventEnvelope";

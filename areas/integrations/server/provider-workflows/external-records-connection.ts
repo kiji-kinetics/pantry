@@ -154,7 +154,6 @@ function externalRecordsProvider(
     case "slack":
     case "square":
     case "stripe":
-    case "shopify":
     case "gmail":
     case "dropbox":
     case "google_drive":

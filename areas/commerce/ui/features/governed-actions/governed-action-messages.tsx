@@ -37,10 +37,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       receipt: {
         confirmed: (provider: string, at: string) =>
           `Confirmed by ${provider} at ${at}.`,
-        refused: (provider: string, at: string) =>
-          `Refused by ${provider} at ${at}.`,
-        sent: (provider: string, at: string) =>
-          `Sent to ${provider} at ${at}. The result is not known.`,
       },
     },
     summary: {
@@ -169,8 +165,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider: "Provider",
       receipt: "Receipt",
       recordedAt: "Recorded",
-      jobPending:
-        "The provider accepted the job. Its completion is still pending.",
       refundAttempt: (id: string) =>
         `Refund attempt ${id} was recorded. Payment settlement follows the provider’s records.`,
     },
@@ -304,9 +298,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       decisionGroup: "変更の判断",
       receipt: {
         confirmed: (provider, at) => `${at}に${provider}が確認しました。`,
-        refused: (provider, at) => `${at}に${provider}が拒否しました。`,
-        sent: (provider, at) =>
-          `${at}に${provider}へ送信しました。結果はまだわかりません。`,
       },
     },
     summary: {
@@ -427,7 +418,6 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       provider: "サービス",
       receipt: "受領番号",
       recordedAt: "記録日時",
-      jobPending: "サービスが処理を受け付けました。完了はまだです。",
       refundAttempt: (id) =>
         `返金処理 ${id} を記録しました。決済の確定は決済サービスの記録に従います。`,
     },

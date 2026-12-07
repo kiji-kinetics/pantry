@@ -24,13 +24,8 @@ import {
   isPositiveInteger,
   isRecord,
 } from "@kiji-kinetics/std";
-import { isCommerceSensitivity } from "@kiji-kinetics/area-commerce-contract/server/sensitivity";
-import type {
-  CommerceEntityRelationRow,
-  CommerceRelationshipRelationRow,
-} from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
+import type { CommerceRelationshipRelationRow } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 
-export type { CommerceRelationshipRelationRow } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
 const COMMERCE_ATTRIBUTE_INDEX_TABLE = COMMERCE_ATTRIBUTE_RELATION_ROWS.table;
 const COMMERCE_ATTRIBUTE_FILTER_INDEX =
   "commerce_entity_attribute_relation_filter_idx";
@@ -58,16 +53,6 @@ const COMMERCE_QUERY_SCHEMA_PLAN = {
   },
   steps: [],
 } as const;
-
-type CommerceEntityRelationRowError = Readonly<{
-  readonly code: "commerce_entity_relation_row_invalid";
-  readonly field: string;
-}>;
-
-type CommerceRelationshipRelationRowError = Readonly<{
-  readonly code: "commerce_relationship_relation_row_invalid";
-  readonly field: string;
-}>;
 
 type CommerceRelationshipRelationWrite = CommerceRelationshipRelationRow;
 
@@ -100,114 +85,6 @@ export function materializeCommerceRelationText(
     };
   }
   return { ok: true, value: { displayNameFolded, searchTextFolded } };
-}
-
-export function parseCommerceEntityRelationRow(
-  raw: unknown,
-): Result<CommerceEntityRelationRow, CommerceEntityRelationRowError> {
-  if (!isRecord(raw)) return invalidRelationRow("row");
-  const merchantId = normalizedText(raw.merchant_id);
-  if (merchantId === null) return invalidRelationRow("merchant_id");
-  if (raw.entity_origin !== "system")
-    return invalidRelationRow("entity_origin");
-  const entityType = normalizedText(raw.entity_type);
-  if (entityType === null) return invalidRelationRow("entity_type");
-  const entityId = normalizedText(raw.entity_id);
-  if (entityId === null) return invalidRelationRow("entity_id");
-  if (!isPositiveInteger(raw.revision)) return invalidRelationRow("revision");
-  if (!isNonNegativeInteger(raw.updated_at))
-    return invalidRelationRow("updated_at");
-  const displayName = normalizedText(raw.display_name);
-  if (displayName === null) return invalidRelationRow("display_name");
-  const displayNameFolded = normalizedText(raw.display_name_folded);
-  if (displayNameFolded === null)
-    return invalidRelationRow("display_name_folded");
-  const searchTextFolded = normalizedText(raw.search_text_folded);
-  if (searchTextFolded === null)
-    return invalidRelationRow("search_text_folded");
-  const payloadJson = normalizedText(raw.payload_json);
-  if (payloadJson === null || !isJson(payloadJson)) {
-    return invalidRelationRow("payload_json");
-  }
-  return {
-    ok: true,
-    value: {
-      merchant_id: merchantId,
-      entity_origin: "system",
-      entity_type: entityType,
-      entity_id: entityId,
-      revision: raw.revision,
-      updated_at: raw.updated_at,
-      display_name: displayName,
-      display_name_folded: displayNameFolded,
-      search_text_folded: searchTextFolded,
-      payload_json: payloadJson,
-    },
-  };
-}
-
-export function parseCommerceRelationshipRelationRow(
-  raw: unknown,
-): Result<
-  CommerceRelationshipRelationRow,
-  CommerceRelationshipRelationRowError
-> {
-  if (!isRecord(raw)) return invalidRelationshipRow("row");
-  const owner = normalizedText(raw.merchant_id);
-  if (owner === null) return invalidRelationshipRow("merchant_id");
-  if (raw.relationship_origin !== "system")
-    return invalidRelationshipRow("relationship_origin");
-  const relationshipId = normalizedText(raw.relationship_id);
-  if (relationshipId === null) return invalidRelationshipRow("relationship_id");
-  if (!isPositiveInteger(raw.relationship_revision))
-    return invalidRelationshipRow("relationship_revision");
-  if (raw.definition_origin !== "system")
-    return invalidRelationshipRow("definition_origin");
-  if (!isSystemRelationshipDefinitionKind(raw.definition_id))
-    return invalidRelationshipRow("definition_id");
-  if (!isPositiveInteger(raw.definition_revision))
-    return invalidRelationshipRow("definition_revision");
-  if (!isCommerceSensitivity(raw.sensitivity))
-    return invalidRelationshipRow("sensitivity");
-  if (raw.source_origin !== "system")
-    return invalidRelationshipRow("source_origin");
-  if (!isSystemCommerceEntityKind(raw.source_type_id))
-    return invalidRelationshipRow("source_type_id");
-  const sourceId = normalizedText(raw.source_entity_id);
-  if (sourceId === null) return invalidRelationshipRow("source_entity_id");
-  if (raw.target_origin !== "system")
-    return invalidRelationshipRow("target_origin");
-  if (!isSystemCommerceEntityKind(raw.target_type_id))
-    return invalidRelationshipRow("target_type_id");
-  const targetId = normalizedText(raw.target_entity_id);
-  if (targetId === null) return invalidRelationshipRow("target_entity_id");
-  const payloadJson = normalizedText(raw.payload_json);
-  if (payloadJson === null || !isJson(payloadJson))
-    return invalidRelationshipRow("payload_json");
-  const provenanceJson = normalizedText(raw.provenance_json);
-  if (provenanceJson === null || !isJson(provenanceJson))
-    return invalidRelationshipRow("provenance_json");
-  return {
-    ok: true,
-    value: {
-      merchant_id: owner,
-      relationship_origin: "system",
-      relationship_id: relationshipId,
-      relationship_revision: raw.relationship_revision,
-      definition_origin: "system",
-      definition_id: raw.definition_id,
-      definition_revision: raw.definition_revision,
-      sensitivity: raw.sensitivity,
-      source_origin: "system",
-      source_type_id: raw.source_type_id,
-      source_entity_id: sourceId,
-      target_origin: "system",
-      target_type_id: raw.target_type_id,
-      target_entity_id: targetId,
-      payload_json: payloadJson,
-      provenance_json: provenanceJson,
-    },
-  };
 }
 
 export function createCommerceQuerySchema(sql: SqlStorage): void;
@@ -695,77 +572,4 @@ function isJsonValue(value: unknown): boolean {
 
 function normalizeCommerceUnicode(value: string): string | null {
   return normalizeCommerceUnicodeV1(value);
-}
-
-function invalidRelationRow(
-  field: string,
-): Result<never, CommerceEntityRelationRowError> {
-  return {
-    ok: false,
-    error: { code: "commerce_entity_relation_row_invalid", field },
-  };
-}
-
-function invalidRelationshipRow(
-  field: string,
-): Result<never, CommerceRelationshipRelationRowError> {
-  return {
-    ok: false,
-    error: { code: "commerce_relationship_relation_row_invalid", field },
-  };
-}
-
-function normalizedText(value: unknown): string | null {
-  return typeof value === "string" && value.length > 0 && value === value.trim()
-    ? value
-    : null;
-}
-
-function isJson(value: string): boolean {
-  try {
-    JSON.parse(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isSystemRelationshipDefinitionKind(
-  value: unknown,
-): value is SystemRelationshipDefinitionKind {
-  return (
-    value === "order_shipment" ||
-    value === "order_fulfillment" ||
-    value === "fulfillment_shipment" ||
-    value === "recipe_revision_production_batch" ||
-    value === "production_batch_recipe_revision" ||
-    value === "shipment_production_batch"
-  );
-}
-
-function isSystemCommerceEntityKind(
-  value: unknown,
-): value is SystemCommerceEntityKind {
-  return (
-    value === "location" ||
-    value === "product" ||
-    value === "sellable_variant" ||
-    value === "offer" ||
-    value === "inventory_item" ||
-    value === "stock_policy" ||
-    value === "menu" ||
-    value === "recipe_revision" ||
-    value === "preparation_ticket" ||
-    value === "production_batch" ||
-    value === "order" ||
-    value === "payment" ||
-    value === "fulfillment" ||
-    value === "shipment" ||
-    value === "sales_channel" ||
-    value === "inventory_position" ||
-    value === "inventory_movement" ||
-    value === "inventory_lot" ||
-    value === "modifier_group_revision" ||
-    value === "preparation_station"
-  );
 }

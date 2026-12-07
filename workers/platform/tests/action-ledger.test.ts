@@ -523,9 +523,9 @@ describe("organisation action ledger", function actionLedgerSuite() {
     );
     const receipt = JSON.stringify({
       kind: "commerce_provider_receipt",
-      provider: "shopify",
-      receiptId: "shopify_receipt_reconcile",
-      effectId: "shopify_effect_reconcile",
+      provider: "commerce",
+      receiptId: "commerce_receipt_reconcile",
+      effectId: "commerce_effect_reconcile",
       actionNonce: signed.action.nonce.value,
     });
     const settled = requireEntry(

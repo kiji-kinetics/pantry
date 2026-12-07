@@ -7,8 +7,7 @@ export function credentialRotationSupported(
   return (
     (record.provider === "airtable" ||
       record.provider === "notion" ||
-      record.provider === "stripe" ||
-      record.provider === "shopify") &&
+      record.provider === "stripe") &&
     record.connection.authMode === "api_key"
   );
 }

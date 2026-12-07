@@ -1,0 +1,11 @@
+-- Global database patch, data only: no table, index or trigger changes.
+-- Touches provider_manifest.
+--
+-- Refactor 19, step 2 removed Shopify, and the global baseline no longer
+-- seeds its two provider manifests. The CHECK list of the table keeps the
+-- value until the schema step of Refactor 19.
+--
+-- Apply to the deployed GLOBAL database with the release.
+--   wrangler d1 execute <global database> --env production --remote --file workers/platform/scripts/shopify-removal-global-d1-data-patch.sql
+-- A second run changes nothing.
+DELETE FROM provider_manifest WHERE provider = 'shopify';

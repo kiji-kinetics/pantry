@@ -1,6 +1,5 @@
 import type { OnboardingSelectedResource } from "@kiji-kinetics/contracts";
 import React from "react";
-import { Button } from "@kiji-kinetics/ui/index";
 import { type StatusChipStatus } from "@kiji-kinetics/ui/page-components";
 import type { WhatsAppConnectionActionState } from "../../pages/whatsapp";
 import {
@@ -30,7 +29,6 @@ import type {
 } from "@kiji-kinetics/control-api/portal/settings";
 import type {
   PendingProviderAuthorization,
-  SettingsMouseHandler,
   SettingsMutationFeedback,
   SetupFeedback,
   SetupFormDefaults,
@@ -38,12 +36,9 @@ import type {
 
 const MESSAGES = defineMessages({
   en: {
-    /** The button that makes a Shopify store the commerce system. */
-    useStore: (store: string) => `Use ${store}`,
     revoked: "Revoked",
   },
   ja: {
-    useStore: (store) => `${store} を使う`,
     revoked: "取り消し済み",
   },
 });
@@ -104,27 +99,6 @@ export function renderSetupFieldError(
   );
 }
 
-export function renderShopifyCommerceChoice(
-  select: SettingsMouseHandler,
-  mutations: MutationLedger,
-  account: IntegrationAccount,
-): React.ReactNode {
-  const mutation: OrganisationMutation = {
-    kind: "select_commerce",
-    integrationAccountId: account.integrationAccountId,
-  };
-  return (
-    <Button
-      key={account.integrationAccountId}
-      data-account-id={account.integrationAccountId}
-      onClick={select}
-      disabled={mutationBlocked(mutations, mutation)}
-    >
-      {MESSAGES[portalLanguage()].useStore(account.displayName)}
-    </Button>
-  );
-}
-
 function renderSelectedResource(resource: OnboardingSelectedResource): string {
   return resource.display_label;
 }
@@ -170,7 +144,6 @@ export function reconnectableProvider(
     case "slack":
     case "square":
     case "stripe":
-    case "shopify":
     case "airtable":
     case "notion":
     case "dropbox":
@@ -220,10 +193,6 @@ export function isNotionAccount(account: IntegrationAccount): boolean {
 
 export function isWhatsAppAccount(account: IntegrationAccount): boolean {
   return account.provider === "whatsapp";
-}
-
-export function isShopifyAccount(account: IntegrationAccount): boolean {
-  return account.provider === "shopify";
 }
 
 export function isSquareAccount(account: IntegrationAccount): boolean {

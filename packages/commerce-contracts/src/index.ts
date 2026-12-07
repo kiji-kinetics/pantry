@@ -90,7 +90,6 @@ export type { TerminalRetirementReason } from "./records/terminal.ts";
 export type { Product } from "./records/commerce-records.ts";
 export type { Quantity } from "./records/commerce-records.ts";
 export type { QuantityUnit } from "./records/commerce-records.ts";
-export type { LocationKind } from "./records/commerce-records.ts";
 export type { CommerceCueFact } from "./records/transitions.ts";
 export type { CommerceResourceType } from "./records/provenance.ts";
 export type { CommerceSource } from "./records/provenance.ts";
@@ -133,13 +132,6 @@ export type { ShippingRouteBinding } from "./records/commerce-records.ts";
 export type { ShippingQuoteSnapshot } from "./records/commerce-records.ts";
 export type { TaxQuoteSnapshot } from "./records/commerce-records.ts";
 export type { VariantShippingSpecification } from "./records/commerce-records.ts";
-export type { ShopifyFulfillmentLifecycleV202607 } from "./records/shopify.ts";
-export type { ShopifyFulfillmentStatusV202607 } from "./records/shopify.ts";
-export type { ShopifyPaymentLifecycleV202607 } from "./records/shopify.ts";
-export type { ShopifyResourceEnvelopeV202607 } from "./records/shopify.ts";
-export type { ShopifyShipmentLifecycleV202607 } from "./records/shopify.ts";
-export type { ShopifyTrackingEventKindV202607 } from "./records/shopify.ts";
-export type { ShopifyTrackingEventV202607 } from "./records/shopify.ts";
 export type { SourceProvenance } from "./records/provenance.ts";
 export type { OrganisationId } from "./records/identifiers.ts";
 export type { Menu } from "./records/commerce-records.ts";
@@ -164,7 +156,6 @@ export type {
   CommerceAgeBucket,
   CommerceAggregationCapability,
   CommerceAggregationGroup,
-  CommerceAggregationResult,
   CommerceAuthorityContext,
   CommerceAuthorityScope,
   CommerceBoardViewConfiguration,
@@ -225,7 +216,6 @@ export type {
   CustomCommerceRelationship,
   CustomCommerceRelationshipRef,
   CustomRelationshipDefinitionRef,
-  ExternalResourceReference,
   ListEntryAttributeDefinition,
   ListEntryAttributeValue,
   PantryCommerceReadAuthority,
@@ -234,7 +224,6 @@ export type {
   RelationshipDefinitionRef,
   RelationshipFilter,
   SavedCommerceView,
-  SystemCommerceEntity,
   SystemCommerceEntityKind,
   SystemCommerceEntityRef,
   SystemCommerceRelationship,

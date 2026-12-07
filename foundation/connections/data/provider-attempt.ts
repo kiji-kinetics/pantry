@@ -42,7 +42,6 @@ export type ConnectionProvider =
   | "dropbox"
   | "notion"
   | "slack"
-  | "shopify"
   | "square"
   | "stripe"
   | "gmail"
@@ -2108,7 +2107,6 @@ const CONNECTION_PROVIDERS: Readonly<Record<ConnectionProvider, true>> = {
   gmail: true,
   google_drive: true,
   notion: true,
-  shopify: true,
   slack: true,
   square: true,
   stripe: true,

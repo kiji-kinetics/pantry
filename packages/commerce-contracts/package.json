@@ -18,7 +18,6 @@
     "./percentage-tax": "./src/percentage-tax.ts",
     "./unicode": "./src/unicode.ts",
     "./commerce-boundary": "./src/commerce-boundary.ts",
-    "./shopify-normalizer": "./src/shopify-normalizer.ts",
     "./supplier-payouts": "./src/supplier-payouts.ts",
     "./records/*": "./src/records/*.ts",
     "./query-encoders": "./src/query-encoders.ts",

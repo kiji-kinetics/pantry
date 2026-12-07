@@ -55,27 +55,6 @@ it("emits one exact low-stock cue when a StockPolicy threshold is crossed", asyn
   if (normalized.kind !== "aggregate")
     throw new Error("expected aggregate delivery");
 
-  const wrongAuthority = applyCommerceDelivery(
-    sql,
-    {
-      organisationId: ORGANISATION_ID.value,
-      integrationAccountId: INTEGRATION_ACCOUNT_ID.value,
-      delivery: normalized.delivery,
-      cueFacts: [],
-      processedAt: Date.parse("2026-08-09T00:00:00Z"),
-    },
-    { kind: "shopify", revision: 1 },
-  );
-  expect(wrongAuthority).toEqual({
-    ok: false,
-    error: { code: "commerce_system_authority_mismatch" },
-  });
-  expect(
-    sql
-      .exec("SELECT COUNT(*) AS count FROM commerce_delivery_receipt")
-      .toArray()[0]?.count,
-  ).toBe(0);
-
   const applied = applyCommerceDelivery(
     sql,
     {

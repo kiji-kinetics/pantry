@@ -1,7 +1,6 @@
 
 export type OnboardingProvider =
   | "slack"
-  | "shopify"
   | "square"
   | "stripe"
   | "discord"

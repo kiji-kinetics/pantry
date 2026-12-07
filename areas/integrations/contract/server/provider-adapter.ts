@@ -44,7 +44,6 @@ export type ProviderCleanupByProvider = {
   readonly gmail: ProviderCleanupBase<"gmail">;
   readonly google_drive: ProviderCleanupBase<"google_drive">;
   readonly notion: ProviderCleanupBase<"notion">;
-  readonly shopify: ProviderCleanupBase<"shopify">;
   readonly slack: ProviderCleanupBase<"slack">;
   readonly square: ProviderCleanupBase<"square">;
   readonly stripe: ProviderCleanupBase<"stripe">;
@@ -80,8 +79,6 @@ export type ProviderAdapterBindings = Pick<
   | "GMAIL_OAUTH_CLIENT_SECRET"
   | "GDRIVE_OAUTH_CLIENT_ID"
   | "GDRIVE_OAUTH_CLIENT_SECRET"
-  | "SHOPIFY_CLIENT_ID"
-  | "SHOPIFY_CLIENT_SECRET"
   | "SLACK_CLIENT_ID"
   | "SLACK_CLIENT_SECRET"
   | "SQUARE_OAUTH_ENVIRONMENT"
@@ -118,10 +115,6 @@ export type ProviderStartContextByProvider = {
   };
   readonly google_drive: { readonly provider: "google_drive" };
   readonly notion: { readonly provider: "notion" };
-  readonly shopify: {
-    readonly provider: "shopify";
-    readonly shopDomain: string;
-  };
   readonly slack: { readonly provider: "slack" };
   readonly square: { readonly provider: "square" };
   readonly stripe: { readonly provider: "stripe" };
@@ -137,7 +130,6 @@ export type ProviderAuthorizationConfigurationByProvider = {
   readonly gmail: { readonly clientId: string };
   readonly google_drive: { readonly clientId: string };
   readonly notion: { readonly clientId: string };
-  readonly shopify: { readonly clientId: string };
   readonly slack: { readonly clientId: string };
   readonly square: SquareApplication;
   readonly stripe: { readonly clientId: string };
@@ -191,10 +183,6 @@ type ProviderConnectionFamilyByProvider = {
     readonly pkce: "required";
   };
   readonly notion: { readonly kind: "oauth_connection"; readonly pkce: "none" };
-  readonly shopify: {
-    readonly kind: "oauth_connection";
-    readonly pkce: "none";
-  };
   readonly slack: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly square: { readonly kind: "oauth_connection"; readonly pkce: "none" };
   readonly stripe: { readonly kind: "oauth_connection"; readonly pkce: "none" };
@@ -240,7 +228,6 @@ export type ProviderManualActionInstruction =
   | "revoke_gmail_access_in_google"
   | "revoke_google_drive_access_in_google"
   | "revoke_notion_access_in_notion"
-  | "remove_shopify_app_in_shopify"
   | "remove_slack_app_in_slack"
   | "revoke_square_access_in_square"
   | "revoke_stripe_access_in_stripe"

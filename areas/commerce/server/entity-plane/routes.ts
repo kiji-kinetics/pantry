@@ -376,7 +376,6 @@ export function commerceGraphErrorStatus(
     case "not_found":
     case "commerce_system_not_found":
       return 404;
-    case "blotter_source_missing":
     case "source_unavailable":
     case "source_invalid":
       return 503;

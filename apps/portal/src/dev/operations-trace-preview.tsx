@@ -31,7 +31,11 @@ function sampleAction(state: ExampleState): CommerceActionRecord {
     verb: "commerce.order.cancel",
     resourceKey: "order:1048",
     amount: { value: 8400, currency: "JPY" },
-    commerceSystem: { kind: "commerce_system", system: "shopify", revision: 1 },
+    commerceSystem: {
+      kind: "commerce_system",
+      system: "builtin_commerce",
+      revision: 1,
+    },
     details: {
       kind: "cancel_order",
       resourceId: "1048",
@@ -52,21 +56,26 @@ function sampleAction(state: ExampleState): CommerceActionRecord {
   );
 }
 function sampleReceipt(state: ExampleState): CommerceProviderReceipt | null {
-  if (state !== "confirmed" && state !== "indeterminate") return null;
+  // The engine gives a receipt only for an accepted effect.
+  if (state !== "confirmed") return null;
   return {
     kind: "commerce_provider_receipt",
-    provider: "shopify",
+    provider: "commerce",
     receiptId: "receipt_preview_1048",
     effectId: "effect_preview_1048",
     actionNonce: "action_preview_1048",
-    eventId: null,
+    eventId: "event_preview_1048",
     resourceId: "1048",
     projectionKind: "commerce_order",
     revision: 2,
-    status: state === "confirmed" ? "accepted" : "indeterminate",
-    jobId: "job_preview_1048",
-    jobDone: state === "confirmed" ? true : null,
-    errors: [],
+    status: "accepted",
+    merchantId: "merchant_preview",
+    merchantRevision: 2,
+    providerResource: {
+      kind: "refund_attempt",
+      id: "refund_preview_1048",
+      revision: 1,
+    },
     observedAt: "2026-10-16T00:00:00Z",
     flowBindingDigest: "0".repeat(64),
     decisionDigest: "1".repeat(64),

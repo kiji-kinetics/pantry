@@ -1,5 +1,5 @@
 // The commerce system that an Organisation selects: the built-in commerce
-// engine (`builtin_commerce`) or Shopify. This file is the one definition of the
+// engine (`builtin_commerce`). Refactor 19 removed Shopify. This file is the one definition of the
 // kind union and of the record source that each kind gives (Refactor 17, step
 // A2.5). It is a closed union of wire values, so it is in `contracts`; the
 // behavior of each kind is in its `CommerceProvider`.
@@ -7,13 +7,11 @@ import { Type, type Static } from "typebox";
 
 export const commerceSystemKindSchema = Type.Union([
   Type.Literal("builtin_commerce"),
-  Type.Literal("shopify"),
 ]);
 export type CommerceSystemKind = Static<typeof commerceSystemKindSchema>;
 
 const COMMERCE_SYSTEM_SOURCES = {
   builtin_commerce: "commerce",
-  shopify: "shopify",
 } as const satisfies Record<CommerceSystemKind, string>;
 
 /** The provenance source of the commerce records that a system gives. */

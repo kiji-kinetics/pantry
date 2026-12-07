@@ -1,6 +1,5 @@
 import type {
   AttributeDefinitionId,
-  AttributeDefinitionRevision,
   AttributeOptionId,
   CommerceCommandId,
   CommerceEntityRef,
@@ -132,13 +131,6 @@ export function parsePublishedCommerceSelectorRevision(
   return brandRevision<PublishedCommerceSelectorRevision>(value, field);
 }
 
-export function parseAttributeDefinitionRevision(
-  value: unknown,
-  field = "attributeDefinitionRevision",
-): AttributeDefinitionRevision {
-  return brandRevision<AttributeDefinitionRevision>(value, field);
-}
-
 export function parseAttributeDefinitionId(
   value: unknown,
   field = "attributeDefinitionId",
@@ -151,13 +143,6 @@ export function parseAttributeOptionId(
   field = "attributeOptionId",
 ): AttributeOptionId {
   return brandText<AttributeOptionId>(value, field);
-}
-
-export function parseRelationshipDefinitionRevision(
-  value: unknown,
-  field = "relationshipDefinitionRevision",
-): RelationshipDefinitionRevision {
-  return brandRevision<RelationshipDefinitionRevision>(value, field);
 }
 
 export function parseRelationshipRevision(

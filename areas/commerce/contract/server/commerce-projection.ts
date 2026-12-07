@@ -5,14 +5,10 @@
 import type { CommerceSystemKind } from "@kiji-kinetics/contracts";
 import type {
   CanonicalCommerceDelivery,
-  CommerceAggregationResult,
   CommerceCueFact,
   CommerceProjection,
-  CommerceQueryPlanErrorCapability,
-  CommerceReadWatermark,
   CommerceSensitivity,
   SystemCommerceEntityKind,
-  SystemCommerceEntityRef,
   SystemRelationshipDefinitionKind,
 } from "@kiji-kinetics/commerce-contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -157,19 +153,6 @@ export type CommerceProjectionRecord = {
   >;
 }[CommerceProjectionKind];
 
-export type CommerceEntityRelationRow = Readonly<{
-  merchant_id: string;
-  entity_origin: "system";
-  entity_type: string;
-  entity_id: string;
-  revision: number;
-  updated_at: number;
-  display_name: string;
-  display_name_folded: string;
-  search_text_folded: string;
-  payload_json: string;
-}>;
-
 export type CommerceRelationshipRelationRow = Readonly<{
   merchant_id: string;
   relationship_origin: "system";
@@ -187,46 +170,4 @@ export type CommerceRelationshipRelationRow = Readonly<{
   target_entity_id: string;
   payload_json: string;
   provenance_json: string;
-}>;
-
-// The reads of the commerce query relations by the Organisation actor.
-export type CommerceQueryPlanReadError =
-  | {
-      readonly code: "commerce_query_plan_unsupported";
-      readonly capability: CommerceQueryPlanErrorCapability;
-    }
-  | { readonly code: "commerce_query_plan_invalid" }
-  | {
-      readonly code: "commerce_query_plan_stale";
-      readonly expected: CommerceReadWatermark;
-      readonly received: CommerceReadWatermark;
-    }
-  | { readonly code: "commerce_query_relation_corrupt" };
-
-export type ReadCommerceQueryPlanInput = Readonly<{
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly planRequest: unknown;
-  readonly plan: unknown;
-}>;
-
-export type ReadCommerceQueryPlanValue =
-  | Readonly<{
-      readonly kind: "rows";
-      readonly rows: readonly CommerceEntityRelationRow[];
-      readonly records: readonly CommerceProjectionRecord[];
-      readonly hasMore: boolean;
-    }>
-  | Readonly<{
-      readonly kind: "count";
-      readonly aggregation: CommerceAggregationResult;
-    }>;
-
-export type ReadCommerceRelationshipStepInput = Readonly<{
-  readonly organisationId: OrganisationId;
-  readonly integrationAccountId: IntegrationAccountId;
-  readonly planRequest: unknown;
-  readonly plan: unknown;
-  readonly frontier: readonly SystemCommerceEntityRef[];
-  readonly remaining: number;
 }>;

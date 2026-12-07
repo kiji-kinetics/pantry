@@ -190,13 +190,10 @@ export class EntityPlanePlannedReads {
     ) {
       return { kind: "invalid" };
     }
-    const expectedWatermark: CommerceReadWatermark =
-      request.planRequest.watermark.kind === "provider_backed"
-        ? {
-            ...request.planRequest.watermark,
-            commerceExtensionMerchantRevision: merchantRevision,
-          }
-        : { kind: "commerce_native", merchantRevision };
+    const expectedWatermark: CommerceReadWatermark = {
+      kind: "commerce_native",
+      merchantRevision,
+    };
     if (!sameReadWatermark(request.planRequest.watermark, expectedWatermark)) {
       return {
         kind: "cursor_stale",
@@ -263,11 +260,6 @@ export class EntityPlanePlannedReads {
     const entities = new Map<string, CommerceEntity>();
     const relationships = new Map<string, CommerceRelationship>();
     for (const reference of request.frontier) {
-      if (
-        authoritativePlan.watermark.kind === "provider_backed" &&
-        reference.origin === "system"
-      )
-        continue;
       const entity = this.#readEntity(
         request.merchantId,
         reference,
@@ -282,18 +274,8 @@ export class EntityPlanePlannedReads {
         request.merchantId,
         row,
       );
-      if (
-        authoritativePlan.watermark.kind === "provider_backed" &&
-        relationship.origin === "system"
-      )
-        continue;
       relationships.set(String(relationship.relationshipId), relationship);
       for (const reference of [relationship.source, relationship.target]) {
-        if (
-          authoritativePlan.watermark.kind === "provider_backed" &&
-          reference.origin === "system"
-        )
-          continue;
         const entity = this.#readEntity(
           request.merchantId,
           reference,
@@ -1447,15 +1429,7 @@ function sameReadWatermark(
   left: CommerceReadWatermark,
   right: CommerceReadWatermark,
 ): boolean {
-  if (left.kind !== right.kind) return false;
-  return left.kind === "commerce_native" && right.kind === "commerce_native"
-    ? left.merchantRevision === right.merchantRevision
-    : left.kind === "provider_backed" &&
-        right.kind === "provider_backed" &&
-        left.blotterAcceptedProjectionSequence ===
-          right.blotterAcceptedProjectionSequence &&
-        left.commerceExtensionMerchantRevision ===
-          right.commerceExtensionMerchantRevision;
+  return left.merchantRevision === right.merchantRevision;
 }
 
 function hydrateEntity(

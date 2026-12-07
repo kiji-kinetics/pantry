@@ -1,7 +1,4 @@
-import type {
-  CommerceSystemKind,
-  CommerceSystemSource,
-} from "@kiji-kinetics/contracts";
+import type { CommerceSystemSource } from "@kiji-kinetics/contracts";
 import type {
   OrganisationDatabase,
   OrganisationDatabaseSession,
@@ -24,42 +21,29 @@ import {
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
 
 declare const commerceSystemRevisionBrand: unique symbol;
-declare const shopifyShopDomainBrand: unique symbol;
 
 export type CommerceSystemRevision = number & {
   readonly [commerceSystemRevisionBrand]: "CommerceSystemRevision";
 };
-export type ShopifyShopDomain = string & {
-  readonly [shopifyShopDomainBrand]: "ShopifyShopDomain";
-};
 
-export type CommerceSystem =
-  | Readonly<{
-      kind: "builtin_commerce";
-      organisationId: OrganisationId;
-      bindingId: CommerceBindingId;
-      merchantId: CommerceEngineMerchantId;
-      revision: CommerceSystemRevision;
-    }>
-  | Readonly<{
-      kind: "shopify";
-      organisationId: OrganisationId;
-      integrationAccountId: IntegrationAccountId;
-      shopDomain: ShopifyShopDomain;
-      revision: CommerceSystemRevision;
-    }>;
+/**
+ * The commerce system of an Organisation: the built-in commerce engine, one
+ * merchant binding. The table keeps the column of the removed Shopify choice
+ * until the schema step of Refactor 19; no code writes it.
+ */
+export type CommerceSystem = Readonly<{
+  kind: "builtin_commerce";
+  organisationId: OrganisationId;
+  bindingId: CommerceBindingId;
+  merchantId: CommerceEngineMerchantId;
+  revision: CommerceSystemRevision;
+}>;
 
-export type CommerceSystemSelection =
-  | Readonly<{
-      kind: "select_builtin_commerce";
-      expectedRevision: number;
-      commerceBindingId: CommerceBindingId;
-    }>
-  | Readonly<{
-      kind: "select_shopify";
-      expectedRevision: number;
-      integrationAccountId: IntegrationAccountId;
-    }>;
+export type CommerceSystemSelection = Readonly<{
+  kind: "select_builtin_commerce";
+  expectedRevision: number;
+  commerceBindingId: CommerceBindingId;
+}>;
 
 type CommerceSystemSelectionOutcome =
   | Readonly<{ kind: "selected"; commerceSystem: CommerceSystem }>
@@ -83,8 +67,6 @@ type CommerceSystemRow = Readonly<{
   systemKind: unknown;
   commerceBindingId: unknown;
   commerceMerchantId: unknown;
-  shopifyIntegrationAccountId: unknown;
-  shopDomain: unknown;
   revision: unknown;
 }>;
 
@@ -109,15 +91,6 @@ export function parseExpectedCommerceSystemRevision(
     : invalid("expectedRevision");
 }
 
-export function parseShopifyShopDomain(
-  value: unknown,
-): Result<ShopifyShopDomain, CommerceSystemError> {
-  return typeof value === "string" &&
-    /^[a-z0-9][a-z0-9-]{0,61}\.myshopify\.com$/u.test(value)
-    ? { ok: true, value: value as ShopifyShopDomain }
-    : invalid("shopDomain");
-}
-
 export async function resolveOrganisationCommerceSystem(
   input: Readonly<{
     db: OrganisationQuerySource;
@@ -130,8 +103,6 @@ export async function resolveOrganisationCommerceSystem(
             selected.system_kind AS systemKind,
             selected.commerce_binding_id AS commerceBindingId,
             commerce.merchant_id AS commerceMerchantId,
-            selected.shopify_integration_account_id AS shopifyIntegrationAccountId,
-            shopify.provider_account_id AS shopDomain,
             selected.revision AS revision
      FROM organisation_commerce_system AS selected
      JOIN organisation_onboarding AS onboarding
@@ -140,12 +111,6 @@ export async function resolveOrganisationCommerceSystem(
        ON commerce.binding_id = selected.commerce_binding_id
       AND commerce.organisation_id = selected.organisation_id
       AND commerce.environment = onboarding.environment
-     LEFT JOIN integration_account AS shopify
-       ON shopify.integration_account_id = selected.shopify_integration_account_id
-      AND shopify.organisation_id = selected.organisation_id
-      AND shopify.provider = 'shopify'
-      AND shopify.environment = onboarding.environment
-      AND shopify.lifecycle = 'active'
      WHERE selected.organisation_id = ?`,
     )
     .bind(input.organisationId)
@@ -163,41 +128,28 @@ export async function resolveOrganisationCommerceSystemAuthority(
 ): Promise<Result<CommerceSystemProviderAuthority, CommerceSystemError>> {
   const commerceSystem = await resolveOrganisationCommerceSystem(input);
   if (!commerceSystem.ok) return commerceSystem;
-  switch (commerceSystem.value.kind) {
-    case "builtin_commerce": {
-      const row = await input.db
-        .prepare(
-          `SELECT integration_account_id AS integrationAccountId
-         FROM commerce_merchant_binding
-         WHERE organisation_id = ? AND binding_id = ?`,
-        )
-        .bind(input.organisationId, commerceSystem.value.bindingId)
-        .first<{ readonly integrationAccountId: unknown }>();
-      const integrationAccountId =
-        typeof row?.integrationAccountId === "string"
-          ? parseIntegrationAccountId(row.integrationAccountId)
-          : null;
-      return integrationAccountId !== null && integrationAccountId.ok
-        ? {
-            ok: true,
-            value: {
-              commerceSystem: commerceSystem.value,
-              provider: "commerce",
-              integrationAccountId: integrationAccountId.value,
-            },
-          }
-        : { ok: false, error: { code: "commerce_system_authority_mismatch" } };
-    }
-    case "shopify":
-      return {
+  const row = await input.db
+    .prepare(
+      `SELECT integration_account_id AS integrationAccountId
+     FROM commerce_merchant_binding
+     WHERE organisation_id = ? AND binding_id = ?`,
+    )
+    .bind(input.organisationId, commerceSystem.value.bindingId)
+    .first<{ readonly integrationAccountId: unknown }>();
+  const integrationAccountId =
+    typeof row?.integrationAccountId === "string"
+      ? parseIntegrationAccountId(row.integrationAccountId)
+      : null;
+  return integrationAccountId !== null && integrationAccountId.ok
+    ? {
         ok: true,
         value: {
           commerceSystem: commerceSystem.value,
-          provider: "shopify",
-          integrationAccountId: commerceSystem.value.integrationAccountId,
+          provider: "commerce",
+          integrationAccountId: integrationAccountId.value,
         },
-      };
-  }
+      }
+    : { ok: false, error: { code: "commerce_system_authority_mismatch" } };
 }
 
 export async function selectOrganisationCommerceSystem(
@@ -283,51 +235,21 @@ function parseCommerceSystemRow(
   const revision = parseCommerceSystemRevision(row.revision);
   if (organisationId === null || !organisationId.ok || !revision.ok)
     return invalid("row");
-  switch (row.systemKind) {
-    case "builtin_commerce": {
-      if (row.shopifyIntegrationAccountId !== null || row.shopDomain !== null)
-        return invalid("row");
-      const bindingId = parseCommerceBindingId(row.commerceBindingId);
-      const merchantId = parseCommerceEngineMerchantId(row.commerceMerchantId);
-      return bindingId.ok && merchantId.ok
-        ? {
-            ok: true,
-            value: {
-              kind: "builtin_commerce",
-              organisationId: organisationId.value,
-              bindingId: bindingId.value,
-              merchantId: merchantId.value,
-              revision: revision.value,
-            },
-          }
-        : invalid("row");
-    }
-    case "shopify": {
-      if (row.commerceBindingId !== null || row.commerceMerchantId !== null)
-        return invalid("row");
-      const integrationAccountId =
-        typeof row.shopifyIntegrationAccountId === "string"
-          ? parseIntegrationAccountId(row.shopifyIntegrationAccountId)
-          : null;
-      const shopDomain = parseShopifyShopDomain(row.shopDomain);
-      return integrationAccountId !== null &&
-        integrationAccountId.ok &&
-        shopDomain.ok
-        ? {
-            ok: true,
-            value: {
-              kind: "shopify",
-              organisationId: organisationId.value,
-              integrationAccountId: integrationAccountId.value,
-              shopDomain: shopDomain.value,
-              revision: revision.value,
-            },
-          }
-        : invalid("row");
-    }
-    default:
-      return invalid("systemKind");
-  }
+  if (row.systemKind !== "builtin_commerce") return invalid("systemKind");
+  const bindingId = parseCommerceBindingId(row.commerceBindingId);
+  const merchantId = parseCommerceEngineMerchantId(row.commerceMerchantId);
+  return bindingId.ok && merchantId.ok
+    ? {
+        ok: true,
+        value: {
+          kind: "builtin_commerce",
+          organisationId: organisationId.value,
+          bindingId: bindingId.value,
+          merchantId: merchantId.value,
+          revision: revision.value,
+        },
+      }
+    : invalid("row");
 }
 
 async function resolveSelectionTarget(
@@ -338,75 +260,34 @@ async function resolveSelectionTarget(
     selection: CommerceSystemSelection;
   }>,
 ): Promise<Result<CommerceSystem, CommerceSystemError>> {
-  switch (input.selection.kind) {
-    case "select_builtin_commerce": {
-      const row = await input.db
-        .prepare(
-          `SELECT binding_id AS commerceBindingId, organisation_id AS organisationId,
+  const row = await input.db
+    .prepare(
+      `SELECT binding_id AS commerceBindingId, organisation_id AS organisationId,
                 merchant_id AS commerceMerchantId, revision
          FROM commerce_merchant_binding
          WHERE binding_id = ? AND organisation_id = ? AND environment = ?`,
-        )
-        .bind(
-          input.selection.commerceBindingId,
-          input.organisationId,
-          input.environment,
-        )
-        .first<{
-          readonly commerceBindingId: unknown;
-          readonly organisationId: unknown;
-          readonly commerceMerchantId: unknown;
-          readonly revision: unknown;
-        }>();
-      if (row === null)
-        return {
-          ok: false,
-          error: { code: "commerce_system_authority_mismatch" },
-        };
-      return parseCommerceSystemRow({
-        ...row,
-        systemKind: "builtin_commerce",
-        shopifyIntegrationAccountId: null,
-        shopDomain: null,
-        revision: 1,
-      });
-    }
-    case "select_shopify": {
-      const row = await input.db
-        .prepare(
-          `SELECT integration_account_id AS shopifyIntegrationAccountId,
-                organisation_id AS organisationId, provider_account_id AS shopDomain
-         FROM integration_account
-         WHERE integration_account_id = ? AND organisation_id = ?
-           AND environment = ? AND provider = 'shopify'
-           AND lifecycle = 'active'`,
-        )
-        .bind(
-          input.selection.integrationAccountId,
-          input.organisationId,
-          input.environment,
-        )
-        .first<{
-          readonly shopifyIntegrationAccountId: unknown;
-          readonly organisationId: unknown;
-          readonly shopDomain: unknown;
-        }>();
-      if (row === null)
-        return {
-          ok: false,
-          error: { code: "commerce_system_authority_mismatch" },
-        };
-      return parseCommerceSystemRow({
-        ...row,
-        systemKind: "shopify",
-        commerceBindingId: null,
-        commerceMerchantId: null,
-        revision: 1,
-      });
-    }
-    default:
-      return input.selection satisfies never;
-  }
+    )
+    .bind(
+      input.selection.commerceBindingId,
+      input.organisationId,
+      input.environment,
+    )
+    .first<{
+      readonly commerceBindingId: unknown;
+      readonly organisationId: unknown;
+      readonly commerceMerchantId: unknown;
+      readonly revision: unknown;
+    }>();
+  if (row === null)
+    return {
+      ok: false,
+      error: { code: "commerce_system_authority_mismatch" },
+    };
+  return parseCommerceSystemRow({
+    ...row,
+    systemKind: "builtin_commerce",
+    revision: 1,
+  });
 }
 
 async function persistCommerceSystemSelection(
@@ -420,21 +301,18 @@ async function persistCommerceSystemSelection(
     now: number;
   }>,
 ): Promise<void> {
-  const fields = commerceSystemPersistenceFields(input.target);
   if (input.expectedRevision === 0) {
     await input.session
       .prepare(
         `INSERT INTO organisation_commerce_system (
-         organisation_id, system_kind, commerce_binding_id,
-         shopify_integration_account_id, revision, selected_at,
-         selected_by_user_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         organisation_id, system_kind, commerce_binding_id, revision,
+         selected_at, selected_by_user_id
+       ) VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         input.organisationId,
-        fields.systemKind,
-        fields.commerceBindingId,
-        fields.shopifyIntegrationAccountId,
+        input.target.kind,
+        input.target.bindingId,
         input.revision,
         input.now,
         input.selectedByUserId,
@@ -445,15 +323,13 @@ async function persistCommerceSystemSelection(
   const updated = await input.session
     .prepare(
       `UPDATE organisation_commerce_system
-     SET system_kind = ?, commerce_binding_id = ?,
-         shopify_integration_account_id = ?, revision = ?,
+     SET system_kind = ?, commerce_binding_id = ?, revision = ?,
          selected_at = ?, selected_by_user_id = ?
      WHERE organisation_id = ? AND revision = ?`,
     )
     .bind(
-      fields.systemKind,
-      fields.commerceBindingId,
-      fields.shopifyIntegrationAccountId,
+      input.target.kind,
+      input.target.bindingId,
       input.revision,
       input.now,
       input.selectedByUserId,
@@ -465,43 +341,11 @@ async function persistCommerceSystemSelection(
     throw new Error("commerce system selection revision changed");
 }
 
-function commerceSystemPersistenceFields(system: CommerceSystem): Readonly<{
-  systemKind: CommerceSystemKind;
-  commerceBindingId: CommerceBindingId | null;
-  shopifyIntegrationAccountId: IntegrationAccountId | null;
-}> {
-  switch (system.kind) {
-    case "builtin_commerce":
-      return {
-        systemKind: "builtin_commerce",
-        commerceBindingId: system.bindingId,
-        shopifyIntegrationAccountId: null,
-      };
-    case "shopify":
-      return {
-        systemKind: "shopify",
-        commerceBindingId: null,
-        shopifyIntegrationAccountId: system.integrationAccountId,
-      };
-  }
-}
-
 function sameCommerceSystemIdentity(
   left: CommerceSystem,
   right: CommerceSystem,
 ): boolean {
-  if (left.kind !== right.kind) return false;
-  switch (left.kind) {
-    case "builtin_commerce":
-      return (
-        right.kind === "builtin_commerce" && left.bindingId === right.bindingId
-      );
-    case "shopify":
-      return (
-        right.kind === "shopify" &&
-        left.integrationAccountId === right.integrationAccountId
-      );
-  }
+  return left.bindingId === right.bindingId;
 }
 
 function parseSelectionLifecycle(

@@ -9,7 +9,6 @@ const incompleteCatalogue: ProviderAdapterByProvider = {
   airtable: PROVIDER_ADAPTERS.airtable,
   gmail: PROVIDER_ADAPTERS.gmail,
   notion: PROVIDER_ADAPTERS.notion,
-  shopify: PROVIDER_ADAPTERS.shopify,
   slack: PROVIDER_ADAPTERS.slack,
   stripe: PROVIDER_ADAPTERS.stripe,
 };

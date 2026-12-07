@@ -123,7 +123,7 @@ const APP_GROUPS: readonly Readonly<{
   id: Exclude<AppGroupId, "other">;
   ids: readonly string[];
 }>[] = [
-  { id: "sell", ids: ["shopify", "stripe", "square"] },
+  { id: "sell", ids: ["stripe", "square"] },
   { id: "talk", ids: ["gmail", "whatsapp", "slack"] },
   {
     id: "files",

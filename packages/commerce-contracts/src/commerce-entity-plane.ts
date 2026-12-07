@@ -6,9 +6,7 @@ import type { AttributeDefinitionKind as GeneratedAttributeDefinitionKind } from
 import type { AttributeFilter as GeneratedAttributeFilter } from "./records/entity-plane.ts";
 import type { AttributeOption as GeneratedAttributeOption } from "./records/entity-plane.ts";
 import type { AttributeValueAssignment as GeneratedAttributeValueAssignment } from "./entity-record.ts";
-import type { ExternalResourceReference as GeneratedExternalResourceReference } from "./records/entity-plane.ts";
 import type { CommerceAggregationGroup as GeneratedCommerceAggregationGroup } from "./entity-plane-query-results.ts";
-import type { CommerceAggregationResult as GeneratedCommerceAggregationResult } from "./entity-plane-query-results.ts";
 import type { CommerceAgeBucket as GeneratedCommerceAgeBucket } from "./entity-plane-query-results.ts";
 import type { CommerceAuthorityContext as GeneratedCommerceAuthorityContext } from "./relationship-authority.ts";
 import type { CommerceAuthorityScope as GeneratedCommerceAuthorityScope } from "./authority-scope.ts";
@@ -65,7 +63,6 @@ import type { RelationshipFilter as GeneratedRelationshipFilter } from "./record
 import type { SavedCommerceView as GeneratedSavedCommerceView } from "./view-records.ts";
 import type { SavedCommerceViewSource as GeneratedSavedCommerceViewSource } from "./view-records.ts";
 import type { PantryCommerceReadAuthority as GeneratedPantryCommerceReadAuthority } from "./read-authority.ts";
-import type { SystemCommerceEntity as GeneratedSystemCommerceEntity } from "./records/entity-plane.ts";
 import type { SystemCommerceEntityKind as GeneratedSystemCommerceEntityKind } from "./records/entity-plane.ts";
 import type { SystemCommerceRelationship as GeneratedSystemCommerceRelationship } from "./relationships.ts";
 import type { SystemCommerceRelationshipRef as GeneratedSystemCommerceRelationshipRef } from "./relationships.ts";
@@ -116,7 +113,6 @@ export type AttributeValueAssignment = Omit<
   Readonly<{
     value: AttributeValue;
   }>;
-export type ExternalResourceReference = GeneratedExternalResourceReference;
 export type ListEntryAttributeValue = GeneratedListEntryAttributeValue;
 export type ListEntryAttributeDefinition =
   StrictUnion<GeneratedListEntryAttributeDefinition>;
@@ -171,8 +167,6 @@ export type CommerceGraphQueryPlanRequest =
   GeneratedCommerceGraphQueryPlanRequest;
 export type CommerceGraphQueryResult =
   StrictUnion<GeneratedCommerceGraphQueryResult>;
-export type CommerceAggregationResult =
-  StrictUnion<GeneratedCommerceAggregationResult>;
 export type CommerceBoardViewConfiguration =
   StrictUnion<GeneratedCommerceBoardViewConfiguration>;
 export type CommerceCommandResult = StrictUnion<GeneratedCommerceCommandResult>;
@@ -239,7 +233,6 @@ export type CommerceEntityPlaneEffect =
   StrictUnion<GeneratedCommerceEntityPlaneEffect>;
 export type CommerceEntityPlaneProposal =
   StrictUnion<GeneratedCommerceEntityPlaneProposal>;
-export type SystemCommerceEntity = StrictUnion<GeneratedSystemCommerceEntity>;
 export type SystemCommerceEntityKind = GeneratedSystemCommerceEntityKind;
 export type SystemRelationshipDefinitionKind =
   GeneratedSystemRelationshipDefinitionKind;

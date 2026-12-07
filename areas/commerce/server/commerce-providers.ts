@@ -1,16 +1,13 @@
-// The one list of the commerce providers (Refactor 17, step A2.5). The
-// built-in engine is here; the Worker registers the providers of a connection
-// (`worker-ports.ts`). A removal of Shopify deletes its line there and the
-// folder `shopify/`.
+// The one list of the commerce providers (Refactor 17, step A2.5): the
+// built-in engine.
 import {
   commerceSystemKindOfSource,
   type CommerceSystemKind,
 } from "@kiji-kinetics/contracts";
 import { builtInCommerceProvider } from "./built-in-commerce-provider";
-import {
-  connectedCommerceProviders,
-  type CommerceProvider,
-  type CommerceProviderPermit,
+import type {
+  CommerceProvider,
+  CommerceProviderPermit,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 
 type CommerceProviders = { [K in CommerceSystemKind]: CommerceProvider<K> };
@@ -20,7 +17,6 @@ type CommerceProviders = { [K in CommerceSystemKind]: CommerceProvider<K> };
 function commerceProviders(): CommerceProviders {
   return {
     builtin_commerce: builtInCommerceProvider,
-    ...connectedCommerceProviders.use(),
   };
 }
 

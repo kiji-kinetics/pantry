@@ -16,7 +16,6 @@ import {
   resolveActiveCaseActorAtPlacement,
 } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { parseIngressQueueMessage } from "../ingress-queue";
-import type { ProviderQueueWork } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 import type { AgentScheduleDispatchQueueMessage } from "@kiji-kinetics/agent/schedules/queue-messages";
 import {
   newRequestId,
@@ -219,26 +218,7 @@ export async function handleEventQueueMessage(
       await handleFileContextProjectionQueueMessage(message, env, parsed.value);
       return;
     default:
-      await handleProviderQueueWork(message, env, parsed.value);
-  }
-}
-
-/** A message of a provider module: its handler, then the ack or the retry. */
-async function handleProviderQueueWork(
-  message: Message<unknown>,
-  env: Env,
-  work: ProviderQueueWork,
-): Promise<void> {
-  const outcome = await work.run(env, message.id);
-  switch (outcome) {
-    case "ack":
-      message.ack();
-      return;
-    case "retry":
-      message.retry({ delaySeconds: EVENT_QUEUE_RETRY_DELAY_SECONDS });
-      return;
-    default:
-      assertNever(outcome);
+      assertNever(parsed.value);
   }
 }
 

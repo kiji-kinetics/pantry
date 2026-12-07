@@ -16,7 +16,6 @@ export type ActiveIntegrationProvider = Extract<
   | "gmail"
   | "google_drive"
   | "notion"
-  | "shopify"
   | "slack"
   | "square"
   | "stripe"
@@ -32,7 +31,6 @@ export function parseActiveIntegrationProvider(
     case "gmail":
     case "google_drive":
     case "notion":
-    case "shopify":
     case "slack":
     case "square":
     case "stripe":
@@ -50,7 +48,6 @@ export const PROVIDER_DATA_CLASSES = {
   gmail: ["mail"],
   google_drive: ["files"],
   notion: ["records"],
-  shopify: ["commerce"],
   slack: ["messaging"],
   square: ["payments"],
   stripe: ["payments"],

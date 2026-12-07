@@ -25,7 +25,6 @@ import {
 const SETUP_TOKEN = "plan40-local-setup-token";
 const PRODUCT_ID = "product_plan40_browser";
 const INTEGRATION_ACCOUNT_ID = "integration_plan40_browser";
-const PROVIDER_CONNECTION_ID = "provider_plan40_browser";
 const BINDING_ID = "commerce_binding_plan40_browser";
 const MERCHANT_ID = "merchant_plan40_browser";
 const PRODUCT_DESCRIPTION = "Freshly baked browser acceptance product.";
@@ -266,38 +265,34 @@ async function addEditorAndCommerceBinding(
   now: number,
 ): Promise<void> {
   await env.DB.batch([
-    env.DB.prepare(`INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)`)
-      .bind(organisationId, "person_plan40_editor", editor.displayName),
-    env.DB.prepare(`INSERT INTO organisation_membership (organisation_id, user_id, person_id, role, status, created_at, revoked_at)
-      VALUES (?, ?, ?, 'operator', 'active', ?, NULL)`)
-      .bind(organisationId, editor.userId, "person_plan40_editor", now),
-    env.DB.prepare(`INSERT INTO provider_connection (
-      provider_connection_id, organisation_id, provider, auth_mode, authority_kind,
-      credential_generation, credential_ref, provider_application,
-      application_credential_generation, asset_grant_revision, lifecycle,
-      granted_scopes, created_by_user_id, created_at, updated_at,
-      disabled_at, revoked_at, environment, provider_subject_id
-    ) VALUES (?, ?, 'shopify', 'api_key', 'connection_credential', 1, ?, NULL, NULL, NULL,
-      'active', '[]', ?, ?, ?, NULL, NULL, 'development', '')`)
-      .bind(PROVIDER_CONNECTION_ID, organisationId, "local:plan40-commerce", owner.userId, now, now),
-    env.DB.prepare(`INSERT INTO integration_account (
-      integration_account_id, organisation_id, provider_connection_id, provider,
-      provider_account_id, account_kind, display_name, lifecycle, lifecycle_reason_code,
-      capability_set, audience_policy, retention_policy, created_at, updated_at,
-      disabled_by_user_id, disabled_at, revoked_at, environment, is_default_for_provider
-    ) VALUES (?, ?, ?, 'shopify', ?, 'merchant', ?, 'active', NULL, '[]', '{"kind":"operator"}', '{"kind":"organisation_default"}', ?, ?, NULL, NULL, NULL, 'development', 0)`)
-      .bind(INTEGRATION_ACCOUNT_ID, organisationId, PROVIDER_CONNECTION_ID, MERCHANT_ID, "Plan 40 Commerce", now, now),
-    env.DB.prepare(`INSERT INTO commerce_merchant_binding (
+    env.DB.prepare(
+      `INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)`,
+    ).bind(organisationId, "person_plan40_editor", editor.displayName),
+    env.DB.prepare(
+      `INSERT INTO organisation_membership (organisation_id, user_id, person_id, role, status, created_at, revoked_at)
+      VALUES (?, ?, ?, 'operator', 'active', ?, NULL)`,
+    ).bind(organisationId, editor.userId, "person_plan40_editor", now),
+    env.DB.prepare(
+      `INSERT INTO commerce_merchant_binding (
       binding_id, organisation_id, integration_account_id, merchant_id, environment,
       delivery_signing_key_id, delivery_signing_public_key_b64, revision, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, 'development', ?, ?, 1, ?, ?)`)
-      .bind(BINDING_ID, organisationId, INTEGRATION_ACCOUNT_ID, MERCHANT_ID,
-        merchantSnapshot.deliverySigner.keyId, merchantSnapshot.deliverySigner.publicKeyB64, now, now),
-    env.DB.prepare(`INSERT INTO organisation_commerce_system (
-      organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id,
-      revision, selected_at, selected_by_user_id
-    ) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`)
-      .bind(organisationId, BINDING_ID, now, owner.userId),
+    ) VALUES (?, ?, ?, ?, 'development', ?, ?, 1, ?, ?)`,
+    ).bind(
+      BINDING_ID,
+      organisationId,
+      INTEGRATION_ACCOUNT_ID,
+      MERCHANT_ID,
+      merchantSnapshot.deliverySigner.keyId,
+      merchantSnapshot.deliverySigner.publicKeyB64,
+      now,
+      now,
+    ),
+    env.DB.prepare(
+      `INSERT INTO organisation_commerce_system (
+      organisation_id, system_kind, commerce_binding_id, revision, selected_at,
+      selected_by_user_id
+    ) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
+    ).bind(organisationId, BINDING_ID, now, owner.userId),
   ]);
 }
 

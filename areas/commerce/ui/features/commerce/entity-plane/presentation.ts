@@ -477,8 +477,6 @@ export function commerceSourceLabel(source: string): string {
   switch (source) {
     case "commerce":
       return "Kiji Checkout";
-    case "shopify":
-      return "Shopify";
     case "stripe":
       return "Stripe";
     default:

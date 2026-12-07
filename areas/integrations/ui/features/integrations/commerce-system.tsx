@@ -14,7 +14,7 @@ import type {
 
 const MESSAGES = defineMessages({
   en: {
-    chooseSystem: "Choose Kiji Checkout or connect a Shopify store.",
+    chooseSystem: "Set up Kiji Checkout.",
     productsStockOrders: "Products, stock and orders",
     syncNow: "Sync now",
     syncing: "Syncing",
@@ -26,7 +26,7 @@ const MESSAGES = defineMessages({
     lastSynced: (when: string) => `Last synced ${when}`,
   },
   ja: {
-    chooseSystem: "Kiji Checkout を選ぶか、Shopify ストアを接続してください。",
+    chooseSystem: "Kiji Checkout を設定してください。",
     productsStockOrders: "商品、在庫、注文",
     syncNow: "今すぐ同期",
     syncing: "同期中",
@@ -65,16 +65,13 @@ export function renderCommerceSystemCard(
       <p className="empty-state">{messages.chooseSystem}</p>
     );
   }
-  const shopify = system.kind === "shopify";
   return (
     <div className="account-list">
       <div className="connection-card">
         <div className="connection-body">
           <div className="connection-head">
             <div className="connection-identity">
-              <strong>
-                {shopify ? system.shopDomain : messages.productsStockOrders}
-              </strong>
+              <strong>{messages.productsStockOrders}</strong>
               <span>
                 {formatCommerceSystemSync(messages, system.sync, syncing)}
               </span>
@@ -88,7 +85,7 @@ export function renderCommerceSystemCard(
               {problem}
             </p>
           )}
-          {shopify || !canManage ? null : (
+          {!canManage ? null : (
             <div className="connection-command">
               <Button
                 onClick={sync}

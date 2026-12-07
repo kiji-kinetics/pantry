@@ -383,7 +383,7 @@ export function isCommerceResourceType(
 }
 
 export function isCommerceSource(value: unknown): value is CommerceSource {
-  return value === "shopify" || value === "stripe" || value === "commerce";
+  return value === "stripe" || value === "commerce";
 }
 
 export function sameRevisionContent(

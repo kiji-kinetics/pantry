@@ -223,7 +223,7 @@ kinds come in this order.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
    not cancelled. Its note names the order that waited longest. With one order the row
    opens that order, and with more it opens Orders. Today reads one page of 50 orders and
-   sorts it, because the Shopify read cannot sort by the placed time. With more than 50
+   sorts it by the placed time. With more than 50
    open orders, the row says "More than 50".
 5. **Problem**: the other attention items (`blocked`, `failed` and `uncertain`), then the
    blockers from the lifecycle, the readiness check and the action ledger, then one row

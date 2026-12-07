@@ -137,7 +137,7 @@ async function acceptsNativeCommerceAvailability(): Promise<void> {
     target: "commerce_read",
     providerDependency: {
       kind: "commerce_system",
-      systems: ["builtin_commerce", "shopify"],
+      systems: ["builtin_commerce"],
     },
     policyModes: "enabled_disabled",
   };
@@ -155,7 +155,7 @@ async function acceptsNativeCommerceAvailability(): Promise<void> {
     revision: 1,
     changedAt: 1,
   };
-  for (const commerceSystem of ["builtin_commerce", "shopify"] as const) {
+  for (const commerceSystem of ["builtin_commerce"] as const) {
     const assembled = assembleAccessControlView({
       ...base,
       capabilityDefinitions: [...base.capabilityDefinitions, definition],

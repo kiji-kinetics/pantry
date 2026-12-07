@@ -30,9 +30,6 @@ provider ingress origin is unset, it must also route `/hook/*` and `/slack/*`.
 webhooks. It defaults to `PANTRY_OAUTH_CALLBACK_ORIGIN`. Local development sets
 it to the existing Square-only hostname. The Slack quick tunnel updates only
 the local Slack app's Events API request URL and leaves Worker bindings fixed.
-Shopify registration and reconciliation use the profile value for their organisation
-hook, so local Shopify webhook delivery requires a separately verified ingress
-profile and routing configuration.
 Deployed environments normally use the same fixed origin for both values.
 
 | Environment | `PANTRY_PUBLIC_ORIGIN`   | `PANTRY_OAUTH_CALLBACK_ORIGIN` | `PANTRY_PROVIDER_INGRESS_ORIGIN`                              |
@@ -57,7 +54,6 @@ https://example.com/v1/control/providers/dropbox/callback
 https://example.com/v1/control/providers/gmail/callback
 https://example.com/v1/control/providers/google_drive/callback
 https://example.com/v1/control/providers/notion/callback
-https://example.com/v1/control/providers/shopify/callback
 https://example.com/v1/control/providers/slack/callback
 https://example.com/v1/control/providers/square/callback
 https://example.com/v1/control/providers/stripe/callback
@@ -91,7 +87,6 @@ and verification status.
 | Dropbox         | App Console → OAuth 2 → Redirect URIs                                                                                      | Exact Dropbox callback for each environment served by that app          |
 | Google Drive    | Google Cloud OAuth client → Authorized redirect URIs                                                                       | Exact Google Drive callback for each environment served by that project |
 | Notion          | Developer tools → Connection → OAuth → Redirect URIs                                                                       | Notion callback for every enabled environment                           |
-| Shopify         | `integrations/shopify/shopify.app.toml` → `[auth].redirect_urls`, followed by `pnpm shopify:m8:deploy`                     | Shopify callback for the environments served by that app                |
 | Slack           | Selected `workers/platform/wrangler.jsonc` profile; `pnpm slack:app:update` for production or `pnpm slack:ingress` locally | Slack provider callback and standalone install callback                 |
 | Stripe          | Dashboard → Connect → Onboarding options → OAuth → Redirects                                                               | Stripe callback in the matching sandbox or live platform account        |
 | WhatsApp        | Meta App Dashboard → WhatsApp → Embedded signup configuration → OAuth redirect URIs                                        | WhatsApp callback for every enabled environment                         |
@@ -108,8 +103,7 @@ Cloud Pub/Sub push endpoint, which every environment sets to
 endpoint authenticates by OIDC rather than by path secrecy, so an origin change
 also requires updating `GMAIL_PUBSUB_AUDIENCE` whenever the audience is derived
 from the endpoint URL. See [Gmail mailboxes](gmail-mailboxes.md). Dropbox uses
-the shared `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/dropbox` endpoint. Shopify
-uses organisation-specific `/hook/shopify/:organisationId` endpoints, while the Stripe
+the shared `${PANTRY_PROVIDER_INGRESS_ORIGIN}/hook/dropbox` endpoint. The Stripe
 Connect platform uses `/hook/stripe/connect`; reconcile connected accounts
 after an origin change so Pantry registers the new provider endpoints.
 
@@ -124,11 +118,11 @@ after an origin change so Pantry registers the new provider endpoints.
    when webhook ingress uses a distinct public origin.
 4. Add the canonical URI set to each external configuration surface. Keep the
    previous URIs during a hostname migration.
-5. Deploy the Worker, Slack manifest, and Shopify app configuration.
+5. Deploy the Worker and the Slack manifest.
 6. Start each integration from the portal and verify that the provider reaches
    its consent screen. Complete one disposable connection per environment to
    prove the callback and credential exchange.
-7. Update Slack event delivery and reconcile Shopify and Stripe webhooks.
+7. Update Slack event delivery and reconcile the Stripe webhooks.
 8. After all open OAuth attempts have expired and the new origin is healthy,
    remove retired URIs from provider allowlists.
 

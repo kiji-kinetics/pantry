@@ -7,7 +7,6 @@ export type IntegrationDiscoveryProvider =
   | "gmo_aozora"
   | "google_drive"
   | "notion"
-  | "shopify"
   | "slack"
   | "square"
   | "stripe"

@@ -42,7 +42,5 @@ function existingAccountContext(
       return { provider: "google_drive" };
     case "whatsapp":
       return { provider: "whatsapp" };
-    case "shopify":
-      return { provider: "shopify", shopDomain: providerAccountId };
   }
 }

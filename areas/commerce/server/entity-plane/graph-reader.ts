@@ -6,13 +6,10 @@ import type {
   CommerceQueryCapabilityProfile,
   CommerceReadWatermark,
   CommerceRelationship,
-  SourceProvenance,
-  SystemCommerceEntityRef,
 } from "@kiji-kinetics/commerce-contracts";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CommerceWasmError } from "@kiji-kinetics/area-commerce-contract/server/delivery-intake";
 import { commerceBlotterSystemAttributeIds } from "../actors/commerce-query-schema";
-import type { BlotterQueryPlanResult } from "./blotter-source";
 import { buildCommerceGraphQueryPlanRequest } from "./planner";
 import { planCommerceGraphQuery } from "../commerce-wasm";
 import {
@@ -21,7 +18,6 @@ import {
 } from "./authority";
 import type {
   CommerceGraphCapabilityMetadata,
-  CommerceGraphEntityExtensionSidecar,
   CommerceGraphPlannedSourceResult,
   CommerceGraphQueryReader,
   CommerceGraphReadAuthority,
@@ -30,8 +26,6 @@ import type {
   CommerceGraphRelationshipStepResult,
   CommerceGraphSource as CommerceGraphQuerySource,
   CommerceGraphSourceQueryOptions,
-  CommerceGraphSourceResult,
-  CommerceGraphSourceValue,
 } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import type {
   CommerceGraphReaderError,
@@ -42,24 +36,12 @@ import { assertNever } from "@kiji-kinetics/std";
 
 const SQLITE_TEXT_ENCODER = new TextEncoder();
 
-/**
- * A reader of the built-in engine has one source. A reader of a provider-backed
- * system (Shopify) also has the blotter source of the provider's records; the
- * `CommerceProvider` of the system says which (`createCommerceGraphReader`).
- */
-type CommerceGraphReaderOptions =
-  | Readonly<{
-      organisationId: string;
-      merchantId: string;
-      commerce: CommerceGraphCommerceSource;
-      blotter?: undefined;
-    }>
-  | Readonly<{
-      organisationId: string;
-      merchantId: string;
-      commerce: CommerceGraphHydratingSource;
-      blotter: CommerceGraphBlotterSource;
-    }>;
+/** A reader of the built-in engine: one source, the engine. */
+type CommerceGraphReaderOptions = Readonly<{
+  organisationId: string;
+  merchantId: string;
+  commerce: CommerceGraphCommerceSource;
+}>;
 
 export type CommerceGraphCommerceSource = CommerceGraphQuerySource &
   Readonly<{
@@ -81,34 +63,6 @@ export type CommerceGraphCommerceSource = CommerceGraphQuerySource &
     ) => Promise<CommerceGraphRelationshipStepResult>;
   }>;
 
-export type CommerceGraphBlotterSource = Readonly<{
-  source: "blotter";
-  readSnapshotRevision: NonNullable<
-    CommerceGraphQuerySource["readSnapshotRevision"]
-  >;
-  queryPlan: (
-    input: import("./blotter-source").BlotterQueryPlanInput,
-    options?: CommerceGraphSourceQueryOptions,
-  ) => Promise<BlotterQueryPlanResult>;
-  readRelationshipStep?: (
-    input: CommerceGraphRelationshipStepInput,
-    options?: CommerceGraphSourceQueryOptions,
-  ) => Promise<CommerceGraphRelationshipStepResult>;
-  hydrateSystemEntities?: (
-    references: readonly CommerceEntityRef[],
-  ) => Promise<CommerceGraphSourceResult>;
-}>;
-
-export type CommerceGraphHydratingSource = CommerceGraphCommerceSource &
-  Readonly<{
-    hydrateEntityExtensions: NonNullable<
-      CommerceGraphQuerySource["hydrateEntityExtensions"]
-    >;
-  }>;
-
-export type CommerceGraphSource =
-  CommerceGraphCommerceSource | CommerceGraphBlotterSource;
-
 /**
  * Composes the merchant extension source with the one selected system source.
  * Callers never choose an adapter or receive an authority-specific DTO.
@@ -117,13 +71,11 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
   readonly #organisationId: string;
   readonly #merchantId: string;
   readonly #commerce: CommerceGraphCommerceSource;
-  readonly #blotter: CommerceGraphBlotterSource | null;
 
   constructor(options: CommerceGraphReaderOptions) {
     this.#organisationId = options.organisationId;
     this.#merchantId = options.merchantId;
     this.#commerce = options.commerce;
-    this.#blotter = options.blotter ?? null;
   }
 
   async query(
@@ -148,63 +100,22 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
     }
     const metadata = await this.#readCapabilityMetadata(input.query);
     if (!metadata.ok) return metadata;
-    const commerceNative = await this.#readCommerceOwnedQuery(
+    const result = await this.#readCommerceOwnedQuery(
       input.query,
       metadata.value,
     );
-    if (!commerceNative.ok) return commerceNative;
-    if (commerceNative.value !== null) {
-      const hydrated = await this.#hydrateCommerceOwnedSystemReferences(
-        commerceNative.value,
-      );
-      if (!hydrated.ok) return hydrated;
-      const allowedAttributes =
-        input.query.kind === "commerce_context"
-          ? input.query.allowedAttributeIds
-          : undefined;
-      return {
-        ok: true,
-        value: filterCommerceGraphSensitivity(
-          hydrated.value,
-          input.authority,
-          allowedAttributes,
-        ),
-      };
-    }
-    const hydrated = await this.#readShopifySystemQuery(
-      input.query,
-      sourceOptions,
-      metadata.value,
-    );
-    if (!hydrated.ok) return hydrated;
-    if (hydrated.value !== null) {
-      const result = mergeSourceResults(
-        hydrated.value.results,
-        hydrated.value.pageOwner,
-      );
-      if (!result.ok) return result;
-      const allowedAttributes =
-        input.query.kind === "commerce_context"
-          ? input.query.allowedAttributeIds
-          : undefined;
-      return {
-        ok: true,
-        value: filterCommerceGraphSensitivity(
-          result.value,
-          input.authority,
-          allowedAttributes,
-        ),
-      };
-    }
-    // Every source read must arrive through the validated Lexicon plan path.
-    // Unsupported surfaces terminate here instead of falling back to a raw
-    // query or adapter-owned pagination implementation.
+    if (!result.ok) return result;
+    const allowedAttributes =
+      input.query.kind === "commerce_context"
+        ? input.query.allowedAttributeIds
+        : undefined;
     return {
-      ok: false,
-      error: {
-        code: "commerce_query_unsupported",
-        capability: { kind: "source_mapping" },
-      },
+      ok: true,
+      value: filterCommerceGraphSensitivity(
+        result.value,
+        input.authority,
+        allowedAttributes,
+      ),
     };
   }
 
@@ -222,24 +133,7 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
     const metadata = await this.#readCapabilityMetadata(query);
     if (!metadata.ok) return metadata;
     const revision = metadata.value.merchantRevision;
-    let watermark: CommerceReadWatermark;
-    let sources: readonly CommerceGraphSource[];
-    if (this.#blotter === null) {
-      watermark = metadata.value.watermark;
-      sources = [this.#commerce];
-    } else {
-      if (this.#blotter.readSnapshotRevision === undefined) {
-        return { ok: false, error: { code: "blotter_source_missing" } };
-      }
-      const blotterRevision = await this.#blotter.readSnapshotRevision();
-      if (!blotterRevision.ok) return blotterRevision;
-      watermark = {
-        kind: "provider_backed",
-        blotterAcceptedProjectionSequence: blotterRevision.value,
-        commerceExtensionMerchantRevision: revision,
-      };
-      sources = [this.#blotter, this.#commerce];
-    }
+    const watermark = metadata.value.watermark;
     const request = buildCommerceGraphQueryPlanRequest({
       query,
       organisationId: this.#organisationId,
@@ -307,129 +201,35 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
       depth += 1
     ) {
       const remaining = limit - entities.size;
-      const responses = await Promise.all(
-        sources.map(async (source) => {
-          if (source.readRelationshipStep === undefined) {
-            return {
-              source: source.source,
-              result: {
-                ok: false as const,
-                error: {
-                  code: "source_invalid" as const,
-                  source: source.source,
-                  message: "Relationship step source is unavailable",
-                },
-              },
-            };
-          }
-          const sourceFrontier =
-            source.source === "blotter"
-              ? frontier.filter(
-                  (reference): reference is SystemCommerceEntityRef =>
-                    reference.origin === "system",
-                )
-              : frontier;
-          if (sourceFrontier.length === 0) {
-            return {
-              source: source.source,
-              result: {
-                ok: true as const,
-                value: merchantRevisionResult(null),
-              },
-            };
-          }
-          return {
-            source: source.source,
-            result: await source.readRelationshipStep(
-              {
-                planRequest: request.value,
-                plan,
-                frontier: sourceFrontier,
-                remaining,
-              },
-              options,
-            ),
-          };
-        }),
+      if (this.#commerce.readRelationshipStep === undefined) {
+        return {
+          ok: false,
+          error: {
+            code: "source_invalid",
+            source: "commerce",
+            message: "Relationship step source is unavailable",
+          },
+        };
+      }
+      const step = await this.#commerce.readRelationshipStep(
+        { planRequest: request.value, plan, frontier, remaining },
+        options,
       );
-      const stepEntities = new Map<
-        string,
-        { entity: CommerceEntity; source: CommerceGraphSource["source"] }
-      >();
-      const stepRelationships = new Map<
-        string,
-        {
-          relationship: CommerceRelationship;
-          source: CommerceGraphSource["source"];
-        }
-      >();
-      for (const response of responses.sort(compareSourceResponses)) {
-        if (!response.result.ok)
-          return relationshipStepReaderFailure(query, response.result.error);
-        for (const entity of response.result.value.entities) {
-          const key = entityKey(entity.reference);
-          const existing = stepEntities.get(key);
-          stepEntities.set(
-            key,
-            existing === undefined
-              ? { entity, source: response.source }
-              : {
-                  entity: mergeEntity(existing.entity, entity, response.source),
-                  source: response.source,
-                },
-          );
-        }
-        for (const relationship of response.result.value.relationships) {
-          const key = relationshipKey(relationship);
-          const existing = stepRelationships.get(key);
-          stepRelationships.set(
-            key,
-            existing === undefined
-              ? { relationship, source: response.source }
-              : {
-                  relationship: preferRelationship(
-                    existing.relationship,
-                    relationship,
-                    response.source,
-                  ),
-                  source: response.source,
-                },
-          );
-        }
+      if (!step.ok) return relationshipStepReaderFailure(query, step.error);
+      const stepEntities = new Map<string, CommerceEntity>();
+      for (const entity of step.value.entities) {
+        const key = entityKey(entity.reference);
+        const existing = stepEntities.get(key);
+        stepEntities.set(
+          key,
+          existing === undefined ? entity : mergeEntity(existing, entity),
+        );
       }
-      const missingSystemReferences = new Map<string, CommerceEntityRef>();
-      for (const { relationship } of stepRelationships.values()) {
-        for (const reference of [relationship.source, relationship.target]) {
-          const key = entityKey(reference);
-          if (
-            reference.origin === "system" &&
-            !entities.has(key) &&
-            !stepEntities.has(key)
-          )
-            missingSystemReferences.set(key, reference);
-        }
-      }
-      if (missingSystemReferences.size > 0 && this.#blotter !== null) {
-        const blotter = this.#blotter;
-        if (blotter?.hydrateSystemEntities === undefined) {
-          return {
-            ok: false,
-            error: {
-              code: "source_invalid",
-              source: "blotter",
-              message: "Blotter exact system hydration is unavailable",
-            },
-          };
-        }
-        const hydrated = await blotter.hydrateSystemEntities([
-          ...missingSystemReferences.values(),
-        ]);
-        if (!hydrated.ok) return hydrated;
-        for (const entity of hydrated.value.entities)
-          stepEntities.set(entityKey(entity.reference), {
-            entity,
-            source: "blotter",
-          });
+      const stepRelationships = new Map<string, CommerceRelationship>();
+      for (const relationship of step.value.relationships) {
+        const key = relationshipKey(relationship);
+        if (!stepRelationships.has(key))
+          stepRelationships.set(key, relationship);
       }
       const orderedStepEntities = [
         ...frontier.flatMap((reference) => {
@@ -444,19 +244,18 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
           )
           .sort(compareKeyedEntries),
       ];
-      for (const [key, entry] of orderedStepEntities) {
+      for (const [key, entity] of orderedStepEntities) {
         if (entities.has(key)) continue;
         if (maxDepth === 0 && !seeds.some((seed) => entityKey(seed) === key))
           continue;
         if (entities.size >= limit) break;
-        entities.set(key, entry.entity);
+        entities.set(key, entity);
       }
       const nextFrontier: CommerceEntityRef[] = [];
-      for (const [key, entry] of [...stepRelationships.entries()].sort(
+      for (const [key, relationship] of [...stepRelationships.entries()].sort(
         compareKeyedEntries,
       )) {
         if (maxDepth === 0) continue;
-        const relationship = entry.relationship;
         const sourceKey = entityKey(relationship.source);
         const targetKey = entityKey(relationship.target);
         const next = frontier.some(
@@ -554,107 +353,10 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
     return metadata;
   }
 
-  async #hydrateCommerceOwnedSystemReferences(
-    result: CommerceGraphQueryResult,
-  ): Promise<Result<CommerceGraphQueryResult, CommerceGraphReaderError>> {
-    if (this.#blotter === null) return { ok: true, value: result };
-    const references = [
-      ...result.entities.map((entity) => entity.reference),
-      ...result.listEntries.map((entry) => entry.entityRef),
-    ]
-      .filter(
-        (reference): reference is SystemCommerceEntityRef =>
-          reference.origin === "system",
-      )
-      .filter(
-        (reference, index, all) =>
-          all.findIndex(
-            (candidate) => entityKey(candidate) === entityKey(reference),
-          ) === index,
-      );
-    if (references.length === 0) return { ok: true, value: result };
-    const blotter = this.#blotter;
-    if (blotter?.hydrateSystemEntities === undefined) {
-      return {
-        ok: false,
-        error: {
-          code: "source_invalid",
-          source: "blotter",
-          message: "Blotter exact system hydration is unavailable",
-        },
-      };
-    }
-    const hydrated = await blotter.hydrateSystemEntities(references);
-    if (!hydrated.ok) return hydrated;
-    const byReference = new Map(
-      hydrated.value.entities.map((entity) => [
-        entityKey(entity.reference),
-        entity,
-      ]),
-    );
-    if (
-      references.some((reference) => !byReference.has(entityKey(reference)))
-    ) {
-      return {
-        ok: false,
-        error: {
-          code: "source_invalid",
-          source: "blotter",
-          message:
-            "Blotter exact system hydration omitted a requested reference",
-        },
-      };
-    }
-    const entities = result.entities.map((entity) => {
-      if (entity.reference.origin !== "system") return entity;
-      const hydratedEntity = byReference.get(entityKey(entity.reference));
-      if (hydratedEntity === undefined)
-        throw new Error("Blotter exact system hydration invariant failed");
-      return hydratedEntity;
-    });
-    for (const entry of result.listEntries) {
-      if (
-        entry.entityRef.origin !== "system" ||
-        entities.some(
-          (entity) =>
-            entityKey(entity.reference) === entityKey(entry.entityRef),
-        )
-      )
-        continue;
-      const hydratedEntity = byReference.get(entityKey(entry.entityRef));
-      if (hydratedEntity !== undefined) entities.push(hydratedEntity);
-    }
-    const systemEntities = entities.filter(
-      (
-        entity,
-      ): entity is Extract<
-        CommerceEntity,
-        { reference: { origin: "system" } }
-      > => entity.reference.origin === "system",
-    );
-    return {
-      ok: true,
-      value: {
-        ...result,
-        entities,
-        provenance: systemEntities.map((entity) => entity.provenance),
-        freshness: systemEntities.map((entity) => entity.freshness),
-      },
-    };
-  }
-
   async #readCommerceOwnedQuery(
     query: CommerceGraphQuery,
     metadata: CommerceGraphCapabilityMetadata,
-  ): Promise<
-    Result<CommerceGraphQueryResult | null, CommerceGraphReaderError>
-  > {
-    if (
-      this.#blotter !== null &&
-      usesBlotterPageOwner(query, metadata.capabilities)
-    ) {
-      return { ok: true, value: null };
-    }
+  ): Promise<Result<CommerceGraphQueryResult, CommerceGraphReaderError>> {
     const revision = metadata.merchantRevision;
     const watermark: CommerceReadWatermark = metadata.watermark;
     const request = buildCommerceGraphQueryPlanRequest({
@@ -668,7 +370,7 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
     if (!request.ok) {
       return request.error.code === "commerce_query_surface_unsupported"
         ? { ok: false, error: { code: "commerce_query_surface_unsupported" } }
-        : sourceWasmFailure(request.error.code, "commerce");
+        : sourceWasmFailure(request.error.code);
     }
     const response = await this.#commerce.queryPlanned(request.value);
     if (!response.ok) return response;
@@ -718,170 +420,16 @@ export class CommerceGraphReader implements CommerceGraphQueryReader {
     }
     return { ok: true, value: planned.result };
   }
-
-  async #readShopifySystemQuery(
-    query: CommerceGraphQuery,
-    options: CommerceGraphSourceQueryOptions,
-    metadata: CommerceGraphCapabilityMetadata,
-  ): Promise<Result<ShopifyPlannedRead | null, CommerceGraphReaderError>> {
-    if (
-      this.#blotter === null ||
-      !usesBlotterPageOwner(query, metadata.capabilities)
-    ) {
-      return { ok: true, value: null };
-    }
-    const revisions = await Promise.all([this.#blotter.readSnapshotRevision()]);
-    const blotterRevision = revisions[0];
-    if (!blotterRevision.ok) return blotterRevision;
-    const commerceRevision = metadata.merchantRevision;
-    const watermark: CommerceReadWatermark = {
-      kind: "provider_backed",
-      blotterAcceptedProjectionSequence: blotterRevision.value,
-      commerceExtensionMerchantRevision: commerceRevision,
-    };
-    const planRequest = buildCommerceGraphQueryPlanRequest({
-      query,
-      organisationId: this.#organisationId,
-      merchantId: this.#merchantId,
-      watermark,
-      capabilities: publicCommerceCapabilities(metadata.capabilities),
-      projection: metadata.projection,
-    });
-    if (!planRequest.ok) {
-      return planRequest.error.code === "commerce_query_surface_unsupported"
-        ? { ok: false, error: { code: "commerce_query_surface_unsupported" } }
-        : sourceWasmFailure(planRequest.error.code);
-    }
-    const planned = planCommerceGraphQuery(planRequest.value);
-    if (!planned.ok) return sourceWasmFailure(planned.error.code);
-    const plan = planned.value;
-    if (plan.kind === "cursor_mismatch") {
-      return {
-        ok: false,
-        error: { code: "commerce_cursor_mismatch", reason: plan.reason },
-      };
-    }
-    if (plan.kind === "cursor_stale") {
-      return staleReaderError(query, plan.expected, plan.received);
-    }
-    if (plan.kind === "unsupported_query") {
-      return {
-        ok: false,
-        error: {
-          code: "commerce_query_unsupported",
-          capability: plan.capability,
-        },
-      };
-    }
-    if (plan.kind === "invalid")
-      return { ok: false, error: { code: "invalid_query" } };
-    if (plan.plan.watermark.kind !== "provider_backed") {
-      return {
-        ok: false,
-        error: {
-          code: "source_invalid",
-          source: "blotter",
-          message: "Lexicon selected an invalid provider page owner",
-        },
-      };
-    }
-    const planWatermark = plan.plan.watermark;
-    const response = await this.#blotter.queryPlan(
-      { planRequest: planRequest.value, plan: plan.plan },
-      options,
-    );
-    if (!response.ok) {
-      if (response.error.code === "query_unsupported") {
-        return {
-          ok: false,
-          error: {
-            code: "commerce_query_unsupported",
-            capability: response.error.capability,
-          },
-        };
-      }
-      if (response.error.code === "query_stale") {
-        return staleReaderError(
-          query,
-          response.error.expected,
-          response.error.received,
-        );
-      }
-      return { ok: false, error: response.error };
-    }
-    const references = response.value.entities.map(
-      (entity) => entity.reference,
-    );
-    if (this.#commerce.hydrateEntityExtensions === undefined) {
-      return {
-        ok: false,
-        error: {
-          code: "source_invalid",
-          source: "commerce",
-          message: "Commerce extension sidecar hydration is unavailable",
-        },
-      };
-    }
-    const hydrated = await this.#commerce.hydrateEntityExtensions(
-      references,
-      options,
-    );
-    if (!hydrated.ok) return hydrated;
-    if (
-      hydrated.value.merchantRevision !==
-      planWatermark.commerceExtensionMerchantRevision
-    ) {
-      return staleReaderError(query, planWatermark, {
-        kind: "provider_backed",
-        blotterAcceptedProjectionSequence:
-          planWatermark.blotterAcceptedProjectionSequence,
-        commerceExtensionMerchantRevision: hydrated.value.merchantRevision,
-      });
-    }
-    return {
-      ok: true,
-      value: {
-        pageOwner: pageOwnerFromWatermark(planWatermark),
-        results: [
-          {
-            source: "commerce",
-            value: merchantRevisionResult(hydrated.value.merchantRevision),
-          },
-          {
-            source: "blotter",
-            value: attachExtensionSidecars(
-              response.value,
-              hydrated.value.sidecars,
-            ),
-          },
-        ],
-      },
-    };
-  }
-}
-
-function pageOwnerFromWatermark(
-  watermark: CommerceReadWatermark,
-): CommerceGraphSource["source"] {
-  switch (watermark.kind) {
-    case "commerce_native":
-      return "commerce";
-    case "provider_backed":
-      return "blotter";
-    default:
-      return assertNever(watermark);
-  }
 }
 
 function sourceWasmFailure(
   code: CommerceWasmError["code"],
-  source: CommerceGraphSource["source"] = "blotter",
 ): Result<never, CommerceGraphReaderError> {
   return {
     ok: false,
     error: {
       code: "source_invalid",
-      source,
+      source: "commerce",
       message: `Lexicon planner failure: ${code}`,
     },
   };
@@ -943,51 +491,6 @@ function relationshipStepReaderFailure(
   }
 }
 
-function usesBlotterPageOwner(
-  query: CommerceGraphQuery,
-  capabilities: CommerceQueryCapabilityProfile,
-): boolean {
-  switch (query.kind) {
-    case "entity_by_ref":
-      return query.reference.origin === "system";
-    case "entity_type_page":
-      return query.entityTypeId.origin === "system";
-    case "search":
-      return (
-        query.entityTypeId === null || query.entityTypeId.origin === "system"
-      );
-    case "aggregation":
-      return (
-        query.source.kind === "entity_type" &&
-        query.source.entityTypeId.origin === "system"
-      );
-    case "commerce_context":
-      return query.selection.kind === "entity_seeds"
-        ? query.selection.seeds.some((seed) => seed.origin === "system")
-        : usesBlotterPageOwner(
-            query.selection.selector.query,
-            selectorCapabilities(capabilities),
-          );
-    case "saved_commerce_view":
-      return capabilities.kind === "saved_commerce_view"
-        ? capabilities.source.kind === "system_mapped"
-        : capabilities.kind === "system_mapped";
-    case "commerce_list_page":
-      return false;
-    case "relationship_traversal":
-      return false;
-    default:
-      return assertNever(query);
-  }
-}
-
-function selectorCapabilities(
-  capabilities: CommerceQueryCapabilityProfile,
-): CommerceQueryCapabilityProfile {
-  if (capabilities.kind === "saved_commerce_view") return capabilities.source;
-  return capabilities;
-}
-
 function publicCommerceCapabilities(
   capabilities: CommerceQueryCapabilityProfile,
 ): CommerceQueryCapabilityProfile {
@@ -1037,174 +540,6 @@ function blotterSystemCapabilities(
   };
 }
 
-function queryNeedsBlotter(query: CommerceGraphQuery): boolean {
-  switch (query.kind) {
-    case "entity_by_ref":
-      return query.reference.origin === "system";
-    case "entity_type_page":
-      return query.entityTypeId.origin === "system";
-    case "search":
-      return (
-        query.entityTypeId === null || query.entityTypeId.origin === "system"
-      );
-    case "relationship_traversal":
-      return query.seeds.some((seed) => seed.origin === "system");
-    case "aggregation":
-      return (
-        query.source.kind === "entity_type" &&
-        query.source.entityTypeId.origin === "system"
-      );
-    case "commerce_context":
-      return query.selection.kind === "entity_seeds"
-        ? query.selection.seeds.some((seed) => seed.origin === "system")
-        : selectorNeedsBlotter(query.selection.selector.query);
-    case "commerce_list_page":
-    case "saved_commerce_view":
-      return false;
-  }
-}
-
-function selectorNeedsBlotter(query: CommerceGraphQuery): boolean {
-  return queryNeedsBlotter(query);
-}
-
-type SourceResult = Readonly<{
-  source: CommerceGraphSource["source"];
-  value: CommerceGraphSourceValue;
-}>;
-
-type ShopifyPlannedRead = Readonly<{
-  pageOwner: CommerceGraphSource["source"];
-  results: readonly SourceResult[];
-}>;
-
-function mergeSourceResults(
-  results: readonly SourceResult[],
-  pageOwner: CommerceGraphSource["source"],
-): Result<CommerceGraphQueryResult, CommerceGraphReaderError> {
-  const commerceEngine = results.find((result) => result.source === "commerce");
-  if (commerceEngine === undefined) {
-    return {
-      ok: false,
-      error: {
-        code: "source_invalid",
-        source: "commerce",
-        message: "Commerce is the merchant revision owner",
-      },
-    };
-  }
-  if (commerceEngine.value.merchantRevision === null) {
-    return {
-      ok: false,
-      error: {
-        code: "source_invalid",
-        source: "commerce",
-        message: "Commerce did not provide the merchant revision",
-      },
-    };
-  }
-  const ownerResult = results.find((result) => result.source === pageOwner);
-  if (ownerResult === undefined) {
-    return {
-      ok: false,
-      error: {
-        code: "source_invalid",
-        source: pageOwner,
-        message: "The selected page owner did not return a result",
-      },
-    };
-  }
-  const owner = ownerResult.value;
-  const entities = new Map<string, CommerceEntity>();
-  const relationships = new Map<
-    string,
-    SourceResult["value"]["relationships"][number]
-  >();
-  const provenance = new Map<string, SourceProvenance>();
-  const freshness = new Map<
-    string,
-    CommerceGraphQueryResult["freshness"][number]
-  >();
-  for (const result of results) {
-    for (const entity of result.value.entities) {
-      const key = entityKey(entity.reference);
-      const existing = entities.get(key);
-      entities.set(
-        key,
-        existing === undefined
-          ? entity
-          : mergeEntity(existing, entity, result.source),
-      );
-    }
-    for (const relationship of result.value.relationships) {
-      const key = relationshipKey(relationship);
-      const existing = relationships.get(key);
-      relationships.set(
-        key,
-        existing === undefined
-          ? relationship
-          : preferRelationship(existing, relationship, result.source),
-      );
-    }
-    for (const item of result.value.provenance)
-      provenance.set(provenanceKey(item), item);
-    for (const item of result.value.freshness)
-      freshness.set(freshnessKey(item), item);
-  }
-  return {
-    ok: true,
-    value: {
-      merchantRevision: commerceEngine.value.merchantRevision,
-      entities: [...entities.values()],
-      relationships: [...relationships.values()],
-      listEntries: owner.listEntries,
-      aggregations: owner.aggregations,
-      nextCursor: owner.nextCursor,
-      provenance: [...provenance.values()],
-      freshness: [...freshness.values()],
-    },
-  };
-}
-
-function merchantRevisionResult(
-  merchantRevision: CommerceGraphSourceValue["merchantRevision"],
-): CommerceGraphSourceValue {
-  return {
-    merchantRevision,
-    entities: [],
-    relationships: [],
-    listEntries: [],
-    aggregations: [],
-    nextCursor: null,
-    provenance: [],
-    freshness: [],
-  };
-}
-
-function attachExtensionSidecars(
-  result: CommerceGraphSourceValue,
-  sidecars: readonly CommerceGraphEntityExtensionSidecar[],
-): CommerceGraphSourceValue {
-  const byReference = new Map(
-    sidecars.map((sidecar) => [entityKey(sidecar.entityRef), sidecar]),
-  );
-  return {
-    ...result,
-    entities: result.entities.map((entity) => {
-      const sidecar =
-        entity.reference.origin === "system"
-          ? byReference.get(entityKey(entity.reference))
-          : undefined;
-      return sidecar === undefined
-        ? entity
-        : {
-            ...entity,
-            attributes: mergeAttributes(entity.attributes, sidecar.attributes),
-          };
-    }),
-  };
-}
-
 function mergeAttributes(
   systemAttributes: readonly CommerceEntity["attributes"][number][],
   extensionAttributes: readonly CommerceEntity["attributes"][number][],
@@ -1233,26 +568,11 @@ function attributeKey(attribute: CommerceEntity["attributes"][number]): string {
 function mergeEntity(
   left: CommerceEntity,
   right: CommerceEntity,
-  incomingSource: CommerceGraphSource["source"],
 ): CommerceEntity {
-  const preferIncoming =
-    incomingSource === "blotter" && right.reference.origin === "system";
-  const preferred = preferIncoming ? right : left;
-  const secondary = preferIncoming ? left : right;
   return {
-    ...preferred,
-    attributes: mergeAttributes(preferred.attributes, secondary.attributes),
+    ...left,
+    attributes: mergeAttributes(left.attributes, right.attributes),
   };
-}
-
-function preferRelationship(
-  left: CommerceRelationship,
-  right: CommerceRelationship,
-  incomingSource: CommerceGraphSource["source"],
-): CommerceRelationship {
-  return incomingSource === "blotter" && right.origin === "system"
-    ? right
-    : left;
 }
 
 function entityKey(reference: CommerceEntityRef): string {
@@ -1261,32 +581,6 @@ function entityKey(reference: CommerceEntityRef): string {
 
 function relationshipKey(relationship: CommerceRelationship): string {
   return `${relationship.origin}:${relationship.relationshipId}`;
-}
-
-function provenanceKey(provenance: SourceProvenance): string {
-  return `${provenance.source}:${provenance.resourceType}:${provenance.resourceId}:${provenance.revision}`;
-}
-
-function freshnessKey(
-  freshness: CommerceGraphQueryResult["freshness"][number],
-): string {
-  switch (freshness.state) {
-    case "current":
-      return `current:${freshness.observedAt}`;
-    case "stale":
-      return `stale:${freshness.observedAt}:${freshness.staleSince}`;
-    case "unavailable":
-      return `unavailable:${freshness.reason}`;
-    default:
-      return assertNever(freshness);
-  }
-}
-
-function compareSourceResponses(
-  left: Readonly<{ source: string }>,
-  right: Readonly<{ source: string }>,
-): number {
-  return compareSqliteText(left.source, right.source);
 }
 
 function compareKeyedEntries<T>(

@@ -179,8 +179,6 @@ function commerceSystemName(system: CommerceSystemKind): string {
   switch (system) {
     case "builtin_commerce":
       return "Kiji Checkout";
-    case "shopify":
-      return "Shopify";
     default:
       return assertNever(system, "Unexpected portal state");
   }
@@ -621,27 +619,9 @@ function renderCommerceReceiptLine(
   if (receipt === null) return null;
   const provider = commerceSourceLabel(receipt.provider);
   const at = formatCommerceTimestamp(receipt.observedAt);
-  switch (receipt.status) {
-    case "accepted":
-    case "settled":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.confirmed(provider, at)}
-        </p>
-      );
-    case "failed":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.refused(provider, at)}
-        </p>
-      );
-    case "indeterminate":
-      return (
-        <p className="action-receipt">
-          {messages.status.receipt.sent(provider, at)}
-        </p>
-      );
-    default:
-      return assertNever(receipt, "Unexpected portal state");
-  }
+  return (
+    <p className="action-receipt">
+      {messages.status.receipt.confirmed(provider, at)}
+    </p>
+  );
 }

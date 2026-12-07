@@ -23,36 +23,19 @@ import type {
   SystemCommerceEntityRef,
 } from "@kiji-kinetics/commerce-contracts";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
-import type {
-  CommerceSystem,
-  CommerceSystemError,
-} from "@kiji-kinetics/connections/data/organisation-commerce-system";
+import type { CommerceSystemError } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type {
-  IntegrationAccountId,
-  OrganisationId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { OrganisationStateError } from "@kiji-kinetics/tenancy/actors/organisation/types";
-import type {
-  CommerceProjectionError,
-  CommerceProjectionRecord,
-  CommerceQueryPlanReadError,
-  CommerceRelationshipRelationRow,
-  ReadCommerceQueryPlanInput,
-  ReadCommerceQueryPlanValue,
-  ReadCommerceRelationshipStepInput,
-  ReadExactCommerceProjectionReferenceInput,
-} from "./commerce-projection";
 import type {
   CommerceContextAssemblyError,
   CommerceGraphReaderError,
   CommerceGraphSourceError,
 } from "./read-errors";
 
-export type CommerceGraphSourceValue = Omit<
+type CommerceGraphSourceValue = Omit<
   CommerceGraphQueryResult,
   "merchantRevision"
 > &
@@ -69,11 +52,6 @@ export type CommerceGraphCapabilityMetadata = Readonly<{
   capabilities: CommerceQueryCapabilityProfile;
   projection: CommerceQueryProjection;
 }>;
-
-export type CommerceGraphSourceResult = Result<
-  CommerceGraphSourceValue,
-  CommerceGraphSourceError
->;
 
 export type CommerceGraphRelationshipStepInput = Readonly<{
   planRequest: CommerceGraphQueryPlanRequest;
@@ -125,7 +103,7 @@ export type CommerceGraphEntityExtensionSidecar = Readonly<{
 }>;
 
 export type CommerceGraphSource = Readonly<{
-  readonly source: "commerce" | "blotter";
+  readonly source: "commerce";
   readonly readRelationshipStep?: (
     input: CommerceGraphRelationshipStepInput,
     options?: CommerceGraphSourceQueryOptions,
@@ -197,60 +175,6 @@ export interface CommerceGraphQueryReader {
   ): Promise<Result<CommerceGraphQueryResult, CommerceGraphReaderError>>;
 }
 
-type OrganisationPlacementConflict = Readonly<{
-  readonly code: "organisation_placement_conflict";
-}>;
-
-/**
- * The reads of the Organisation actor that the blotter source of a
- * provider-backed system uses (`OrganisationCommerce`).
- */
-export interface CommerceGraphOrganisationReader {
-  readCommerceQueryPlan(
-    input: ReadCommerceQueryPlanInput,
-  ): Promise<
-    Result<
-      ReadCommerceQueryPlanValue,
-      | OrganisationStateError
-      | OrganisationPlacementConflict
-      | CommerceQueryPlanReadError
-    >
-  >;
-  readAcceptedCommerceProjectionSequence(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      integrationAccountId: IntegrationAccountId;
-    }>,
-  ): Promise<
-    Result<
-      number,
-      | OrganisationStateError
-      | OrganisationPlacementConflict
-      | CommerceProjectionError
-    >
-  >;
-  readCommerceRelationshipStep(
-    input: ReadCommerceRelationshipStepInput,
-  ): Promise<
-    Result<
-      readonly CommerceRelationshipRelationRow[],
-      | OrganisationStateError
-      | OrganisationPlacementConflict
-      | CommerceQueryPlanReadError
-    >
-  >;
-  readExactCommerceProjectionReference(
-    input: ReadExactCommerceProjectionReferenceInput,
-  ): Promise<
-    Result<
-      CommerceProjectionRecord | null,
-      | OrganisationStateError
-      | OrganisationPlacementConflict
-      | CommerceProjectionError
-    >
-  >;
-}
-
 /** The graph reader of a control request, with its merchant. */
 export type ControlCommerceGraph = Readonly<{
   reader: CommerceGraphQueryReader;
@@ -299,14 +223,11 @@ export type ReadNamedCommerceQuery = (
 /** The graph reader of the selected commerce system. */
 type CreateCommerceGraphReader = (
   input: Readonly<{
-    commerceSystem: CommerceSystem;
     organisationId: OrganisationId;
     merchantId: string;
     commerce: CommerceEngineGraphSource;
-    /** The Organisation actor; read only for a provider-backed system. */
-    organisation: () => Promise<CommerceGraphOrganisationReader>;
   }>,
-) => Promise<CommerceGraphQueryReader>;
+) => CommerceGraphQueryReader;
 
 /** The read authority of one graph query that a person's request asks. */
 type CommerceGraphControlAuthority = (

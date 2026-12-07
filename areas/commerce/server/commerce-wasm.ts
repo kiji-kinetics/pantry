@@ -2,12 +2,10 @@ import type {
   SupplierPayoutExecutionPlan,
   SupplierPayoutState,
   SupplierPayable,
-  CanonicalCommerceDelivery,
   CommerceCursor,
   CommerceCursorPayload,
   CommerceEntityPlaneCommand,
   CommerceGraphQuery,
-  CommerceQueryPlan,
   CommerceQueryPlanOutcome,
 } from "@kiji-kinetics/commerce-contracts";
 import { parseCommerceCursorValue } from "@kiji-kinetics/commerce-client";
@@ -19,7 +17,6 @@ import { validateCommerceEntityPlaneCommandAuthority } from "@kiji-kinetics/comm
 import { parseCommerceEntityPlaneCommand } from "@kiji-kinetics/commerce-contracts/entity-plane-commands";
 import { parseCommerceGraphQuery } from "@kiji-kinetics/commerce-contracts/graph-query";
 import { encodeCommerceCursor as encodeCommerceCursorTypescript } from "@kiji-kinetics/commerce-contracts/query-encoders";
-import { parseCommerceQueryPlan } from "@kiji-kinetics/commerce-contracts/query-plan";
 import { planCommerceGraphQuery as planCommerceGraphQueryTypescript } from "@kiji-kinetics/commerce-contracts/query-planner";
 import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import type { CommerceBoundaryResponse } from "@kiji-kinetics/commerce-contracts/commerce-boundary";
@@ -29,7 +26,6 @@ import {
   validateSupplierPayoutObservation as validateSupplierPayoutObservationTypescript,
   validateSupplierPayoutPlan as validateSupplierPayoutPlanTypescript,
 } from "@kiji-kinetics/commerce-contracts/supplier-payouts";
-import { parseCanonicalCommerceDelivery } from "./actors/commerce-projection";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
@@ -55,13 +51,6 @@ export function assertCommerceEntityPlaneCommandWithLexicon(
   );
 }
 
-/** Proves a compiled query plan at the Platform boundary. */
-export function assertCommerceQueryPlanWithLexicon(
-  value: unknown,
-): asserts value is CommerceQueryPlan {
-  decideLexiconValue(parseCommerceQueryPlan, value, "CommerceQueryPlan");
-}
-
 /** Proves the command/authority binding before an Commerce RPC. */
 export function assertCommerceEntityPlaneCommandAuthorityWithLexicon(
   value: unknown,
@@ -71,34 +60,6 @@ export function assertCommerceEntityPlaneCommandAuthorityWithLexicon(
     value,
     "CommerceEntityPlaneCommandAuthority",
   );
-}
-
-/**
- * Runs a normalizer of a provider payload and checks the canonical delivery
- * that it returns. A provider module gives its normalizer
- * (`shopify/delivery-normalizers.ts`).
- */
-export function normalizeCommerceDelivery(
-  input: unknown,
-  typescript: (input: unknown) => CommerceBoundaryResponse,
-): Result<CanonicalCommerceDelivery, CommerceWasmError> {
-  const bytes = encodeJson(input);
-
-  if (!bytes.ok) {
-    return bytes;
-  }
-
-  const normalized = decideCommerceResponse(typescript, bytes.value);
-
-  if (!normalized.ok) {
-    return normalized;
-  }
-
-  const delivery = parseCanonicalCommerceDelivery(normalized.value);
-
-  return delivery.ok
-    ? delivery
-    : { ok: false, error: { code: "commerce_wasm_response_invalid" } };
 }
 
 /** Compiles the shared graph-query grammar. */

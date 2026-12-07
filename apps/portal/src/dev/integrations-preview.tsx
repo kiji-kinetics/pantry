@@ -135,8 +135,6 @@ const ACTIONS: IntegrationsPageActions = {
   syncCommerceSystemQuietly: settle,
   setupBuiltInCommerce: settle,
   publishExportCoordination: settle,
-  selectShopifyCommerce: settle,
-  connectShopify: settle,
   connectAirtable: settle,
   connectDropbox: settle,
   connectGmail: settle,

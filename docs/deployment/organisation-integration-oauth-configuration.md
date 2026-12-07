@@ -9,7 +9,7 @@ and webhook setup required before an organisation can complete authorization wit
 operator assistance.
 
 The active external authorization providers are Airtable, Dropbox, Gmail,
-Google Drive, Notion, Shopify, Slack, Stripe, and WhatsApp. AI inference and
+Google Drive, Notion, Slack, Stripe, and WhatsApp. AI inference and
 Kiji Checkout also appear in the Portal, but they use Pantry-owned provisioning
 flows and have no external provider OAuth application.
 
@@ -41,7 +41,6 @@ https://example.com/v1/control/providers/dropbox/callback
 https://example.com/v1/control/providers/gmail/callback
 https://example.com/v1/control/providers/google_drive/callback
 https://example.com/v1/control/providers/notion/callback
-https://example.com/v1/control/providers/shopify/callback
 https://example.com/v1/control/providers/slack/callback
 https://example.com/v1/control/providers/stripe/callback
 https://example.com/v1/control/providers/whatsapp/callback
@@ -55,14 +54,13 @@ https://example.com/slack/install
 
 Webhook endpoints use `PANTRY_PROVIDER_INGRESS_ORIGIN`:
 
-| Provider | Endpoint                        | Registration owner                     |
-| -------- | ------------------------------- | -------------------------------------- |
-| Dropbox  | `/hook/dropbox`                 | Dropbox app dashboard                  |
-| Gmail    | `/hook/email/google`            | Google Cloud Pub/Sub push subscription |
-| Shopify  | `/hook/shopify/:organisationId` | Pantry, after organisation OAuth       |
-| Slack    | `/slack/events`                 | Slack app dashboard                    |
-| Stripe   | `/hook/stripe/connect`          | Stripe Connect platform                |
-| WhatsApp | `/hook/whatsapp`                | Meta app dashboard                     |
+| Provider | Endpoint               | Registration owner                     |
+| -------- | ---------------------- | -------------------------------------- |
+| Dropbox  | `/hook/dropbox`        | Dropbox app dashboard                  |
+| Gmail    | `/hook/email/google`   | Google Cloud Pub/Sub push subscription |
+| Slack    | `/slack/events`        | Slack app dashboard                    |
+| Stripe   | `/hook/stripe/connect` | Stripe Connect platform                |
+| WhatsApp | `/hook/whatsapp`       | Meta app dashboard                     |
 
 Provider client IDs can be ordinary Worker variables. Client secrets, signing
 secrets, webhook secrets, system-user tokens, and state secrets must be Worker
@@ -78,7 +76,6 @@ runtime contract.
 | Gmail        | Google OAuth with PKCE and offline access              | External app published, restricted scopes verified, and CASA/security assessment completed when required |
 | Google Drive | Google OAuth with PKCE and offline access              | External app published; production branding and scope verification completed when required               |
 | Notion       | Public OAuth connection                                | Installation scope set to any workspace                                                                  |
-| Shopify      | Standalone authorization-code grant                    | Public distribution/App Store review and protected customer data approval                                |
 | Slack        | OAuth v2                                               | Public Distribution activated; Marketplace listing remains optional                                      |
 | Stripe       | Connect OAuth for Standard accounts                    | Connect platform configured in the matching sandbox or live mode                                         |
 | WhatsApp     | Meta Embedded Signup with shared application authority | App Review/Advanced Access and production Tech Provider/business setup                                   |
@@ -260,46 +257,6 @@ connection.
 References: [Notion public connections](https://developers.notion.com/guides/get-started/public-connections)
 and [Notion OAuth authorization](https://developers.notion.com/guides/get-started/authorization).
 
-## Shopify
-
-Create a standalone/API-only Shopify app that uses the authorization-code
-grant. Select **Public distribution** if unrelated merchants must install it;
-Shopify fixes the distribution method after selection.
-
-Pantry bindings:
-
-| Binding                 | Kind   |
-| ----------------------- | ------ |
-| `SHOPIFY_CLIENT_ID`     | secret |
-| `SHOPIFY_CLIENT_SECRET` | secret |
-
-App configuration:
-
-1. Set the app URL to `${PANTRY_PUBLIC_ORIGIN}/portal` and register the Shopify
-   callback URI.
-2. Enable the standalone authorization-code flow, named the legacy install
-   flow in the Shopify dashboard.
-3. Request `read_inventory`, `read_orders`, `read_products`,
-   `read_publications`, `write_inventory`, and `write_orders`.
-4. Configure Protected customer data for order access. The current projection
-   does not require optional customer name, email, phone, or address fields.
-5. Create and release a new app version after changing URLs, scopes, or install
-   settings.
-6. Complete Shopify's public-app review and App Store listing requirements.
-   Limited listing visibility is sufficient when discoverability is not
-   desired; Shopify review still applies.
-
-Pantry registers and reconciles organisation-specific webhook subscriptions after
-OAuth for `INVENTORY_LEVELS_UPDATE`, `ORDERS_CREATE`, `ORDERS_UPDATED`,
-`PRODUCTS_CREATE`, `PRODUCTS_DELETE`, and `PRODUCTS_UPDATE`. Do not duplicate
-these as version-managed app webhooks.
-
-References: [Shopify app distribution](https://shopify.dev/docs/apps/launch/distribution),
-[standalone app authentication](https://shopify.dev/docs/apps/build/authentication-authorization/authenticate-standalone-apps),
-and [protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data).
-See [Shopify integration](../integrations/shopify.md) for the connector-specific
-runbook.
-
 ## Slack
 
 Create a Slack app with a bot user and OAuth v2 installation.
@@ -472,7 +429,6 @@ read.
 | Gmail        | OAuth, Pub/Sub, operating path, and cleanup tests pass                                        | OAuth and Pub/Sub bindings installed                                               | Replace the Testing pilot with a verified production project and complete CASA                                  | Pilot only                      |
 | Google Drive | OAuth, Picker configuration boundary, file context, and cleanup tests pass                    | Client ID, Picker key, and Picker app ID absent; client secret absent remotely     | Create and publish the production Google project                                                                | Blocked                         |
 | Notion       | OAuth, callback, and cleanup tests pass                                                       | Client ID and secret installed                                                     | Confirm Public connection and any-workspace installation                                                        | Dashboard verification required |
-| Shopify      | OAuth, webhook registration, connector, and cleanup tests pass                                | Client ID and secret installed                                                     | Confirm public distribution, App Store review, and protected customer data approval                             | Provider approval required      |
 | Slack        | OAuth, events, external-workspace install, removal, and reconnect tests pass                  | All four Slack secrets installed; public manifest deployed; Seams reinstalled      | Complete one external-workspace acceptance                                                                      | Nearly ready                    |
 | Stripe       | Connect OAuth, shared webhook, connector, and cleanup tests pass                              | OAuth and webhook bindings installed                                               | Verify live Connect mode and connected-account webhook configuration                                            | Dashboard verification required |
 | WhatsApp     | Embedded Signup, organisation-token Vault storage, webhook, lifecycle, and cleanup tests pass | Application bindings installed; organisation tokens arrive through Embedded Signup | Complete incorporation, Business Verification, Tech Provider/funding decisions, App Review, and Advanced Access | Sandbox only                    |

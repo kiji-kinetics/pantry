@@ -273,18 +273,6 @@ export function parseCommerceSystemIdentity(
       revision: raw.revision,
     };
   }
-  if (
-    raw.kind === "shopify" &&
-    typeof raw.integrationAccountId === "string" &&
-    typeof raw.shopDomain === "string"
-  ) {
-    return {
-      kind: raw.kind,
-      integrationAccountId: raw.integrationAccountId,
-      shopDomain: raw.shopDomain,
-      revision: raw.revision,
-    };
-  }
   throw new Error("Commerce system response is invalid.");
 }
 

@@ -117,7 +117,7 @@ and the second graph source. Steps 1 to 5 remove the rest.
 
 - Shopify: 9,500 lines in `areas/integrations/shopify` and
   `integrations/shopify`, 1,000 lines of contracts and 2,500 lines of tests.
-  [REMOVE.md](../areas/integrations/shopify/REMOVE.md) lists each step.
+  `areas/integrations/shopify/REMOVE.md` (deleted in step 2) lists each step.
 - Custom connectors, Airtable, Notion, Dropbox and Discord: about 22,000
   source lines and 8,000 test lines, and the container class
   `CustomConnectorFetchContainer` (up to 10 instances).
@@ -163,7 +163,7 @@ Size: about 7,000 lines with tests.
 
 ### Step 2 — Shopify
 
-Follow [REMOVE.md](../areas/integrations/shopify/REMOVE.md), sections 1 to 8.
+Follow `areas/integrations/shopify/REMOVE.md` (deleted in step 2), sections 1 to 8.
 
 - Before the removal, read production (read only) for rows with the provider
   `shopify` in `integration_account` and `provider_connection`. If a

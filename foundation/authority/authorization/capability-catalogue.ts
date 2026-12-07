@@ -58,7 +58,6 @@ export const CAPABILITY_KEYS = {
   commerceSupplierDestinationPropose: "commerce.supplier_destination.propose",
   commerceSupplierDestinationActivate: "commerce.supplier_destination.activate",
   workspaceQuery: "workspace.query",
-  shopifyOrderCancel: "shopify.order.cancel",
   voiceTranscription: "voice.transcription",
   deviceRead: "device.read",
   devicePause: "device.pause",
@@ -100,19 +99,7 @@ type CapabilitySeed = Omit<
 >;
 
 const NONE: CapabilityProviderDependency = { kind: "none" };
-const COMMERCE_SYSTEMS: CapabilityProviderDependency = {
-  kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
-};
-const SHOPIFY: CapabilityProviderDependency = {
-  kind: "provider",
-  providers: ["shopify"],
-};
-/**
- * Commerce-owned commerce. Shopify has no equivalent command, so a
- * capability declaring this is unavailable on a Shopify-backed merchant
- * rather than silently mapping to something close.
- */
+/** The built-in commerce engine (Kiji Checkout). */
 const BUILTIN_COMMERCE: CapabilityProviderDependency = {
   kind: "commerce_system",
   systems: ["builtin_commerce"],
@@ -313,7 +300,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "read",
     target: "platform",
-    providerDependency: COMMERCE_SYSTEMS,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceEntityRead]: {
@@ -322,7 +309,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "read",
     target: "commerce_read",
-    providerDependency: COMMERCE_SYSTEMS,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceProductDescriptionDraftEdit]: {
@@ -681,7 +668,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "propose",
     target: "provider_resource",
-    providerDependency: COMMERCE_SYSTEMS,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.commerceCatalogPublish]: {
@@ -691,7 +678,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceCatalogUpdateDescription]: {
@@ -711,7 +698,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceFulfillmentAttachTracking]: {
@@ -720,7 +707,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "provider_resource",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceOfferAdjustPrice]: {
@@ -753,7 +740,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipCreate]: {
@@ -763,7 +750,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipDelete]: {
@@ -773,7 +760,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceRelationshipReplace]: {
@@ -792,7 +779,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceListEntryPatch]: {
@@ -801,7 +788,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: COMMERCE_SYSTEMS,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceListEntryRemove]: {
@@ -810,7 +797,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSavedViewPublish]: {
@@ -820,7 +807,7 @@ const CAPABILITY_SEEDS = {
     category: "commerce",
     risk: "external_effect",
     target: "commerce_command",
-    providerDependency: SHOPIFY,
+    providerDependency: BUILTIN_COMMERCE,
     policyModes: "enabled_disabled",
   },
   [CAPABILITY_KEYS.workspaceQuery]: {
@@ -917,16 +904,6 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "commerce_command",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "approval_required_disabled",
-  },
-  [CAPABILITY_KEYS.shopifyOrderCancel]: {
-    label: "Cancel a Shopify order",
-    description:
-      "Cancel an approved order in the exact connected Shopify shop.",
-    category: "commerce",
-    risk: "external_effect",
-    target: "provider_resource",
-    providerDependency: SHOPIFY,
     policyModes: "approval_required_disabled",
   },
   [CAPABILITY_KEYS.voiceTranscription]: {

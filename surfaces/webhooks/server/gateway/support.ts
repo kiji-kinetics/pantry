@@ -330,7 +330,7 @@ async function rejectCommerceQueueMessage(input: {
 
 function commerceDeliveryAuthority(delivery: CanonicalCommerceDelivery): Result<
   Readonly<{
-    provider: "shopify" | "commerce";
+    provider: "commerce";
     integrationAccountId: string;
   }>,
   Readonly<{

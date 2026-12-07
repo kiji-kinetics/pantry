@@ -87,7 +87,7 @@ const MESSAGES = defineMessages({
       owner_missing: "Assign an active workspace owner.",
       communication_connection_missing: "Connect Slack.",
       communication_destination_missing: "Choose a Slack channel.",
-      commerce_system_missing: "Choose Kiji Checkout or Shopify.",
+      commerce_system_missing: "Set up Kiji Checkout.",
       credential_unresolved: "Reconnect the affected service.",
       webhook_unhealthy:
         "Reconnect the affected service so updates can resume.",
@@ -152,7 +152,7 @@ const MESSAGES = defineMessages({
       owner_missing: "有効なワークスペースのオーナーを決めてください。",
       communication_connection_missing: "Slack を接続してください。",
       communication_destination_missing: "Slack チャンネルを選んでください。",
-      commerce_system_missing: "Kiji Checkout か Shopify を選んでください。",
+      commerce_system_missing: "Kiji Checkout を設定してください。",
       credential_unresolved: "問題のあるサービスを再接続してください。",
       webhook_unhealthy:
         "更新を再開するには、問題のあるサービスを再接続してください。",
@@ -703,12 +703,7 @@ export function setupLiveState(
         )
       : null,
     commerceChosen: commerceSystem !== null,
-    commerceLabel:
-      commerceSystem === null
-        ? null
-        : commerceSystem.kind === "shopify"
-          ? "Shopify"
-          : "Kiji Checkout",
+    commerceLabel: commerceSystem === null ? null : "Kiji Checkout",
     slackConnected: slack.length > 0,
     slackLabel: selectedSlack?.displayName ?? slack[0]?.displayName ?? null,
     channelChosen:

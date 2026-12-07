@@ -109,15 +109,11 @@ export type {
   CommerceCancellationAuthority,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 
-/**
- * Whether the provider of a projection runs an action of this kind. Shopify
- * runs only `cancel_order`; Commerce runs its five kinds.
- */
+/** Whether the provider of a projection runs an action of this kind. */
 export function commerceActionProviderSupported(
   source: CommerceSource,
   kind: CommerceActionRequest["kind"],
 ): boolean {
-  if (source === "shopify") return kind === "cancel_order";
   if (source === "commerce") {
     return (
       kind === "update_product_description" ||
@@ -199,28 +195,14 @@ export function reconcileCommerceProviderReceipt(
       error: { code: "commerce_provider_receipt_action_mismatch" },
     };
   }
-  const outcome = providerReceiptOutcome(input.receipt);
+  // An engine receipt is the receipt of an accepted effect.
   return reconcileActionExecution(sql, {
     organisationId: input.organisationId,
     nonce: input.nonce,
-    outcome,
+    outcome: "confirmed",
     providerResult: JSON.stringify(input.receipt),
     now: input.now,
   });
-}
-
-function providerReceiptOutcome(
-  receipt: CommerceProviderReceipt,
-): "confirmed" | "failed" | "indeterminate" {
-  if (receipt.provider === "commerce") return "confirmed";
-  switch (receipt.status) {
-    case "accepted":
-      return "confirmed";
-    case "failed":
-      return "failed";
-    case "indeterminate":
-      return "indeterminate";
-  }
 }
 
 export function parseCommerceActionRequest(

@@ -125,10 +125,7 @@ export async function seedMerchantFixture(
       ),
     scope.value.database
       .prepare(
-        `INSERT INTO organisation_commerce_system
-       (organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id,
-        revision, selected_at, selected_by_user_id)
-       VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)
        ON CONFLICT (organisation_id) DO NOTHING`,
       )
       .bind(identity.organisationId, bindingId, now, identity.userId),

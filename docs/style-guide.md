@@ -557,7 +557,7 @@ two-step `.confirming` button with a 5-second auto-revert.
 - CTAs are verb-first and specific: "Connect Slack", "Save setup", "Activate
   workspace", "Try again" — never "OK", "Submit", "Yes".
 - Errors say what went wrong and what to do next, in full sentences, no apology:
-  "Enter the myshopify.com domain." / "Choose a replacement default account before disabling this
+  "Enter the Stripe secret key." / "Choose a replacement default account before disabling this
   connection."
 - Blocker codes are always translated to imperative sentences (`formatBlocker`):
   `communication_connection_missing` → "Connect Slack." Add a mapping for every new code.

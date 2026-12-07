@@ -1090,7 +1090,7 @@ function cuePresetBody(selection: SetupSelection): unknown {
         presetId: selection.cuePresetId,
         version: CUE_TEMPLATE_VERSION,
         target: selection.cueTarget,
-        subscriptions: ["stripe.charge_failed", "shopify.order_created"],
+        subscriptions: ["stripe.charge_failed"],
       };
     case "proactive_triage":
       return {
@@ -1100,8 +1100,6 @@ function cuePresetBody(selection: SetupSelection): unknown {
         subscriptions: [
           "stripe.charge_failed",
           "stripe.invoice_payment_failed",
-          "shopify.order_created",
-          "shopify.inventory_updated",
         ],
       };
   }
@@ -1232,7 +1230,6 @@ async function collectReadinessBlockers(input: {
     input.db,
     input.organisationId,
     onboarding.environment,
-    accounts,
   );
   if (!commerceSystemReady || input.commerceSystemReadiness === "syncing") {
     blockers.push({ code: "commerce_system_missing" });
@@ -1313,11 +1310,6 @@ async function accountReadinessRows(
          SELECT destination.integration_account_id
          FROM organisation_communication_destination AS destination
          WHERE destination.organisation_id = a.organisation_id
-         UNION
-         SELECT selected.shopify_integration_account_id
-         FROM organisation_commerce_system AS selected
-         WHERE selected.organisation_id = a.organisation_id
-           AND selected.system_kind = 'shopify'
        )`,
     )
     .bind(organisationId)
@@ -1329,61 +1321,25 @@ function isConversationalAccount(row: AccountReadinessRow): boolean {
   return row.provider === "slack" && row.surfaceCount === 1;
 }
 
-function isCommerceAccount(row: AccountReadinessRow): boolean {
-  return row.provider === "shopify" && row.liveWebhookCount === 1;
-}
-
 async function hasReadyCommerceSystem(
   db: OrganisationQuerySource,
   organisationId: OrganisationId,
   environment: OrganisationEnvironment,
-  accounts: readonly AccountReadinessRow[],
 ): Promise<boolean> {
-  const selected = await db
+  const binding = await db
     .prepare(
-      `SELECT system_kind AS systemKind,
-            commerce_binding_id AS commerceBindingId,
-            shopify_integration_account_id AS shopifyIntegrationAccountId
-     FROM organisation_commerce_system
-     WHERE organisation_id = ?`,
+      `SELECT 1 AS present
+     FROM organisation_commerce_system AS selected
+     JOIN commerce_merchant_binding AS binding
+       ON binding.binding_id = selected.commerce_binding_id
+      AND binding.organisation_id = selected.organisation_id
+     WHERE selected.organisation_id = ?
+       AND selected.system_kind = 'builtin_commerce'
+       AND binding.environment = ?`,
     )
-    .bind(organisationId)
-    .first<{
-      readonly systemKind: unknown;
-      readonly commerceBindingId: unknown;
-      readonly shopifyIntegrationAccountId: unknown;
-    }>();
-  if (
-    selected?.systemKind === "builtin_commerce" &&
-    typeof selected.commerceBindingId === "string" &&
-    selected.shopifyIntegrationAccountId === null
-  ) {
-    const binding = await db
-      .prepare(
-        `SELECT 1 AS present
-       FROM commerce_merchant_binding
-       WHERE binding_id = ? AND organisation_id = ? AND environment = ?`,
-      )
-      .bind(selected.commerceBindingId, organisationId, environment)
-      .first<{ readonly present: unknown }>();
-    return binding?.present === 1;
-  }
-  if (
-    selected?.systemKind === "shopify" &&
-    selected.commerceBindingId === null &&
-    typeof selected.shopifyIntegrationAccountId === "string"
-  ) {
-    const binding = await db
-      .prepare(
-        `SELECT COUNT(*) AS count
-       FROM commerce_merchant_binding
-       WHERE organisation_id = ? AND environment = ?`,
-      )
-      .bind(organisationId, environment)
-      .first<{ readonly count: unknown }>();
-    return accounts.some(isCommerceAccount) && binding?.count === 1;
-  }
-  return false;
+    .bind(organisationId, environment)
+    .first<{ readonly present: unknown }>();
+  return binding?.present === 1;
 }
 
 async function latestSetupSnapshots(

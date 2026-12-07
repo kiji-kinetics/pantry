@@ -2061,13 +2061,6 @@ label.inference-choice-row {
   object-fit: contain;
 }
 
-.provider-tile-shopify {
-  --provider-tile-bg: #95bf46;
-
-  color: #fff;
-  box-shadow: none;
-}
-
 .provider-tile-square {
   --provider-tile-bg: #fff;
 

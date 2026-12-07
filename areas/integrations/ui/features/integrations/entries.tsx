@@ -43,17 +43,14 @@ import {
   isGmailAccount,
   isGoogleDriveAccount,
   isNotionAccount,
-  isShopifyAccount,
   isSlackAccount,
   isSquareAccount,
   isStripeAccount,
   isWhatsAppAccount,
   mutationBlocked,
-  mutationFeedbackMessage,
   providerConnectionBusy,
   renderCommerceConfigurationFeedback,
   renderMutationFeedback,
-  renderShopifyCommerceChoice,
   whatsappConnectionActionState,
 } from "./settings-support";
 import type { IntegrationAccount } from "@kiji-kinetics/control-api/portal/settings";
@@ -87,8 +84,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout starts with a demo café and patisserie catalogue. You can edit or replace its sample products and orders.",
     setUpCheckout: "Set up Kiji Checkout",
-    connectAnotherShopifyStore: "Connect another Shopify store",
-    shopifyAddress: "Your Shopify address",
     connectAnotherNotionWorkspace: "Connect another Notion workspace",
     komojuDescription: "Take konbini, bank transfer and Japanese app payments.",
     komojuNeedsCheckout:
@@ -113,8 +108,6 @@ const MESSAGES = defineMessages({
     checkoutStartsWithDemo:
       "Kiji Checkout には、カフェとパティスリーのデモ用カタログが入っています。サンプルの商品と注文は編集や置き換えができます。",
     setUpCheckout: "Kiji Checkout を設定する",
-    connectAnotherShopifyStore: "別の Shopify ストアを接続",
-    shopifyAddress: "Shopify のアドレス",
     connectAnotherNotionWorkspace: "別の Notion ワークスペースを接続",
     komojuDescription:
       "コンビニ払い、銀行振込、国内のアプリ決済を受け付けます。",
@@ -169,7 +162,6 @@ function integrationEntries(
   const messages = MESSAGES[language];
   const shared = INTEGRATIONS_MESSAGES[language];
   const app = providerEntryText.bind(null, language);
-  const shopify = props.accounts.filter(isShopifyAccount);
   const stripe = props.accounts.filter(isStripeAccount);
   const square = props.accounts.filter(isSquareAccount);
   const slack = props.accounts.filter(isSlackAccount);
@@ -184,12 +176,7 @@ function integrationEntries(
     props.pendingAuthorization,
     props.feedback,
   );
-  const activeShopify = shopify.filter(isActiveIntegrationAccount);
   const activeSlack = slack.filter(isActiveIntegrationAccount);
-  const shopifyError = mutationFeedbackMessage(props.feedback, {
-    kind: "connect_provider",
-    provider: "shopify",
-  });
   const accountList = renderIntegrationAccounts.bind(null);
   const list = (accounts: readonly IntegrationAccount[]): React.ReactNode =>
     accounts.length === 0 ? null : (
@@ -343,75 +330,8 @@ function integrationEntries(
                 >
                   {messages.setUpCheckout}
                 </Button>
-                {activeShopify.map(
-                  renderShopifyCommerceChoice.bind(
-                    null,
-                    props.actions.selectShopifyCommerce,
-                    props.mutations,
-                  ),
-                )}
               </div>
               {renderCommerceConfigurationFeedback(props.feedback)}
-            </IntegrationSetup>
-          ) : null}
-        </>
-      ),
-    },
-    {
-      id: "shopify",
-      ...app("shopify"),
-      accounts: shopify,
-      connected: shopify.some(integrationAccountIsConnected),
-      panel: (
-        <>
-          {list(shopify)}
-          {props.canManage ? (
-            <IntegrationSetup
-              title={
-                shopify.length === 0
-                  ? null
-                  : messages.connectAnotherShopifyStore
-              }
-            >
-              <form
-                className="provider-connect"
-                onSubmit={props.actions.connectShopify}
-                noValidate
-              >
-                <label>
-                  <span>{messages.shopifyAddress}</span>
-                  <input
-                    name="shopDomain"
-                    placeholder="your-store.myshopify.com"
-                    required
-                    aria-invalid={shopifyError === null ? undefined : true}
-                    aria-describedby={
-                      shopifyError === null ? undefined : "shopify-store-error"
-                    }
-                  />
-                </label>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  aria-label={shared.connectAppInPopup("Shopify")}
-                  disabled={providerConnectionBusy(
-                    props.mutations,
-                    props.pendingAuthorization,
-                    "shopify",
-                  )}
-                >
-                  {shared.connectApp("Shopify")}
-                </Button>
-                {shopifyError === null ? null : (
-                  <p
-                    id="shopify-store-error"
-                    className="error-text"
-                    role="alert"
-                  >
-                    {shopifyError}
-                  </p>
-                )}
-              </form>
             </IntegrationSetup>
           ) : null}
         </>

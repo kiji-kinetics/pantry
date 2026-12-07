@@ -561,26 +561,6 @@ export async function queueCommerceSystemSync(organisationId: string): Promise<v
   }
 }
 
-export async function selectShopifyCommerceSystem(
-  organisationId: string,
-  integrationAccountId: string,
-  expectedRevision: number,
-): Promise<void> {
-  const raw = await controlMutation(
-    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce-system`,
-    "PUT",
-    {
-      kind: "select_shopify",
-      expected_revision: expectedRevision,
-      integration_account_id: integrationAccountId,
-    },
-  );
-  if (!isRecord(raw) || raw.ok !== true || !isRecord(raw.commerceSystem)) {
-    throw new Error(readApiError(raw));
-  }
-  parseCommerceSystemIdentity(raw.commerceSystem);
-}
-
 export async function beginExistingProviderConnection(
   organisationId: string,
   organisationHandle: string,

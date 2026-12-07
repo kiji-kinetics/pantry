@@ -473,18 +473,10 @@ async function resolveSavedSelectorCueMembership(
       integrationAccountId: String(binding.value.integrationAccountId),
       client,
     });
-    const reader = await graphReads.createCommerceGraphReader({
-      commerceSystem: commerceAuthority.value.commerceSystem,
+    const reader = graphReads.createCommerceGraphReader({
       organisationId: input.organisationId,
       merchantId: String(binding.value.merchantId),
       commerce: commerceEngine,
-      organisation: () =>
-        requireActiveOrganisationActorAtPlacement({
-          placement: scope.placement,
-          env,
-          organisationId: input.organisationId,
-          now: Date.now(),
-        }),
     });
     const authority = graphReads.buildSavedSelectorCommerceReadAuthority({
       organisationId: String(input.organisationId),

@@ -173,8 +173,6 @@
     "commerce": {
       "paths": [
         "areas/commerce/",
-        "areas/integrations/shopify/",
-        "integrations/shopify/",
         "services/commerce/",
         "packages/commerce-client/",
         "packages/commerce-contracts/",

@@ -46,7 +46,6 @@ function parseIntegrationRouteId(
     case "google_drive":
     case "notion":
     case "onepassword":
-    case "shopify":
     case "slack":
     case "square":
     case "stripe":

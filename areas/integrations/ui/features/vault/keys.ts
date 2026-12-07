@@ -37,7 +37,6 @@ const ROUTED_PROVIDERS: Readonly<Record<string, IntegrationRouteId>> = {
   gmail: "gmail",
   google_drive: "google_drive",
   notion: "notion",
-  shopify: "shopify",
   slack: "slack",
   square: "square",
   stripe: "stripe",

@@ -22,7 +22,6 @@ export type Provider = Extract<
   | "slack"
   | "square"
   | "stripe"
-  | "shopify"
   | "whatsapp"
 >;
 

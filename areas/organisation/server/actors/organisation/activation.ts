@@ -27,7 +27,6 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import {
   compileAndStoreCueSnapshot,
   writeTierOneCommerceSubscription,
-  writeTierOneShopifySubscription,
   writeTierOneStripeSubscription,
 } from "@kiji-kinetics/agent/cues/engine";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -210,20 +209,6 @@ async function materializeCueSelection(
     debounceMs: 5 * 60 * 1000,
     maxPerHour: 4,
   });
-  await writeTierOneShopifySubscription({
-    db,
-    organisationId: context.organisationId,
-    subscriptionId: "onboarding-shopify-order-created",
-    workspaceId: context.cueSelection.workspaceId,
-    channelId: context.cueSelection.channelId,
-    threadKey: threadKey.value,
-    eventType: "orders/create",
-    template:
-      "A Shopify order was created. Review fulfillment state and surface any exception.",
-    delivery: { kind: "immediate" },
-    debounceMs: 60 * 1000,
-    maxPerHour: 12,
-  });
   if (context.cueSelection.presetId === "proactive_triage") {
     await materializeProactiveCues(
       db,
@@ -338,20 +323,6 @@ async function materializeProactiveCues(
     delivery: { kind: "immediate" },
     debounceMs: 5 * 60 * 1000,
     maxPerHour: 4,
-  });
-  await writeTierOneShopifySubscription({
-    db,
-    organisationId,
-    subscriptionId: "onboarding-shopify-inventory-updated",
-    workspaceId,
-    channelId,
-    threadKey,
-    eventType: "inventory_levels/update",
-    template:
-      "Shopify inventory changed. Triage low-stock or oversell risk for the operator.",
-    delivery: { kind: "digest", windowMs: 15 * 60 * 1000 },
-    debounceMs: 5 * 60 * 1000,
-    maxPerHour: 12,
   });
 }
 

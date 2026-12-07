@@ -178,8 +178,7 @@ recovery work only at its active placement.
   information-flow bindings, Code Mode receipts and the Pi Durable tables.
 - `OrganisationActor`: `organisation_policy_head`, the action ledger (see
   [security.md](./security.md#action-ledger)), commerce projections,
-  `commerce_cue_outbox`, `cue_delivery`, `shopify_location_observation` and
-  collaborative drafts.
+  `commerce_cue_outbox`, `cue_delivery` and collaborative drafts.
 
 Each Actor owns its schema upgrades
 ([`schema-migrations.ts`](../../foundation/actor-runtime/actors/schema-migrations.ts)).
@@ -209,10 +208,9 @@ is filed in the default Project ([Refactor 9](../history/refactor-9.md)).
 
 `OrganisationActor` stores merchant-safe projections of the records in
 [Commerce Domain Architecture](../commerce-domain-architecture.md). The
-connected system stays authoritative. Each Organisation selects one system
-in `organisation_commerce_system`: `builtin_commerce` (a Commerce binding)
-or `shopify` (an integration account), with a revision. Only the selected
-system updates projections; a mismatch fails with
+engine stays authoritative. Each Organisation has one system in
+`organisation_commerce_system`: `builtin_commerce` (a Commerce binding),
+with a revision. Only that system updates projections; a mismatch fails with
 `commerce_system_authority_mismatch` before the reducer runs.
 
 `OrganisationActor.applyCommerceDelivery`
@@ -223,10 +221,7 @@ transitions and the pending cues. An exact replay is a `duplicate`. A
 changed digest is `commerce_delivery_conflict`. Source revisions classify
 each child as accepted, duplicate or out of order. An invalid child rejects
 the whole delivery. A delete writes a tombstone, which a later complete
-upsert clears in the same transaction. A Shopify location stays `pending`
-until a `LocationKind` is assigned
-([`location-observation.ts`](../../areas/integrations/shopify/location-observation.ts));
-code never infers it from a name or address. Merchant reads use the
+upsert clears in the same transaction. Merchant reads use the
 Commerce Read Layer
 ([`entity-plane/`](../../areas/commerce/server/entity-plane/)).
 
@@ -651,7 +646,7 @@ ledger govern effects. The D1 `cue_log` is an audit projection only.
 ### Event path
 
 ```text
-Stripe or Shopify webhook, or OrganisationActor.applyCommerceDelivery
+Stripe webhook, or OrganisationActor.applyCommerceDelivery
   -> CUE_Q "cue.event.v1" -> compiled snapshot (POLICY_KV) -> match
   -> OrganisationActor.claimCueDelivery
   -> processDirectCaseCommand (trigger source "cue")
@@ -668,7 +663,6 @@ identity, event type, payload and time
 
 - `stripe`: `charge.failed`, `invoice.payment_failed`, `refund.failed`,
   `customer.subscription.deleted`;
-- `shopify`: `orders/create`, `inventory_levels/update`;
 - `commerce`: `payment_failed`, `inventory_shortage`, `inventory_low_stock`,
   `order_unshipped`, `tracking_stalled`, `delivery_exception`,
   `cancellation_refund_proposed`, `entity_plane_changed`.

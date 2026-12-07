@@ -19,11 +19,7 @@
     "./ui/features/jev-features/route": "./ui/features/jev-features/route.tsx",
     "./ui/features/vault/route": "./ui/features/vault/route.tsx",
     "./ui/pages/whatsapp": "./ui/pages/whatsapp.tsx",
-    "./ui/provider-onboarding": "./ui/provider-onboarding.tsx",
-    "./shopify/*": {
-      "types": "./shopify/*.ts",
-      "default": "./shopify/*.ts"
-    }
+    "./ui/provider-onboarding": "./ui/provider-onboarding.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/contract-schema": "workspace:*",

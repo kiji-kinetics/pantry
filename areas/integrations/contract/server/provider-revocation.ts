@@ -1,5 +1,5 @@
-// A provider that tells Pantry it removed Pantry's access (Refactor 15): Shopify's
-// `app/uninstalled` and Stripe's `account.application.deauthorized`. The
+// A provider that tells Pantry it removed Pantry's access (Refactor 15):
+// Stripe's `account.application.deauthorized`. The
 // account goes through the same credential revocation as an operator's
 // revoke: the account, its connection and its webhooks are revoked, the
 // Vault secret is revoked, and the revocation's policy is published, so no
@@ -20,8 +20,7 @@ import {
   prepareConfigurationVersionBump,
 } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
 
-type ProviderRevocationReason =
-  "shopify_app_uninstalled" | "stripe_application_deauthorized";
+type ProviderRevocationReason = "stripe_application_deauthorized";
 
 type ProviderRevocationOutcome =
   | Readonly<{

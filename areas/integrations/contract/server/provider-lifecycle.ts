@@ -72,8 +72,6 @@ export type ProviderOAuthStartEnv = OrganisationPlacementBindings &
     | "PANTRY_OAUTH_CALLBACK_ORIGIN"
     | "PANTRY_PROVIDER_INGRESS_ORIGIN"
     | "PANTRY_PUBLIC_ORIGIN"
-    | "SHOPIFY_CLIENT_ID"
-    | "SHOPIFY_CLIENT_SECRET"
     | "SLACK_CLIENT_ID"
     | "SLACK_CLIENT_SECRET"
     | "STRIPE_CONNECT_CLIENT_ID"

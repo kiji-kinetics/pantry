@@ -125,7 +125,6 @@ const capabilityProviderSchema = Type.Union([
   Type.Literal("gmo_aozora"),
   Type.Literal("google_drive"),
   Type.Literal("notion"),
-  Type.Literal("shopify"),
   Type.Literal("slack"),
   Type.Literal("square"),
   Type.Literal("stripe"),

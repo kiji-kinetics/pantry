@@ -132,13 +132,13 @@ export function matchIntegrationControlRoute(
   pathname: string,
 ): IntegrationControlRoute | null {
   const callback =
-    /^\/v1\/control\/providers\/(airtable|notion|slack|stripe|square|shopify|gmail|whatsapp|dropbox|google_drive)\/callback$/u.exec(
+    /^\/v1\/control\/providers\/(airtable|notion|slack|stripe|square|gmail|whatsapp|dropbox|google_drive)\/callback$/u.exec(
       pathname,
     );
   if (callback?.[1] !== undefined)
     return { kind: "providerCallback", provider: provider(callback[1]) };
   const start =
-    /^\/v1\/control\/organisations\/([^/]+)\/providers\/(airtable|notion|slack|stripe|square|shopify|gmail|whatsapp|dropbox|google_drive)\/start$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/providers\/(airtable|notion|slack|stripe|square|gmail|whatsapp|dropbox|google_drive)\/start$/u.exec(
       pathname,
     );
   if (start?.[1] !== undefined && start[2] !== undefined) {
@@ -294,7 +294,6 @@ function provider(value: string): OnboardingProvider {
     case "slack":
     case "stripe":
     case "square":
-    case "shopify":
     case "gmail":
     case "google_drive":
     case "whatsapp":

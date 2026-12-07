@@ -11,10 +11,7 @@ import type {
 import {
   isJsonArrayString,
   isJsonObjectString,
-  readIntegrationAccountId,
-  readOrganisationId,
-  readRequestId,
-  readRequiredNumber,
+  readAccountQueueEnvelope,
   readRequiredString,
   type IngressQueueMessageError,
 } from "@kiji-kinetics/kernel/queue-fields";
@@ -71,32 +68,10 @@ export function createCommerceOutboxReconcileQueueMessage(
 export function parseCommerceEventQueuePayload(
   body: JsonObject,
 ): Result<CommerceDeliveryQueueMessage, IngressQueueMessageError> {
-  const requestId = readRequestId(body);
+  const envelope = readAccountQueueEnvelope(body);
 
-  if (!requestId.ok) {
-    return requestId;
-  }
-
-  const receivedAt = readRequiredNumber(body, "receivedAt");
-
-  if (
-    !receivedAt.ok ||
-    !Number.isSafeInteger(receivedAt.value) ||
-    receivedAt.value < 0
-  ) {
-    return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
-  }
-
-  const organisationId = readOrganisationId(body);
-
-  if (!organisationId.ok) {
-    return organisationId;
-  }
-
-  const integrationAccountId = readIntegrationAccountId(body);
-
-  if (!integrationAccountId.ok) {
-    return integrationAccountId;
+  if (!envelope.ok) {
+    return envelope;
   }
 
   const canonicalDeliveryJson = readRequiredString(
@@ -137,10 +112,7 @@ export function parseCommerceEventQueuePayload(
     ok: true,
     value: {
       type: "commerce.delivery.v1",
-      requestId: requestId.value,
-      receivedAt: receivedAt.value,
-      organisationId: organisationId.value,
-      integrationAccountId: integrationAccountId.value,
+      ...envelope.value,
       canonicalDeliveryJson: canonicalDeliveryJson.value,
       canonicalCueFactsJson: canonicalCueFactsJson.value,
     },
@@ -150,28 +122,13 @@ export function parseCommerceEventQueuePayload(
 export function parseCommerceOutboxReconcileQueuePayload(
   body: JsonObject,
 ): Result<CommerceOutboxReconcileQueueMessage, IngressQueueMessageError> {
-  const requestId = readRequestId(body);
-  if (!requestId.ok) return requestId;
-  const receivedAt = readRequiredNumber(body, "receivedAt");
-  if (
-    !receivedAt.ok ||
-    !Number.isSafeInteger(receivedAt.value) ||
-    receivedAt.value < 0
-  ) {
-    return { ok: false, error: { code: "invalid_field", field: "receivedAt" } };
-  }
-  const organisationId = readOrganisationId(body);
-  if (!organisationId.ok) return organisationId;
-  const integrationAccountId = readIntegrationAccountId(body);
-  if (!integrationAccountId.ok) return integrationAccountId;
+  const envelope = readAccountQueueEnvelope(body);
+  if (!envelope.ok) return envelope;
   return {
     ok: true,
     value: {
       type: "commerce.outbox_reconcile.v1",
-      requestId: requestId.value,
-      receivedAt: receivedAt.value,
-      organisationId: organisationId.value,
-      integrationAccountId: integrationAccountId.value,
+      ...envelope.value,
     },
   };
 }

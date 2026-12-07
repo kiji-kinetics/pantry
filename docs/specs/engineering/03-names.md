@@ -10,21 +10,21 @@ of old and new names let a reader of a plan or of the evidence find each current
 
 ### Public names
 
-| Name          | What it names                                                                                                                    | Note                                                                                                                    |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Kiji Kinetics | The company                                                                                                                      | "Kiji" after the first use on a page. The legal name is open (N2, see Open work)                                        |
-| Kiji Pantry   | The operator product, "the bakery operating system"                                                                              | "Pantry" after the first use on a page                                                                                  |
-| Sous Chef     | The agents in Pantry                                                                                                             | The full form is Kiji Sous Chef. The ChatGPT agent sign-in sends it as the name hint                                    |
-| Kitchen       | The production orchestration area                                                                                                | Wire value `"kitchen"`                                                                                                  |
-| Café          | The café surface area: the place that a chat names for a café page                                                               | Wire value `"cafe"`                                                                                                     |
-| Commerce      | The commerce surface area: the place that a chat names for a commerce page                                                       | Wire value `"commerce"`                                                                                                 |
-| Kiji Checkout | The built-in commerce that people see, beside Shopify: the checkout pages, the payment frame, the QR order page and the Register | Provider id `builtin_commerce`, code name `builtInCommerce`, client package `@kiji-kinetics/checkout`                   |
-| Kiji Vault    | The Vault store that Kiji runs, beside 1Password                                                                                 |                                                                                                                         |
-| Kiji AI       | The model route that Kiji pays for                                                                                               |                                                                                                                         |
-| Jev from Kiji | Jev under the key of Kiji (ORG-02)                                                                                               | The Portal text says "Jev"                                                                                              |
-| Kiji screen   | The shop screen player, at `/tv`                                                                                                 | The page title and the name of the web app                                                                              |
-| Seams Pay     | Retired: the Seams wallet is deprecated (Refactor 19)                                                                            | No code uses the name                                                                                                   |
-| Kiji Gantry   | Robot orchestration: the ceiling cobots, the smart ovens and the MuJoCo simulation of Plan 24                                    | Reserved. No page uses it: the Devices page stays "Devices". The viewer and the exporter of the MuJoCo workcell show it |
+| Name          | What it names                                                                                                    | Note                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Kiji Kinetics | The company                                                                                                      | "Kiji" after the first use on a page. The legal name is open (N2, see Open work)                                        |
+| Kiji Pantry   | The operator product, "the bakery operating system"                                                              | "Pantry" after the first use on a page                                                                                  |
+| Sous Chef     | The agents in Pantry                                                                                             | The full form is Kiji Sous Chef. The ChatGPT agent sign-in sends it as the name hint                                    |
+| Kitchen       | The production orchestration area                                                                                | Wire value `"kitchen"`                                                                                                  |
+| Café          | The café surface area: the place that a chat names for a café page                                               | Wire value `"cafe"`                                                                                                     |
+| Commerce      | The commerce surface area: the place that a chat names for a commerce page                                       | Wire value `"commerce"`                                                                                                 |
+| Kiji Checkout | The built-in commerce that people see: the checkout pages, the payment frame, the QR order page and the Register | Provider id `builtin_commerce`, code name `builtInCommerce`, client package `@kiji-kinetics/checkout`                   |
+| Kiji Vault    | The Vault store that Kiji runs, beside 1Password                                                                 |                                                                                                                         |
+| Kiji AI       | The model route that Kiji pays for                                                                               |                                                                                                                         |
+| Jev from Kiji | Jev under the key of Kiji (ORG-02)                                                                               | The Portal text says "Jev"                                                                                              |
+| Kiji screen   | The shop screen player, at `/tv`                                                                                 | The page title and the name of the web app                                                                              |
+| Seams Pay     | Retired: the Seams wallet is deprecated (Refactor 19)                                                            | No code uses the name                                                                                                   |
+| Kiji Gantry   | Robot orchestration: the ceiling cobots, the smart ovens and the MuJoCo simulation of Plan 24                    | Reserved. No page uses it: the Devices page stays "Devices". The viewer and the exporter of the MuJoCo workcell show it |
 
 Brain, Inbox and Devices are plain names. Jev and Pi are products of other companies.
 Punter is a test package that no person sees. The commerce engine has no display name:
@@ -225,7 +225,7 @@ The Durable Object classes of the commerce engine are `CommerceMerchantDO` and
 | Drag types                         | `application/x-pantry-menu-item`, `-board-image`, `-board-product`                                                                    | `content-studio/route.tsx`, `menu-boards/` in `areas/cafe/ui/features/`                   |
 | Browser storage                    | Mostly the prefix `pantry:`. Some keys use `pantry.` or `pantry-`, and some have no brand prefix                                      | The Portal and shop features, and `packages/production-simulation`                        |
 | Surface areas                      | `Workspace`, `commerce`, `cafe`, `kitchen`, `Agents`, `Settings`. `surfaceAreaTitle` gives each title, so no label comes from a value | `packages/control-api/src/surface-observation.ts`                                         |
-| Commerce systems                   | `builtin_commerce`, `shopify`                                                                                                         | `packages/contracts/src/commerce-system.ts`                                               |
+| Commerce systems                   | `builtin_commerce`                                                                                                                    | `packages/contracts/src/commerce-system.ts`                                               |
 | Commerce schemas and commands      | Mostly `commerce.<name>.v<n>`. A few use `pantry.`, such as `pantry.commerce.inventory.v1` and `pantry.storefront-demo-manifest.v1`   | `packages/commerce-contracts/src/`, `services/commerce/src/`                              |
 | Commerce event kinds               | `<resource>.<change>`, such as `order.created`                                                                                        | `services/commerce/src/event-feed.ts`, and Appendix C of `services/commerce/docs/spec.md` |
 | Shop gateway service               | `sh.kiji.pantry.shop-gateway` (macOS), `pantry-shop-gateway.service` (Linux), folder `~/.pantry-gateway`                              | `services/shop-gateway/install.sh`                                                        |
@@ -253,13 +253,11 @@ hold the reversed host name.
 - `scripts/slack/pantry-public-manifest.json` holds the app "Kiji Pantry Local" and the
   bot `sous-chef`. `pnpm slack:public-app:update` sends it to the local app, with the
   events and the interactions URL of the local tunnel.
-- `integrations/shopify/shopify.app.toml` names the Shopify app "Kiji Pantry".
 
 ### Provider registrations
 
-The code defines each path in this table. Two providers also have values in the
-repository. `integrations/shopify/shopify.app.toml` holds the Shopify name, application
-URL and redirect URLs. `pantry-dev-manifest.json` holds the Slack request URLs, and
+The code defines each path in this table. One provider also has values in the
+repository: `pantry-dev-manifest.json` holds the Slack request URLs, and
 `scripts/slack/create-dev-app.mjs` builds the Slack redirect URLs and sends them. For the
 other values at a provider, Plans 91 and 99 are the only record, except where Open work
 differs.
@@ -270,7 +268,6 @@ differs.
 | Google           | `/v1/control/auth/google/callback`, `/v1/control/providers/gmail/callback`, `/v1/control/providers/google_drive/callback`, the push endpoint `/hook/email/google` |
 | Square           | `/v1/control/providers/square/callback`, the Point of Sale callback `/portal/square-pos-return`                                                                   |
 | Stripe           | `/v1/control/providers/stripe/callback`, `/hook/stripe/connect`, `/hook/stripe/<organisation id>`; on `commerce.pantry.kiji.sh`: `/v1/providers/stripe/webhooks`  |
-| Shopify          | `/portal`, `/v1/control/providers/shopify/callback`, `/hook/shopify/<organisation id>`                                                                            |
 | Discord          | `/hook/discord/<organisation id>`                                                                                                                                 |
 | WhatsApp (Meta)  | `/v1/control/providers/whatsapp/callback`, `/hook/whatsapp`                                                                                                       |
 | Dropbox          | `/v1/control/providers/dropbox/callback`, `/hook/dropbox`                                                                                                         |
@@ -343,7 +340,7 @@ to "Kiji Pantry Dev" and its bot to `sous-chef-dev`. These names differ from
 these states. The code cannot prove them.
 
 - Each console shows the Purin name until a person changes it: the Google consent screen,
-  Slack, Shopify, Dropbox, Notion, Airtable, Stripe, Square and Meta.
+  Slack, Dropbox, Notion, Airtable, Stripe, Square and Meta.
 - Meta keeps its old name and addresses until its business verification passes.
 - The sources record no change to the Discord application or the Stripe Connect brand.
 - The Dropbox app has no icons of the mark. The owner must select `mark-64.png` and

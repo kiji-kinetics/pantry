@@ -201,13 +201,12 @@ type OrganisationArchiveParts = Readonly<{
     state: "any" | "erasing",
   ): string;
   /**
-   * Two counts for the archive by a support admin, each one SELECT in
-   * brackets with one `?`, the organisation id (connections): the commerce
-   * merchant bindings and the active default Shopify accounts.
+   * The count for the archive by a support admin: one SELECT in brackets
+   * with one `?`, the organisation id (connections): the commerce merchant
+   * bindings.
    */
   commerceLinkCountsSql: Readonly<{
     merchantBindings: string;
-    activeShopifyAccounts: string;
   }>;
 }>;
 

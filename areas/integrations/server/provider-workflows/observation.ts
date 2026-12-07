@@ -12,7 +12,6 @@ import {
   verifyStripeConnectWebhook,
 } from "../provider-adapters/stripe";
 import type { ProviderObservationRequest } from "@kiji-kinetics/area-integrations-contract/server/provider-adapter";
-import { blockedEvidence } from "../contract/observation-evidence";
 import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
 import { linkStripePaymentAccount } from "@kiji-kinetics/area-commerce-contract/server/stripe-link";
 import { resolveCommerceMerchant } from "@kiji-kinetics/area-commerce-contract/server/square-link";
@@ -164,4 +163,11 @@ function traceSlackFailure(
         error_name: observation.errorName,
       });
   }
+}
+
+function blockedEvidence(
+  reasonCode: string,
+  repairActions: readonly string[],
+): ProviderManifestEvidence {
+  return { kind: "blocked", reasonCode, repairActions };
 }

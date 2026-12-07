@@ -97,8 +97,6 @@ export interface Env {
   PANTRY_STRIPE_BILLING_WEBHOOK_SECRET?: string;
   /** The metered Stripe price of Jev input tokens above the free use (a var). */
   PANTRY_STRIPE_BILLING_PRICE_ID?: string;
-  SHOPIFY_CLIENT_ID?: string;
-  SHOPIFY_CLIENT_SECRET?: string;
   AIRTABLE_OAUTH_CLIENT_ID?: string;
   AIRTABLE_OAUTH_CLIENT_SECRET?: string;
   NOTION_OAUTH_CLIENT_ID?: string;

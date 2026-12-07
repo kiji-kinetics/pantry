@@ -32,8 +32,26 @@ import {
   fetchAgentMailboxSurface,
 } from "./mailbox-transport";
 import { setupFormDefaults } from "../../portal-projection";
-import { beginExistingProviderConnection, beginProviderConnection, bindSetupChannel, fetchCommerceSystem, fetchOrganisationInvitations, fetchOrganisationMembers, fetchOrganisationSnapshot, fetchSlackDestinations, fetchSlackRouting, fetchSupportDiagnostics, provisionPantryCommerceDemo, publishExportCoordination, queueCommerceSystemSync, readConfigurationVersionFromMutation, selectShopifyCommerceSystem } from "../../portal-reads";
-import { parseCommerceSystemResponse, parseOrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-reads";
+import {
+  beginExistingProviderConnection,
+  beginProviderConnection,
+  bindSetupChannel,
+  fetchCommerceSystem,
+  fetchOrganisationInvitations,
+  fetchOrganisationMembers,
+  fetchOrganisationSnapshot,
+  fetchSlackDestinations,
+  fetchSlackRouting,
+  fetchSupportDiagnostics,
+  provisionPantryCommerceDemo,
+  publishExportCoordination,
+  queueCommerceSystemSync,
+  readConfigurationVersionFromMutation,
+} from "../../portal-reads";
+import {
+  parseCommerceSystemResponse,
+  parseOrganisationSnapshot,
+} from "@kiji-kinetics/control-api/portal/portal-reads";
 import { MAILBOX_SETUP_TRANSPORT } from "../../portal-support";
 import type { CommerceSystemView, OrganisationSnapshot } from "@kiji-kinetics/control-api/portal/portal-types";
 
@@ -172,7 +190,6 @@ export async function readIntegrationDetail(
     case "dropbox":
     case "google_drive":
     case "notion":
-    case "shopify":
     case "square":
     case "stripe": {
       const [credentials, support] = await common;
@@ -277,13 +294,6 @@ export async function executeIntegrationsRoute(
     case "publish_export_coordination":
       await publishExportCoordination(organisationId, configurationVersion);
       return { kind: "completed" };
-    case "select_shopify":
-      await selectShopifyCommerceSystem(
-        organisationId,
-        command.integrationAccountId,
-        command.expectedRevision,
-      );
-      return { kind: "completed" };
     case "connect_slack":
       return {
         kind: "authorization",
@@ -322,20 +332,6 @@ export async function executeIntegrationsRoute(
             workspaceHandle,
             "square",
             {},
-            configurationVersion,
-          )
-        ).authorizationUrl,
-      };
-    case "connect_shopify":
-      return {
-        kind: "authorization",
-        authorizationUrl: (
-          await beginProviderConnection(
-            organisationId,
-            organisationHandle,
-            workspaceHandle,
-            "shopify",
-            { shopDomain: command.shopDomain },
             configurationVersion,
           )
         ).authorizationUrl,

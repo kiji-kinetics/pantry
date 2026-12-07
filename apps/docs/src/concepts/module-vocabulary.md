@@ -18,7 +18,7 @@ independently from package layout and deployment.
 
 Pantry hosts the organisation control plane, provider connections, Cases, agent
 sessions, approvals, tools, merchant console, Sous Chef behavior, and the Commerce
-Read Layer. The commerce engine or Shopify remains the selected commerce authority.
+Read Layer. The commerce engine remains the commerce authority.
 
 ## Boundary rule
 

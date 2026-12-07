@@ -1,7 +1,6 @@
 # Integrations — area guide
 
-Provider connections, custom connectors, the Jev feature switches, the Vault pages and the
-Shopify module. Read [the root guide](../../AGENTS.md) first; this file adds only what is
+Provider connections, custom connectors, the Jev feature switches and the Vault pages. Read [the root guide](../../AGENTS.md) first; this file adds only what is
 particular to this area.
 
 - **Specs:** [INT-01](../../docs/specs/areas/integrations/01-integrations-and-connectors.md)
@@ -31,6 +30,4 @@ particular to this area.
 - The connection records (accounts, connections, credential generations) belong to
   `foundation/connections`. This area holds the provider catalogue and the workflows on top of
   them.
-- All Shopify code is in `shopify/`. [`shopify/REMOVE.md`](shopify/REMOVE.md) lists what a
-  removal deletes. Keep that list true.
 - A provider callback path and a Worker name do not change with a folder move.

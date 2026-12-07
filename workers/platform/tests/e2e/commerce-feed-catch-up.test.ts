@@ -153,7 +153,7 @@ async function feedCatchUpJourney({ task }: TestContext): Promise<void> {
   // 7. Staff count the oat milk below its reorder point, and then above it.
   //    The policy's own record stays the same, but the Portal's answer follows
   //    the stock at once, with no stop of the merchant's object between. The
-  //    Organisation's own rows, which a Shopify shop's queries read, follow too.
+  //    Organisation's own rows follow too.
   const enough = await lowStockPolicies(shop);
   const counted = await meter.during(async () => {
     await countOatMilk(shop, 7_000);

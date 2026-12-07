@@ -4,6 +4,7 @@ import type {
   MerchantRevision,
   CommerceEntityPlaneDeliveryId,
   CommerceMutationReceiptOutcome,
+  SystemCommerceEntityKind,
 } from "@kiji-kinetics/commerce-contracts";
 import { sameRelationshipDefinitionRef } from "@kiji-kinetics/commerce-contracts/commerce-relationship-references";
 import { parseCommerceProviderReceipt } from "@kiji-kinetics/area-commerce-contract/server/provider-receipts";
@@ -16,8 +17,10 @@ import type { ActionLedgerActivity as OrganisationActionLedgerActivity } from "@
 import type { OrganisationCommerce } from "../actors/organisation/organisation-commerce";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { CommerceProjectionHistoryEntry } from "../actors/commerce-projection";
-import { projectionKindForEntityType } from "./blotter-source";
+import type {
+  CommerceProjectionHistoryEntry,
+  CommerceProjectionKind,
+} from "../actors/commerce-projection";
 import { assertNever } from "@kiji-kinetics/std";
 import type {
   CommerceActivityResource,
@@ -618,4 +621,35 @@ function matches(
 function timestampMillis(value: string): number {
   const parsed = Date.parse(value);
   return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function projectionKindForEntityType(
+  typeId: SystemCommerceEntityKind,
+): CommerceProjectionKind {
+  switch (typeId) {
+    case "order":
+      return "commerce_order";
+    case "product":
+    case "sellable_variant":
+    case "inventory_item":
+    case "location":
+    case "sales_channel":
+    case "offer":
+    case "inventory_position":
+    case "inventory_movement":
+    case "inventory_lot":
+    case "payment":
+    case "fulfillment":
+    case "shipment":
+    case "menu":
+    case "modifier_group_revision":
+    case "recipe_revision":
+    case "preparation_station":
+    case "preparation_ticket":
+    case "production_batch":
+    case "stock_policy":
+      return typeId;
+    default:
+      throw new Error(`Unsupported system entity type ${typeId}`);
+  }
 }

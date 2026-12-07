@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { airtableCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/airtable";
 import { gmailCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/gmail";
 import { notionCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/notion";
-import { shopifyCleanupAdapter } from "@kiji-kinetics/area-integrations/shopify/provider-adapter";
 import { slackCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/slack";
 import { stripeCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/stripe";
 import { whatsappCleanupAdapter } from "@kiji-kinetics/area-integrations/server/provider-adapters/whatsapp";
@@ -54,7 +53,6 @@ function providerCleanupAdapterSuite(): void {
     "deauthorizes the exact Stripe connected account",
     removesStripeConnection,
   );
-  it("uninstalls the Shopify application", removesShopifyApplication);
   it("revokes the Notion OAuth token", removesNotionGrant);
   it("revokes the Google refresh token", removesGmailGrant);
   it(
@@ -136,41 +134,6 @@ async function removesStripeConnection(): Promise<void> {
       body: new URLSearchParams({
         client_id: "stripe-client",
         stripe_user_id: "acct_cleanup",
-      }),
-    }),
-  );
-}
-
-async function removesShopifyApplication(): Promise<void> {
-  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-    Response.json({
-      data: {
-        appUninstall: { app: { id: "gid://shopify/App/1" }, userErrors: [] },
-      },
-    }),
-  );
-  const result = await shopifyCleanupAdapter.remove({
-    cleanup: {
-      cleanupId: "cleanup-shopify",
-      organisationId: ORGANISATION_ID,
-      integrationAccountId: ACCOUNT_ID,
-      provider: "shopify",
-      environment: "development",
-      providerAccountId: "merchant.myshopify.com",
-      providerConnectionId: "connection-shopify",
-      credentialHandles: ["vault:shopify"],
-    },
-    env: {},
-    credentials: BEARER_CREDENTIALS,
-    fetcher,
-  });
-  expect(result).toEqual({ kind: "removed" });
-  expect(fetcher).toHaveBeenCalledWith(
-    "https://merchant.myshopify.com/admin/api/2026-07/graphql.json",
-    expect.objectContaining({
-      method: "POST",
-      headers: expect.objectContaining({
-        "x-shopify-access-token": "provider-bearer",
       }),
     }),
   );

@@ -82,7 +82,6 @@ const MESSAGES = defineMessages({
       gmailSendOnly:
         "Send email only after you approve it. It cannot read your mail.",
       slack: "Post and answer in the channels you add.",
-      shopify: "Keep products, stock and orders up to date from this store.",
       stripe: "Take card payments and refunds through this account.",
       square: "Take Square Terminal payments and refunds through this account.",
       notion: "Search the pages you share. Nothing is changed.",
@@ -112,7 +111,6 @@ const MESSAGES = defineMessages({
       airtable: "Airtable personal access token",
       notion: "Notion integration token",
       stripe: "Stripe secret key",
-      shopify: "Shopify admin token",
       other: "provider key",
     },
     policyLive: "The updated access policy is live.",
@@ -173,7 +171,6 @@ const MESSAGES = defineMessages({
       gmailSendOnly:
         "承認したメールだけを送ります。メールを読むことはできません。",
       slack: "追加したチャンネルで投稿し、返信します。",
-      shopify: "このストアの商品、在庫、注文を最新に保ちます。",
       stripe: "このアカウントでカード決済と返金を処理します。",
       square: "このアカウントで Square Terminal の決済と返金を処理します。",
       notion: "共有したページを検索します。変更はしません。",
@@ -206,7 +203,6 @@ const MESSAGES = defineMessages({
       airtable: "Airtable の個人アクセストークン",
       notion: "Notion のインテグレーショントークン",
       stripe: "Stripe のシークレットキー",
-      shopify: "Shopify の管理者トークン",
       other: "連携先のキー",
     },
     policyLive: "更新したアクセスポリシーが有効です。",
@@ -539,7 +535,6 @@ function describeAccountAccess(
     case "dropbox":
     case "google_drive":
     case "slack":
-    case "shopify":
     case "stripe":
     case "square":
     case "notion":
@@ -832,8 +827,6 @@ function credentialSecretLabel(
     case "airtable":
     case "notion":
     case "stripe":
-    case "shopify":
-      return messages.secretLabels[provider];
     default:
       return messages.secretLabels.other;
   }

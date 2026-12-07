@@ -16,7 +16,6 @@ export const builtInCommerceProvider: CommerceProvider<"builtin_commerce"> = {
     merchantId: system.merchantId,
     revision: system.revision,
   }),
-  graphSource: () => ({ kind: "commerce_engine" }),
   async resolveActionCredential(input) {
     const merchantBinding = await resolveCommerceMerchantBinding(input);
     return merchantBinding.ok

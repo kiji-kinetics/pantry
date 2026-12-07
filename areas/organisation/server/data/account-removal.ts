@@ -114,15 +114,6 @@ export async function removeIntegrationAccount(input: {
     return { ok: false, error: { code: "configuration_version_conflict" } };
   }
   if (
-    await commerceSystemReferencesAccount(
-      session,
-      input.organisationId,
-      input.integrationAccountId,
-    )
-  ) {
-    return { ok: false, error: { code: "integration_account_in_use" } };
-  }
-  if (
     await openAttemptReferencesAccount(
       session,
       input.organisationId,
@@ -353,27 +344,6 @@ async function readOrganisationState(
         projectionRevision: row.projectionRevision,
       }
     : null;
-}
-
-async function commerceSystemReferencesAccount(
-  db: Pick<OrganisationDatabaseSession, "prepare">,
-  organisationId: OrganisationId,
-  integrationAccountId: IntegrationAccountId,
-): Promise<boolean> {
-  const row = await db
-    .prepare(
-      `SELECT 1 AS referenced
-     WHERE EXISTS (
-       SELECT 1 FROM organisation_commerce_system
-       WHERE organisation_id = ?
-         AND system_kind = 'shopify'
-         AND shopify_integration_account_id = ?
-     )
-     LIMIT 1`,
-    )
-    .bind(organisationId, integrationAccountId)
-    .first<{ readonly referenced: unknown }>();
-  return row?.referenced === 1;
 }
 
 async function openAttemptReferencesAccount(

@@ -77,22 +77,22 @@ export async function connectCommerceFixture(
       binding_id, organisation_id, integration_account_id, merchant_id, environment,
       delivery_signing_key_id, delivery_signing_public_key_b64, revision, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, 'key_bakery_e2e', ?, 1, ?, ?)`,
-    ).bind(
-      bindingId,
-      organisationId,
-      accountId,
-      merchantId,
-      options.environment ?? "development",
-      signingKey.publicKeyB64,
-      now,
-      now,
-    ),
-    organisationDb.prepare(
-      `INSERT INTO organisation_commerce_system (
-      organisation_id, system_kind, commerce_binding_id, shopify_integration_account_id,
-      revision, selected_at, selected_by_user_id
-    ) VALUES (?, 'builtin_commerce', ?, NULL, 1, ?, ?)`,
-    ).bind(organisationId, bindingId, now, userId),
+      )
+      .bind(
+        bindingId,
+        organisationId,
+        accountId,
+        merchantId,
+        options.environment ?? "development",
+        signingKey.publicKeyB64,
+        now,
+        now,
+      ),
+    organisationDb
+      .prepare(
+        `INSERT INTO organisation_commerce_system (organisation_id, system_kind, commerce_binding_id, revision, selected_at, selected_by_user_id) VALUES (?, 'builtin_commerce', ?, 1, ?, ?)`,
+      )
+      .bind(organisationId, bindingId, now, userId),
   ]);
 }
 

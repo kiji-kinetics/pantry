@@ -27,9 +27,9 @@ import { TODAY_MESSAGES, type TodayText } from "./today-messages";
  * the order that waited longest. With one order the row opens that order;
  * with more it opens Orders.
  *
- * A page of the list comes newest first, and only the engine can sort it by
- * the placed time (Shopify cannot). So the source reads one page and sorts it
- * here: with more than 50 open orders, the oldest are only on Orders.
+ * A page of the list comes newest first. So the source reads one page and
+ * sorts it here by the placed time: with more than 50 open orders, the oldest
+ * are only on Orders.
  *
  * The source reads again each minute while the page is on screen.
  */

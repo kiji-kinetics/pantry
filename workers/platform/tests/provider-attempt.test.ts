@@ -49,7 +49,6 @@ describe("provider connection attempts", () => {
       gmail: true,
       google_drive: true,
       notion: true,
-      shopify: true,
       slack: true,
       square: true,
       stripe: true,
@@ -545,10 +544,7 @@ async function resumeAuthorizationTest(): Promise<void> {
       userId: owner.userId,
       existingIntegrationAccountId: firstAccount.account.integrationAccountId,
       purpose: "reconnect",
-      providerContext: JSON.stringify({
-        provider: "shopify",
-        shopDomain: "other.myshopify.com",
-      }),
+      providerContext: JSON.stringify({ provider: "stripe" }),
     }),
   ).resolves.toBeNull();
   const state = new URL(started.value.authorizationUrl).searchParams.get(

@@ -56,8 +56,6 @@ function commerceSystemLabel(system: string): string {
   switch (system) {
     case "builtin_commerce":
       return "Kiji Checkout";
-    case "shopify":
-      return "Shopify";
     default:
       return accessMessages().presentation.connectedCommerceSystem;
   }

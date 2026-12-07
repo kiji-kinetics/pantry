@@ -18,8 +18,7 @@ registry of provider behavior. Each entry gives the data classes, the capability
 connection family, the onboarding adapter, `completeConnection`, `observe`, `remove` and
 `manualActionInstruction`. Some shared code still branches on a provider name, for
 example for the Gmail product, the Square environment and the form of a supplied secret.
-The Shopify module gives its own entry, and the Worker registers it.
-`ActiveIntegrationProvider` (`data/integration-provider-directory.ts`) holds ten
+`ActiveIntegrationProvider` (`data/integration-provider-directory.ts`) holds nine
 providers:
 
 | Provider       | Family          | Data class  | Capability IDs                                | Manual instruction if removal fails           |
@@ -29,7 +28,6 @@ providers:
 | `gmail`        | OAuth, PKCE     | `mail`      | Mailbox read, reply and operational proposals | `revoke_gmail_access_in_google`               |
 | `google_drive` | OAuth, PKCE     | `files`     | `file.read`                                   | `revoke_google_drive_access_in_google`        |
 | `notion`       | OAuth           | `records`   | None                                          | `revoke_notion_access_in_notion`              |
-| `shopify`      | OAuth           | `commerce`  | From the Shopify module                       | `remove_shopify_app_in_shopify`               |
 | `slack`        | OAuth           | `messaging` | Slack message proposal                        | `remove_slack_app_in_slack`                   |
 | `square`       | OAuth           | `payments`  | None                                          | `revoke_square_access_in_square`              |
 | `stripe`       | OAuth (Connect) | `payments`  | None                                          | `revoke_stripe_access_in_stripe`              |
@@ -90,7 +88,7 @@ any open state -> cancelled | failed | expired
   `blocked`, `observation_unsupported`) against `provider_manifest`. An unhealthy result
   moves an `active` account to `degraded`. A healthy result clears only the reason
   `provider_manifest_unhealthy` (`provider-lifecycle/observation.ts`). Slack, Stripe,
-  Square, Dropbox, Google Drive and Shopify observe; the others are unsupported.
+  Square, Dropbox and Google Drive observe; the others are unsupported.
 - A discovery read makes a `provider_resource_snapshot`. Before Pantry stores an access
   grant on a Dropbox or Google Drive resource, `validateFileGrantTarget`
   (`context/files/grant-validation.ts`) reads the resource from the provider again. A
@@ -109,7 +107,7 @@ any open state -> cancelled | failed | expired
   `integration_account_id`, so its settings and a commerce system selection stay. The
   revoked connection stays as history. Any other `revoked` connection does not
   reconnect. A supplied secret works
-  only for `airtable`, `notion`, `stripe` and `shopify`; another provider gets
+  only for `airtable`, `notion` and `stripe`; another provider gets
   `422 credential_rotation_provider_unsupported`. It stores a new
   `provider_credential_generation`, verifies it, switches the one `active` generation
   and revokes the old one (`integrations/contract/credential-cutover.ts`).
@@ -377,7 +375,7 @@ The Platform Worker `pantry` has one custom domain, `pantry.kiji.sh`
 (`workers/platform/wrangler.jsonc`). `PANTRY_PUBLIC_ORIGIN` and
 `PANTRY_OAUTH_CALLBACK_ORIGIN` are `https://pantry.kiji.sh` in production and
 `https://localhost:3003` locally. A provider redirect URI is
-`<PANTRY_OAUTH_CALLBACK_ORIGIN>/v1/control/providers/<provider>/callback`. A Shopify
+`<PANTRY_OAUTH_CALLBACK_ORIGIN>/v1/control/providers/<provider>/callback`. A provider
 webhook address uses `PANTRY_PROVIDER_INGRESS_ORIGIN` first; only the local profile sets
 it, for a webhook tunnel. A change of an origin or a callback path is a release of its
 own: add each new callback at each provider first (Plan 91, Plan 93).
@@ -388,7 +386,6 @@ own: add each new callback at each provider first (Plan 91, Plan 93).
 | `/slack/install`, `/slack/install/start`                         | Slack app install                               | This spec      |
 | `/v1/control/auth/google/callback`                               | Google sign-in                                  | FND-06         |
 | `/hook/stripe/connect`, `/hook/stripe/:org`                      | Stripe Connect and account events               | COM-03, COM-04 |
-| `/hook/shopify/:org`                                             | Shopify webhooks                                | COM-03         |
 | `/hook/commerce/:org`                                            | The commerce engine                             | COM-01         |
 | `/hook/email/google`, `/hook/whatsapp`                           | Gmail watch through Pub/Sub; WhatsApp Cloud API | INB-01         |
 | `/hook/dropbox`, `/hook/discord/:org`                            | Dropbox file change; Discord interaction        | This spec      |
@@ -412,7 +409,7 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
   engine (COM-02) and payments (COM-04).
 - **Neighbours**: FND-03 (Slack ingress, Connectors), FND-05 (the link reader), FND-06
   (sign-in, the action ledger, step-up), FND-08 (credential values), FND-09 (the tool
-  and capability catalogues), FND-01 (placement), COM-03 (Shopify, Square and Stripe
+  and capability catalogues), FND-01 (placement), COM-03 (Square and Stripe
   commerce), INB-01 (mailbox and WhatsApp use), ORG-01 (readiness; still a plan).
 
 ## Open work

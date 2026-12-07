@@ -6,7 +6,7 @@
  * empty state can be exercised without the control plane. Scenarios:
  *
  *   ?scenario=fresh      new organisation right after Slack setup (baseline grants only)
- *   ?scenario=populated  Stripe, Drive, Shopify connected with operator grants
+ *   ?scenario=populated  Stripe, Drive, Kiji Checkout with operator grants
  *   ?scenario=viewer     read-only requester
  *
  * The subview is the same query param the page links use (?view=...).
@@ -75,11 +75,7 @@ const seed = (
 const NONE: CapabilityDefinition["providerDependency"] = { kind: "none" };
 const COMMERCE: CapabilityDefinition["providerDependency"] = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
-};
-const SHOPIFY: CapabilityDefinition["providerDependency"] = {
-  kind: "provider",
-  providers: ["shopify"],
+  systems: ["builtin_commerce"],
 };
 const FILES: CapabilityDefinition["providerDependency"] = {
   kind: "provider",
@@ -174,7 +170,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -184,7 +180,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -194,7 +190,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
   seed(
@@ -204,7 +200,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -214,7 +210,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -224,7 +220,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -234,7 +230,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -254,7 +250,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_approval_required_disabled",
   ),
   seed(
@@ -264,7 +260,7 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "commerce",
     "external_effect",
     "commerce_command",
-    SHOPIFY,
+    COMMERCE,
     "enabled_disabled",
   ),
   seed(
@@ -278,13 +274,13 @@ const DEFINITIONS: readonly CapabilityDefinition[] = [
     "enabled_disabled",
   ),
   seed(
-    "shopify.order.cancel",
-    "Cancel a Shopify order",
-    "Cancel an approved order on the connected Shopify store.",
+    "commerce.order.cancel",
+    "Cancel an order",
+    "Cancel an approved order in Kiji Checkout.",
     "commerce",
     "external_effect",
     "provider_resource",
-    SHOPIFY,
+    COMMERCE,
     "approval_required_disabled",
   ),
 ];
@@ -309,7 +305,7 @@ function capabilityView(
   const connectedProviders =
     scenario === "fresh"
       ? new Set(["slack"])
-      : new Set(["slack", "stripe", "shopify", "google_drive"]);
+      : new Set(["slack", "stripe", "google_drive"]);
   const dependencyMet =
     definition.providerDependency.kind === "none" ||
     (definition.providerDependency.kind === "commerce_system"
@@ -492,7 +488,7 @@ function baselineGrants(scenario: Scenario): AccessControlGrantView[] {
 function populatedGrants(scenario: Scenario): AccessControlGrantView[] {
   const fileRead = definitionById("file.read");
   const entityRead = definitionById("commerce.entity.read");
-  const orderCancel = definitionById("shopify.order.cancel");
+  const orderCancel = definitionById("commerce.order.cancel");
   const listPatch = definitionById("commerce.list_entry.patch");
   return [
     ...baselineGrants(scenario),
@@ -531,10 +527,10 @@ function populatedGrants(scenario: Scenario): AccessControlGrantView[] {
       SUBJECTS.ownerRole,
       orderCancel,
       {
-        targetRefId: "target:shopify:nuki-cafe",
+        targetRefId: "target:commerce:nuki-cafe",
         kind: "integration_resource",
-        label: "Shopify · nuki-cafe.myshopify.com",
-        integrationAccountId: "intacc_shopify",
+        label: "Kiji Checkout · Nuki Cafe",
+        integrationAccountId: "intacc_commerce",
         revision: 1,
       },
       OPERATOR_GRANT,
@@ -602,18 +598,18 @@ function sourcePolicies(scenario: Scenario): AccessControlSourcePolicyView[] {
       actions: { kind: "check_destination" },
     },
     {
-      sourceRefId: "source:shopify-shop",
+      sourceRefId: "source:commerce-shop",
       revision: 1,
       capability: {
-        capabilityId: "shopify.order.cancel",
+        capabilityId: "commerce.order.cancel",
         capabilityVersion: 1,
-        label: "Cancel a Shopify order",
+        label: "Cancel an order",
       },
       owner: {
-        integrationAccountId: "intacc_shopify",
-        label: "Shopify · nuki-cafe.myshopify.com",
+        integrationAccountId: "intacc_commerce",
+        label: "Kiji Checkout · Nuki Cafe",
       },
-      resourceLabel: "Shopify · nuki-cafe.myshopify.com",
+      resourceLabel: "Kiji Checkout · Nuki Cafe",
       readers: [SUBJECTS.ownerRole],
       availability: { kind: "unavailable", reason: "resource_unavailable" },
       actions: { kind: "check_destination" },
@@ -677,14 +673,6 @@ function buildView(
             integrationAccountId: "intacc_drive",
             provider: "google_drive",
             displayName: "Google Drive · nuki.cafe",
-            availability: "available",
-            updatedAt: NOW,
-            actions: { kind: "none" },
-          },
-          {
-            integrationAccountId: "intacc_shopify",
-            provider: "shopify",
-            displayName: "Shopify · nuki-cafe.myshopify.com",
             availability: "available",
             updatedAt: NOW,
             actions: { kind: "none" },
@@ -906,14 +894,6 @@ function integrationOptions(
     },
     {
       kind: "integration_account",
-      refId: "integration:intacc_shopify",
-      revision: 1,
-      label: "Shopify · nuki-cafe",
-      detail: "Shopify",
-      availability: "available",
-    },
-    {
-      kind: "integration_account",
       refId: "integration:intacc_drive",
       revision: 1,
       label: "Google Drive · nuki.cafe",
@@ -935,17 +915,6 @@ function resourceOptions(
           revision: 1,
           label: "Stripe account (acct_nuki)",
           detail: "Payments account",
-          availability: "available",
-        },
-      ];
-    case "integration:intacc_shopify":
-      return [
-        {
-          kind: "provider_resource",
-          refId: "provider_resource:shopify_store",
-          revision: 1,
-          label: "nuki-cafe.myshopify.com",
-          detail: "Store",
           availability: "available",
         },
       ];

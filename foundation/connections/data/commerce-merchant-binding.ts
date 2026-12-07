@@ -231,51 +231,6 @@ export async function resolveCurrentOrganisationCommerceMerchantBinding(
   return parseActiveBinding(row);
 }
 
-/**
- * Ensures the entity-plane merchant exists independently of the selected
- * transaction authority. The callback owns the remote provisioning boundary;
- * this module owns the single local binding invariant.
- */
-export async function ensureEntityPlaneCommerceMerchantBinding(
-  input: Readonly<{
-    db: OrganisationDatabase;
-    organisationId: OrganisationId;
-    environment: OrganisationEnvironment;
-    bindingId: string;
-    integrationAccountId: IntegrationAccountId;
-    merchantId: string;
-    deliverySigningKeyId: string;
-    deliverySigningPublicKey: Uint8Array;
-    now: number;
-    provision: () => Promise<boolean>;
-  }>,
-): Promise<Result<CommerceMerchantBinding, CommerceMerchantBindingError>> {
-  const existing = await resolveOrganisationCommerceMerchantBinding({
-    db: input.db,
-    organisationId: input.organisationId,
-    environment: input.environment,
-  });
-  if (existing.ok) return existing;
-  if (existing.error.code !== "commerce_binding_not_found") return existing;
-  try {
-    if (!(await input.provision()))
-      return { ok: false, error: { code: "commerce_provision_failed" } };
-  } catch {
-    return { ok: false, error: { code: "commerce_provision_failed" } };
-  }
-  return bindCommerceMerchant({
-    db: input.db,
-    bindingId: input.bindingId,
-    organisationId: input.organisationId,
-    integrationAccountId: input.integrationAccountId,
-    merchantId: input.merchantId,
-    environment: input.environment,
-    deliverySigningKeyId: input.deliverySigningKeyId,
-    deliverySigningPublicKey: input.deliverySigningPublicKey,
-    now: input.now,
-  });
-}
-
 function parseBindingIdentity(
   input: Readonly<{
     bindingId: string;

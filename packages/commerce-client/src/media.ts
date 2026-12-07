@@ -16,7 +16,7 @@ export const MEDIA_CONTENT_TYPES = [
 ] as const;
 export type CommerceMediaContentType = (typeof MEDIA_CONTENT_TYPES)[number];
 
-/** The largest upload, as in Shopify. */
+/** The largest upload: 20 MiB. */
 export const MEDIA_MAX_BYTES = 20 * 1024 * 1024;
 
 /** One library image's bytes, as the merchant's own app reads them. */

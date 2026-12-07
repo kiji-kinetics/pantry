@@ -20,16 +20,16 @@ no agent tool.
 - `scripts/plan-92-port.sh` moves open work from an old checkout as one patch. It needs
   a clean tree, follows the moved files and lists changes to paths outside the import.
 
-| Folder                                  | What it holds                                                                                                                                                                                |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/`                                 | `portal`, `storefront` and `docs`                                                                                                                                                            |
-| `services/`                             | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `custom-connector-fetch`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
-| `packages/`                             | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
-| `foundation/`                           | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
-| `crates/`                               | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
-| `scripts/`                              | The lints, the deploy scripts, the journeys, the builders and `punter`                                                                                                                       |
-| `integrations/`, `recipes/`, `patches/` | The Shopify integration files, the Kitchen recipe files and the pnpm dependency patches                                                                                                      |
-| `docs/`                                 | Specs, plans, runbooks and `docs/history/`                                                                                                                                                   |
+| Folder                 | What it holds                                                                                                                                                                                |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/`                | `portal`, `storefront` and `docs`                                                                                                                                                            |
+| `services/`            | `platform` and `commerce`, the two services in the pnpm workspace, and `chatgpt-exit`, `custom-connector-fetch`, `message-link-fetch`, `shop-gateway`, `shop-voice` and `workspace-executor` |
+| `packages/`            | The shared TypeScript packages, in the scope `@kiji-kinetics/*`                                                                                                                              |
+| `foundation/`          | The foundation modules in their final folder. It holds only `kernel` (`@kiji-kinetics/kernel`)                                                                                               |
+| `crates/`              | The Rust crates. `bakery-native` is outside the Cargo workspace, so `cargo test --workspace` does not run it                                                                                 |
+| `scripts/`             | The lints, the deploy scripts, the journeys, the builders and `punter`                                                                                                                       |
+| `recipes/`, `patches/` | The Kitchen recipe files and the pnpm dependency patches                                                                                                                                     |
+| `docs/`                | Specs, plans, runbooks and `docs/history/`                                                                                                                                                   |
 
 ### Large files in R2
 
@@ -73,8 +73,7 @@ path gives the module, and a line in `files` wins over a rule.
 ```text
 workers     above the layers: Worker entries, class shells, wiring, and Punter
 surfaces    portal, slack, email, whatsapp, webhooks, storefront, shop, voice, docs-site
-areas       commerce, cafe, kitchen, inbox, brain, integrations, shopify, devices,
-            organisation
+areas       commerce, cafe, kitchen, inbox, brain, integrations, devices, organisation
 foundation  std, async-control, kernel, contracts, tenancy, actor-runtime, connections,
             authority, control, ui, agent-tools, agent, conversation, tool-handlers,
             collaboration, testing
@@ -120,7 +119,7 @@ known crossings is empty. A new entry needs a `reason` and a `fix`.
 `pnpm lint:layer-debts` counts the crossings that `lint:layers` cannot see. A count may
 not grow, and `scripts/layer-debts-ratchet.json` gives the reason and the fix of each
 kind: `env-merge`, `foundation-misfit`, `table-read`, `surface-nonpublic`,
-`area-package`, `worker-logic`, `shopify-rule`, `interpolated-table`, `portal-default`,
+`area-package`, `worker-logic`, `interpolated-table`, `portal-default`,
 `contract-runtime`. The last one counts each import at run time from the contract of an
 area of a foundation module above `contracts`. Each other count reads a contract as a
 part of its area.

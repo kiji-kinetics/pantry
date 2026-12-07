@@ -32,17 +32,11 @@ plaintext while preserving content-free receipts and lifecycle metadata.
 Follow the [WhatsApp customer support guide](/guides/whatsapp-customer-support)
 to run the complete manual test.
 
-## Commerce: Kiji Checkout or Shopify
+## Commerce: Kiji Checkout
 
-The organisation selects one commerce system:
-
-- **Kiji Checkout** runs on the built-in commerce engine and owns private
-  catalog, inventory, checkout, order, payment, fulfillment, and shipment
-  facts.
-- **Shopify** remains authoritative for a Shopify-backed organisation while selected.
-
-Pantry projects normalized observations and submits governed actions. It never
-maintains a dual-write path.
+Kiji Checkout runs on the built-in commerce engine. It owns the catalog,
+inventory, checkout, order, payment, fulfillment and shipment facts. Pantry
+reads the engine and submits governed actions to it.
 
 ## Payment: Stripe
 

@@ -177,7 +177,7 @@ function accountName(provider: (typeof ACCOUNTS)[number]["provider"]): string {
 const NONE = { kind: "none" } as const;
 const COMMERCE = {
   kind: "commerce_system",
-  systems: ["builtin_commerce", "shopify"],
+  systems: ["builtin_commerce"],
 } as const satisfies CapabilityDefinition["providerDependency"];
 const GMAIL = {
   kind: "provider",

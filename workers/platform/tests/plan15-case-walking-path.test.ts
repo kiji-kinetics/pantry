@@ -750,24 +750,6 @@ async function acceptsCommerceProposal(): Promise<void> {
   expect(
     await caseActor.acceptCommerceProposal(
       withCaseMutationExecution("organisation_plan15", {
-        proposal: {
-          ...proposal,
-          proposalId: "proposal_plan15_wrong_authority",
-          authority: {
-            kind: "commerce_system",
-            system: "shopify",
-            revision: 1,
-            integrationAccountId: "integration_lab",
-          },
-        },
-        acceptedAt: 1_002,
-        authorityPartition,
-      }),
-    ),
-  ).toEqual({ ok: false, error: { code: "case_commerce_proposal_invalid" } });
-  expect(
-    await caseActor.acceptCommerceProposal(
-      withCaseMutationExecution("organisation_plan15", {
         proposal: { ...proposal, basedOnRevision: 1 },
         acceptedAt: 1_003,
         authorityPartition,

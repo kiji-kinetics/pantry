@@ -413,7 +413,7 @@ prompt (`PERMISSION_REQUESTABLE`).
 
 Out of scope: rich text, HTML, Markdown rules and media in a text draft; comments,
 history, named versions and tracked changes in a text draft; product fields other than
-the description; products of Shopify; public API writes to a draft; peer-to-peer,
+the description; public API writes to a draft; peer-to-peer,
 desktop and file sync (ENG-01 keeps that decision).
 
 Boundaries:

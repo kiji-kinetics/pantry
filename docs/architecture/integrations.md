@@ -16,8 +16,7 @@ code as built. Commerce behavior belongs to Commerce; see
 Related: [Security architecture](./security.md) (egress, Vault, action
 ledger, approval), [Onboarding architecture](./onboarding.md), the
 [IFC integration guide](../../foundation/authority/policy/information-flow/README.md),
-and provider setup for [Shopify](../integrations/shopify.md),
-[Google OAuth](../integrations/google-oauth.md),
+and provider setup for [Google OAuth](../integrations/google-oauth.md),
 [OAuth configuration](../deployment/organisation-integration-oauth-configuration.md),
 [Drive and Dropbox](../deployment/google-drive-dropbox-credentials.md) and
 [Slack distribution](../deployment/slack-public-distribution.md).
@@ -48,7 +47,6 @@ Portal chat, address `CaseActor` without a Connector.
 | `/slack/install`, `/slack/install/start` | Slack OAuth install                | Slack installation flow                       |
 | `/hook/stripe/connect`                   | Stripe Connect platform endpoint   | routed by the event `account` field           |
 | `/hook/stripe/:org`                      | Stripe account webhook             | signature, then account resolution            |
-| `/hook/shopify/:org`                     | Shopify webhook                    | HMAC, then canonical delivery or refresh      |
 | `/hook/square/:org`                      | Square Terminal webhook            | signature, then terminal state                |
 | `/hook/commerce/:org`                  | Commerce merchant webhook        | signature, then a queued feed read            |
 | `/hook/email/google`                     | Gmail watch through Google Pub/Sub | `email.change.v1` on the event Queue          |
@@ -86,24 +84,18 @@ API delivery is the context source, not an implicit history backfill.
 
 Work that needs no answer in the request goes to `EVENT_Q` (`pantry-events`) or
 `CUE_Q` (`pantry-cues`). Each module owns its message types (`queue-messages.ts`
-in `commerce/`, `shopify/`, `schedules/` and `mail/`, and
+in `commerce/`, `schedules/` and `mail/`, and
 `slack/case-command-message.ts`).
 [`ingress-queue.ts`](../../surfaces/webhooks/server/ingress-queue.ts) holds the
 union of the `EVENT_Q` messages and picks the parser. The types are
 `slack.case_command.v1`, `commerce.delivery.v1`,
-`shopify.commerce_refresh.v1`, `commerce.outbox_reconcile.v1`,
+`commerce.outbox_reconcile.v1`,
 `email.change.v1` and `agent_schedule.dispatch.v1`. Consumers parse each body
 again. Retries reuse deterministic delivery and observation identities, so
 at-least-once delivery has one effect.
 
-A commerce webhook binds the event to one active provider connection and
-credential generation before it parses the body. Shopify catalog and inventory
-payloads enter canonical delivery directly
-([`shopify-connector.ts`](../../workers/platform/src/shopify-connector.ts)).
-An Order body is incomplete, so the boundary queues
-`shopify.commerce_refresh.v1` with the exact Organisation, account, shop,
-webhook and Order GID; the consumer fetches that Order and uses the mapper of
-the initial sync. A Commerce merchant posts every event to
+A commerce webhook binds the event to one active merchant binding before it
+parses the body. A Commerce merchant posts every event to
 `/hook/commerce/:org`
 ([`commerce-webhooks.ts`](../../workers/platform/src/commerce-webhooks.ts)).
 The post carries no change: a valid signature, less than five minutes old,
@@ -214,12 +206,12 @@ receipt records the origin and a path digest, never the query or fragment.
 ### Commerce reads and governed actions
 
 Commerce reads use Platform's commerce projections (the Commerce Read Layer),
-which Commerce and Shopify feed. Results are bounded and
+which Commerce feeds. Results are bounded and
 sensitivity-classified. Raw payloads, SDK clients, SQL and credentials are not
 available to the harness. Commerce tools resolve the selected `CommerceSystem`
 ([`organisation-commerce-system.ts`](../../foundation/connections/data/organisation-commerce-system.ts)):
-`builtin_commerce` (a Commerce merchant binding) or `shopify`. Each read and
-action binds that system and its revision.
+`builtin_commerce` (a Commerce merchant binding), the only kind. Each read
+and action binds that system and its revision.
 
 A provider mutation starts as a typed proposal, such as
 `commerce_propose_action`. `OrganisationActor` records the normalized
@@ -234,11 +226,9 @@ see [Action ledger](./security.md#action-ledger) and
 lists the commerce actions, and each source supports a subset
 ([`harness-commerce-proposal.ts`](../../areas/commerce/server/actors/harness-commerce-proposal.ts)):
 `commerce` supports `publish_catalog_listing`, `cancel_order`,
-`attach_tracking` and `adjust_offer_price`; `shopify` supports `cancel_order`.
+`attach_tracking` and `adjust_offer_price`.
 [`commerce-provider-execution.ts`](../../workers/platform/src/commerce-provider-execution.ts)
-runs an approved action through `@commerce/client`, or through
-[`shopify-action-execution.ts`](../../workers/platform/src/shopify-action-execution.ts)
-for the Shopify cancel. The handler gets the canonical connection authority,
+runs an approved action through `@commerce/client`. The handler gets the canonical connection authority,
 the normalized parameters and the stable effect identity. Browser and model
 input cannot supply a host, credential, account or environment.
 
@@ -331,7 +321,6 @@ providers:
 | `gmail`        | OAuth, PKCE     | Google grant revoke; `revoke_gmail_access_in_google`                |
 | `google_drive` | OAuth, PKCE     | Google token revoke                                                 |
 | `notion`       | OAuth           | token revoke; `revoke_notion_access_in_notion`                      |
-| `shopify`      | OAuth           | provider cleanup; `remove_shopify_app_in_shopify`                   |
 | `slack`        | OAuth           | `apps.uninstall`; `remove_slack_app_in_slack`                       |
 | `square`       | OAuth           | provider cleanup; `revoke_square_access_in_square`                  |
 | `stripe`       | OAuth (Connect) | provider cleanup; `revoke_stripe_access_in_stripe`                  |
@@ -453,10 +442,6 @@ Provider notes:
 - **Slack** authorizes the shared Pantry application. Event subscriptions belong
   to that application, not to each Organisation. The server validates the
   channel selection.
-- **Shopify** normalizes the `*.myshopify.com` domain. Each webhook topic keeps
-  a matching JSON subscription, updates one stale subscription, or creates a
-  new one; more than one match fails with `shopify_registration_invalid`.
-  Missing required scopes block activation.
 - **Stripe** uses one Connect endpoint for each mode (`/hook/stripe/connect`)
   and routes events by connected account. Onboarding creates no endpoint for
   each account. Verification checks that the endpoint exists, is enabled and

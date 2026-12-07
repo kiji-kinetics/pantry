@@ -22,7 +22,6 @@ import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/acces
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { resolveOrganisationCommerceSystemAuthority } from "@kiji-kinetics/connections/data/organisation-commerce-system";
 import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   validateLiveRequestAuthority,
   validateLiveAutomationAuthority,
@@ -624,13 +623,10 @@ async function readGrantedCommerceQuery(
     integrationAccountId: binding.value.integrationAccountId,
     client,
   });
-  const reader = await graph.createCommerceGraphReader({
-    commerceSystem: system.value.commerceSystem,
+  const reader = graph.createCommerceGraphReader({
     organisationId,
     merchantId: String(binding.value.merchantId),
     commerce: commerceEngine,
-    organisation: () =>
-      requireActiveOrganisationActor({ env, organisationId, now: Date.now() }),
   });
   const result = await graph.readNamedCommerceQuery({ ...scope, reader });
   if (!result.ok) return unavailable();

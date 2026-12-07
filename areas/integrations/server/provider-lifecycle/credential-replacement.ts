@@ -5,7 +5,6 @@ import type {
   CredentialRotationFailureCode,
 } from "@kiji-kinetics/area-integrations-contract/server/credential-lifecycle";
 import { validateExternalProviderToken } from "../external-records/records";
-import { providerModules } from "../contract/provider-modules";
 import {
   discoverStripeAccount,
   stripeCredentialEnvironment,
@@ -42,10 +41,6 @@ export async function validateReplacementCredential(
         ? { ok: true }
         : { ok: false, failureCode: "replacement_validation_failed" };
     }
-    case "shopify":
-      return providerModules
-        .use()
-        .shopify.validateReplacementCredential(rotation, replacementSecret);
     case "airtable":
     case "notion": {
       const discovered = await validateExternalProviderToken({

@@ -1,10 +1,10 @@
-// Refactor 15: a merchant removes Pantry at the provider. Shopify's
-// `app/uninstalled` and Stripe's `account.application.deauthorized` take the
-// account through the credential revocation, as an operator's revoke does:
-// the account, its connection and its webhooks are revoked, the Vault secret
-// is revoked, and one revocation is recorded. A signed order body with a
-// changed topic, an event of another application and an event for an unknown
-// account change nothing. A repeated event records no second revocation.
+// Refactor 15: a merchant removes Pantry at the provider. Stripe's
+// `account.application.deauthorized` takes the account through the
+// credential revocation, as an operator's revoke does: the account, its
+// connection and its webhooks are revoked, the Vault secret is revoked, and
+// one revocation is recorded. An event of another application and an event
+// for an unknown account change nothing. A repeated event records no second
+// revocation.
 // Each journey asserts one evidence object that repeats for the same commit.
 import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
@@ -35,8 +35,6 @@ import { requireVaultHandle } from "../test-ids";
 import { fixtureDatabase } from "./organisation-database";
 
 const ORIGIN = "https://localhost";
-const SHOP = "removed-access-e2e.myshopify.com";
-const SHOP_SECRET = "shopify-removed-access-secret";
 const STRIPE_ACCOUNT = "acct_removedaccesse2e";
 // The Connect webhook of the E2E Worker (vitest.e2e.config.ts).
 const CONNECT_WEBHOOK_ID = "we_e2e";
@@ -47,84 +45,6 @@ type Seeded = Readonly<{
   organisationId: OrganisationId;
   credentialRef: VaultHandle;
 }>;
-
-it("revokes a Shopify account when the merchant uninstalls the app", async () => {
-  const seeded = await seed({
-    provider: "shopify",
-    providerAccountId: SHOP,
-    nativeId: "wh_removed_access_e2e",
-    signingSecret: {
-      kind: "header",
-      header: "x-shopify-hmac-sha256",
-      value: SHOP_SECRET,
-    },
-  });
-  const url = `${ORIGIN}/hook/shopify/${seeded.organisationId}`;
-  const uninstalled = JSON.stringify({
-    id: 690_933_842,
-    name: "Removed Access Café",
-    domain: "cafe.example",
-    myshopify_domain: SHOP,
-  });
-  const send = async (
-    body: string,
-    topic: string,
-    shop = SHOP,
-  ): Promise<number> => {
-    const response = await exports.default.fetch(url, {
-      method: "POST",
-      headers: {
-        "x-shopify-api-version": "2026-07",
-        "x-shopify-shop-domain": shop,
-        "x-shopify-topic": topic,
-        "x-shopify-triggered-at": "2026-11-06T00:00:00.000Z",
-        "x-shopify-webhook-id": "wh_removed_access_e2e",
-        "x-shopify-hmac-sha256": await hmac(SHOP_SECRET, body, "base64"),
-      },
-      body,
-    });
-    await response.body?.cancel();
-    return response.status;
-  };
-
-  // 1. Shopify does not sign the topic: a signed order body sent as an
-  //    uninstall revokes nothing.
-  const order = JSON.stringify({ id: 42, name: "#1042", total_price: "1.00" });
-  const forged = await send(order, "app/uninstalled");
-  // 2. An uninstall for a shop that this Organisation did not connect.
-  const unknown = await send(
-    JSON.stringify({ id: 1, myshopify_domain: "unknown-e2e.myshopify.com" }),
-    "app/uninstalled",
-    "unknown-e2e.myshopify.com",
-  );
-  const before = await authority(seeded, "shopify");
-  // 3. The merchant uninstalls the app.
-  const removed = await send(uninstalled, "app/uninstalled");
-  const after = await authority(seeded, "shopify");
-  // 4. Shopify repeats the event, and a later order event arrives.
-  const repeated = await send(uninstalled, "app/uninstalled");
-  const laterOrder = await send(order, "orders/create");
-  const afterRepeat = await authority(seeded, "shopify");
-
-  const evidence = {
-    responses: { forged, unknown, removed, repeated, laterOrder },
-    before,
-    after,
-    afterRepeat,
-  };
-  expect(evidence).toEqual({
-    responses: {
-      forged: 400,
-      unknown: 404,
-      removed: 200,
-      repeated: 404,
-      laterOrder: 404,
-    },
-    before: LIVE,
-    after: REVOKED,
-    afterRepeat: REVOKED,
-  });
-});
 
 it("revokes a Stripe account when the seller deauthorizes the application", async () => {
   const seeded = await seed({
@@ -230,10 +150,7 @@ const REVOKED = {
   revocations: [{ state: "policy_activated", integrationAccounts: 1 }],
 };
 
-async function authority(
-  seeded: Seeded,
-  provider: "shopify" | "stripe",
-): Promise<unknown> {
+async function authority(seeded: Seeded, provider: "stripe"): Promise<unknown> {
   const db = fixtureDatabase();
   const row = await db
     .prepare(
@@ -263,7 +180,7 @@ async function authority(
 
 async function seed(
   input: Readonly<{
-    provider: "shopify" | "stripe";
+    provider: "stripe";
     providerAccountId: string;
     nativeId: string;
     signingSecret: Parameters<typeof storeVaultSecret>[0]["secret"];

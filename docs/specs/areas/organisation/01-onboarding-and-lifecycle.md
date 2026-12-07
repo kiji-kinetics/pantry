@@ -125,9 +125,9 @@ and the `configuration_version` that it used. Each new assessment writes one
 | The model route resolves (FND-04)                                                                                           | `runtime_admission_unavailable`                   |
 
 - A ready commerce system is Kiji Checkout (`builtin_commerce`) with a commerce binding
-  in the environment, or Shopify with a live webhook and exactly one commerce binding.
-- The checked accounts are the Slack account of the destination and the selected
-  Shopify account. Other accounts do not block activation.
+  in the environment.
+- The checked account is the Slack account of the destination. Other accounts do not
+  block activation.
 - The stored assessment is a cache. Only a `configuring` Organisation refreshes it. A
   read collects the blockers again. It stores a new version when the set of blockers
   changed, or when the current configuration version has no assessment. A signal that
@@ -251,8 +251,7 @@ never look alike.
   reconnect a `disabled` account on its connection. After the cleanup, its connection
   is `revoked`: a reconnect, or a new connect of the same provider account, gives the
   account a new connection and credential generation (INT-01). The account keeps its
-  `integration_account_id`, its settings and the Shopify selection of the commerce
-  system, and needs no removal. After `purge_after`, after the cleanup reaches
+  `integration_account_id` and its settings, and needs no removal. After `purge_after`, after the cleanup reaches
   `purged`, or after the harness erasure starts, restore answers
   `organisation_purge_started`.
 - **Delete** (`DELETE /v1/control/organisations/:id`, owner) accepts only an `archived`
@@ -295,7 +294,7 @@ never look alike.
 - A `support_admin` runs a reconcile and the actions `invalidate_attempt`,
   `disable_account`, `resume_activation` and `archive_ownerless_legacy_organisation`.
   The last one needs an `active` Organisation with no active member, no commerce
-  binding and no active default Shopify account. A `support_admin` also reads the
+  binding. A `support_admin` also reads the
   harness history and the erasure receipts of an Organisation.
 
 ### Scheduled reconciliation
@@ -315,7 +314,7 @@ it reconciles the email watches. After the last Organisation, it sweeps the Vaul
 | `open_attempts`         | Expire connection attempts after `expires_at`                                          |
 | `credentials`           | Degrade an active account with no active credential generation                         |
 | `accounts`              | Degrade an active account whose connection is not active in its environment            |
-| `webhooks`              | Degrade a default Shopify or Stripe account with no live webhook                       |
+| `webhooks`              | Degrade a default Stripe account with no live webhook                                  |
 | `default_accounts`      | Mark one active default account for each provider and environment                      |
 | `setup_snapshots`       | Delete the assessments when the newest one lacks the blocker of a missing setup record |
 | `readiness`             | Refresh the assessment of a `configuring` Organisation with `unknown` signals          |

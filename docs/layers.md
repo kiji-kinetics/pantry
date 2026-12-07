@@ -469,12 +469,6 @@ import each of its files. A module with no line for one of these has none.
   - `areas/organisation/contract/ui/pages/`
 - Packages: `areas/organisation/contract`
 
-## areas/shopify
-
-- Folders: 2
-  - `areas/integrations/shopify/`
-  - `areas/integrations/shopify/connector/`
-
 ## surfaces/docs-site
 
 - Packages: `apps/docs`

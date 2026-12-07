@@ -208,7 +208,6 @@ import {
   type ActorImportedState,
 } from "@kiji-kinetics/actor-runtime/actors/actor-export";
 import { createCodeModeBudgetSchema } from "@kiji-kinetics/agent/actors/code-mode-budget";
-import { SHOPIFY_ORGANISATION_PART } from "@kiji-kinetics/area-integrations/shopify/organisation-part";
 import type { CaseExecutionEffectRecords } from "@kiji-kinetics/agent/case-execution/records";
 import type { OrganisationBrainRpc } from "@kiji-kinetics/area-brain/server/actors/organisation-brain-rpc";
 import type { OrganisationInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/organisation/organisation-inbox-rpc";
@@ -315,8 +314,6 @@ import {
 import { setBakeStockLevel } from "@kiji-kinetics/area-kitchen/server/bakes/levels";
 import type { BakeStockLevelInput } from "@kiji-kinetics/kitchen-control-api";
 import type { InventoryStockChange } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-/** The RPC methods of the Shopify part of the Organisation. */
-type ShopifyRpc = ReturnType<(typeof SHOPIFY_ORGANISATION_PART)["open"]>;
 
 /** The Portal pages that keep a signal socket in this Actor. */
 const SIGNAL_SOCKETS = [CHAT_SIGNAL_SOCKETS, ORDER_QUEUE_SOCKETS] as const;
@@ -355,12 +352,6 @@ export class OrganisationDO
         this.afterCommerceStockChanges(scope, changes),
     },
   );
-
-  // Shopify (`shopify/organisation-part.ts` of the integrations area): the
-  // observed locations of the selected shop. A removal of Shopify deletes
-  // this part, its two RPC methods and its schema line.
-
-  protected readonly shopify = SHOPIFY_ORGANISATION_PART.open(this.moduleHost);
 
   // Activation (`actors/organisation/activation.ts`): the onboarding
   // activation and its acceptance fault.
@@ -494,26 +485,6 @@ export class OrganisationDO
     ...input: Parameters<OrganisationCommerce["settleCommerceCues"]>
   ) {
     return this.commerce.settleCommerceCues(...input);
-  }
-
-  readAcceptedCommerceProjectionSequence(
-    ...input: Parameters<
-      OrganisationCommerce["readAcceptedCommerceProjectionSequence"]
-    >
-  ) {
-    return this.commerce.readAcceptedCommerceProjectionSequence(...input);
-  }
-
-  readCommerceQueryPlan(
-    ...input: Parameters<OrganisationCommerce["readCommerceQueryPlan"]>
-  ) {
-    return this.commerce.readCommerceQueryPlan(...input);
-  }
-
-  readCommerceRelationshipStep(
-    ...input: Parameters<OrganisationCommerce["readCommerceRelationshipStep"]>
-  ) {
-    return this.commerce.readCommerceRelationshipStep(...input);
   }
 
   readCommerceSystemSyncStatus(
@@ -1004,7 +975,6 @@ export class OrganisationDO
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env, { executionBarrier: false });
     createOrganisationSchema(this.ctx.storage);
-    SHOPIFY_ORGANISATION_PART.createSchema(this.ctx.storage.sql);
     createCodeModeBudgetSchema(this.ctx.storage);
     createSocketSweepSchema(this.ctx.storage.sql);
     installSocketAutoResponse(this.ctx);
@@ -2775,18 +2745,6 @@ export class OrganisationDO
         input.resourceKey,
       ),
     };
-  }
-
-  acceptShopifyLocationObservation(
-    ...input: Parameters<ShopifyRpc["acceptShopifyLocationObservation"]>
-  ) {
-    return this.shopify.acceptShopifyLocationObservation(...input);
-  }
-
-  assignShopifyLocationClassification(
-    ...input: Parameters<ShopifyRpc["assignShopifyLocationClassification"]>
-  ) {
-    return this.shopify.assignShopifyLocationClassification(...input);
   }
 
   async getOrganisation(

@@ -15,7 +15,7 @@ commerce resource:
 
 | State                                                         | System of record                                  |
 | ------------------------------------------------------------- | ------------------------------------------------- |
-| Products, inventory, orders, and fulfillment                  | The selected Kiji Checkout or Shopify system      |
+| Products, inventory, orders, and fulfillment                  | Kiji Checkout                                     |
 | Normalized provider observations                              | Pantry projections, rebuildable from observations |
 | Cases, sessions, proposals, approvals, policies, and receipts | Pantry                                            |
 | Payment execution                                             | Stripe or the selected payment provider           |

@@ -7,10 +7,6 @@ import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-
 import { isOrganisationExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { CommerceProjection } from "@kiji-kinetics/commerce-contracts";
 import {
-  compileCommerceRelationshipTraversalStepSql,
-  compileCommerceQuerySql,
-} from "@kiji-kinetics/commerce-query-sqlite";
-import {
   parseRequestId,
   type IntegrationAccountId,
   type RequestId,
@@ -55,7 +51,6 @@ import {
 import {
   applyCommerceDelivery,
   markCommerceCuesEnqueued,
-  readAcceptedCommerceProjectionSequence,
   readCommerceProjectionHistory,
   readCommerceSystemSyncStatus,
   readCurrentCommerceProjection,
@@ -71,24 +66,13 @@ import {
 } from "../commerce-projection";
 import type {
   AppliedCommerceDeliveryResult,
-  CommerceEntityRelationRow,
   CommerceProjectionError,
   CommerceProjectionRecord,
-  CommerceQueryPlanReadError,
-  CommerceRelationshipRelationRow,
   InventoryStockChange,
   PendingCommerceCue,
-  ReadCommerceQueryPlanInput,
-  ReadCommerceQueryPlanValue,
-  ReadCommerceRelationshipStepInput,
   ReadExactCommerceProjectionReferenceInput,
 } from "@kiji-kinetics/area-commerce-contract/server/commerce-projection";
-import type { CommerceGraphOrganisationReader } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import type { CommerceSystemSyncStatus } from "@kiji-kinetics/area-commerce-contract/server/system-readiness";
-import {
-  parseCommerceEntityRelationRow,
-  parseCommerceRelationshipRelationRow,
-} from "../commerce-query-schema";
 import {
   abandonCodeModeCapabilityCalls,
   claimCodeModeCapabilityCall,
@@ -134,12 +118,6 @@ import {
 import { isNonNegativeInteger } from "@kiji-kinetics/std";
 import type { CommerceProviderReceipt } from "@kiji-kinetics/control-api";
 import { settleExpiredOrganisationCutoverCue } from "@kiji-kinetics/agent/actors/cue-delivery";
-import {
-  commerceProjectionKindForRelationType,
-  commerceRelationshipTraversalPlan,
-  parseCommerceQueryCount,
-  validateOrganisationCommercePlan,
-} from "./commerce-query";
 import type {
   CafeCommerceAcceptanceFaultConsumption,
   OrganisationApplyCommerceDeliveryInput,
@@ -171,7 +149,7 @@ type StockChangeFollower = Readonly<{
 /**
  * Commerce actions, cues, Code Mode leases and workspace executor allocation for the Organisation.
  */
-export class OrganisationCommerce implements CommerceGraphOrganisationReader {
+export class OrganisationCommerce {
   constructor(
     private readonly host: OrganisationModuleHost,
     /**
@@ -1054,273 +1032,6 @@ export class OrganisationCommerce implements CommerceGraphOrganisationReader {
     );
   }
 
-  async readAcceptedCommerceProjectionSequence(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      integrationAccountId: IntegrationAccountId;
-    }>,
-  ) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadAcceptedCommerceProjectionSequence.bind(this, input),
-    );
-  }
-
-  private async admittedReadAcceptedCommerceProjectionSequence(
-    input: Readonly<{
-      organisationId: OrganisationId;
-      integrationAccountId: IntegrationAccountId;
-    }>,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      number,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceProjectionError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    return readAcceptedCommerceProjectionSequence(
-      this.host.ctx.storage.sql,
-      input,
-    );
-  }
-
-  async readCommerceQueryPlan(input: ReadCommerceQueryPlanInput) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadCommerceQueryPlan.bind(this, input),
-    );
-  }
-
-  private async admittedReadCommerceQueryPlan(
-    input: ReadCommerceQueryPlanInput,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      ReadCommerceQueryPlanValue,
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceQueryPlanReadError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    const acceptedSequence = readAcceptedCommerceProjectionSequence(
-      this.host.ctx.storage.sql,
-      {
-        organisationId: input.organisationId,
-        integrationAccountId: input.integrationAccountId,
-      },
-    );
-    if (!acceptedSequence.ok)
-      return { ok: false, error: { code: "commerce_query_relation_corrupt" } };
-    const validated = validateOrganisationCommercePlan(
-      input.planRequest,
-      input.plan,
-      acceptedSequence.value,
-    );
-    if (!validated.ok) return validated;
-    const plan = validated.value;
-
-    const compiled = compileCommerceQuerySql({
-      plan,
-      ownerId: input.integrationAccountId,
-    });
-    if (compiled.kind === "unsupported") {
-      return {
-        ok: false,
-        error: {
-          code: "commerce_query_plan_unsupported",
-          capability: compiled.capability,
-        },
-      };
-    }
-
-    const rawRows = this.host.ctx.storage.sql
-      .exec<Record<string, SqlStorageValue>>(
-        compiled.statement.sql,
-        ...compiled.statement.bindings,
-      )
-      .toArray();
-    if (compiled.statement.execution.kind === "count") {
-      const count = parseCommerceQueryCount(rawRows);
-      return count === null
-        ? { ok: false, error: { code: "commerce_query_relation_corrupt" } }
-        : {
-            ok: true,
-            value: {
-              kind: "count",
-              aggregation: { kind: "count", value: count },
-            },
-          };
-    }
-
-    const rows: CommerceEntityRelationRow[] = [];
-    for (const rawRow of rawRows) {
-      const row = parseCommerceEntityRelationRow(rawRow);
-      if (!row.ok || row.value.merchant_id !== input.integrationAccountId) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      rows.push(row.value);
-    }
-    const hasMore =
-      compiled.statement.execution.kind === "page" &&
-      rows.length > compiled.statement.execution.requestedLimit;
-    const retainedRows =
-      compiled.statement.execution.kind === "page"
-        ? rows.slice(0, compiled.statement.execution.requestedLimit)
-        : rows;
-    const records: CommerceProjectionRecord[] = [];
-    for (const row of retainedRows) {
-      const kind = commerceProjectionKindForRelationType(row.entity_type);
-      if (kind === null) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      const relationText = this.host.ctx.storage.sql
-        .exec<Readonly<{ readonly count: number }>>(
-          `SELECT COUNT(*) AS count
-           FROM commerce_projection_relation_text
-          WHERE integration_account_id = ?
-            AND projection_kind = ?
-            AND canonical_id = ?`,
-          input.integrationAccountId,
-          kind,
-          row.entity_id,
-        )
-        .toArray()[0]?.count;
-      if (relationText !== 1) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      const hydrated = readExactCommerceProjectionReference(
-        this.host.ctx.storage.sql,
-        {
-          organisationId: input.organisationId,
-          integrationAccountId: input.integrationAccountId,
-          kind,
-          canonicalId: row.entity_id,
-        },
-      );
-      if (!hydrated.ok || hydrated.value === null) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      const record = hydrated.value;
-      if (
-        record.kind !== kind ||
-        record.canonicalId !== row.entity_id ||
-        record.revision !== row.revision ||
-        record.updatedAt !== row.updated_at
-      ) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      records.push(record);
-    }
-    return {
-      ok: true,
-      value: { kind: "rows", rows: retainedRows, records, hasMore },
-    };
-  }
-
-  async readCommerceRelationshipStep(input: ReadCommerceRelationshipStepInput) {
-    return this.host.command(
-      input.organisationId,
-      this.admittedReadCommerceRelationshipStep.bind(this, input),
-    );
-  }
-
-  private async admittedReadCommerceRelationshipStep(
-    input: ReadCommerceRelationshipStepInput,
-    _scope: OrganisationExecutionScope,
-  ): Promise<
-    Result<
-      readonly CommerceRelationshipRelationRow[],
-      | OrganisationStateError
-      | { readonly code: "organisation_placement_conflict" }
-      | CommerceQueryPlanReadError
-    >
-  > {
-    const organisation = validateActionOrganisation(
-      this.host.ctx.storage.sql,
-      input.organisationId,
-    );
-    if (!organisation.ok) return organisation;
-    const acceptedSequence = readAcceptedCommerceProjectionSequence(
-      this.host.ctx.storage.sql,
-      {
-        organisationId: input.organisationId,
-        integrationAccountId: input.integrationAccountId,
-      },
-    );
-    if (!acceptedSequence.ok)
-      return { ok: false, error: { code: "commerce_query_relation_corrupt" } };
-    const validated = validateOrganisationCommercePlan(
-      input.planRequest,
-      input.plan,
-      acceptedSequence.value,
-    );
-    if (!validated.ok) return validated;
-    const traversalPlan = commerceRelationshipTraversalPlan(validated.value);
-    if (traversalPlan === null) {
-      return { ok: false, error: { code: "commerce_query_plan_invalid" } };
-    }
-    const compiled = compileCommerceRelationshipTraversalStepSql({
-      ownerId: input.integrationAccountId,
-      plan: traversalPlan,
-      frontier: input.frontier,
-      remaining: input.remaining,
-    });
-    if (compiled.kind === "unsupported") {
-      return {
-        ok: false,
-        error: {
-          code: "commerce_query_plan_unsupported",
-          capability: compiled.capability,
-        },
-      };
-    }
-    const rawRows = this.host.ctx.storage.sql
-      .exec<Record<string, SqlStorageValue>>(
-        compiled.statement.sql,
-        ...compiled.statement.bindings,
-      )
-      .toArray();
-    const rows: CommerceRelationshipRelationRow[] = [];
-    for (const rawRow of rawRows) {
-      const row = parseCommerceRelationshipRelationRow(rawRow);
-      if (!row.ok || row.value.merchant_id !== input.integrationAccountId) {
-        return {
-          ok: false,
-          error: { code: "commerce_query_relation_corrupt" },
-        };
-      }
-      rows.push(row.value);
-    }
-    return { ok: true, value: rows };
-  }
-
   async readCommerceSystemSyncStatus(input: {
     readonly organisationId: OrganisationId;
     readonly integrationAccountId: IntegrationAccountId;
@@ -1779,9 +1490,6 @@ export type OrganisationCommerceRpc = Pick<
   | "readExactCommerceProjectionReference"
   | "markCommerceCuesEnqueued"
   | "settleCommerceCues"
-  | "readAcceptedCommerceProjectionSequence"
-  | "readCommerceQueryPlan"
-  | "readCommerceRelationshipStep"
   | "readCommerceSystemSyncStatus"
   | "validateCommerceSystemProjections"
   | "armCafeCommerceAcceptanceFault"

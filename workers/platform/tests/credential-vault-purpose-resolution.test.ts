@@ -49,7 +49,6 @@ const NOW = 10_000;
 const PROVIDERS: readonly IntegrationProvider[] = [
   "slack",
   "stripe",
-  "shopify",
   "discord",
   "google_drive",
   "dropbox",
@@ -516,7 +515,6 @@ type ProviderScope = {
 type ProviderScopes = {
   readonly slack: ProviderScope;
   readonly stripe: ProviderScope;
-  readonly shopify: ProviderScope;
   readonly discord: ProviderScope;
   readonly google_drive: ProviderScope;
   readonly dropbox: ProviderScope;
@@ -834,7 +832,6 @@ function requireProviderScopes(
   if (
     scopes.slack === undefined ||
     scopes.stripe === undefined ||
-    scopes.shopify === undefined ||
     scopes.discord === undefined ||
     scopes.google_drive === undefined ||
     scopes.dropbox === undefined
@@ -845,7 +842,6 @@ function requireProviderScopes(
   return {
     slack: scopes.slack,
     stripe: scopes.stripe,
-    shopify: scopes.shopify,
     discord: scopes.discord,
     google_drive: scopes.google_drive,
     dropbox: scopes.dropbox,

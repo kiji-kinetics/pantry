@@ -48,7 +48,7 @@ bounds when a reply may be sent. It is not a CaseContextCollection.
 ### Commerce authority
 
 The selected transactional system of record for an organisation's commerce facts,
-such as Kiji Checkout or Shopify.
+such as Kiji Checkout.
 
 ### Commerce Read Layer
 

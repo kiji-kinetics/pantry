@@ -1,10 +1,10 @@
 # COM-01 — Commerce domain
 
 The commerce domain is the common language for commerce in Kiji Pantry. It also says
-who owns each commerce fact. Each Organisation selects one commerce system: Kiji
-Checkout, which runs on the built-in commerce engine, or Shopify. The selected system is
-the only writer of products, stock, orders, payments and fulfillment. Pantry keeps a read
-copy, and the deliveries of the selected system update it.
+who owns each commerce fact. Each Organisation has one commerce system: Kiji
+Checkout, which runs on the built-in commerce engine. The engine is the only writer of
+products, stock, orders, payments and fulfillment. Pantry keeps a read copy, and the
+deliveries of the engine update it. Refactor 19 removed Shopify, the other system.
 People and Sous Chef agents change commerce through governed actions, with approvals and
 receipts. Two storefront configurations and the buyer client Punter prove the model
 through the public API.
@@ -13,12 +13,11 @@ through the public API.
 
 ### One commerce system for each Organisation
 
-- The kinds are `builtin_commerce` (Kiji Checkout) and `shopify`. Their records have
-  the source `commerce` or `shopify`.
-- The Integrations page of the Portal shows the selected system: "Products, stock and
-  orders" for Kiji Checkout, or the Shopify shop domain. With no system, an admin gets
-  the choice. Each other person reads "Choose Kiji Checkout or connect a Shopify
-  store."
+- The one kind is `builtin_commerce` (Kiji Checkout). Its records have the source
+  `commerce`. The regional D1 table keeps an unused Shopify column and CHECK value
+  until the read copy goes (Refactor 19, step 5).
+- The Integrations page of the Portal shows the system: "Products, stock and orders"
+  for Kiji Checkout. With no system, an admin can set up Kiji Checkout.
 - An admin selects the system. The request gives the revision that the admin read. If
   the current revision is different, Pantry refuses the request.
 - A selection is possible while the onboarding of the Organisation is `draft` or
@@ -28,11 +27,6 @@ through the public API.
 - For Kiji Checkout, a merchant binding connects the Organisation to one merchant of
   the engine. An Organisation has at most one binding for each environment
   (`development`, `production`).
-- A Shopify selection also uses an engine merchant, for the entity-plane commands (a
-  list entry or a saved view, for example). If the Organisation has no binding, the
-  selection asks the engine for the merchant
-  `merchant_entity_plane_<organisation part>`. It installs the app `pantry` and writes
-  the binding `commerce_binding_entity_plane_<organisation part>`.
 - An admin can make a demonstration shop. Pantry asks the engine for the merchant
   `merchant_pantry_<organisation part>` with the profile `cafe_patisserie` or
   `pantry_ecommerce`. Pantry then binds the merchant, selects Kiji Checkout and queues
@@ -51,7 +45,6 @@ through the public API.
 | Fact                                                                                                                       | Owner                                                                                                                                                                                                                                              |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The catalog, the stock ledger, carts, checkouts, orders, payments, preparation, fulfillment and shipments of Kiji Checkout | The commerce engine (`services/commerce`). One `CommerceMerchantDO` holds each merchant                                                                                                                                                            |
-| The same facts of a Shopify shop                                                                                           | Shopify                                                                                                                                                                                                                                            |
 | Payment, address, tax, duty, carrier rate, label and tracking effects of Kiji Checkout                                     | The provider that the engine calls. The engine keeps an attempt record for a payment, an address check, a shipping quote with its carrier rate, tax and duty parts, a label rate and a label purchase. It checks the signature of a tracking event |
 | The read copy (projections) and its queries                                                                                | `OrganisationActor` in the Platform (COM-03)                                                                                                                                                                                                       |
 | Cases, proposals, approvals, actions and their receipts                                                                    | `CaseActor` and the action ledger in the Platform                                                                                                                                                                                                  |
@@ -63,23 +56,18 @@ imports no Platform package. The Platform reaches the engine only through the pa
 `commerce-contracts`, `commerce-client` and `commerce-query-sqlite`, and through the
 Worker `pantry-commerce`. `pnpm lint:runtime-boundary` refuses another path.
 
-A Shopify delivery has products, variants, stock items, locations, sales channels,
-Offers, positions, orders, payments, shipping fulfillment and shipments. It has no
-movement, lot, allocation, menu, recipe or stock policy. A Shopify position has the
-balance `available_only`.
-
 ### The domain language
 
 - A `Quantity` has an integer `amount`, a `scale` of 0 to 6 decimal places and a unit:
   `each`, `gram`, `kilogram`, `milliliter` or `liter`. An `each` quantity has scale 0.
 - An `AvailableQuantity` can be negative. It is the quantity of an `available_only`
-  balance. The Shopify normalizer makes that balance. The engine writes only `accounted`
-  balances.
+  balance. The engine writes only `accounted` balances; no producer writes
+  `available_only` since Refactor 19 removed the Shopify normalizer.
 - `Money` has an integer `amountMinor` and a currency of three capital letters. A quote
   in a market currency keeps the rate that it used.
 - A record of the read copy has a provenance. It names the Organisation, the integration
   account, the source, the resource type, the resource id and the revision. The source
-  is `shopify`, `stripe`, `lab` or `commerce`.
+  is `stripe` or `commerce`.
 - A provenance also has `occurredAt` and `observedAt`. The revision is not 0, and
   `observedAt` is not before `occurredAt`.
 
@@ -240,14 +228,14 @@ kind. The action kinds are:
 
 ## Contracts
 
-| Package or folder                                                   | Content                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/commerce-canonical.ts` has the constructors with their checks. `src/records/api-markets.ts` has the Market. `src/shopify-normalizer.ts` and `src/lab-normalizer.ts` make canonical deliveries |
-| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                                                                                                                 |
-| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                                                                                                                |
-| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                                                                                                   |
-| `apps/storefront`, `scripts/punter`                                 | The buyer application and the buyer acceptance client                                                                                                                                                                                                                                                                                            |
-| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                                                                                                      |
+| Package or folder                                                   | Content                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/commerce-contracts` (`@kiji-kinetics/commerce-contracts`) | TypeBox schemas and parsers. `src/records/commerce-records.ts` has the records of this spec. `src/commerce-domain.ts` has their strict types. `src/commerce-canonical.ts` has the constructors with their checks. `src/records/api-markets.ts` has the Market. |
+| `packages/contracts/src/commerce-system.ts`                         | `CommerceSystemKind` and the source of each kind                                                                                                                                                                                                               |
+| `packages/commerce-client` (`@kiji-kinetics/commerce-client`)       | `CommerceAdminClient`, `CommerceStorefrontClient` and `CommerceEntityPlaneClient`                                                                                                                                                                              |
+| `services/commerce`                                                 | The engine Worker `pantry-commerce`. `docs/spec.md` is the contract of its API                                                                                                                                                                                 |
+| `apps/storefront`, `scripts/punter`                                 | The buyer application and the buyer acceptance client                                                                                                                                                                                                          |
+| `areas/commerce/server/contract/`                                   | The public files of the area in the Platform: the provider port, the delivery intake, the engine client, the queue messages                                                                                                                                    |
 
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`):
   `organisation_commerce_system` has one row for each Organisation, with `system_kind`
@@ -284,15 +272,15 @@ kind. The action kinds are:
 The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) are under
 `/v1/control/organisations/:id`:
 
-| Route                                                                    | Role   | Purpose                                                                                                                                                   |
-| ------------------------------------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /commerce-system`                                                   | Viewer | The selected system and its sync state                                                                                                                    |
-| `PUT /commerce-system`                                                   | Admin  | Select Kiji Checkout (`select_builtin_commerce`, `commerce_binding_id`) or Shopify (`select_shopify`, `integration_account_id`), with `expected_revision` |
-| `POST /commerce-system/sync`                                             | Admin  | Queue a read of the engine feed. For Shopify, the answer is `commerce_system_sync_managed_by_shopify`                                                     |
-| `POST /commerce-system/builtin-commerce/demo`                            | Admin  | Make and select the demonstration shop                                                                                                                    |
-| `GET /commerce-capabilities`, `GET /commerce-capabilities/:activationId` | Viewer | Read the activations                                                                                                                                      |
-| `POST /commerce-capabilities`                                            | Admin  | Configure an activation                                                                                                                                   |
-| `POST /commerce-capabilities/:activationId/activate`, `/inactivate`      | Admin  | Change the state, with `expectedRevision`                                                                                                                 |
+| Route                                                                    | Role   | Purpose                                                                                           |
+| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------- |
+| `GET /commerce-system`                                                   | Viewer | The selected system and its sync state                                                            |
+| `PUT /commerce-system`                                                   | Admin  | Select Kiji Checkout (`select_builtin_commerce`, `commerce_binding_id`), with `expected_revision` |
+| `POST /commerce-system/sync`                                             | Admin  | Queue a read of the engine feed                                                                   |
+| `POST /commerce-system/builtin-commerce/demo`                            | Admin  | Make and select the demonstration shop                                                            |
+| `GET /commerce-capabilities`, `GET /commerce-capabilities/:activationId` | Viewer | Read the activations                                                                              |
+| `POST /commerce-capabilities`                                            | Admin  | Configure an activation                                                                           |
+| `POST /commerce-capabilities/:activationId/activate`, `/inactivate`      | Admin  | Change the state, with `expectedRevision`                                                         |
 
 - Each `PUT` and `POST` is a control mutation with an `Idempotency-Key`. The same key
   with the same body gives the first answer again. The same key with another body gives
@@ -309,8 +297,8 @@ The control routes (`areas/commerce/server/control/routes/commerce/system.ts`) a
   readable only for the selected system. No tool gives the revision or the sync state.
 - The capabilities are in `foundation/authority/authorization/capability-catalogue.ts`.
   A capability with the target `commerce_read`, `provider_resource` or
-  `commerce_command` names what it needs: one of the two commerce systems,
-  `builtin_commerce` only, or the Shopify provider. A `commerce.*` capability with the
+  `commerce_command` names what it needs: the commerce system
+  `builtin_commerce`. A `commerce.*` capability with the
   target `platform` can name no dependency, for example `commerce.menu_draft.edit` and
   `commerce.production_plan.edit`.
 

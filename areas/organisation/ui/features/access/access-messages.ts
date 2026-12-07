@@ -148,7 +148,7 @@ export const ACCESS_MESSAGES = defineMessages({
       title: "Actions",
       none: "No actions yet",
       find: "Find an action",
-      placeholder: "Email, refund, Shopify",
+      placeholder: "Email, refund, order",
       show: "Show actions",
       noMatch: "No action matches. Clear the search or the mode.",
       count: (shown: number, total: number) => `${shown} of ${total} actions`,
@@ -505,7 +505,7 @@ export const ACCESS_MESSAGES = defineMessages({
       baseline:
         "Recommended access sets the safe baseline: owners, admins, and selected Slack conversations may handle ordinary Case work, while provider data stays closed.",
       find: "Find a system, person, channel, or action",
-      placeholder: "Shopify, #cafe-ops, refund",
+      placeholder: "Slack, #cafe-ops, refund",
       show: "Show systems",
       noMatch: "No system matches. Clear the search or the filter.",
       loadingMore: "Loading more access…",
@@ -668,7 +668,7 @@ export const ACCESS_MESSAGES = defineMessages({
       title: "操作",
       none: "操作はまだありません",
       find: "操作を検索",
-      placeholder: "メール、返金、Shopify",
+      placeholder: "メール、返金、注文",
       show: "表示する操作",
       noMatch: "一致する操作はありません。検索またはモードを解除してください。",
       count: (shown, total) => `${total}件中${shown}件の操作`,
@@ -1022,7 +1022,7 @@ export const ACCESS_MESSAGES = defineMessages({
       baseline:
         "推奨のアクセスは安全な基本設定です。オーナー、管理者、選んだ Slack の会話は通常のケースの作業を扱えます。プロバイダーのデータは閉じたままです。",
       find: "システム、人、チャネル、操作を検索",
-      placeholder: "Shopify、#cafe-ops、返金",
+      placeholder: "Slack、#cafe-ops、返金",
       show: "表示するシステム",
       noMatch:
         "一致するシステムはありません。検索またはフィルターを解除してください。",

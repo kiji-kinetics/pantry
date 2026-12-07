@@ -15,8 +15,7 @@ import {
 import { network } from "./network";
 import { commerceWorkspace } from "./commerce-support";
 import { controlReadHeaders } from "./hibernatable-socket-support";
-import { assertNever, bytesToHex, isRecord } from "@kiji-kinetics/std";
-import { runScheduledOnboardingReconciliation } from "../../src/onboarding-reconciliation-runner";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 const PUBLIC_ORIGIN = "https://localhost";
 const AIRTABLE_BASE_ID = "appE2EBASE01";
@@ -37,8 +36,6 @@ const GMAIL_GRANTED_SCOPES =
 const WHATSAPP_APP_ID = "1000000000000001";
 const WHATSAPP_WABA_ID = "4000000000000004";
 const WHATSAPP_PHONE_NUMBER_ID = "5000000000000005";
-const SHOP_DOMAIN = "pantry-e2e.myshopify.com";
-const SHOPIFY_CLIENT_SECRET = "shopify-e2e-secret";
 const SLACK_SCOPES = [
   "app_mentions:read",
   "chat:write",
@@ -48,14 +45,6 @@ const SLACK_SCOPES = [
   "groups:history",
   "groups:read",
   "im:history",
-] as const;
-const SHOPIFY_SCOPES = [
-  "read_inventory",
-  "read_orders",
-  "read_products",
-  "read_publications",
-  "write_inventory",
-  "write_orders",
 ] as const;
 const STRIPE_WEBHOOK_EVENTS = [
   "charge.failed",
@@ -80,15 +69,6 @@ type ProviderCase =
       readonly providerAccountId: "acct_e2e_merchant";
       readonly accountKind: "merchant_account";
       readonly expectedWebhookCount: 1;
-      readonly expectedResourceCount: 1;
-      readonly expectedGenerationCount: 1;
-      readonly storesOrganisationCredential: true;
-    }
-  | {
-      readonly provider: "shopify";
-      readonly providerAccountId: typeof SHOP_DOMAIN;
-      readonly accountKind: "store";
-      readonly expectedWebhookCount: 6;
       readonly expectedResourceCount: 1;
       readonly expectedGenerationCount: 1;
       readonly storesOrganisationCredential: true;
@@ -175,15 +155,6 @@ const PROVIDERS: readonly ProviderCase[] = [
     storesOrganisationCredential: true,
   },
   {
-    provider: "shopify",
-    providerAccountId: SHOP_DOMAIN,
-    accountKind: "store",
-    expectedWebhookCount: 6,
-    expectedResourceCount: 1,
-    expectedGenerationCount: 1,
-    storesOrganisationCredential: true,
-  },
-  {
     provider: "airtable",
     providerAccountId: "usrAirtableE2E",
     accountKind: "user_grant",
@@ -226,16 +197,6 @@ let providerCalls: ProviderCall[] = [];
 it.each(PROVIDERS)(
   "$provider connects once through the public OAuth boundary",
   providerConnectionContract,
-);
-
-it(
-  "shopify reads as degraded when a health check finds that Shopify refuses the order update webhook",
-  shopifyOrderUpdateWebhookRefused,
-);
-
-it(
-  "shopify keeps its account and the commerce selection through archive, cleanup, restore and reconnect",
-  shopifyReconnectAfterArchiveCleanup,
 );
 
 async function providerConnectionContract(row: ProviderCase): Promise<void> {
@@ -282,253 +243,6 @@ async function providerConnectionContract(row: ProviderCase): Promise<void> {
   expect(replay.status).toBe(200);
   expect(callsForProvider(row.provider)).toHaveLength(providerCallCount);
   await assertConnectionCardinality(row, scenario.organisationId);
-}
-
-/**
- * A shop connects with all six webhooks. Later the shop stops sharing
- * protected customer data for order updates, so Shopify refuses the
- * orders/updated webhook when the 15-minute health check registers the
- * webhooks again, and order changes no longer arrive by webhook. The
- * operator's account list then shows the Shopify account as degraded.
- */
-async function shopifyOrderUpdateWebhookRefused(): Promise<void> {
-  const row = PROVIDERS.find((candidate) => candidate.provider === "shopify");
-  if (row === undefined) throw new Error("The Shopify row is missing");
-  providerCalls = [];
-  network.use(...PROVIDER_HANDLERS);
-  const scenario = await createControlScenario(row.provider);
-  const started = await startProviderConnection(row, scenario);
-  const callback = await exports.default.fetch(
-    await providerCallbackUrl(row, started.authorizationUrl),
-  );
-  expect(callback.status).toBe(200);
-  const account = await readConnectedAccount(row, scenario.organisationId);
-  await assertPublicAccountProjection(
-    row,
-    scenario,
-    account.integrationAccountId,
-  );
-
-  const refusedTopics: string[] = [];
-  network.use(
-    http.post(
-      `https://${SHOP_DOMAIN}/admin/api/2026-07/graphql.json`,
-      async ({ request }) => {
-        const body = await readGraphqlRequest(request.clone());
-        if (
-          !body.query.includes("PantryWebhookSubscriptionCreate") ||
-          body.variables.topic !== "ORDERS_UPDATED"
-        )
-          return undefined;
-        refusedTopics.push(body.variables.topic);
-        return HttpResponse.json({
-          data: {
-            webhookSubscriptionCreate: {
-              webhookSubscription: null,
-              userErrors: [
-                {
-                  field: ["webhookSubscription"],
-                  message:
-                    "This app is not approved to subscribe to webhook topics containing protected customer data.",
-                },
-              ],
-            },
-          },
-        });
-      },
-    ),
-  );
-  await runScheduledOnboardingReconciliation(env, Date.now());
-  expect(refusedTopics).toEqual(["ORDERS_UPDATED"]);
-
-  const accounts = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/accounts`,
-    { headers: controlReadHeaders(scenario.session) },
-  );
-  expect(accounts.status).toBe(200);
-  await expect(accounts.json()).resolves.toMatchObject({
-    ok: true,
-    accounts: [
-      {
-        integrationAccountId: account.integrationAccountId,
-        provider: "shopify",
-        lifecycle: { kind: "degraded" },
-      },
-    ],
-  });
-}
-
-/**
- * An owner connects a shop and selects it as the commerce system, then
- * archives the Organisation. The archive cleanup revokes the shop's
- * connection, and the owner restores the Organisation. A reconnect of the
- * same account gives it a new connection and credential, with no removal:
- * the account keeps its id, and the commerce system still selects the shop.
- * The revoked connection stays as history.
- */
-async function shopifyReconnectAfterArchiveCleanup(): Promise<void> {
-  const row = PROVIDERS.find((candidate) => candidate.provider === "shopify");
-  if (row === undefined) throw new Error("The Shopify row is missing");
-  providerCalls = [];
-  network.use(...PROVIDER_HANDLERS);
-  const scenario = await createControlScenario(row.provider);
-  const started = await startProviderConnection(row, scenario);
-  const connected = await exports.default.fetch(
-    await providerCallbackUrl(row, started.authorizationUrl),
-  );
-  expect(connected.status).toBe(200);
-  const account = await readConnectedAccount(row, scenario.organisationId);
-  const selected = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/commerce-system`,
-    {
-      method: "PUT",
-      headers: controlMutationHeaders(scenario.session, "shopify-select"),
-      body: JSON.stringify({
-        kind: "select_shopify",
-        expected_revision: 0,
-        integration_account_id: account.integrationAccountId,
-      }),
-    },
-  );
-  expect(selected.status, await selected.clone().text()).toBe(200);
-  const firstConnection = await accountConnection(
-    scenario.organisationId,
-    account.integrationAccountId,
-  );
-  expect(firstConnection.connectionLifecycle).toBe("active");
-
-  const archived = await lifecycleCommand(scenario, "archive");
-  expect(archived.status, await archived.clone().text()).toBe(200);
-  await runScheduledOnboardingReconciliation(env, Date.now());
-  const restored = await lifecycleCommand(scenario, "restore");
-  expect(restored.status, await restored.clone().text()).toBe(200);
-  expect(
-    await accountConnection(scenario.organisationId, account.integrationAccountId),
-  ).toEqual({ ...firstConnection, accountLifecycle: "disabled", connectionLifecycle: "revoked" });
-
-  // The reconnect of the disabled account starts, and the shop's callback
-  // completes it through a new connection.
-  const reconnect = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/accounts/${account.integrationAccountId}/reconnect`,
-    {
-      method: "POST",
-      headers: await currentVersionHeaders(scenario, "shopify-reconnect"),
-      body: JSON.stringify({ returnPath: `/portal/${scenario.organisationId}` }),
-    },
-  );
-  expect(reconnect.status, await reconnect.clone().text()).toBe(201);
-  const reconnectStart = parseProviderStart(await reconnect.json());
-  const reconnected = await exports.default.fetch(
-    await providerCallbackUrl(row, reconnectStart.authorizationUrl),
-  );
-  expect(reconnected.status).toBe(200);
-  const attempt = await readProviderAttempt(scenario, reconnectStart.attemptId);
-  await expect(attempt.json()).resolves.toMatchObject({
-    kind: "success",
-    attempt: { state: { kind: "connected" } },
-  });
-
-  const after = await accountConnection(
-    scenario.organisationId,
-    account.integrationAccountId,
-  );
-  expect(after).toMatchObject({
-    accountLifecycle: "active",
-    connectionLifecycle: "active",
-    credentialGeneration: 1,
-  });
-  expect(after.providerConnectionId).not.toBe(firstConnection.providerConnectionId);
-  const history = await fixtureDatabase()
-    .prepare(
-      "SELECT lifecycle FROM provider_connection WHERE organisation_id = ? AND provider_connection_id = ?",
-    )
-    .bind(scenario.organisationId, firstConnection.providerConnectionId)
-    .first<string>("lifecycle");
-  expect(history).toBe("revoked");
-
-  // The owner's pages read the same account and the same commerce system.
-  const accounts = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/accounts`,
-    { headers: controlReadHeaders(scenario.session) },
-  );
-  await expect(accounts.json()).resolves.toMatchObject({
-    ok: true,
-    accounts: [
-      {
-        integrationAccountId: account.integrationAccountId,
-        provider: "shopify",
-        lifecycle: { kind: "active" },
-      },
-    ],
-  });
-  const commerceSystem = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/commerce-system`,
-    { headers: controlReadHeaders(scenario.session) },
-  );
-  expect(commerceSystem.status, await commerceSystem.clone().text()).toBe(200);
-  expect(JSON.stringify(await commerceSystem.json())).toContain(
-    account.integrationAccountId,
-  );
-}
-
-type AccountConnection = Readonly<{
-  providerConnectionId: string;
-  accountLifecycle: string;
-  connectionLifecycle: string;
-  credentialGeneration: number;
-}>;
-
-async function accountConnection(
-  organisationId: OrganisationId,
-  integrationAccountId: string,
-): Promise<AccountConnection> {
-  const record = await fixtureDatabase()
-    .prepare(
-      `SELECT account.provider_connection_id AS providerConnectionId,
-              account.lifecycle AS accountLifecycle,
-              connection.lifecycle AS connectionLifecycle,
-              connection.credential_generation AS credentialGeneration
-       FROM integration_account AS account
-       JOIN provider_connection AS connection
-         ON connection.provider_connection_id = account.provider_connection_id
-       WHERE account.organisation_id = ? AND account.integration_account_id = ?`,
-    )
-    .bind(organisationId, integrationAccountId)
-    .first<AccountConnection>();
-  if (record === null) throw new Error("The account connection is missing");
-  return record;
-}
-
-async function lifecycleCommand(
-  scenario: ControlScenario,
-  command: "archive" | "restore",
-): Promise<Response> {
-  return exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/control/organisations/${scenario.organisationId}/${command}`,
-    {
-      method: "POST",
-      headers: await currentVersionHeaders(scenario, `shopify-${command}`),
-      body: "{}",
-    },
-  );
-}
-
-/** The mutation headers with the Organisation's current configuration version. */
-async function currentVersionHeaders(
-  scenario: ControlScenario,
-  idempotencyKey: string,
-): Promise<HeadersInit> {
-  const version = await fixtureDatabase()
-    .prepare(
-      "SELECT configuration_version FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(scenario.organisationId)
-    .first<number>("configuration_version");
-  if (version === null) throw new Error("The configuration version is missing");
-  return {
-    ...controlMutationHeaders(scenario.session, idempotencyKey),
-    "x-pantry-configuration-version": String(version),
-  };
 }
 
 async function createControlScenario(
@@ -593,11 +307,6 @@ function providerStartBody(
     case "gmail":
     case "whatsapp":
       return { returnPath: `/portal/${organisationId}` };
-    case "shopify":
-      return {
-        returnPath: `/portal/${organisationId}`,
-        shopDomain: row.providerAccountId,
-      };
     default:
       return assertNever(row, "unexpected provider row");
   }
@@ -631,10 +340,6 @@ function assertAuthorizationRequest(row: ProviderCase, url: URL): void {
     case "stripe":
       expect(url.origin).toBe("https://connect.stripe.com");
       expect(url.searchParams.get("scope")).toBe("read_write");
-      return;
-    case "shopify":
-      expect(url.origin).toBe(`https://${SHOP_DOMAIN}`);
-      expect(url.searchParams.get("scope")?.split(",")).toEqual(SHOPIFY_SCOPES);
       return;
     case "airtable":
       expect(url.origin).toBe("https://airtable.com");
@@ -677,36 +382,7 @@ async function providerCallbackUrl(
   );
   url.searchParams.set("code", `provider-code-${row.provider}`);
   url.searchParams.set("state", state);
-  if (row.provider === "shopify") {
-    url.searchParams.set("shop", row.providerAccountId);
-    url.searchParams.set("timestamp", "1787500800");
-    url.searchParams.set("hmac", await shopifyCallbackHmac(url));
-  }
   return url.toString();
-}
-
-async function shopifyCallbackHmac(url: URL): Promise<string> {
-  const message = [...url.searchParams.entries()]
-    .map(encodeSearchParam)
-    .sort()
-    .join("&");
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(SHOPIFY_CLIENT_SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(message),
-  );
-  return bytesToHex(new Uint8Array(signature));
-}
-
-function encodeSearchParam(entry: readonly [string, string]): string {
-  return `${encodeURIComponent(entry[0])}=${encodeURIComponent(entry[1])}`;
 }
 
 async function readProviderAttempt(
@@ -860,14 +536,6 @@ async function assertUsableCapability(
             .capabilitySet,
         ),
       ).toEqual(["payments.read", "refunds.propose", "refunds.execute"]);
-      return;
-    case "shopify":
-      expect(
-        JSON.parse(
-          (await readConnectedAccount(row, scenario.organisationId))
-            .capabilitySet,
-        ),
-      ).toEqual(expect.arrayContaining(["orders.read", "catalog.events"]));
       return;
     case "notion":
       expect(
@@ -1038,8 +706,6 @@ function providerCredential(provider: ProviderCase["provider"]): string {
       return "xoxb-provider-e2e";
     case "stripe":
       return "sk_test_provider_e2e";
-    case "shopify":
-      return "shpat_provider_e2e";
     case "airtable":
       return "airtable-provider-e2e";
     case "notion":
@@ -1336,66 +1002,6 @@ const whatsappSubscribedAppsResolver: HttpResponseResolver = ({ request }) => {
     : HttpResponse.json({ success: true });
 };
 
-const shopifyOAuthResolver: HttpResponseResolver = async ({ request }) => {
-  recordProviderCall("shopify", "oauth.exchange", request);
-  const form = await request.formData();
-  expect(form.get("client_id")).toBe("shopify-e2e-client");
-  expect(form.get("client_secret")).toBe(SHOPIFY_CLIENT_SECRET);
-  return HttpResponse.json({
-    access_token: providerCredential("shopify"),
-    scope: SHOPIFY_SCOPES.join(","),
-  });
-};
-
-const shopifyGraphqlResolver: HttpResponseResolver = async ({ request }) => {
-  expect(request.headers.get("x-shopify-access-token")).toBe(
-    providerCredential("shopify"),
-  );
-  const body = await readGraphqlRequest(request);
-  recordProviderCall("shopify", shopifyGraphqlOperation(body.query), request);
-  if (body.query.includes("PantryOnboardingShop")) {
-    return HttpResponse.json({
-      data: {
-        shop: {
-          id: "gid://shopify/Shop/123",
-          name: "Shopify E2E Merchant",
-          myshopifyDomain: SHOP_DOMAIN,
-          plan: { displayName: "Development", partnerDevelopment: true },
-        },
-      },
-    });
-  }
-  if (body.query.includes("PantryWebhookSubscriptions")) {
-    return HttpResponse.json({ data: { webhookSubscriptions: { nodes: [] } } });
-  }
-  if (body.query.includes("PantryWebhookSubscriptionCreate")) {
-    const topic = requireString(body.variables.topic, "Shopify webhook topic");
-    const webhook = requireRecord(
-      body.variables.webhookSubscription,
-      "Shopify webhook subscription",
-    );
-    const uri = requireString(webhook.uri, "Shopify webhook URI");
-    return HttpResponse.json({
-      data: {
-        webhookSubscriptionCreate: {
-          webhookSubscription: {
-            id: `gid://shopify/WebhookSubscription/${topic.toLowerCase()}`,
-            topic,
-            uri,
-          },
-          userErrors: [],
-        },
-      },
-    });
-  }
-  return shopifyInitialSnapshot(body.query);
-};
-
-function shopifyGraphqlOperation(query: string): string {
-  const matched = /(?:query|mutation)\s+(Pantry[A-Za-z]+)/u.exec(query);
-  return matched?.[1] ?? "graphql.unknown";
-}
-
 const PROVIDER_HANDLERS = [
   http.post("https://slack.com/api/oauth.v2.access", slackOAuthResolver),
   http.get("https://slack.com/api/conversations.list", slackChannelsResolver),
@@ -1433,14 +1039,6 @@ const PROVIDER_HANDLERS = [
     `https://graph.facebook.com/v23.0/${WHATSAPP_WABA_ID}/subscribed_apps`,
     whatsappSubscribedAppsResolver,
   ),
-  http.post(
-    `https://${SHOP_DOMAIN}/admin/oauth/access_token`,
-    shopifyOAuthResolver,
-  ),
-  http.post(
-    `https://${SHOP_DOMAIN}/admin/api/2026-07/graphql.json`,
-    shopifyGraphqlResolver,
-  ),
 ];
 
 function gmailIdToken(): string {
@@ -1464,56 +1062,4 @@ function base64UrlJson(value: unknown): string {
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replace(/=+$/u, "");
-}
-
-async function readGraphqlRequest(request: {
-  json(): Promise<unknown>;
-}): Promise<{
-  readonly query: string;
-  readonly variables: Readonly<Record<string, unknown>>;
-}> {
-  const raw: unknown = await request.json();
-  if (
-    !isRecord(raw) ||
-    typeof raw.query !== "string" ||
-    (raw.variables !== undefined && !isRecord(raw.variables))
-  ) {
-    throw new Error("Shopify GraphQL request is invalid");
-  }
-  return {
-    query: raw.query,
-    variables: raw.variables === undefined ? {} : raw.variables,
-  };
-}
-
-function shopifyInitialSnapshot(query: string) {
-  const pageInfo = { hasNextPage: false, endCursor: null };
-  if (
-    query.includes("PantryInitialCatalog") ||
-    query.includes("PantryInitialPublications")
-  ) {
-    return HttpResponse.json({ data: { products: { nodes: [], pageInfo } } });
-  }
-  if (query.includes("PantryInitialInventory")) {
-    return HttpResponse.json({
-      data: { inventoryItems: { nodes: [], pageInfo } },
-    });
-  }
-  if (query.includes("PantryInitialOrders")) {
-    return HttpResponse.json({ data: { orders: { nodes: [], pageInfo } } });
-  }
-  throw new Error("unexpected Shopify GraphQL operation");
-}
-
-function requireRecord(
-  raw: unknown,
-  label: string,
-): Readonly<Record<string, unknown>> {
-  if (!isRecord(raw)) throw new Error(`${label} is invalid`);
-  return raw;
-}
-
-function requireString(raw: unknown, label: string): string {
-  if (typeof raw !== "string") throw new Error(`${label} is invalid`);
-  return raw;
 }

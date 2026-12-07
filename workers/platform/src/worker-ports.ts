@@ -46,7 +46,6 @@ import { RESPONSIBILITY_SCOPE_COMMERCE } from "@kiji-kinetics/area-commerce/serv
 import { responsibilityScopeCommerce } from "@kiji-kinetics/agent/data/agent-operations/scope-commerce";
 import { commerceGrantTargets } from "@kiji-kinetics/authority/authorization/access-grants/commerce-grant-targets";
 import { COMMERCE_GRANT_TARGETS } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-targets";
-import { connectedCommerceProviders } from "@kiji-kinetics/area-commerce-contract/server/commerce-provider";
 import { COMMERCE_GRANT_SELECTION } from "@kiji-kinetics/area-commerce/server/entity-plane/grant-selection";
 import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 import { parseEntityPlaneObservation } from "@kiji-kinetics/commerce-client";
@@ -78,14 +77,10 @@ import {
   parseCommerceCueFacts,
 } from "@kiji-kinetics/area-commerce/server/actors/commerce-projection";
 import { buildSavedSelectorCommerceReadAuthority } from "@kiji-kinetics/area-commerce/server/entity-plane/authority";
-import { normalizeCommerceDelivery } from "@kiji-kinetics/area-commerce/server/commerce-wasm";
 import { connectionParts } from "@kiji-kinetics/area-integrations/server/contract/connection-parts";
-import { providerModules } from "@kiji-kinetics/area-integrations/server/contract/provider-modules";
 import { providerServices } from "@kiji-kinetics/area-integrations-contract/server/provider-services";
 import { readProviderCleanupContext } from "@kiji-kinetics/area-integrations/server/provider-adapters/catalogue";
 import { reconcileProviderManifestObservations } from "@kiji-kinetics/area-integrations/server/provider-lifecycle/observation";
-import { shopifyCommerceProvider } from "@kiji-kinetics/area-integrations/shopify/commerce-provider";
-import { SHOPIFY_PROVIDER_MODULE } from "@kiji-kinetics/area-integrations/shopify/provider-module";
 import { tearDownAgentMailboxForRemoval } from "@kiji-kinetics/area-inbox/server/mail-inbox/agent-mailbox-teardown";
 import { verifiedContacts } from "@kiji-kinetics/area-inbox-contract/server/verified-contacts";
 import {
@@ -330,14 +325,7 @@ slackDmSelection.register({
   selectOrganisation: (...input) => selectSlackDmOrganisation(...input),
 });
 
-// The Shopify module: its commerce provider and its provider catalogue
-// entry. A removal of Shopify deletes these two lines and the folder
-// `shopify/`.
-connectedCommerceProviders.register({ shopify: shopifyCommerceProvider });
-providerModules.register({ shopify: SHOPIFY_PROVIDER_MODULE });
-
 commerceDeliveryIntake.register({
-  normalizeCommerceDelivery: (...input) => normalizeCommerceDelivery(...input),
   applyCommerceDelivery: (...input) => applyCommerceDelivery(...input),
   parseCanonicalCommerceDelivery: (raw) => parseCanonicalCommerceDelivery(raw),
   parseCommerceCueFacts: (raw) => parseCommerceCueFacts(raw),
