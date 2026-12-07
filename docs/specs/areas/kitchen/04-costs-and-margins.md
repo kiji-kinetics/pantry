@@ -68,6 +68,36 @@ with the person's role checks and receipts. One deterministic engine in
   owner or an admin changes a price, the page marks the price as what-if and does not
   save it.
 
+### The price test
+
+The Prices stage has a third view, **Price test** (tab value `pricing`, Plan 109 phase 3,
+`costs-price-test.tsx`).
+
+- For one product, a chart shows the units sold a day and the profit a day at each test
+  price, from 70% to 160% of the planned price, in steps of ¥10 (0.10 for a currency with
+  cents). A slider sets the test price. The panel beside the chart gives the units, the
+  margin a piece, the profit a day and the batches at that price, the best price, and the
+  prices whose profit is within 2% of the best.
+- The units follow a line through the planned price and units:
+  `units(p) = u0 × (1 + e × (p − p0) / p0)`, never below 0. A person chooses how much the
+  sales fall when the price rises: **A little** (`e` = −0.8), **Normal** (−1.2, the
+  default) or **A lot** (−2.0). The page marks every result "Estimate".
+- The profit at each price comes from the cost model, with only this product's price and
+  daily units changed, so the batch rounding, the unsold pieces and the bulk tiers count.
+  The model plans whole pieces, so the profit at 16.4 expected pieces mixes the profits
+  at 16 and at 17 pieces. The profit of the product is its contribution at the planned
+  price plus the change of the whole plan's contribution: a bulk tier that the volume of
+  this product unlocks counts for it.
+- **Put ¥X in the plan** writes the price cell and the daily units cell of the product.
+  A person who cannot edit prices gets a what-if price, as on Margins.
+- Below the chart, a grid gives the best price of each product in view: the price now,
+  the best price, the units now and at the best price, the sales fall level (a select
+  cell), the profit a day at the best price with its change, and "Estimate".
+- `calculateProductPriceTest` (`kitchen-control-api/src/costs-pricing.ts`) is the one
+  function for the page, the chat view and `costs_read`. On a tie it keeps the price
+  nearest the current one. For the grid it runs a quick search (about 16 prices, then
+  each step near the best of them); for the chart it tests each step.
+
 ### The cost model
 
 `calculateBakeryCostsAndMargins` (`packages/kitchen-control-api/src/costs.ts`) computes
@@ -248,6 +278,13 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   products and add the BOM lines and the supply coverage. It also gives the non-empty
   draft cells and the lots of each item with a priced lot, and the `options` of each
   product that the live café menu sells with options (Plan 108 phase 3).
+- `costs_read` gives `priceTest` for each product when the call passes `priceTest: true`
+  (Plan 109): the saved sales fall level, the best price, the units and the daily profit
+  there, the change from the current price, and the prices within 2% of the best. It is
+  opt-in because each product runs the cost model about 40 times.
+- `costs_plan_save` takes an optional `priceSensitivity` in each product entry. If an
+  entry leaves it out, the saved level stays. `costs_sheet_edit` writes the draft cell
+  `product:<id>:sensitivity`.
 - The agent pushes to and pulls from a Sheet that a person linked. It does not create,
   link or unlink a Sheet, and it does not change **Push on Save changes**: these choose
   where the saved model goes outside Pantry, so only a person does them, in the
@@ -257,7 +294,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   `menu_board_propose_price` or `commerce_propose_action` (`adjust_offer_price`).
 - `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent:
   the tab, the filter, the expanded BOM rows, the reorder count, the coverage and the
-  product reach.
+  product reach. On the Price test view, its table is the best price of each product in
+  view.
 
 ## Contracts
 
@@ -266,14 +304,16 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   - `bakery_cost_plan`: one row for each Organisation, with `revision`,
     `daily_labor_minor`, `daily_rent_minor` and `forecast_json`.
   - `bakery_cost_product_plan`: one row for each product, with `mon_units` to
-    `sun_units`, `spoil_bps` (0 to 9,500), `cogs_override_minor`, `waste_override_minor`
-    and `formulas_json`.
+    `sun_units`, `spoil_bps` (0 to 9,500), `cogs_override_minor`, `waste_override_minor`,
+    `formulas_json` and `price_sensitivity` (`little`, `normal`, `a_lot`, or null for
+    normal).
   - `bakery_lot_invoice_cost`: one row for each lot, with `revision`, `currency`,
     `invoiced_quantity`, `invoiced_unit`, `invoice_total_minor`, `invoice_reference`
     (1 to 120 characters, not null) and `supplier_id`.
   - The patch scripts for deployed databases are
     `workers/platform/scripts/plan-86-costs-plan-d1-patch.sql`,
-    `plan-86-costs-formulas-d1-patch.sql` and `plan-86-lot-costs-d1-patch.sql`.
+    `plan-86-costs-formulas-d1-patch.sql`, `plan-86-lot-costs-d1-patch.sql` and
+    `plan-109-price-sensitivity-d1-patch.sql`.
 - The read uses `supplier_payable` (COM-05) and writes it never.
 - The commerce engine keeps the pack prices in the `supply_cost_terms` list
   (`SUPPLY_COST_TERMS_LIST_ID`) of the purchasing preset
@@ -288,7 +328,8 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 - `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
 - `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
-  `costs.ts`, `costs-formulas.ts`, `costs-actuals.ts` and `costs-forecast.ts`.
+  `costs.ts`, `costs-formulas.ts`, `costs-actuals.ts`, `costs-forecast.ts`,
+  `costs-pricing.ts` (the price test) and `costs-sensitivity.ts` (the sales fall levels).
 - `areas/kitchen/server/cost-commands.ts` reads the overview and saves the
   pack prices. `cost-plan-store.ts` reads and writes the three D1 tables and the offer
   prices.
@@ -305,6 +346,7 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
 | `product:<id>:spoil`                                            | `default` or 0 to 9,500 bps                         |
 | `product:<id>:price`, `:cogs`, `:waste`                         | Minor units; `cogs` and `waste` also take `default` |
 | `product:<id>:fx:<column>`                                      | `default` or a formula of at most 160 characters    |
+| `product:<id>:sensitivity`                                      | `little`, `normal`, `a_lot`, or `default`           |
 | `supply:<itemId>:<field>`                                       | The six pack and bulk tier fields                   |
 | `lot:<lotId>:invoiceReference`, `lot:<lotId>:invoiceTotalMajor` | Text of 1 to 120 characters; a decimal              |
 | `forecast:<field>`, `forecast:week_idx:<0..11>`                 | The six forecast fields; 10 to 500%                 |

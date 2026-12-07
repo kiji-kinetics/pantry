@@ -22,6 +22,7 @@ import type {
   SupplyCostItem,
   SupplyLotCost,
   WeekUnits,
+  PriceSensitivity,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -53,6 +54,20 @@ export type CostsReadRequest = Readonly<{
   lotCostBasis?: CostValuationBasis | null;
   actualsWindowDays?: ActualsWindowDays | null;
   forecast?: CostsReadForecastScenario | null;
+  /** Plan 109: add the price test of each product. */
+  priceTest?: boolean;
+}>;
+
+/** The price test of one product as costs_read gives it (Plan 109). */
+export type CostsToolPriceTest = Readonly<{
+  sensitivity: PriceSensitivity;
+  bestPriceMinor: number;
+  bestUnits: number;
+  bestDailyProfitMinor: number;
+  currentDailyProfitMinor: number;
+  profitChangeMinor: number;
+  goodLowMinor: number;
+  goodHighMinor: number;
 }>;
 
 /** One option of a product as costs_read gives it, in the product drawer's terms. */
@@ -153,6 +168,8 @@ export type CostsToolRead = Readonly<{
     missingCosts?: readonly string[];
     /** Plan 108 phase 3: the options that the live café menu sells with it. */
     options?: readonly CostsToolOption[];
+    /** Plan 109: the price test, when the call asks for it. */
+    priceTest?: CostsToolPriceTest;
   }>[];
   unlinkedRecipes: readonly Readonly<{
     recipeId: string;
