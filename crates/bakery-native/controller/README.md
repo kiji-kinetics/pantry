@@ -43,10 +43,26 @@ At start the simulator runs each physics case one time and prints one line:
 | `cold_rack` → `oven`, blocked door | `table-to-oven-closed-door` | FR10 `table-to-oven`, case `closed-door`                |
 
 The runs use `program::prepare`, `program::first` (which opens the cell with
-`Assets::open`) and the transfer runner. A task replays its case's timeline:
+`Assets::open`) and the transfer runner. At start the controller also runs two
+real 500 Hz MuJoCo 4.0.0 workcell probes (`live_physics.rs`):
+
+- **Oven-door actuation (`gantry-workcell`):** opens and closes the articulated
+  MBCO-4ME door hinge (`oven/mbco4_door_hinge`, ±85 N·m actuator) and verifies
+  a physically obstructed door stall against an obstacle in the swing arc.
+- **Coupled two-arm swap and collision (`two-arm-workcell`):** runs both the
+  interlocked `overlapped` swap and the interlock-off `conflict` collision case
+  in one shared collision space, attaching the real collision digest and
+  clearance to `DOOR_CONFLICT` receipts.
+- **Hot-tray and chamber thermal state:** tracks oven chamber heat-up during
+  bakes, convective door-open heat loss, hot-tray temperatures during retrieval
+  (`>= 60 °C`), and hot-grip dwell limits on sealed governed receipts and
+  `state`.
+
+A task replays its case's timeline:
 its length, its phases and its pickup step. The `state` answer gives each
 task's `physicsCase` and `physicsDigest` (the SHA-256 of the engine output),
-and the ready line gives each case's length. Other moves have no physics case
+and the ready line gives each case's length, `doorActuation`, and
+`coupledTwoArm`. Other moves have no physics case
 and the device rejects them (`no_physics_case`). A bake takes its
 `programSeconds` on the device clock.
 

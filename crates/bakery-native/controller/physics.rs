@@ -5,6 +5,10 @@
 //! transfer runner. A task of the same case replays that run's timeline at
 //! the simulator's time scale. The timeline keeps what the run measured: its
 //! length, its phases, the pickup step, the placement and the failure.
+use crate::live_physics::{
+    DoorActuationEvidence, TwoArmCoupledEvidence, run_coupled_two_arm_probe,
+    run_door_actuation_probe,
+};
 use anyhow::{Context, Result, bail};
 use bakery_native::artifact::{BakeryTask, Case, digest};
 use bakery_native::assets::{Assets, Cell};
@@ -95,6 +99,10 @@ pub struct Physics {
     pub load_slip: Timeline,
     /// `table-to-oven` with the `closed-door` case: the door blocks it.
     pub load_closed_door: Timeline,
+    /// Real 500 Hz MuJoCo MBCO-4ME door-hinge actuation & physical obstruction.
+    pub door_actuation: DoorActuationEvidence,
+    /// Real 500 Hz MuJoCo coupled two-arm swap & mouth-collision verification.
+    pub coupled_two_arm: TwoArmCoupledEvidence,
 }
 
 impl Physics {
@@ -104,6 +112,8 @@ impl Physics {
         let cycle: Value = serde_json::from_slice(&cycle)?;
         let slip = run_case(assets, cell, Case::Slip, false)?;
         let closed = run_case(assets, cell, Case::ClosedDoor, false)?;
+        let door_actuation = run_door_actuation_probe(assets)?;
+        let coupled_two_arm = run_coupled_two_arm_probe(assets)?;
         Ok(Self {
             load: timeline(
                 "table-to-oven-nominal",
@@ -127,6 +137,8 @@ impl Physics {
                 &digest(&closed),
                 &serde_json::from_slice(&closed)?,
             )?,
+            door_actuation,
+            coupled_two_arm,
         })
     }
 
